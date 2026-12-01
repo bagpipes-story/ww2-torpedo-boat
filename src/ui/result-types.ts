@@ -149,6 +149,8 @@ export interface ArmsResult {
   shipRounds: number; shipHits: number;
   aaRounds: number; downs: number; downsSeaplane: number; downsSortie: number;
   blindTorpedoes: number; blindKind: BlindKind;
+  /** 重い組（40mm・37mm）が輸送船に当たった数と、砲で沈めた（v0.9.1 IP1。systems/transport-gunfire。当たらなかった夜は鍵ごと無い） */
+  transportGunHits?: number; transportGunSunk?: boolean;
 }
 
 /**

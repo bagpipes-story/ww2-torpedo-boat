@@ -29,6 +29,9 @@ export interface BoatTelemetry {
   torpedoUnder: number;
   /** 煙幕への乱射（v0.8.4。史実モードだけ）の弾が自艇から近く（config/barrage-hud-config）に落ちた累計。2 行目の「煙の中へ乱射されている」だけが読む。乱射の無い世界は 0 */
   smokeBarrage: number;
+  /** 37mm・40mm で輸送船を撃った出来事（v0.9.1 IP1。systems/transport-gunfire）の通し番号と種類（core/transport-gunfire の TG_*）。2 行目の「輸送船が炎上！」などだけが読む。無い世界は 0 */
+  transportGunSeq: number;
+  transportGunKind: number;
   /** 夜明けまでの実時間秒（0 で夜明け。v0.6.1 から任務は終わらない。夜明けの後の時計・空襲は dawn） */
   timeLeftS: number;
   /** 敵（駆逐艦）の自艇からの相対位置 m（画面外マーカー用）。沈没後は NaN */

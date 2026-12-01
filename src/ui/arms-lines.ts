@@ -22,6 +22,7 @@ import {
   ST_RELOAD,
   ST_SHIP,
   ST_SMOKE,
+  ST_TRANSPORT,
   type ArmsTelemetry,
   type BlindKind,
 } from '../core/arms-cue';
@@ -49,6 +50,8 @@ export function armsCueJa(code: number, n: number): ArmsCueLine {
       return { text: '魚雷は撃ち尽くした', color: HUD_COLOR_STRONG };
     case ST_SHIP:
       return { text: '艦に効かず閃光で見つかる', color: HUD_COLOR_WARN }; // 撃てば閃光で 1 秒 1,200 m の敵に見つかる（レビュー ux-flash-undisclosed: Briefing は 2 行に収まらないので、撃っている間のこの文で言う。12 字 = 264 px）
+    case ST_TRANSPORT:
+      return { text: '砲が効く・閃光で見つかる', color: HUD_COLOR_WARN }; // 輸送船に 40mm・37mm が当たっている（v0.9.1 IP1。12 字 = 264 px）
     case ST_ARC:
       return { text: '射界外 ・ 舷側に向けよ', color: HUD_COLOR_STRONG };
     case ST_NONE:
@@ -140,6 +143,8 @@ export class ArmsCuePicker {
 export const ARMS_BRIEFING_SHIP_JA = '機銃は艦に効かない';
 /** 大発の任務（us_03。主兵装は砲）の、もう一つの兵装（魚雷 4 本）の一言 */
 export const ARMS_BRIEFING_BARGE_JA = '魚雷は大発の下を抜ける';
+/** 輸送船のいる艦の任務（us_02・us_06）の一言（v0.9.1 IP1: 40mm・37mm の重い組は撃ち続けて輸送船を沈められる。その任務の艇 Elco 80 は既定で重い組を積む＝tests/transport-gunfire）。ARMS_BRIEFING_SHIP_JA と同じ 9 字＝行の幅は変わらない */
+export const ARMS_BRIEFING_TRANSPORT_JA = '機銃は輸送船に効く';
 
 /** armsBriefingJa が読む WorldSetup の部分（ui から systems を引かない構造の型。WorldSetup がそのまま満たす） */
 export interface ArmsBriefingSource {
@@ -147,15 +152,17 @@ export interface ArmsBriefingSource {
   readonly barges: unknown;
   readonly ptBoats: unknown;
   readonly patrolAir?: unknown;
+  /** 輸送船（v0.9.1 IP1。無い任務・?debug&notransport は null） */
+  readonly transport?: unknown;
 }
 
 /**
  * Briefing の「条件」に足すもう一つの兵装の一言（systems/briefing-numbers の secondaryJa）。WorldSetup だけから決める（新しい引数は無い）:
- * 魚雷が主兵装で米PT・夜の哨戒機の無い任務は「機銃は艦に効かない」、大発の任務は「魚雷は大発の下を抜ける」。ほか（jp_01・jp_05 は武器の句が既に
+ * 魚雷が主兵装で米PT・夜の哨戒機の無い任務は「機銃は艦に効かない」（輸送船のいる us_02・us_06 は「機銃は輸送船に効く」。v0.9.1 IP1）、大発の任務は「魚雷は大発の下を抜ける」。ほか（jp_01・jp_05 は武器の句が既に
  * 「魚雷はPTの下を抜ける」、jp_02 は武器の句が「機銃は機にまず当たらない」）は ''（鍵ごと省く）
  */
 export function armsBriefingJa(s: ArmsBriefingSource): string {
-  if (s.mainWeapon === 'torpedo' && !s.ptBoats && !s.patrolAir) return ARMS_BRIEFING_SHIP_JA;
+  if (s.mainWeapon === 'torpedo' && !s.ptBoats && !s.patrolAir) return s.transport ? ARMS_BRIEFING_TRANSPORT_JA : ARMS_BRIEFING_SHIP_JA;
   if (s.barges) return ARMS_BRIEFING_BARGE_JA;
   return '';
 }
@@ -180,7 +187,8 @@ function downsSuffixJa(a: ArmsResult): string {
  */
 export function armsResultLineJa(a: ArmsResult): string {
   const parts: string[] = [];
-  if (a.shipRounds > 0) parts.push(`機銃 艦へ ${a.shipRounds} 発（命中 ${a.shipHits}・効かない）`);
+  const tg = a.transportGunHits ?? 0; // 輸送船に 40mm・37mm が当たった夜（v0.9.1 IP1）は「効かない」の代わりに輸送船への命中と砲での撃沈
+  if (a.shipRounds > 0) parts.push(tg > 0 ? `機銃 艦へ ${a.shipRounds} 発（命中 ${a.shipHits}・輸送船に ${tg}${a.transportGunSunk ? '・砲で撃沈' : ''}）` : `機銃 艦へ ${a.shipRounds} 発（命中 ${a.shipHits}・効かない）`);
   if (a.aaRounds > 0) parts.push(`対空 ${a.aaRounds} 発 撃墜 ${a.downs} 機${downsSuffixJa(a)}`);
   if (a.blindTorpedoes > 0) {
     const k = blindKindJa(a.blindKind);

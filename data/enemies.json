@@ -260,6 +260,16 @@
       "hull_hp": 200,
       "hull_circles": 5,
       "torpedo_hits_to_sink": 1,
+      "gun_sinking": {
+        "fire_damage": 240,
+        "sink_damage": 1120,
+        "blast_chance_per_damage": 0.00003,
+        "blast_chance_max": 0.03,
+        "full_damage_m": 300,
+        "far_damage_m": 600,
+        "far_damage_factor": 0.4,
+        "source": "design (v0.9.1 IP1。実機 1 回目のユーザーの要望 2026-12-01「37、40mの機関砲なら輸送船の側面撃ち抜けるのでは？…機関砲で撃ち続けたら輸送船なら燃料誘爆か、機関部炎上などで沈められるようにしてほしい」と問いの答え「積んでいれば常に（推奨）」。艇の砲の重い組（boats.json・store.json の ship_effective＝40mm・37mm）の命中だけが溜まる（軽い 20mm・12.7mm と、輸送船でない艦は今どおり効かない）。魚雷の torpedo_hits_to_sink とは別の溜まり。1 発の被害は組の damage（8）× 距離の倍率（full_damage_m 300 m 以内 1・far_damage_m 600 m で far_damage_factor 0.4・間は直線＝遠いほど機関・燃料に届く弾が減る）。fire_damage 240: 届いた命中で 1 回「輸送船が炎上！」（機関部の火災。乱数なし）。その後の命中ごとに燃料の誘爆の確率 min(blast_chance_max 0.03, (溜まり − 240) × blast_chance_per_damage 0.00003)（天井の手前で 2.6%＝上限 3% は値を変えた時の保険）。sink_damage 1,120: 届けば必ず沈む（機関部炎上。天井）。乱数は seed+50 の系列で重い組の命中ごとに 1 回（core/transport-gunfire）。値はどれも史料なし。模擬（scripts/transport-gunfire-sim、N 1000、輸送船の舷側に止まって押し続ける。体感秒＝世界の秒の 1/5）: Elco 80 の既定（us_02・us_06）は 300 m で沈むまで平均 50 秒（中央 50・10〜90% 31〜67 秒・炎上 15 秒・燃料の誘爆 77%）、400 m 61 秒、500 m 87 秒、600 m 136 秒。ストアの 40mm（重い組 225 発/分）は 300 m 33 秒、Elco 77 にストアの 37mm だけ（75 発/分）は 300 m 103 秒・37mm と 40mm で 50 秒。魚雷は 1 本で沈む＝砲はずっと遅い)"
+      },
       "guns": [
         {
           "id": "deck_gun_76mm",

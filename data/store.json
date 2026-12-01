@@ -70,24 +70,24 @@
       "kind": "equipment",
       "name_ja": "37mm M4 機関砲",
       "short_ja": "37mm",
-      "desc_ja": "艇首に 37mm M4 を積む（75 発/分・1 発の被害 8）。弾倉 50 → 80 発。重い砲の無い Elco 77（us_01）。艦には効かない（機は 1 発の撃墜の確率のまま発が増える）",
+      "desc_ja": "艇首に 37mm M4 を積む（75 発/分・1 発の被害 8）。弾倉 50 → 80 発。重い砲の無い Elco 77（us_01）。撃ち続ければ輸送船を沈められる（ほかの艦には効かない）",
       "price": 3000,
       "boats": ["us_elco77"],
       "exclude_missions": [],
-      "effect": { "kind": "boat_gun_heavy", "group": { "id": "37mm_m4", "rounds_per_min": 75, "damage": 8, "shell_speed_mps": 400, "dispersion_m": 30, "splash_radius_m": 2.5 }, "merge_into": null, "magazine_add": 30, "label_ja": "37mm" },
-      "source": "design (v0.9.1・spec-v0900 §4.2 の設計の既定。組の値は Elco 80 の 40mm_37mm の組（150 発/分・被害 8・400 m/s・散布 30・水柱 2.5＝40mm と 37mm の 2 門）の 1 門ぶん＝75 発/分。史実では 1943 年から前線で P-39 の 37mm M4 を艇首に載せた艇がある（us_01 の 1942 年 8 月の Elco 77 には無い＝ストアの品）。Elco 80・Higgins は既に積む（boats に入れない。V-S2 は被害 8 以上の組を持つ艇を止める）。組は頭に足す（0 番が重い組＝us_03 の砲弾の絵の作法）。magazine_add 30: 1 弾倉を撃ち切る秒が下がらない（50 発 ÷ 400 発/分 7.5 秒 → 80 ÷ 475 で 10.1 秒）。艦には今どおり効かない（systems/ship-gun）。us_01 の僚艇は砲を読まない（V-S4）)"
+      "effect": { "kind": "boat_gun_heavy", "group": { "id": "37mm_m4", "rounds_per_min": 75, "damage": 8, "shell_speed_mps": 400, "dispersion_m": 30, "splash_radius_m": 2.5, "ship_effective": true }, "merge_into": null, "magazine_add": 30, "label_ja": "37mm" },
+      "source": "design (v0.9.1・spec-v0900 §4.2 の設計の既定。組の値は Elco 80 の 40mm_37mm の組（150 発/分・被害 8・400 m/s・散布 30・水柱 2.5＝40mm と 37mm の 2 門）の 1 門ぶん＝75 発/分。史実では 1943 年から前線で P-39 の 37mm M4 を艇首に載せた艇がある（us_01 の 1942 年 8 月の Elco 77 には無い＝ストアの品）。Elco 80・Higgins は既に積む（boats に入れない。V-S2 は被害 8 以上の組を持つ艇を止める）。組は頭に足す（0 番が重い組＝us_03 の砲弾の絵の作法）。magazine_add 30: 1 弾倉を撃ち切る秒が下がらない（50 発 ÷ 400 発/分 7.5 秒 → 80 ÷ 475 で 10.1 秒）。艦には今どおり効かない（systems/ship-gun）。v0.9.1 IP1 から輸送船（enemies.json の gun_sinking）には ship_effective の組が効き、撃ち続ければ沈む（core/transport-gunfire）。us_01 の僚艇は砲を読まない（V-S4）)"
     },
     {
       "id": "gun_40mm",
       "kind": "equipment",
       "name_ja": "40mm Bofors",
       "short_ja": "40mm",
-      "desc_ja": "40mm Bofors を足す（75 発/分・被害 8）。Elco 77 は重い砲の組を足し、Elco 80・Higgins は重い組 150 → 225 発/分。弾倉 +30 発。大発・S ボート・機に効き、艦には効かない",
+      "desc_ja": "40mm Bofors を足す（75 発/分・被害 8）。Elco 77 は重い砲の組を足し、Elco 80・Higgins は重い組 150 → 225 発/分。弾倉 +30 発。大発・S ボート・機・輸送船に効く（ほかの艦には効かない）",
       "price": 5000,
       "boats": ["us_elco77", "us_elco80", "us_higgins78"],
       "exclude_missions": [],
-      "effect": { "kind": "boat_gun_heavy", "group": { "id": "40mm_bofors", "rounds_per_min": 75, "damage": 8, "shell_speed_mps": 400, "dispersion_m": 30, "splash_radius_m": 2.5 }, "merge_into": "40mm_37mm", "magazine_add": 30, "label_ja": "40mm" },
-      "source": "design (v0.9.1・spec-v0900 §4.2 の設計の既定。Elco 80・Higgins は重い組 40mm_37mm に 75 発/分を足す（150 → 225）・弾倉 120 → 150（撃ち切る秒 11.4 → 12.8 秒）。Elco 77 は組 40mm_bofors を頭に足す（37mm と両方で重い組 150 発/分＝Elco 80 と同じ・名は「40mm・37mm・12.7mm連装×2」）。弾倉は spec の表では Elco 77 は 37mm の品だけが 50 → 80 だったが、40mm だけを積むと撃ち切る秒が 7.5 → 6.3 秒に下がるので、どの艇も重い砲 1 門で +30 発に揃えた（両方で 110 発・撃ち切る 12.0 秒）。効くのは大発（us_03）・S ボート（us_07）・機（全任務の対空。1 発 0.5% は変えない＝発の数が増えるだけ）。艦には今どおり効かない（systems/ship-gun）。命中率の設計（魚雷）には触れない)"
+      "effect": { "kind": "boat_gun_heavy", "group": { "id": "40mm_bofors", "rounds_per_min": 75, "damage": 8, "shell_speed_mps": 400, "dispersion_m": 30, "splash_radius_m": 2.5, "ship_effective": true }, "merge_into": "40mm_37mm", "magazine_add": 30, "label_ja": "40mm" },
+      "source": "design (v0.9.1・spec-v0900 §4.2 の設計の既定。Elco 80・Higgins は重い組 40mm_37mm に 75 発/分を足す（150 → 225）・弾倉 120 → 150（撃ち切る秒 11.4 → 12.8 秒）。Elco 77 は組 40mm_bofors を頭に足す（37mm と両方で重い組 150 発/分＝Elco 80 と同じ・名は「40mm・37mm・12.7mm連装×2」）。弾倉は spec の表では Elco 77 は 37mm の品だけが 50 → 80 だったが、40mm だけを積むと撃ち切る秒が 7.5 → 6.3 秒に下がるので、どの艇も重い砲 1 門で +30 発に揃えた（両方で 110 発・撃ち切る 12.0 秒）。効くのは大発（us_03）・S ボート（us_07）・機（全任務の対空。1 発 0.5% は変えない＝発の数が増えるだけ）。艦には今どおり効かない（systems/ship-gun）。v0.9.1 IP1 から輸送船（enemies.json の gun_sinking）には ship_effective の組が効き、撃ち続ければ沈む（core/transport-gunfire）。命中率の設計（魚雷）には触れない)"
     },
     {
       "id": "engine_tuned",

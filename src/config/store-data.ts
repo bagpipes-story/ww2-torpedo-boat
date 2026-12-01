@@ -32,7 +32,7 @@ export const STORE_EFFECT_SPEC: Readonly<Record<StoreEffectKind, { readonly keys
   boat_gun_heavy: { keys: ['group', 'merge_into', 'magazine_add', 'label_ja'], touches: ['boat.gun_battery.groups', 'boat.gun_battery.magazine.rounds', 'boat.gun_battery.label_ja'], additive: true },
   boat_engine: { keys: ['speed_add_kt', 'accel_factor'], touches: ['boat.speed_max_kt', 'boat.accel_mps2', 'boat.fuel_hours_full'] },
 };
-const GUN_GROUP_KEYS = ['id', 'rounds_per_min', 'damage', 'shell_speed_mps', 'dispersion_m', 'splash_radius_m'] as const;
+const GUN_GROUP_KEYS = ['id', 'rounds_per_min', 'damage', 'shell_speed_mps', 'dispersion_m', 'splash_radius_m', 'ship_effective'] as const; // ship_effective（v0.9.1 IP1）: 輸送船に効く重い組か
 
 /** 自艇の記録を自艇以外も読む所（V-S4。コードの事実＝どこが何を読むか。'*' は記録の全部） */
 export const SHARED_BOAT_READERS: readonly { readonly id: string; readonly reads: readonly string[]; readonly applies: (proto: Rec, playerBoat: string) => boolean }[] = [
@@ -87,14 +87,14 @@ function readEffect(raw: unknown, label: string): StoreEffect {
     case 'boat_gun_heavy': {
       const g = raw['group'];
       if (!isObj(g) || Object.keys(g).length !== GUN_GROUP_KEYS.length || !GUN_GROUP_KEYS.every((k) => k in g)) return bad('V-S1', `${label}.effect.group の鍵はちょうど ${GUN_GROUP_KEYS.join('・')}`);
-      if (!isStr(g['id']) || !isPos(g['rounds_per_min']) || !isPos(g['damage']) || !isPos(g['shell_speed_mps']) || !isNonNeg(g['dispersion_m']) || !isNonNeg(g['splash_radius_m'])) bad('V-S1', `${label}.effect.group: id は空でない文字列、rounds_per_min・damage・shell_speed_mps は正、dispersion_m・splash_radius_m は 0 以上`);
+      if (!isStr(g['id']) || !isPos(g['rounds_per_min']) || !isPos(g['damage']) || !isPos(g['shell_speed_mps']) || !isNonNeg(g['dispersion_m']) || !isNonNeg(g['splash_radius_m']) || typeof g['ship_effective'] !== 'boolean') bad('V-S1', `${label}.effect.group: id は空でない文字列、rounds_per_min・damage・shell_speed_mps は正、dispersion_m・splash_radius_m は 0 以上、ship_effective は真偽`);
       const mi = raw['merge_into'];
       if (!(mi === null || isStr(mi))) bad('V-S1', `${label}.effect.merge_into は組の id か null`);
       if (!(Number.isInteger(raw['magazine_add']) && (raw['magazine_add'] as number) >= 0)) bad('V-S1', `${label}.effect.magazine_add は 0 以上の整数（弾倉に足す発）`);
       if (!isStr(raw['label_ja'])) bad('V-S1', `${label}.effect.label_ja は空でない文字列（砲の名の頭）`);
       return {
         kind: 'boat_gun_heavy',
-        group: { id: g['id'] as string, roundsPerMin: g['rounds_per_min'] as number, damage: g['damage'] as number, shellSpeedMps: g['shell_speed_mps'] as number, dispersionM: g['dispersion_m'] as number, splashRadiusM: g['splash_radius_m'] as number },
+        group: { id: g['id'] as string, roundsPerMin: g['rounds_per_min'] as number, damage: g['damage'] as number, shellSpeedMps: g['shell_speed_mps'] as number, dispersionM: g['dispersion_m'] as number, splashRadiusM: g['splash_radius_m'] as number, shipEffective: g['ship_effective'] as boolean },
         mergeInto: mi as string | null,
         magazineAdd: raw['magazine_add'] as number,
         labelJa: raw['label_ja'] as string,

@@ -23,6 +23,8 @@ export const ST_ARC = 12;
 export const ST_NONE = 13;
 export const ST_SMOKE = 14;
 export const ST_RELOAD = 15;
+/** 輸送船に重い組（40mm・37mm）が効いている間の状態の文（v0.9.1 IP1。systems/transport-gunfire の onTransport） */
+export const ST_TRANSPORT = 16;
 /** HUD だけの出来事（魚雷 0 本で魚雷ボタンを押した。世界は書かない） */
 export const EV_TORP_EMPTY = 20;
 

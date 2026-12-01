@@ -8,7 +8,7 @@ import { TITLE_HINT_BY_CAMPAIGN_JA, TITLE_HINT_PX } from '../src/config/title-hi
 import { PATROL_WEAPON_BRIEFING_JA, briefingRows } from '../src/core/briefing';
 import { aimAssistStatusJa } from '../src/core/progress';
 import { briefingNumbers, buildWorldSetup } from '../src/systems/world-setup';
-import { ARMS_BRIEFING_BARGE_JA, ARMS_BRIEFING_SHIP_JA, armsBriefingJa, armsResultLineJa, blindKindJa } from '../src/ui/arms-lines';
+import { ARMS_BRIEFING_BARGE_JA, ARMS_BRIEFING_SHIP_JA, ARMS_BRIEFING_TRANSPORT_JA, armsBriefingJa, armsResultLineJa, blindKindJa } from '../src/ui/arms-lines';
 import type { ArmsResult } from '../src/ui/result-types';
 import { ARMS_CUE_DOWN_MS, ARMS_CUE_TORP_MS, CUE_DOWN_COLOR } from '../src/config/arms-config';
 import { CUE_MAX_W, CUE_PX } from '../src/config/hud-layout-config';
@@ -185,7 +185,7 @@ function conditionRows(id: string, hard: boolean, aim: string): { now: string; v
 
 describe('Briefing の「条件」のもう一つの兵装の一言（v0.6.8 S5。spec-v068 §4.6）', () => {
   it('WorldSetup だけから: 魚雷が主の艦の任務は「機銃は艦に効かない」、大発の任務は「魚雷は大発の下を抜ける」、米PT と jp_02 は無い（鍵ごと省く）', () => {
-    const want: Record<string, string | undefined> = { us_01: ARMS_BRIEFING_SHIP_JA, us_02: ARMS_BRIEFING_SHIP_JA, jp_06: ARMS_BRIEFING_SHIP_JA, us_03: ARMS_BRIEFING_BARGE_JA, jp_01: undefined, jp_05: undefined, jp_02: undefined };
+    const want: Record<string, string | undefined> = { us_01: ARMS_BRIEFING_SHIP_JA, us_02: ARMS_BRIEFING_TRANSPORT_JA, jp_06: ARMS_BRIEFING_SHIP_JA, us_03: ARMS_BRIEFING_BARGE_JA, jp_01: undefined, jp_05: undefined, jp_02: undefined };
     for (const id of PLAYABLE) {
       const s = buildWorldSetup(gameData, id);
       const n = briefingNumbers(s);
@@ -193,7 +193,7 @@ describe('Briefing の「条件」のもう一つの兵装の一言（v0.6.8 S5�
       expect('secondaryJa' in n, id).toBe(want[id] !== undefined);
       expect(armsBriefingJa(s), id).toBe(want[id] ?? '');
     }
-    for (const t of [ARMS_BRIEFING_SHIP_JA, ARMS_BRIEFING_BARGE_JA]) expect(t).not.toContain(' '); // 半角スペースを入れない（jp05-mission の規則）
+    for (const t of [ARMS_BRIEFING_SHIP_JA, ARMS_BRIEFING_BARGE_JA, ARMS_BRIEFING_TRANSPORT_JA]) expect(t).not.toContain(' '); // 半角スペースを入れない（jp05-mission の規則）
   });
   it('「・」の後はノーブレークスペース（「・」を行末に残さない）。見越し点マーカーの句はもう一つの兵装の一言の後ろ', () => {
     const { now } = conditionRows('us_01', false, AIM[1]!);

@@ -145,13 +145,13 @@ describe('任務一覧と Briefing の文（docs/02 §4、v0.4.0）', () => {
       { label: '月', text: '半月 ・ 見える 1500 m ・ 見つかる 巡航 2000 m／静音 1000 m' },
       { label: '敵', text: '駆逐艦 ×1、輸送船 ×1（北西から）' },
       { label: '危険', text: '暴風、敵艦艇の砲撃・衝突、敵航空機、座礁、友軍誤射' },
-      { label: '条件', text: '夜明けまで 150 秒（昼の空は味方・敵は北へ退く） ・ 燃料 38 gal ・ 魚雷 4 本 ・\u00a0機銃は艦に効かない' }, // v0.6.8: もう一つの兵装の一言（「・」の後はノーブレークスペース）
+      { label: '条件', text: '夜明けまで 150 秒（昼の空は味方・敵は北へ退く） ・ 燃料 38 gal ・ 魚雷 4 本 ・\u00a0機銃は輸送船に効く' }, // v0.6.8: もう一つの兵装の一言（「・」の後はノーブレークスペース）
     ]);
   });
-  it('?debug の上書きも出る: fuel 20・dawn 60 → 条件「夜明けまで 60 秒（昼の空は味方・敵は北へ退く） ・ 燃料 20 gal ・ 魚雷 4 本 ・ 機銃は艦に効かない」。小数の燃料は 1 桁', () => {
+  it('?debug の上書きも出る: fuel 20・dawn 60 → 条件「夜明けまで 60 秒（昼の空は味方・敵は北へ退く） ・ 燃料 20 gal ・ 魚雷 4 本 ・ 機銃は輸送船に効く」。小数の燃料は 1 桁', () => {
     const rec = getBriefingRecord(gameData, 'us_02');
-    expect(briefingRows(rec, briefingNumbers(buildWorldSetup(gameData, 'us_02', { fuelGal: 20, dawnS: 60 })), nameOf, labelOf)[5]!.text).toBe('夜明けまで 60 秒（昼の空は味方・敵は北へ退く） ・ 燃料 20 gal ・ 魚雷 4 本 ・\u00a0機銃は艦に効かない');
-    expect(briefingRows(rec, { ...briefingNumbers(buildWorldSetup(gameData, 'us_02')), fuelGal: 34.25 }, nameOf, labelOf)[5]!.text).toBe('夜明けまで 150 秒（昼の空は味方・敵は北へ退く） ・ 燃料 34.3 gal ・ 魚雷 4 本 ・\u00a0機銃は艦に効かない');
+    expect(briefingRows(rec, briefingNumbers(buildWorldSetup(gameData, 'us_02', { fuelGal: 20, dawnS: 60 })), nameOf, labelOf)[5]!.text).toBe('夜明けまで 60 秒（昼の空は味方・敵は北へ退く） ・ 燃料 20 gal ・ 魚雷 4 本 ・\u00a0機銃は輸送船に効く');
+    expect(briefingRows(rec, { ...briefingNumbers(buildWorldSetup(gameData, 'us_02')), fuelGal: 34.25 }, nameOf, labelOf)[5]!.text).toBe('夜明けまで 150 秒（昼の空は味方・敵は北へ退く） ・ 燃料 34.3 gal ・ 魚雷 4 本 ・\u00a0機銃は輸送船に効く');
   });
   it('人物名を出さない（CLAUDE.md §11）: 一覧の 3 任務の画面に出す文と空襲の文に人物名が無い。src は historical_note を読まない', () => {
     const raidData = clone();
@@ -220,7 +220,10 @@ describe('us_04 の Briefing（v0.8.0 S4）とほかの任務の文のバイト�
     ] as const;
     const now = otherBriefingsJson();
     for (const [n] of IP3) expect(now.split(n).length - 1, n).toBeGreaterThanOrEqual(16); // ノーマル・ハード × 史実 × seed 4 つ
-    const j = IP3.reduce((acc, [n, o]) => acc.split(n).join(o), now);
+    // v0.9.1 IP1: 輸送船のいる us_02・us_06 の「条件」の一言を「機銃は輸送船に効く」にした（37mm・40mm で輸送船を沈められる）＝その句だけ前の句に戻せば同じ（2 任務 × 16）
+    const IP1 = ['機銃は輸送船に効く', '機銃は艦に効かない'] as const;
+    expect(now.split(IP1[0]).length - 1).toBe(32);
+    const j = IP3.reduce((acc, [n, o]) => acc.split(n).join(o), now).split(IP1[0]).join(IP1[1]);
     expect(j.length).toBe(105341);
     expect(createHash('sha256').update(j).digest('hex')).toBe(OTHER_SHA);
   });
@@ -307,7 +310,7 @@ describe('us_06 の Briefing（v0.8.1 S4）と画面の文の人名・PT の番�
         `月: 月没後 ・ 見える 900 m ・ 見つかる 巡航 1200 m／静音 600 m ・ レーダー ${radar} m（陸のそばは映らない）`,
         `敵: 駆逐艦 ×1、輸送船 ×1${hard ? `、駆潜艇 ×${pickets}` : ''}（南西に停泊）`,
         '危険: 敵艦艇の砲撃・衝突、敵航空機、夜明けの空襲 ・\u00a0停泊艦の南の岸の陰から寄れ', // v0.8.1 IP1: 寄り方の手がかり（危険の行の尾。&nobackdrop では出ない）。IP2: 夜の水上機の「敵航空機」と、1 行に収める短い尾
-        `条件: 夜明けまで ${p.durationS} 秒（以後は空襲・敵は東へ退く） ・ 燃料 ${String(proto()['fuel_allotment_gal'])} gal ・ 魚雷 ${torps} 本 ・ 機銃は艦に効かない ・ 見越し点マーカー 使用可`,
+        `条件: 夜明けまで ${p.durationS} 秒（以後は空襲・敵は東へ退く） ・ 燃料 ${String(proto()['fuel_allotment_gal'])} gal ・ 魚雷 ${torps} 本 ・ 機銃は輸送船に効く ・ 見越し点マーカー 使用可`,
       ]);
     }
     expect([pickets, p.durationS, proto()['fuel_allotment_gal'], torps, radar]).toEqual([2, 200, 40, 4, 6000]);

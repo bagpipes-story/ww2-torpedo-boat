@@ -11,7 +11,7 @@
 import { ARMS_CUE_LINGER_S } from '../config/arms-config';
 import { AA_BUSY, AA_FIRING, AA_OUT_OF_ARC, AA_SEED_OFFSET, AA_SRC_DAWN, AA_SRC_EVAC, AA_SRC_SEAPLANE, AA_SRC_SORTIE, createAaState, createAaTargets, stepAaFire, type AaState, type AntiAircraftParams } from '../core/aa-fire';
 import { skipDownedRuns } from '../core/air-down';
-import { CUE_NONE, EV_DOWN_EVAC, EV_DOWN_SEAPLANE, EV_DOWN_SORTIE, EV_DOWN_STRIKE, ST_AA, ST_ARC, ST_NONE, ST_RELOAD, ST_SHIP, ST_SMOKE, blindTorpedoCue, type BlindKind } from '../core/arms-cue';
+import { CUE_NONE, EV_DOWN_EVAC, EV_DOWN_SEAPLANE, EV_DOWN_SORTIE, EV_DOWN_STRIKE, ST_AA, ST_ARC, ST_NONE, ST_RELOAD, ST_SHIP, ST_SMOKE, ST_TRANSPORT, blindTorpedoCue, type BlindKind } from '../core/arms-cue';
 import type { BoatState, SpeedStep } from '../core/boat-motion';
 import type { AircraftPose } from '../core/friendly';
 import { GUN_BLOCKED, GUN_FIRING, GUN_OUT_OF_ARC, GUN_SAFE, type GunBatteryParams, type GunEvents } from '../core/gun-battery';
@@ -20,6 +20,7 @@ import { PT_GUN_RELOAD, type PtGunState } from '../core/pt-gun';
 import { SeededRng } from '../core/rng';
 import { downSlot, fillAaSlots, hasAircraft, liveStrikePlanes, type AaEvac, type AaSlotWorld } from './aa-slots';
 import { ShipGun, type ArmsShipGroup, type ShipGunWorld } from './ship-gun';
+import { TransportGunfire, type TransportGunKit } from './transport-gunfire';
 
 /** 兵装が固定ステップで世界から読み書きする部分（MissionWorld がそのまま満たす。tests は偽物で組む） */
 export interface ArmsWorld extends AaSlotWorld, ShipGunWorld {
@@ -47,6 +48,8 @@ export interface ArmsKit {
   readonly world: ArmsWorld;
   /** 隊の砲（jp_03。n = 1〜3 隻ぶん＝core/evac-sim-aa の evacGunVariants。無い任務は無し） */
   readonly evacGuns?: readonly GunBatteryParams[] | null;
+  /** 37mm・40mm で輸送船を沈める（v0.9.1 IP1。輸送船の記録の gun_sinking と沈める口。systems/transport-gunfire）。無い任務は無し */
+  readonly transportGun?: TransportGunKit | null;
 }
 
 export class ArmsStep {
@@ -54,6 +57,8 @@ export class ArmsStep {
   readonly aaRng: SeededRng | null;
   /** 艦への機銃（駆逐艦の任務で艇に砲があるときだけ。無ければ null） */
   readonly shipGun: ShipGun | null;
+  /** 重い組で輸送船を沈める（v0.9.1 IP1。艦への機銃・輸送船の gun_sinking・重い組のある世界だけ。seed+50） */
+  readonly tgun: TransportGunfire | null;
   /** 対空の砲の状態（aaRng と同じ任務だけ） */
   readonly aa: AaState | null;
   /** 新しい道の弾倉（借りた米PT の砲か大発の砲の弾倉か、自分の弾倉。弾倉の無い砲・新しい道の無い任務は null） */
@@ -94,7 +99,10 @@ export class ArmsStep {
   /** 艦への機銃の知らせ（1 個だけ作る。絵は fx*） */
   private readonly shipEvents: GunEvents = {
     onFire: (x, y) => this.fxMuzzle(x, y),
-    onHit: (_i, _g, x, y) => this.fxSplash(x, y, true),
+    onHit: (i, g, x, y) => {
+      this.fxSplash(x, y, true);
+      this.tgun?.hit(i, g, x, y); // 重い組が輸送船に（v0.9.1 IP1）。ほかの艦と軽い組は何もしない
+    },
     onMiss: (x, y) => this.fxSplash(x, y, false),
   };
 
@@ -109,6 +117,7 @@ export class ArmsStep {
     this.evacGuns = kit && kit.evacGuns ? kit.evacGuns : null;
     this.aaParams = kit ? kit.aa : null;
     this.shipGun = gun && kit && w && w.destroyers ? new ShipGun(gun, w.destroyers, kit.seed) : null;
+    this.tgun = this.shipGun && gun && kit && w && w.destroyers && kit.transportGun ? TransportGunfire.of(kit.transportGun, w.destroyers, w.boat.state, gun, kit.seed) : null;
     this.aaRng = gun && kit && w && hasAircraft(w) ? new SeededRng((kit.seed + AA_SEED_OFFSET) >>> 0) : null;
     this.aa = gun && this.aaRng ? createAaState(gun) : null;
     const used = this.shipGun !== null || this.aa !== null;
@@ -174,6 +183,7 @@ export class ArmsStep {
     if (!sg || !g) return;
     sg.step(w, g, w.input.gunHeld, this.canFire(w), this.mag, this.magP, feelDt, dt, this.shipEvents);
     if (sg.battery.fired) this.flash(w);
+    this.tgun?.track(sg.battery);
     this.shipLingerS = sg.battery.status === GUN_FIRING ? ARMS_CUE_LINGER_S : Math.max(0, this.shipLingerS - feelDt);
   }
 
@@ -269,7 +279,7 @@ export class ArmsStep {
     let n = 0;
     if (on && this.fullCues) {
       const sg = this.shipGun ? this.shipGun.battery.status : GUN_SAFE;
-      if (this.shipLingerS > 0) code = ST_SHIP;
+      if (this.shipLingerS > 0) code = this.tgun !== null && this.tgun.onTransport ? ST_TRANSPORT : ST_SHIP; // 輸送船に重い組が効いている間は「砲が効く」（v0.9.1 IP1）
       else if (this.aaLingerS > 0) code = ST_AA;
       else if (this.reloadN > 0) {
         code = ST_RELOAD;

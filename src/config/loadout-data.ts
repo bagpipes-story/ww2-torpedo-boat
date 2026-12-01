@@ -37,6 +37,16 @@ export function getBoatGunParams(data: GameData, boatId: string): GunBatteryPara
   }
 }
 
+/**
+ * 艇の砲の組ごとの「輸送船に効く重い組」（v0.9.1 IP1。boats.json・ストアの品で足した組の ship_effective。40mm・37mm）。組の順は getBoatGunParams の groups と同じ。
+ * 砲の params（凍結の core/gun-battery の型）には載せない＝WorldSetup・模擬・兵装の params は今のまま。砲の無い艇は []
+ */
+export function getBoatShipEffective(data: GameData, boatId: string): boolean[] {
+  const b = data.boats.boats.find((x) => x.id === boatId) as Record<string, unknown> | undefined;
+  const g = b?.['gun_battery'] as { groups?: unknown } | undefined;
+  return Array.isArray(g?.groups) ? g.groups.map((x) => (x as Record<string, unknown>)['ship_effective'] === true) : [];
+}
+
 /** hit_rate_model.json の anti_aircraft（1 発の撃墜の確率・射程）と gun_flash（閃光を保つ秒）。壊れていれば例外（起動時に分かる） */
 export function getAntiAircraftParams(data: GameData): AntiAircraftParams {
   const m = data.hitRateModel as unknown as Record<string, unknown>;

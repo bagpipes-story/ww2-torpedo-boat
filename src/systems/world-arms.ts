@@ -8,9 +8,10 @@ import { AA_TRACER_OFFSETS_M, AA_TRACER_POOL, AA_TRACER_S, ARMS_SHELL_POOL_SIZE,
 import { DEBUG_AA_CHANCE, DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
 import type { GameData } from '../config/game-data';
 import { GUN_FLASH_LIFETIME_S, GUN_FLASH_SCALE, GUN_TRACER_TINT } from '../config/hunt-config';
-import { getLoadout } from '../config/loadout-data';
+import { getBoatShipEffective, getLoadout } from '../config/loadout-data';
 import type { BlindKind } from '../core/arms-cue';
 import { evacGunVariants } from '../core/evac-sim-aa';
+import { transportGunfireParamsFromData } from '../core/transport-gunfire';
 import { radToDeg } from '../core/units';
 import { ArmsStep, type ArmsKit } from './arms-step';
 import { syncShells } from './barge-hunt';
@@ -150,5 +151,20 @@ export function buildArms(scene: Phaser.Scene, w: MissionWorld, data: GameData, 
   const kind: BlindKind = w.hunt ? 'barge' : w.pts ? 'pt' : 'noship';
   const aa = Number.isFinite(DEBUG_AA_CHANCE) ? { ...lo.aa, hitChancePerRound: Math.min(1, DEBUG_AA_CHANCE) } : lo.aa;
   const ev = w.setup.evac;
-  return new WorldArms(scene, kind, { gun: lo.gun, aa, seed, world: w, evacGuns: ev && lo.gun ? evacGunVariants(lo.gun, ev.params.groupSize) : null }, w.splashes, onSunk);
+  const tr = w.setup.transport;
+  const transportGun = tr && w.destroyers ? { p: transportGunfireParamsFromData((data.enemies.enemies.find((e) => e.id === tr.enemyId) as Record<string, unknown> | undefined)?.['gun_sinking'], tr.enemyId), effective: getBoatShipEffective(data, w.setup.mission.playerBoatId), sink: (i: number, x: number, y: number) => sinkTransportByGun(w, i, x, y, onSunk) } : null;
+  return new WorldArms(scene, kind, { gun: lo.gun, aa, seed, world: w, evacGuns: ev && lo.gun ? evacGunVariants(lo.gun, ev.params.groupSize) : null, transportGun }, w.splashes, onSunk);
+}
+
+/**
+ * 重い組で輸送船が沈む（v0.9.1 IP1。systems/transport-gunfire の sink）: 魚雷で沈む時と同じ道（systems/torpedo-hits）＝playSinking（隊の最後の演出が終われば onDestroyerSunk）・
+ * 隊がすべて出たら残りの一斉発射を捨てる。爆発と命中スローは撃破（大発と同じ onSunk）。魚雷の記録（命中・KPI）には入れない
+ */
+function sinkTransportByGun(w: MissionWorld, i: number, x: number, y: number, onSunk: (x: number, y: number) => void): void {
+  const g = w.destroyers!;
+  g.ships[i]!.playSinking(w.stepTimeS, () => {
+    if (g.allSettled) w.events.onDestroyerSunk();
+  });
+  if (g.allOut) w.launcher.clearQueue();
+  onSunk(x, y);
 }

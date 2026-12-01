@@ -50,7 +50,7 @@ function withHeavyGun(gun: Rec, e: Extract<StoreEffect, { kind: 'boat_gun_heavy'
   const nextGroups =
     merge >= 0
       ? groups.map((x, i) => (i === merge ? { ...x, rounds_per_min: (x['rounds_per_min'] as number) + g.roundsPerMin } : x))
-      : [{ id: g.id, rounds_per_min: g.roundsPerMin, damage: g.damage, shell_speed_mps: g.shellSpeedMps, dispersion_m: g.dispersionM, splash_radius_m: g.splashRadiusM }, ...groups];
+      : [{ id: g.id, rounds_per_min: g.roundsPerMin, damage: g.damage, shell_speed_mps: g.shellSpeedMps, dispersion_m: g.dispersionM, splash_radius_m: g.splashRadiusM, ...(g.shipEffective ? { ship_effective: true } : {}) }, ...groups];
   const mag = gun['magazine'] as Rec;
   return {
     ...gun,

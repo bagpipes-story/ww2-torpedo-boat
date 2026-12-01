@@ -17,7 +17,7 @@ export type StoreEffect =
    */
   | {
       readonly kind: 'boat_gun_heavy';
-      readonly group: { readonly id: string; readonly roundsPerMin: number; readonly damage: number; readonly shellSpeedMps: number; readonly dispersionM: number; readonly splashRadiusM: number };
+      readonly group: { readonly id: string; readonly roundsPerMin: number; readonly damage: number; readonly shellSpeedMps: number; readonly dispersionM: number; readonly splashRadiusM: number; readonly shipEffective: boolean };
       readonly mergeInto: string | null;
       readonly magazineAdd: number;
       readonly labelJa: string;
