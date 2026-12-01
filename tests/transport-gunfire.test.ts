@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { gameData, getPrototypeMission } from '../src/config/game-data';
 import { getBoatShipEffective, getLoadout } from '../src/config/loadout-data';
 import { FIXED_STEP_S } from '../src/config/step-config';
-import { ST_SHIP, ST_TRANSPORT } from '../src/core/arms-cue';
+import { ST_SHIP } from '../src/core/arms-cue';
 import type { BoatState } from '../src/core/boat-motion';
 import { createGunBattery, stepGunBatteryOf, type GunBatteryParams, type GunEvents } from '../src/core/gun-battery';
 import { createMagazine, magazineSpend, magazineTick } from '../src/core/magazine';
@@ -38,7 +38,7 @@ describe('data: 輸送船の gun_sinking と重い組の印', () => {
   it('ijn_transport だけが gun_sinking を持つ（駆逐艦・巡洋艦・戦艦・駆潜艇・大発・PT・機は持たない＝今どおり砲で沈まない）', () => {
     const with_ = gameData.enemies.enemies.filter((e) => (e as unknown as Rec)['gun_sinking'] !== undefined).map((e) => e.id);
     expect(with_).toEqual(['ijn_transport']);
-    expect(P).toEqual({ fireDamage: 240, sinkDamage: 1120, blastChancePerDamage: 0.00003, blastChanceMax: 0.03, fullDamageM: 300, farDamageM: 600, farDamageFactor: 0.4 });
+    expect(P).toEqual({ fireDamage: 480, sinkDamage: 960, blastChancePerDamage: 0.00003, blastChanceMax: 0.03, fullDamageM: 300, farDamageM: 600, farDamageFactor: 0.4 });
   });
   it('重い組の印は 40mm・37mm の組だけ（Elco 80・Higgins の 40mm_37mm とストアの 37mm・40mm）。軽い組と日本の艇には無い', () => {
     const marked: string[] = [];
@@ -57,7 +57,9 @@ describe('data: 輸送船の gun_sinking と重い組の印', () => {
   it('検査（V-G1）: 無い・壊れた block', () => {
     expect(transportGunfireParamsFromData(undefined, 'x')).toBeNull();
     const ok = rec('ijn_transport')['gun_sinking'] as Rec;
-    expect(() => transportGunfireParamsFromData({ ...ok, sink_damage: 100 }, 'x')).toThrow(/V-G1/);
+    expect(() => transportGunfireParamsFromData({ ...ok, fire_fraction: 1 }, 'x')).toThrow(/V-G1/);
+    expect(() => transportGunfireParamsFromData({ ...ok, sink_damage: 0 }, 'x')).toThrow(/V-G1/);
+    expect(() => transportGunfireParamsFromData({ ...ok, fire_damage: 240 }, 'x')).toThrow(/知らない鍵/); // IP1 の鍵（v0.9.1 IP2 で fire_fraction に）
     expect(() => transportGunfireParamsFromData({ ...ok, blast_chance_max: 2 }, 'x')).toThrow(/V-G1/);
     expect(() => transportGunfireParamsFromData({ ...ok, extra: 1 }, 'x')).toThrow(/知らない鍵/);
     expect(() => transportGunfireParamsFromData({ ...ok, source: 'historical' }, 'x')).toThrow(/source/);
@@ -68,35 +70,35 @@ describe('規則', () => {
   it('距離の倍率: 300 m 以内 1・600 m 以遠 0.4・間は直線', () => {
     expect([150, 300, 450, 600, 900].map((d) => transportDamageFactor(P, d))).toEqual([1, 1, 0.7, 0.4, 0.4]);
   });
-  it('誘爆の確率: 炎上の前は 0、溜まるほど上がり、上限 3%', () => {
-    expect(transportBlastChance(P, 239)).toBe(0);
-    expect(transportBlastChance(P, 240)).toBe(0);
-    expect(transportBlastChance(P, 740)).toBeCloseTo(0.015, 12);
-    expect(transportBlastChance(P, 1100)).toBeCloseTo(0.0258, 12);
-    expect(transportBlastChance(P, 1300)).toBe(0.03);
+  it('誘爆の確率: 炎上（中破＝沈む溜まりの半分 480）の前は 0、炎上の点で 0 から溜まるほど上がる（天井の手前で 1.44%）、上限 3%', () => {
+    expect(transportBlastChance(P, 479)).toBe(0);
+    expect(transportBlastChance(P, 480)).toBe(0);
+    expect(transportBlastChance(P, 720)).toBeCloseTo(0.0072, 12);
+    expect(transportBlastChance(P, 959)).toBeCloseTo(0.01437, 12);
+    expect(transportBlastChance(P, 1600)).toBe(0.03);
   });
-  it('溜まり → 炎上は 240 に届いた命中で 1 回（乱数に依らない）→ 天井 1,120 で必ず沈む。重い組の命中ごとにちょうど 1 回引き、沈んだ後は引かない', () => {
+  it('溜まり → 炎上は 480（沈む溜まり 960 の半分）に届いた命中で 1 回（乱数に依らない）→ 天井 960 で必ず沈む。重い組の命中ごとにちょうど 1 回引き、沈んだ後は引かない', () => {
     const never = { next: (): number => 0.999999 } as unknown as SeededRng; // 誘爆しない
     const s = createTransportGunfire();
     const out: number[] = [];
     for (let k = 0; k < 200; k++) out.push(hitTransportWithGun(s, P, 8, 300, never));
-    expect(out.indexOf(TG_FIRE)).toBe(29); // 30 発目で 240
+    expect(out.indexOf(TG_FIRE)).toBe(59); // 60 発目で 480
     expect(out.filter((x) => x === TG_FIRE).length).toBe(1);
-    expect(out.indexOf(TG_BURNT)).toBe(139); // 140 発目で 1,120
+    expect(out.indexOf(TG_BURNT)).toBe(119); // 120 発目で 960
     expect(s.sunkBy).toBe(TG_BURNT);
-    expect([s.hits, s.draws]).toEqual([140, 140]);
-    expect(out.slice(140).every((x) => x === TG_NONE)).toBe(true);
+    expect([s.hits, s.draws]).toEqual([120, 120]);
+    expect(out.slice(120).every((x) => x === TG_NONE)).toBe(true);
     const far = createTransportGunfire();
-    for (let k = 0; k < 30; k++) hitTransportWithGun(far, P, 8, 600, never);
-    expect(far.burning).toBe(false); // 600 m は 1 発 3.2＝75 発で炎上
-    expect(far.damage).toBeCloseTo(96, 9);
+    for (let k = 0; k < 140; k++) hitTransportWithGun(far, P, 8, 600, never);
+    expect(far.burning).toBe(false); // 600 m は 1 発 3.2＝150 発で炎上
+    expect(far.damage).toBeCloseTo(448, 9);
   });
   it('誘爆: 炎上の後に確率の内なら TG_BLAST で沈む（溜まりが同じなら決まった値）', () => {
     const always = { next: (): number => 0 } as unknown as SeededRng;
     const s = createTransportGunfire();
     const out: number[] = [];
-    for (let k = 0; k < 40; k++) out.push(hitTransportWithGun(s, P, 8, 300, always));
-    expect(out.slice(0, 31)).toEqual([...Array(29).fill(TG_NONE), TG_FIRE, TG_BLAST]); // 炎上の命中では引いても誘爆しない・次の命中は (248 − 240) × 0.00003 > 0
+    for (let k = 0; k < 70; k++) out.push(hitTransportWithGun(s, P, 8, 300, always));
+    expect(out.slice(0, 61)).toEqual([...Array(59).fill(TG_NONE), TG_FIRE, TG_BLAST]); // 炎上の命中では引いても誘爆しない・次の命中は (488 − 480) × 0.00003 > 0
     expect(s.sunkBy).toBe(TG_BLAST);
   });
   it('seed+50 の決定性: 同じ seed は同じ結末と秒、違う seed は違う', () => {
@@ -205,17 +207,17 @@ describe('世界の側（systems/arms-step の tgun）', () => {
     };
     return { arms, run, sinks };
   }
-  it('重い組で輸送船を撃ち続けると炎上 → 沈む口を 1 回だけ呼ぶ。状態の文は当たった後「砲が効く」', () => {
+  it('重い組で輸送船を撃ち続けると炎上 → 沈む口を 1 回だけ呼ぶ。状態は艦を撃っている（ST_SHIP＝v0.9.1 IP2 から HUD は文を出さない）', () => {
     const r = rig(1);
     r.run(2);
     expect(r.arms.tgun!.state.hits).toBeGreaterThan(0);
-    expect(r.arms.stCode).toBe(ST_TRANSPORT);
+    expect(r.arms.stCode).toBe(ST_SHIP);
     r.run(120);
     expect(r.sinks).toEqual([1]);
     expect(r.arms.tgun!.state.sunkBy === TG_BLAST || r.arms.tgun!.state.sunkBy === TG_BURNT).toBe(true);
     expect(r.arms.tgun!.evSeq).toBe(2); // 炎上と沈む
   });
-  it('駆逐艦（輸送船でない艦）は撃ち続けても効かない（溜まらない・引かない・文は「艦に効かず」）', () => {
+  it('駆逐艦（輸送船でない艦）は撃ち続けても効かない（溜まらない・引かない）', () => {
     const r = rig(0);
     const s0 = rngState(r.arms.tgun!.rng);
     r.run(120);

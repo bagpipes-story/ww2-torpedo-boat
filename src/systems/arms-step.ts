@@ -11,7 +11,7 @@
 import { ARMS_CUE_LINGER_S } from '../config/arms-config';
 import { AA_BUSY, AA_FIRING, AA_OUT_OF_ARC, AA_SEED_OFFSET, AA_SRC_DAWN, AA_SRC_EVAC, AA_SRC_SEAPLANE, AA_SRC_SORTIE, createAaState, createAaTargets, stepAaFire, type AaState, type AntiAircraftParams } from '../core/aa-fire';
 import { skipDownedRuns } from '../core/air-down';
-import { CUE_NONE, EV_DOWN_EVAC, EV_DOWN_SEAPLANE, EV_DOWN_SORTIE, EV_DOWN_STRIKE, ST_AA, ST_ARC, ST_NONE, ST_RELOAD, ST_SHIP, ST_SMOKE, ST_TRANSPORT, blindTorpedoCue, type BlindKind } from '../core/arms-cue';
+import { CUE_NONE, EV_DOWN_EVAC, EV_DOWN_SEAPLANE, EV_DOWN_SORTIE, EV_DOWN_STRIKE, ST_AA, ST_ARC, ST_NONE, ST_RELOAD, ST_SHIP, ST_SMOKE, blindTorpedoCue, type BlindKind } from '../core/arms-cue';
 import type { BoatState, SpeedStep } from '../core/boat-motion';
 import type { AircraftPose } from '../core/friendly';
 import { GUN_BLOCKED, GUN_FIRING, GUN_OUT_OF_ARC, GUN_SAFE, type GunBatteryParams, type GunEvents } from '../core/gun-battery';
@@ -183,7 +183,6 @@ export class ArmsStep {
     if (!sg || !g) return;
     sg.step(w, g, w.input.gunHeld, this.canFire(w), this.mag, this.magP, feelDt, dt, this.shipEvents);
     if (sg.battery.fired) this.flash(w);
-    this.tgun?.track(sg.battery);
     this.shipLingerS = sg.battery.status === GUN_FIRING ? ARMS_CUE_LINGER_S : Math.max(0, this.shipLingerS - feelDt);
   }
 
@@ -279,7 +278,7 @@ export class ArmsStep {
     let n = 0;
     if (on && this.fullCues) {
       const sg = this.shipGun ? this.shipGun.battery.status : GUN_SAFE;
-      if (this.shipLingerS > 0) code = this.tgun !== null && this.tgun.onTransport ? ST_TRANSPORT : ST_SHIP; // 輸送船に重い組が効いている間は「砲が効く」（v0.9.1 IP1）
+      if (this.shipLingerS > 0) code = ST_SHIP; // 艦を撃っている（v0.9.1 IP2 から HUD は文を出さない＝ui/arms-lines の armsCueSilent）
       else if (this.aaLingerS > 0) code = ST_AA;
       else if (this.reloadN > 0) {
         code = ST_RELOAD;

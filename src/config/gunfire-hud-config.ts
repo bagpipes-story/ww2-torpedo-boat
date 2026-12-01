@@ -5,4 +5,4 @@ export const GUNFIRE_EVENT_SHOW_MS = 4000;
 /** 文（core/transport-gunfire の TG_FIRE・TG_BLAST・TG_BURNT） */
 export const GUNFIRE_FIRE_JA = '輸送船が炎上！ 撃ち続けよ';
 export const GUNFIRE_BLAST_JA = '輸送船の燃料が誘爆！ 撃沈';
-export const GUNFIRE_BURNT_JA = '輸送船が炎上して沈む！ 撃沈';
+export const GUNFIRE_BURNT_JA = '輸送船が火に包まれた！ 撃沈'; // v0.9.1 IP2: 前の「輸送船が炎上して沈む！ 撃沈」は「炎上」と「撃沈」が同じ行に出て、炎上と撃沈が同時に見えた（実機 2 回目の (1) の読み）

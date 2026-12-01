@@ -33,6 +33,8 @@ export interface FireWorldView {
   readonly destroyers: { readonly ships: readonly { readonly sprite: Img; readonly state: Pos; readonly hitsTaken: number; readonly sinking: boolean }[] } | null;
   readonly pts: { readonly sprites: readonly Img[]; readonly section: { readonly boats: readonly (Pos & { readonly hp: number; readonly hitsTaken: number; readonly fate: number })[] } } | null;
   readonly landing: { readonly state: Pos & { readonly hits: number; readonly sinking: boolean } } | null;
+  /** 37mm・40mm で炎上した輸送船（v0.9.1 IP2。systems/transport-gunfire。魚雷の命中と同じ炎と煙を出す） */
+  readonly arms?: { readonly tgun: { readonly index: number; readonly state: { readonly burning: boolean } } | null } | null;
 }
 
 /** 発生源の読み口（constructor で 1 回作る。read が毎フレーム欄を書き直す） */
@@ -93,7 +95,8 @@ export class FireFx {
     P.push(probe(b.sprite.displayWidth, false, (p) => set(p, d.fireLeftS > 0 && d.hp > 0, b.sinking, shown(b.sprite), b.state, b.sprite)));
     const e = w.escort;
     if (e) P.push(probe(e.sprite.displayWidth, false, (p) => set(p, e.state.hits > 0 && !e.state.sunk, e.state.sunk, shown(e.sprite), e.state.boat, e.sprite)));
-    if (w.destroyers) for (const s of w.destroyers.ships) P.push(probe(s.sprite.displayWidth, true, (p) => set(p, s.hitsTaken > 0 && !s.sinking, s.sinking, shown(s.sprite), s.state, s.sprite)));
+    const tg = w.arms ? w.arms.tgun : null; // 砲で炎上した輸送船も燃える（v0.9.1 IP2）
+    if (w.destroyers) w.destroyers.ships.forEach((s, k) => P.push(probe(s.sprite.displayWidth, true, (p) => set(p, (s.hitsTaken > 0 || (tg !== null && tg.index === k && tg.state.burning)) && !s.sinking, s.sinking, shown(s.sprite), s.state, s.sprite))));
     const pts = w.pts;
     if (pts) pts.section.boats.forEach((pb, i) => P.push(probe(pts.sprites[i]!.displayWidth, false, (p) => set(p, pb.hitsTaken > 0 && pb.hp > 0 && pb.fate !== PT_FATE_SUNK, false, shown(pts.sprites[i]!), pb, pts.sprites[i]!))));
     const ld = w.landing;

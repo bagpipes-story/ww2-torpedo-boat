@@ -4,7 +4,7 @@
 // 作るのは ArmsStep が 1 回だけ（of）: 艦への機銃があり、隊に輸送船がいて、その記録に gun_sinking があり、艇の砲に重い組がある世界だけ。無い世界は null＝乱数の系列 seed+50 も作らない
 // （us_02・us_06 のほかの任務と、重い組の無い Elco 77 の既定の us_01 は 1 ビットも変わらない）。Phaser 非依存・確保は作る時だけ。距離の平方根は重い組の命中の時だけ 1 回。
 import type { BoatState } from '../core/boat-motion';
-import { GUN_FIRING, type GunBatteryParams, type GunBatteryState } from '../core/gun-battery';
+import type { GunBatteryParams } from '../core/gun-battery';
 import { SeededRng } from '../core/rng';
 import { TG_FIRE, TG_NONE, TRANSPORT_GUNFIRE_SEED_OFFSET, createTransportGunfire, hitTransportWithGun, type TransportGunfireParams, type TransportGunfireState } from '../core/transport-gunfire';
 
@@ -32,8 +32,6 @@ export class TransportGunfire {
   /** 出来事の通し番号と種類（core/transport-gunfire の TG_FIRE・TG_BLAST・TG_BURNT。2 行目） */
   evSeq = 0;
   evKind = TG_NONE;
-  /** 撃っている標的が輸送船で、もう重い組が当たっている（右の兵装の上の文を「砲が効く」に。撃っていない間は前の値のまま） */
-  onTransport = false;
   private readonly damage: number[] = [];
   private readonly effective: boolean[] = [];
 
@@ -73,10 +71,5 @@ export class TransportGunfire {
     this.evKind = k;
     this.evSeq++;
     if (k !== TG_FIRE) this.sink(i, x, y);
-  }
-
-  /** 艦への機銃の段の後（毎ステップ）: 撃っている間だけ標的が輸送船か（重い組が 1 発でも当たった後）を覚える */
-  track(b: GunBatteryState): void {
-    if (b.status === GUN_FIRING) this.onTransport = b.target === this.index && this.state.hits > 0;
   }
 }

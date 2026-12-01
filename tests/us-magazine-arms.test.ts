@@ -111,7 +111,7 @@ describe('us_02・us_01: 艦への機銃は自分の弾倉（ArmsStep が交換�
         if (ns.at(-1) !== r.arms.reloadN) ns.push(r.arms.reloadN);
         const t = armsTele(r);
         if (t.arms.stCode === ST_RELOAD) cues.push(armsCueJa(t.arms.stCode, t.arms.stN).text);
-        else expect(t.arms.stCode).toBe(ST_SHIP); // 撃ち終わりの 0.6 秒は「艦に効かず閃光で見つかる」のまま
+        else expect(t.arms.stCode).toBe(ST_SHIP); // 撃ち終わりの 0.6 秒は艦を撃っている（v0.9.1 IP2 から文なし）のまま
         labels.add(gunButtonLabel(Math.max(gunButtonReloadN(t), t.arms.reloadN)));
       }
       expect(steps).toBe(193);

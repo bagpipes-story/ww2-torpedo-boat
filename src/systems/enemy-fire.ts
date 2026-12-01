@@ -157,7 +157,7 @@ export class EnemyFire {
     updateIllumination(this.state, ship, player, detected, this.params, realDt, losBlocked, externalLit);
     const br = this.barrage;
     if (br) br.fire(this.state, this.params, ship, player, detected, losBlocked, canFire, false, realDt, this.events);
-    updateGuns(this.state, ship, player, canFire, playerHalfLengthM, playerHalfBeamM, this.params, this.rng, realDt, dt, this.events);
+    updateGuns(this.state, ship, player, canFire, playerHalfLengthM, playerHalfBeamM, this.params, this.rng, realDt, dt, this.events, detected && !losBlocked); // 見つけていて煙幕に遮られていない＝近くの機銃（v0.9.1 IP2。輸送船だけ）が撃てる
     if (br) br.settle(this.state.shells, this.params, player, playerHalfLengthM, playerHalfBeamM);
   }
 

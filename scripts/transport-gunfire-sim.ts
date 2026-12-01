@@ -19,7 +19,7 @@ const MAX_S = Number(process.env['MAX_S'] ?? 400);
 const TS = hitRateModel.world.time_scale;
 const REAL = 1 / 60;
 const tr = enemies.enemies.find((e) => e.id === 'ijn_transport') as unknown as Record<string, unknown> & { length_m: number; beam_m: number; speed_typical_kt: number };
-const TP = transportGunfireParamsFromData(tr['gun_sinking'], 'ijn_transport');
+const TP = transportGunfireParamsFromData(process.env['TG'] ? { ...(tr['gun_sinking'] as object), ...JSON.parse(process.env['TG']) } : tr['gun_sinking'], 'ijn_transport'); // TG='{"fire_damage":…}' で掃く
 if (!TP) throw new Error('ijn_transport に gun_sinking が無い');
 const HS = hitRateModel.world.ship_hit_scale;
 const HALF_L = (tr.length_m * HS) / 2;
@@ -102,37 +102,42 @@ function night([gun, eff]: [GunBatteryParams, boolean[]], rangeM: number, moving
 }
 
 const pct = (a: number[], q: number): number => a[Math.min(a.length - 1, Math.floor(q * a.length))]!;
+const RANGES = (process.env['RANGES'] ?? '300,400,500,600').split(',').map(Number);
+const ONLY = process.env['KITS'] ? process.env['KITS'].split(',') : null;
 console.log(`gun_sinking ${JSON.stringify(TP)} ・ 船体の半分 ${HALF_L} × ${HALF_B} m ・ SEEDS ${SEEDS} ・ 体感秒（世界の秒は ×${TS}）`);
-console.log('装備       距離  動き   平均  中央  10%   90%   誘爆%  炎上秒  重い命中率  沈まず');
+console.log('装備       距離   平均  中央  10%   90%   誘爆%  炎上秒  炎上→沈む: 平均  ≤2秒%  ≤5秒%  重い命中率  沈まず');
 for (const [name, gun] of KITS) {
-  for (const moving of [false, true]) {
-    for (const d of [150, 300, 400, 500, 600]) {
-      const times: number[] = [];
-      let blast = 0;
-      let fire = 0;
-      let fireN = 0;
-      let hs = 0;
-      let hh = 0;
-      let never = 0;
-      for (let s = 1; s <= SEEDS; s++) {
-        const n = night(gun, d, moving, s);
-        hs += n.heavyShots;
-        hh += n.heavyHits;
-        if (!Number.isNaN(n.fireS)) {
-          fire += n.fireS;
-          fireN++;
-        }
-        if (Number.isNaN(n.sunkS)) {
-          never++;
-          continue;
-        }
-        times.push(n.sunkS);
-        if (n.blast) blast++;
+  if (ONLY && !ONLY.includes(name)) continue;
+  for (const d of RANGES) {
+    const times: number[] = [];
+    const gaps: number[] = [];
+    let blast = 0;
+    let fire = 0;
+    let fireN = 0;
+    let hs = 0;
+    let hh = 0;
+    let never = 0;
+    for (let s = 1; s <= SEEDS; s++) {
+      const n = night(gun, d, false, s);
+      hs += n.heavyShots;
+      hh += n.heavyHits;
+      if (!Number.isNaN(n.fireS)) {
+        fire += n.fireS;
+        fireN++;
       }
-      times.sort((a, b) => a - b);
-      const mean = times.reduce((a, b) => a + b, 0) / Math.max(1, times.length);
-      const f = (x: number): string => (Number.isFinite(x) ? x.toFixed(1).padStart(5) : '    -');
-      console.log(`${name.padEnd(9)} ${String(d).padStart(5)}  ${moving ? '並走' : '停止'}  ${f(mean)} ${f(pct(times, 0.5))} ${f(pct(times, 0.1))} ${f(pct(times, 0.9))}  ${((100 * blast) / Math.max(1, times.length)).toFixed(0).padStart(4)}  ${f(fire / Math.max(1, fireN))}   ${(hs ? (100 * hh) / hs : 0).toFixed(0).padStart(5)}%     ${never}`);
+      if (Number.isNaN(n.sunkS)) {
+        never++;
+        continue;
+      }
+      times.push(n.sunkS);
+      gaps.push(Number.isNaN(n.fireS) ? 0 : n.sunkS - n.fireS); // 炎上の前に沈んだ（天井と炎上が同じ命中）なら 0
+      if (n.blast) blast++;
     }
+    times.sort((a, b) => a - b);
+    const mean = times.reduce((a, b) => a + b, 0) / Math.max(1, times.length);
+    const gm = gaps.reduce((a, b) => a + b, 0) / Math.max(1, gaps.length);
+    const le = (x: number): string => ((100 * gaps.filter((g) => g <= x).length) / Math.max(1, gaps.length)).toFixed(1).padStart(5);
+    const f = (x: number): string => (Number.isFinite(x) ? x.toFixed(1).padStart(5) : '    -');
+    console.log(`${name.padEnd(9)} ${String(d).padStart(5)}  ${f(mean)} ${f(pct(times, 0.5))} ${f(pct(times, 0.1))} ${f(pct(times, 0.9))}  ${((100 * blast) / Math.max(1, times.length)).toFixed(0).padStart(4)}  ${f(fire / Math.max(1, fireN))}          ${f(gm)}  ${le(2)}  ${le(5)}     ${(hs ? (100 * hh) / hs : 0).toFixed(0).padStart(5)}%     ${never}`);
   }
 }

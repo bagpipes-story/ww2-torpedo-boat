@@ -132,6 +132,7 @@ export function stepSmokeBarrage(
   let fired = 0;
   for (let i = 0; i < gp.guns.length; i++) {
     const gun = gp.guns[i]!;
+    if (gun.firesWhenSighted === true) continue; // 輸送船の近くの機銃（v0.9.1 IP2）は乱射しない（乱射の規則と乱数の引き方は v0.8.4 のまま）
     const cd = Math.max(b.cooldownS[i]! - realDt, -realDt);
     b.cooldownS[i] = cd;
     if (!on || cd > 0 || d2 > gun.effectiveM * gun.effectiveM) {

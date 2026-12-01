@@ -36,6 +36,7 @@ import { PtSquadron } from './pt-squadron';
 import { createSboatWave, SBOAT_WAVE_SEED_OFFSET, sboatWaveParams } from '../core/sboat-wave';
 import { ShoreGuns, type ShoreGunsSurvivors } from './shore-guns';
 import { PT_LOOK_DEFAULT, ptLookOf } from '../config/pt-look-data';
+import { getTransportCloseGuns, withCloseGuns } from '../config/transport-mg-data';
 import type { PtTargetConvoy } from './pt-target';
 import type { SplashPool } from './splash-pool';
 import type { WorldEvents } from './world-events';
@@ -84,7 +85,9 @@ export function buildEnemies(
   // 見張り（雷跡に気づく抽選。v0.5.0）も別系列（seed+17。seed+16 は今夜の揺らぎ）。気づくまで 1 ステップ 1 回だけ引く
   // 駆逐艦の絵の鍵は敵の id から（v0.7.0 S2a。jp_06 の us_destroyer はフレッチャー級の tex-destroyer-us。絵だけ＝setup・当たり・乱数は変えない）。
   // 列の通過（v0.8.0 S2。us_04 の setup.transit だけ）の艦は隊が護衛の後ろに作る（同じ id・砲。無い任務は null＝隊は v0.7.2 のまま）。ハードの駆潜艇（v0.8.1 S2b。us_06 のハードの setup.pickets）は輸送船の後ろ
-  const destroyers = ds ? new DestroyerGroup(scene, ds, s.transport, s.transit ?? null, mission.bounds, gunRng, new SeededRng((seed + LOOKOUT_SEED_OFFSET) >>> 0), splashes, shipArtKey(mission.enemyId), s.pickets ?? null) : null;
+  // 輸送船の近くの機銃（v0.9.1 IP2。enemies.json の close_guns。足すのは隊の砲の後ろ＝撃つまでは隊の砲撃の乱数の引き方は同じ。data の無い道具は今のまま）
+  const transport = s.transport && data ? withCloseGuns(s.transport, getTransportCloseGuns(data, s.transport.enemyId)) : s.transport;
+  const destroyers = ds ? new DestroyerGroup(scene, ds, transport, s.transit ?? null, mission.bounds, gunRng, new SeededRng((seed + LOOKOUT_SEED_OFFSET) >>> 0), splashes, shipArtKey(mission.enemyId), s.pickets ?? null) : null;
   // 海峡の両岸（v0.8.0 実機 1 回目。us_04 の setup.shores）と今の岸（coast の南。v0.8.1 S2。駆逐艦の隊と岸を両方持つのは us_06 だけ＝tests/anchor-world）: 探照灯の絵を岸の線で切る
   // （陸の上に光を描かない。照らす判定は変えない）。同じ線で暗い岸を背に（setup.backdrop）、止まった艦（setup.anchors。駆潜艇も）も隊に付ける（無い任務は何もしない）
   const land = destroyers && (s.shores || mission.coast) ? landLinesOf(s.shores ?? null, mission.coast !== null, mission.bounds.width, mission.bounds.height) : null;

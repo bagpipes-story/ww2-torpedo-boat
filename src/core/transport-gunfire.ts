@@ -2,8 +2,9 @@
 // 問いの答え「積んでいれば常に（推奨）」）の純粋な規則: 艇の砲の重い組（boats.json の gun_battery.groups の ship_effective。40mm・37mm）の弾が輸送船（enemies.json の記録の
 // gun_sinking を持つ艦＝ijn_transport）に当たるたび、輸送船の砲の被害（魚雷の hits_to_sink とは別の溜まり）に 1 発の被害 × 距離の倍率を足す。
 //   距離の倍率: full_damage_m 以内は 1、far_damage_m で far_damage_factor、間は直線（遠いほど機関・燃料に届く弾が減る＝設計の既定）。
-//   炎上: 溜まりが fire_damage に届いた命中で 1 回「輸送船が炎上！」（機関部の火災。乱数なし）。
-//   燃料の誘爆: 炎上の後の命中ごとに確率 min(blast_chance_max, (溜まり − fire_damage) × blast_chance_per_damage) で沈む（溜まるほど上がる）。
+//   炎上（中破）: 溜まりが sink_damage × fire_fraction（v0.9.1 IP2 から 0.5＝船の HP の半分。実機 2 回目のユーザーの要望「HPが半分になった段階で煙を上げる」）に届いた命中で
+//   1 回「輸送船が炎上！」（機関部の火災。乱数なし。煙の絵＝systems/damage-smoke もここから）。
+//   燃料の誘爆: 炎上の後の命中ごとに確率 min(blast_chance_max, (溜まり − 炎上の溜まり) × blast_chance_per_damage) で沈む（炎上の点で 0 から、溜まるほど上がる）。
 //   機関部炎上で沈む: 溜まりが sink_damage に届けば必ず沈む（天井）。
 // 乱数は seed+50 の系列（TRANSPORT_GUNFIRE_SEED_OFFSET。重い組を積む艇と gun_sinking の輸送船がいる世界だけが起動時に 1 回作る）。重い組の弾が輸送船に当たるたびにちょうど 1 回引く
 // （炎上の前も天井の命中も・確率に依らない＝引く回数は当たった数だけ）。軽い組（20mm・12.7mm）の弾と、輸送船でない艦（駆逐艦・巡洋艦・戦艦・駆潜艇）は呼ぶ側が呼ばない＝今どおり効かない。
@@ -84,9 +85,9 @@ export function hitTransportWithGun(s: TransportGunfireState, p: TransportGunfir
 
 // ---------- data の読み出し（enemies.json の記録の gun_sinking） ----------
 
-const KEYS = ['fire_damage', 'sink_damage', 'blast_chance_per_damage', 'blast_chance_max', 'full_damage_m', 'far_damage_m', 'far_damage_factor'] as const;
+const KEYS = ['fire_fraction', 'sink_damage', 'blast_chance_per_damage', 'blast_chance_max', 'full_damage_m', 'far_damage_m', 'far_damage_factor'] as const;
 
-/** 検査込み（V-G1）: 鍵はちょうど KEYS と source、0 < fire_damage < sink_damage、確率は 0 以上（上限は 0〜1）、0 ≤ full < far、倍率は 0〜1。無ければ null（その艦は砲で沈まない） */
+/** 検査込み（V-G1）: 鍵はちょうど KEYS と source、sink_damage > 0・0 < fire_fraction < 1（炎上の溜まり＝sink_damage × fire_fraction）、確率は 0 以上（上限は 0〜1）、0 ≤ full < far、倍率は 0〜1。無ければ null（その艦は砲で沈まない） */
 export function transportGunfireParamsFromData(raw: unknown, at: string): TransportGunfireParams | null {
   if (raw === undefined || raw === null) return null;
   const bad = (msg: string): never => {
@@ -98,12 +99,12 @@ export function transportGunfireParamsFromData(raw: unknown, at: string): Transp
   if (typeof r['source'] !== 'string' || !r['source'].startsWith('design')) bad('source は design で始める');
   for (const k of KEYS) if (typeof r[k] !== 'number' || !Number.isFinite(r[k] as number)) bad(`${k} は数`);
   const n = (k: (typeof KEYS)[number]): number => r[k] as number;
-  if (!(n('fire_damage') > 0 && n('sink_damage') > n('fire_damage'))) bad('0 < fire_damage < sink_damage');
+  if (!(n('sink_damage') > 0 && n('fire_fraction') > 0 && n('fire_fraction') < 1)) bad('sink_damage は正、fire_fraction は 0〜1 の間（両端を除く）');
   if (!(n('blast_chance_per_damage') >= 0 && n('blast_chance_max') >= 0 && n('blast_chance_max') <= 1)) bad('blast_chance_per_damage は 0 以上、blast_chance_max は 0〜1');
   if (!(n('full_damage_m') >= 0 && n('far_damage_m') > n('full_damage_m'))) bad('0 ≤ full_damage_m < far_damage_m');
   if (!(n('far_damage_factor') >= 0 && n('far_damage_factor') <= 1)) bad('far_damage_factor は 0〜1');
   return {
-    fireDamage: n('fire_damage'),
+    fireDamage: n('sink_damage') * n('fire_fraction'),
     sinkDamage: n('sink_damage'),
     blastChancePerDamage: n('blast_chance_per_damage'),
     blastChanceMax: n('blast_chance_max'),

@@ -1,8 +1,8 @@
 // 兵装の文（v0.6.8。spec-v068 §4.5〜§4.7）: 右の兵装の上の 1 行（ui/weapon-cue）の文と色。番号は core/arms-cue（世界の systems/arms-step が書く出来事・状態と、HUD だけの EV_TORP_EMPTY）。
 // DOM 無し（色は hud-text-config と arms-config。tests が node で読む）。どの文も 22 px で 264 px 以内（tests/arms-lines）。
-// 出来事: 狙う艦の無い魚雷（艦なし。大発の下・PT の下は文を出さない）・撃墜（空襲の機は「残り N 機」＝この波の生きている機）・0 本で魚雷を押した。状態（機銃を押している間）: 艦に効かず閃光で見つかる・射界外・射程に敵なし・煙幕・弾倉交換（対空は文を出さない）。
+// 出来事: 狙う艦の無い魚雷（艦なし。大発の下・PT の下は文を出さない）・撃墜（空襲の機は「残り N 機」＝この波の生きている機）・0 本で魚雷を押した。状態（機銃を押している間）: 射界外・射程に敵なし・煙幕・弾倉交換（対空は文を出さない）。
 // v0.6.10 S0（v0.6.9 実機 2 回目。ユーザー「魚雷を撃つとかならず「PTの下を抜けた」とでるのをやめてください。PTがいてもいなくても表示されます。（大発も同じ）」「航空機への射撃時の「ほとんど当たらない」もいらないです」）:
-// 大発の下・PT の下の出来事と対空の状態は黙る番号（armsCueSilent）。世界（core/arms-cue・systems/arms-step）は今までどおり番号を書き、HUD が出さないだけ。Result の魚雷の行き先も「（狙う艦なし）」だけ。
+// 大発の下・PT の下の出来事と対空の状態は黙る番号（armsCueSilent）。v0.9.1 IP2: 艦を撃っている状態（ST_SHIP。前の「艦に効かず閃光で見つかる」）も黙る（ユーザーが 2026-12-01 に取り除いた。閃光で見つかる規則は今のまま）。世界（core/arms-cue・systems/arms-step）は今までどおり番号を書き、HUD が出さないだけ。Result の魚雷の行き先も「（狙う艦なし）」だけ。
 // S5: Briefing の「条件」のもう一つの兵装の一言（armsBriefingJa。WorldSetup だけから）と Result の 1 行（armsResultLineJa。使った夜だけ）。
 import { ARMS_CUE_DOWN_MS, ARMS_CUE_TORP_MS, CUE_DOWN_COLOR } from '../config/arms-config';
 import { HUD_COLOR_STRONG, HUD_COLOR_WARN } from '../config/hud-text-config';
@@ -22,7 +22,6 @@ import {
   ST_RELOAD,
   ST_SHIP,
   ST_SMOKE,
-  ST_TRANSPORT,
   type ArmsTelemetry,
   type BlindKind,
 } from '../core/arms-cue';
@@ -48,10 +47,6 @@ export function armsCueJa(code: number, n: number): ArmsCueLine {
       return { text: '哨戒機 撃墜！', color: CUE_DOWN_COLOR };
     case EV_TORP_EMPTY:
       return { text: '魚雷は撃ち尽くした', color: HUD_COLOR_STRONG };
-    case ST_SHIP:
-      return { text: '艦に効かず閃光で見つかる', color: HUD_COLOR_WARN }; // 撃てば閃光で 1 秒 1,200 m の敵に見つかる（レビュー ux-flash-undisclosed: Briefing は 2 行に収まらないので、撃っている間のこの文で言う。12 字 = 264 px）
-    case ST_TRANSPORT:
-      return { text: '砲が効く・閃光で見つかる', color: HUD_COLOR_WARN }; // 輸送船に 40mm・37mm が当たっている（v0.9.1 IP1。12 字 = 264 px）
     case ST_ARC:
       return { text: '射界外 ・ 舷側に向けよ', color: HUD_COLOR_STRONG };
     case ST_NONE:
@@ -67,7 +62,7 @@ export function armsCueJa(code: number, n: number): ArmsCueLine {
 
 /** 黙る番号（v0.6.10 S0）: 大発の下・PT の下を抜けた魚雷の出来事と、対空の状態。ArmsCuePicker が選ばない（ほかの状態・出来事を隠さない） */
 export function armsCueSilent(code: number): boolean {
-  return code === EV_TORP_BARGE || code === EV_TORP_PT || code === ST_AA;
+  return code === EV_TORP_BARGE || code === EV_TORP_PT || code === ST_AA || code === ST_SHIP; // 艦を撃っている（v0.9.1 IP2。前は「艦に効かず閃光で見つかる」＝レビュー ux-flash-undisclosed の文。ユーザーが 2026-12-01 に「不要です。無くしてください」）
 }
 
 /** 出来事の文が魚雷のもの（魚雷のボタンの上に出す。ほかの出来事と状態の文は機銃のボタンの上） */
