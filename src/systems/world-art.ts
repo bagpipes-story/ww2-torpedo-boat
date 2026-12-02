@@ -6,12 +6,14 @@
 // v0.7.2 S3（音。brief L28）: 命中スローの残り秒を読むだけの口として世界を音に登録し（registerSfxSlowMo）、破棄で外す（聞き手と同じ形。音は slowMoLeftS を読むだけ）。
 // v0.8.0 S2（spec-v0800 §4.10）: 海峡の両岸の陸と字（systems/strait-terrain。us_04 の setup.shores だけ。動かない絵）を岸の帯の後に作る。
 // v0.8.1 IP1: 岸の陰の絵（systems/backdrop-fx＝暗い陸と岸の陰の海。背に岸のある任務＝us_06 だけ。無い任務は null＝物も絵の鍵も増えない）を海峡の陸の後に作る。
+// v0.9.1 IP2: 中破の煙（systems/damage-smoke-fx。沈む本数の半分の命中・輸送船は砲の炎上から。中破できる艦のいる世界だけ）。
 // v0.8.2 S2b（D-A4・L31）: 弾薬庫の誘爆の見た目（systems/magazine-fx。隊に弾薬庫のある世界＝us_05 だけ。無い任務は null＝毎フレームの仕事も物も増えない）。爆発のプールの後・沈没の段の前に進める。
 import type Phaser from 'phaser';
 import { SEA_LIGHT_STEPS } from '../config/dawn-config';
 import { setupDayStart } from '../core/dawn-air';
 import { BackdropFx, type BackdropFxWorldView } from './backdrop-fx';
 import { CoastFx } from './coast-fx';
+import { DamageSmokeFx, type DamageSmokeWorldView } from './damage-smoke-fx';
 import { ExplosionFx } from './explosion-fx';
 import { FireFx, type FireWorldView } from './fire-fx';
 import { registerSparkFx } from './fx-bus';
@@ -29,6 +31,7 @@ import type { WorldSetup } from './world-setup';
 export type ArtWorldView = WakeWorldView &
   FireWorldView &
   BackdropFxWorldView &
+  DamageSmokeWorldView &
   MagazineFxWorldView & {
     readonly setup: WorldSetup;
     readonly dawn: { readonly lightStep: number };
@@ -47,6 +50,7 @@ export class WorldArt {
   private readonly strait: StraitTerrain | null;
   private readonly backdrop: BackdropFx | null;
   private readonly magazine: MagazineFx | null;
+  private readonly damageSmoke: DamageSmokeFx | null;
 
   constructor(scene: Phaser.Scene, w: ArtWorldView) {
     this.sea = new SeaFx(scene, w.setup.mission.moon, setupDayStart(w.setup), w.setup.mission.bounds); // v0.8.5 S0: 救助（rescue。us_07）も昼から
@@ -56,6 +60,7 @@ export class WorldArt {
     this.explosions = new ExplosionFx(scene, this.sparks);
     registerExplosionFx(this.explosions); // 世界の作成前・破棄後の playExplosion は何もしない（R12）
     this.sink = new SinkFx(scene, this.explosions, this.sparks);
+    this.damageSmoke = DamageSmokeFx.of(scene, w); // 中破の煙（v0.9.1 IP2。中破できる艦のいる世界だけ。火災の炎と煙の下）
     this.fire = new FireFx(scene, w, this.sink);
     this.coast = new CoastFx(scene, w.setup);
     this.strait = w.setup.shores ? new StraitTerrain(scene, w.setup) : null;
@@ -72,6 +77,7 @@ export class WorldArt {
     this.explosions.setDaylight(w.dawn.lightStep / SEA_LIGHT_STEPS);
     this.explosions.update(realDt);
     this.magazine?.update(realDt);
+    this.damageSmoke?.update(realDt);
     this.fire.update(realDt);
     this.sink.update(realDt);
     this.sparks.update(realDt);
@@ -86,6 +92,7 @@ export class WorldArt {
     this.sea.destroy();
     this.wake.destroy();
     this.explosions.destroy();
+    this.damageSmoke?.destroy();
     this.fire.destroy();
     this.sink.destroy();
     this.sparks.destroy();

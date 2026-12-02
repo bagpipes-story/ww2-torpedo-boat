@@ -194,7 +194,7 @@ describe('世界の配線（world-enemies・enemy-fire）', () => {
   it('enemy-fire: 乱射の発射は普段の砲の発射の前・着弾の数えは後。持たない艦は普段の道（step・stepPair とも if (br) の 2 行だけ）', () => {
     const src = code('src/systems/enemy-fire.ts');
     const a = src.indexOf('if (br) br.fire(this.state, this.params, ship, player, detected, losBlocked, canFire, false, realDt, this.events);');
-    const b = src.indexOf('updateGuns(this.state, ship, player, canFire, playerHalfLengthM, playerHalfBeamM, this.params, this.rng, realDt, dt, this.events);');
+    const b = src.indexOf('updateGuns(this.state, ship, player, canFire, playerHalfLengthM, playerHalfBeamM, this.params, this.rng, realDt, dt, this.events, detected && !losBlocked);'); // v0.9.1 IP2: 見つけていて煙幕に遮られていない（輸送船の近くの機銃だけが読む）
     const c = src.indexOf('if (br) br.settle(this.state.shells, this.params, player, playerHalfLengthM, playerHalfBeamM);');
     expect(a > 0 && b > a && c > b).toBe(true);
     const p = src.indexOf('if (br) br.fire(this.state, this.params, ship, player, detected, losBlocked, canFire, b.lit, realDt, this.pairEvents);');

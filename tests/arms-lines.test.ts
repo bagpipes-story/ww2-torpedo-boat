@@ -8,7 +8,7 @@ import { TITLE_HINT_BY_CAMPAIGN_JA, TITLE_HINT_PX } from '../src/config/title-hi
 import { PATROL_WEAPON_BRIEFING_JA, briefingRows } from '../src/core/briefing';
 import { aimAssistStatusJa } from '../src/core/progress';
 import { briefingNumbers, buildWorldSetup } from '../src/systems/world-setup';
-import { ARMS_BRIEFING_BARGE_JA, ARMS_BRIEFING_SHIP_JA, armsBriefingJa, armsResultLineJa, blindKindJa } from '../src/ui/arms-lines';
+import { ARMS_BRIEFING_BARGE_JA, ARMS_BRIEFING_SHIP_JA, ARMS_BRIEFING_TRANSPORT_JA, armsBriefingJa, armsResultLineJa, blindKindJa } from '../src/ui/arms-lines';
 import type { ArmsResult } from '../src/ui/result-types';
 import { ARMS_CUE_DOWN_MS, ARMS_CUE_TORP_MS, CUE_DOWN_COLOR } from '../src/config/arms-config';
 import { CUE_MAX_W, CUE_PX } from '../src/config/hud-layout-config';
@@ -43,11 +43,13 @@ describe('文と色（spec-v068 §4.5）', () => {
   });
   it('状態の文（機銃を押している間）', () => {
     // v0.6.10 S0: 対空は文を出さない（v0.6.9 実機 2 回目「航空機への射撃時の「ほとんど当たらない」もいらないです」）
-    expect(STATES.map((c) => armsCueJa(c, 4).text)).toEqual(['艦に効かず閃光で見つかる', '', '射界外 ・ 舷側に向けよ', '射程に敵なし', '煙幕で見えない', '弾倉交換 ・ あと 4 秒']);
+    // v0.9.1 IP2: 艦を撃っている（ST_SHIP）も文を出さない（ユーザーの要望 2026-12-01「「艦には効かず閃光で見つかる」と、「砲が効く閃光で見つかる」の表示は不要です。無くしてください。」）
+    expect(STATES.map((c) => armsCueJa(c, 4).text)).toEqual(['', '', '射界外 ・ 舷側に向けよ', '射程に敵なし', '煙幕で見えない', '弾倉交換 ・ あと 4 秒']);
+    expect(armsCueSilent(ST_SHIP)).toBe(true);
   });
-  it('色: 撃墜は金・艦に効かず閃光で見つかるは警告・ほかはいつもの白', () => {
+  it('色: 撃墜は金・ほかはいつもの白', () => {
     for (const c of [...EVENTS, ...STATES]) {
-      const want = armsCueIsDown(c) ? CUE_DOWN_COLOR : c === ST_SHIP ? HUD_COLOR_WARN : HUD_COLOR_STRONG;
+      const want = armsCueIsDown(c) ? CUE_DOWN_COLOR : HUD_COLOR_STRONG;
       expect(armsCueJa(c, 1).color, String(c)).toBe(want);
     }
   });
@@ -82,9 +84,9 @@ describe('選び方（ArmsCuePicker）', () => {
   it('通し番号が変わったら出来事をその秒だけ出し、終われば状態へ（出来事 > 状態）', () => {
     const a = tele();
     const p = new ArmsCuePicker(0);
-    a.stCode = ST_SHIP;
+    a.stCode = ST_SMOKE;
     p.pick(a, 1000, false);
-    expect(p.code).toBe(ST_SHIP);
+    expect(p.code).toBe(ST_SMOKE);
     a.evCode = EV_DOWN_STRIKE;
     a.evN = 3;
     a.evSeq = 1;
@@ -94,7 +96,7 @@ describe('選び方（ArmsCuePicker）', () => {
     p.pick(a, 2000 + ARMS_CUE_DOWN_MS - 1, false);
     expect(p.code).toBe(EV_DOWN_STRIKE);
     p.pick(a, 2000 + ARMS_CUE_DOWN_MS, false);
-    expect(p.code).toBe(ST_SHIP);
+    expect(p.code).toBe(ST_SMOKE);
     a.stCode = ST_RELOAD;
     a.stN = 2;
     p.pick(a, 5000, false);
@@ -115,7 +117,7 @@ describe('選び方（ArmsCuePicker）', () => {
   });
   it('黙る番号（v0.6.10 S0）: 大発の下・PT の下の魚雷は出来事を始めず、対空の状態は出さない。弾倉交換などほかの状態は隠さない', () => {
     expect([EV_TORP_BARGE, EV_TORP_PT, ST_AA].every(armsCueSilent)).toBe(true);
-    expect([...EVENTS, ...STATES].filter(armsCueSilent)).toEqual([EV_TORP_BARGE, EV_TORP_PT, ST_AA]);
+    expect([...EVENTS, ...STATES].filter(armsCueSilent)).toEqual([EV_TORP_BARGE, EV_TORP_PT, ST_SHIP, ST_AA]); // v0.9.1 IP2: 艦を撃っている（ST_SHIP）も黙る
     const a = tele();
     const p = new ArmsCuePicker(0);
     a.stCode = ST_AA;
@@ -185,7 +187,7 @@ function conditionRows(id: string, hard: boolean, aim: string): { now: string; v
 
 describe('Briefing の「条件」のもう一つの兵装の一言（v0.6.8 S5。spec-v068 §4.6）', () => {
   it('WorldSetup だけから: 魚雷が主の艦の任務は「機銃は艦に効かない」、大発の任務は「魚雷は大発の下を抜ける」、米PT と jp_02 は無い（鍵ごと省く）', () => {
-    const want: Record<string, string | undefined> = { us_01: ARMS_BRIEFING_SHIP_JA, us_02: ARMS_BRIEFING_SHIP_JA, jp_06: ARMS_BRIEFING_SHIP_JA, us_03: ARMS_BRIEFING_BARGE_JA, jp_01: undefined, jp_05: undefined, jp_02: undefined };
+    const want: Record<string, string | undefined> = { us_01: ARMS_BRIEFING_SHIP_JA, us_02: ARMS_BRIEFING_TRANSPORT_JA, jp_06: ARMS_BRIEFING_SHIP_JA, us_03: ARMS_BRIEFING_BARGE_JA, jp_01: undefined, jp_05: undefined, jp_02: undefined };
     for (const id of PLAYABLE) {
       const s = buildWorldSetup(gameData, id);
       const n = briefingNumbers(s);
@@ -193,7 +195,7 @@ describe('Briefing の「条件」のもう一つの兵装の一言（v0.6.8 S5�
       expect('secondaryJa' in n, id).toBe(want[id] !== undefined);
       expect(armsBriefingJa(s), id).toBe(want[id] ?? '');
     }
-    for (const t of [ARMS_BRIEFING_SHIP_JA, ARMS_BRIEFING_BARGE_JA]) expect(t).not.toContain(' '); // 半角スペースを入れない（jp05-mission の規則）
+    for (const t of [ARMS_BRIEFING_SHIP_JA, ARMS_BRIEFING_BARGE_JA, ARMS_BRIEFING_TRANSPORT_JA]) expect(t).not.toContain(' '); // 半角スペースを入れない（jp05-mission の規則）
   });
   it('「・」の後はノーブレークスペース（「・」を行末に残さない）。見越し点マーカーの句はもう一つの兵装の一言の後ろ', () => {
     const { now } = conditionRows('us_01', false, AIM[1]!);

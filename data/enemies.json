@@ -260,6 +260,16 @@
       "hull_hp": 200,
       "hull_circles": 5,
       "torpedo_hits_to_sink": 1,
+      "gun_sinking": {
+        "fire_fraction": 0.5,
+        "sink_damage": 960,
+        "blast_chance_per_damage": 0.00003,
+        "blast_chance_max": 0.03,
+        "full_damage_m": 300,
+        "far_damage_m": 600,
+        "far_damage_factor": 0.4,
+        "source": "design (v0.9.1 IP1。実機 1 回目のユーザーの要望 2026-12-01「37、40mの機関砲なら輸送船の側面撃ち抜けるのでは？…機関砲で撃ち続けたら輸送船なら燃料誘爆か、機関部炎上などで沈められるようにしてほしい」と問いの答え「積んでいれば常に（推奨）」。艇の砲の重い組（boats.json・store.json の ship_effective＝40mm・37mm）の命中だけが溜まる（軽い 20mm・12.7mm と、輸送船でない艦は今どおり効かない）。魚雷の torpedo_hits_to_sink とは別の溜まり。1 発の被害は組の damage（8）× 距離の倍率（full_damage_m 300 m 以内 1・far_damage_m 600 m で far_damage_factor 0.4・間は直線＝遠いほど機関・燃料に届く弾が減る）。v0.9.1 IP2（実機 2 回目のユーザーの言葉「たまたまかもですが、輸送船が炎上の表示と撃沈がほぼ同時でした。」「HPが半分になった段階で煙を上げる演出」）: 炎上（中破・機関部の火災・乱数なし・中破の煙もここから）は溜まりが sink_damage × fire_fraction 0.5＝480 に届いた命中で 1 回（IP1 は 240）。その後の命中ごとに燃料の誘爆の確率 min(blast_chance_max 0.03, (溜まり − 480) × blast_chance_per_damage 0.00003)（炎上の点で 0・天井の手前で 1.4%＝上限 3% は値を変えた時の保険）。sink_damage 960（IP1 は 1,120）: 届けば必ず沈む（機関部炎上。天井）。乱数は seed+50 の系列で重い組の命中ごとに 1 回（core/transport-gunfire）。値はどれも史料なし。模擬（scripts/transport-gunfire-sim、N 1000、輸送船の舷側に止まって押し続ける。体感秒＝世界の秒の 1/5）: Elco 80 の既定（us_02・us_06）は 300 m で沈むまで平均 55 秒（中央 59・10〜90% 44〜59 秒・炎上 30 秒・炎上から沈むまで平均 25 秒・炎上から 5 秒の内に沈む夜 1.8%・燃料の誘爆 36%）、400 m 70 秒（炎上 37 秒・5 秒の内 0.9%）。ストアの 40mm（重い組 225 発/分）は 300 m 35 秒（5 秒の内 3.6%）。IP1 の値（炎上 240・天井 1,120）では 300 m 平均 50 秒・炎上 15 秒・5 秒の内 1.1%（40mm 2.1%）。魚雷は 1 本で沈む＝砲はずっと遅い)"
+      },
       "guns": [
         {
           "id": "deck_gun_76mm",
@@ -273,6 +283,22 @@
           "splash_radius_m": 8,
           "fire_chance": 0.3,
           "engine_damage_chance": 0.2
+        }
+      ],
+      "close_guns": [
+        {
+          "id": "mg_13mm",
+          "count": 2,
+          "effective_night_m": 300,
+          "rof_per_min": 100,
+          "damage": 2,
+          "shell_speed_mps": 500,
+          "dispersion_m": 45,
+          "min_dispersion_m": 36,
+          "splash_radius_m": 1.0,
+          "fire_chance": 0.01,
+          "engine_damage_chance": 0.01,
+          "source": "design (v0.9.1 IP2。実機 2 回目のユーザーの要望 2026-12-01「輸送船も7.7mか12.7m機銃くらい少しは積んでますよね。流石に反撃が無さすぎて輸送船の横にベタ付けして機銃撃ち込むことになるので、300m以内に入ると機銃で応戦してくるようにしてください。（ただし貧弱）」。史実の根拠: 1942〜44 年の日本の輸送船（徴用船）は自衛の備砲に加え、九三式十三粍機銃・九六式二十五粍機銃や陸軍の機関銃を数挺積んだ船が多い（船ごとに違う。low〜medium。本文未読）。ゲームでは 13mm 2 挺に置いた（count 2・1 挺 100 発/分＝ゲームの 1 発は数発の束）。effective_night_m 300: 300 m の内だけ撃つ（ユーザーの指定）。照らされていなくても、輸送船が艇を見つけていて煙幕に遮られていなければ撃つ（core/gunnery の firesWhenSighted＝config/transport-mg-data）。煙幕への乱射はしない。damage 2（大発の 13mm と同じ）・散布 300 m で 45 m・最小 36 m（ベタ付けでも撃ち抜かれすぎない＝甲板の手持ちの機銃）・水柱 1.0・火災 1%・機関 1%。模擬（scripts/transport-mg-sim、N 1000、止まった Elco 80 が舷側で 50 秒、火災は消さない）: 200 m で HP −24（10〜90% 12〜36）・死傷 2.4 名、250 m で −22・2.2 名、300 m で −15・1.5 名、350 m で 0。50 秒では沈まない（輸送船を砲で沈める 300 m の平均 55 秒と同じ長さ）。値はどれも史料なし)"
         }
       ],
       "searchlight": null,

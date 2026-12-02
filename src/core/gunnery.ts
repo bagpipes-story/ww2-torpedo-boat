@@ -24,6 +24,13 @@ export interface GunParams {
   /** 命中時に火災・機関損傷を起こす確率 */
   fireChance: number;
   engineDamageChance: number;
+  /**
+   * 照らされていなくても、艦が艇を見つけていて煙幕に遮られていなければ撃つ近くの機銃（v0.9.1 IP2。輸送船の close_guns＝config/transport-mg-data だけが付ける）。
+   * 無い砲は鍵ごと無い（今の砲の params・発射の判断・乱数の引き方は同じ）
+   */
+  firesWhenSighted?: true;
+  /** 散布の円の最小半径 m（v0.9.1 IP2。近くの機銃だけ。ベタ付けでも撃ち抜かれすぎない＝甲板から手で振る機銃）。無い砲は鍵ごと無い */
+  minDispersionM?: number;
 }
 
 /** 命中の適用に要る部分だけ（味方機の掃射（v0.3.3）も砲弾と同じ経路で被害を適用する） */
@@ -184,6 +191,8 @@ export function updateGuns(
   realDt: number,
   dt: number,
   events: ShellEvents,
+  /** 艦が艇を見つけていて煙幕に遮られていない（firesWhenSighted の砲だけが読む。v0.9.1 IP2。既定 false＝今までの呼び出し） */
+  sighted: boolean = false,
 ): void {
   const dx = player.x - ship.x;
   const dy = player.y - ship.y;
@@ -195,7 +204,7 @@ export function updateGuns(
     const gun = p.guns[i]!;
     const cd = Math.max(g.gunCooldownS[i]! - realDt, -realDt);
     g.gunCooldownS[i] = cd;
-    if (!canFire || !g.illuminated || cd > 0 || d2 > gun.effectiveM * gun.effectiveM) {
+    if (!canFire || !(g.illuminated || (sighted && gun.firesWhenSighted === true)) || cd > 0 || d2 > gun.effectiveM * gun.effectiveM) {
       if (cd < 0) g.gunCooldownS[i] = 0; // 撃てない間は負の残りを溜めない（照らした瞬間の一斉発射を防ぐ）
       continue;
     }
@@ -205,7 +214,8 @@ export function updateGuns(
     g.gunCooldownS[i] = cd + 60 / (gun.roundsPerMinPerGun * gun.count);
     // 見越し点（解が無ければ現在位置）＋ ばらつき: 半径 dispersion × (距離/有効射程) の円盤に一様に落ちる（r = R√u。shells.ts）。
     // 当初の「軸ごとに 2 つの一様乱数の平均」は中央に寄りすぎて見積もりの約 2 倍の命中率になった（レビューで判明）
-    launchShell(shell, ship.x, ship.y, player.x, player.y, pvx, pvy, gun.shellSpeedMps, (gun.dispersionM * Math.sqrt(d2)) / gun.effectiveM, i, rng);
+    const disp = (gun.dispersionM * Math.sqrt(d2)) / gun.effectiveM;
+    launchShell(shell, ship.x, ship.y, player.x, player.y, pvx, pvy, gun.shellSpeedMps, gun.minDispersionM === undefined ? disp : Math.max(disp, gun.minDispersionM), i, rng);
     events.onFire(i, ship.x, ship.y);
   }
   // 飛行と着弾

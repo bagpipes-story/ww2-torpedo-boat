@@ -57,6 +57,7 @@ export function armsResultPart(w: { readonly arms: ArmsStep | null }): { arms?: 
       downsSortie: a.downsBy[AA_SRC_SORTIE]!,
       blindTorpedoes: a.blindTorpedoes,
       blindKind: a.blindKind,
+      ...(a.tgun !== null && a.tgun.state.hits > 0 ? { transportGunHits: a.tgun.state.hits, transportGunSunk: a.tgun.state.sunkBy !== 0 } : {}), // 輸送船に重い組が当たった夜だけ（v0.9.1 IP1）
     },
   };
 }
