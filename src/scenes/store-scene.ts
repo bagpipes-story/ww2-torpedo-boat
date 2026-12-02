@@ -11,7 +11,6 @@ import {
   STORE_BACK_JA,
   STORE_BACK_PX,
   STORE_BUY_JA,
-  STORE_CARD_COMPACT_PAD_Y,
   STORE_CARD_STATE_PX,
   STORE_CARD_SUB_PX,
   STORE_CARD_TITLE_PX,
@@ -35,9 +34,9 @@ import {
   STORE_TITLE_Y,
   STORE_UNEQUIP_JA,
   STORE_WALLET_PX,
-  STORE_CARD_COMPACT_FROM,
   storeActionRect,
   storeBackRect,
+  storeCardPadY,
   storeCardRect,
   storeGridBottom,
   storeGridLeft,
@@ -105,7 +104,7 @@ export class StoreScene extends Phaser.Scene {
     this.add.text(wa.x, wa.y, walletJa(this.state.points), hudTextStyle(STORE_WALLET_PX, HUD_COLOR_STRONG)).setOrigin(1, 0.5).setDepth(DEPTH.hud);
 
     // 品の格子（1 枚に 題・効きの短い文・右に状態）。押すと選ぶ（説明と主ボタンだけ変わる）
-    const compact = n >= STORE_CARD_COMPACT_FROM;
+    const padY = storeCardPadY(n); // 7 品から 10・9 品から 5（v0.9.2）
     this.items.forEach((it, i) => {
       const r = storeCardRect(i, n, GAME_WIDTH);
       const st = storeCardState(this.state, it, this.progress);
@@ -117,7 +116,7 @@ export class StoreScene extends Phaser.Scene {
           titlePx: STORE_CARD_TITLE_PX,
           sub: storeCardSubJa(data, it), // ご褒美（v0.9.0 IP3）は「ご褒美（ハード史実デフォルト全13任務達成）」（IP4）
           subPx: STORE_CARD_SUB_PX,
-          ...(compact ? { padY: STORE_CARD_COMPACT_PAD_Y } : {}),
+          ...(padY !== undefined ? { padY } : {}),
           right: st.text,
           rightPx: STORE_CARD_STATE_PX,
           rightColor: TONE_COLOR[st.tone],

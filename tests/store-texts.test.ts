@@ -15,7 +15,7 @@ describe('文（ui/store-texts）', () => {
     expect([0, 999, 1000, 12345, 1234567].map(formatPoints)).toEqual(['0', '999', '1,000', '12,345', '1,234,567']);
     expect(walletJa(20000)).toBe('所持 20,000 点');
   });
-  it('効きの短い文は data の値から（4 品＋v0.9.1 の砲と機関 3 品＋ご褒美。v0.9.0 IP3）', () => {
+  it('効きの短い文は data の値から（4 品＋v0.9.1 の砲と機関 3 品＋v0.9.2 の SO レーダー＋ご褒美。v0.9.0 IP3）', () => {
     expect(cat.items.map((x) => [x.id, storeEffectJa(gameData, x)])).toEqual([
       ['fuel_tank', '燃料の割当 ×1.25'],
       ['smoke_large', '煙幕 8 秒 ・ 次まで 15 秒'],
@@ -24,6 +24,7 @@ describe('文（ui/store-texts）', () => {
       ['gun_37mm', '37mm +75 発/分 ・ 弾倉 +30 発'],
       ['gun_40mm', '40mm +75 発/分 ・ 弾倉 +30 発'],
       ['engine_tuned', '最大速力 +2 kt ・ 加速 ×1.1'],
+      ['radar_so', '艦の位置 4,000 m ・ 掃引 3 秒'],
       ['crew_veteran', '弾倉交換 2.0 秒 ・ 消火 0.6 秒'],
     ]);
   });

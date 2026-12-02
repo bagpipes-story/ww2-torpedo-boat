@@ -3,6 +3,7 @@
 import type { GameData } from '../config/game-data';
 import { effectiveStoreItems } from '../config/custom-loadout';
 import { getStoreCatalogue } from '../config/store-data';
+import { getRadarData } from '../config/radar-mission-data';
 import { BRIEF_LOADOUT_SUB_MAX_PX, BRIEF_LOADOUT_SUB_PX, RESULT_CUSTOM_TAG_JA, STORE_EQUIPPED_JA, STORE_UNEQUIPPED_JA } from '../config/store-layout-config';
 import { storeRewardJa } from '../config/trophy-config';
 import type { StoreItem, StoreState } from '../core/store';
@@ -44,6 +45,10 @@ export function storeEffectJa(data: GameData, item: StoreItem): string {
       return `${e.labelJa} +${e.group.roundsPerMin} 発/分 ・ 弾倉 +${e.magazineAdd} 発`;
     case 'boat_engine':
       return `最大速力 +${e.speedAddKt} kt ・ 加速 ×${e.accelFactor}`;
+    case 'mission_radar': {
+      const r = getRadarData(data).models[e.model]!; // 型は Boot の V-S2 で radar.models にある
+      return `艦の位置 ${formatPoints(r.ship_range_m)} m ・ 掃引 ${r.sweep_s} 秒`;
+    }
   }
 }
 

@@ -29,13 +29,13 @@ const FROZEN = deepFreeze(clone());
 const custom = (id: string, items: string[], hard = false, historical = false) => ({ ...directSortie(id, 1, 'none', hard, historical), custom: { items } });
 
 describe('デフォルトは base そのもの（ビット同一の芯）', () => {
-  it('条件の任務は 13（data の open.campaigns の遊べる任務）・品は v0.9.0 の数の 4 つ＋v0.9.1 の砲と機関の 3 つ＋ご褒美 1 つ（IP3。歴戦の乗員＝最後の枠）', () => {
+  it('条件の任務は 13（data の open.campaigns の遊べる任務）・品は v0.9.0 の数の 4 つ＋v0.9.1 の砲と機関の 3 つ＋v0.9.2 の SO レーダー＋ご褒美 1 つ（IP3。歴戦の乗員＝最後の枠）', () => {
     expect(MISSIONS).toHaveLength(13);
     expect(getStoreCatalogue(gameData).openMissionIds).toEqual(MISSIONS);
-    expect(ITEMS).toEqual(['fuel_tank', 'smoke_large', 'torp_mk13', 'torp_rack6', 'gun_37mm', 'gun_40mm', 'engine_tuned', 'crew_veteran']);
+    expect(ITEMS).toEqual(['fuel_tank', 'smoke_large', 'torp_mk13', 'torp_rack6', 'gun_37mm', 'gun_40mm', 'engine_tuned', 'radar_so', 'crew_veteran']);
     expect(getStoreCatalogue(gameData).items.map((x) => [x.id, x.reward, x.price])).toEqual([
       ['fuel_tank', false, 3000], ['smoke_large', false, 4000], ['torp_mk13', false, 4000], ['torp_rack6', false, 8000],
-      ['gun_37mm', false, 3000], ['gun_40mm', false, 5000], ['engine_tuned', false, 6000], ['crew_veteran', true, 0],
+      ['gun_37mm', false, 3000], ['gun_40mm', false, 5000], ['engine_tuned', false, 6000], ['radar_so', false, 10000], ['crew_veteran', true, 0],
     ]);
   });
   it.each(VARIANTS)('$id hard=$hard: デフォルトの出撃（custom の鍵なし）は史実モードでも toBe。史実モードのカスタムは史実オフのカスタムと同じ data・同じ印（v0.9.0 IP1）', ({ id, hard }) => {
@@ -64,12 +64,12 @@ describe('デフォルトは base そのもの（ビット同一の芯）', () =
 });
 
 describe('効く品と効き', () => {
-  it('任務ごとに効く品（表の順）: 燃料・煙幕・40mm は米の 7 任務、Mk 13 は Mk 8 の Elco 80 の任務（us_02・us_04）、架台 6 は Elco 80・Higgins（us_02〜us_07）、37mm は Elco 77（us_01）、機関は us_07 を除く 6 任務', () => {
+  it('任務ごとに効く品（表の順）: 燃料・煙幕・40mm は米の 7 任務、Mk 13 は Mk 8 の Elco 80 の任務（us_02・us_04）、架台 6 は Elco 80・Higgins（us_02〜us_07）、37mm は Elco 77（us_01）、機関は us_07 を除く 6 任務、SO レーダーはレーダーの無い艦の夜（us_01・us_02。v0.9.2）', () => {
     const got = Object.fromEntries(MISSIONS.filter((m) => m.startsWith('us_')).map((id) => [id, effectiveStoreItems(gameData, id, ITEMS)]));
     const G = ['gun_40mm', 'engine_tuned', 'crew_veteran'];
     expect(got).toEqual({
-      us_01: ['fuel_tank', 'smoke_large', 'gun_37mm', ...G],
-      us_02: ['fuel_tank', 'smoke_large', 'torp_mk13', 'torp_rack6', ...G],
+      us_01: ['fuel_tank', 'smoke_large', 'gun_37mm', 'gun_40mm', 'engine_tuned', 'radar_so', 'crew_veteran'],
+      us_02: ['fuel_tank', 'smoke_large', 'torp_mk13', 'torp_rack6', 'gun_40mm', 'engine_tuned', 'radar_so', 'crew_veteran'],
       us_03: ['fuel_tank', 'smoke_large', 'torp_rack6', ...G],
       us_04: ['fuel_tank', 'smoke_large', 'torp_mk13', 'torp_rack6', ...G],
       us_05: ['fuel_tank', 'smoke_large', 'torp_rack6', ...G],

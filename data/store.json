@@ -1,6 +1,6 @@
 {
-  "$schema_note": "ストア（v0.9.0。spec-v0900 §4.2・§4.5）。任務の得点をストアの点として貯め、13 任務（open.campaigns の遊べる任務）をすべて達成した端末で開く店の品と貯め方。数値はすべて design（史実の値ではない）。品の効きは data の鍵を写して直す（config/custom-loadout の copy-on-write。base の data は書き換えない）。効きの形は effect.kind の 7 つだけ（config/store-data の V-S1）: mission_torpedo（任務の torpedo_type を替える）・boat_torpedo_count（艇の torpedoes.count）・boat_smoke（艇の smoke.duration_s・cooldown_s）・mission_fuel_factor（任務の v0_1_prototype.fuel_allotment_gal に掛ける）・boat_crew・boat_gun_heavy（v0.9.1。艇の gun_battery に重い組を足す。merge_into の組を持つ艇はその発射速度に足す。弾倉 magazine.rounds に magazine_add 発。2 つの砲の品は足し合わせる）・boat_engine（v0.9.1。艇の speed_max_kt と accel_mps2。fuel_hours_full は燃料曲線の指数を保つ値へ）。boats は効く艇の id（任務の player_boat）、boat_condition は艇の記録が満たす条件（点で区切った鍵 → 値）、exclude_missions は効かない任務、shared_ok は自艇の記録を自艇以外も読む所（escort・evac・rescue_player_full）のうち、触ってよい物（V-S4）。日本の艇には品を置かない（ユーザーの決め Q2 の設計の既定＝弱者視点）。kind は equipment（点で交換）と reward（v0.9.0 IP3 のご褒美。price を持たず reward_rule の条件で渡す）（v0.10 の殴り込みの味方は ally の予約）。効きの形 boat_crew（v0.9.0 IP3）は艇の gun_battery.magazine.reload_s と damage.extinguish_hold_s。",
-  "version": "0.9.1",
+  "$schema_note": "ストア（v0.9.0。spec-v0900 §4.2・§4.5）。任務の得点をストアの点として貯め、13 任務（open.campaigns の遊べる任務）をすべて達成した端末で開く店の品と貯め方。数値はすべて design（史実の値ではない）。品の効きは data の鍵を写して直す（config/custom-loadout の copy-on-write。base の data は書き換えない）。効きの形は effect.kind の 8 つだけ（config/store-data の V-S1）: mission_torpedo（任務の torpedo_type を替える）・boat_torpedo_count（艇の torpedoes.count）・boat_smoke（艇の smoke.duration_s・cooldown_s）・mission_fuel_factor（任務の v0_1_prototype.fuel_allotment_gal に掛ける）・boat_crew・boat_gun_heavy（v0.9.1。艇の gun_battery に重い組を足す。merge_into の組を持つ艇はその発射速度に足す。弾倉 magazine.rounds に magazine_add 発。2 つの砲の品は足し合わせる）・boat_engine（v0.9.1。艇の speed_max_kt と accel_mps2。fuel_hours_full は燃料曲線の指数を保つ値へ）。mission_radar（v0.9.2。レーダーの無い任務の v0_1_prototype.radar に型 model と付き方 fit の block を足し、艇の radar に boat_radar の型と射程を写す。block には store_item の印＝V-R2 の日付の検査の外）。boats は効く艇の id（任務の player_boat）、boat_condition は艇の記録が満たす条件（点で区切った鍵 → 値）、exclude_missions は効かない任務、shared_ok は自艇の記録を自艇以外も読む所（escort・evac・rescue_player_full）のうち、触ってよい物（V-S4）。日本の艇には品を置かない（ユーザーの決め Q2 の設計の既定＝弱者視点）。kind は equipment（点で交換）と reward（v0.9.0 IP3 のご褒美。price を持たず reward_rule の条件で渡す）（v0.10 の殴り込みの味方は ally の予約）。効きの形 boat_crew（v0.9.0 IP3）は艇の gun_battery.magazine.reload_s と damage.extinguish_hold_s。",
+  "version": "0.9.2",
   "open": {
     "campaigns": ["us_pt", "jp_hard"],
     "grant_points": 3000,
@@ -101,6 +101,18 @@
       "shared_ok": ["escort"],
       "effect": { "kind": "boat_engine", "speed_add_kt": 2, "accel_factor": 1.1 },
       "source": "design (v0.9.1・spec-v0900 §4.2 の設計の既定。fuel_hours_full は core/fuel の fuelHoursFullKeepingExponent で燃料曲線の指数が変わらない値へ（Elco 80 6 → 5.487 h・Elco 77 5.5 → 5.021 h。最大速力だけ上げると指数が変わり巡航でも減り方が変わる）。静音の上限と速力帯は変えない（見つかりにくさの芯）。us_07 は対象外（Higgins は boats に無い。S ボートの追撃 40 kt は自艇の最大速力より速い＝config/pt-mission-data。V-S2 は pt_boats のいる任務に機関の品が効くと止める）。us_01 の要人の僚艇（escort.boat＝同じ us_elco77）は同じ記録の速さと加速を読むので一緒に速くなる（shared_ok escort。遅れない）)"
+    },
+    {
+      "id": "radar_so",
+      "kind": "equipment",
+      "name_ja": "SO レーダー",
+      "short_ja": "レーダー",
+      "desc_ja": "艦の位置だけを緑の輪で出す（種類・針路は出ない・陸のそばは映らない・敵は気づかない）。us_01・us_02。PT に載ったのは 1943 年半ばから＝この 2 つの夜には史実で無かった",
+      "price": 10000,
+      "boats": ["us_elco77", "us_elco80"],
+      "exclude_missions": ["us_03", "us_04", "us_05", "us_06"],
+      "effect": { "kind": "mission_radar", "model": "so_early", "fit": "own", "boat_radar": { "type": "SO", "range_m": 31000 } },
+      "source": "design (v0.9.2・spec-v0900 §4.2 の値段 10,000（CHANGELOG v0.9.1「v0.9.2 のレーダー 10,000」）。効きはレーダーの block の無い夜に us_04 と同じレーダー（v0.8.0）を足すだけ: 型 so_early（hit_rate_model.json の radar.models。1943 年の初期の SO を海域の縮尺に縮めた値＝艦 4,000 m・小さい艇 1,200 m・掃引 3 秒・陸の反射 400 m）・付き方 own（自艇の装備。分隊の先頭の役は無い）。目とは別の感覚（D-R1）で発見・視程・見越し点マーカー・敵の AI・命中率・乱数は何も変えない＝世界は品の無いカスタムと同じ。boat_radar は自艇の radar に写す型と射程（Elco 80・Higgins の史実の記録 SO 31,000 m と同じ値。Elco 77 は range_m 0 のまま base を変えず、写しだけが積む）。史実の広がり（V-R2 の日付。SO は 1943-07 から）はストアの品では見ない（時代外れはストアの選び＝1942 年の Elco 77 の 37mm と同じ作法）。us_01（1942-03）・us_02（1942-12）は史実では無かった＝desc_ja に書く。外す任務: us_04〜us_06 は史実で積む（block がある）・us_03 はレーダーが掃引するのは艦の隊だけ（systems/world-radar）で大発は渡さず、渡しても大発の航跡は岸から 200 m＝陸の反射 400 m の内で映らない（効いても何も出ない）・us_07 は Higgins で boats に無い（昼・設計の既定 ⑧ レーダーなし）。日本の艇には置かない（弱者視点）)"
     },
     {
       "id": "crew_veteran",
