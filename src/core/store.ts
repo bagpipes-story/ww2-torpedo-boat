@@ -2,6 +2,7 @@
 // 品の表の読み出しと検査は config/store-data（V-S1〜V-S4）、data の上書きは config/custom-loadout、localStorage は systems/store-storage。
 // 保存の形（1 つの鍵 night-hunters.store）: { v: 1, points, owned: [...], off: [...], mode: "default"|"custom", granted }。交換は「点を引く」と「持ち物に足す」を
 // 同じ 1 つの文字列で書く（半分だけ書けた状態を作らない）。読めない・壊れた時は 0 点・持ち物なし・デフォルト（kpi-record の作法）。
+import type { RadarFit } from './radar-data';
 
 /** 品の効きの形（data/store.json の effect.kind。これ以外は Boot で止める） */
 export type StoreEffect =
@@ -23,7 +24,12 @@ export type StoreEffect =
       readonly labelJa: string;
     }
   /** 艇の機関（v0.9.1。機関の整備）: speed_max_kt に speedAddKt・accel_mps2 に accelFactor を掛け、fuel_hours_full は燃料曲線の指数が同じ値へ（core/fuel の fuelHoursFullKeepingExponent） */
-  | { readonly kind: 'boat_engine'; readonly speedAddKt: number; readonly accelFactor: number };
+  | { readonly kind: 'boat_engine'; readonly speedAddKt: number; readonly accelFactor: number }
+  /**
+   * 任務のレーダー（v0.9.2。SO レーダー）: レーダーの block の無い任務の v0_1_prototype.radar に { model, fit } を足し（hit_rate_model.json の radar.models の型）、自艇の radar に
+   * 型の名 boatRadarType と射程 boatRadarRangeM を写す（Elco 77 の range_m 0 を base の記録を変えずに積む）。日付の検査 V-R2 はストアの品の外（config/radar-mission-data の store_item）
+   */
+  | { readonly kind: 'mission_radar'; readonly model: string; readonly fit: RadarFit; readonly boatRadarType: string; readonly boatRadarRangeM: number };
 
 export type StoreEffectKind = StoreEffect['kind'];
 

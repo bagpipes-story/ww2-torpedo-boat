@@ -2,7 +2,9 @@
 // 自艇（boats.json の radar）・月の視程・海域から世界の値（RadarSetup＝core/radar-data の RadarParams）を組み、起動時の検査 V-R1〜V-R5 をする（例外は鍵を名指す日本語）。
 // 型の値の形と V-R4 は core/radar-data。PrototypeMission に鍵は足さない（block は生の proto から読む。evac-mission-data と同じ作法）。
 // world-setup が組み立てのたびに（radarSetupPart）、Boot が radar の data と全任務（ハードも）を 1 回（validateRadarMissions）呼ぶ。
-// v0.9 のストアは任務の block の無い任務に { model, fit: own } を足す形（spec §2.3。V-R2 の日付の検査はその外から）。
+// v0.9 のストアは任務の block の無い任務に { model, fit: own } を足す形（spec §2.3。V-R2 の日付の検査はその外から）。v0.9.2: ストアの SO レーダー（data/store.json の radar_so）は
+// config/custom-loadout が block に store_item を付けて足し、自艇の radar に型と射程を写す。store_item の block は V-R2 の日付を見ない（型と射程・V-R1・V-R3・V-R5 は同じ）。
+// missions_seed の block には store_item を置かない（validateRadarMissions が止める＝デフォルトの世界はいつも日付の検査を通る）。
 import { getVisibilityParams, type GameData, type PrototypeMission } from './game-data';
 import { getPrototypeMission, hasHardVariant } from './mission-data';
 import { radarParamsFromData, readRadarBlock, readRadarData, type RadarDataRecord, type RadarParams } from '../core/radar-data';
@@ -53,11 +55,14 @@ export function getRadarParams(data: GameData, mission: PrototypeMission): Radar
   const range = r?.['range_m'];
   if (!(typeof range === 'number' && range > 0)) bad('V-R2', `boats.json の ${mission.playerBoatId}.radar.range_m は正（${String(range)}。レーダーを積まない艇）`);
   if (!(typeof r?.['type'] === 'string' && r['type'] !== '')) bad('V-R2', `boats.json の ${mission.playerBoatId}.radar.type（型の名）が無い`);
-  const from = r?.['available_from'];
-  const date = m['date'];
-  if (typeof from !== 'string' || !YEAR_MONTH_RE.test(from)) bad('V-R2', `boats.json の ${mission.playerBoatId}.radar.available_from は YYYY-MM（${String(from)}）`);
-  if (typeof date !== 'string' || !DATE_RE.test(date)) bad('V-R2', `${mission.id}.date は YYYY-MM-DD（${String(date)}）`);
-  if ((from as string) > (date as string).slice(0, 7)) bad('V-R2', `boats.json の ${mission.playerBoatId}.radar.available_from（${String(from)}）は任務の date（${String(date)}）以前（史実の広がり）`);
+  if (b.store_item === undefined) {
+    // 史実の広がり（ストアの品が足した block は見ない＝時代外れはストアの選び。v0.9.2）
+    const from = r?.['available_from'];
+    const date = m['date'];
+    if (typeof from !== 'string' || !YEAR_MONTH_RE.test(from)) bad('V-R2', `boats.json の ${mission.playerBoatId}.radar.available_from は YYYY-MM（${String(from)}）`);
+    if (typeof date !== 'string' || !DATE_RE.test(date)) bad('V-R2', `${mission.id}.date は YYYY-MM-DD（${String(date)}）`);
+    if ((from as string) > (date as string).slice(0, 7)) bad('V-R2', `boats.json の ${mission.playerBoatId}.radar.available_from（${String(from)}）は任務の date（${String(date)}）以前（史実の広がり）`);
+  }
   // V-R3 射程: 月の自艇の視程より遠く（目とは別の感覚）・海域の対角以下
   const vis = playerVisRangeM(getVisibilityParams(data, mission.moon, false));
   const diag = Math.hypot(mission.bounds.width, mission.bounds.height);
@@ -79,6 +84,8 @@ export function validateRadarMissions(data: GameData): RadarSetup | null {
   for (const m of data.missionsSeed.missions as readonly Rec[]) {
     const id = m['id'];
     if (typeof id !== 'string' || !m['v0_1_prototype']) continue;
+    const raw = (m['v0_1_prototype'] as Rec)['radar'];
+    if (typeof raw === 'object' && raw !== null && 'store_item' in raw) throw new Error(`${id}.v0_1_prototype.radar: store_item はストアの写し（config/custom-loadout）だけが付ける（missions_seed には置かない。V-R2・spec-v0800 §3.3）`);
     for (const hard of hasHardVariant(data, id) ? [false, true] : [false]) {
       const p = getRadarParams(data, getPrototypeMission(data, id, hard));
       if (p && !first) first = p;

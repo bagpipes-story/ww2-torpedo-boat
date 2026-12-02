@@ -16,10 +16,13 @@ import {
   BRIEF_LOADOUT_PX,
   BRIEF_LOADOUT_SUB_MAX_PX,
   BRIEF_LOADOUT_SUB_PX,
+  STORE_CARD_DENSE_PAD_Y,
   STORE_CARD_STATE_PX,
   STORE_CARD_SUB_PX,
   STORE_CARD_TITLE_PX,
   STORE_DESC_GAP,
+  STORE_DESC_LINE_GAP,
+  STORE_DESC_PX,
   STORE_DESC_WRAP,
   STORE_HINT_JA,
   STORE_HINT_PX,
@@ -36,8 +39,11 @@ import {
   briefLoadoutRect,
   storeActionRect,
   storeBackRect,
+  storeCardH,
+  storeCardPadY,
   storeCardRect,
   storeGridBottom,
+  storeGridGapY,
   storeGridLeft,
   type Rect,
 } from '../src/config/store-layout-config';
@@ -127,6 +133,20 @@ describe('ストアの画面', () => {
     expect(storeCardRect(7, 8, 1280).y + storeCardRect(7, 8, 1280).h).toBe(storeGridBottom(8));
     expect(storeGridBottom(8)).toBeLessThan(storeActionRect(1280).y - 80);
   });
+  it('9 品から（v0.9.2 の SO レーダー）は 64 px・間 8・余白 5 で 5 段の下端 492（8 品の 4 段 480 と 12 違い）。説明の 3 行と効く任務（22 px）が左下の一言（2 行）の上に収まり、題と 2 行目が枠の内', () => {
+    expect(ITEMS).toHaveLength(9);
+    expect([storeCardH(8), storeCardH(9), storeGridGapY(8), storeGridGapY(9), storeCardPadY(6), storeCardPadY(8), storeCardPadY(9)]).toEqual([76, 64, 12, 8, undefined, 10, 5]);
+    expect([storeGridBottom(8), storeGridBottom(9), storeGridBottom(10)]).toEqual([480, 492, 492]);
+    expect(storeCardRect(8, 9, 1280)).toEqual({ x: 31, y: 140 + 4 * 72, w: 597, h: 64 });
+    const descTop = storeGridBottom(9) + STORE_DESC_GAP;
+    const descBottom = descTop + 3 * STORE_DESC_PX * LINE_H + STORE_DESC_LINE_GAP + STORE_DESC_PX * LINE_H; // 説明 3 行＋効く任務 1 行
+    const hintTop = 720 - STORE_MARGIN - STORE_HINT_JA.split('\n').length * STORE_HINT_PX * LINE_H;
+    expect(descBottom).toBeLessThan(hintTop);
+    // 品の説明は 3 行まで（見積もりの幅・22 px で 832 を 3 本）
+    for (const it of ITEMS) expect(Math.ceil(textWidthPx(it.descJa, STORE_DESC_PX) / STORE_DESC_WRAP), it.id).toBeLessThanOrEqual(3);
+    // 題（26 px）の上端＋行の高さ ≤ 2 行目（18 px）の上端＋2（字の箱が 2 px まで重なってよい＝字形は離れる。ヘッドレスの画面写しで確かめた）
+    expect(STORE_CARD_DENSE_PAD_Y + STORE_CARD_TITLE_PX * LINE_H).toBeLessThanOrEqual(64 - STORE_CARD_DENSE_PAD_Y - STORE_CARD_SUB_PX * LINE_H + 2);
+  });
   it('1 枚の題（26 px）＋右の状態（22 px）と 2 行目（18 px。効きの短い文・ご褒美は札）は枠の余白の内（品の全部・状態のいちばん長い物。ご褒美の進み 13/13 も）', () => {
     expect(ITEMS.filter((x) => x.reward).map((x) => x.id)).toEqual(['crew_veteran']); // v0.9.0 IP3
     for (const it of ITEMS) {
@@ -158,7 +178,7 @@ describe('Briefing の「装備: デフォルト／カスタム」', () => {
     expect(loadoutSubJa(shorts)).toMatch(/ ほか \d$/);
     expect(textWidthPx(loadoutSubJa(shorts), BRIEF_LOADOUT_SUB_PX)).toBeLessThanOrEqual(inner);
     const many = [...shorts, '40mm', '37mm', '機関の整備', 'SO レーダー'];
-    expect(loadoutSubJa(many)).toMatch(/ ほか \d$/);
+    expect(loadoutSubJa(many)).toMatch(/ ほか \d+$/); // v0.9.2 で品 9 つ＋4＝「ほか 10」
     expect(textWidthPx(loadoutSubJa(many), BRIEF_LOADOUT_SUB_PX)).toBeLessThanOrEqual(inner);
   });
   it('遊べる任務（13・ノーマルとハード）に港の空襲（harbor_fire_explosion の 2 択＝同じ下の帯）は無い。入れる時は切り替えを上の帯へ移す（今は空襲の夜には切り替えを出さない）', () => {

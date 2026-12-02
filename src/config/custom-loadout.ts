@@ -36,6 +36,8 @@ function itemChanges(data: GameData, item: StoreItem, m: Rec): boolean {
       return true; // 組を足すか発射速度を足す（検査 V-S2 で艇に砲がある）
     case 'boat_engine':
       return e.speedAddKt !== 0 || e.accelFactor !== 1;
+    case 'mission_radar':
+      return (m['v0_1_prototype'] as Rec)['radar'] === undefined; // レーダーの無い任務だけ（V-S2 で狙う任務はみな無い）
   }
 }
 
@@ -112,6 +114,11 @@ export function applyStoreItems(base: GameData, missionId: string, ids: readonly
         boat['accel_mps2'] = (boat['accel_mps2'] as number) * e.accelFactor;
         break;
       }
+      case 'mission_radar':
+        // SO レーダー（v0.9.2）: 任務の block（store_item の印＝V-R2 の日付を見ない）と、自艇の radar に型と射程（Elco 77 の range_m 0 も。base の記録は変えない）
+        proto['radar'] = { model: e.model, fit: e.fit, source: `design (ストアの品 ${id}。config/custom-loadout)`, store_item: id };
+        boat['radar'] = { ...(boat['radar'] as Rec | undefined), type: e.boatRadarType, range_m: e.boatRadarRangeM };
+        break;
     }
   }
   m['v0_1_prototype'] = proto;

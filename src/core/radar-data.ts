@@ -10,6 +10,11 @@ export type RadarFit = (typeof RADAR_FITS)[number];
 export const RADAR_DATA_KEYS = ['note', 'aircraft', 'models', 'source'] as const;
 export const RADAR_MODEL_KEYS = ['ship_range_m', 'small_range_m', 'sweep_s', 'land_clutter_m', 'position_step_m', 'source'] as const;
 export const RADAR_BLOCK_KEYS = ['model', 'fit', 'source'] as const;
+/**
+ * 任務の block の任意の鍵（v0.9.2）: store_item はストアの品（data/store.json の id）が足した block の印。config/custom-loadout の写しだけが付け（missions_seed には置かない＝Boot の
+ * validateRadarMissions が止める）、付いた block は V-R2 の日付（史実の広がり）を見ない（時代外れはストアの選び。艇の型と射程は見る）
+ */
+export const RADAR_BLOCK_OPTIONAL_KEYS = ['store_item'] as const;
 /** V-R4: 掃引の秒の幅（実秒）と丸めの最小 m */
 export const RADAR_SWEEP_MIN_S = 1;
 export const RADAR_SWEEP_MAX_S = 5;
@@ -35,6 +40,8 @@ export interface RadarBlock {
   model: string;
   fit: RadarFit;
   source: string;
+  /** ストアの品が足した block（v0.9.2。RADAR_BLOCK_OPTIONAL_KEYS） */
+  store_item?: string;
 }
 
 /** レーダーの世界の値（WorldSetup.radar。S1 の core/radar・S2 の systems/world-radar が読む）。距離の比べは 2 乗で持つ */
@@ -61,11 +68,11 @@ const isObj = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const nonEmpty = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
 
-/** 鍵はちょうど keys（知らない鍵・欠けを名指す） */
-function closedKeys(raw: Rec, keys: readonly string[], bad: (msg: string) => never): void {
-  const unknown = Object.keys(raw).filter((k) => !keys.includes(k));
+/** 鍵はちょうど keys（と任意の optional。知らない鍵・欠けを名指す） */
+function closedKeys(raw: Rec, keys: readonly string[], bad: (msg: string) => never, optional: readonly string[] = []): void {
+  const unknown = Object.keys(raw).filter((k) => !keys.includes(k) && !optional.includes(k));
   const missing = keys.filter((k) => !(k in raw));
-  if (unknown.length > 0 || missing.length > 0) bad(`鍵はちょうど ${keys.join('・')}（知らない鍵 ${unknown.join('・') || 'なし'}・欠け ${missing.join('・') || 'なし'}）`);
+  if (unknown.length > 0 || missing.length > 0) bad(`鍵はちょうど ${keys.join('・')}${optional.length > 0 ? `（任意 ${optional.join('・')}）` : ''}（知らない鍵 ${unknown.join('・') || 'なし'}・欠け ${missing.join('・') || 'なし'}）`);
 }
 
 /** V-R4 の 1 型: 数・射程は正・小さい艇の射程は 0〜艦の射程・掃引は 1〜5 秒・陸の反射は 0 以上・丸めは 1 m 以上。label は「hit_rate_model.json の radar.models.<id>」 */
@@ -101,13 +108,14 @@ export function readRadarData(raw: unknown, label: string): RadarDataRecord {
   return raw as unknown as RadarDataRecord;
 }
 
-/** v0_1_prototype.radar の形: 鍵はちょうど 3 個・model と source は空でない文字列・fit は leader か own（V-R1 の形。model が models にあるかは config） */
+/** v0_1_prototype.radar の形: 鍵はちょうど 3 個（と任意の store_item）・model と source は空でない文字列・fit は leader か own（V-R1 の形。model が models にあるかは config） */
 export function readRadarBlock(raw: unknown, label: string): RadarBlock {
   const bad = (msg: string): never => {
     throw new Error(`${label}: ${msg}（V-R1・spec-v0800 §3.3）`);
   };
   if (!isObj(raw)) return bad('object でない');
-  closedKeys(raw, RADAR_BLOCK_KEYS, bad);
+  closedKeys(raw, RADAR_BLOCK_KEYS, bad, RADAR_BLOCK_OPTIONAL_KEYS);
+  if ('store_item' in raw && !nonEmpty(raw['store_item'])) bad('store_item は空でない文字列（ストアの品の id）');
   if (!nonEmpty(raw['model'])) bad('model は空でない文字列（hit_rate_model.json の radar.models の鍵）');
   if (!(RADAR_FITS as readonly unknown[]).includes(raw['fit'])) bad(`fit は ${RADAR_FITS.join('・')} のどれか（${String(raw['fit'])}）`);
   if (!nonEmpty(raw['source'])) bad('source は空でない文字列');

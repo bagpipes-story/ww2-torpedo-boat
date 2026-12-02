@@ -53,7 +53,8 @@ export function storeWalletAnchor(width: number): { x: number; y: number } {
 
 /**
  * 品の格子: 2 列（列 597・間 24＝幅 1,218 を中心に。Title の任務の格子と同じ幅）。行は 6 品まで 96 px、7 品からは 76 px（Title の詰めた行と同じ）・間 12・上端 140。
- * 1 枚に 題（26 px）・効きの短い文（18 px）・右に状態（22 px）
+ * 9 品から（v0.9.2 の SO レーダーで 9 品＝5 段）は 64 px・間 8・上下の余白 5（5 段の下端 492＝8 品の 4 段の 480 と 12 しか違わない＝下の説明の 3 行と効く任務が左下の一言の上に収まる。
+ * 76 px のままでは 568 で説明が一言に重なる）。1 枚に 題（26 px）・効きの短い文（18 px）・右に状態（22 px）
  */
 export const STORE_GRID_TOP = 140;
 export const STORE_GRID_COL_W = 597;
@@ -63,6 +64,10 @@ export const STORE_CARD_H = 96;
 export const STORE_CARD_COMPACT_H = 76;
 export const STORE_CARD_COMPACT_FROM = 7;
 export const STORE_CARD_COMPACT_PAD_Y = 10;
+export const STORE_CARD_DENSE_H = 64;
+export const STORE_CARD_DENSE_FROM = 9;
+export const STORE_CARD_DENSE_PAD_Y = 5;
+export const STORE_GRID_DENSE_GAP_Y = 8;
 export const STORE_CARD_TITLE_PX = 26;
 export const STORE_CARD_SUB_PX = 18;
 export const STORE_CARD_STATE_PX = 22;
@@ -70,19 +75,27 @@ export function storeGridLeft(width: number): number {
   return width / 2 - STORE_GRID_COL_W - STORE_GRID_GAP_X / 2;
 }
 export function storeCardH(n: number): number {
-  return n >= STORE_CARD_COMPACT_FROM ? STORE_CARD_COMPACT_H : STORE_CARD_H;
+  return n >= STORE_CARD_DENSE_FROM ? STORE_CARD_DENSE_H : n >= STORE_CARD_COMPACT_FROM ? STORE_CARD_COMPACT_H : STORE_CARD_H;
+}
+/** 段の間（9 品からは詰める） */
+export function storeGridGapY(n: number): number {
+  return n >= STORE_CARD_DENSE_FROM ? STORE_GRID_DENSE_GAP_Y : STORE_GRID_GAP_Y;
+}
+/** 1 枚の上下の余白（6 品までは MenuButton の既定＝undefined・7 品から 10・9 品から 5） */
+export function storeCardPadY(n: number): number | undefined {
+  return n >= STORE_CARD_DENSE_FROM ? STORE_CARD_DENSE_PAD_Y : n >= STORE_CARD_COMPACT_FROM ? STORE_CARD_COMPACT_PAD_Y : undefined;
 }
 /** i 番目の品の枠（左の列から右の列へ、上の段から下の段へ） */
 export function storeCardRect(i: number, n: number, width: number): Rect {
   const h = storeCardH(n);
   const col = i % 2;
   const row = Math.floor(i / 2);
-  return { x: storeGridLeft(width) + col * (STORE_GRID_COL_W + STORE_GRID_GAP_X), y: STORE_GRID_TOP + row * (h + STORE_GRID_GAP_Y), w: STORE_GRID_COL_W, h };
+  return { x: storeGridLeft(width) + col * (STORE_GRID_COL_W + STORE_GRID_GAP_X), y: STORE_GRID_TOP + row * (h + storeGridGapY(n)), w: STORE_GRID_COL_W, h };
 }
 /** 格子の下端 */
 export function storeGridBottom(n: number): number {
   const rows = Math.ceil(n / 2);
-  return rows === 0 ? STORE_GRID_TOP : STORE_GRID_TOP + rows * storeCardH(n) + (rows - 1) * STORE_GRID_GAP_Y;
+  return rows === 0 ? STORE_GRID_TOP : STORE_GRID_TOP + rows * storeCardH(n) + (rows - 1) * storeGridGapY(n);
 }
 
 /** 下の帯: 選んだ品の説明（22 px・幅 832・格子の左端から。格子の下 24） */
