@@ -1,0 +1,150 @@
+// 殴り込みモード（v0.10.0 S0）の世界: createRaidWorld（1 夜に 1 回だけ確保: 艇 12・味方の駆逐艦 2・艦・魚雷のプール・煙・弾＝編成の上限の固定長）と stepRaidWorld（固定ステップ 1 回）。
+// 1 ステップの順（tests/raid-world が固定する）: 時計 → 隊（方針・艇・斉射・煙幕）→ 味方の駆逐艦 → 敵の艦隊（見つける・目標・AI・探照灯・砲）→ 魚雷（走る・当たる）→ 決着。
+// 模擬（core/raid-sim）も後の段の Phaser の世界も同じ stepRaidWorld を呼ぶ（世界は fx に見た目と音の口を渡す。人の操縦は core/raid-units の raidSetManual と隊の manualInput）。
+// 決着: 旗艦が沈み始めれば勝ち・夜明け（duration_s）・撃てる魚雷が無くなり走る魚雷も決着すれば負け（隊がみな沈んでいれば全滅）。Phaser 非依存。毎ステップは確保しない。
+import type { BoatState } from './boat-motion';
+import { createDamageState, createGunneryState } from './gunnery';
+import { createMagazineLog } from './magazine-detonation';
+import { RaidAllyEvents, stepRaidAllies } from './raid-ally';
+import { RAID_POLICY_AUTO, RAID_POLICY_IDS } from './raid-data';
+import { RaidShipEvents, raidRefreshHull, stepRaidEnemy } from './raid-enemy';
+import { stepRaidSquads } from './raid-squads';
+import { raidTorpedoesRunning, stepRaidTorpedoes } from './raid-torpedoes';
+import {
+  RAID_END_DAWN, RAID_END_NONE, RAID_END_SPENT, RAID_END_WIN, RAID_END_WIPED, RAID_FLAGSHIP, RAID_PH_APPROACH, RAID_PH_LOST, RAID_SEED_ALLY_GUN, RAID_SEED_BOAT_HIT, RAID_SEED_ENEMY_GUN,
+  RAID_SEED_LOOKOUT, RAID_SEED_MAGAZINE, RAID_SEED_NIGHT, RAID_SEED_POLICY, RAID_SEED_TORPEDO, type RaidAlly, type RaidBoat, type RaidForce, type RaidFx, type RaidSetup, type RaidShip,
+  type RaidShipKit, type RaidSquad, type RaidWorld,
+} from './raid-types';
+import { raidBoatActive } from './raid-units';
+import { SeededRng } from './rng';
+import { createShipAiState } from './ship-ai';
+import { createSmokeState } from './smoke';
+import { createTorpedoState } from './torpedo';
+import { createCircles } from './torpedo-solver';
+import { degToRad, wrapDeg360 } from './units';
+
+/** 編成の検査（隊の数・方針・味方の駆逐艦の数は data の上限の内。方針は enabled の番号） */
+export function raidCheckForce(setup: RaidSetup, force: RaidForce): void {
+  const r = setup.rules;
+  if (!(Number.isInteger(force.squads) && force.squads >= 1 && force.squads <= r.player.squadsMax)) throw new Error(`殴り込みの隊の数（${force.squads}）は 1〜${r.player.squadsMax}`);
+  if (!(Number.isInteger(force.destroyers) && force.destroyers >= 0 && force.destroyers <= r.allies.destroyersMax)) throw new Error(`殴り込みの味方の駆逐艦（${force.destroyers}）は 0〜${r.allies.destroyersMax}`);
+  if (force.policies.length !== force.squads) throw new Error(`殴り込みの方針は隊ごとに 1 つ（隊 ${force.squads}・方針 ${force.policies.length}）`);
+  for (const p of force.policies) if (!(Number.isInteger(p) && p >= 0 && p < RAID_POLICY_IDS.length && r.policies.enabled.includes(RAID_POLICY_IDS[p]!))) throw new Error(`殴り込みの方針の番号 ${p} は無い（${r.policies.enabled.join(' / ')}）`);
+}
+
+function makeShip(w: { units: number }, setup: RaidSetup, index: number, kit: RaidShipKit, start: BoatState, stationBearingDeg: number, stationRangeM: number): RaidShip {
+  // 艦隊の速さで巡航する（旗艦の記録の巡航は列の 18 kt。殴り込みは data の fleet_speed_kt）
+  const ai = { ...kit.ai, cruiseSpeedMps: setup.fleetSpeedMps };
+  const s: RaidShip = {
+    index, kit, ai, state: { ...start, speedMps: setup.fleetSpeedMps }, aiState: createShipAiState(start.headingDeg, setup.fleetSpeedMps),
+    gunnery: createGunneryState(kit.gunnery, setup.rules.enemy.shellPool, start.headingDeg), circles: createCircles(kit.hullCircles), stationBearingDeg, stationRangeM,
+    seenLeftS: new Float32Array(w.units), events: new RaidShipEvents(index), target: -1, hitsTaken: 0, hullHp: kit.hullHp, sinking: false, sinkStartS: NaN, firedS: -Infinity,
+  };
+  raidRefreshHull(s);
+  return s;
+}
+
+/** 1 夜の世界を作る（seed は出撃の seed。今夜の揺らぎは seed+51: 艦隊の出発点の x・y のずれ → 東西の入れ替え → 之字運動の最初の向きと最初の振りまでの秒、の 5 回） */
+export function createRaidWorld(setup: RaidSetup, force: RaidForce, seed: number, fx: RaidFx | null = null): RaidWorld {
+  raidCheckForce(setup, force);
+  const r = setup.rules;
+  const pl = r.player;
+  const perSquad = pl.boatsPerSquad;
+  const rngOf = (off: number): SeededRng => new SeededRng((seed + off) >>> 0);
+  const night = rngOf(RAID_SEED_NIGHT);
+  const jx = (night.next() * 2 - 1) * r.enemy.jitter.xM;
+  const jy = (night.next() * 2 - 1) * r.enemy.jitter.yM;
+  const mirrored = night.next() < r.enemy.jitter.mirrorChance;
+  const zigSign = night.next() < 0.5 ? 1 : -1;
+  const zigLeftS = night.next() * r.enemy.zigzagS;
+  const fx0 = mirrored ? setup.bounds.width - (r.enemy.start.x + jx) : r.enemy.start.x + jx;
+  const fh = mirrored ? wrapDeg360(360 - r.enemy.start.headingDeg) : r.enemy.start.headingDeg;
+  const units = force.squads * perSquad + force.destroyers;
+  const boats: RaidBoat[] = [];
+  const squads: RaidSquad[] = [];
+  const startRad = degToRad(pl.startHeadingDeg);
+  for (let i = 0; i < force.squads; i++) {
+    const mine: RaidBoat[] = [];
+    for (let k = 0; k < perSquad; k++) {
+      const b: RaidBoat = {
+        unit: i * perSquad + k, squad: i, slot: k,
+        state: { x: pl.startXM[i]! - Math.sin(startRad) * k * pl.columnGapM, y: pl.startYM + Math.cos(startRad) * k * pl.columnGapM, headingDeg: pl.startHeadingDeg, speedMps: 0 },
+        damage: createDamageState(setup.damage), band: 'stop', afloat: true, gone: false, torpedoesLeft: setup.torpedoCount, salvoLeft: 0, salvoCount: 0, salvoTimerS: 0, salvoHeadingDeg: 0, aimErrDeg: 0,
+        flashLeftS: 0, fireForS: 0, lit: false, sunkAtS: NaN,
+      };
+      mine.push(b);
+      boats.push(b);
+    }
+    const policy = force.policies[i]!;
+    squads.push({
+      index: i, boats: mine, smoke: createSmokeState(pl.smokePool), policy, role: policy === RAID_POLICY_AUTO ? 0 : policy, manual: false, manualInput: { headingDeg: NaN, speed01: 0 }, phase: RAID_PH_APPROACH, leader: 0,
+      sideDeg: 0, sideTimerS: 0, ready: false, blown: false, decoyDone: false, smokeLive: false, zigSign: 1, zigTimerS: 0, orbitSign: 1, attackLeftS: 0, detected: false, lit: false,
+      fired: 0, hits: 0, firstFireS: NaN, firstFireRangeM: NaN, detectedBeforeFire: false, sunk: 0,
+    });
+  }
+  const allies: RaidAlly[] = [];
+  for (let i = 0; i < force.destroyers; i++) {
+    allies.push({
+      unit: boats.length + i, state: { x: r.allies.startXM[i]!, y: r.allies.startYM, headingDeg: pl.startHeadingDeg, speedMps: 0 },
+      gunnery: createGunneryState(setup.ally.gunnery, r.allies.shellPool, pl.startHeadingDeg), events: new RaidAllyEvents(i), hp: setup.ally.hullHp, afloat: true, torpedoesLeft: r.allies.torpedoes,
+      salvoLeft: 0, salvoCount: 0, salvoTimerS: 0, salvoHeadingDeg: 0, aimErrDeg: NaN, target: -1, orbitSign: 0, sunkAtS: NaN, gunHits: 0,
+    });
+  }
+  const shell = { units };
+  const flagStart: BoatState = { x: fx0, y: r.enemy.start.y + jy, headingDeg: fh, speedMps: 0 };
+  const ships: RaidShip[] = [makeShip(shell, setup, RAID_FLAGSHIP, setup.flagship, flagStart, 0, 0)];
+  r.enemy.escorts.forEach((e, i) => {
+    const a = degToRad(fh + e.station.bearingDeg);
+    const st: BoatState = { x: flagStart.x + Math.sin(a) * e.station.rangeM, y: flagStart.y - Math.cos(a) * e.station.rangeM, headingDeg: fh, speedMps: 0 };
+    ships.push(makeShip(shell, setup, i + 1, setup.escorts[i]!, st, e.station.bearingDeg, e.station.rangeM));
+  });
+  const poolSize = boats.length * setup.torpedoCount + force.destroyers * r.allies.torpedoes;
+  const torpedoes = Array.from({ length: Math.max(poolSize, 1) }, () => createTorpedoState());
+  const w: RaidWorld = {
+    setup, force, fx, squads, boats, allies, ships, torpedoes, torpedoOwner: new Int16Array(torpedoes.length).fill(-1), magazine: createMagazineLog(ships.length),
+    rng: { lookout: rngOf(RAID_SEED_LOOKOUT), enemyGun: rngOf(RAID_SEED_ENEMY_GUN), boatHit: rngOf(RAID_SEED_BOAT_HIT), torpedo: rngOf(RAID_SEED_TORPEDO), policy: rngOf(RAID_SEED_POLICY), allyGun: rngOf(RAID_SEED_ALLY_GUN), magazine: rngOf(RAID_SEED_MAGAZINE) },
+    scratch: { input: { headingDeg: NaN, speed01: 0 }, vel: { x: 0, y: 0 }, hit: { destroyed: false, startedFire: false, engineHit: false }, far: { x: -1e9, y: -1e9, headingDeg: 0, speedMps: 0 } },
+    units, zigSign, zigLeftS, nowS: 0, steps: 0, dawn: false, end: RAID_END_NONE, endS: NaN, torpedoesFired: 0, torpedoHits: 0, flagshipHits: 0, escortsSunk: 0, magazineBoom: false,
+  };
+  for (const s of ships) (s.events as RaidShipEvents).w = w;
+  for (const a of allies) (a.events as RaidAllyEvents).w = w;
+  return w;
+}
+
+/** まだ撃てる魚雷があるか（戦える艇・浮いている味方の駆逐艦の残り） */
+function canStillFire(w: RaidWorld): boolean {
+  for (let i = 0; i < w.boats.length; i++) {
+    const b = w.boats[i]!;
+    if (raidBoatActive(b) && b.torpedoesLeft > 0) return true;
+  }
+  for (let i = 0; i < w.allies.length; i++) if (w.allies[i]!.afloat && w.allies[i]!.torpedoesLeft > 0) return true;
+  return false;
+}
+
+function finish(w: RaidWorld, end: number): void {
+  w.end = end;
+  w.endS = w.nowS;
+}
+
+/** 固定ステップ 1 回（realDt は実秒＝setup.stepS。運動は × time_scale）。決着の後は何もしない。戻りは結末（RAID_END_*） */
+export function stepRaidWorld(w: RaidWorld): number {
+  if (w.end !== RAID_END_NONE) return w.end;
+  const realDt = w.setup.stepS;
+  const dt = realDt * w.setup.timeScale;
+  w.nowS += realDt;
+  w.steps++;
+  stepRaidSquads(w, dt, realDt);
+  stepRaidAllies(w, dt, realDt);
+  stepRaidEnemy(w, dt, realDt);
+  stepRaidTorpedoes(w, dt, realDt);
+  if (w.ships[RAID_FLAGSHIP]!.sinking) finish(w, RAID_END_WIN);
+  else if (w.nowS >= w.setup.rules.sea.durationS) {
+    w.dawn = true;
+    finish(w, RAID_END_DAWN);
+  } else if (!canStillFire(w) && !raidTorpedoesRunning(w)) {
+    let lost = true;
+    for (let i = 0; i < w.squads.length; i++) if (w.squads[i]!.phase !== RAID_PH_LOST) lost = false;
+    finish(w, lost ? RAID_END_WIPED : RAID_END_SPENT);
+  }
+  return w.end;
+}

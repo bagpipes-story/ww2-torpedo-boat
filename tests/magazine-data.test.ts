@@ -33,7 +33,7 @@ describe('既定の data（扶桑型。ユーザーの U1・spec §4.4 D-G3）',
     a.chance[0] = 0.5;
     expect(magazineRuleOf(gameData, 'ijn_battleship_fuso')!.chance[0]).toBe(0.035);
   });
-  it('S0 では Boot の検査と列の kits のほかに誰も読まない（確率の引きは S1 の core/magazine・配線は S2）', () => {
+  it('S0 では Boot の検査と列の kits のほかに誰も読まない（確率の引きは S1 の core/magazine・配線は S2）。v0.10.0 S0 から殴り込みの設定（systems/raid-setup＝旗艦の記録の規則を同じ読み出しで）も', () => {
     const files: string[] = [];
     const walk = (dir: string): void => {
       for (const f of readdirSync(dir)) {
@@ -44,7 +44,7 @@ describe('既定の data（扶桑型。ユーザーの U1・spec §4.4 D-G3）',
     };
     walk(join(__dirname, '..', 'src'));
     const users = files.filter((p) => /from '\.\.?\/(config\/)?magazine-data'/.test(readFileSync(p, 'utf8'))).map((p) => p.slice(p.indexOf('src')).replace(/\\/g, '/')).sort();
-    expect(users).toEqual(['src/config/column-mission-data.ts', 'src/scenes/boot-scene.ts', 'src/systems/world-setup-types.ts']);
+    expect(users).toEqual(['src/config/column-mission-data.ts', 'src/scenes/boot-scene.ts', 'src/systems/raid-setup.ts', 'src/systems/world-setup-types.ts']);
   });
 });
 

@@ -8,6 +8,7 @@ import riskEvents from '../../data/risk_events.json';
 import missionsSeed from '../../data/missions_seed.json';
 import scoring from '../../data/scoring.json';
 import store from '../../data/store.json';
+import raid from '../../data/raid.json';
 import { isBoatDataRecord, type BoatDataRecord } from '../core/boat-motion';
 import { fuelCurveFromData, isBoatFuelDataRecord, type FuelCurve } from '../core/fuel';
 import { friendlyParamsFromData, isFriendlyFireDataRecord, type FriendlyParams } from '../core/friendly';
@@ -41,6 +42,8 @@ export const gameData = {
   scoring,
   /** ストアの品の表と貯め方（v0.9.0。読み出しと検査は config/store-data） */
   store,
+  /** 殴り込みモード（v0.10.0 S0。読み出しと検査は core/raid-data・config/raid-data。S0 ではゲームの画面は読まない） */
+  raid,
 } as const;
 
 export type GameData = typeof gameData;

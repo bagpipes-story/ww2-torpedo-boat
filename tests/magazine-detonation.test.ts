@@ -135,8 +135,8 @@ describe('source', () => {
     expect(s).toMatch(/import type \{ SeededRng \} from '\.\/rng'/);
     expect(s).not.toMatch(/Math\.(sqrt|hypot|atan2|random)\b|\.chance\(/);
   });
-  it('S2 から import するのは systems/ship-magazine だけ（lead の L26。S1 は誰も import しなかった）。機銃の弾倉の core/magazine は別のまま', () => {
-    expect(SRC.filter((f) => imports(code(f)).some((p) => p.endsWith('/magazine-detonation')))).toEqual(['src/systems/ship-magazine.ts']);
+  it('S2 から import するのは systems/ship-magazine だけ（lead の L26。S1 は誰も import しなかった）。v0.10.0 S0 から殴り込みの core（同じ規則を seed+58 の系列で）も。機銃の弾倉の core/magazine は別のまま', () => {
+    expect(SRC.filter((f) => imports(code(f)).some((p) => p.endsWith('/magazine-detonation')))).toEqual(['src/core/raid-torpedoes.ts', 'src/core/raid-types.ts', 'src/core/raid-world.ts', 'src/systems/ship-magazine.ts']);
     expect(code('src/core/magazine.ts')).toContain('export function createMagazine(mag: MagazineParams): MagazineState');
   });
 });
