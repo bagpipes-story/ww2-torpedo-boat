@@ -3,6 +3,27 @@
 書式: `## vX.Y.Z — YYYY-MM-DD` の下に **目的 / 変更点 / 既知の制約 / 実機テスト結果** を書く。
 3か月後の自分が読んで分かる粒度にする。設計値（`data/*.json` の `"source": "design"`）を変えたときは理由も書く。
 
+## v0.10.1 — 2026-12-03（遊べる殴り込み S1a: 戦闘の画面）
+
+（v0.10.1 は殴り込みを遊べるようにする版。S1a＝戦闘の画面、S1b＝一時停止の方針・編成・結果・面の保存・Title の入口。）
+
+### v0.10.1 S1a（2026-12-03）: 殴り込みの戦闘を画面で遊べる・見られるように
+
+- 目的: v0.10.0 で作った殴り込みの世界（`core/raid-*`。模擬と同じ `stepRaidWorld`）を Phaser の画面に配線し、iPhone で戦いを見て・乗り換えて・自分で撃てるようにする（ユーザーの決め U-A1 の「指揮＋乗り換え」の乗り換えの側）。編成・結果の画面と一時停止の方針は S1b。
+- Done: `?debug&raid=<面>` で全戦力・自動の夜が決着まで動き（ページのエラー 0）、ブラウザの夜が模擬と同じ記録（seed 1 で勝ち 270.3 秒・撃った 60・命中 7・16,218 ステップ＝模擬と同じ）・第 1 隊を操縦して魚雷（扇とタップ）と機銃を撃てる・［切替］・一時停止・もう一度（同じ夜）・タイトルへ・13 任務と模擬の表は main と同じ（門）。
+- 変更点:
+  - 入口（試しだけ）: `?debug&raid=<面>`（`&raidforce=<隊>,<駆逐艦>` 既定 4,2・`&doctrine=assault|decoy_stealth|envelop|waves|auto` 既定 auto・`&seed=N` 既定 1。新 `config/debug-raid`）。Boot が Raid へ直行（`&title` の付いた `&raid` は前のまま港内空襲の試し）。
+  - 世界の持ち主（新 `systems/raid-battle`。Phaser 非依存・tests が node で回す）: 模擬と同じ `createRaidWorld`・`stepRaidWorld` を `FixedStepper`（1/60 秒）で、倍速は `boostedFrames`（1 フレームに世界の 1 回分を 2 回）。入力の消費は固定ステップの前に 1 回分＝同じ入力の列なら同じ夜。出来事の口（新 `systems/raid-fx-bridge`・`core/raid-events`＝固定長の輪）は世界の `RaidFx` を絵と HUD の出来事へ渡すだけ（世界に書かない）。
+  - 人の操縦（新 `core/raid-manual`）: 手撃ち `raidManualFire`（方針の撃つ段と同じ斉射の仕掛け＝salvo_interval_s・salvo_spacing_deg・舷を交互に。進めるのは `core/raid-squads` に足した 1 行で人の操縦の隊だけ＝模擬は通らない）・機銃 `raidManualGun`（陽動の閃光の規則と値＝flash_reveal_m 3,800 m・flash_hold_s 1 秒。艦には効かない）・降りる・次の隊・隊長艇の読み。
+  - 絵（新 `systems/raid-art`＋`raid-art-views`・`raid-ships-view`・`raid-boats-view`・`raid-torpedo-view`・`raid-mg-view`・`assets/raid-ship-art`・`config/raid-art-config`）: 任務の演出（海と月 SeaFx＝raid.json の月・航跡・水柱・砲口・爆発・沈没・火災・中破の煙・弾薬庫の轟沈・魚雷への射撃の曳光弾）を読み口の写しで変えずに使う。艦は記録の絵（扶桑型・最上・駆逐艦）・味方の駆逐艦は青いフレッチャー級・艇は Elco 80 に隊の番号（乗っている隊は黄の輪、人の操縦は青緑）・探照灯（殴り込みだけ 0.11 の薄さ）・星弾・砲弾・魚雷と雷跡・閃光の艇の機銃の曳光弾（陽動の隊の射撃も見える）。
+  - シーン（新 `scenes/raid-scene`・`raid-hud-scene`）: カメラは乗っている隊の隊長艇を任務と同じズーム（data の既定 0.75）と見越しで追う・見張りとピンチは 0.32 まで引ける。HUD（新 `ui/raid-lines`・`raid-hud`・`raid-panel`・`raid-markers`・`raid-end-panel`・`config/raid-hud-config`）: 上中央 1 行目はビルド番号（今のまま）、2 行目「1 面 前衛の艦隊 ・ 方針 自動（陽動＋奇襲） ・ 夜明けまで 6:12」・3 行目は出来事（4 秒）・4 行目「第 1 隊 自動（奇襲）／操縦中 ・ 艇 3/3 ・ 魚雷 12 本」・右下の速さ。端の印は旗艦と乗っていない隊（重なれば縁に沿って離し、右下の速さの行と機銃・魚雷のボタンの角は避ける）。夜の終わりは決着の 2.5 秒後に板（題・数・もう一度・タイトルへ）。
+  - 既存に触った所: 一時停止は止める世界のシーンと左下の文を選べる（`systems/pause-control`・`scenes/pause-scene`。任務は今のまま）・`ui/edge-marker` と `systems/pinch-zoom` の型を読む欄だけに（Pick）・Boot に 1 行・シーンの並びに Raid と RaidHud・`config/game-config`（シーンの鍵と港内空襲の試しの印の読み分け）・`core/raid-squads` に 1 行・`scripts/headless/lib.mjs`（opts.raid）。新 `scripts/headless/raid-smoke.mjs`（auto・manual・switch・shots。EVERY=n で写しを速く）。
+  - テスト: 新 `tests/raid-manual`（v0.10.0 の 7 夜を固定して人の操縦の口を呼ばない夜は同じ・手撃ち・扇・機銃・降りる・次の隊）・`raid-battle`（触らなければ模擬と同じ夜・乗り換えの規則・機銃・倍速・決着の後・出来事）・`raid-lines`（文・幅・出撃の値・§7 の作法）。pin を足した: `sfx-rules`（raid-art は聞き手の登録だけ・29 行）・`sfx-inventory`（シーンの並び）・`edge-marker-screen`（型）。
+- 設計の既定（ユーザー未確認。変えるときはユーザーに聞く）: 人はいつも 1 隊に乗る（初めは第 1 隊・乗るだけでは方針のまま）・スティックに触れるか魚雷か機銃で人の操縦に・タップは戦える艇がみな艇首の向きへ 1 本・長押しは艇ごとに 2〜4 本の扇・［切替］は番号の順に次の乗れる隊（降りた隊は方針に戻り、撃ちかけの斉射は捨てる）・1 隊だけなら方針に戻すだけ・乗っている隊が無くなれば次の隊へ自動で・機銃は閃光だけ（陽動と同じ 3,800 m・弾倉の交換なし）・消火と扇の角度のボタンは置かない（火は乗員が ai_extinguish_s で消す・扇は data の 4°）・敵の艦はいつも見える・探照灯は任務より薄い 0.11・見張りとピンチは 0.32 まで・夜の終わりの板は決着の 2.5 秒後・殴り込みに曲とループの音は無い（位置つきの単発の音は絵の層の口）。
+- 既知の制約: S1a は ?debug の直行だけ（Title・編成・結果の画面・一時停止の方針は S1b）・ストアの装備と史実モードは通さない（v0.10.0 のまま）・カメラは乗っている隊を追うので自動で見ている間は艦隊が画面の外のことが多い（見張り・ピンチ・端の印）・海域の外は任務と同じく塗らない（離脱した隊を追うと縁の外が見える）・上中央の行の字は明るい大きな艦の上を通ると読みにくい（任務と同じ字・縁取りなし）。
+- 門の結果（lead の再実行。担当の木をそのまま `VITE_BASE=/ww2-torpedo-boat/ npm run build` で作り直し〔束 2,745,092 → 2,807,785 バイト＝+61 KB〕、ほかと並べずに順に）: `npm test` 414 ファイル・4,952 件が通る・`npm run lint`・`npx tsc --noEmit -p .` が通る／main（8787eb3＝v0.10.0 IP1 のビルド）比で `ab-replay.mjs` SET=all 57/58（違う 1 件は `us_02&hard seed 1 result` の最後のフレームの時刻だけ＝A の記録が 11,619 フレームで止まった負荷の揺れ。SET=result を JOBS=1 で単独に回し直して 8/8 same）・`hud-ab.mjs` SET=base 16/16・SET=hist 6/6・histsmoke 2/2・custom 35/35 same＝13 任務の世界と HUD は 1 ビットも同じ／`bash scripts/headless/g2.sh` OK 17・DIFF 0／殴り込みの模擬（`raid-sim` を N 40・全面・TABLE=2）の出力が main と 1 バイトも同じ／`scripts/headless/raid-smoke.mjs`（auto・manual・switch）すべて ✓・ページのエラー 0。画面写し（自動の夜の交戦・旗艦撃沈・夜の終わりの板）を lead が見て確かめた。`package.json` の version を 0.10.1 に。
+- 実機テスト結果: まだ（docs/03 の v0.10.x の行の S1a の 3 項目）。
+
 ## v0.10.0 — 2026-12-02〜03（殴り込みモードの data・規則・模擬／史実モードの魚雷への射撃）
 
 （S0 の後、ユーザーの決め U-A3・U-A4・U-T1 で方針は隊ごとから艦隊の全体方針へ・面の制・魚雷への射撃に作り直した＝この項の最後の「v0.10.0 S0b」。下の S0 の記述と表は S0 の時点の物。）

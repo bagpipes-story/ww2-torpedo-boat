@@ -38,11 +38,13 @@ const ALLOWED_IMPORTERS = [
   'src/scenes/sound-lab-scene.ts',
   // v0.7.2 S1: 曲の試聴の場（?sfxlab の時だけ Boot から。候補を作って曲の口で鳴らす）
   'src/scenes/music-lab-scene.ts',
+  // v0.10.1 S1a: 殴り込みモードの世界の絵の持ち主（world-art の殴り込み版。音の聞き手の登録だけ＝位置つきの音は今の絵の層の口が鳴らす）
+  'src/systems/raid-art.ts',
 ];
 /** 今の段で sfx-* を import しているゲーム側のファイル（S1: Boot・聞き手の登録・砲と水柱の口・爆発の口・ボタン・Title の「音」ボタン。S2: 沈没の口 sink-fx。S3: hud-scene（任務の音）・pause-scene（「音」ボタン）。S4: result-scene（鐘）） */
 const GAME_IMPORTERS_NOW: readonly string[] = [
   'src/scenes/boot-scene.ts', 'src/systems/world-art.ts', 'src/systems/fx-bus.ts', 'src/systems/explosion-fx.ts', 'src/systems/sink-fx.ts', 'src/ui/menu-ui.ts', 'src/scenes/title-scene.ts',
-  'src/scenes/hud-scene.ts', 'src/scenes/pause-scene.ts', 'src/scenes/result-scene.ts', 'src/scenes/sound-lab-scene.ts', 'src/scenes/music-lab-scene.ts',
+  'src/scenes/hud-scene.ts', 'src/scenes/pause-scene.ts', 'src/scenes/result-scene.ts', 'src/scenes/sound-lab-scene.ts', 'src/scenes/music-lab-scene.ts', 'src/systems/raid-art.ts',
 ];
 /** hook の行の pin（S1 から: ファイルとその中に在るべき 1 行。spec §2 の「触る既存ファイル」） */
 const HOOK_PINS: readonly { readonly file: string; readonly line: string }[] = [
@@ -80,6 +82,9 @@ const HOOK_PINS: readonly { readonly file: string; readonly line: string }[] = [
   { file: 'src/scenes/music-lab-scene.ts', line: '    if (stop) {\n      sfxMusicAudition(null);\n    } else if (row === ROW_TITLE) {\n      sfxMusicAudition(MUSIC_TITLE_KEYS[col]!);\n' },
   // v0.7.2 S3: 曲の試聴の場は出る時に命中スローの案をゲームの案へ戻す
   { file: 'src/scenes/music-lab-scene.ts', line: '      sfxSlowVariant(SFX_SLOW_DEFAULT_ID); //' },
+  // v0.10.1 S1a: 殴り込みの絵の持ち主は聞き手（カメラが追う点＝乗っている隊の隊長艇）を作成で登録し、破棄で外す（world-art と同じ形。曲・ループ・命中スローは触らない）
+  { file: 'src/systems/raid-art.ts', line: '    registerSfxListener(this.listener); //' },
+  { file: 'src/systems/raid-art.ts', line: '    registerSfxListener(null);\n' },
 ];
 /** 音のために触った既存の src のファイル（300 行以下を見る） */
 const TOUCHED: readonly string[] = [
@@ -254,7 +259,7 @@ describe('音へ届く道は許可表の口だけ（import の許可表。R14）
   });
   it('hook の行の pin（S4: 10 本に 15 行。絵の層の口は 5 行。IP2: 試聴の場の 2 行で 11 本に 17 行。v0.7.2 S1: 曲の 7 行で 12 本に 24 行。S3: 命中スローの 3 行で 27 行）と、触った既存のファイルは 300 行以下', () => {
     for (const p of HOOK_PINS) expect(readFileSync(p.file, 'utf8'), p.file).toContain(p.line);
-    expect(HOOK_PINS.length).toBe(27);
+    expect(HOOK_PINS.length).toBe(29); // v0.10.1 S1a: 殴り込みの聞き手の 2 行
     expect([...GAME_IMPORTERS_NOW].sort()).toEqual([...ALLOWED_IMPORTERS].sort());
     // 絵の層の口から呼ぶ位置つきの音は 6 か所だけ（水柱・大砲・機銃・爆発・2 次の爆発・沈み始め）。S1 の代わりの音は残っていない
     const calls = ['src/systems/fx-bus.ts', 'src/systems/explosion-fx.ts', 'src/systems/sink-fx.ts'].map((f) => (code(f).match(/\bsfx(?:Gun)?At\(/g) ?? []).length);

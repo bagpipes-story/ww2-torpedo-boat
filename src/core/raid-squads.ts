@@ -1,9 +1,10 @@
 // 殴り込みモード（v0.10.0 S0）の隊の 1 ステップ: 隊長艇（役の指令＝core/raid-policy か人の操縦）→ 僚艇（隊長艇の後ろの点を追う縦列）→ 撃つ段は艇ごとに旗艦の見越しへ艇首を合わせて斉射 →
 // 火災・速力帯・閃光の時計 → 煙幕 → 離脱の艇が縁を出る。運動は core/boat-motion の stepBoat（艇の data の旋回・加速のまま。機関の損傷は速さの上限 × engine_damage_speed_factor）。
 // jp_03 の隊（core/evac-squadron・evac-follow・evac-seat）と同じ考え（隊長艇＝浮いている最小の番号・僚艇は続く・沈めば次が隊長艇）を、航跡の輪を持たない軽い形で書いた（凍結に近い evac の
-// ファイルは触らない）。Phaser 非依存・毎ステップ確保しない。
+// ファイルは触らない）。Phaser 非依存・毎ステップ確保しない。v0.10.1 S1a: 人の操縦の隊は隊長艇の指令の後に手撃ちの斉射を進める（core/raid-manual。模擬は通らない）。
 import { clampToBounds, nextSpeedBand, stepBoat, type BoatInput } from './boat-motion';
 import { stepDamage } from './gunnery';
+import { raidStepManualSalvos } from './raid-manual';
 import { raidInterceptDeg, raidPolicyStep } from './raid-policy';
 import { raidLaunch, raidSalvoHeading } from './raid-torpedoes';
 import { RAID_PH_ATTACK, RAID_PH_GONE, RAID_PH_LOST, RAID_PH_WITHDRAW, type RaidBoat, type RaidSquad, type RaidWorld } from './raid-types';
@@ -113,6 +114,7 @@ function stepSquad(w: RaidWorld, sq: RaidSquad, dt: number, realDt: number): voi
   if (sq.manual) {
     out.headingDeg = sq.manualInput.headingDeg;
     out.speed01 = sq.manualInput.speed01;
+    raidStepManualSalvos(w, sq, realDt); // 手撃ちの斉射（v0.10.1 S1a。core/raid-manual。模擬は manual を立てない＝通らない）
   } else {
     raidPolicyStep(w, sq, lead, realDt, out);
   }

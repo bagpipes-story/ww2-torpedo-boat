@@ -1,0 +1,39 @@
+// 殴り込みモード（v0.10.1 S1a。CLAUDE.md §2「殴り込みモード」）の戦闘の HUD の見せ方の定数（置き場所・文字・秒・色）。ゲームの強さの値ではない（data/raid.json には置かない）。何も import しない。
+// 上中央の行は任務と同じ段（1 行目 y 24 はビルド番号＝ui/debug-hud・2 行目 50・3 行目 80・4 行目 110）。字は任務の 2 行目と同じ 22 px。
+
+/** Registry に置く殴り込みの戦闘（systems/raid-battle の RaidBattle）とカメラの見え方（scenes/raid-scene の RaidCamView）の鍵: Raid が置き、RaidHud が読む。Raid の SHUTDOWN で消す */
+export const REGISTRY_KEY_RAID = 'raidBattle';
+export const REGISTRY_KEY_RAID_CAM = 'raidCam';
+/** 上中央の 2〜4 行目の上端 y（論理 px）と文字 px: 面・方針・夜明け／出来事（2 行目の知らせ）／乗っている隊 */
+export const RAID_TOP_Y = 50;
+export const RAID_EVENT_Y = 80;
+export const RAID_SQUAD_Y = 110;
+export const RAID_LINE_PX = 22;
+/** 出来事の行を出す ms（任務の 2 行目の知らせと同じくらい）。同じ隊の「雷撃」の知らせは RAID_LAUNCH_EVENT_GAP_S の内に重ねない（扇の 4 本・隊の 3 隻で 12 回呼ばれる） */
+export const RAID_EVENT_SHOW_MS = 4000;
+export const RAID_LAUNCH_EVENT_GAP_S = 4;
+/** 出来事の記録の輪の長さ（HUD が読むのは最新だけ。ヘッドレスの道具が少し前まで読む） */
+export const RAID_EVENT_RING = 32;
+/** 画面の端の印どうしを縁に沿って離す px（「第4隊 9900 m」の 18 px の字の幅 約 130 ＋ 隙間。ui/marker-separation の separateMarker） */
+export const RAID_MARKER_SEP_PX = 140;
+/** 右下の速さの行（乗っている隊の隊長艇）の文字 px と、いちばん長い行（「39 kt ・ 針路 359°」）の幅（その px の字の何個ぶん。端の印が避ける右下の角の左端＝ui/raid-markers） */
+export const RAID_SPEED_PX = 30;
+export const RAID_SPEED_LINE_EM = 10.5;
+/** 夜の終わりの板を出すまで（旗艦の沈む絵・最後の爆発を見せる ms）と、板の大きさ・題と行の文字 px・行の間 */
+export const RAID_END_PANEL_DELAY_MS = 2500;
+export const RAID_END_PANEL_W = 760;
+export const RAID_END_PANEL_TOP_Y = 150;
+export const RAID_END_TITLE_PX = 40;
+export const RAID_END_LINE_PX = 24;
+export const RAID_END_LINE_GAP = 12;
+export const RAID_END_PANEL_ALPHA = 0.78;
+/** 題の色（勝ち・負け） */
+export const RAID_END_WIN_COLOR = '#8fc8ff';
+export const RAID_END_LOSE_COLOR = '#ff8a7a';
+/** 一時停止の画面の左下と題の下の一言（殴り込みだけ。任務は「任務をやめる」と任務の一言） */
+export const RAID_PAUSE_QUIT_JA = '出撃をやめる';
+export const RAID_PAUSE_QUIT_SUB_JA = '1 秒長押しでタイトルへ';
+export const RAID_PAUSE_NOTE_JA = '殴り込みは止まっています（夜明けの時計・敵も止まる）';
+/** 夜の終わりの板のボタン */
+export const RAID_RETRY_JA = 'もう一度';
+export const RAID_TO_TITLE_JA = 'タイトルへ';

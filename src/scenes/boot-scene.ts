@@ -24,6 +24,7 @@ import { directSortie } from '../core/sortie';
 import { migrateLegacyUnlocks } from '../systems/progress-storage';
 import { debugStoreMemory } from '../systems/sortie-loadout';
 import { createSfx } from '../systems/sfx-boot';
+import { DEBUG_RAID_STAGE } from '../config/debug-raid';
 import {
   generateDebugRingTexture,
   generateGunneryTextures,
@@ -198,6 +199,7 @@ export class BootScene extends Phaser.Scene {
     if (DEBUG_ENABLED) generateDebugRingTexture(this);
 
     if (SFX_LAB_ENABLED) this.scene.start(SCENE_KEYS.musicLab); // 試聴の場（?sfxlab の時だけ。v0.7.2 S1 から曲の試聴の場＝効果音の試聴の場はその中のボタンから。ふだんの URL は Title・?debug は Mission のまま）
+    else if (Number.isFinite(DEBUG_RAID_STAGE)) this.scene.start(SCENE_KEYS.raid); // ?debug&raid=<面>（v0.10.1 S1a）: 殴り込みの戦闘へ直行（値は config/debug-raid を Raid の init が読む）
     else if (DEBUG_DIRECT_MISSION) this.scene.start(SCENE_KEYS.mission, directSortie(debugMissionId(), sortieSeed(), DEBUG_RAID_OVERRIDE, DEBUG_HARD, DEBUG_HISTORICAL));
     else this.scene.start(SCENE_KEYS.title);
   }

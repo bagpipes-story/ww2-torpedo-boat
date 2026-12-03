@@ -1,0 +1,131 @@
+// 殴り込みモード（v0.10.1 S1a）の戦闘の HUD の文（純粋な関数。Phaser 非依存・tests/raid-lines が node で読む）: 上中央 2 行目（面・方針・夜明けまで）・3 行目の出来事・4 行目の乗っている隊・
+// 右下の速さ・夜の終わりの板の題と行。文は値が変わった時だけ組む（呼ぶ側の ui/raid-hud が鍵を比べる）。実在の人物は出さない（CLAUDE.md §11）。
+import { RAID_DOCTRINE_AUTO, RAID_ROLE_ASSAULT, RAID_ROLE_DECOY, RAID_ROLE_FLANK, RAID_ROLE_STEALTH } from '../core/raid-data';
+import {
+  RAID_EV_ALLY_SUNK, RAID_EV_AUTO, RAID_EV_BOARD, RAID_EV_BOAT_SUNK, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_HIT, RAID_EV_ESCORT_SUNK, RAID_EV_FLAG_DUD, RAID_EV_FLAG_HIT, RAID_EV_FLAG_SUNK, RAID_EV_LAUNCH,
+  RAID_EV_MANUAL, RAID_EV_SHOT_DOWN,
+} from '../core/raid-events';
+import { RAID_END_DAWN, RAID_END_SPENT, RAID_END_WIN, RAID_END_WIPED, RAID_PH_ATTACK, RAID_PH_GONE, RAID_PH_LOST, RAID_PH_WITHDRAW } from '../core/raid-types';
+
+/** 全体方針の名（RAID_DOCTRINE_* の順＝data の doctrines.enabled） */
+export const RAID_DOCTRINE_JA: readonly string[] = ['強襲', '陽動＋奇襲', '包囲連携', '波状攻撃', '自動'];
+/** 隊の役の名（RAID_ROLE_*） */
+const ROLE_JA: Readonly<Record<number, string>> = { [RAID_ROLE_ASSAULT]: '強襲', [RAID_ROLE_STEALTH]: '奇襲', [RAID_ROLE_DECOY]: '陽動', [RAID_ROLE_FLANK]: '側面' };
+
+/** 出来事の調子（色は ui/raid-hud）: ふつう・よい知らせ・悪い知らせ */
+export const RAID_TONE_INFO = 0;
+export const RAID_TONE_GOOD = 1;
+export const RAID_TONE_BAD = 2;
+
+/** 秒 → 「6:12」（切り上げ・0 未満は 0:00） */
+export function raidClockJa(leftS: number): string {
+  const s = Math.max(0, Math.ceil(leftS));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/** 方針の名（自動は今選んでいる方針を括弧で） */
+export function raidDoctrineLineJa(doctrine: number, autoPick: number): string {
+  const name = RAID_DOCTRINE_JA[doctrine] ?? '';
+  return doctrine === RAID_DOCTRINE_AUTO ? `${name}（${RAID_DOCTRINE_JA[autoPick] ?? ''}）` : name;
+}
+
+/** 面の呼び名: 「1 面 前衛の艦隊」（6 面からの伸びは data に名が無い＝「7 面」だけ） */
+export function raidStageJa(stage: number, stageNameJa: string): string {
+  return stageNameJa === '' ? `${stage} 面` : `${stage} 面 ${stageNameJa}`;
+}
+
+/** 2 行目: 「1 面 前衛の艦隊 ・ 方針 自動（陽動＋奇襲） ・ 夜明けまで 6:12」 */
+export function raidTopLineJa(stage: number, stageNameJa: string, doctrine: number, autoPick: number, leftS: number): string {
+  return `${raidStageJa(stage, stageNameJa)} ・ 方針 ${raidDoctrineLineJa(doctrine, autoPick)} ・ 夜明けまで ${raidClockJa(leftS)}`;
+}
+
+/** 隊が方針で動いている時の様子（役か段） */
+export function raidSquadDoingJa(role: number, phase: number): string {
+  if (phase === RAID_PH_LOST) return '全滅';
+  if (phase === RAID_PH_GONE) return '離脱した';
+  if (phase === RAID_PH_WITHDRAW) return '離脱中';
+  if (phase === RAID_PH_ATTACK) return '雷撃';
+  return ROLE_JA[role] ?? '';
+}
+
+/** 4 行目: 「第 1 隊 自動（奇襲） ・ 艇 3/3 ・ 魚雷 12 本」／人の操縦は「第 1 隊 操縦中 ・ …」。squad が -1（乗れる隊が無い）は「乗れる隊なし」 */
+export function raidSquadLineJa(squad: number, manual: boolean, role: number, phase: number, active: number, perSquad: number, torpedoes: number): string {
+  if (squad < 0) return '乗れる隊なし';
+  return `第 ${squad + 1} 隊 ${manual ? '操縦中' : `自動（${raidSquadDoingJa(role, phase)}）`} ・ 艇 ${active}/${perSquad} ・ 魚雷 ${torpedoes} 本`;
+}
+
+/** 右下: 「24 kt ・ 針路 045°」 */
+export function raidSpeedLineJa(kt: number, headingDeg: number): string {
+  const h = ((Math.round(headingDeg) % 360) + 360) % 360;
+  return `${Math.round(kt)} kt ・ 針路 ${String(h).padStart(3, '0')}°`;
+}
+
+/** 出来事の文（core/raid-events の種類と a・b） */
+export function raidEventJa(kind: number, a: number, b: number): string {
+  switch (kind) {
+    case RAID_EV_FLAG_HIT: return `旗艦に命中 ${a}/${b}`;
+    case RAID_EV_FLAG_DUD: return '旗艦に命中（不発）';
+    case RAID_EV_ESCORT_HIT: return '護衛の駆逐艦に命中';
+    case RAID_EV_ESCORT_DUD: return '護衛の駆逐艦に命中（不発）';
+    case RAID_EV_ESCORT_SUNK: return '護衛の駆逐艦を撃沈';
+    case RAID_EV_FLAG_SUNK: return a === 1 ? '弾薬庫が誘爆！ 旗艦撃沈' : '旗艦撃沈！';
+    case RAID_EV_BOAT_SUNK: return `第 ${a + 1} 隊の艇が沈没（残り ${b} 隻）`;
+    case RAID_EV_ALLY_SUNK: return `味方の駆逐艦 ${a + 1} 番艦が沈没`;
+    case RAID_EV_SHOT_DOWN: return '魚雷が敵の銃撃で爆発';
+    case RAID_EV_LAUNCH: return a < 0 ? '味方の駆逐艦が雷撃' : `第 ${a + 1} 隊が雷撃`;
+    case RAID_EV_BOARD: return `第 ${a + 1} 隊に乗った（スティックか魚雷で操縦）`;
+    case RAID_EV_MANUAL: return `第 ${a + 1} 隊を操縦`;
+    case RAID_EV_AUTO: return `第 ${a + 1} 隊を方針に戻した`;
+    default: return '';
+  }
+}
+
+/** 出来事の調子 */
+export function raidEventTone(kind: number): number {
+  switch (kind) {
+    case RAID_EV_FLAG_HIT: case RAID_EV_ESCORT_HIT: case RAID_EV_ESCORT_SUNK: case RAID_EV_FLAG_SUNK: return RAID_TONE_GOOD;
+    case RAID_EV_BOAT_SUNK: case RAID_EV_ALLY_SUNK: case RAID_EV_SHOT_DOWN: return RAID_TONE_BAD;
+    default: return RAID_TONE_INFO;
+  }
+}
+
+/** 夜の終わりの板の題 */
+export function raidEndTitleJa(end: number, magazine: boolean): string {
+  if (end === RAID_END_WIN) return magazine ? '勝利 — 旗艦撃沈（弾薬庫の誘爆）' : '勝利 — 旗艦撃沈';
+  if (end === RAID_END_DAWN) return '夜明け — 旗艦を逃した';
+  if (end === RAID_END_SPENT) return '魚雷を撃ち尽くした — 旗艦は健在';
+  if (end === RAID_END_WIPED) return '全滅';
+  return '';
+}
+
+/** 夜の終わりの板の数（ui/raid-end-panel が渡す。世界の記録から） */
+export interface RaidEndCounts {
+  readonly stage: number;
+  readonly stageNameJa: string;
+  readonly doctrine: number;
+  readonly autoPick: number;
+  readonly endS: number;
+  readonly flagHits: number;
+  readonly flagHitsToSink: number;
+  readonly fired: number;
+  readonly hits: number;
+  readonly shotDown: number;
+  readonly escortsSunk: number;
+  readonly escorts: number;
+  readonly boatsSunk: number;
+  readonly boats: number;
+  readonly alliesSunk: number;
+  readonly allies: number;
+}
+
+/** 夜の終わりの板の行 */
+export function raidEndLinesJa(c: RaidEndCounts): string[] {
+  const lines = [
+    `旗艦への命中 ${c.flagHits}/${c.flagHitsToSink}`,
+    `撃った魚雷 ${c.fired} 本 ・ 命中 ${c.hits} 本 ・ 敵の銃撃で爆発 ${c.shotDown} 本`,
+    `撃沈した護衛 ${c.escortsSunk}/${c.escorts} 隻`,
+    `沈んだ艇 ${c.boatsSunk}/${c.boats} 隻${c.allies > 0 ? ` ・ 味方の駆逐艦 ${c.alliesSunk}/${c.allies} 隻` : ''}`,
+    `${raidStageJa(c.stage, c.stageNameJa)} ・ 方針 ${raidDoctrineLineJa(c.doctrine, c.autoPick)} ・ ${raidClockJa(c.endS)}`,
+  ];
+  return lines;
+}

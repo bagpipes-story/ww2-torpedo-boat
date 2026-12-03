@@ -19,7 +19,7 @@ export class PinchZoom {
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly input: InputState,
-    private readonly telemetry: BoatTelemetry,
+    private readonly telemetry: Pick<BoatTelemetry, 'cameraZoom'>, // カメラの論理ズームだけ読む（v0.10.1 S1a: 殴り込みの HUD も渡す）
     private readonly zoomMin: number,
     private readonly zoomMax: number,
   ) {

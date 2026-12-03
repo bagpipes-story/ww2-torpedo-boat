@@ -1,0 +1,126 @@
+// 殴り込みモード（v0.10.1 S1a）の艇の機銃の曳光弾（絵だけ）: 閃光の時計（RaidBoat.flashLeftS。陽動の役＝core/raid-decoy と、人の操縦の［機銃］＝core/raid-manual の raidManualGun が書く）が
+// 残っている艇から、最寄りの沈んでいない敵の艦の方へ曳光弾を流す。殴り込みの世界に艇の弾は無い（機銃は艦に効かず、閃光で doctrines.decoy の flash_reveal_m の内の敵に見つかるだけ）ので、
+// 絵の時計（実秒）で動かす。間隔・弾の速さ・消える距離は艇の gun_battery（boats.json）の速い組（発射速度の一番多い組）と range_m（弾は任務と同じく game 秒＝× time_scale で飛ぶ）。
+// 散らばりは発の通し番号の hash（core/damage-smoke の smokeHash01。乱数は引かない＝世界の系列に触らない）。§7: Image は作る時だけ（RAID_MG_TRACER_POOL）・毎フレームは位置だけ。
+import type Phaser from 'phaser';
+import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
+import { getBoatRecord, type GameData } from '../config/game-data';
+import { GUN_TRACER_TINT } from '../config/hunt-config';
+import { RAID_MG_SPAWN_MAX_PER_FRAME, RAID_MG_SPREAD_DEG, RAID_MG_TRACER_POOL } from '../config/raid-art-config';
+import { smokeHash01 } from '../core/damage-smoke';
+import { gunBatteryParamsFromData, isGunBatteryDataRecord } from '../core/gun-battery';
+import { RAID_END_NONE, type RaidWorld } from '../core/raid-types';
+import { raidBoatActive } from '../core/raid-units';
+import { bearingDeg } from '../core/ship-ai';
+import { degToRad } from '../core/units';
+
+export class RaidMgView {
+  private readonly imgs: Phaser.GameObjects.Image[] = [];
+  /** 玉ごと: 出てからの実秒（Infinity は空き）・位置・速さ（実秒あたりの m） */
+  private readonly age: Float32Array;
+  private readonly px: Float32Array;
+  private readonly py: Float32Array;
+  private readonly vx: Float32Array;
+  private readonly vy: Float32Array;
+  /** 艇ごと: 次の 1 発までの実秒（撃っていない間は 0＝撃ち始めにすぐ 1 発） */
+  private readonly nextS: Float32Array;
+  private nextImg = 0;
+  private shots = 0;
+  private readonly gapS: number;
+  private readonly tracerMps: number;
+  private readonly lifeS: number;
+
+  constructor(scene: Phaser.Scene, private readonly w: RaidWorld, data: GameData) {
+    const id = w.setup.rules.player.boatId;
+    const g = (getBoatRecord(data, id) as unknown as Record<string, unknown>)['gun_battery'];
+    if (!isGunBatteryDataRecord(g)) throw new Error(`boats.json の ${id}.gun_battery が無い（殴り込みの艇の機銃の曳光弾）`);
+    const gun = gunBatteryParamsFromData(g);
+    let rpm = 0;
+    let speed = 0;
+    for (const gr of gun.groups) {
+      if (gr.roundsPerMin > rpm) {
+        rpm = gr.roundsPerMin;
+        speed = gr.shellSpeedMps;
+      }
+    }
+    this.gapS = 60 / rpm;
+    this.tracerMps = speed * w.setup.timeScale;
+    this.lifeS = gun.rangeM / this.tracerMps;
+    const n = RAID_MG_TRACER_POOL;
+    for (let i = 0; i < n; i++) this.imgs.push(scene.add.image(0, 0, TEXTURE_KEYS.gunTracer).setScale(1 / RENDER_SCALE).setTint(GUN_TRACER_TINT).setDepth(DEPTH.shell).setVisible(false));
+    this.age = new Float32Array(n).fill(Infinity);
+    this.px = new Float32Array(n);
+    this.py = new Float32Array(n);
+    this.vx = new Float32Array(n);
+    this.vy = new Float32Array(n);
+    this.nextS = new Float32Array(w.boats.length);
+  }
+
+  /** 毎フレーム（固定ステップの後。realDt は実秒）。決着の後は新しく撃たない（飛んでいる玉は消えるまで） */
+  update(realDt: number): void {
+    const w = this.w;
+    const ended = w.end !== RAID_END_NONE;
+    for (let i = 0; i < w.boats.length; i++) {
+      const b = w.boats[i]!;
+      if (ended || b.flashLeftS <= 0 || !raidBoatActive(b)) {
+        this.nextS[i] = 0;
+        continue;
+      }
+      let t = this.nextS[i]! - realDt;
+      for (let k = 0; k < RAID_MG_SPAWN_MAX_PER_FRAME && t <= 0; k++) {
+        t += this.gapS;
+        this.fire(b.state.x, b.state.y, b.state.headingDeg);
+      }
+      this.nextS[i] = t > 0 ? t : this.gapS;
+    }
+    for (let i = 0; i < this.imgs.length; i++) {
+      const a = this.age[i]!;
+      if (a === Infinity) continue;
+      const img = this.imgs[i]!;
+      const next = a + realDt;
+      if (next >= this.lifeS) {
+        this.age[i] = Infinity;
+        img.setVisible(false);
+        continue;
+      }
+      this.age[i] = next;
+      this.px[i] = this.px[i]! + this.vx[i]! * realDt;
+      this.py[i] = this.py[i]! + this.vy[i]! * realDt;
+      img.setPosition(this.px[i]!, this.py[i]!);
+    }
+  }
+
+  /** 1 発: 最寄りの沈んでいない敵の艦の方位（いなければ艇首）＋散らばり */
+  private fire(x: number, y: number, headingDeg: number): void {
+    const ships = this.w.ships;
+    let best = -1;
+    let bd = Infinity;
+    for (let k = 0; k < ships.length; k++) {
+      const s = ships[k]!;
+      if (s.sinking) continue;
+      const dx = s.state.x - x;
+      const dy = s.state.y - y;
+      const d = dx * dx + dy * dy;
+      if (d < bd) {
+        bd = d;
+        best = k;
+      }
+    }
+    const base = best >= 0 ? bearingDeg(x, y, ships[best]!.state.x, ships[best]!.state.y) : headingDeg;
+    const deg = base + (smokeHash01(this.shots++) - 0.5) * RAID_MG_SPREAD_DEG;
+    const r = degToRad(deg);
+    const i = this.nextImg;
+    this.nextImg = (i + 1) % this.imgs.length;
+    this.age[i] = 0;
+    this.px[i] = x;
+    this.py[i] = y;
+    this.vx[i] = Math.sin(r) * this.tracerMps;
+    this.vy[i] = -Math.cos(r) * this.tracerMps;
+    this.imgs[i]!.setPosition(x, y).setAngle(deg).setVisible(true);
+  }
+
+  destroy(): void {
+    for (const s of this.imgs) s.destroy();
+    this.imgs.length = 0;
+  }
+}

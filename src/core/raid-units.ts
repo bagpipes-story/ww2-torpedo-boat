@@ -80,7 +80,8 @@ export function raidSinkAlly(w: RaidWorld, a: RaidAlly): void {
 
 /**
  * 人が隊 i に乗る・降りる（ユーザーの決め U-A1: 乗っている間は方針が隊長艇を動かさず manualInput を読み、降りれば方針に戻る）。
- * 降りた隊は魚雷が残っていれば寄り直し（役は次のステップに艦隊の全体方針が割り振り直す＝core/raid-doctrine）、無ければ離脱。撃っている最中と終わった隊は段を変えない。S0 の模擬は呼ばない（世界の配線は後の段）
+ * 降りた隊は魚雷が残っていれば寄り直し（役は次のステップに艦隊の全体方針が割り振り直す＝core/raid-doctrine）、無ければ離脱。撃っている最中と終わった隊は段を変えない。模擬は呼ばない
+ * （v0.10.1 S1a から戦闘の画面の systems/raid-battle が乗り換えで呼ぶ。降りるのは core/raid-manual の raidLeaveSquad）
  */
 export function raidSetManual(w: RaidWorld, i: number, on: boolean): void {
   const sq = w.squads[i]!;
