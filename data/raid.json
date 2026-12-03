@@ -1,5 +1,5 @@
 {
-  "$schema_note": "殴り込みモード（v0.10.0 S0・S0b。CLAUDE.md §2「殴り込みモード」・docs/03 の v0.10.x）。全任務クリア後に、魚雷艇の隊（最大 4 隊 × 3 隻）と買った駆逐艦（最大 2 隻）で敵艦隊（旗艦＋護衛）へ攻め込む。数値はすべて design（史実の値ではない）。艇・魚雷・艦の値は boats.json・torpedoes.json・enemies.json の記録をそのまま読み、ここには殴り込みだけの値（海・隊の置き方・全体方針と役の距離・敵に共通の規則・面ごとの敵・6 面からの伸び・味方の駆逐艦・帯）を置く。魚雷への射撃の値は hit_rate_model.json の historical_mode.torpedo_defense（任務の史実モードと共通）。読み出しと検査は core/raid-data（形）と config/raid-data（Boot の V-G1〜V-G7）。規則は core/raid-*.ts と core/torpedo-defense.ts、模擬は scripts/raid-sim.ts。角度は 0＝北・時計回り、station の bearing_deg は旗艦の艦首から時計回り。秒は実秒（運動だけ hit_rate_model.world.time_scale 倍）。",
+  "$schema_note": "殴り込みモード（v0.10.0 S0・S0b。CLAUDE.md §2「殴り込みモード」・docs/03 の v0.10.x）。全任務クリア後に、魚雷艇の隊（最大 4 隊 × 3 隻）と買った駆逐艦（最大 2 隻）で敵艦隊（旗艦＋護衛）へ攻め込む。数値はすべて design（史実の値ではない）。艇・魚雷・艦の値は boats.json・torpedoes.json・enemies.json の記録をそのまま読み、ここには殴り込みだけの値（海・隊の置き方・全体方針と役の距離・敵に共通の規則・面ごとの敵・6 面からの伸び・味方の駆逐艦・帯）を置く。魚雷への射撃の値は hit_rate_model.json の historical_mode.torpedo_defense（任務の史実モードと共通の規則）。面の torpedo_defense_factor はその kill_rate_per_s に掛ける倍率で、v0.10.0 IP1 で任務の率を 0.02 → 0.005 にした時（ユーザーの実機 1 回目「爆発の多さが多すぎますね。今の半分くらいでもいいかもしれません」。見たのは任務の史実モード）、殴り込みの強さを S0b のまま保つため倍率を 4 倍にした（1〜4 面 4・5 面 8・伸び +2・上限 16＝殴り込みの実の率は S0b と同じ 0.02/秒・5 面 0.04/秒。模擬は S0b と 1 ビットも同じ）。率を殴り込みでも 0.01 に下げただけで 4 面 42.3%・5 面 31.0% と狙いの帯（25〜40%・15〜30%）の上に出た（N 400）。殴り込みでの爆発の多さは遊べる段（S1）で見直す。読み出しと検査は core/raid-data（形）と config/raid-data（Boot の V-G1〜V-G7）。規則は core/raid-*.ts と core/torpedo-defense.ts、模擬は scripts/raid-sim.ts。角度は 0＝北・時計回り、station の bearing_deg は旗艦の艦首から時計回り。秒は実秒（運動だけ hit_rate_model.world.time_scale 倍）。",
   "version": "v0.10.0-S0b",
   "sea": {
     "width_m": 12000,
@@ -154,7 +154,7 @@
       "engaged_lookout_factor": 0.7,
       "radar_picket": null,
       "duration_s": null,
-      "torpedo_defense_factor": 1,
+      "torpedo_defense_factor": 4,
       "target_win_pct": null,
       "source": "design (v0.10.0 S0b。1 面＝S0 の敵のまま: 戦艦 扶桑型＋駆逐艦 4 隻（旗艦の斜め前後 1,500 m・正横は空く＝奇襲の道）・12 kt・之字 ±25°/12 秒・見張り × 1.3（警戒している艦隊。史実モードの倍率と同じ値）・目標を持つ艦がほかを見つける距離 × 0.7（探照灯と砲の閃光で見張りの目が眩む）。旗艦の沈む本数は殴り込みの上書き 7（記録は 6・S0 は 8）: 魚雷への射撃（当たるはずの魚雷の約 1 割が壊される）を足したので 8 → 7 へ戻せた。6 では S0 の表で 2 隊 31.5%・3 隊 59.3% が帯の上で、射撃の約 1 割では埋まらない。帯は sim.bands（自動）。一番良い方針は陽動＋奇襲（包囲連携とほぼ並ぶ）)"
     },
@@ -216,7 +216,7 @@
       "engaged_lookout_factor": 0.7,
       "radar_picket": null,
       "duration_s": null,
-      "torpedo_defense_factor": 1,
+      "torpedo_defense_factor": 4,
       "target_win_pct": {
         "min": 55,
         "max": 70
@@ -267,7 +267,7 @@
       "engaged_lookout_factor": 0.7,
       "radar_picket": null,
       "duration_s": null,
-      "torpedo_defense_factor": 1,
+      "torpedo_defense_factor": 4,
       "target_win_pct": {
         "min": 40,
         "max": 55
@@ -321,7 +321,7 @@
         "range_m": 4000
       },
       "duration_s": 110,
-      "torpedo_defense_factor": 1,
+      "torpedo_defense_factor": 4,
       "target_win_pct": {
         "min": 25,
         "max": 40
@@ -389,12 +389,12 @@
         "range_m": 4000
       },
       "duration_s": null,
-      "torpedo_defense_factor": 2,
+      "torpedo_defense_factor": 8,
       "target_win_pct": {
         "min": 15,
         "max": 30
       },
-      "source": "design (v0.10.0 S0b。5 面「決戦の本隊」: 扶桑型（沈む本数 11）＋駆逐艦 6 隻・14 kt・之字 ±30°/8 秒・見張り × 1.4・目標を持つ艦の見張りも落ちない（engaged_lookout_factor 1.0＝探照灯と見張りを増やした艦隊。陽動が効かない）・旗艦のレーダー 4,000 m・魚雷への射撃 × 2。包囲連携だけが 2 割を超える（沈む本数 10 で 28%・11 で 25%・N 150）。狙い 15〜30%)"
+      "source": "design (v0.10.0 S0b。5 面「決戦の本隊」: 扶桑型（沈む本数 11）＋駆逐艦 6 隻・14 kt・之字 ±30°/8 秒・見張り × 1.4・目標を持つ艦の見張りも落ちない（engaged_lookout_factor 1.0＝探照灯と見張りを増やした艦隊。陽動が効かない）・旗艦のレーダー 4,000 m・魚雷への射撃は 1〜4 面の 2 倍。包囲連携だけが 2 割を超える（沈む本数 10 で 28%・11 で 25%・N 150）。狙い 15〜30%)"
     }
   ],
   "endless": {
@@ -404,8 +404,8 @@
     "fleet_speed_max_kt": 16,
     "zigzag_s_factor": 0.95,
     "zigzag_s_min": 6,
-    "torpedo_defense_factor_add": 0.5,
-    "torpedo_defense_factor_max": 4,
+    "torpedo_defense_factor_add": 2,
+    "torpedo_defense_factor_max": 16,
     "flagship_hits_add": 2,
     "source": "design (v0.10.0 S0b。ユーザーの決め U-A4（2026-12-02）「一面クリアしたら次の2面は少し敵が強くなって、また3面以降もっと強くなっていく」: 6 面からは最後の手作りの面（5 面）の敵に面ごとの伸びを掛ける（core/raid-data の raidStageRule。k＝面 − 5）: 旗艦の沈む本数 +1（flagship_hits_add_every 面ごと）・魚雷への射撃の倍率 +torpedo_defense_factor_add（上限 torpedo_defense_factor_max）・見張りの倍率 +detection_multiplier_add（上限 detection_multiplier_max）・艦隊の速さ +fleet_speed_add_kt（上限 fleet_speed_max_kt＝静音の艇が追える内）・之字の間 × zigzag_s_factor（下限 zigzag_s_min）。護衛の数と陣形は 5 面のまま。前の値（沈む本数は 2 面ごとに +1・射撃 +0.15）では 6 面が 5 面より易しく出た（34% 対 28%・N 150）ので、沈む本数を毎面 +1 にした)"
   },
