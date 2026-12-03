@@ -1,14 +1,17 @@
-// 殴り込みモード（v0.10.0 S0。data/raid.json）の Boot の検査 V-G1〜V-G6（壊れていれば Boot で止まる。例外は鍵を名指す日本語）。window を読まない（tests と scripts から読める）。
-// V-G1 形（core/raid-data の raidRulesFromData: 鍵はちょうど表のとおり・数の範囲・方針の語は enabled の 4 つだけ＝包囲連携 envelop は reserved）
-// V-G2 名指した記録がある: 艇（運動・魚雷 1 本以上・煙幕・被害）・魚雷・旗艦と護衛と味方の駆逐艦（AI と反撃の記録・hull_hp）。旗艦は ship_class が battleship か heavy_cruiser
-// V-G3 置き方: 出発点は隊の上限・味方の駆逐艦の上限の数だけあり海域の中・艦隊の出発（揺らぎと東西の入れ替え込み）と護衛の位置は縁の向き直しの余白の内側・手持ちの隊は上限以下
-// V-G4 方針の距離の筋: 強襲の撃つ距離 ≤ 魚雷の射程・奇襲は fire_range_m < blown_fire_range_m < standoff_m < quiet_m・陽動の輪は flash_reveal_m の内・魚雷の扇は撃つ距離で旗艦の長さより狭くない
-// V-G5 奇襲の道: 静音の艇が standoff_m の円の上で護衛にも旗艦にも見つからない（今の見つける式で）・正横は護衛の位置から静音で見つかる距離より遠い（空いている）
-// V-G6 帯: 編成は上限の内・id が重ならない。プールの上限（艇 × 魚雷 ＋ 駆逐艦 × 魚雷）は 16 bit の内
-import type { RaidRules } from '../core/raid-data';
+// 殴り込みモード（v0.10.0 S0・S0b で全体方針と面。data/raid.json）の Boot の検査 V-G1〜V-G7（壊れていれば Boot で止まる。例外は鍵を名指す日本語）。window を読まない（tests と scripts から読める）。
+// V-G1 形（core/raid-data の raidRulesFromData: 鍵はちょうど表のとおり・数の範囲・方針の語は 5 つの順・面は手作りの 5 つ）
+// V-G2 名指した記録がある: 艇（運動・魚雷 1 本以上・煙幕・被害）・魚雷・味方の駆逐艦と、面ごとの旗艦と護衛（AI と反撃の記録・hull_hp）。旗艦は ship_class が battleship か heavy_cruiser
+// V-G3 置き方: 出発点は隊の上限・味方の駆逐艦の上限の数だけあり海域の中・面ごとの艦隊の出発（揺らぎと東西の入れ替え込み）と護衛の位置は縁の向き直しの余白の内側・手持ちの隊は上限以下
+// V-G4 方針の距離の筋: 撃つ距離 ≤ 魚雷の射程・奇襲は fire_range_m < blown_fire_range_m < standoff_m < quiet_m・陽動の輪は flash_reveal_m の内で旗艦が逃げる turn_away_m の外・側面の円も turn_away_m の外
+// V-G5 1 面の奇襲の道: 静音の艇が standoff_m の円の上で護衛にも旗艦にも見つからない・正横は護衛の位置から静音で見つかる距離より遠い（空いている）・艦隊は静音の艇より遅い
+//   （2 面からは道を塞ぐ・レーダーで見つける・速い旗艦が面の難しさ＝検査しない）
+// V-G6 帯と面の狙い: 帯の編成は上限の内・id が重ならない。面の狙い（全戦力の一番良い方針の勝ち）は 2 面から先へ上限が下がり続ける
+// V-G7 魚雷への射撃（hit_rate_model.json の historical_mode.torpedo_defense＝core/torpedo-defense の V-TD1）と、6 面からの伸び（上限・下限が最後の手作りの面の値の外側）
+import type { RaidRules, RaidStageRule } from '../core/raid-data';
 import { raidRulesFromData } from '../core/raid-data';
 import { isBoatDamageDataRecord } from '../core/gunnery';
 import { isBoatSmokeDataRecord, smokeParamsFromData } from '../core/smoke';
+import { torpedoDefenseParamsFromData, type TorpedoDefenseParams } from '../core/torpedo-defense';
 import { ktToMps, wrapDeg180 } from '../core/units';
 import { getBoatRecord, getBoatTorpedoCount, getEnemyRecord, getTorpedoRecord, getVisibilityParams, type GameData } from './game-data';
 
@@ -32,7 +35,40 @@ export function getRaidRules(data: GameData): RaidRules {
   return raidRulesFromData(data.raid);
 }
 
-/** Boot の検査（V-G1〜V-G6）。通れば値を返す */
+/** 魚雷への射撃の値（hit_rate_model.json の historical_mode.torpedo_defense。V-TD1 を通す。rateFactor は殴り込みの面の倍率・任務は 1） */
+export function getTorpedoDefenseParams(data: GameData, rateFactor = 1): TorpedoDefenseParams {
+  return torpedoDefenseParamsFromData((data.hitRateModel.historical_mode as unknown as Rec)['torpedo_defense'], rateFactor);
+}
+
+/** 魚雷の記録の wake_visible（雷跡が見える＝魚雷への射撃の的になる） */
+export function torpedoWakeVisible(data: GameData, torpedoId: string): boolean {
+  const r = (data.torpedoes.torpedoes as readonly Rec[]).find((t) => t['id'] === torpedoId);
+  if (typeof r?.['wake_visible'] !== 'boolean') throw new Error(`torpedoes.json の ${torpedoId}.wake_visible が無い`);
+  return r['wake_visible'];
+}
+
+/** 面ごとの V-G2・V-G3 */
+function checkStage(data: GameData, r: RaidRules, sg: RaidStageRule): void {
+  const at = `stages[${sg.id - 1}]`;
+  const flag = getEnemyRecord(data, sg.flagship.enemyId);
+  const flagClass = (data.enemies.enemies as readonly Rec[]).find((e) => e['id'] === sg.flagship.enemyId)?.['ship_class'];
+  if (!(RAID_FLAGSHIP_CLASSES as readonly unknown[]).includes(flagClass)) bad('V-G2', `${at}.flagship.enemy_id ${sg.flagship.enemyId} の ship_class（${String(flagClass)}）は ${RAID_FLAGSHIP_CLASSES.join(' / ')}`);
+  const escorts = sg.escorts.map((e) => getEnemyRecord(data, e.enemyId));
+  for (const id of [sg.flagship.enemyId, ...sg.escorts.map((e) => e.enemyId)]) raidHullHp(data, id);
+  const margin = Math.max(flag.patrol.edge_turn_margin_m, ...escorts.map((e) => e.patrol.edge_turn_margin_m));
+  const s = r.enemy.start;
+  const j = r.enemy.jitter;
+  // 旗艦と護衛の位置（艦首 s.heading_deg からの方位）の出発点が、揺らぎの四隅で余白の内側（東西の入れ替えは鏡なので同じ）
+  for (const st of [{ bearingDeg: 0, rangeM: 0 }, ...sg.escorts.map((e) => e.station)]) {
+    const a = ((s.headingDeg + st.bearingDeg) * Math.PI) / 180;
+    const x = s.x + Math.sin(a) * st.rangeM;
+    const y = s.y - Math.cos(a) * st.rangeM;
+    if (!(x - j.xM >= margin && x + j.xM <= r.sea.widthM - margin && y - j.yM >= margin && y + j.yM <= r.sea.heightM - margin)) bad('V-G3', `${at} の艦隊の出発（位置 ${st.bearingDeg}°・${st.rangeM} m・揺らぎ ± 込み）が縁の向き直しの余白 ${margin} m の内側に収まらない`);
+  }
+  if (!(ktToMps(sg.fleetSpeedKt) < ktToMps(flag.speed_max_kt))) bad('V-G3', `${at}.fleet_speed_kt は旗艦の最大速力（${flag.speed_max_kt} kt）より遅い`);
+}
+
+/** Boot の検査（V-G1〜V-G7）。通れば値を返す */
 export function validateRaid(data: GameData): RaidRules {
   const r = getRaidRules(data);
   const pl = r.player;
@@ -44,56 +80,51 @@ export function validateRaid(data: GameData): RaidRules {
   if (!isBoatDamageDataRecord(boatRec)) bad('V-G2', `player.boat_id ${pl.boatId} に hull_hp・damage が無い`);
   const torp = getTorpedoRecord(data, pl.torpedoId);
   getTorpedoRecord(data, r.allies.torpedoId);
-  const flag = getEnemyRecord(data, r.enemy.flagship.enemyId);
-  const flagClass = (data.enemies.enemies as readonly Rec[]).find((e) => e['id'] === r.enemy.flagship.enemyId)?.['ship_class'];
-  if (!(RAID_FLAGSHIP_CLASSES as readonly unknown[]).includes(flagClass)) bad('V-G2', `enemy.flagship.enemy_id ${r.enemy.flagship.enemyId} の ship_class（${String(flagClass)}）は ${RAID_FLAGSHIP_CLASSES.join(' / ')}`);
-  const escorts = r.enemy.escorts.map((e) => getEnemyRecord(data, e.enemyId));
-  for (const id of [r.enemy.flagship.enemyId, ...r.enemy.escorts.map((e) => e.enemyId), r.allies.enemyId]) raidHullHp(data, id);
+  torpedoWakeVisible(data, pl.torpedoId);
+  torpedoWakeVisible(data, r.allies.torpedoId);
   getEnemyRecord(data, r.allies.enemyId);
+  raidHullHp(data, r.allies.enemyId);
   // V-G3
   if (pl.squadsStart > pl.squadsMax) bad('V-G3', 'player.squads_start は squads_max 以下');
   if (pl.startXM.length !== pl.squadsMax) bad('V-G3', `player.start_x_m は squads_max（${pl.squadsMax}）と同じ数`);
   if (r.allies.startXM.length !== r.allies.destroyersMax) bad('V-G3', `allies.start_x_m は destroyers_max（${r.allies.destroyersMax}）と同じ数`);
   const inSea = (x: number, y: number): boolean => x >= 0 && x <= r.sea.widthM && y >= 0 && y <= r.sea.heightM;
-  for (const x of pl.startXM) if (!inSea(x, pl.startYM)) bad('V-G3', `player の出発点（${x}, ${pl.startYM}）が海域の外`);
   for (const x of r.allies.startXM) if (!inSea(x, r.allies.startYM)) bad('V-G3', `allies の出発点（${x}, ${r.allies.startYM}）が海域の外`);
   const em = r.sea.exitMarginM;
   for (const x of pl.startXM) if (!(x > em && x < r.sea.widthM - em && pl.startYM > em && pl.startYM < r.sea.heightM - em)) bad('V-G3', `player の出発点（${x}, ${pl.startYM}）は離脱の縁（exit_margin_m ${em}）より内側`);
-  const margin = Math.max(flag.patrol.edge_turn_margin_m, ...escorts.map((e) => e.patrol.edge_turn_margin_m));
   const s = r.enemy.start;
-  const j = r.enemy.jitter;
-  // 旗艦と護衛の位置（艦首 s.heading_deg からの方位）の出発点が、揺らぎの四隅で余白の内側（東西の入れ替えは鏡なので同じ）
-  for (const st of [{ bearingDeg: 0, rangeM: 0 }, ...r.enemy.escorts.map((e) => e.station)]) {
-    const a = ((s.headingDeg + st.bearingDeg) * Math.PI) / 180;
-    const x = s.x + Math.sin(a) * st.rangeM;
-    const y = s.y - Math.cos(a) * st.rangeM;
-    if (!(x - j.xM >= margin && x + j.xM <= r.sea.widthM - margin && y - j.yM >= margin && y + j.yM <= r.sea.heightM - margin)) bad('V-G3', `艦隊の出発（位置 ${st.bearingDeg}°・${st.rangeM} m・揺らぎ ± 込み）が縁の向き直しの余白 ${margin} m の内側に収まらない`);
-  }
   if (Math.abs(wrapDeg180(s.headingDeg - 90)) !== 0 && Math.abs(wrapDeg180(s.headingDeg - 270)) !== 0) bad('V-G3', 'enemy.start.heading_deg は 90 か 270（東西へ進む。東西の入れ替えで鏡に映す）');
+  for (const sg of r.stages) checkStage(data, r, sg);
   // V-G4
-  const po = r.policies;
+  const po = r.doctrines;
   const torpRange = Math.max(...torp.settings.map((x) => x.range_m));
-  if (po.assault.fireRangeM > torpRange) bad('V-G4', 'policies.assault.fire_range_m が魚雷の射程より遠い');
+  if (po.assault.fireRangeM > torpRange || po.flank.fireRangeM > torpRange) bad('V-G4', 'doctrines の fire_range_m が魚雷の射程より遠い');
   const st = po.stealth;
-  if (!(st.fireRangeM < st.blownFireRangeM && st.blownFireRangeM < st.standoffM && st.standoffM < st.quietM)) bad('V-G4', 'policies.stealth は fire_range_m < blown_fire_range_m < standoff_m < quiet_m');
-  if (!(po.decoy.orbitM + po.decoy.orbitBandM <= po.decoy.flashRevealM)) bad('V-G4', 'policies.decoy は orbit_m + orbit_band_m ≤ flash_reveal_m（輪の上の閃光が見える）');
-  if (!(po.aimErrorSilentDeg <= po.aimErrorFullDeg)) bad('V-G4', 'policies.aim_error_silent_deg は aim_error_full_deg 以下');
-  // V-G5
+  if (!(st.fireRangeM < st.blownFireRangeM && st.blownFireRangeM < st.standoffM && st.standoffM < st.quietM)) bad('V-G4', 'doctrines.stealth は fire_range_m < blown_fire_range_m < standoff_m < quiet_m');
+  if (!(po.decoy.orbitM + po.decoy.orbitBandM <= po.decoy.flashRevealM)) bad('V-G4', 'doctrines.decoy は orbit_m + orbit_band_m ≤ flash_reveal_m（輪の上の閃光が見える）');
+  if (!(po.decoy.orbitM - po.decoy.orbitBandM > r.enemy.turnAwayM)) bad('V-G4', 'doctrines.decoy の輪（orbit_m − orbit_band_m）は enemy.turn_away_m の外（旗艦を逃がさずに目だけ引く）');
+  if (!(po.flank.standoffM > r.enemy.turnAwayM && po.flank.fireRangeM < po.flank.standoffM)) bad('V-G4', 'doctrines.flank は fire_range_m < standoff_m で、standoff_m は enemy.turn_away_m の外');
+  if (!(po.aimErrorSilentDeg <= po.aimErrorFullDeg)) bad('V-G4', 'doctrines.aim_error_silent_deg は aim_error_full_deg 以下');
+  // V-G5（1 面だけ）
+  const s1 = r.stages[0]!;
+  const flag1 = getEnemyRecord(data, s1.flagship.enemyId);
   const vis = getVisibilityParams(data, r.sea.moon, false);
-  const silent = vis.speedFactor.silent * vis.moonFactor * r.enemy.detectionMultiplier;
-  const flagSees = flag.detection.base_detect_m * silent;
-  if (!(st.standoffM > flagSees)) bad('V-G5', `policies.stealth.standoff_m（${st.standoffM}）は静音の艇が旗艦に見つかる ${flagSees} m より遠い`);
-  if (!(st.fireRangeM < flagSees)) bad('V-G5', `policies.stealth.fire_range_m（${st.fireRangeM}）は静音の艇が旗艦に見つかる ${flagSees} m の内（陽動がいなければ撃つ前に見つかる）`);
-  r.enemy.escorts.forEach((e, i) => {
-    const sees = escorts[i]!.detection.base_detect_m * silent;
-    if (!(st.standoffM - e.station.rangeM > sees)) bad('V-G5', `enemy.escorts[${i}] は standoff_m の円の上の静音の艇を見つける（位置 ${e.station.rangeM} m ＋ ${sees} m）`);
+  const silent = vis.speedFactor.silent * vis.moonFactor * s1.detectionMultiplier;
+  const flagSees = flag1.detection.base_detect_m * silent;
+  if (!(st.standoffM > flagSees)) bad('V-G5', `doctrines.stealth.standoff_m（${st.standoffM}）は 1 面で静音の艇が旗艦に見つかる ${flagSees} m より遠い`);
+  if (!(st.fireRangeM < flagSees)) bad('V-G5', `doctrines.stealth.fire_range_m（${st.fireRangeM}）は 1 面で静音の艇が旗艦に見つかる ${flagSees} m の内（陽動がいなければ撃つ前に見つかる）`);
+  s1.escorts.forEach((e, i) => {
+    const sees = getEnemyRecord(data, e.enemyId).detection.base_detect_m * silent;
+    if (!(st.standoffM - e.station.rangeM > sees)) bad('V-G5', `stages[0].escorts[${i}] は standoff_m の円の上の静音の艇を見つける（位置 ${e.station.rangeM} m ＋ ${sees} m）`);
     for (const beam of [90, 270]) {
       const off = Math.abs(wrapDeg180(e.station.bearingDeg - beam));
       // 正横の線（旗艦から外へ）までの護衛の位置の距離
       const dist = off >= 90 ? e.station.rangeM : e.station.rangeM * Math.sin((off * Math.PI) / 180);
-      if (!(dist > sees * r.enemy.engagedLookoutFactor)) bad('V-G5', `enemy.escorts[${i}] の位置が正横の道（${beam}°）から ${Math.round(dist)} m で、気を取られた護衛の見つける ${sees * r.enemy.engagedLookoutFactor} m の内（奇襲の道が無い）`);
+      if (!(dist > sees * s1.engagedLookoutFactor)) bad('V-G5', `stages[0].escorts[${i}] の位置が正横の道（${beam}°）から ${Math.round(dist)} m で、気を取られた護衛の見つける ${sees * s1.engagedLookoutFactor} m の内（奇襲の道が無い）`);
     }
   });
+  if (s1.radarPicket !== null) bad('V-G5', '1 面にレーダーの見張り艦は置かない（奇襲の道が要る）');
+  if (!(ktToMps(s1.fleetSpeedKt) < boat.speed_bands_kt.silent_max * ktToMps(1) * st.silentSpeedFrac)) bad('V-G5', 'stages[0].fleet_speed_kt は静音の艇（silent_max × silent_speed_frac）より遅い（後ろから追いつける）');
   // V-G6
   const ids = new Set<string>();
   for (const b of r.bands) {
@@ -102,6 +133,18 @@ export function validateRaid(data: GameData): RaidRules {
     if (b.squads > pl.squadsMax || b.destroyers > r.allies.destroyersMax) bad('V-G6', `sim.bands ${b.id} の編成が上限を超える`);
   }
   if (!(pl.squadsMax * pl.boatsPerSquad + r.allies.destroyersMax < 0x7fff)) bad('V-G6', 'unit の数が多すぎる');
-  if (!(ktToMps(r.enemy.fleetSpeedKt) < boat.speed_bands_kt.silent_max * ktToMps(1) * st.silentSpeedFrac)) bad('V-G5', 'enemy.fleet_speed_kt は静音の艇（silent_max × silent_speed_frac）より遅い（後ろから追いつける）');
+  if (s1.winMaxPct !== null) bad('V-G6', '1 面の狙いは sim.bands（stages[0].target_win_pct は null）');
+  for (let i = 2; i < r.stages.length; i++) {
+    const a = r.stages[i - 1]!;
+    const b = r.stages[i]!;
+    if (a.winMaxPct === null || b.winMaxPct === null || a.winMinPct === null || b.winMinPct === null) bad('V-G6', `stages[${i - 1}]・stages[${i}] の target_win_pct が無い`);
+    else if (!(b.winMaxPct < a.winMaxPct && b.winMinPct < a.winMinPct)) bad('V-G6', `stages[${i}].target_win_pct は前の面より低い（面ごとに難しくなる）`);
+  }
+  // V-G7
+  getTorpedoDefenseParams(data);
+  const last = r.stages[r.stages.length - 1]!;
+  const e = r.endless;
+  if (!(e.detectionMultiplierMax >= last.detectionMultiplier && e.fleetSpeedMaxKt >= last.fleetSpeedKt && e.zigzagSMin <= last.zigzagS && e.defenseFactorMax >= last.defenseFactor)) bad('V-G7', 'endless の上限・下限は最後の手作りの面の値の外側（6 面から難しくなり続ける）');
+  if (!(e.fleetSpeedMaxKt < getEnemyRecord(data, last.flagship.enemyId).speed_max_kt)) bad('V-G7', 'endless.fleet_speed_max_kt は最後の面の旗艦の最大速力より遅い');
   return r;
 }

@@ -5,6 +5,7 @@ import type { BoatState } from './boat-motion';
 import { rollMagazine } from './magazine-detonation';
 import { raidSinkShip } from './raid-enemy';
 import { RAID_FLAGSHIP, type RaidWorld } from './raid-types';
+import { markTorpedoDefense } from './torpedo-defense';
 import { isArmed, launchTorpedo, stepTorpedo, type TorpedoParams, type TorpedoReliability } from './torpedo';
 import { pointHitsHull } from './torpedo-solver';
 import { degToRad } from './units';
@@ -39,6 +40,7 @@ export function raidLaunch(w: RaidWorld, unit: number, from: BoatState, headingD
   const dy = flag.y - from.y;
   launchTorpedo(pool[slot]!, from.x + Math.cos(h) * side * offsetM, from.y + Math.sin(h) * side * offsetM, headingDeg, dud, erratic, bias, Math.sqrt(dx * dx + dy * dy), 0);
   w.torpedoOwner[slot] = unit;
+  markTorpedoDefense(w.defense, slot, unit < w.boats.length ? w.setup.torpedoWakeVisible : w.setup.allyTorpedoWakeVisible);
   w.torpedoesFired++;
   if (unit < w.boats.length) w.squads[w.boats[unit]!.squad]!.fired++;
   w.fx?.onTorpedoLaunch(unit);

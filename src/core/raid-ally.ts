@@ -6,7 +6,8 @@
 import { clampToBounds } from './boat-motion';
 import { updateGuns, type ShellEvents } from './gunnery';
 import { raidRefreshHull, raidSinkShip } from './raid-enemy';
-import { raidDecoySide, raidInterceptDeg } from './raid-policy';
+import { raidDecoySide } from './raid-decoy';
+import { raidInterceptDeg } from './raid-policy';
 import { raidLaunch, raidSalvoHeading } from './raid-torpedoes';
 import { RAID_FLAGSHIP, type RaidAlly, type RaidWorld } from './raid-types';
 import { bearingDeg, steerShip } from './ship-ai';
@@ -40,7 +41,7 @@ export class RaidAllyEvents implements ShellEvents {
 /** 砲で撃つ艦: 探照灯を点けているか flash_hold_s の内に撃った艦（gun_range_m の内）か、sight_m の内の艦のうち最も近い 1 隻（無ければ -1） */
 function chooseGunTarget(w: RaidWorld, a: RaidAlly): number {
   const al = w.setup.rules.allies;
-  const flashS = w.setup.rules.policies.decoy.flashHoldS;
+  const flashS = w.setup.rules.doctrines.decoy.flashHoldS;
   const sight2 = al.sightM * al.sightM;
   const gun2 = al.gunRangeM * al.gunRangeM;
   let best = -1;
@@ -68,7 +69,7 @@ function stepAlly(w: RaidWorld, a: RaidAlly, dt: number, realDt: number): void {
   const dx = f.x - a.state.x;
   const dy = f.y - a.state.y;
   const d = Math.sqrt(dx * dx + dy * dy);
-  const de = su.rules.policies.decoy;
+  const de = su.rules.doctrines.decoy;
   const toF = bearingDeg(a.state.x, a.state.y, f.x, f.y);
   // 居場所は陽動と同じ（攻める隊の反対側の正横）の hold_range_m の輪。輪の外なら旗艦へ寄り、輪の上は loiter_arc_deg の内を行き来する
   const side = wrapDeg180(raidDecoySide(w, null) - (toF + 180));

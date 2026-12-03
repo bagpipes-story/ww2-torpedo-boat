@@ -1,21 +1,48 @@
-// 殴り込みモード（v0.10.0 S0。data/raid.json。CLAUDE.md §2「殴り込みモード」）の data の形の検査（V-G1）と読み出し。Phaser 非依存・起動時に 1 回だけ。
+// 殴り込みモード（v0.10.0 S0・S0b で全体方針と面。data/raid.json。CLAUDE.md §2「殴り込みモード」）の data の形の検査（V-G1）と読み出し。Phaser 非依存・起動時に 1 回だけ。
 // 名前の注: core/sortie の RaidParams・RAID_* は「港内空襲」（v0.4.0）。殴り込みの型はこのファイルと core/raid-*.ts の Raid〜（RaidRules・RaidSetup・RaidWorld…）で、sortie の物は読まない。
 // ほかの記録（艇・魚雷・艦）との突き合わせ（V-G2〜V-G6）は config/raid-data。例外は鍵を名指す日本語（ほかの *-data と同じ作法）。
 import { isMoonPhase, type MoonPhase } from './visibility';
 
-/** 方針の番号（隊の policy と role。data の enabled の語と同じ順）。4 は v0.10.1 の包囲連携の予約（data の reserved。v0.10.0 の検査は enabled に入れさせない） */
-export const RAID_POLICY_ASSAULT = 0;
-export const RAID_POLICY_STEALTH = 1;
-export const RAID_POLICY_DECOY = 2;
-export const RAID_POLICY_AUTO = 3;
-export const RAID_POLICY_ENVELOP = 4;
-export const RAID_POLICY_IDS = ['assault', 'stealth', 'decoy', 'auto'] as const;
-export const RAID_POLICY_RESERVED = ['envelop'] as const;
-export type RaidPolicyId = (typeof RAID_POLICY_IDS)[number];
+/**
+ * 艦隊の全体方針（v0.10.0 S0b。ユーザーの決め U-A3: 方針は隊ごとでなく艦隊に 1 つ。どの隊がどの役かは方針が割り振る＝core/raid-doctrine）の番号（data の doctrines.enabled の語と同じ順）:
+ * 強襲（全隊）・陽動＋奇襲（1 隊が陽動・ほかは奇襲）・包囲連携（両方の正横へ分かれてそろって撃つ）・波状攻撃（左右から間を置いて 1 隊ずつ）・自動（戦力と状況で選ぶ）
+ */
+export const RAID_DOCTRINE_ASSAULT = 0;
+export const RAID_DOCTRINE_DECOY_STEALTH = 1;
+export const RAID_DOCTRINE_ENVELOP = 2;
+export const RAID_DOCTRINE_WAVES = 3;
+export const RAID_DOCTRINE_AUTO = 4;
+export const RAID_DOCTRINE_IDS = ['assault', 'decoy_stealth', 'envelop', 'waves', 'auto'] as const;
+export type RaidDoctrineId = (typeof RAID_DOCTRINE_IDS)[number];
+/** 隊の役（方針が割り振る内側の値。人は選ばない）: 強襲・奇襲・陽動・側面（包囲連携と波状攻撃の隊＝割り当てられた正横へ静かに回り、合図で全速で寄って撃つ） */
+export const RAID_ROLE_ASSAULT = 0;
+export const RAID_ROLE_STEALTH = 1;
+export const RAID_ROLE_DECOY = 2;
+export const RAID_ROLE_FLANK = 3;
 
 export interface RaidStation { readonly bearingDeg: number; readonly rangeM: number }
 export interface RaidEscortRule { readonly enemyId: string; readonly station: RaidStation }
 export interface RaidBand { readonly id: string; readonly squads: number; readonly destroyers: number; readonly winMinPct: number; readonly winMaxPct: number }
+
+/** 面（v0.10.0 S0b。ユーザーの決め U-A4）の敵: 旗艦・護衛の陣形・速さ・之字運動・見張り・レーダーの見張り艦・魚雷への射撃の倍率。winMin/Max は全戦力の一番良い方針の勝ちの狙い（1 面は sim.bands） */
+export interface RaidStageRule {
+  readonly id: number;
+  readonly nameJa: string;
+  readonly flagship: { readonly enemyId: string; readonly hitsToSink: number | null };
+  readonly escorts: readonly RaidEscortRule[];
+  readonly fleetSpeedKt: number;
+  readonly zigzagDeg: number;
+  readonly zigzagS: number;
+  readonly detectionMultiplier: number;
+  readonly engagedLookoutFactor: number;
+  /** レーダーを積む艦（escort は 0＝旗艦・1〜＝護衛の番号。その艦から range_m の内の艇・艦は速さ・月・煙幕に依らず全艦に見える。その艦が沈めば消える）。無ければ null */
+  readonly radarPicket: { readonly escort: number; readonly rangeM: number } | null;
+  /** 夜明けまでの実秒（null は sea.duration_s） */
+  readonly durationS: number | null;
+  readonly defenseFactor: number;
+  readonly winMinPct: number | null;
+  readonly winMaxPct: number | null;
+}
 
 /** data/raid.json の値（単位は data のまま: m・度・実秒・kt）。艇・魚雷・艦の値は入っていない（config/raid-data と systems/raid-setup が記録から足す） */
 export interface RaidRules {
@@ -25,19 +52,23 @@ export interface RaidRules {
     readonly startXM: readonly number[]; readonly startYM: number; readonly startHeadingDeg: number; readonly columnGapM: number; readonly followGainPerS: number; readonly followSlackM: number;
     readonly fireAlignDeg: number; readonly aiExtinguishS: number; readonly smokePool: number;
   };
-  readonly policies: {
-    readonly enabled: readonly RaidPolicyId[]; readonly withdrawSpeed01: number; readonly attackWindowS: number; readonly aimErrorFullDeg: number; readonly aimErrorSilentDeg: number;
+  readonly doctrines: {
+    readonly enabled: readonly RaidDoctrineId[]; readonly withdrawSpeed01: number; readonly attackWindowS: number; readonly aimErrorFullDeg: number; readonly aimErrorSilentDeg: number;
     readonly assault: { readonly fireRangeM: number };
     readonly stealth: { readonly standoffM: number; readonly arcStepDeg: number; readonly arriveDeg: number; readonly arriveBandM: number; readonly quietM: number; readonly silentSpeedFrac: number; readonly fireRangeM: number; readonly blownFireRangeM: number; readonly sideReviewS: number; readonly waveSize: number };
     readonly decoy: { readonly orbitM: number; readonly orbitBandM: number; readonly orbitCorrectDeg: number; readonly loiterArcDeg: number; readonly zigzagDeg: number; readonly zigzagS: number; readonly flashRevealM: number; readonly flashHoldS: number; readonly attackWhenAlone: boolean; readonly minBoats: number };
-    readonly auto: { readonly decoyMinSquads: number };
+    readonly flank: { readonly standoffM: number; readonly fireRangeM: number; readonly envelopWaitMaxS: number; readonly waveIntervalS: number };
+    readonly auto: { readonly decoyMinSquads: number; readonly assaultBelowS: number; readonly envelopMinEscorts: number; readonly switchDetectedS: number; readonly switchTo: RaidDoctrineId };
   };
   readonly enemy: {
-    readonly fleetSpeedKt: number; readonly zigzagDeg: number; readonly zigzagS: number; readonly detectionMultiplier: number; readonly turnAwayM: number; readonly start: { readonly x: number; readonly y: number; readonly headingDeg: number };
+    readonly start: { readonly x: number; readonly y: number; readonly headingDeg: number };
     readonly jitter: { readonly xM: number; readonly yM: number; readonly mirrorChance: number };
-    readonly flagship: { readonly enemyId: string; readonly hitsToSink: number | null };
-    readonly escorts: readonly RaidEscortRule[];
-    readonly stationGainPerS: number; readonly stationSlackM: number; readonly retargetRatio: number; readonly engagedLookoutFactor: number; readonly shellPool: number;
+    readonly stationGainPerS: number; readonly stationSlackM: number; readonly retargetRatio: number; readonly turnAwayM: number; readonly shellPool: number;
+  };
+  readonly stages: readonly RaidStageRule[];
+  readonly endless: {
+    readonly detectionMultiplierAdd: number; readonly detectionMultiplierMax: number; readonly fleetSpeedAddKt: number; readonly fleetSpeedMaxKt: number;
+    readonly zigzagSFactor: number; readonly zigzagSMin: number; readonly defenseFactorAdd: number; readonly defenseFactorMax: number; readonly hitsAdd: number;
   };
   readonly allies: {
     readonly destroyersMax: number; readonly enemyId: string; readonly torpedoId: string; readonly torpedoes: number; readonly torpedoRangeM: number; readonly torpedoSpreadDeg: number;
@@ -51,15 +82,18 @@ const isObj = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !
 
 /** 鍵の表（V-G1: ちょうどこれ。source は design で始まる文） */
 const KEYS = {
-  root: ['$schema_note', 'version', 'sea', 'player', 'policies', 'enemy', 'allies', 'sim'],
+  root: ['$schema_note', 'version', 'sea', 'player', 'doctrines', 'enemy', 'stages', 'endless', 'allies', 'sim'],
   sea: ['width_m', 'height_m', 'moon', 'duration_s', 'exit_margin_m', 'sink_s', 'source'],
   player: ['boat_id', 'torpedo_id', 'squads_max', 'boats_per_squad', 'squads_start', 'start_x_m', 'start_y_m', 'start_heading_deg', 'column_gap_m', 'follow_gain_per_s', 'follow_slack_m', 'fire_align_deg', 'ai_extinguish_s', 'smoke_pool', 'source'],
-  policies: ['enabled', 'reserved', 'withdraw_speed01', 'attack_window_s', 'aim_error_full_deg', 'aim_error_silent_deg', 'assault', 'stealth', 'decoy', 'auto', 'source'],
+  doctrines: ['enabled', 'withdraw_speed01', 'attack_window_s', 'aim_error_full_deg', 'aim_error_silent_deg', 'assault', 'stealth', 'decoy', 'flank', 'auto', 'source'],
   assault: ['fire_range_m', 'source'],
   stealth: ['standoff_m', 'arc_step_deg', 'arrive_deg', 'arrive_band_m', 'quiet_m', 'silent_speed_frac', 'fire_range_m', 'blown_fire_range_m', 'side_review_s', 'wave_size', 'source'],
   decoy: ['orbit_m', 'orbit_band_m', 'orbit_correct_deg', 'loiter_arc_deg', 'zigzag_deg', 'zigzag_s', 'flash_reveal_m', 'flash_hold_s', 'attack_when_alone', 'min_boats', 'source'],
-  auto: ['decoy_min_squads', 'source'],
-  enemy: ['fleet_speed_kt', 'zigzag_deg', 'zigzag_s', 'detection_multiplier', 'turn_away_m', 'start', 'jitter', 'flagship', 'escorts', 'station_gain_per_s', 'station_slack_m', 'targeting', 'shell_pool', 'source'],
+  flank: ['standoff_m', 'fire_range_m', 'envelop_wait_max_s', 'wave_interval_s', 'source'],
+  auto: ['decoy_min_squads', 'assault_below_s', 'envelop_min_escorts', 'switch_detected_s', 'switch_to', 'source'],
+  enemy: ['start', 'jitter', 'station_gain_per_s', 'station_slack_m', 'retarget_ratio', 'turn_away_m', 'shell_pool', 'source'],
+  stage: ['id', 'name_ja', 'flagship', 'escorts', 'fleet_speed_kt', 'zigzag_deg', 'zigzag_s', 'detection_multiplier', 'engaged_lookout_factor', 'radar_picket', 'duration_s', 'torpedo_defense_factor', 'target_win_pct', 'source'],
+  endless: ['detection_multiplier_add', 'detection_multiplier_max', 'fleet_speed_add_kt', 'fleet_speed_max_kt', 'zigzag_s_factor', 'zigzag_s_min', 'torpedo_defense_factor_add', 'torpedo_defense_factor_max', 'flagship_hits_add', 'source'],
   allies: ['destroyers_max', 'enemy_id', 'torpedo_id', 'torpedoes', 'torpedo_range_m', 'torpedo_spread_deg', 'gun_range_m', 'sight_m', 'hold_range_m', 'detect_factor', 'start_x_m', 'start_y_m', 'shell_pool', 'aim_error_deg', 'source'],
   sim: ['bands', 'source'],
 } as const;
@@ -99,6 +133,43 @@ const nums = (r: Rec, k: string, path: string): number[] => {
   return v as number[];
 };
 
+/** 手作りの面の数（V-G1: stages はちょうどこの数・id は 1〜） */
+export const RAID_HANDMADE_STAGES = 5;
+
+function stageFromData(raw: unknown, i: number): RaidStageRule {
+  const path = `stages[${i}]`;
+  const r = block({ s: raw }, 's', KEYS.stage, path);
+  const fl = block(r, 'flagship', ['enemy_id', 'torpedo_hits_to_sink'], `${path}.flagship`);
+  const hits = fl['torpedo_hits_to_sink'];
+  if (!(hits === null || (typeof hits === 'number' && Number.isInteger(hits) && hits >= 1))) bad(`${path}.flagship.torpedo_hits_to_sink は null（記録の値）か 1 以上の整数`);
+  const escortsRaw = r['escorts'];
+  if (!Array.isArray(escortsRaw)) return bad(`${path}.escorts は配列`);
+  const escorts = escortsRaw.map((e, k): RaidEscortRule => {
+    const er = block({ e }, 'e', ['enemy_id', 'station'], `${path}.escorts[${k}]`);
+    const st = block(er, 'station', ['bearing_deg', 'range_m'], `${path}.escorts[${k}].station`);
+    return { enemyId: str(er, 'enemy_id', `${path}.escorts[${k}]`), station: { bearingDeg: num(st, 'bearing_deg', `${path}.escorts[${k}].station`, 0, 360), rangeM: pos(st, 'range_m', `${path}.escorts[${k}].station`) } };
+  });
+  let radarPicket: RaidStageRule['radarPicket'] = null;
+  if (r['radar_picket'] !== null) {
+    const rp = block(r, 'radar_picket', ['escort', 'range_m'], `${path}.radar_picket`);
+    radarPicket = { escort: num(rp, 'escort', `${path}.radar_picket`, 0, escorts.length, true), rangeM: pos(rp, 'range_m', `${path}.radar_picket`) };
+  }
+  let winMinPct: number | null = null;
+  let winMaxPct: number | null = null;
+  if (r['target_win_pct'] !== null) {
+    const tw = block(r, 'target_win_pct', ['min', 'max'], `${path}.target_win_pct`);
+    winMinPct = num(tw, 'min', `${path}.target_win_pct`, 0, 100);
+    winMaxPct = num(tw, 'max', `${path}.target_win_pct`, winMinPct, 100);
+  }
+  const id = num(r, 'id', path, 1, Infinity, true);
+  if (id !== i + 1) bad(`${path}.id（${id}）は並びの順の ${i + 1}`);
+  return {
+    id, nameJa: str(r, 'name_ja', path), flagship: { enemyId: str(fl, 'enemy_id', `${path}.flagship`), hitsToSink: hits as number | null }, escorts,
+    fleetSpeedKt: pos(r, 'fleet_speed_kt', path), zigzagDeg: num(r, 'zigzag_deg', path, 0, 60), zigzagS: pos(r, 'zigzag_s', path), detectionMultiplier: pos(r, 'detection_multiplier', path),
+    engagedLookoutFactor: num(r, 'engaged_lookout_factor', path, 0, 1), radarPicket, durationS: r['duration_s'] === null ? null : pos(r, 'duration_s', path), defenseFactor: num(r, 'torpedo_defense_factor', path, 0), winMinPct, winMaxPct,
+  };
+}
+
 /** V-G1: 形（鍵はちょうど表のとおり・数の範囲・方針の語）。通れば値を camelCase で返す */
 export function raidRulesFromData(raw: unknown): RaidRules {
   if (!isObj(raw)) return bad('記録が無い');
@@ -106,28 +177,24 @@ export function raidRulesFromData(raw: unknown): RaidRules {
   const sea = block(root, 'sea', KEYS.sea, 'sea');
   if (!isMoonPhase(sea['moon'])) bad('sea.moon は dark / half / full / day');
   const pl = block(root, 'player', KEYS.player, 'player');
-  const po = block(root, 'policies', KEYS.policies, 'policies');
+  const po = block(root, 'doctrines', KEYS.doctrines, 'doctrines');
   const enabled = po['enabled'];
-  if (!(Array.isArray(enabled) && enabled.length > 0 && enabled.every((x) => (RAID_POLICY_IDS as readonly unknown[]).includes(x)) && new Set(enabled).size === enabled.length)) bad(`policies.enabled は ${RAID_POLICY_IDS.join(' / ')} の重ならない並び（包囲連携 envelop は v0.10.1）`);
-  const reserved = po['reserved'];
-  if (!(Array.isArray(reserved) && reserved.every((x) => (RAID_POLICY_RESERVED as readonly unknown[]).includes(x)))) bad(`policies.reserved は ${RAID_POLICY_RESERVED.join(' / ')} だけ`);
-  const as = block(po, 'assault', KEYS.assault, 'policies.assault');
-  const st = block(po, 'stealth', KEYS.stealth, 'policies.stealth');
-  const de = block(po, 'decoy', KEYS.decoy, 'policies.decoy');
-  const au = block(po, 'auto', KEYS.auto, 'policies.auto');
-  if (typeof de['attack_when_alone'] !== 'boolean') bad('policies.decoy.attack_when_alone は真偽');
+  if (!(Array.isArray(enabled) && enabled.length === RAID_DOCTRINE_IDS.length && enabled.every((x, i) => x === RAID_DOCTRINE_IDS[i]))) bad(`doctrines.enabled は ${RAID_DOCTRINE_IDS.join(' / ')} の順（番号と同じ）`);
+  const as = block(po, 'assault', KEYS.assault, 'doctrines.assault');
+  const st = block(po, 'stealth', KEYS.stealth, 'doctrines.stealth');
+  const de = block(po, 'decoy', KEYS.decoy, 'doctrines.decoy');
+  const fk = block(po, 'flank', KEYS.flank, 'doctrines.flank');
+  const au = block(po, 'auto', KEYS.auto, 'doctrines.auto');
+  if (typeof de['attack_when_alone'] !== 'boolean') bad('doctrines.decoy.attack_when_alone は真偽');
+  const switchTo = au['switch_to'];
+  if (!((RAID_DOCTRINE_IDS as readonly unknown[]).includes(switchTo) && switchTo !== 'auto')) bad('doctrines.auto.switch_to は自動のほかの方針の語');
   const en = block(root, 'enemy', KEYS.enemy, 'enemy');
   const es = block(en, 'start', ['x_m', 'y_m', 'heading_deg'], 'enemy.start');
   const ej = block(en, 'jitter', ['x_m', 'y_m', 'mirror_chance'], 'enemy.jitter');
-  const fl = block(en, 'flagship', ['enemy_id', 'torpedo_hits_to_sink'], 'enemy.flagship');
-  const tg = block(en, 'targeting', ['retarget_ratio', 'engaged_lookout_factor'], 'enemy.targeting');
-  const escortsRaw = en['escorts'];
-  if (!Array.isArray(escortsRaw)) return bad('enemy.escorts は配列');
-  const escorts = escortsRaw.map((e, i): RaidEscortRule => {
-    const r = block({ e }, 'e', ['enemy_id', 'station'], `enemy.escorts[${i}]`);
-    const s = block(r, 'station', ['bearing_deg', 'range_m'], `enemy.escorts[${i}].station`);
-    return { enemyId: str(r, 'enemy_id', `enemy.escorts[${i}]`), station: { bearingDeg: num(s, 'bearing_deg', `enemy.escorts[${i}].station`, 0, 360), rangeM: pos(s, 'range_m', `enemy.escorts[${i}].station`) } };
-  });
+  const stagesRaw = root['stages'];
+  if (!(Array.isArray(stagesRaw) && stagesRaw.length === RAID_HANDMADE_STAGES)) return bad(`stages は手作りの ${RAID_HANDMADE_STAGES} 面`);
+  const stages = stagesRaw.map(stageFromData);
+  const el = block(root, 'endless', KEYS.endless, 'endless');
   const al = block(root, 'allies', KEYS.allies, 'allies');
   const sim = block(root, 'sim', KEYS.sim, 'sim');
   const bandsRaw = sim['bands'];
@@ -138,8 +205,6 @@ export function raidRulesFromData(raw: unknown): RaidRules {
     if (out.winMinPct > out.winMaxPct) bad(`sim.bands[${i}] の win_min_pct が win_max_pct より大きい`);
     return out;
   });
-  const hits = fl['torpedo_hits_to_sink'];
-  if (!(hits === null || (typeof hits === 'number' && Number.isInteger(hits) && hits >= 1))) bad('enemy.flagship.torpedo_hits_to_sink は null（記録の値）か 1 以上の整数');
   return {
     sea: { widthM: pos(sea, 'width_m', 'sea'), heightM: pos(sea, 'height_m', 'sea'), moon: sea['moon'] as MoonPhase, durationS: pos(sea, 'duration_s', 'sea'), exitMarginM: pos(sea, 'exit_margin_m', 'sea'), sinkS: num(sea, 'sink_s', 'sea', 0) },
     player: {
@@ -147,18 +212,23 @@ export function raidRulesFromData(raw: unknown): RaidRules {
       startXM: nums(pl, 'start_x_m', 'player'), startYM: num(pl, 'start_y_m', 'player', 0), startHeadingDeg: num(pl, 'start_heading_deg', 'player', 0, 360), columnGapM: pos(pl, 'column_gap_m', 'player'), followGainPerS: pos(pl, 'follow_gain_per_s', 'player'), followSlackM: num(pl, 'follow_slack_m', 'player', 0),
       fireAlignDeg: pos(pl, 'fire_align_deg', 'player'), aiExtinguishS: num(pl, 'ai_extinguish_s', 'player', 0), smokePool: num(pl, 'smoke_pool', 'player', 1, 256, true),
     },
-    policies: {
-      enabled: enabled as RaidPolicyId[], withdrawSpeed01: num(po, 'withdraw_speed01', 'policies', 0, 1), attackWindowS: pos(po, 'attack_window_s', 'policies'), aimErrorFullDeg: num(po, 'aim_error_full_deg', 'policies', 0, 45), aimErrorSilentDeg: num(po, 'aim_error_silent_deg', 'policies', 0, 45),
-      assault: { fireRangeM: pos(as, 'fire_range_m', 'policies.assault') },
-      stealth: { standoffM: pos(st, 'standoff_m', 'policies.stealth'), arcStepDeg: num(st, 'arc_step_deg', 'policies.stealth', 1, 90), arriveDeg: num(st, 'arrive_deg', 'policies.stealth', 1, 90), arriveBandM: num(st, 'arrive_band_m', 'policies.stealth', 0), quietM: pos(st, 'quiet_m', 'policies.stealth'), silentSpeedFrac: num(st, 'silent_speed_frac', 'policies.stealth', 0.1, 1), fireRangeM: pos(st, 'fire_range_m', 'policies.stealth'), blownFireRangeM: pos(st, 'blown_fire_range_m', 'policies.stealth'), sideReviewS: pos(st, 'side_review_s', 'policies.stealth'), waveSize: num(st, 'wave_size', 'policies.stealth', 1, 8, true) },
-      decoy: { orbitM: pos(de, 'orbit_m', 'policies.decoy'), orbitBandM: pos(de, 'orbit_band_m', 'policies.decoy'), orbitCorrectDeg: num(de, 'orbit_correct_deg', 'policies.decoy', 0, 89), loiterArcDeg: num(de, 'loiter_arc_deg', 'policies.decoy', 1, 90), zigzagDeg: num(de, 'zigzag_deg', 'policies.decoy', 0, 80), zigzagS: pos(de, 'zigzag_s', 'policies.decoy'), flashRevealM: num(de, 'flash_reveal_m', 'policies.decoy', 0), flashHoldS: num(de, 'flash_hold_s', 'policies.decoy', 0), attackWhenAlone: de['attack_when_alone'] as boolean, minBoats: num(de, 'min_boats', 'policies.decoy', 1, 4, true) },
-      auto: { decoyMinSquads: num(au, 'decoy_min_squads', 'policies.auto', 2, 99, true) },
+    doctrines: {
+      enabled: enabled as RaidDoctrineId[], withdrawSpeed01: num(po, 'withdraw_speed01', 'doctrines', 0, 1), attackWindowS: pos(po, 'attack_window_s', 'doctrines'), aimErrorFullDeg: num(po, 'aim_error_full_deg', 'doctrines', 0, 45), aimErrorSilentDeg: num(po, 'aim_error_silent_deg', 'doctrines', 0, 45),
+      assault: { fireRangeM: pos(as, 'fire_range_m', 'doctrines.assault') },
+      stealth: { standoffM: pos(st, 'standoff_m', 'doctrines.stealth'), arcStepDeg: num(st, 'arc_step_deg', 'doctrines.stealth', 1, 90), arriveDeg: num(st, 'arrive_deg', 'doctrines.stealth', 1, 90), arriveBandM: num(st, 'arrive_band_m', 'doctrines.stealth', 0), quietM: pos(st, 'quiet_m', 'doctrines.stealth'), silentSpeedFrac: num(st, 'silent_speed_frac', 'doctrines.stealth', 0.1, 1), fireRangeM: pos(st, 'fire_range_m', 'doctrines.stealth'), blownFireRangeM: pos(st, 'blown_fire_range_m', 'doctrines.stealth'), sideReviewS: pos(st, 'side_review_s', 'doctrines.stealth'), waveSize: num(st, 'wave_size', 'doctrines.stealth', 1, 8, true) },
+      decoy: { orbitM: pos(de, 'orbit_m', 'doctrines.decoy'), orbitBandM: pos(de, 'orbit_band_m', 'doctrines.decoy'), orbitCorrectDeg: num(de, 'orbit_correct_deg', 'doctrines.decoy', 0, 89), loiterArcDeg: num(de, 'loiter_arc_deg', 'doctrines.decoy', 1, 90), zigzagDeg: num(de, 'zigzag_deg', 'doctrines.decoy', 0, 80), zigzagS: pos(de, 'zigzag_s', 'doctrines.decoy'), flashRevealM: num(de, 'flash_reveal_m', 'doctrines.decoy', 0), flashHoldS: num(de, 'flash_hold_s', 'doctrines.decoy', 0), attackWhenAlone: de['attack_when_alone'] as boolean, minBoats: num(de, 'min_boats', 'doctrines.decoy', 1, 4, true) },
+      flank: { standoffM: pos(fk, 'standoff_m', 'doctrines.flank'), fireRangeM: pos(fk, 'fire_range_m', 'doctrines.flank'), envelopWaitMaxS: pos(fk, 'envelop_wait_max_s', 'doctrines.flank'), waveIntervalS: num(fk, 'wave_interval_s', 'doctrines.flank', 0) },
+      auto: { decoyMinSquads: num(au, 'decoy_min_squads', 'doctrines.auto', 2, 99, true), assaultBelowS: num(au, 'assault_below_s', 'doctrines.auto', 0), envelopMinEscorts: num(au, 'envelop_min_escorts', 'doctrines.auto', 1, 99, true), switchDetectedS: num(au, 'switch_detected_s', 'doctrines.auto', 0), switchTo: switchTo as RaidDoctrineId },
     },
     enemy: {
-      fleetSpeedKt: pos(en, 'fleet_speed_kt', 'enemy'), zigzagDeg: num(en, 'zigzag_deg', 'enemy', 0, 60), zigzagS: pos(en, 'zigzag_s', 'enemy'), detectionMultiplier: pos(en, 'detection_multiplier', 'enemy'), turnAwayM: num(en, 'turn_away_m', 'enemy', 0), start: { x: num(es, 'x_m', 'enemy.start', 0), y: num(es, 'y_m', 'enemy.start', 0), headingDeg: num(es, 'heading_deg', 'enemy.start', 0, 360) },
+      start: { x: num(es, 'x_m', 'enemy.start', 0), y: num(es, 'y_m', 'enemy.start', 0), headingDeg: num(es, 'heading_deg', 'enemy.start', 0, 360) },
       jitter: { xM: num(ej, 'x_m', 'enemy.jitter', 0), yM: num(ej, 'y_m', 'enemy.jitter', 0), mirrorChance: num(ej, 'mirror_chance', 'enemy.jitter', 0, 1) },
-      flagship: { enemyId: str(fl, 'enemy_id', 'enemy.flagship'), hitsToSink: hits as number | null }, escorts,
-      stationGainPerS: pos(en, 'station_gain_per_s', 'enemy'), stationSlackM: num(en, 'station_slack_m', 'enemy', 0), retargetRatio: num(tg, 'retarget_ratio', 'enemy.targeting', 0, 1), engagedLookoutFactor: num(tg, 'engaged_lookout_factor', 'enemy.targeting', 0, 1), shellPool: num(en, 'shell_pool', 'enemy', 1, 256, true),
+      stationGainPerS: pos(en, 'station_gain_per_s', 'enemy'), stationSlackM: num(en, 'station_slack_m', 'enemy', 0), retargetRatio: num(en, 'retarget_ratio', 'enemy', 0, 1), turnAwayM: num(en, 'turn_away_m', 'enemy', 0), shellPool: num(en, 'shell_pool', 'enemy', 1, 256, true),
+    },
+    stages,
+    endless: {
+      detectionMultiplierAdd: num(el, 'detection_multiplier_add', 'endless', 0), detectionMultiplierMax: pos(el, 'detection_multiplier_max', 'endless'), fleetSpeedAddKt: num(el, 'fleet_speed_add_kt', 'endless', 0), fleetSpeedMaxKt: pos(el, 'fleet_speed_max_kt', 'endless'),
+      zigzagSFactor: num(el, 'zigzag_s_factor', 'endless', 0.1, 1), zigzagSMin: pos(el, 'zigzag_s_min', 'endless'), defenseFactorAdd: num(el, 'torpedo_defense_factor_add', 'endless', 0), defenseFactorMax: pos(el, 'torpedo_defense_factor_max', 'endless'), hitsAdd: num(el, 'flagship_hits_add', 'endless', 0, 99, true),
     },
     allies: {
       destroyersMax: num(al, 'destroyers_max', 'allies', 0, 4, true), enemyId: str(al, 'enemy_id', 'allies'), torpedoId: str(al, 'torpedo_id', 'allies'), torpedoes: num(al, 'torpedoes', 'allies', 0, 16, true), torpedoRangeM: pos(al, 'torpedo_range_m', 'allies'), torpedoSpreadDeg: num(al, 'torpedo_spread_deg', 'allies', 0, 30),
@@ -168,9 +238,27 @@ export function raidRulesFromData(raw: unknown): RaidRules {
   };
 }
 
-/** 方針の語 → 番号（enabled に無い語は例外。編成の画面と模擬が使う） */
-export function raidPolicyIndex(rules: RaidRules, id: string): number {
-  const i = (RAID_POLICY_IDS as readonly string[]).indexOf(id);
-  if (i < 0 || !rules.policies.enabled.includes(id as RaidPolicyId)) throw new Error(`殴り込みの方針 ${id} は無い（${rules.policies.enabled.join(' / ')}。包囲連携は v0.10.1）`);
+/** 方針の語 → 番号（知らない語は例外。編成の画面と模擬が使う） */
+export function raidDoctrineIndex(id: string): number {
+  const i = (RAID_DOCTRINE_IDS as readonly string[]).indexOf(id);
+  if (i < 0) throw new Error(`殴り込みの方針 ${id} は無い（${RAID_DOCTRINE_IDS.join(' / ')}）`);
   return i;
+}
+
+/**
+ * n 面（1〜）の敵。手作りの面（1〜RAID_HANDMADE_STAGES）はそのまま、その先は最後の手作りの面に面ごとの伸び（endless）を掛ける: 見張りの倍率と艦隊の速さと魚雷への射撃の倍率は足し算（上限まで）・
+ * 之字運動の間は掛け算（下限まで）・旗艦の沈む本数は面ごとに +hitsAdd（base は呼ぶ側が記録の値を渡す＝hitsToSink が null の面のため）
+ */
+export function raidStageRule(rules: RaidRules, n: number, recordHits: number): RaidStageRule {
+  if (!(Number.isInteger(n) && n >= 1)) throw new Error(`殴り込みの面（${n}）は 1 以上の整数`);
+  if (n <= rules.stages.length) return rules.stages[n - 1]!;
+  const last = rules.stages[rules.stages.length - 1]!;
+  const k = n - rules.stages.length;
+  const e = rules.endless;
+  return {
+    ...last, id: n, nameJa: `${last.nameJa} +${k}`, flagship: { enemyId: last.flagship.enemyId, hitsToSink: (last.flagship.hitsToSink ?? recordHits) + e.hitsAdd * k },
+    fleetSpeedKt: Math.min(e.fleetSpeedMaxKt, last.fleetSpeedKt + e.fleetSpeedAddKt * k), zigzagS: Math.max(e.zigzagSMin, last.zigzagS * Math.pow(e.zigzagSFactor, k)),
+    detectionMultiplier: Math.min(e.detectionMultiplierMax, last.detectionMultiplier + e.detectionMultiplierAdd * k), defenseFactor: Math.min(e.defenseFactorMax, last.defenseFactor + e.defenseFactorAdd * k),
+    winMinPct: null, winMaxPct: null,
+  };
 }

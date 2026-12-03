@@ -1,16 +1,20 @@
-// 殴り込みモードの模擬の表（v0.10.0 S0。CLAUDE.md §2「殴り込みモード」）。中身は src/core/raid-*.ts・src/systems/raid-setup.ts・raid-calibration.ts（tests/raid-sim-* と同じ）。
-// TABLE=1（既定）: 行（編成と方針の組）ごとの表。TABLE=2: 表と帯の ✓/✗（data/raid.json の sim.bands と陽動の効き D1・D2・方針の違い P1〜P4。✗ があれば終了コード 1）と表の md5（回帰の印）。
-// PERF=1: 1 ステップの node の秒（最大の編成 4 隊＋駆逐艦 2・REPS 夜）。
-// 環境変数: N（1 行の夜。既定 400）・SEED（最初の seed。既定 1）・ROWS（行の id の , 区切り。既定は全部）・FORCE（「隊,駆逐艦,方針/方針…」の 1 行を足す。例 FORCE=3,1,decoy/stealth/assault）・
-//   SET（data/raid.json の値の上書き。点で区切った鍵=値 を , 区切り。例 SET=enemy.zigzag_deg=30,policies.decoy.orbit_m=3000。較正の探り用＝検査 V-G は通る値だけ）。
-// 列: 勝ち・夜明け・撃尽（撃ち尽くした）・全滅・誘爆（弾薬庫で勝った）・旗命（旗艦への命中の平均と p10-中-p90）・撃（撃った本数）・命中%・艇沈%・駆沈（味方の駆逐艦）・護沈（沈めた護衛）・終秒・
-//   攻める隊（陽動の輪を回らなかった隊）1 隊あたりの 撃・命・沈、撃つ前に見つかった %、撃ち始めの距離の中央・陽動の隊 1 隊あたりの 沈・命。
+// 殴り込みモードの模擬の表（v0.10.0 S0・S0b で面 × 全体方針 × 編成。CLAUDE.md §2「殴り込みモード」）。中身は src/core/raid-*.ts・src/systems/raid-setup.ts・raid-calibration.ts（tests/raid-sim-* と同じ）。
+// TABLE=1（既定）: 面ごとに 方針 5 つ × 編成 4 つ（手持ち・2 隊・3 隊・全戦力）の表。TABLE=2: 表と ✓/✗（1 面の帯 R1〜R4・面の狙い G・面ごとに難しくなる M・方針の設計の狙い T1〜T3。✗ があれば終了コード 1）と表の md5。
+// PERF=1: 1 ステップの node の秒（1 面の手持ちと、最後の手作りの面の全戦力・REPS 夜）。DEFENSE=1: 魚雷への射撃の効き（射撃の率を 0 にした同じ seed の夜と旗艦への命中を比べる）。
+// 環境変数: N（1 行の夜。既定 400）・SEED（最初の seed。既定 1）・STAGES（面の , 区切り。既定 1,2,3,4,5,6,8＝手作りの 5 面と伸びの 2 面。6 面からは全戦力だけ）・FULL=1（どの面も全戦力だけ）・
+//   OUT（結果を JSON に書く）・IN（OUT の , 区切りを順に合わせて ✓/✗ と md5＝面ごとに並べて回す時）・
+//   ROWS（行の id の頭の , 区切り。例 ROWS=S1:auto,S3:envelop）・SET（data/raid.json の値の上書き。点で区切った鍵=値 を , 区切り。配列は番号。例 SET=stages.0.zigzag_deg=30,doctrines.flank.fire_range_m=1200。
+//   頭が hrm: なら hit_rate_model.json＝例 hrm:historical_mode.torpedo_defense.kill_rate_per_s=0.05。較正の探り用＝検査 V-G は通る値だけ）。
+// 列: 勝ち・夜明け・撃尽（撃ち尽くした）・全滅・誘爆（弾薬庫で勝った）・旗命（旗艦への命中の平均と p10-中-p90）・撃（撃った本数）・命中%・壊（魚雷への射撃で壊された本数と 壊÷(壊＋命中)%）・艇沈%・駆沈・護沈・終秒・替（自動が方針を替えた夜 %）
 // 実行: npx esbuild scripts/raid-sim.ts --bundle --platform=node --format=esm --outfile=<scratch>/raid-sim.mjs && TABLE=2 node <scratch>/raid-sim.mjs
 import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { gameData, type GameData } from '../src/config/game-data';
+import { validateRaid } from '../src/config/raid-data';
 import { runRaidNight, type RaidTrial } from '../src/core/raid-sim';
 import { raidCellOf, type RaidCell } from '../src/core/raid-sim-cell';
-import { raidBandChecks, raidRows, type RaidRow } from '../src/systems/raid-calibration';
+import type { RaidSetup } from '../src/core/raid-types';
+import { raidBandChecks, raidForces, raidRows, raidStageChecks } from '../src/systems/raid-calibration';
 import { buildRaidSetup, raidForceOf } from '../src/systems/raid-setup';
 
 const env = (k: string): string | undefined => (process.env[k] !== undefined && process.env[k] !== '' ? process.env[k] : undefined);
@@ -21,71 +25,117 @@ const seed0 = Number(env('SEED') ?? 1);
 function withSets(data: GameData, sets: string | undefined): GameData {
   if (!sets) return data;
   const raid = JSON.parse(JSON.stringify(data.raid)) as Record<string, unknown>;
+  const hrm = JSON.parse(JSON.stringify(data.hitRateModel)) as Record<string, unknown>;
   for (const kv of sets.split(',')) {
-    const [path, raw] = kv.split('=');
-    if (!path || raw === undefined) throw new Error(`SET の ${kv} は 鍵=値`);
-    const keys = path.split('.');
-    let o = raid;
+    const [rawPath, raw] = kv.split('=');
+    if (!rawPath || raw === undefined) throw new Error(`SET の ${kv} は 鍵=値`);
+    const inHrm = rawPath.startsWith('hrm:');
+    const keys = (inHrm ? rawPath.slice(4) : rawPath).split('.');
+    let o = inHrm ? hrm : raid;
     for (const k of keys.slice(0, -1)) {
-      if (typeof o[k] !== 'object' || o[k] === null) throw new Error(`SET の ${path} は raid.json に無い`);
+      if (typeof o[k] !== 'object' || o[k] === null) throw new Error(`SET の ${rawPath} は無い`);
       o = o[k] as Record<string, unknown>;
     }
     const last = keys[keys.length - 1]!;
-    if (!(last in o)) throw new Error(`SET の ${path} は raid.json に無い`);
+    if (!(last in o)) throw new Error(`SET の ${rawPath} は無い`);
     o[last] = raw === 'null' ? null : raw === 'true' ? true : raw === 'false' ? false : Number.isNaN(Number(raw)) ? raw : Number(raw);
   }
-  return { ...data, raid } as unknown as GameData;
+  return { ...data, raid, hitRateModel: hrm } as unknown as GameData;
 }
 
-const setup = buildRaidSetup(withSets(gameData, env('SET')));
-const rules = setup.rules;
+const data = withSets(gameData, env('SET'));
+const rules = validateRaid(data);
+const setups = new Map<number, RaidSetup>();
+const setupOf = (stage: number, d: GameData = data): RaidSetup => {
+  if (d !== data) return buildRaidSetup(d, stage);
+  let s = setups.get(stage);
+  if (!s) setups.set(stage, (s = buildRaidSetup(data, stage, rules)));
+  return s;
+};
 const pct = (x: number): string => (Number.isFinite(x) ? `${x.toFixed(1)}%` : '—');
 const fx = (x: number, d: number): string => (Number.isFinite(x) ? x.toFixed(d) : '—');
+const forces = raidForces(rules);
+const [fullSq, fullDd] = forces[forces.length - 1]!;
 
 if (env('PERF') === '1') {
   const reps = Number(env('REPS') ?? 50);
-  for (const [sq, dd] of [[1, 0], [rules.player.squadsMax, rules.allies.destroyersMax]] as const) {
-    const force = raidForceOf(rules, sq, dd);
+  for (const [stage, sq, dd] of [[1, 1, 0], [rules.stages.length, fullSq, fullDd]] as const) {
     const t0 = performance.now();
     let steps = 0;
-    for (let i = 0; i < reps; i++) steps += runRaidNight(setup, force, seed0 + i).steps;
+    for (let i = 0; i < reps; i++) steps += runRaidNight(setupOf(stage), raidForceOf(sq, dd), seed0 + i).steps;
     const ms = performance.now() - t0;
-    console.log(`[殴り込み 自動 ${sq} 隊＋駆逐艦 ${dd} × ${reps} 夜] 1 夜 ${(ms / reps).toFixed(1)} ms・1 ステップ ${((ms * 1000) / steps).toFixed(2)} μs（${steps} ステップ）`);
+    console.log(`[殴り込み ${stage} 面・自動 ${sq} 隊＋駆逐艦 ${dd} × ${reps} 夜] 1 夜 ${(ms / reps).toFixed(1)} ms・1 ステップ ${((ms * 1000) / steps).toFixed(2)} μs（${steps} ステップ）`);
+  }
+} else if (env('DEFENSE') === '1') {
+  // 魚雷への射撃の効き: 同じ seed の夜を射撃あり・なし（率 0）で回し、旗艦への命中の平均を比べる（当たるはずの魚雷のうち壊された割合の見積もり）
+  const off = withSets(data, `${env('SET') ? `${env('SET')},` : ''}hrm:historical_mode.torpedo_defense.kill_rate_per_s=0`);
+  console.log(`[魚雷への射撃の効き N ${n}（seed ${seed0}〜${seed0 + n - 1}）。旗命＝旗艦への命中の平均（勝った夜は沈む本数で止まる）]`);
+  console.log(`${'行'.padEnd(26)}旗命(なし) 旗命(あり) 減り    壊(本/夜) 壊÷(壊＋命中) 勝ち(なし→あり)`);
+  for (const stage of (env('STAGES') ?? '1').split(',').map(Number)) {
+    for (const doctrine of (env('DOCTRINES') ?? 'assault,decoy_stealth,envelop').split(',')) {
+      for (const [sq, dd] of [[1, 0], [fullSq, fullDd]] as const) {
+        const force = raidForceOf(sq, dd, doctrine);
+        const a: RaidTrial[] = [];
+        const b: RaidTrial[] = [];
+        for (let i = 0; i < n; i++) {
+          a.push(runRaidNight(setupOf(stage, off), force, seed0 + i));
+          b.push(runRaidNight(setupOf(stage), force, seed0 + i));
+        }
+        const ca = raidCellOf(a);
+        const cb = raidCellOf(b);
+        console.log(`S${stage}:${doctrine}×${sq}${dd ? `+DD${dd}` : ''}`.padEnd(27) + fx(ca.flagHitsMean, 2).padEnd(11) + fx(cb.flagHitsMean, 2).padEnd(11) + pct(100 * (1 - cb.flagHitsMean / ca.flagHitsMean)).padEnd(8) + fx(cb.shotDownMean, 2).padEnd(10) + pct(cb.shotDownPct).padEnd(14) + `${pct(ca.winPct)} → ${pct(cb.winPct)}`);
+      }
+    }
   }
 } else {
-  let rows: RaidRow[] = raidRows(rules);
+  const stages = (env('STAGES') ?? `${rules.stages.map((s) => s.id).join(',')},${rules.stages.length + 1},${rules.stages.length + 3}`).split(',').map(Number);
   const only = env('ROWS')?.split(',');
-  if (only) rows = rows.filter((r) => only.some((o) => r.id === o || r.id.startsWith(`${o}:`)));
-  const extra = env('FORCE')?.split(',');
-  if (extra) rows.push({ id: `FORCE ${extra.join(',')}`, squads: Number(extra[0]), destroyers: Number(extra[1] ?? 0), policies: (extra[2] ?? 'auto').split('/') });
   const lines: string[] = [];
   const say = (s: string): void => {
     lines.push(s);
     console.log(s);
   };
-  const e = rules.enemy;
-  say(`[殴り込み N ${n}（seed ${seed0}〜${seed0 + n - 1}）${env('SET') ? ` SET ${env('SET')}` : ''}]`);
-  say(`旗艦 ${e.flagship.enemyId}（沈む本数 ${setup.flagship.hitsToSink}）・護衛 ${e.escorts.length} 隻・艦隊 ${e.fleetSpeedKt} kt・之字 ±${e.zigzagDeg}°/${e.zigzagS} 秒・見張り ×${e.detectionMultiplier}・月 ${rules.sea.moon}・夜明け ${rules.sea.durationS} 秒・艇 ${rules.player.boatId}（魚雷 ${setup.torpedoCount} 本 ${rules.player.torpedoId}）`);
-  say(`${'行'.padEnd(22)}勝ち    夜明け 撃尽   全滅   誘爆   旗命(p10-中-p90)  撃    命中%  艇沈%  駆沈  護沈  終秒  | 攻: 撃   命   沈   見つかる 距離  | 陽: 沈   命`);
   const cells = new Map<string, RaidCell>();
-  for (const r of rows) {
-    const force = raidForceOf(rules, r.squads, r.destroyers, r.policies);
-    const ts: RaidTrial[] = [];
-    for (let i = 0; i < n; i++) ts.push(runRaidNight(setup, force, seed0 + i));
-    const c = raidCellOf(ts);
-    cells.set(r.id, c);
-    say(
-      r.id.padEnd(23) + pct(c.winPct).padEnd(8) + pct(c.dawnPct).padEnd(7) + pct(c.spentPct).padEnd(7) + pct(c.wipedPct).padEnd(7) + pct(c.magazinePct).padEnd(7) +
-        `${fx(c.flagHitsMean, 2)}(${c.flagHitsP10}-${c.flagHitsMed}-${c.flagHitsP90})`.padEnd(18) + fx(c.firedMean, 1).padEnd(6) + pct(c.hitPct).padEnd(7) + pct(c.boatsSunkPct).padEnd(7) +
-        fx(c.alliesSunkMean, 2).padEnd(6) + fx(c.escortsSunkMean, 2).padEnd(6) + fx(c.endMedS, 0).padEnd(6) + '|     ' + fx(c.atkFiredMean, 1).padEnd(5) + fx(c.atkHitsMean, 2).padEnd(5) + fx(c.atkSunkMean, 2).padEnd(5) +
-        pct(c.atkDetectedPct).padEnd(9) + fx(c.atkRangeMedM, 0).padEnd(6) + '|     ' + fx(c.decoySunkMean, 2).padEnd(5) + fx(c.decoyHitsMean, 2),
-    );
+  const merged = env('IN')?.split(',');
+  if (merged) {
+    // IN: 面ごとに並べて回した結果（OUT）を順に合わせる（行は同じ・md5 は合わせた行）
+    for (const file of merged) {
+      const part = JSON.parse(readFileSync(file, 'utf8')) as { lines: string[]; cells: [string, RaidCell][] };
+      part.lines.forEach((l, i) => (i === 0 && lines.length > 0 ? undefined : say(l)));
+      for (const [id, c] of part.cells) cells.set(id, c);
+    }
+  } else {
+    say(`[殴り込み N ${n}（seed ${seed0}〜${seed0 + n - 1}）${env('SET') ? ` SET ${env('SET')}` : ''}]`);
+    for (const stage of stages) {
+      const setup = setupOf(stage);
+      const sg = setup.stage;
+      const flag = sg.kits[0]!;
+      say(`-- ${stage} 面: 旗艦 ${flag.enemyId}（沈む本数 ${flag.hitsToSink}）・護衛 ${sg.kits.length - 1} 隻・艦隊 ${fx(sg.fleetSpeedMps / 0.5144, 1)} kt・之字 ±${sg.zigzagDeg}°/${fx(sg.zigzagS, 1)} 秒・見張り ×${fx(sg.detectionMultiplier, 2)}・目標を持つ艦の見張り ×${sg.engagedLookoutFactor}・レーダー ${sg.radarShip >= 0 ? `${sg.radarRangeM} m` : 'なし'}・夜明け ${sg.durationS} 秒・魚雷への射撃 ${fx(sg.defense.killRatePerS, 4)}/秒（口 ${sg.engagements.join('/')}）`);
+      say(`${'行'.padEnd(26)}勝ち    夜明け 撃尽   全滅   誘爆   旗命(p10-中-p90)  撃    命中%  壊(本・%)    艇沈%  駆沈  護沈  終秒  替`);
+      let rows = raidRows(rules, stage, env('FULL') === '1' || stage > rules.stages.length);
+      if (only) rows = rows.filter((r) => only.some((o) => r.id.startsWith(o)));
+      for (const r of rows) {
+        const force = raidForceOf(r.squads, r.destroyers, r.doctrine);
+        const ts: RaidTrial[] = [];
+        for (let i = 0; i < n; i++) ts.push(runRaidNight(setup, force, seed0 + i));
+        const c = raidCellOf(ts);
+        cells.set(r.id, c);
+        say(
+          r.id.padEnd(27) + pct(c.winPct).padEnd(8) + pct(c.dawnPct).padEnd(7) + pct(c.spentPct).padEnd(7) + pct(c.wipedPct).padEnd(7) + pct(c.magazinePct).padEnd(7) +
+            `${fx(c.flagHitsMean, 2)}(${c.flagHitsP10}-${c.flagHitsMed}-${c.flagHitsP90})`.padEnd(18) + fx(c.firedMean, 1).padEnd(6) + pct(c.hitPct).padEnd(7) + `${fx(c.shotDownMean, 2)}・${pct(c.shotDownPct)}`.padEnd(13) + pct(c.boatsSunkPct).padEnd(7) +
+            fx(c.alliesSunkMean, 2).padEnd(6) + fx(c.escortsSunkMean, 2).padEnd(6) + fx(c.endMedS, 0).padEnd(6) + (r.doctrine === 'auto' ? pct(c.autoSwitchedPct) : ''),
+        );
+      }
+    }
+    const out = env('OUT');
+    if (out) writeFileSync(out, JSON.stringify({ lines, cells: [...cells.entries()] }));
   }
   if (env('TABLE') === '2') {
-    const checks = raidBandChecks(rules, cells);
-    say(`帯（N ${n}）:\n  ${checks.map((x) => `${x.id} ${x.text} ${x.ok ? '✓' : '✗'}`).join('\n  ')}`);
+    const have = [...new Set([...cells.keys()].map((id) => Number(id.slice(1, id.indexOf(':')))))].sort((x, y) => x - y);
+    const checks = [...raidBandChecks(rules, cells), ...raidStageChecks(rules, cells, have)];
+    say(`帯と狙い（N ${n}）:\n  ${checks.map((x) => `${x.id} ${x.text} ${x.ok ? '✓' : '✗'}`).join('\n  ')}`);
     const bad = checks.filter((x) => !x.ok);
-    say(bad.length === 0 ? '帯: すべて ✓' : `帯: ✗ ${bad.length} 件`);
+    say(bad.length === 0 ? '帯と狙い: すべて ✓' : `帯と狙い: ✗ ${bad.length} 件（${bad.map((x) => x.id).join('・')}）`);
     console.log(`md5 ${createHash('md5').update(lines.join('\n')).digest('hex')}`);
     if (bad.length > 0) process.exitCode = 1;
   }

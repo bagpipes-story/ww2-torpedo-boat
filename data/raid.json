@@ -1,6 +1,6 @@
 {
-  "$schema_note": "殴り込みモード（v0.10.0 S0。CLAUDE.md §2「殴り込みモード」・docs/03 の v0.10.x）。全任務クリア後に、魚雷艇の隊（最大 4 隊 × 3 隻）と買った駆逐艦（最大 2 隻）で敵艦隊（旗艦＋護衛）へ攻め込む。数値はすべて design（史実の値ではない）。艇・魚雷・艦の値は boats.json・torpedoes.json・enemies.json の記録をそのまま読み、ここには殴り込みだけの値（海・隊の置き方・方針の距離・敵の陣形・目標の選び方・味方の駆逐艦）を置く。読み出しと検査は core/raid-data（形）と config/raid-data（Boot の V-G1〜V-G6）。規則は core/raid-*.ts、模擬は scripts/raid-sim.ts。角度は 0＝北・時計回り、station の bearing_deg は旗艦の艦首から時計回り。秒は実秒（運動だけ hit_rate_model.world.time_scale 倍）。",
-  "version": "v0.10.0-S0",
+  "$schema_note": "殴り込みモード（v0.10.0 S0・S0b。CLAUDE.md §2「殴り込みモード」・docs/03 の v0.10.x）。全任務クリア後に、魚雷艇の隊（最大 4 隊 × 3 隻）と買った駆逐艦（最大 2 隻）で敵艦隊（旗艦＋護衛）へ攻め込む。数値はすべて design（史実の値ではない）。艇・魚雷・艦の値は boats.json・torpedoes.json・enemies.json の記録をそのまま読み、ここには殴り込みだけの値（海・隊の置き方・全体方針と役の距離・敵に共通の規則・面ごとの敵・6 面からの伸び・味方の駆逐艦・帯）を置く。魚雷への射撃の値は hit_rate_model.json の historical_mode.torpedo_defense（任務の史実モードと共通）。読み出しと検査は core/raid-data（形）と config/raid-data（Boot の V-G1〜V-G7）。規則は core/raid-*.ts と core/torpedo-defense.ts、模擬は scripts/raid-sim.ts。角度は 0＝北・時計回り、station の bearing_deg は旗艦の艦首から時計回り。秒は実秒（運動だけ hit_rate_model.world.time_scale 倍）。",
+  "version": "v0.10.0-S0b",
   "sea": {
     "width_m": 12000,
     "height_m": 10000,
@@ -32,15 +32,13 @@
     "smoke_pool": 24,
     "source": "design (v0.10.0 S0。艇は米 Elco 80（魚雷 4 本・煙幕・砲は boats.json のまま）・魚雷は Mk 8。隊は最大 4 つ × 3 隻（CLAUDE.md §2 の設計の既定）・何も買っていない手持ちは 1 隊。出発は南の縁寄り（y 9,400）に隊ごと 1,600 m おき。僚艇は隊長艇の後ろ column_gap_m おきの点を追う（ずれ × follow_gain_per_s を速さに足す・follow_slack_m の内は隊長艇の針路・隊長艇の速力帯は超えない）。fire_align_deg は発射の前に艇首を見越しの針路へ合わせる許し。ai_extinguish_s は自動の艇の乗員が火を消すまでの秒（操縦する艇の消火の長押し 1 秒＋気づく間。火は 2 HP/秒なので 1 回の火災で約 12 HP）。smoke_pool は隊ごとの煙の玉の数（5 秒 ÷ 0.5 秒 × 寿命 25 秒 ÷ 冷却 20 秒 ＝ 最大 20）)"
   },
-  "policies": {
+  "doctrines": {
     "enabled": [
       "assault",
-      "stealth",
-      "decoy",
+      "decoy_stealth",
+      "envelop",
+      "waves",
       "auto"
-    ],
-    "reserved": [
-      "envelop"
     ],
     "withdraw_speed01": 1,
     "attack_window_s": 6,
@@ -48,7 +46,7 @@
     "aim_error_silent_deg": 2,
     "assault": {
       "fire_range_m": 1300,
-      "source": "design (強襲: 全速で旗艦の見越し点へ真っ直ぐ寄り、fire_range_m で隊の全艇が 4 本ずつ扇に撃ち、煙幕を張って全速で旗艦から離れる。1,300 m は KPI の中距離で、25mm 機銃の有効 1,200 m の外。旗艦は turn_away_m の内の目標から艦尾を向けて逃げるので、1〜2 隊の強襲はほぼ当たらず（模擬で 1 隊あたり 0.2〜0.6 本）、数で押す 4 隊で 37% ほど勝つ＝速いが艇を失う方針)"
+      "source": "design (強襲の役・全体方針「強襲」は全隊がこの役: 全速で旗艦の見越し点へ真っ直ぐ寄り、fire_range_m で隊の全艇が 4 本ずつ扇に撃ち、煙幕を張って全速で旗艦から離れる。1,300 m は KPI の中距離で、25mm 機銃の有効 1,200 m の外。旗艦は turn_away_m の内の目標から艦尾を向けて逃げるので 1〜2 隊ではほぼ当たらない（1 隊は逃げる旗艦を追う間に撃たれて 1 夜 3 本ほどしか撃てない）。回り込む間の無い夜明けの近い面（4 面）で一番速く撃てる方針)"
     },
     "stealth": {
       "standoff_m": 3400,
@@ -76,18 +74,24 @@
       "min_boats": 1,
       "source": "design (陽動: 全速で旗艦から orbit_m の輪へ寄り、ほかの攻める隊の反対側の正横を中心に loiter_arc_deg の内を行き来する（輪から orbit_band_m ずれると接線から orbit_correct_deg まで内外へ向けて戻る）。zigzag_s ごとに ±zigzag_deg 振り、輪にいる間は機銃を撃ち続けて閃光で flash_reveal_m の内の敵に見つかる（任務の『撃てば 1,200 m の敵に見つかる』より遠い＝艦隊へ向けた曳光弾の連射。殴り込みだけの値。見えている間 flash_hold_s 保つ）。照らされたら煙幕。orbit_m 3,300 は旗艦の turn_away_m 2,500 の外（旗艦を逃がさずに目だけ引く）で、戦艦の探照灯 4,000 m の内・護衛の 127mm の散布が大きい距離（v0.10.0 S0 の較正: 2,700 では陽動の隊がほぼ全滅した。3,300 でも 1 夜に 3 隻中 2 隻ほど失う）。ほかの隊がみな撃ち終えるか居なくなれば attack_when_alone で強襲に変わる（魚雷を持ち帰らない）。浮いている艇が min_boats 未満になれば離脱)"
     },
+    "flank": {
+      "standoff_m": 3400,
+      "fire_range_m": 1400,
+      "envelop_wait_max_s": 60,
+      "wave_interval_s": 25,
+      "source": "design (v0.10.0 S0b。側面の役＝全体方針「包囲連携」と「波状攻撃」の隊: 隊を左右の正横へ交互に割り振り（最初の隊は今いる側）、旗艦から standoff_m の円を奇襲と同じく静かに回って待ち、合図で全速で寄って fire_range_m で撃つ。包囲連携はみな着いたら（照らされた隊は着いた扱い）そろって合図・最初の隊が着いて envelop_wait_max_s 経てば回り切れていない隊もその場から一緒に寄る（遠い側の正横までは静音で 4 分かかり夜明けに間に合わないので、60 秒で回れた所＝艦隊の前後から）＝旗艦が片方から艦尾を向けて逃げればほかの隊へ舷を向ける。波状攻撃は着いた（か照らされた）番号の小さい隊から wave_interval_s おきに 1 隊ずつ＝前の波から逃げて向きの定まった旗艦を次の波が撃つ（速い旗艦の 3 面で一番）。standoff_m 3,400 は奇襲の円と同じ（turn_away_m 2,500 の外）。fire_range_m 1,400 は強襲より 100 m 遠い: 1,300 では 1 面の全戦力で包囲連携 81%・陽動＋奇襲 78%（N 100）と包囲連携がどの面でも一番で、1,400 で 1 面は陽動＋奇襲 79%・包囲連携 77%（N 150）、1,500 では 57% まで落ちた)"
+    },
     "auto": {
       "decoy_min_squads": 2,
-      "source": "design (自動: 寄っている間だけ状況で役を選び直す。まだ撃てる隊が decoy_min_squads 以上いて、ほかに陽動の役の隊がいなければ、番号の一番小さい自動の隊が陽動。ほかは照らされていなければ奇襲・照らされたら強襲。寄り始めたら変えない)"
+      "assault_below_s": 180,
+      "envelop_min_escorts": 6,
+      "switch_detected_s": 6,
+      "switch_to": "envelop",
+      "source": "design (v0.10.0 S0b。全体方針「自動」: 戦力と、出撃の前に分かる状況で選ぶ。夜明けまで assault_below_s を切っていれば強襲（回り込む間が無い）・2 隊以上で護衛が envelop_min_escorts 隻以上（厚い護衛＝正横の道が塞がっている）なら包囲連携・ほかは陽動＋奇襲（まだ攻める隊が decoy_min_squads 以上なら番号の一番小さい隊が陽動・1 隊なら奇襲だけ）。陽動＋奇襲で始めた夜は、寄る前の奇襲の隊が switch_detected_s 続けて見つかったら（レーダー・護衛の目）1 回だけ switch_to に替える。自動は波状攻撃を選ばない＝速い旗艦の面では人が選んだ方が勝てる)"
     },
-    "source": "design (v0.10.0 S0。ユーザーの決め U-A1（2026-12-02）: 隊ごとに方針を選び、進路は方針が決める。enabled が v0.10.0 の 4 つ・reserved の envelop（包囲連携）は v0.10.1。離脱は withdraw_speed01 で旗艦から真っ直ぐ遠ざかり最寄りの縁から出る。attack_window_s は隊の全艇が撃ち終えるのを待つ最大の秒。発射の狙いのずれは艇ごとに ±（全速 aim_error_full_deg・静音以下 aim_error_silent_deg。間は速さで直線）の一様（seed+55）＝全速で跳ねる艇からは狙いにくい)"
+    "source": "design (v0.10.0 S0b。ユーザーの決め U-A3（2026-12-02）「部隊ごとの方針は辞めて全体方針にしませんか？強襲、陽動＋奇襲、自動、包囲連動、あとほかにオススメあれば」: 方針は艦隊に 1 つ（enabled の 5 つ＝強襲 assault・陽動＋奇襲 decoy_stealth・包囲連携 envelop・勧めた波状攻撃 waves・自動 auto。番号はこの順）で、どの隊がどの役（強襲・奇襲・陽動・側面）かは方針が割り振る（core/raid-doctrine）。下の assault・stealth・decoy・flank は役ごとの値。離脱は withdraw_speed01 で旗艦から真っ直ぐ遠ざかり最寄りの縁から出る。attack_window_s は隊の全艇が撃ち終えるのを待つ最大の秒。発射の狙いのずれは艇ごとに ±（全速 aim_error_full_deg・静音以下 aim_error_silent_deg。間は速さで直線）の一様（seed+55）＝全速で跳ねる艇からは狙いにくい)"
   },
   "enemy": {
-    "fleet_speed_kt": 12,
-    "zigzag_deg": 25,
-    "zigzag_s": 12,
-    "detection_multiplier": 1.3,
-    "turn_away_m": 2500,
     "start": {
       "x_m": 3600,
       "y_m": 4800,
@@ -98,48 +102,312 @@
       "y_m": 300,
       "mirror_chance": 0.5
     },
-    "flagship": {
-      "enemy_id": "ijn_battleship_fuso",
-      "torpedo_hits_to_sink": 8
-    },
-    "escorts": [
-      {
-        "enemy_id": "ijn_destroyer",
-        "station": {
-          "bearing_deg": 40,
-          "range_m": 1500
-        }
-      },
-      {
-        "enemy_id": "ijn_destroyer",
-        "station": {
-          "bearing_deg": 320,
-          "range_m": 1500
-        }
-      },
-      {
-        "enemy_id": "ijn_destroyer",
-        "station": {
-          "bearing_deg": 140,
-          "range_m": 1500
-        }
-      },
-      {
-        "enemy_id": "ijn_destroyer",
-        "station": {
-          "bearing_deg": 220,
-          "range_m": 1500
-        }
-      }
-    ],
     "station_gain_per_s": 0.05,
     "station_slack_m": 120,
-    "targeting": {
-      "retarget_ratio": 0.65,
-      "engaged_lookout_factor": 0.7
-    },
+    "retarget_ratio": 0.65,
+    "turn_away_m": 2500,
     "shell_pool": 24,
-    "source": "design (v0.10.0 S0。旗艦は戦艦 扶桑型（enemies.json の記録: 砲・探照灯・回避・3〜4 本目の弾薬庫の規則はそのまま）で、沈む本数だけ殴り込みの上書き torpedo_hits_to_sink 8（記録は 6。null なら記録の値）。上書きの理由は帯: 記録の 6 本では自動の 1 隊 1.3%・2 隊 31.5%・3 隊 59.3%・4 隊＋駆逐艦 2 隻 82.0%（N 400）で 2 隊と 3 隊が帯（10〜25・30〜50%）を超え、7 本で 0.5・24.5・52.5・77.5%（N 200）、8 本で 0.5・20.0・43.5・73.3%（N 400）＝艦隊の旗艦は応急の備えが万全という想定。護衛は駆逐艦 4 隻が旗艦の斜め前後 1,500 m（正横は空く＝奇襲の道）。艦隊は fleet_speed_kt 12 kt（静音 17 kt の艇が追いつける）で東西に進み、旗艦は zigzag_s 秒ごとに哨戒の針路の左右 ±zigzag_deg の之字運動、見つけた目標が turn_away_m の内なら艦尾を向けて全速で離れる（24.7 kt は Mk 8 の 27 kt とほぼ同じ＝後ろから撃った魚雷は届かない。この規則が無いと 12 本の扇が 425 m の船体に半分当たり 1 隊で 9 割勝った）。護衛は位置からのずれ × station_gain_per_s を速さに足して戻る。detection_multiplier 1.3 は警戒している艦隊の見張り（史実モードの倍率と同じ値）。今夜の揺らぎ（seed+51）は出発点 ± と東西の入れ替え（mirror_chance で西へ進む艦隊が東から）と之字の最初の向き。目標の選び方 targeting: 艦は見つけた艇・艦のうち 1 つを照らして撃ち、今の目標が見えている間は、ほかが今の目標の距離の retarget_ratio 倍より近くなるまで替えない（陽動が目と砲を引く。0.5 では自動の 3 隊が 52% で帯の上・0.65 で 43%）。目標を持つ艦がほかの艇を見つける距離は engaged_lookout_factor 倍（探照灯と砲の閃光で見張りの目が眩む）。shell_pool は艦ごとの飛んでいる弾の数)"
+    "source": "design (v0.10.0 S0・S0b でどの面にも共通の値だけに。旗艦・護衛・速さ・之字運動・見張りは stages へ。艦隊は start から東西へ進み（今夜の揺らぎ seed+51 は出発点 ± と東西の入れ替え mirror_chance と之字の最初の向き）、縁で向き直す。護衛は位置からのずれ × station_gain_per_s を速さに足して戻る（station_slack_m の内は旗艦と同じ針路と速さ）。目標の選び方: 艦は見つけた艇・艦のうち 1 つを照らして撃ち、今の目標が見えている間は、ほかが今の目標の距離の retarget_ratio 倍より近くなるまで替えない（陽動と味方の駆逐艦が目と砲を引く。0.5 では S0 の自動の 3 隊が 52% で帯の上・0.65 で 43%）。旗艦は見つけた目標が turn_away_m の内なら艦尾を向けて全速で離れる（扶桑型の 24.7 kt は Mk 8 の 27 kt とほぼ同じ＝後ろから撃った魚雷は届かない。この規則が無いと 12 本の扇が 425 m の船体に半分当たり 1 隊で 9 割勝った）。shell_pool は艦ごとの飛んでいる弾の数)"
+  },
+  "stages": [
+    {
+      "id": 1,
+      "name_ja": "前衛の艦隊",
+      "flagship": {
+        "enemy_id": "ijn_battleship_fuso",
+        "torpedo_hits_to_sink": 7
+      },
+      "escorts": [
+        {
+          "enemy_id": "ijn_destroyer",
+          "station": {
+            "bearing_deg": 40,
+            "range_m": 1500
+          }
+        },
+        {
+          "enemy_id": "ijn_destroyer",
+          "station": {
+            "bearing_deg": 320,
+            "range_m": 1500
+          }
+        },
+        {
+          "enemy_id": "ijn_destroyer",
+          "station": {
+            "bearing_deg": 140,
+            "range_m": 1500
+          }
+        },
+        {
+          "enemy_id": "ijn_destroyer",
+          "station": {
+            "bearing_deg": 220,
+            "range_m": 1500
+          }
+        }
+      ],
+      "fleet_speed_kt": 12,
+      "zigzag_deg": 25,
+      "zigzag_s": 12,
+      "detection_multiplier": 1.3,
+      "engaged_lookout_factor": 0.7,
+      "radar_picket": null,
+      "duration_s": null,
+      "torpedo_defense_factor": 1,
+      "target_win_pct": null,
+      "source": "design (v0.10.0 S0b。1 面＝S0 の敵のまま: 戦艦 扶桑型＋駆逐艦 4 隻（旗艦の斜め前後 1,500 m・正横は空く＝奇襲の道）・12 kt・之字 ±25°/12 秒・見張り × 1.3（警戒している艦隊。史実モードの倍率と同じ値）・目標を持つ艦がほかを見つける距離 × 0.7（探照灯と砲の閃光で見張りの目が眩む）。旗艦の沈む本数は殴り込みの上書き 7（記録は 6・S0 は 8）: 魚雷への射撃（当たるはずの魚雷の約 1 割が壊される）を足したので 8 → 7 へ戻せた。6 では S0 の表で 2 隊 31.5%・3 隊 59.3% が帯の上で、射撃の約 1 割では埋まらない。帯は sim.bands（自動）。一番良い方針は陽動＋奇襲（包囲連携とほぼ並ぶ）)"
+    },
+    {
+      "id": 2,
+      "name_ja": "厚い護衛",
+      "flagship": {
+        "enemy_id": "ijn_battleship_fuso",
+        "torpedo_hits_to_sink": 8
+      },
+      "escorts": [
+        {
+          "enemy_id": "ijn_destroyer",
+          "station": {
+            "bearing_deg": 40,
+            "range_m": 1500
+          }
+        },
+        {
+          "enemy_id": "ijn_destroyer",
+          "station": {
+            "bearing_deg": 320,
+            "range_m": 1500
+          }
+        },
+        {
+          "enemy_id": "ijn_destroyer",
+          "station": {
+            "bearing_deg": 140,
+            "range_m": 1500
+          }
+        },
+        {
+          "enemy_id": "ijn_destroyer",
+          "station": {
+            "bearing_deg": 220,
+            "range_m": 1500
+          }
+        },
+        {
+          "enemy_id": "ijn_destroyer",
+          "station": {
+            "bearing_deg": 90,
+            "range_m": 1800
+          }
+        },
+        {
+          "enemy_id": "ijn_destroyer",
+          "station": {
+            "bearing_deg": 270,
+            "range_m": 1800
+          }
+        }
+      ],
+      "fleet_speed_kt": 12,
+      "zigzag_deg": 25,
+      "zigzag_s": 12,
+      "detection_multiplier": 1.3,
+      "engaged_lookout_factor": 0.7,
+      "radar_picket": null,
+      "duration_s": null,
+      "torpedo_defense_factor": 1,
+      "target_win_pct": {
+        "min": 55,
+        "max": 70
+      },
+      "source": "design (v0.10.0 S0b。2 面「厚い護衛」: 1 面に正横の駆逐艦 2 隻（90°・270° の 1,800 m）を足して 6 隻＝奇襲の道（正横）が塞がる。旗艦の沈む本数 8。陽動＋奇襲と波状攻撃は正横の護衛に見つかって崩れ（全戦力で 22〜29%）、回り切る前に多方向からそろって寄る包囲連携だけが通る（66%・N 150）。狙い 55〜70%)"
+    },
+    {
+      "id": 3,
+      "name_ja": "快速の旗艦",
+      "flagship": {
+        "enemy_id": "ijn_cruiser_mogami",
+        "torpedo_hits_to_sink": 4
+      },
+      "escorts": [
+        {
+          "enemy_id": "ijn_destroyer",
+          "station": {
+            "bearing_deg": 40,
+            "range_m": 1500
+          }
+        },
+        {
+          "enemy_id": "ijn_destroyer",
+          "station": {
+            "bearing_deg": 320,
+            "range_m": 1500
+          }
+        },
+        {
+          "enemy_id": "ijn_destroyer",
+          "station": {
+            "bearing_deg": 140,
+            "range_m": 1500
+          }
+        },
+        {
+          "enemy_id": "ijn_destroyer",
+          "station": {
+            "bearing_deg": 220,
+            "range_m": 1500
+          }
+        }
+      ],
+      "fleet_speed_kt": 16,
+      "zigzag_deg": 25,
+      "zigzag_s": 8,
+      "detection_multiplier": 1.3,
+      "engaged_lookout_factor": 0.7,
+      "radar_picket": null,
+      "duration_s": null,
+      "torpedo_defense_factor": 1,
+      "target_win_pct": {
+        "min": 40,
+        "max": 55
+      },
+      "source": "design (v0.10.0 S0b。3 面「快速の旗艦」: 旗艦は重巡 最上（35 kt・旋回 1.2°/秒。記録の沈む本数 3 を面の上書きで 4）・艦隊 16 kt（静音の艇 17 kt がやっと追いつく）・之字の間 8 秒。逃げ足が速く 1 回の斉射は外されやすい＝前の波から逃げて向きの定まった所を次の波が撃つ波状攻撃が一番（53%）、陽動＋奇襲 47%・包囲連携 29%（N 150）。弾薬庫の規則は無い（戦艦の記録だけ）。狙い 40〜55%)"
+    },
+    {
+      "id": 4,
+      "name_ja": "払暁の艦隊",
+      "flagship": {
+        "enemy_id": "ijn_battleship_fuso",
+        "torpedo_hits_to_sink": 7
+      },
+      "escorts": [
+        {
+          "enemy_id": "ijn_destroyer",
+          "station": {
+            "bearing_deg": 40,
+            "range_m": 1500
+          }
+        },
+        {
+          "enemy_id": "ijn_destroyer",
+          "station": {
+            "bearing_deg": 320,
+            "range_m": 1500
+          }
+        },
+        {
+          "enemy_id": "ijn_destroyer",
+          "station": {
+            "bearing_deg": 140,
+            "range_m": 1500
+          }
+        },
+        {
+          "enemy_id": "ijn_destroyer",
+          "station": {
+            "bearing_deg": 220,
+            "range_m": 1500
+          }
+        }
+      ],
+      "fleet_speed_kt": 12,
+      "zigzag_deg": 25,
+      "zigzag_s": 12,
+      "detection_multiplier": 1.3,
+      "engaged_lookout_factor": 0.7,
+      "radar_picket": {
+        "escort": 0,
+        "range_m": 4000
+      },
+      "duration_s": 110,
+      "torpedo_defense_factor": 1,
+      "target_win_pct": {
+        "min": 25,
+        "max": 40
+      },
+      "source": "design (v0.10.0 S0b。4 面「払暁の艦隊」: 1 面の敵に旗艦のレーダー（radar_picket の escort 0＝旗艦。4,000 m の内の艇は速さ・月・煙幕に依らず全艦に見える＝静かに寄っても見つかる）を足し、夜明けまで 110 秒（duration_s。ほかの面は sea.duration_s の 420 秒）。回り込む間が無く、真っ直ぐ寄る強襲（30%）と近い側から 1 隊ずつ出る波状攻撃（32%）だけが間に合う（包囲連携 17%・陽動＋奇襲 11%・N 150）。狙い 25〜40%)"
+    },
+    {
+      "id": 5,
+      "name_ja": "決戦の本隊",
+      "flagship": {
+        "enemy_id": "ijn_battleship_fuso",
+        "torpedo_hits_to_sink": 12
+      },
+      "escorts": [
+        {
+          "enemy_id": "ijn_destroyer",
+          "station": {
+            "bearing_deg": 40,
+            "range_m": 1500
+          }
+        },
+        {
+          "enemy_id": "ijn_destroyer",
+          "station": {
+            "bearing_deg": 320,
+            "range_m": 1500
+          }
+        },
+        {
+          "enemy_id": "ijn_destroyer",
+          "station": {
+            "bearing_deg": 140,
+            "range_m": 1500
+          }
+        },
+        {
+          "enemy_id": "ijn_destroyer",
+          "station": {
+            "bearing_deg": 220,
+            "range_m": 1500
+          }
+        },
+        {
+          "enemy_id": "ijn_destroyer",
+          "station": {
+            "bearing_deg": 90,
+            "range_m": 1800
+          }
+        },
+        {
+          "enemy_id": "ijn_destroyer",
+          "station": {
+            "bearing_deg": 270,
+            "range_m": 1800
+          }
+        }
+      ],
+      "fleet_speed_kt": 14,
+      "zigzag_deg": 30,
+      "zigzag_s": 8,
+      "detection_multiplier": 1.4,
+      "engaged_lookout_factor": 1.0,
+      "radar_picket": {
+        "escort": 0,
+        "range_m": 4000
+      },
+      "duration_s": null,
+      "torpedo_defense_factor": 2,
+      "target_win_pct": {
+        "min": 15,
+        "max": 30
+      },
+      "source": "design (v0.10.0 S0b。5 面「決戦の本隊」: 扶桑型（沈む本数 11）＋駆逐艦 6 隻・14 kt・之字 ±30°/8 秒・見張り × 1.4・目標を持つ艦の見張りも落ちない（engaged_lookout_factor 1.0＝探照灯と見張りを増やした艦隊。陽動が効かない）・旗艦のレーダー 4,000 m・魚雷への射撃 × 2。包囲連携だけが 2 割を超える（沈む本数 10 で 28%・11 で 25%・N 150）。狙い 15〜30%)"
+    }
+  ],
+  "endless": {
+    "detection_multiplier_add": 0.05,
+    "detection_multiplier_max": 2,
+    "fleet_speed_add_kt": 0.5,
+    "fleet_speed_max_kt": 16,
+    "zigzag_s_factor": 0.95,
+    "zigzag_s_min": 6,
+    "torpedo_defense_factor_add": 0.5,
+    "torpedo_defense_factor_max": 4,
+    "flagship_hits_add": 2,
+    "source": "design (v0.10.0 S0b。ユーザーの決め U-A4（2026-12-02）「一面クリアしたら次の2面は少し敵が強くなって、また3面以降もっと強くなっていく」: 6 面からは最後の手作りの面（5 面）の敵に面ごとの伸びを掛ける（core/raid-data の raidStageRule。k＝面 − 5）: 旗艦の沈む本数 +1（flagship_hits_add_every 面ごと）・魚雷への射撃の倍率 +torpedo_defense_factor_add（上限 torpedo_defense_factor_max）・見張りの倍率 +detection_multiplier_add（上限 detection_multiplier_max）・艦隊の速さ +fleet_speed_add_kt（上限 fleet_speed_max_kt＝静音の艇が追える内）・之字の間 × zigzag_s_factor（下限 zigzag_s_min）。護衛の数と陣形は 5 面のまま。前の値（沈む本数は 2 面ごとに +1・射撃 +0.15）では 6 面が 5 面より易しく出た（34% 対 28%・N 150）ので、沈む本数を毎面 +1 にした)"
   },
   "allies": {
     "destroyers_max": 2,
@@ -159,7 +427,7 @@
     "start_y_m": 9400,
     "shell_pool": 16,
     "aim_error_deg": 3,
-    "source": "design (v0.10.0 S0。買った味方の駆逐艦（最大 2 隻・操縦できず自動）は enemies.json の us_destroyer（Fletcher 級の簡略。砲・HP 300・旋回）を使う。全速で旗艦へ寄り、陽動と同じ側（攻める隊の反対の正横）の hold_range_m の輪を行き来する（旗艦の turn_away_m 2,500 の外＝目を引くが逃がさない。2,200 m まで寄せた版は旗艦を逃がして奇襲を潰した）。torpedo_range_m の内で魚雷 torpedoes 本（Fletcher 級の 5 連装 2 基。魚雷は艇と同じ Mk 8 の記録で代用）を torpedo_spread_deg おきの扇で 1 回撃ち、輪の上から、探照灯を点けているか撃ったばかりの艦（gun_range_m の内）か sight_m の内の艦のうち最も近い 1 隻を砲で撃つ。砲の当たりは艦の船体・被害は艦の hull_hp から引く（0 で沈む。1 夜に護衛を約 1 隻）。大きい艦なので敵が見つける距離は速さに依らず detect_factor 倍＝遠くから見つかり目と砲を引く（模擬ではほぼ毎夜 2 隻とも沈む＝買った味方は次の出撃でまた揃う）。探照灯は使わない。aim_error_deg は魚雷の狙いのずれ)"
+    "source": "design (v0.10.0 S0。買った味方の駆逐艦（最大 2 隻・操縦できず自動）は enemies.json の us_destroyer（Fletcher 級の簡略。砲・HP 300・旋回）を使う。全速で旗艦へ寄り、陽動と同じ側（攻める隊の方位の合計の反対の正横）の hold_range_m の輪を行き来する（旗艦の turn_away_m 2,500 の外＝目を引くが逃がさない。2,200 m まで寄せた版は旗艦を逃がして奇襲を潰した）。torpedo_range_m の内で魚雷 torpedoes 本（Fletcher 級の 5 連装 2 基。魚雷は艇と同じ Mk 8 の記録で代用）を torpedo_spread_deg おきの扇で 1 回撃ち、輪の上から、探照灯を点けているか撃ったばかりの艦（gun_range_m の内）か sight_m の内の艦のうち最も近い 1 隻を砲で撃つ。砲の当たりは艦の船体・被害は艦の hull_hp から引く（0 で沈む。1 夜に護衛を約 1 隻）。大きい艦なので敵が見つける距離は速さに依らず detect_factor 倍＝遠くから見つかり目と砲を引く（模擬ではほぼ毎夜 2 隻とも沈む＝買った味方は次の出撃でまた揃う）。探照灯は使わない。aim_error_deg は魚雷の狙いのずれ)"
   },
   "sim": {
     "bands": [
@@ -192,6 +460,6 @@
         "win_max_pct": 85
       }
     ],
-    "source": "design (v0.10.0 S0。ユーザーの要望（2026-11-15）「初期は絶対に勝てないようにして、ストアで味方の魚雷艇や駆逐艦などを追加してようやくクリアできる」の帯: 手持ち（1 隊）は 3% 以下・2 隊 10〜25%・3 隊 30〜50%・4 隊＋駆逐艦 2 隻 65〜85%。全隊が方針『自動』の夜で測る（scripts/raid-sim.ts の TABLE=2・N 400 以上）)"
+    "source": "design (v0.10.0 S0・S0b。ユーザーの要望（2026-11-15）「初期は絶対に勝てないようにして、ストアで味方の魚雷艇や駆逐艦などを追加してようやくクリアできる」の 1 面の帯: 手持ち（1 隊）は 3% 以下・2 隊 10〜25%・3 隊 30〜50%・4 隊＋駆逐艦 2 隻 65〜85%。全体方針『自動』の夜で測る（scripts/raid-sim.ts の TABLE=2・N 400）。2 面からの狙いは stages の target_win_pct（全戦力の一番良い方針の勝ち）)"
   }
 }

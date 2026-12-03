@@ -1,10 +1,11 @@
-// 殴り込みモード（v0.10.0 S0）の型: 1 夜の設定（RaidSetup＝data から組んだ値。systems/raid-setup が作る）と世界の状態（RaidWorld。core/raid-world の createRaidWorld が 1 夜に 1 回だけ確保する）。
+// 殴り込みモード（v0.10.0 S0・S0b で全体方針と面と魚雷への射撃）の型: 1 夜の設定（RaidSetup＝data から組んだ値。systems/raid-setup が作る）と世界の状態（RaidWorld。core/raid-world の createRaidWorld が 1 夜に 1 回だけ確保する）。
 // 世界は Phaser 非依存で、模擬（core/raid-sim）も後の段の Phaser の世界も同じ stepRaidWorld を固定ステップごとに呼ぶ（jp_03 の core/evac-* と systems/world-evac の形）。
 // 単位: 位置 m・針路 0＝北・時計回り・速さ m/s（game の秒）・時計は実秒（運動だけ dt＝実秒 × time_scale）。配列はみな上限の固定長（艇 12・味方の駆逐艦 2・艦は data の隻数）。
 import type { BoatInput, BoatParams, BoatState, SeaBounds, SpeedStep } from './boat-motion';
 import type { DamageParams, DamageState, GunneryParams, GunneryState, HitOutcome, ShellEvents } from './gunnery';
 import type { MagazineLog, MagazinePlan } from './magazine-detonation';
 import type { RaidRules } from './raid-data';
+import type { TorpedoDefenseParams, TorpedoDefenseState } from './torpedo-defense';
 import type { SeededRng } from './rng';
 import type { ShipAiParams, ShipAiState } from './ship-ai';
 import type { SmokeParams, SmokeState } from './smoke';
@@ -12,7 +13,7 @@ import type { TorpedoParams, TorpedoReliability, TorpedoState } from './torpedo'
 import type { Circle } from './torpedo-solver';
 import type { VisibilityParams } from './visibility';
 
-/** 乱数の系列（出撃の seed に足す。core/night の注の続き: +51〜+58 は殴り込みだけ） */
+/** 乱数の系列（出撃の seed に足す。core/night の注の続き: +51〜+58 は殴り込みだけ。魚雷への射撃は core/torpedo-defense の +59） */
 export const RAID_SEED_NIGHT = 51;
 export const RAID_SEED_LOOKOUT = 52;
 export const RAID_SEED_ENEMY_GUN = 53;
@@ -28,18 +29,15 @@ export const RAID_PH_RUN_IN = 1;
 export const RAID_PH_ORBIT = 2;
 export const RAID_PH_ATTACK = 3;
 export const RAID_PH_WITHDRAW = 4;
-/** 終わり: 海域を出た（離脱）・全滅 */
-export const RAID_PH_GONE = 5;
+export const RAID_PH_GONE = 5; // 終わり: 海域を出た（離脱）
 export const RAID_PH_LOST = 6;
 
 /** 夜の結末 */
 export const RAID_END_NONE = 0;
 export const RAID_END_WIN = 1;
 export const RAID_END_DAWN = 2;
-/** 撃てる魚雷が無くなった（隊はみな沈むか離脱・走る魚雷なし） */
-export const RAID_END_SPENT = 3;
-/** 隊がみな沈んだ */
-export const RAID_END_WIPED = 4;
+export const RAID_END_SPENT = 3; // 撃てる魚雷が無くなった（隊はみな沈むか離脱・走る魚雷なし）
+export const RAID_END_WIPED = 4; // 隊がみな沈んだ
 
 /** 艦 1 種の値（systems/destroyer-setup の DestroyerSetup から。hullHp は味方の駆逐艦の砲への耐久＝enemies.json の hull_hp） */
 export interface RaidShipKit {
@@ -58,14 +56,37 @@ export interface RaidShipKit {
   readonly magazine: MagazinePlan | null;
 }
 
-/** 今夜の出撃（編成）: 隊の数・隊ごとの方針（RAID_POLICY_*）・味方の駆逐艦の数 */
+/** 今夜の出撃（編成）: 隊の数・艦隊の全体方針（RAID_DOCTRINE_*。夜の間に raidSetDoctrine で替えられる）・味方の駆逐艦の数 */
 export interface RaidForce {
   readonly squads: number;
-  readonly policies: readonly number[];
+  readonly doctrine: number;
   readonly destroyers: number;
 }
 
-/** 1 夜の設定（data から。夜ごとに変わるのは seed と編成だけ） */
+/** 面の敵（data/raid.json の stages か、6 面からの伸び。systems/raid-setup が記録から組む）: 0 番が旗艦・その後ろが護衛 */
+export interface RaidStageSetup {
+  readonly n: number;
+  /** 夜明けまでの実秒 */
+  readonly durationS: number;
+  readonly kits: readonly RaidShipKit[];
+  /** 護衛の位置（kits と同じ並び。旗艦は 0・0） */
+  readonly stationBearingDeg: readonly number[];
+  readonly stationRangeM: readonly number[];
+  /** 艦隊の速さ m/s（旗艦の巡航。護衛は位置へ戻る時だけ速い）と之字運動・見張りの倍率・目標を持つ艦の見張りの倍率 */
+  readonly fleetSpeedMps: number;
+  readonly zigzagDeg: number;
+  readonly zigzagS: number;
+  readonly detectionMultiplier: number;
+  readonly engagedLookoutFactor: number;
+  /** レーダーの見張り艦（艦の番号と射程 m）。無ければ -1 */
+  readonly radarShip: number;
+  readonly radarRangeM: number;
+  /** 魚雷への射撃（面の倍率を掛けた値）と、艦ごとの同時に撃てる口の数 */
+  readonly defense: TorpedoDefenseParams;
+  readonly engagements: readonly number[];
+}
+
+/** 1 夜の設定（data と面から。夜ごとに変わるのは seed と編成だけ） */
 export interface RaidSetup {
   readonly rules: RaidRules;
   readonly bounds: SeaBounds;
@@ -81,14 +102,14 @@ export interface RaidSetup {
   readonly torpedo: TorpedoParams;
   readonly reliability: TorpedoReliability;
   readonly erraticBiasDeg: number;
+  /** 雷跡が見える魚雷か（torpedoes.json の wake_visible。艇の魚雷・味方の駆逐艦の魚雷） */
+  readonly torpedoWakeVisible: boolean;
+  readonly allyTorpedoWakeVisible: boolean;
   readonly salvoIntervalS: number;
   readonly salvoSpacingDeg: number;
   readonly launchOffsetM: number;
   readonly vis: VisibilityParams;
-  /** 艦隊の速さ m/s（旗艦の巡航。護衛は位置へ戻る時だけ速い） */
-  readonly fleetSpeedMps: number;
-  readonly flagship: RaidShipKit;
-  readonly escorts: readonly RaidShipKit[];
+  readonly stage: RaidStageSetup;
   /** 味方の駆逐艦（us_destroyer の記録）と、その魚雷 */
   readonly ally: RaidShipKit;
   readonly allyTorpedo: TorpedoParams;
@@ -128,8 +149,7 @@ export interface RaidSquad {
   readonly index: number;
   readonly boats: readonly RaidBoat[];
   readonly smoke: SmokeState;
-  /** 選んだ方針（RAID_POLICY_*）と、今の役（強襲・奇襲・陽動のどれか。自動が選ぶ。ほかの方針は policy と同じ） */
-  policy: number;
+  /** 今の役（RAID_ROLE_*。艦隊の全体方針が割り振る＝core/raid-doctrine。寄り始めた隊は方針が替わっても役を替えない） */
   role: number;
   /** 人が操縦している（true の間は方針が隊長艇を動かさず manualInput を読む。降りれば方針に戻る。S0 の模擬は立てない） */
   manual: boolean;
@@ -144,8 +164,13 @@ export interface RaidSquad {
   ready: boolean;
   /** 奇襲が破れた（寄る途中で照らされた） */
   blown: boolean;
-  /** 陽動を終えて強襲に変わった（自動はもう役を選び直さない） */
+  /** 陽動を終えて強襲に変わった（方針はもう陽動に戻さない） */
   decoyDone: boolean;
+  /** 側面の役: 割り当てられた正横の向き（旗艦の哨戒の針路から ±1 × 90°）と、寄ってよい合図が出たか */
+  flankSign: number;
+  released: boolean;
+  /** 寄っている間に見つかっている続きの実秒（自動が方針を替える判断） */
+  detectedForS: number;
   /** 煙の玉が残っている（煙幕の遮りの走査を飛ばす旗） */
   smokeLive: boolean;
   /** 陽動の振りの向き（±1）と時計・輪を回る向き（±1） */
@@ -219,6 +244,8 @@ export interface RaidFx {
   onShipSinking(shipIndex: number, magazine: boolean): void;
   onUnitSunk(unit: number): void;
   onTorpedoLaunch(unit: number): void;
+  /** 魚雷への射撃で魚雷が壊れた（core/torpedo-defense の TorpedoDefenseFx と同じ形。撃っている艦と魚雷は world.defense.target を読む） */
+  onTorpedoShotDown(ship: number, torpedo: number, x: number, y: number): void;
 }
 
 export interface RaidWorld {
@@ -234,7 +261,11 @@ export interface RaidWorld {
   readonly torpedoes: TorpedoState[];
   readonly torpedoOwner: Int16Array;
   readonly magazine: MagazineLog;
-  readonly rng: { readonly lookout: SeededRng; readonly enemyGun: SeededRng; readonly boatHit: SeededRng; readonly torpedo: SeededRng; readonly policy: SeededRng; readonly allyGun: SeededRng; readonly magazine: SeededRng };
+  /** 魚雷への射撃の状態（艦 × 口 → 撃っている魚雷。core/torpedo-defense） */
+  readonly defense: TorpedoDefenseState;
+  /** レーダーの見張り艦に映っている unit（0/1。長さは unit の数。レーダーの無い面は使わない） */
+  readonly radarSeen: Uint8Array;
+  readonly rng: { readonly lookout: SeededRng; readonly enemyGun: SeededRng; readonly boatHit: SeededRng; readonly torpedo: SeededRng; readonly policy: SeededRng; readonly allyGun: SeededRng; readonly magazine: SeededRng; readonly defense: SeededRng };
   /** 使い回しの作業用（毎ステップ確保しない） */
   readonly scratch: { readonly input: BoatInput; readonly vel: { x: number; y: number }; readonly hit: HitOutcome; readonly far: BoatState };
   /** unit の数（艇 ＋ 味方の駆逐艦） */
@@ -242,6 +273,12 @@ export interface RaidWorld {
   /** 艦隊の之字運動: 今の振りの向き（±1）と次に振るまでの実秒 */
   zigSign: number;
   zigLeftS: number;
+  /** 艦隊の全体方針（RAID_DOCTRINE_*。raidSetDoctrine が書く）と、自動が今選んでいる方針・側面の役の近い側（±1。0 は未定）・包囲連携の最初の隊が着いた秒・波状攻撃の前の合図の秒 */
+  doctrine: number;
+  autoPick: number;
+  flankNearSign: number;
+  flankReadyS: number;
+  waveLastS: number;
   nowS: number;
   steps: number;
   dawn: boolean;
@@ -253,7 +290,7 @@ export interface RaidWorld {
   flagshipHits: number;
   escortsSunk: number;
   magazineBoom: boolean;
+  torpedoesShotDown: number;
 }
-
 /** 旗艦（0 番） */
 export const RAID_FLAGSHIP = 0;

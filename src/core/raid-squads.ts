@@ -1,4 +1,4 @@
-// 殴り込みモード（v0.10.0 S0）の隊の 1 ステップ: 隊長艇（方針の指令か人の操縦）→ 僚艇（隊長艇の後ろの点を追う縦列）→ 撃つ段は艇ごとに旗艦の見越しへ艇首を合わせて斉射 →
+// 殴り込みモード（v0.10.0 S0）の隊の 1 ステップ: 隊長艇（役の指令＝core/raid-policy か人の操縦）→ 僚艇（隊長艇の後ろの点を追う縦列）→ 撃つ段は艇ごとに旗艦の見越しへ艇首を合わせて斉射 →
 // 火災・速力帯・閃光の時計 → 煙幕 → 離脱の艇が縁を出る。運動は core/boat-motion の stepBoat（艇の data の旋回・加速のまま。機関の損傷は速さの上限 × engine_damage_speed_factor）。
 // jp_03 の隊（core/evac-squadron・evac-follow・evac-seat）と同じ考え（隊長艇＝浮いている最小の番号・僚艇は続く・沈めば次が隊長艇）を、航跡の輪を持たない軽い形で書いた（凍結に近い evac の
 // ファイルは触らない）。Phaser 非依存・毎ステップ確保しない。
@@ -34,7 +34,7 @@ function followStep(w: RaidWorld, lead: RaidBoat, b: RaidBoat, rank: number, out
   out.headingDeg = ex * ex + ey * ey <= pl.followSlackM * pl.followSlackM ? lead.state.headingDeg : bearingDeg(b.state.x, b.state.y, sx, sy);
   // 僚艇は隊長艇の速力帯を超えない（追いつくために帯を上げて遠くから見つからない）: 静音以下なら静音の上限・巡航なら巡航の帯の上限（× silent_speed_frac の余白）
   const bp = w.setup.boat;
-  const frac = w.setup.rules.policies.stealth.silentSpeedFrac;
+  const frac = w.setup.rules.doctrines.stealth.silentSpeedFrac;
   const cap = lead.band === 'full' ? bp.speedMaxMps : (lead.band === 'cruise' ? bp.cruiseMaxMps : bp.silentMaxMps) * frac;
   const want = Math.min(cap, lead.state.speedMps + along * pl.followGainPerS);
   out.speed01 = want <= 0 ? 0 : want / bp.speedMaxMps;
