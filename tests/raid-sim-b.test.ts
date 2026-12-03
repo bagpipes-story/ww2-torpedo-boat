@@ -1,0 +1,24 @@
+// 殴り込みモードの模擬（v0.10.0 S0b）: 2〜5 面の狙い（全戦力の一番良い方針の勝ち）を軽い組 N 40（seed 1〜40）で見る。行は表（scripts/raid-sim の TABLE=2・N 400）で面ごとに一番だった方針だけ
+// （2 面 包囲連携・3 面 波状攻撃・4 面 波状攻撃・5 面 包囲連携）。軽い組は揺れるので狙いに ± 12 点の余白（表の本番は余白なし）。面ごとに難しくなる（勝ちが下がる）も余白つきで見る。
+import { describe, expect, it } from 'vitest';
+import { RAID_RULES, raidLightCells } from './raid-kit';
+
+const SEEDS = Array.from({ length: 40 }, (_, i) => 1 + i);
+const SLACK = 12;
+const BEST = ['S2:envelop×4+DD2', 'S3:waves×4+DD2', 'S4:waves×4+DD2', 'S5:envelop×4+DD2'] as const;
+
+describe('殴り込みの 2〜5 面の狙い（軽い組 N 40・全戦力・表で一番だった方針）', () => {
+  it('2 面 55〜70%・3 面 40〜55%・4 面 25〜40%・5 面 15〜30%（± 12）で、面ごとに下がる', () => {
+    const cells = raidLightCells(BEST, SEEDS);
+    const wins = BEST.map((id) => cells.get(id)!.winPct);
+    const miss: string[] = [];
+    wins.forEach((w, i) => {
+      const sg = RAID_RULES.stages[i + 1]!;
+      if (!(w >= sg.winMinPct! - SLACK && w <= sg.winMaxPct! + SLACK)) miss.push(`${BEST[i]} ${w.toFixed(1)}%（狙い ${sg.winMinPct}〜${sg.winMaxPct}% ± ${SLACK}）`);
+      if (i > 0 && !(w < wins[i - 1]! + SLACK)) miss.push(`${BEST[i]} ${w.toFixed(1)}% が前の面 ${wins[i - 1]!.toFixed(1)}% より高い`);
+    });
+    expect(miss).toEqual([]);
+    // 5 面は 2 面よりはっきり難しい
+    expect(wins[3]!).toBeLessThan(wins[0]! - 15);
+  }, 240_000);
+});

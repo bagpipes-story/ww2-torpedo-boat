@@ -1,0 +1,229 @@
+// 殴り込みモード（v0.10.0 S0・S0b でレーダーの見張り艦と魚雷への射撃）の敵の艦隊の 1 ステップ: 見つける（艦 × unit の「見えている」残り秒）→ 目標を 1 つ選ぶ → AI（凍結でない core/ship-ai をそのまま: 雷跡の回避・体当たり・縁の向き直し）
+// → 護衛は旗艦の周りの位置へ戻る → 探照灯と砲（core/gunnery の updateIllumination・updateGuns を目標の 1 unit へ）。Phaser 非依存・毎ステップ確保しない（距離は二乗で比べる）。
+// 陽動が効く仕組みは今の規則の延長の 2 つだけ（data/raid.json の enemy.targeting）: ① 艦は 1 つの目標しか照らして撃てず、今の目標が見えている間は、ほかが retarget_ratio 倍より近くなるまで替えない
+// ② 目標を持つ艦がほかの unit を見つける距離は engaged_lookout_factor 倍。見つける距離は任務と同じ式（艦の base_detect_m × 艇の速力帯 × 月 × 煙幕で線が切れれば smoke_factor）で、
+// 陽動の機銃の閃光は flash_reveal_m まで見える。乱数: 雷跡の見張りは seed+52・砲の散布は seed+53（1 発 2 回）・艇の被害（火災・機関）は seed+54。
+import { clampToBounds, type BoatState } from './boat-motion';
+import { applyShellHit, updateGuns, updateIllumination, type ShellEvents } from './gunnery';
+import { RAID_FLAGSHIP, type RaidShip, type RaidWorld } from './raid-types';
+import { raidSinkAlly, raidSinkBoat, raidSmokeBlocked, raidUnitState } from './raid-units';
+import { bearingDeg, steerShip, turnRateFor, updateShipAi } from './ship-ai';
+import { stepTorpedoDefenseShip } from './torpedo-defense';
+import { fillHullCircles } from './torpedo-solver';
+import { degToRad } from './units';
+import { speedFactorForBand } from './visibility';
+
+/** 艦ごとの砲の出来事（1 夜に 1 回作る。着弾が当たれば今の目標へ被害） */
+export class RaidShipEvents implements ShellEvents {
+  w: RaidWorld | null = null;
+  constructor(private readonly shipIndex: number) {}
+
+  onFire(_gunIndex: number, x: number, y: number): void {
+    const w = this.w!;
+    w.ships[this.shipIndex]!.firedS = w.nowS;
+    w.fx?.onShellFire(x, y);
+  }
+
+  onImpact(gunIndex: number, x: number, y: number, hit: boolean): void {
+    const w = this.w!;
+    w.fx?.onShellImpact(x, y, hit);
+    if (!hit) return;
+    const ship = w.ships[this.shipIndex]!;
+    const u = ship.target;
+    if (u < 0) return;
+    const gun = ship.kit.gunnery.guns[gunIndex]!;
+    if (u < w.boats.length) {
+      const b = w.boats[u]!;
+      if (!b.afloat || b.gone) return;
+      if (applyShellHit(b.damage, gun, w.setup.damage, w.rng.boatHit, w.scratch.hit).destroyed) raidSinkBoat(w, b);
+    } else {
+      const a = w.allies[u - w.boats.length]!;
+      if (!a.afloat) return;
+      a.hp -= gun.damage;
+      if (a.hp <= 0) raidSinkAlly(w, a);
+    }
+  }
+}
+
+/** unit u を艦が見つける距離の速力の係数（艇は速力帯・味方の駆逐艦は data の detect_factor） */
+function unitDetectFactor(w: RaidWorld, u: number): number {
+  return u < w.boats.length ? speedFactorForBand(w.boats[u]!.band, w.setup.vis.speedFactor) : w.setup.rules.allies.detectFactor;
+}
+
+/** 見つける: 艦 s の seenLeftS を進め、見えている unit のうち最も近いものと今の目標の距離の二乗から目標を決める */
+function lookAndChoose(w: RaidWorld, s: RaidShip, realDt: number): void {
+  const vis = w.setup.vis;
+  const en = w.setup.rules.enemy;
+  const sg = w.setup.stage;
+  const flashM = w.setup.rules.doctrines.decoy.flashRevealM;
+  const base = s.kit.baseDetectM * vis.moonFactor * vis.detectionMultiplier * sg.detectionMultiplier;
+  const engaged = s.target >= 0;
+  let near = -1;
+  let near2 = Infinity;
+  let cur2 = Infinity;
+  for (let u = 0; u < w.units; u++) {
+    const st = raidUnitState(w, u);
+    if (st === null) {
+      s.seenLeftS[u] = 0;
+      continue;
+    }
+    const dx = st.x - s.state.x;
+    const dy = st.y - s.state.y;
+    const d2 = dx * dx + dy * dy;
+    let range = base * unitDetectFactor(w, u) * (engaged && u !== s.target ? sg.engagedLookoutFactor : 1);
+    if (u < w.boats.length && w.boats[u]!.flashLeftS > 0 && range < flashM) range = flashM;
+    let seen = d2 <= range * range;
+    if (seen && raidSmokeBlocked(w, s.state.x, s.state.y, st.x, st.y)) {
+      range *= vis.smokeFactor;
+      seen = d2 <= range * range;
+    }
+    // レーダーの見張り艦に映っている unit は速さ・月・煙幕に依らず全艦に見える（面の radar_picket。無い面の表は 0 のまま）
+    if (!seen && w.radarSeen[u] === 1) seen = true;
+    if (seen) s.seenLeftS[u] = vis.detectHoldS;
+    else if (s.seenLeftS[u]! > 0) s.seenLeftS[u]! -= realDt;
+    if (s.seenLeftS[u]! > 0) {
+      if (u === s.target) cur2 = d2;
+      if (d2 < near2) {
+        near2 = d2;
+        near = u;
+      }
+    }
+  }
+  // 今の目標が見えている間は、ほかが retarget_ratio 倍より近くなるまで替えない（見失えば最も近い見えている unit へ）
+  if (cur2 === Infinity || near2 < cur2 * en.retargetRatio * en.retargetRatio) s.target = near;
+}
+
+/**
+ * 巡航の艦の針路と速さ（回避・体当たりは AI のまま）: 旗艦は哨戒の針路の左右へ zigzag_deg の之字運動（縁の向き直しの間は振らない）で、近い目標からは艦尾を向けて全速で離れる。
+ * 護衛は旗艦の哨戒の針路から測った自分の位置へ戻る（ずれ × station_gain_per_s を速さに足す。位置の内なら旗艦と同じ針路と速さ）
+ */
+function cruiseOrders(w: RaidWorld, s: RaidShip): void {
+  if (s.aiState.mode !== 'cruise') return;
+  const en = w.setup.rules.enemy;
+  const b = w.setup.bounds;
+  if (s.index === RAID_FLAGSHIP) {
+    const m = s.ai.edgeTurnMarginM;
+    if (!(s.state.x >= m && s.state.y >= m && s.state.x <= b.width - m && s.state.y <= b.height - m)) return;
+    // 見つけた目標が turn_away_m の内なら艦尾を向けて全速で離れる（遅い魚雷を振り切る）。ほかは哨戒の針路の左右へ之字運動
+    const t = s.target >= 0 ? raidUnitState(w, s.target) : null;
+    if (t !== null) {
+      const dx = s.state.x - t.x;
+      const dy = s.state.y - t.y;
+      if (dx * dx + dy * dy <= en.turnAwayM * en.turnAwayM) {
+        s.aiState.desiredHeadingDeg = bearingDeg(t.x, t.y, s.state.x, s.state.y);
+        s.aiState.desiredSpeedMps = s.ai.maxSpeedMps;
+        return;
+      }
+    }
+    s.aiState.desiredHeadingDeg = s.aiState.patrolHeadingDeg + w.zigSign * w.setup.stage.zigzagDeg;
+    s.aiState.desiredSpeedMps = s.ai.cruiseSpeedMps;
+    return;
+  }
+  const flag = w.ships[RAID_FLAGSHIP]!;
+  if (flag.sinking) return;
+  const a = degToRad(flag.aiState.patrolHeadingDeg + s.stationBearingDeg);
+  const sx = flag.state.x + Math.sin(a) * s.stationRangeM;
+  const sy = flag.state.y - Math.cos(a) * s.stationRangeM;
+  const ex = sx - s.state.x;
+  const ey = sy - s.state.y;
+  const d2 = ex * ex + ey * ey;
+  if (d2 <= en.stationSlackM * en.stationSlackM) {
+    s.aiState.desiredHeadingDeg = flag.state.headingDeg;
+    s.aiState.desiredSpeedMps = flag.state.speedMps;
+    return;
+  }
+  s.aiState.desiredHeadingDeg = bearingDeg(s.state.x, s.state.y, sx, sy);
+  s.aiState.desiredSpeedMps = Math.min(s.ai.maxSpeedMps, w.setup.stage.fleetSpeedMps + en.stationGainPerS * Math.sqrt(d2));
+}
+
+export function raidRefreshHull(s: RaidShip): void {
+  fillHullCircles(s.circles, s.state.x, s.state.y, s.state.headingDeg, s.kit.lengthM * s.kit.hitScale, s.kit.beamM * s.kit.hitScale);
+}
+
+/** 艦が沈み始める（旗艦なら勝ち＝core/raid-world が読む）。magazine は弾薬庫の誘爆 */
+export function raidSinkShip(w: RaidWorld, s: RaidShip, magazine: boolean): void {
+  if (s.sinking) return;
+  s.sinking = true;
+  s.sinkStartS = w.nowS;
+  s.state.speedMps = 0;
+  s.target = -1;
+  if (s.index !== RAID_FLAGSHIP) w.escortsSunk++;
+  if (magazine) w.magazineBoom = true;
+  w.fx?.onShipSinking(s.index, magazine);
+}
+
+/** レーダーの見張り艦（面の radar_picket）に映っている unit の表を作る。見張り艦が沈めば何も映らない */
+function scanRadar(w: RaidWorld): void {
+  const sg = w.setup.stage;
+  if (sg.radarShip < 0) return;
+  const p = w.ships[sg.radarShip]!;
+  const r2 = sg.radarRangeM * sg.radarRangeM;
+  for (let u = 0; u < w.units; u++) {
+    const st = p.sinking ? null : raidUnitState(w, u);
+    if (st === null) {
+      w.radarSeen[u] = 0;
+      continue;
+    }
+    const dx = st.x - p.state.x;
+    const dy = st.y - p.state.y;
+    w.radarSeen[u] = dx * dx + dy * dy <= r2 ? 1 : 0;
+  }
+}
+
+/** 走っている魚雷があるか（魚雷への射撃の走査を飛ばす） */
+function anyTorpedoRunning(w: RaidWorld): boolean {
+  for (let i = 0; i < w.torpedoes.length; i++) if (w.torpedoes[i]!.active) return true;
+  return false;
+}
+
+/** 敵の艦隊の 1 ステップ（dt は game の秒・realDt は実秒）。隊と味方の駆逐艦が動いた後・魚雷の前に呼ぶ */
+export function stepRaidEnemy(w: RaidWorld, dt: number, realDt: number): void {
+  const su = w.setup;
+  const boats = w.boats;
+  for (let i = 0; i < boats.length; i++) boats[i]!.lit = false;
+  for (let i = 0; i < w.squads.length; i++) {
+    w.squads[i]!.detected = false;
+    w.squads[i]!.lit = false;
+  }
+  const far = w.scratch.far;
+  w.zigLeftS -= realDt;
+  if (w.zigLeftS <= 0) {
+    w.zigLeftS += su.stage.zigzagS;
+    w.zigSign = -w.zigSign;
+  }
+  scanRadar(w);
+  const anyTorpedo = anyTorpedoRunning(w);
+  for (let i = 0; i < w.ships.length; i++) {
+    const s = w.ships[i]!;
+    if (s.sinking) continue;
+    lookAndChoose(w, s, realDt);
+    for (let u = 0; u < boats.length; u++) if (s.seenLeftS[u]! > 0) w.squads[boats[u]!.squad]!.detected = true;
+    const tgt: BoatState | null = s.target >= 0 ? raidUnitState(w, s.target) : null;
+    // AI: 見つけたかは上の表が決める（updateShipAi の距離の判定は ∞ か 0 を渡して合わせる）
+    if (tgt === null) s.aiState.playerDetected = false;
+    updateShipAi(s.aiState, s.state, tgt ?? far, tgt ? Infinity : 0, su.vis.detectHoldS, w.torpedoes, s.ai, su.bounds, realDt, w.rng.lookout);
+    cruiseOrders(w, s);
+    steerShip(s.state, s.aiState.desiredHeadingDeg, s.aiState.desiredSpeedMps, turnRateFor(s.aiState.mode, s.ai), s.ai.accelMps2, dt);
+    clampToBounds(s.state, su.bounds, s.kit.boundsMarginM);
+    raidRefreshHull(s);
+    // 魚雷への射撃（ユーザーの決め U-T1。殴り込みは常に）: 艇を見つけているか雷跡に気づいている艦が、近づく雷跡の見える魚雷を軽い砲で撃つ
+    if (anyTorpedo) w.torpedoesShotDown += stepTorpedoDefenseShip(w.defense, su.stage.defense, i, su.stage.engagements[i]!, s.state.x, s.state.y, s.target >= 0 || s.aiState.wakeSpotted, w.torpedoes, realDt, w.rng.defense, w.fx);
+    // 探照灯と砲（目標の 1 unit へ。煙幕で線が切れていれば照らせず撃てない）
+    const g = s.gunnery;
+    if (tgt === null) {
+      updateIllumination(g, s.state, far, false, s.kit.gunnery, realDt);
+      updateGuns(g, s.state, far, false, 0, 0, s.kit.gunnery, w.rng.enemyGun, realDt, dt, s.events);
+      continue;
+    }
+    const isBoat = s.target < boats.length;
+    updateIllumination(g, s.state, tgt, true, s.kit.gunnery, realDt, raidSmokeBlocked(w, s.state.x, s.state.y, tgt.x, tgt.y));
+    if (g.illuminated && isBoat) {
+      const b = boats[s.target]!;
+      b.lit = true;
+      w.squads[b.squad]!.lit = true;
+    }
+    const halfL = isBoat ? su.boatHalfLengthM : su.ally.lengthM / 2;
+    const halfB = isBoat ? su.boatHalfBeamM : su.ally.beamM / 2;
+    updateGuns(g, s.state, tgt, true, halfL, halfB, s.kit.gunnery, w.rng.enemyGun, realDt, dt, s.events);
+  }
+}

@@ -161,6 +161,7 @@ export const DEBUG_BACKDROP_OFF = DEBUG_ENABLED && new URLSearchParams(window.lo
 export const DEBUG_RADIO_OFF = DEBUG_ENABLED && new URLSearchParams(window.location.search).has('noradio');
 export const DEBUG_RADIO_FAIL = DEBUG_ENABLED && new URLSearchParams(window.location.search).has('radiofail');
 export const DEBUG_MAGAZINE_BOOM = DEBUG_ENABLED && new URLSearchParams(window.location.search).has('boom');
+export const DEBUG_TORPEDO_DEFENSE_OFF = DEBUG_ENABLED && new URLSearchParams(window.location.search).has('nodefense'); // ?debug&nodefense: 史実モードの魚雷への射撃（v0.10.0 S0b Part B）を切る＝S0b の世界そのもの（比べる道具。史実モードでない世界は何も変わらない）
 /** ?debug&nogrid: 海の格子の線（100 m）なし（v0.7.0 S3a。R6。比べる道具。格子はユーザーの決め（実機 1 回目の U2「格子の線はあった方がいい」）で残す＝config/sea-art-config の SEA_GRID_ON） */
 export const DEBUG_GRID_OFF = DEBUG_ENABLED && new URLSearchParams(window.location.search).has('nogrid');
 /** ?debug（&title なし）: Title・Briefing を飛ばして us_02 の Mission へ直行し、Result の「もう一度」も Mission へ（v0.3.5 までと同じ流れ。既存のヘッドレスと実機の数値比べの URL がそのまま動く）。?debug&title で Title から通す */

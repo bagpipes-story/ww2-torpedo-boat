@@ -38,6 +38,7 @@ export function createTelemetry(w: MissionWorld, zoom: number, timeLeftS: number
     smokeBarrage: 0,
     transportGunSeq: 0,
     transportGunKind: 0,
+    torpedoesShotDown: 0,
     timeLeftS,
     enemyDx: NaN,
     enemyDy: NaN,

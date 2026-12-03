@@ -6,6 +6,7 @@
 // v0.6.11 S6: 空襲下の退避（jp_03）は本文の頭に 4 行（ui/evac-result。残存と達成・隠れ場所と隊ごと・編隊・記録）。魚雷の行は出さない。退避の無い任務は今までの行のまま。
 // v0.8.0 S4: 海峡の夜（us_04）は魚雷の枝の後ろにレーダーと列の通過の 1 行ずつ（ui/radar-result・strait-result。20 px・KPI の色）。鍵の無い任務は今までの行のまま。v0.8.1 S4: 止まった艦の任務（us_06）の 1 行（ui/anchor-result）。
 // v0.8.2 S4: 報告の任務（us_05）の 2 行（ui/recon-result。レーダーの行の後）。v0.8.5 S4: 救助の任務（us_07）は米PT の枝の代わりに 4 行（ui/rescue-result）。
+// v0.10.0 S0b Part B: 史実モードで敵の銃撃に壊された魚雷のある夜だけ、魚雷の枝の 1 行目の下に「敵の銃撃で爆発した魚雷 N 本」（ui/torpedo-defense-lines）。1 行目の「発射」はその本数も数える（「未発射」に入れない）。
 // 返すのは行の並びだけで、y の足し方・画面の幅への縮め（line() の閉包）は scene に残す。Phaser も DOM を読む config も使わない（tests から型検査ごと読める）。
 import { HUD_COLOR_STRONG, HUD_FONT_HEADING_PX, HUD_FONT_STATUS_PX, HUD_FONT_STEP_PX } from '../config/hud-text-config';
 import { HUD_COLOR_KPI, RESULT_CAMPAIGN_KPI_JA, RESULT_CUSTOM_KPI_JA, RESULT_HISTORICAL_KPI_JA } from '../config/result-text-config';
@@ -27,6 +28,7 @@ import { rescueFriendlyLineJa, rescueResultLines } from './rescue-result';
 import type { RescueResult } from '../core/rescue-telemetry';
 import type { ArmsResult, BargeResult, ConvoyResult, EngineResult, EvacResult, GunboatResult, LandingResult, PatrolResult, PtResult } from './result-types';
 import { straitResultLineJa, type StraitResult } from './strait-result';
+import { torpedoDefenseResultLineJa } from './torpedo-defense-lines';
 
 /** 本文の 1 行: 文・字の大きさ px・色（undefined なら hudTextStyle の既定の色）・後ろに節の間（RESULT_SECTION_GAP）を足すか（行の間 RESULT_LINE_GAP はいつも） */
 export interface ResultBodyLine { text: string; px: number; color: string | undefined; sectionAfter: boolean }
@@ -48,6 +50,7 @@ export interface ResultBodySource {
   anchor?: AnchorResult; // 止まった艦の任務（v0.8.1 S4。us_06）
   recon?: ReconResult; // 報告の任務（v0.8.2 S4。us_05）
   rescue?: RescueResult; // 救助の任務（v0.8.5 S4。us_07。米PT の枝の代わりに ui/rescue-result の 4 行）
+  torpedoDefense?: { readonly destroyed: number }; // 史実モードの魚雷への射撃で壊された魚雷（v0.10.0 S0b Part B。1 本以上の夜だけ鍵がある）
   detections: number; returned: boolean; objectiveDone: boolean;
   shots: readonly unknown[]; capacity: number; hits: number; duds: number; misses: number; bands: readonly BandSummary[];
   kpi: { readonly byBand: readonly string[]; readonly legend: string } | null;
@@ -113,9 +116,11 @@ export function resultBodyLines(r: ResultBodySource, hardV: boolean): ResultBody
     line(c, HUD_FONT_HEADING_PX);
     line(d, HUD_FONT_STATUS_PX, HUD_COLOR_KPI);
   } else {
-    const fired = r.shots.length;
+    const shotDown = r.torpedoDefense ? r.torpedoDefense.destroyed : 0; // 敵の銃撃で爆発した魚雷（v0.10.0 S0b Part B。命中でも外れでもない＝記録 shots に入らない。撃った魚雷に数える）
+    const fired = r.shots.length + shotDown;
     const unfired = r.capacity - fired - (r.arms?.blindTorpedoes ?? 0); // 狙う艦の無い魚雷（v0.6.8。駆逐艦がみな出た後）は撃った魚雷で、下の兵装の行が数える
     line(`命中 ${r.hits} / 発射 ${fired}（不発 ${r.duds}、外れ ${r.misses}${unfired > 0 ? `、未発射 ${unfired}` : ''}）`, HUD_FONT_STEP_PX, HUD_COLOR_STRONG);
+    if (shotDown > 0) line(torpedoDefenseResultLineJa(shotDown), HUD_FONT_HEADING_PX); // 「敵の銃撃で爆発した魚雷 N 本」（史実モードで 1 本以上の夜だけ。ui/torpedo-defense-lines）
     section();
     const bandsFired = r.bands.filter((b) => b.shots > 0);
     if (bandsFired.length === 0) line('発射なし', HUD_FONT_HEADING_PX);

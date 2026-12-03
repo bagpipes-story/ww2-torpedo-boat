@@ -1,0 +1,61 @@
+// 殴り込みモード（v0.10.0 S0・S0b で面と全体方針）の 1 夜の設定を data から組む（core/raid-types の RaidSetup）。艇・魚雷・艦の値は任務と同じ読み出し（config/game-data・
+// systems/destroyer-setup・config/magazine-data）で、殴り込みだけの値は data/raid.json（config/raid-data の検査 V-G1〜V-G7 を通す）。面（1〜。6 面からは伸び）ごとに敵が替わる。
+// Phaser 非依存・window を読まない（模擬と tests、後の段の世界が使う）。S0 は装備デフォルト・史実モードなし（ストアの装備と史実モードを殴り込みに通すのは後の段）。
+import { getBoatDamageParams, getBoatRecord, getBoatSmokeParams, getBoatTorpedoCount, getEnemyRecord, getTorpedoRecord, getVisibilityParams, type GameData } from '../config/game-data';
+import { magazineRuleOf } from '../config/magazine-data';
+import { getTorpedoDefenseParams, raidHullHp, torpedoWakeVisible, validateRaid } from '../config/raid-data';
+import { FIXED_STEP_S } from '../config/step-config';
+import { boatParamsFromData } from '../core/boat-motion';
+import { raidDoctrineIndex, raidStageRule, type RaidRules } from '../core/raid-data';
+import type { RaidForce, RaidSetup, RaidShipKit, RaidStageSetup } from '../core/raid-types';
+import { torpedoParamsFromData, torpedoReliabilityFromData } from '../core/torpedo';
+import { torpedoDefenseEngagements } from '../core/torpedo-defense';
+import { ktToMps } from '../core/units';
+import { destroyerSetup } from './destroyer-setup';
+
+function shipKit(data: GameData, enemyId: string, hitsOverride: number | null): RaidShipKit {
+  const d = destroyerSetup(data, [], enemyId, hitsOverride, data.hitRateModel.world.ship_hit_scale, false);
+  return { enemyId, ...d.spec, ai: d.shipAi, gunnery: d.gunnery, passRadius2: d.passRadius2, baseDetectM: d.baseDetectM, hullHp: raidHullHp(data, enemyId), magazine: magazineRuleOf(data, enemyId) };
+}
+
+/** n 面の敵（旗艦 → 護衛の順の kits・位置・速さ・見張り・レーダーの見張り艦・魚雷への射撃） */
+export function raidStageSetup(data: GameData, rules: RaidRules, n: number): RaidStageSetup {
+  const base = rules.stages[Math.min(n, rules.stages.length) - 1];
+  if (!base) throw new Error(`殴り込みの面（${n}）は 1 以上の整数`);
+  const sg = raidStageRule(rules, n, getEnemyRecord(data, base.flagship.enemyId).torpedo_hits_to_sink);
+  const kits = [shipKit(data, sg.flagship.enemyId, sg.flagship.hitsToSink), ...sg.escorts.map((e) => shipKit(data, e.enemyId, null))];
+  const defense = getTorpedoDefenseParams(data, sg.defenseFactor);
+  return {
+    n, durationS: sg.durationS ?? rules.sea.durationS, kits, stationBearingDeg: [0, ...sg.escorts.map((e) => e.station.bearingDeg)], stationRangeM: [0, ...sg.escorts.map((e) => e.station.rangeM)],
+    fleetSpeedMps: ktToMps(sg.fleetSpeedKt), zigzagDeg: sg.zigzagDeg, zigzagS: sg.zigzagS, detectionMultiplier: sg.detectionMultiplier, engagedLookoutFactor: sg.engagedLookoutFactor,
+    radarShip: sg.radarPicket ? sg.radarPicket.escort : -1, radarRangeM: sg.radarPicket ? sg.radarPicket.rangeM : 0,
+    defense, engagements: kits.map((k) => torpedoDefenseEngagements(defense, k.gunnery.guns.map((g) => ({ count: g.count, effectiveM: g.effectiveM })))),
+  };
+}
+
+/** data と面 → 1 夜の設定（夜ごとに変わらない。編成と seed は createRaidWorld へ）。rules を渡せば検査を繰り返さない */
+export function buildRaidSetup(data: GameData, stage = 1, checked?: RaidRules): RaidSetup {
+  const rules = checked ?? validateRaid(data);
+  const world = data.hitRateModel.world;
+  const launch = data.hitRateModel.torpedo_launch;
+  const boat = getBoatRecord(data, rules.player.boatId);
+  const torp = getTorpedoRecord(data, rules.player.torpedoId);
+  const allyTorp = getTorpedoRecord(data, rules.allies.torpedoId);
+  const smoke = getBoatSmokeParams(data, rules.player.boatId);
+  if (!smoke) throw new Error(`raid.json: ${rules.player.boatId} に煙幕が無い`);
+  return {
+    rules, bounds: { width: rules.sea.widthM, height: rules.sea.heightM }, timeScale: world.time_scale, stepS: FIXED_STEP_S,
+    boat: boatParamsFromData(boat), boatHalfLengthM: (boat.length_m * world.hit_scale) / 2, boatHalfBeamM: (boat.beam_m * world.hit_scale) / 2, boatMarginM: (boat.length_m * world.sprite_scale) / 2,
+    damage: getBoatDamageParams(data, rules.player.boatId), smoke, torpedoCount: getBoatTorpedoCount(data, rules.player.boatId),
+    torpedo: torpedoParamsFromData(torp, launch.arming_distance_m, launch.erratic_period_s), reliability: torpedoReliabilityFromData(torp), erraticBiasDeg: torp.reliability.jitter_deg,
+    torpedoWakeVisible: torpedoWakeVisible(data, rules.player.torpedoId), allyTorpedoWakeVisible: torpedoWakeVisible(data, rules.allies.torpedoId),
+    salvoIntervalS: launch.salvo_interval_s, salvoSpacingDeg: launch.salvo_spacing_deg, launchOffsetM: boat.beam_m / 2,
+    vis: getVisibilityParams(data, rules.sea.moon, false), stage: raidStageSetup(data, rules, stage),
+    ally: shipKit(data, rules.allies.enemyId, null), allyTorpedo: torpedoParamsFromData(allyTorp, launch.arming_distance_m, launch.erratic_period_s), allyReliability: torpedoReliabilityFromData(allyTorp), allyErraticBiasDeg: allyTorp.reliability.jitter_deg,
+  };
+}
+
+/** 編成を語から作る（方針の語は data の doctrines.enabled。省けば自動） */
+export function raidForceOf(squads: number, destroyers: number, doctrine = 'auto'): RaidForce {
+  return { squads, destroyers, doctrine: raidDoctrineIndex(doctrine) };
+}

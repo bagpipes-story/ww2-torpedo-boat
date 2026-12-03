@@ -9,6 +9,7 @@
 // 暗い岸を背にと止まった艦（v0.8.1 S2。us_06）: 艦ごとの見つける距離は隊の backdrop（systems/shore-backdrop）があればその艦の値、無ければ世界の 1 つの値そのもの（今のまま）。
 // 止まった艦の段（systems/destroyer-anchor）は艦を動かし列の段階を当てた直後（動き出した艦は次のステップから動く）。無い任務は anchors が null で何もしない。
 // 列の見張り（v0.8.2 S2。us_05）: 列の段階の直後・止まった艦の前に隊の roles（systems/column-roles）。見張りのいない任務は null で何もしない。
+// 魚雷への射撃（v0.10.0 S0b Part B。史実モードだけ）: 魚雷のプールを進める直前に隊の torpedoDefense（systems/torpedo-defense。seed+59）。史実モードでない世界は null で何もしない。
 import type { BoatState } from '../core/boat-motion';
 import { losBlocked } from '../core/smoke';
 import { remainingTorpedoesSettled } from '../core/torpedo-targets';
@@ -32,6 +33,7 @@ export function stepDestroyerSide(w: MissionWorld, g: DestroyerGroup, dt: number
   const detectedNow = g.anyDetected;
   if (detectedNow && !w.detect.prev) w.detect.count++;
   w.detect.prev = detectedNow;
+  g.torpedoDefense?.step(g, w.torpedoes.states, feelDt); // 魚雷への射撃（v0.10.0 S0b Part B。史実モードだけ。systems/torpedo-defense）: 艦を動かした後・魚雷を動かす前（殴り込みと同じ順）
   w.torpedoes.step(dt, feelDt, g.ships, g.passRadius2, w.torpedoEvents, w.stepTimeS, settleS);
   w.torpedoUnder.step(w.torpedoes.states, g.ships); // 武装の前に船体の下を通った魚雷を数える（v0.8.2 IP1。読むだけ＝世界は変えない）
   if (!w.boat.sinking && g.touchesBoat(boat, c.boatHalfLengthM)) w.sinkBoat('rammed');

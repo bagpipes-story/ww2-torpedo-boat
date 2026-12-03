@@ -34,6 +34,7 @@ import { rescueResultPart } from './rescue-result-part';
 import { refreshStraitTelemetry } from './strait-telemetry';
 import { refreshTransitTelemetry } from './transit-telemetry';
 import { refreshSeaplaneTelemetry } from './seaplane-telemetry';
+import { torpedoDefenseResultPart } from './torpedo-defense';
 import type { MissionWorld } from './mission-world';
 
 /** 出発時のテレメトリ（v0.6.8 S0 で systems/telemetry-create へ移した。呼び出し側の import はここのまま） */
@@ -61,6 +62,7 @@ export function refreshTelemetry(t: BoatTelemetry, w: MissionWorld, input: Input
   t.smokeBarrage = g ? g.barrageNear : 0; // 煙の中へ乱射されている（v0.8.4。史実モードだけ。systems/smoke-barrage-fire）
   const tg = w.arms ? w.arms.tgun : null; // 輸送船が炎上・沈む（v0.9.1 IP1。systems/transport-gunfire）
   t.transportGunSeq = tg ? tg.evSeq : 0; t.transportGunKind = tg ? tg.evKind : 0;
+  t.torpedoesShotDown = g && g.torpedoDefense ? g.torpedoDefense.destroyed : 0; // 魚雷が敵の銃撃で爆発（v0.10.0 S0b Part B。史実モードだけ。systems/torpedo-defense）
   t.timeLeftS = timeLeftS;
   // 敵の矢印と敵影: 駆逐艦（沈み始めたら無し）か、最も近い浮いている大発（v0.4.2。大発のスプライトの出し入れは barge-hunt）
   const e = w.enemy.focus(s.x, s.y);
@@ -228,5 +230,6 @@ export function buildMissionResult(reason: MissionEndReason, w: MissionWorld, da
     ...anchorResultPart(w, data), // 止まった艦の任務（v0.8.1 S4。us_06）: anchor の鍵（卯月の撃沈と動き出し・止まった艦への魚雷・背に岸の秒。本文の駆逐艦の行の後）
     ...reconResultPart(w), // 報告の任務（v0.8.2 S4。us_05）: recon の鍵（報告・艦隊の命中と誘爆・魚雷で沈めた艦＝得点の shipKills。本文のレーダーの行の後に 2 行）
     ...rescueResultPart(w), // 救助の任務（v0.8.5 S2。us_07）: rescue の鍵（渡した・失った・機雷・S ボート・砲台の数＝点の rescued。本文の行は S4）
+    ...torpedoDefenseResultPart(w), // 魚雷への射撃（v0.10.0 S0b Part B。史実モードだけ）: 壊された魚雷が 1 本以上の夜だけ torpedoDefense の鍵（本文の魚雷の行の後に 1 行）
   };
 }
