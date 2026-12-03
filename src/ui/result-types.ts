@@ -187,4 +187,5 @@ export interface StraitNightResult {
   anchor?: AnchorResult; // 止まった艦の任務（v0.8.1 S4。us_06。ui/anchor-result。systems/anchor-result-part の anchorResultPart）
   recon?: ReconResult; // 報告の任務（v0.8.2 S4。us_05。ui/recon-result。systems/recon-result-part の reconResultPart）
   rescue?: RescueResult; // 救助の任務（v0.8.5 S2。us_07。core/rescue-telemetry の型・systems/rescue-result-part。本文の行は S4 の ui/rescue-result）
+  torpedoDefense?: { destroyed: number }; // 魚雷への射撃（v0.10.0 S0b Part B。史実モードで壊された魚雷が 1 本以上の夜だけ。systems/torpedo-defense の torpedoDefenseResultPart）
 }

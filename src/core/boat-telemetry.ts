@@ -32,6 +32,8 @@ export interface BoatTelemetry {
   /** 37mm・40mm で輸送船を撃った出来事（v0.9.1 IP1。systems/transport-gunfire）の通し番号と種類（core/transport-gunfire の TG_*）。2 行目の「輸送船が炎上！」などだけが読む。無い世界は 0 */
   transportGunSeq: number;
   transportGunKind: number;
+  /** 史実モードの魚雷への射撃（v0.10.0 S0b Part B。systems/torpedo-defense）で壊された自艇の魚雷の累計。2 行目の「魚雷が敵の銃撃で爆発」だけが読む。無い世界は 0 */
+  torpedoesShotDown: number;
   /** 夜明けまでの実時間秒（0 で夜明け。v0.6.1 から任務は終わらない。夜明けの後の時計・空襲は dawn） */
   timeLeftS: number;
   /** 敵（駆逐艦）の自艇からの相対位置 m（画面外マーカー用）。沈没後は NaN */

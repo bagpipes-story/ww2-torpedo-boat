@@ -195,6 +195,7 @@ export function buildWorldSetup(data: GameData, missionId: string, o: SetupOptio
     ...reconSetupPart(data, mission, o), // 報告・無線・中継（v0.8.2。us_05 だけ。無い任務では鍵ごと出ない。S0 では世界は読まない）
     ...rescueSetupPart(data, mission), // 生存者の救助（v0.8.5。us_07 だけ。無い任務では鍵ごと出ない。S0 では世界は読まない＝海の色の昼だけ core/dawn-air の setupDayStart）
     ...minefieldSetupPart(data, mission), // 機雷原（v0.8.5。us_07 だけ。無い任務では鍵ごと出ない。S0 では世界は読まない）
+    ...(o.torpedoDefenseOff ? { torpedoDefenseOff: true as const } : {}), // 魚雷への射撃を切る（v0.10.0 S0b Part B。?debug&nodefense の時だけ鍵がある）
   };
 }
 

@@ -1,5 +1,5 @@
 // 魚雷への射撃（v0.10.0 S0b。ユーザーの決め U-T1「敵側が魚雷を撃つようにしてください」。CLAUDE.md §2「殴り込みモード」）の純粋な規則。殴り込みの世界（core/raid-enemy。常に）と、
-// 13 任務の世界（史実モードだけ。配線は後の段）が同じものを呼ぶ。Phaser 非依存・確保は createTorpedoDefense だけ（1 夜に 1 回。艦 × 口の固定長）・毎ステップは確保しない・距離は二乗。
+// 13 任務の世界（史実モードだけ。v0.10.0 S0b Part B の systems/torpedo-defense が systems/destroyer-step から）が同じものを呼ぶ。Phaser 非依存・確保は createTorpedoDefense だけ（1 夜に 1 回。艦 × 口の固定長）・毎ステップは確保しない・距離は二乗。
 // 規則（data: hit_rate_model.json の historical_mode.torpedo_defense）: 気づいている艦（艇を見つけているか雷跡に気づいている＝呼ぶ側が aware で渡す）は、雷跡の見える魚雷
 // （torpedoes.json の wake_visible。呼ぶ側が markTorpedoDefense で印を付ける）のうち、自分へ向かっていて range_m の内にあるものを近い順に、軽い砲の数で決まる口の数だけ同時に撃つ。
 // 射程の内に魚雷が入ってから reaction_s は撃ち方の準備（当たらない）。その後は口ごとに実秒あたり kill_rate_per_s の割合で魚雷を壊す（このステップに壊す確率 1 − e^(−率 × 実秒)）。

@@ -5,6 +5,7 @@
 // v0.8.2 S2（us_05）: 弾薬庫（systems/ship-magazine。seed+44）は規則のある艦のいる隊だけ、報告（systems/world-recon。無線 seed+45・中継の輪の絵）は setup.recon の世界だけ作る。
 // recon の世界だけ艦の砲弾の命中の手を包んで無線の故障を引く（無い任務は世界の hitBoat そのもの＝今の手）。
 // v0.8.4: 煙幕への乱射（systems/smoke-barrage-fire。seed+46）は史実モードで煙幕のある艇と艦の隊のいる世界だけ、隊の全艦に付ける（無い世界は乱数の系列も作らない＝今のまま）。
+// v0.10.0 S0b Part B: 魚雷への射撃（systems/torpedo-defense。seed+59）は史実モードで艦の隊のいる世界だけ隊に付ける（無い世界は乱数の系列も作らない＝今のまま）。
 // v0.8.5 S2（us_07）: 大発が無く沿岸砲がある任務だけ、沿岸砲の持ち主 systems/shore-guns（seed+8〜。着弾は survivors＝救助の群。IP2 から生存者の海への砲撃 seed+48）を作る（us_03 の大発の狩りの沿岸砲は今のまま）。
 //   IP2: S ボートの第二波（rescue.sboat_wave2）は隊の後ろに確保（線と出発点の揺らぎ seed+49。core/sboat-wave）。
 //   PT の隊の絵の鍵と HUD の名は記録から（config/pt-look-data。data の無い tests は米PT の既定）。
@@ -16,6 +17,7 @@ import { SHELL_POOL_SIZE } from '../config/ui-config';
 import { BARRAGE_SEED_OFFSET } from '../core/smoke-barrage';
 import type { SmokeState } from '../core/smoke';
 import { ShipBarrage, type BarrageShared } from './smoke-barrage-fire';
+import { ShipTorpedoDefense } from './torpedo-defense';
 import type { BoatState } from '../core/boat-motion';
 import type { PtSection } from '../core/pt-boats';
 import type { HitSpec } from '../core/gunnery';
@@ -111,6 +113,8 @@ export function buildEnemies(
     const shared: BarrageShared = { params: barrageParams, rng: new SeededRng((seed + BARRAGE_SEED_OFFSET) >>> 0), world: clock };
     destroyers.fires.forEach((f, i) => f.setBarrage(new ShipBarrage(shared, destroyers.gunneryAt(i).guns.length, SHELL_POOL_SIZE)));
   }
+  // 魚雷への射撃（v0.10.0 S0b Part B）: 史実モード・艦の隊・data の 3 つが揃う世界だけ（?debug&nodefense の torpedoDefenseOff では作らない）。乱数は seed+59 の 1 系列（作るのはここだけ）
+  if (destroyers && data && s.historical && !s.torpedoDefenseOff) destroyers.torpedoDefense = ShipTorpedoDefense.of(data, mission, destroyers, seed);
   // 大発と艇の砲（v0.4.2）: 13mm の被害は砲弾と同じ経路（終了理由 barge_fire）、撃破は命中スロー＋Scene の爆発
   const hunt = s.barges && s.guns ? new BargeHunt(scene, s.barges, s.guns, seed, boat, s.boatHalfLengthM, s.boatHalfBeamM, hitBoat, onSunk, s.shoreBatteries, splashes) : null;
   // 米PT の隊（v0.6.3）: 掃射の被害は砲弾と同じ経路（終了理由 pt_fire）。seed+18 の系列は米PT の任務でだけ作る（ほかの任務の生成と乱数は変えない）。

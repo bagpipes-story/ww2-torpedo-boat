@@ -25,6 +25,7 @@ import { DestroyerTransit } from './destroyer-transit';
 import { ColumnRoles } from './column-roles';
 import { columnShipKit, groupKits, type GroupKits } from './column-kits';
 import type { ShipMagazine } from './ship-magazine';
+import type { ShipTorpedoDefense } from './torpedo-defense';
 import { ShoreBackdrop } from './shore-backdrop';
 import { EnemyFire } from './enemy-fire';
 import type { SplashPool } from './splash-pool';
@@ -57,6 +58,8 @@ export class DestroyerGroup {
   /** 列の見張り（v0.8.2 S2。見張りのいる片道の列＝us_05 だけ。destroyer-step が列の段階の直後に進める）と戦艦の弾薬庫（world-enemies が 1 回付ける）。無い任務は null */
   readonly roles: ColumnRoles | null;
   magazine: ShipMagazine | null = null;
+  /** 魚雷への射撃（v0.10.0 S0b Part B。史実モードの世界だけ world-enemies が 1 回付ける。systems/torpedo-defense。destroyer-step が魚雷を進める直前に呼ぶ）。無い世界は null */
+  torpedoDefense: ShipTorpedoDefense | null = null;
   /** 止まった艦（v0.8.1 S2。setAnchors）と暗い岸を背に（setBackdrop）。付けるのは world-enemies の 1 回だけ。無い任務は null */
   anchors: DestroyerAnchor | null = null;
   backdrop: ShoreBackdrop | null = null;

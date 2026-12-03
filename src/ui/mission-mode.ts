@@ -100,6 +100,7 @@ export const MODE_FLAG_ANCHOR_EVENT = 1024;
  */
 export const MISSION_RESCUE_EVENT = 46, MISSION_RESCUE = 47, MODE_FLAG_RESCUE_EVENT = 16384, MODE_FLAG_RESCUE_URGENT = 32768;
 /** 48 輸送船が炎上・燃料の誘爆・炎上して沈む（v0.9.1 IP1。重い組で輸送船を撃った世界だけ旗が立つ。時計と文は ui/gunfire-lines。報告の出来事の下・近すぎて船体の下を通過の上）と旗 */ export const MISSION_GUNFIRE_EVENT = 48, MODE_FLAG_GUNFIRE_EVENT = 65536;
+/** 49 魚雷が敵の銃撃で爆発（v0.10.0 S0b Part B。史実モードで自艇の魚雷が壊された世界だけ旗が立つ。時計と文は ui/torpedo-defense-lines。煙の中へ乱射されているのすぐ下・レーダーの出来事の上）と旗 */ export const MISSION_TDEF_EVENT = 49, MODE_FLAG_TDEF_EVENT = 131072;
 
 /**
  * missionMode の flags（MissionLine が時刻と前のフレームで決める 6 つ）: 大発の撃破・上陸の直後の表示中、僚艇の被弾の直後の表示中、米PT の航過の結果の表示中（v0.6.3）、13mm の出来事の表示中（v0.6.3 実機 1 回目）、
@@ -185,7 +186,7 @@ export function bargeRunning(t: BoatTelemetry): boolean {
 /**
  * 2 行目のモード。call は topCall(t.callFlags)、flags は MODE_FLAG_*。
  * 優先順: 魚雷待ち > 燃料切れ（どちらも揚陸の決着の前の帰投の輪の中では立てない。v0.6.9 R14 A5）> 夜明けの空襲（夜の哨戒機の落下中の爆弾は夜明けの接近・旋回より上。v0.6.7）> 衝突の危険（v0.8.0 S4）> 夜の哨戒機の発見・出撃 > 捜索 > 結果（v0.6.7）> 米PT の航過（赤い線）> 輸送船が射線に入る（v0.6.9 R14 A1）> 13mm の出来事 > 輸送隊の出来事（v0.6.4）> 揚陸の出来事（v0.6.9）> 機関の過熱の出来事（v0.6.5）> 米PT の航過の結果 >
- * 機関の限界（全速の帯）> 13mm の射撃 > 米PT との接触（突撃・離脱）> 輸送船への脅威（v0.6.9）> 機関の状態（不調・限界で冷やしている）> 揚陸の決着の前の帰投の輪の中（v0.6.9 R14 A5。自艇の命・米PT・輸送船の行の下で、呼びかけ・平常の上）> 僚艇の沈没 > 水上機の攻撃 > 味方機（要求・航過）> 座礁 > 僚艇の被弾 > 射撃 > 大発の逃走 > 撃つ前の手引き > 救助の任務の出来事・常の文・呼びかけ（v0.8.5 S4。us_07。急ぎの出来事は米PT の赤い線のすぐ下）> 沿岸砲の射界 > 僚艇の遅れ > 煙の中へ乱射されている（v0.8.4。史実モードだけ）> レーダーの出来事（v0.8.0 S4）> 止まった艦の出来事（v0.8.1 S4。止まった艦の任務ではこの 2 つは水上機の接近の間は出さずに待つ＝v0.8.1 IP2）> 浅瀬 > 暴風の警告 > 水上機の接近 > 大発の結果 > 味方機の結果 > 水上機の結果 > 暴風の情報 > 空襲の波の合間 > 帰投せよ > 米PT の平常 > 夜の哨戒機の平常（v0.6.7）> 平常（docs/02 §6.7・§6.8。米PT がみな去る（去った）夜明けの後だけ「夜明け ・ 米PT は東へ去る／去った ・ 帰投せよ」が夜明けの帰投せよより上。v0.6.3）
+ * 機関の限界（全速の帯）> 13mm の射撃 > 米PT との接触（突撃・離脱）> 輸送船への脅威（v0.6.9）> 機関の状態（不調・限界で冷やしている）> 揚陸の決着の前の帰投の輪の中（v0.6.9 R14 A5。自艇の命・米PT・輸送船の行の下で、呼びかけ・平常の上）> 僚艇の沈没 > 水上機の攻撃 > 味方機（要求・航過）> 座礁 > 僚艇の被弾 > 射撃 > 大発の逃走 > 撃つ前の手引き > 救助の任務の出来事・常の文・呼びかけ（v0.8.5 S4。us_07。急ぎの出来事は米PT の赤い線のすぐ下）> 沿岸砲の射界 > 僚艇の遅れ > 煙の中へ乱射されている（v0.8.4。史実モードだけ）> 魚雷が敵の銃撃で爆発（v0.10.0 S0b Part B。史実モードだけ）> レーダーの出来事（v0.8.0 S4）> 止まった艦の出来事（v0.8.1 S4。止まった艦の任務ではこの 2 つは水上機の接近の間は出さずに待つ＝v0.8.1 IP2）> 浅瀬 > 暴風の警告 > 水上機の接近 > 大発の結果 > 味方機の結果 > 水上機の結果 > 暴風の情報 > 空襲の波の合間 > 帰投せよ > 米PT の平常 > 夜の哨戒機の平常（v0.6.7）> 平常（docs/02 §6.7・§6.8。米PT がみな去る（去った）夜明けの後だけ「夜明け ・ 米PT は東へ去る／去った ・ 帰投せよ」が夜明けの帰投せよより上。v0.6.3）
  */
 export function missionMode(t: BoatTelemetry, call: number, flags: number): number {
   // 揚陸の決着の前に帰投の輪の中（v0.6.9 R14 A5。jp_04 だけ。ほかの任務は偽で前のまま）: 任務は終わらない（systems/mission-end の landingHold）ので魚雷待ち・漂流の行は出さず、
@@ -247,6 +248,7 @@ export function missionMode(t: BoatTelemetry, call: number, flags: number): numb
   // レーダー・止まった艦の出来事（知らせ。2 行目に出ていた秒を数えて待てる）より上。us_04（レーダーと水上機がある）は v0.8.0 の順のまま＝ほかの任務は 1 ビットも変わらない
   const planeFirst = t.anchor !== undefined && planeApproaching(t);
   if ((flags & MODE_FLAG_BARRAGE_EVENT) !== 0 && !planeFirst) return MISSION_BARRAGE_EVENT; // 煙の中へ乱射されている（v0.8.4。史実モードで乱射の弾が近くに落ちた時だけ旗が立つ）
+  if ((flags & MODE_FLAG_TDEF_EVENT) !== 0 && !planeFirst) return MISSION_TDEF_EVENT; // 魚雷が敵の銃撃で爆発（v0.10.0 S0b Part B。史実モードで自艇の魚雷が壊された時だけ旗が立つ）
   if ((flags & MODE_FLAG_RADAR_EVENT) !== 0 && !planeFirst) return MISSION_RADAR_EVENT; // レーダーの出来事（v0.8.0 S4。us_04・us_06 だけ旗が立つ）
   if ((flags & MODE_FLAG_ANCHOR_EVENT) !== 0 && !planeFirst) return MISSION_ANCHOR_EVENT; // 止まった艦の出来事（v0.8.1 S4。us_06 だけ旗が立つ）
   if ((flags & MODE_FLAG_RECON_EVENT) !== 0) return MISSION_RECON_EVENT; // 報告の任務の出来事（v0.8.2 S4。us_05 だけ旗が立つ）

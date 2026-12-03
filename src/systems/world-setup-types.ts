@@ -136,6 +136,7 @@ export interface WorldSetup {
   recon?: ReconSetup; // 報告・無線・中継（v0.8.2。v0_1_prototype.recon のある任務＝us_05 だけ。config/recon-mission-data。無い任務では鍵ごと出ない。S0 では世界は読まない）
   rescue?: RescueSetup; // 生存者の救助（v0.8.5。v0_1_prototype.rescue のある任務＝us_07 だけ。config/rescue-mission-data。無い任務では鍵ごと出ない。S0 では世界は読まない＝海を最初から昼にするだけ（core/dawn-air の setupDayStart））
   minefield?: MinefieldSetup; // 機雷原（v0.8.5。v0_1_prototype.minefield のある任務＝us_07 だけ。config/minefield-mission-data。無い任務では鍵ごと出ない。S0 では世界は読まない）
+  torpedoDefenseOff?: true; // 魚雷への射撃を切る（v0.10.0 S0b Part B。?debug&nodefense の時だけ鍵がある＝ふだんの setup の snapshot は変わらない。systems/world-enemies が読む）
 }
 
 /** 組み立ての上書き（v0.4.6 で位置引数からまとめた。既定はすべて「上書きなし」）。fuelGal / dawnS は NaN で data の値 */
@@ -163,4 +164,5 @@ export interface SetupOptions extends EngineSetupOptions, GunboatSetupOptions, P
   /** 駆逐艦・輸送船の船体の当たり判定の倍率の上書き（?debug&shiphit=N。v0.4.8。正の数でなければ data の world.ship_hit_scale） */
   shipHitScale?: number;
   strikeOff?: boolean; // ?debug&nostrike: 夜明けの空襲なし（v0.6.1。夜明けの後も任務は続く）
+  torpedoDefenseOff?: boolean; // ?debug&nodefense: 魚雷への射撃（v0.10.0 S0b Part B。史実モードだけ）を切る＝S0b の世界そのもの（比べる道具）
 }

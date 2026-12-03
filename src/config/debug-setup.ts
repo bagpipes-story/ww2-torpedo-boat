@@ -23,6 +23,7 @@ import {
   DEBUG_STORM_OFF,
   DEBUG_STORM_START_Y,
   DEBUG_STRIKE_OFF,
+  DEBUG_TORPEDO_DEFENSE_OFF,
   DEBUG_TRANSPORT_OFF,
 } from './game-config';
 import type { Sortie } from '../core/sortie';
@@ -56,5 +57,6 @@ export function debugSetupOptions(sortie: Sortie, hard: boolean): SetupOptions {
     radioOff: DEBUG_RADIO_OFF, // ?debug&noradio（v0.8.2 S2。config/recon-mission-data の reconSetupPart。報告の無い任務は何も変わらない）
     radioFail: DEBUG_RADIO_FAIL, // ?debug&radiofail（v0.8.2 S2。同上）
     magazineBoom: DEBUG_MAGAZINE_BOOM, // ?debug&boom（v0.8.2 S2。config/magazine-data の規則の確率を 1 に。規則の無い記録は変わらない）
+    torpedoDefenseOff: DEBUG_TORPEDO_DEFENSE_OFF, // ?debug&nodefense（v0.10.0 S0b Part B。史実モードの魚雷への射撃を切る。史実モードでない世界は何も変わらない）
   };
 }

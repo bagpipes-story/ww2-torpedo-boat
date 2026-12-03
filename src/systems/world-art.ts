@@ -7,6 +7,7 @@
 // v0.8.0 S2（spec-v0800 §4.10）: 海峡の両岸の陸と字（systems/strait-terrain。us_04 の setup.shores だけ。動かない絵）を岸の帯の後に作る。
 // v0.8.1 IP1: 岸の陰の絵（systems/backdrop-fx＝暗い陸と岸の陰の海。背に岸のある任務＝us_06 だけ。無い任務は null＝物も絵の鍵も増えない）を海峡の陸の後に作る。
 // v0.9.1 IP2: 中破の煙（systems/damage-smoke-fx。沈む本数の半分の命中・輸送船は砲の炎上から。中破できる艦のいる世界だけ）。
+// v0.10.0 S0b Part B: 魚雷への射撃の見た目（systems/torpedo-defense-fx。史実モードで隊に射撃のある世界だけ。無い世界は null＝毎フレームの仕事も物も増えない）。弾薬庫の誘爆の後に進める。
 // v0.8.2 S2b（D-A4・L31）: 弾薬庫の誘爆の見た目（systems/magazine-fx。隊に弾薬庫のある世界＝us_05 だけ。無い任務は null＝毎フレームの仕事も物も増えない）。爆発のプールの後・沈没の段の前に進める。
 import type Phaser from 'phaser';
 import { SEA_LIGHT_STEPS } from '../config/dawn-config';
@@ -24,6 +25,7 @@ import { registerSfxListener, registerSfxSlowMo } from './sfx-bus';
 import { SinkFx } from './sink-fx';
 import { SparkFx } from './spark-fx';
 import { StraitTerrain } from './strait-terrain';
+import { TorpedoDefenseFx, type TorpedoDefenseFxWorldView } from './torpedo-defense-fx';
 import { WakeFx, type WakeWorldView } from './wake-fx';
 import type { WorldSetup } from './world-setup';
 
@@ -32,7 +34,8 @@ export type ArtWorldView = WakeWorldView &
   FireWorldView &
   BackdropFxWorldView &
   DamageSmokeWorldView &
-  MagazineFxWorldView & {
+  MagazineFxWorldView &
+  TorpedoDefenseFxWorldView & {
     readonly setup: WorldSetup;
     readonly dawn: { readonly lightStep: number };
     /** 命中スローの残り秒（v0.7.2 S3。音が読むだけ） */
@@ -51,6 +54,7 @@ export class WorldArt {
   private readonly backdrop: BackdropFx | null;
   private readonly magazine: MagazineFx | null;
   private readonly damageSmoke: DamageSmokeFx | null;
+  private readonly tdef: TorpedoDefenseFx | null;
 
   constructor(scene: Phaser.Scene, w: ArtWorldView) {
     this.sea = new SeaFx(scene, w.setup.mission.moon, setupDayStart(w.setup), w.setup.mission.bounds); // v0.8.5 S0: 救助（rescue。us_07）も昼から
@@ -66,6 +70,7 @@ export class WorldArt {
     this.strait = w.setup.shores ? new StraitTerrain(scene, w.setup) : null;
     this.backdrop = w.setup.backdrop && w.destroyers?.backdrop ? new BackdropFx(scene, w) : null;
     this.magazine = MagazineFx.of(this.explosions, w); // 弾薬庫の誘爆の見た目（v0.8.2 S2b。隊に弾薬庫のある世界だけ）
+    this.tdef = TorpedoDefenseFx.of(scene, this.explosions, w); // 魚雷への射撃の曳光弾・水柱・水中爆発（v0.10.0 S0b Part B。史実モードで隊に射撃のある世界だけ）
     registerSfxListener(w.boat.state); // 音の聞き手は自艇（v0.7.1 S1。位置を読むだけ。世界の作成前・破棄後の位置つきの音は鳴らさない＝R12 と同じ）
     registerSfxSlowMo(w); // 命中スローの音（v0.7.2 S3。slowMoLeftS を読むだけ。世界の作成前・破棄後はスローなし）
   }
@@ -77,6 +82,7 @@ export class WorldArt {
     this.explosions.setDaylight(w.dawn.lightStep / SEA_LIGHT_STEPS);
     this.explosions.update(realDt);
     this.magazine?.update(realDt);
+    this.tdef?.update(realDt);
     this.damageSmoke?.update(realDt);
     this.fire.update(realDt);
     this.sink.update(realDt);
@@ -99,5 +105,6 @@ export class WorldArt {
     this.coast.destroy();
     this.strait?.destroy();
     this.backdrop?.destroy();
+    this.tdef?.destroy();
   }
 }
