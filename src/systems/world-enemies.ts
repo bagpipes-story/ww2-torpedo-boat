@@ -39,6 +39,7 @@ import { createSboatWave, SBOAT_WAVE_SEED_OFFSET, sboatWaveParams } from '../cor
 import { ShoreGuns, type ShoreGunsSurvivors } from './shore-guns';
 import { PT_LOOK_DEFAULT, ptLookOf } from '../config/pt-look-data';
 import { getTransportCloseGuns, withCloseGuns } from '../config/transport-mg-data';
+import { gunMountsForSprite, type HullSprite } from './mount-shells';
 import type { PtTargetConvoy } from './pt-target';
 import type { SplashPool } from './splash-pool';
 import type { WorldEvents } from './world-events';
@@ -79,6 +80,8 @@ export function buildEnemies(
   data: GameData | null = null,
   /** 生存者の海（v0.8.5 S2。us_07 の救助の群＝沿岸砲の着弾が奪う。IP2 から砲台が生存者の海を撃つ。無い任務は null） */
   survivors: ShoreGunsSurvivors | null = null,
+  /** 自艇の絵（v0.10.1 IP1。艇の砲＝大発・米PT を撃つ砲の閃光と弾を絵の銃座から。省けば今のまま艇の中心から） */
+  playerHull: HullSprite | null = null,
 ): Enemies {
   const mission = s.mission;
   const ds = s.destroyer;
@@ -127,6 +130,9 @@ export function buildEnemies(
   const makeGunboat = gb && pt && convoy ? (q: PtSection, kit: GunboatGunKit): Gunboat => new Gunboat(scene, gb, { player: boat, convoy: convoy.state, convoyParams: convoy.p, pts: q, ring: mission.returnPoint, bounds: mission.bounds, visRange2: s.visRange2 }, s.vis, pt.baseDetectM, onSunk, kit) : null;
   const pts = pt ? new PtSquadron(scene, pt, seed, boat, s.boatHalfLengthM, s.boatHalfBeamM, hitBoat, s.guns, mission.enemyId, onSunk, convoy, makeGunboat, data ? ptLookOf(data, mission.enemyId) : PT_LOOK_DEFAULT) : null;
   if (pts && wave2 && s.ptBoats) pts.wave = createSboatWave(pts.section, s.ptBoats.count);
+  const ownMounts = playerHull && s.guns ? gunMountsForSprite(playerHull, s.guns.groups) : null; // 艇の砲の銃座（v0.10.1 IP1。絵だけ）
+  hunt?.setGunMounts(ownMounts);
+  pts?.gun?.setMounts(ownMounts);
   const enemy = new EnemySide(destroyers, hunt, pts);
   const shoreGuns = !s.barges && s.shoreBatteries.length > 0 ? new ShoreGuns(scene, s.shoreBatteries, seed, boat, s.boatHalfLengthM, s.boatHalfBeamM, splashes, hitBoat, survivors, mission.coast ? { width: mission.bounds.width, coastY: mission.bounds.height, landM: mission.coast.landM } : null) : null; // 岸（v0.8.5 IP5。砲台の後ろへ陸の塗りを伸ばす＝絵だけ）
   return { gunRng, destroyers, escort, escortHit, hunt, pts, gunboat: pts ? pts.gunboat : null, enemy, recon, shoreGuns };

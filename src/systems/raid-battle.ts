@@ -7,6 +7,7 @@
 //   （艦には効かない。core/raid-manual）。煙幕は乗っている隊の煙幕（方針で動いている間も張れる）。
 // - ［切替］は次の乗れる隊（番号の順に回る）へ。降りた隊は方針に戻る（撃ちかけの手撃ちの斉射は捨てる）。乗れる隊が 1 つだけなら、その隊を方針に戻すだけ。
 // - 乗っている隊の艇がみな沈むか海域を出れば、次の乗れる隊へ自動で移る。
+// - 全体方針「自動」が夜の間に方針を替えたら出来事の行で知らせる（v0.10.1 IP1。寄る前の隊が向きを変える理由が分かるように）。
 // 決着の後は入力を捨てる。世界の状態は入力の消費（固定ステップの前）でだけ書く＝同じ入力の列なら同じ夜。
 import { TIME_BOOST_FACTOR } from '../config/control-toggle-config';
 import { RAID_EVENT_RING } from '../config/raid-hud-config';
@@ -15,7 +16,8 @@ import { boostedFrames } from '../core/control-toggles';
 import { engineCap01 } from '../core/engine-trouble';
 import { FixedStepper } from '../core/fixed-stepper';
 import { discardFireInput, type InputState } from '../core/input-state';
-import { RAID_EV_AUTO, RAID_EV_BOARD, RAID_EV_MANUAL, createRaidEventLog, pushRaidEvent, type RaidEventLog } from '../core/raid-events';
+import { RAID_DOCTRINE_AUTO } from '../core/raid-data';
+import { RAID_EV_AUTO, RAID_EV_BOARD, RAID_EV_DOCTRINE, RAID_EV_MANUAL, createRaidEventLog, pushRaidEvent, type RaidEventLog } from '../core/raid-events';
 import { raidLeaderOf, raidLeaveSquad, raidManualFire, raidManualGun, raidNextSquad, raidSquadBoardable } from '../core/raid-manual';
 import { RAID_END_NONE, type RaidForce, type RaidSetup, type RaidWorld } from '../core/raid-types';
 import { raidSetManual } from '../core/raid-units';
@@ -67,8 +69,12 @@ export class RaidBattle {
     this.stepper.advance(realDt, this.step);
   };
 
+  /** 固定ステップ 1 回。全体方針「自動」が夜の間に方針を替えたら知らせる（v0.10.1 IP1: 寄る前の隊の役と進路が替わる。一時停止の画面で方針を替えた時は知らせない＝ここの前後だけを比べる） */
   private readonly step = (): void => {
-    stepRaidWorld(this.w);
+    const w = this.w;
+    const before = w.autoPick;
+    stepRaidWorld(w);
+    if (w.doctrine === RAID_DOCTRINE_AUTO && w.autoPick !== before) pushRaidEvent(this.events, RAID_EV_DOCTRINE, w.autoPick, 0, w.nowS);
   };
 
   /** 乗る（前の隊は方針に戻す） */

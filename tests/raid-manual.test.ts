@@ -1,5 +1,6 @@
 // 殴り込みモード（v0.10.1 S1a）の人の操縦（core/raid-manual）: 手撃ちの魚雷（タップ 1 本・扇 2〜4 本＝方針の撃つ段と同じ斉射の仕掛け）・機銃（陽動の閃光の規則）・降りる・次の隊・隊長艇の読み。
-// 人の操縦の口を呼ばない夜は v0.10.0 の模擬と 1 ビットも同じ（core/raid-squads に足した 1 行は manual の隊だけ通る。下の記録は v0.10.0 の main 8787eb3 で測った値）。
+// 人の操縦の口を呼ばない夜は模擬と 1 ビットも同じ（core/raid-squads に足した 1 行は manual の隊だけ通る。下の記録は v0.10.0 の main 8787eb3 で測り、v0.10.1 IP1 で測り直した値＝隊の U ターンの直しと
+// 帯の較正で夜が変わった。1 面・1 隊の強襲は強襲の動きを変えていないので同じ）。
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
 import { raidLeaderOf, raidLeaveSquad, raidManualFire, raidManualGun, raidNextSquad, raidSquadBoardable } from '../src/core/raid-manual';
@@ -11,18 +12,18 @@ import { wrapDeg180 } from '../src/core/units';
 import { buildRaidSetup, raidForceOf } from '../src/systems/raid-setup';
 import { RAID_SETUP, raidRun, raidWorld } from './raid-kit';
 
-/** v0.10.0（8787eb3）の夜の記録: [面, 隊, 駆逐艦, 方針, seed] → [結末, 終秒, 撃った, 命中, 旗艦への命中, 沈んだ艇, 壊された魚雷, ステップ] */
+/** v0.10.1 IP1 の夜の記録（v0.10.0 の 8787eb3 の記録から測り直した）: [面, 隊, 駆逐艦, 方針, seed] → [結末, 終秒, 撃った, 命中, 旗艦への命中, 沈んだ艇, 壊された魚雷, ステップ] */
 const PINNED: readonly (readonly [number, number, number, string, number, readonly number[]])[] = [
-  [1, 4, 2, 'auto', 1, [1, 270.3, 60, 7, 7, 3, 11, 16218]],
-  [1, 4, 2, 'auto', 2, [1, 214.317, 44, 7, 7, 1, 4, 12859]],
+  [1, 4, 2, 'auto', 1, [1, 121.867, 44, 8, 8, 0, 8, 7312]],
+  [1, 4, 2, 'auto', 2, [3, 227.65, 56, 4, 4, 0, 5, 13659]],
   [1, 1, 0, 'assault', 3, [3, 49, 0, 0, 0, 3, 0, 2940]],
-  [3, 2, 1, 'waves', 2, [1, 127.25, 26, 5, 4, 4, 2, 7635]],
-  [5, 4, 2, 'envelop', 1, [3, 213.483, 60, 6, 5, 2, 19, 12809]],
-  [4, 3, 0, 'decoy_stealth', 4, [2, 110.017, 12, 0, 0, 1, 2, 6601]],
-  [2, 4, 2, 'auto', 7, [4, 143.6, 20, 2, 1, 12, 1, 8616]],
+  [3, 2, 1, 'waves', 2, [3, 195.05, 15, 2, 1, 6, 2, 11703]],
+  [5, 4, 2, 'envelop', 1, [1, 124.067, 60, 14, 13, 5, 14, 7444]],
+  [4, 3, 0, 'decoy_stealth', 4, [2, 109.017, 24, 1, 1, 2, 3, 6541]],
+  [2, 4, 2, 'auto', 7, [3, 222.017, 61, 4, 2, 4, 7, 13321]],
 ];
 
-describe('人の操縦の口を呼ばない夜は v0.10.0 の模擬と同じ', () => {
+describe('人の操縦の口を呼ばない夜は模擬と同じ（記録は v0.10.1 IP1）', () => {
   it.each(PINNED)('%i 面・%i 隊＋駆逐艦 %i・%s・seed %i', (stage, sq, dd, doctrine, seed, want) => {
     const t = runRaidNight(buildRaidSetup(gameData, stage), raidForceOf(sq, dd, doctrine), seed);
     expect([t.end, Math.round(t.endS * 1000) / 1000, t.fired, t.hits, t.flagshipHits, t.boatsSunk, t.shotDown, t.steps]).toEqual(want);

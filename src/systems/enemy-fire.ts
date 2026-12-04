@@ -2,6 +2,8 @@
 // 判断と運動は core/gunnery.ts。§7: すべて起動時にプールし、毎フレームは transform/alpha だけ触る。
 // v0.8.0 実機 1 回目: 岸の線のある任務（us_04）だけ、探照灯の絵を岸で切る（setBeamLand。長さが変わった時だけ setCrop。照らす判定は変えない）。
 // v0.8.4: 煙幕への乱射（史実モードだけ。systems/smoke-barrage-fire・core/smoke-barrage）。setBarrage で付けた艦だけ、普段の砲の発射の前に乱射の発射・砲の段の後に着弾の数え（無い艦は null＝普段の道そのまま）。
+// v0.10.1 IP1（ユーザーの実機の感想「射出元が艦の中心から全部出ているため不自然」）: 砲口の閃光・火花と弾の絵は艦の絵の砲座から（useMounts で隊が 1 回。core/shell-muzzles・systems/mount-shells）。
+//   世界の弾（state.shells）は今のまま艦の中心から飛ぶ（着弾の点と秒も同じ）。絵の弾のずれは残りの飛ぶ秒で 0 へ。砲座の無い艦（useMounts の無い道具）は今のまま中心から。
 import Phaser from 'phaser';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
 import {
@@ -18,9 +20,11 @@ import {
 import type { BoatState } from '../core/boat-motion';
 import { createGunneryState, updateGuns, updateIllumination, type GunneryParams, type GunneryState, type ShellEvents } from '../core/gunnery';
 import { pointIlluminated, updateGunsPair, type GunTarget, type PairShellEvents } from '../core/gunnery-pair';
+import type { MountPoint } from '../core/gun-mounts';
 import type { SeededRng } from '../core/rng';
+import { ShellMuzzles } from '../core/shell-muzzles';
 import { beamLengthToLand, type LandLine } from '../core/strait-geometry';
-import { radToDeg } from '../core/units';
+import { gunMountsForSprite, syncShellSprites, type HullSprite, type ShellRetexture } from './mount-shells';
 import type { ShipBarrage } from './smoke-barrage-fire';
 import type { SplashPool } from './splash-pool';
 
@@ -60,13 +64,22 @@ export class EnemyFire {
   shotsFired = 0;
   /** 煙幕への乱射（v0.8.4。史実モードで煙幕のある艇と艦の隊のいる世界だけ world-enemies が付ける）。無ければ null */
   private barrage: ShipBarrage | null = null;
+  /** 砲座からの弾の絵（v0.10.1 IP1。useMounts の前は砲座なし＝中心から）・今のステップの艦（発射の知らせの中で砲座の向きを読む）・砲口の点 */
+  private readonly muzzles = new ShellMuzzles(SHELL_POOL_SIZE);
+  private pose: BoatState = { x: 0, y: 0, headingDeg: 0, speedMps: 0 };
+  private readonly pt: MountPoint = { x: 0, y: 0 };
+  /** 主砲（index 0）は点、ほかは曳光弾（枠の砲が変わった時だけ） */
+  private readonly retex: ShellRetexture = (img, gun) => {
+    img.setTexture(gun === 0 ? TEXTURE_KEYS.shell : TEXTURE_KEYS.tracer);
+  };
 
   private readonly events: ShellEvents = {
     onFire: (_gunIndex, x, y) => {
       this.shotsFired++;
-      this.flash.setPosition(x, y).setAlpha(1).setVisible(true);
+      const p = this.muzzles.fire(this.pt, this.state.shells, x, y, 0, this.pose); // 出たばかりの弾に砲座を当てた砲口（v0.10.1 IP1。砲座が無ければ (x, y)）
+      this.flash.setPosition(p.x, p.y).setAlpha(1).setVisible(true);
       this.flashAge = 0;
-      this.splashes.muzzle(x, y, true); // 砲口の火花と硝煙（v0.7.0 IP1b。見た目だけ）
+      this.splashes.muzzle(p.x, p.y, true); // 砲口の火花と硝煙（v0.7.0 IP1b。見た目だけ）
     },
     onImpact: (gunIndex, x, y, hit) => {
       this.splashes.splash(x, y, hit);
@@ -113,6 +126,11 @@ export class EnemyFire {
     this.beamLand = lines.length > 0 ? lines : null;
   }
 
+  /** 砲座の表を付ける（v0.10.1 IP1。隊が艦の絵を作った後に 1 回。絵の鍵の形と大きさ・この艦の砲の id から） */
+  useMounts(hull: HullSprite): void {
+    this.muzzles.mounts = gunMountsForSprite(hull, this.params.guns);
+  }
+
   /** 煙幕への乱射を付ける（v0.8.4。world-enemies が 1 回） */
   setBarrage(b: ShipBarrage): void {
     this.barrage = b;
@@ -154,6 +172,7 @@ export class EnemyFire {
     externalLit: boolean = false,
   ): void {
     this.blocked = losBlocked;
+    this.pose = ship;
     updateIllumination(this.state, ship, player, detected, this.params, realDt, losBlocked, externalLit);
     const br = this.barrage;
     if (br) br.fire(this.state, this.params, ship, player, detected, losBlocked, canFire, false, realDt, this.events);
@@ -167,6 +186,7 @@ export class EnemyFire {
    */
   stepPair(dt: number, realDt: number, ship: BoatState, player: BoatState, escort: BoatState, escortAfloat: boolean, detected: boolean, canFire: boolean, playerHalfLengthM: number, playerHalfBeamM: number, escortHalfLengthM: number, escortHalfBeamM: number, litNearM: number, losBlocked: boolean, escortBlocked: boolean, externalLit: boolean = false): void {
     this.blocked = losBlocked;
+    this.pose = ship;
     updateIllumination(this.state, ship, player, detected, this.params, realDt, losBlocked, externalLit);
     const a = this.targetA;
     a.state = player;
@@ -208,22 +228,7 @@ export class EnemyFire {
     } else if (this.star.visible) {
       this.star.setVisible(false);
     }
-    const shells = this.state.shells;
-    for (let i = 0; i < shells.length; i++) {
-      const s = shells[i]!;
-      const img = this.shellSprites[i]!;
-      if (!s.active) {
-        if (img.visible) img.setVisible(false);
-        continue;
-      }
-      if (this.shellTexGun[i] !== s.gunIndex) {
-        // 主砲（index 0）は点、ほかは曳光弾。砲が変わったときだけ切り替える
-        this.shellTexGun[i] = s.gunIndex;
-        img.setTexture(s.gunIndex === 0 ? TEXTURE_KEYS.shell : TEXTURE_KEYS.tracer);
-      }
-      if (!img.visible) img.setVisible(true);
-      img.setPosition(s.x, s.y).setAngle(radToDeg(Math.atan2(s.vx, -s.vy)));
-    }
+    syncShellSprites(this.state.shells, this.shellSprites, this.muzzles, 0, ship, this.pt, this.shellTexGun, this.retex); // 砲座からのずれは着弾までに 0 へ（v0.10.1 IP1）
     if (this.flashAge !== Infinity) {
       this.flashAge += realDt;
       if (this.flashAge >= MUZZLE_FLASH_LIFETIME_S) {

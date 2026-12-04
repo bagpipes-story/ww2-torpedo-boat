@@ -76,9 +76,10 @@ export class RaidScene extends Phaser.Scene {
     this.ships = new RaidShipsView(this, w);
     this.boats = new RaidBoatsView(this, w);
     this.torps = new RaidTorpedoView(this, w);
-    this.mg = new RaidMgView(this, w, data);
+    this.mg = new RaidMgView(this, w, data, this.boats.imgs[0] ?? null); // 曳光弾は艇の絵の銃座から（v0.10.1 IP1）
     this.art = new RaidArt(this, w, { hulls: this.ships.hulls, allyHulls: this.ships.allyHulls, boatImgs: this.boats.imgs }, this.battle.anchor);
     this.battle.fx.out = this.art;
+    this.battle.fx.aim = this.ships; // 砲口の閃光は艦の絵の砲座から（v0.10.1 IP1）
 
     const world = data.hitRateModel.world;
     this.zoomDefault = world.camera_zoom_default;

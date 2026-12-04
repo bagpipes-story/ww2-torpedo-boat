@@ -5,12 +5,16 @@
 //   撃つたびに砲口の火花と機銃の音（世界の水柱のプール SplashPool の muzzle＝fx-bus の今の口）、TDEF_SPLASH_EVERY 発に 1 発は着いた所に小さな水柱（SplashPool の splash＝水柱の音）。
 //   壊された魚雷（枠ごとの killed）は 1 回だけ、その位置に水中爆発（explosion-fx の魚雷の命中の見た目＝大きな水柱と torp_hit の音）。
 // 散らばりは乱数を使わない（通し番号の黄金比の小数＝R2 の列）。時計は見た目の実秒（world-art の realDt）。論理の状態は読むだけ（tests/art-rules）。確保は作る時だけ（曳光弾は固定長のプール）。
+// v0.10.1 IP1（ユーザーの実機の感想「射出元が艦の中心から全部出ているため不自然」）: 曳光弾と砲口の火花は艦の絵の軽い砲の砲座から（艦の絵 sprite の鍵と大きさ・軽い砲の id。
+//   systems/mount-shells の gunMountsForSprite。絵の無い艦＝tests の偽物は今のまま艦の中心から）。
 import type Phaser from 'phaser';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
 import { TDEF_AIM_SPREAD_M, TDEF_BLAST_SIZE, TDEF_SPLASH_EVERY, TDEF_TRACER_LENGTH_SCALE, TDEF_TRACER_MIN_S, TDEF_TRACER_POOL } from '../config/torpedo-defense-art-config';
+import type { GunMounts, MountPoint } from '../core/gun-mounts';
 import type { GunParams } from '../core/gunnery';
 import type { TorpedoState } from '../core/torpedo';
 import { degToRad, radToDeg } from '../core/units';
+import { gunMountsForSprite, type HullSprite } from './mount-shells';
 
 /** 爆発のプールの使う口（systems/explosion-fx の ExplosionFx がそのまま満たす。tests は偽物） */
 export interface TdefBlastPool {
@@ -37,7 +41,8 @@ export interface TdefDefenseView {
 export interface TorpedoDefenseFxWorldView {
   readonly destroyers: {
     readonly torpedoDefense: TdefDefenseView | null;
-    readonly ships: readonly { readonly out: boolean; readonly state: { readonly x: number; readonly y: number } }[];
+    /** 艦（sprite は砲座の表の元＝v0.10.1 IP1。無い艦・向きの無い艦は中心から） */
+    readonly ships: readonly { readonly out: boolean; readonly state: { readonly x: number; readonly y: number; readonly headingDeg?: number }; readonly sprite?: HullSprite }[];
     gunneryAt(i: number): { readonly guns: readonly GunParams[] };
   } | null;
   readonly torpedoes: { readonly states: readonly TorpedoState[] };
@@ -72,6 +77,10 @@ export class TorpedoDefenseFx {
   private readonly shown: Uint8Array;
   /** 魚雷の速さ（実秒あたりの m。曳光弾の着く点の見越し） */
   private readonly torpSpeed: number;
+  /** 艦ごと: 砲座の表（v0.10.1 IP1。無ければ null＝中心から）と軽い砲の番号（gunIndex）・砲口の点 */
+  private readonly mounts: (GunMounts | null)[] = [];
+  private readonly lightGun: Int16Array;
+  private readonly pt: MountPoint = { x: 0, y: 0 };
 
   private constructor(
     scene: Phaser.Scene,
@@ -87,11 +96,17 @@ export class TorpedoDefenseFx {
     this.cool = new Float64Array(n * def.st.slots);
     this.interval = new Float64Array(n);
     this.speed = new Float64Array(n);
+    this.lightGun = new Int16Array(n);
     for (let i = 0; i < n; i++) {
       // 軽い砲（夜間の有効射程が light_gun_max_effective_m 以下・近くの機銃を除く）の 1 門の速さで、口に要る門数がそろって撃つ間隔
-      const light = g.gunneryAt(i).guns.find((x) => x.firesWhenSighted !== true && x.effectiveM <= def.p.lightGunMaxEffectiveM);
+      const guns = g.gunneryAt(i).guns;
+      const li = guns.findIndex((x) => x.firesWhenSighted !== true && x.effectiveM <= def.p.lightGunMaxEffectiveM);
+      const light = li >= 0 ? guns[li] : undefined;
       this.interval[i] = light ? 60 / (light.roundsPerMinPerGun * def.p.gunsPerEngagement) : Infinity;
       this.speed[i] = light ? light.shellSpeedMps * timeScale : Infinity;
+      this.lightGun[i] = li;
+      const sp = g.ships[i]!.sprite;
+      this.mounts.push(sp && light && g.ships[i]!.state.headingDeg !== undefined ? gunMountsForSprite(sp, guns) : null);
     }
     this.shown = new Uint8Array(def.killed.length);
     this.torpSpeed = torpedoSpeedMps * timeScale;
@@ -125,7 +140,7 @@ export class TorpedoDefenseFx {
         this.cool[c]! -= realDt;
         if (this.cool[c]! > 0) continue;
         this.cool[c] = Math.max(0, this.cool[c]! + this.interval[i]!);
-        this.launch(sh.state.x, sh.state.y, t, this.speed[i]!);
+        this.launch(i, sh.state.x, sh.state.y, t, this.speed[i]!);
       }
     }
     for (let j = 0; j < TDEF_TRACER_POOL; j++) {
@@ -151,8 +166,10 @@ export class TorpedoDefenseFx {
     }
   }
 
-  /** 曳光弾を 1 発（艦の位置から、魚雷が着くまでに進む分を見越した点の周りへ）。砲口の火花と機銃の音 */
-  private launch(sx: number, sy: number, t: TorpedoState, speed: number): void {
+  /** 曳光弾を 1 発（艦 i の軽い砲の砲座から＝v0.10.1 IP1、魚雷が着くまでに進む分を見越した点の周りへ）。砲口の火花と機銃の音 */
+  private launch(i: number, cx: number, cy: number, t: TorpedoState, speed: number): void {
+    let sx = cx;
+    let sy = cy;
     const j = this.next;
     this.next = (j + 1) % TDEF_TRACER_POOL;
     const q = ++this.seq;
@@ -164,6 +181,13 @@ export class TorpedoDefenseFx {
     const r = TDEF_AIM_SPREAD_M * Math.sqrt((q * R2_B) % 1);
     const ax = t.x + Math.sin(th) * this.torpSpeed * life + Math.cos(ang) * r;
     const ay = t.y - Math.cos(th) * this.torpSpeed * life + Math.sin(ang) * r;
+    const m = this.mounts[i];
+    if (m) {
+      // 砲座の砲口から（飛ぶ秒は中心からの距離のまま＝着く時と水柱は今のまま）
+      m.muzzle(this.pt, 0, this.lightGun[i]!, this.g.ships[i]!.state as { x: number; y: number; headingDeg: number }, ax, ay);
+      sx = this.pt.x;
+      sy = this.pt.y;
+    }
     this.x0[j] = sx;
     this.y0[j] = sy;
     this.x1[j] = ax;

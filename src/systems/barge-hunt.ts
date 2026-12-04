@@ -2,6 +2,8 @@
 // §7: 大発 count 枚・弾は両側のプール・閃光 1 枚・輪 1 枚・水柱 32 枚を起動時に作り、毎フレームは transform/alpha/visible だけ触る。撃破の沈み込みだけ発生時に 1 回 tween。
 // 乱数: 大発の 13mm（散布と命中の火災・機関）は seed+6、艇の砲は seed+7。ほかの系列（seed〜seed+5）は動かさない。
 // v0.6.8 実機 1 回目: 艇の砲に弾倉（boats.json の gun_battery.magazine。2 組の発を 1 つの弾倉で数える）。交換は core/pt-gun・systems/ship-gun と同じ順（下の step）。夜明けの対空（systems/arms-step）はこの弾倉を借りる。
+// v0.10.1 IP1（ユーザーの実機の感想「射出元が艦の中心から全部出ているため不自然」）: 艇の砲の閃光と弾は艇の絵の砲座から（setGunMounts。world-enemies が 1 回）、大発の 13mm の曳光弾は大発の機銃の所から
+//   （閃光・音は今のまま無し）。世界の弾は今のまま中心から（systems/mount-shells・core/shell-muzzles）。
 import Phaser from 'phaser';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS, artImageScale } from '../config/game-config';
 import {
@@ -25,14 +27,15 @@ import { SINK_DURATION_MS, SINK_SCALE_TO, SINK_TILT_DEG } from '../config/ui-con
 import type { BoatState, SpeedStep } from '../core/boat-motion';
 import { BARGE_SUNK, createFlotilla, hitBarge, stepFlotilla, type BargeParams, type FlotillaCheck, type FlotillaEvents, type FlotillaState } from '../core/barges';
 import { GUN_FIRING, GUN_SAFE, createGunBattery, stepGunBattery, type GunBatteryParams, type GunBatteryState, type GunEvents } from '../core/gun-battery';
+import type { GunMounts } from '../core/gun-mounts';
 import type { HitSpec } from '../core/gunnery';
 import { createMagazine, magazineSpend, magazineTick, type MagazineParams, type MagazineState } from '../core/magazine';
 import { PT_GUN_RELOAD } from '../core/pt-gun';
 import { SeededRng } from '../core/rng';
-import type { ShellState } from '../core/shells';
+import { ShellMuzzles } from '../core/shell-muzzles';
 import type { ShoreBatteryParams } from '../core/shore-battery';
 import type { SmokeParams, SmokeState } from '../core/smoke';
-import { radToDeg } from '../core/units';
+import { gunMountsForSprite, syncShellSprites, type ShellRetexture } from './mount-shells';
 import { ShoreBattery } from './shore-battery';
 import { SplashPool } from './splash-pool';
 
@@ -75,12 +78,22 @@ export class BargeHunt {
   private flashAge = Infinity;
   /** 固定ステップの世界（13mm の着弾で艇が沈み始めたかを読む。step で置くだけで確保しない） */
   private view: BargeHuntView | null = null;
+  /** 砲座からの弾（v0.10.1 IP1）: 艇の砲（setGunMounts の前は中心から）・大発の 13mm（大発ごとに回す番）・砲口の点 */
+  private readonly gunMuzzles = new ShellMuzzles(GUN_SHELL_POOL_SIZE);
+  private readonly mgMuzzles: ShellMuzzles;
+  private readonly pt = { x: 0, y: 0 };
+  /** 組 0（40mm・37mm）は点、ほかは曳光弾（枠の組が変わった時だけ） */
+  private readonly retexGun: ShellRetexture = (img, gun) => {
+    if (gun === 0) img.setTexture(TEXTURE_KEYS.shell).setTint(GUN_HEAVY_TINT);
+    else img.setTexture(TEXTURE_KEYS.gunTracer).setTint(GUN_TRACER_TINT);
+  };
 
   private readonly gunEvents: GunEvents = {
     onFire: (x, y) => {
-      this.flash.setPosition(x, y).setAlpha(1).setVisible(true);
+      const p = this.gunMuzzles.fire(this.pt, this.battery.shells, x, y, 0, this.boat); // 出たばかりの弾に砲座を当てた砲口（v0.10.1 IP1）
+      this.flash.setPosition(p.x, p.y).setAlpha(1).setVisible(true);
       this.flashAge = 0;
-      this.splashes.muzzle(x, y, false); // 砲口の火花（v0.7.0 IP1b。見た目だけ）
+      this.splashes.muzzle(p.x, p.y, false); // 砲口の火花（v0.7.0 IP1b。見た目だけ）
     },
     onHit: (i, group, x, y) => {
       this.splashes.splash(x, y, true);
@@ -90,7 +103,7 @@ export class BargeHunt {
   };
 
   private readonly flotillaEvents: FlotillaEvents = {
-    onFire: () => {},
+    onFire: (i, x, y) => void this.mgMuzzles.fire(this.pt, this.flotilla.shells, x, y, i, this.flotilla.barges[i]!), // 13mm の曳光弾の口だけ（閃光・音は無し。v0.10.1 IP1）
     onImpact: (x, y, hit) => {
       if (hit) {
         this.onBoatHit(this.p.gunHit, this.bargeRng, x, y, 'barge_fire');
@@ -129,11 +142,17 @@ export class BargeHunt {
     this.splashes = new SplashPool(scene, GUN_SPLASH_POOL_SIZE, GUN_SPLASH_SCALE_MISS, GUN_SPLASH_SCALE_HIT);
     this.shown = new Uint8Array(p.count);
     for (const b of this.flotilla.barges) this.sprites.push(scene.add.image(b.x, b.y, TEXTURE_KEYS.barge).setScale(artImageScale(TEXTURE_KEYS.barge)).setAngle(b.headingDeg).setDepth(DEPTH.destroyer).setVisible(false));
+    this.mgMuzzles = new ShellMuzzles(MG_SHELL_POOL_SIZE, this.sprites.length > 0 ? gunMountsForSprite(this.sprites[0]!, [p.gun], this.sprites.length) : null);
     this.gunTex = new Int8Array(GUN_SHELL_POOL_SIZE).fill(-1);
     for (let i = 0; i < GUN_SHELL_POOL_SIZE; i++) this.gunSprites.push(scene.add.image(0, 0, TEXTURE_KEYS.gunTracer).setScale(1 / RENDER_SCALE).setDepth(DEPTH.shell).setVisible(false));
     for (let i = 0; i < MG_SHELL_POOL_SIZE; i++) this.mgSprites.push(scene.add.image(0, 0, TEXTURE_KEYS.gunTracer).setScale(1 / RENDER_SCALE).setTint(MG_TRACER_TINT).setDepth(DEPTH.shell).setVisible(false));
     this.flash = scene.add.image(0, 0, TEXTURE_KEYS.muzzleFlash).setTint(GUN_TRACER_TINT).setScale(GUN_FLASH_SCALE / RENDER_SCALE).setDepth(DEPTH.effects).setVisible(false);
     this.ring = scene.add.image(0, 0, TEXTURE_KEYS.explosionRing).setTint(TARGET_RING_TINT).setAlpha(TARGET_RING_ALPHA).setScale(TARGET_RING_SCALE / RENDER_SCALE).setDepth(DEPTH.effects).setVisible(false);
+  }
+
+  /** 艇の砲の砲座を付ける（v0.10.1 IP1。world-enemies が自艇の絵から 1 回。無ければ今のまま艇の中心から） */
+  setGunMounts(m: GunMounts | null): void {
+    this.gunMuzzles.mounts = m;
   }
 
   /** 撃破のノルマに達した（任務の目標） */
@@ -243,8 +262,8 @@ export class BargeHunt {
       }
       if (show) img.setPosition(b.x, b.y).setAngle(b.headingDeg);
     }
-    syncShells(this.battery.shells, this.gunSprites, this.gunTex);
-    syncShells(this.flotilla.shells, this.mgSprites, null);
+    syncShellSprites(this.battery.shells, this.gunSprites, this.gunMuzzles, 0, boat, this.pt, this.gunTex, this.retexGun); // 2 つ目の組の弾（知らせ無し）もここで砲座へ
+    syncShellSprites(this.flotilla.shells, this.mgSprites, this.mgMuzzles, 0, null, this.pt);
     if (this.flashAge !== Infinity) {
       this.flashAge += realDt;
       if (this.flashAge >= GUN_FLASH_LIFETIME_S) {
@@ -267,24 +286,5 @@ export class BargeHunt {
     this.ring.destroy();
     this.splashes.destroy();
     for (const sb of this.shores) sb.destroy();
-  }
-}
-
-/** 弾のスプライトを状態に合わせる。tex があれば組 0（40mm・37mm）は点、他は曳光弾（組が変わったときだけ切り替える）。T-14 の 13mm（systems/pt-gun。v0.6.3 実機 1 回目）も使う */
-export function syncShells(shells: ShellState[], sprites: Phaser.GameObjects.Image[], tex: Int8Array | null): void {
-  for (let i = 0; i < shells.length; i++) {
-    const s = shells[i]!;
-    const img = sprites[i]!;
-    if (!s.active) {
-      if (img.visible) img.setVisible(false);
-      continue;
-    }
-    if (tex && tex[i] !== s.gunIndex) {
-      tex[i] = s.gunIndex;
-      if (s.gunIndex === 0) img.setTexture(TEXTURE_KEYS.shell).setTint(GUN_HEAVY_TINT);
-      else img.setTexture(TEXTURE_KEYS.gunTracer).setTint(GUN_TRACER_TINT);
-    }
-    if (!img.visible) img.setVisible(true);
-    img.setPosition(s.x, s.y).setAngle(radToDeg(Math.atan2(s.vx, -s.vy)));
   }
 }

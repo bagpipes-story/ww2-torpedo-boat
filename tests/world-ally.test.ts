@@ -31,7 +31,7 @@ describe('systems/world-ally', () => {
     expect(s).not.toContain('NO_LEAVE');
   });
   it('演出（AllyFx）は絵の閃光と水柱と結末の絵（v0.6.10 S5b。隊の fateVisual）だけ（乱数・状態に触らない）', () => {
-    expect(method(s, '  onFire(')).toMatch(/^[^;]*\{\s*this\.view\.fired\(x, y\);\s*\}\s*$/);
+    expect(method(s, '  onFire(')).toMatch(/^[^;]*\{\s*this\.view\.fired\(x, y, this\.a\.g\.shells\);\s*\}\s*$/); // v0.10.1 IP1: 出たばかりの弾の砲座を絵が見るため砲弾のプールを渡す（読むだけ）
     expect(method(s, '  onImpact(')).toMatch(/^[^;]*\{\s*this\.view\.impact\(x, y, hit\);\s*\}\s*$/);
     expect(method(s, '  onFate(')).toMatch(/^[^;]*\{\s*this\.pts\.fateVisual\(i, fate\);\s*\}\s*$/);
   });

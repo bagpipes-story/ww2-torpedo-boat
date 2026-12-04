@@ -2,15 +2,17 @@
 import { describe, expect, it } from 'vitest';
 import { FIXED_STEP_S } from '../src/config/step-config';
 import { createInputState } from '../src/core/input-state';
+import { RAID_DOCTRINE_AUTO, RAID_DOCTRINE_DECOY_STEALTH } from '../src/core/raid-data';
+import { raidSetDoctrine } from '../src/core/raid-doctrine';
 import {
-  RAID_EV_AUTO, RAID_EV_BOARD, RAID_EV_BOAT_SUNK, RAID_EV_FLAG_HIT, RAID_EV_LAUNCH, RAID_EV_MANUAL, createRaidEventLog, pushRaidEvent, raidEventIndex,
+  RAID_EV_AUTO, RAID_EV_BOARD, RAID_EV_BOAT_SUNK, RAID_EV_DOCTRINE, RAID_EV_FLAG_HIT, RAID_EV_LAUNCH, RAID_EV_MANUAL, createRaidEventLog, pushRaidEvent, raidEventIndex,
 } from '../src/core/raid-events';
 import { runRaidNight } from '../src/core/raid-sim';
 import { RAID_END_NONE } from '../src/core/raid-types';
 import { raidSinkBoat } from '../src/core/raid-units';
 import { RaidBattle } from '../src/systems/raid-battle';
 import { raidForceOf } from '../src/systems/raid-setup';
-import { RAID_SETUP } from './raid-kit';
+import { RAID_SETUP, raidSetup } from './raid-kit';
 
 const lastKind = (b: RaidBattle): number => b.events.kind[raidEventIndex(b.events, b.events.seq)]!;
 const run = (b: RaidBattle, frames: number): void => {
@@ -152,6 +154,33 @@ describe('乗り換えの規則（設計の既定）', () => {
     for (let i = 1; i < 300; i++) f.frame(FIXED_STEP_S);
     expect(f.w.steps).toBe(a.w.steps);
     expect(f.w.boats.map((x) => x.state.x)).toEqual(a.w.boats.map((x) => x.state.x));
+  });
+
+  it('全体方針「自動」が夜の間に方針を替えたら出来事で知らせる（v0.10.1 IP1）。一時停止の画面で方針を替えた時は知らせない', () => {
+    // 5 面（レーダーで寄る前の奇襲の隊が見つかり続ける）で自動の選びを陽動＋奇襲に戻して確かめる（tests/raid-policy の自動の切り替えと同じ作り）
+    const b = new RaidBattle(raidSetup(5), raidForceOf(3, 0, 'auto'), 2, createInputState());
+    b.w.autoPick = RAID_DOCTRINE_DECOY_STEALTH;
+    let seen = b.events.seq;
+    let picked = -1;
+    let told = 0;
+    for (let i = 0; i < 120 / FIXED_STEP_S && b.w.end === RAID_END_NONE && picked < 0; i++) {
+      b.frame(FIXED_STEP_S);
+      for (; seen < b.events.seq; seen++) {
+        const k = raidEventIndex(b.events, seen + 1);
+        if (b.events.kind[k] === RAID_EV_DOCTRINE) {
+          told++;
+          picked = b.events.a[k]!;
+        }
+      }
+    }
+    expect(b.w.autoPick).not.toBe(RAID_DOCTRINE_DECOY_STEALTH);
+    expect(told).toBe(1);
+    expect(picked).toBe(b.w.autoPick);
+    // 一時停止の画面で方針を替える（raidSetDoctrine）: 自動の選びは替わるが知らせない
+    const n = b.events.seq;
+    raidSetDoctrine(b.w, RAID_DOCTRINE_AUTO);
+    b.frame(FIXED_STEP_S);
+    for (let k = n; k < b.events.seq; k++) expect(b.events.kind[raidEventIndex(b.events, k + 1)]).not.toBe(RAID_EV_DOCTRINE);
   });
 
   it('決着の後は入力を捨てる', () => {

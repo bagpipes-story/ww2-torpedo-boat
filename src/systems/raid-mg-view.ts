@@ -2,17 +2,21 @@
 // 残っている艇から、最寄りの沈んでいない敵の艦の方へ曳光弾を流す。殴り込みの世界に艇の弾は無い（機銃は艦に効かず、閃光で doctrines.decoy の flash_reveal_m の内の敵に見つかるだけ）ので、
 // 絵の時計（実秒）で動かす。間隔・弾の速さ・消える距離は艇の gun_battery（boats.json）の速い組（発射速度の一番多い組）と range_m（弾は任務と同じく game 秒＝× time_scale で飛ぶ）。
 // 散らばりは発の通し番号の hash（core/damage-smoke の smokeHash01。乱数は引かない＝世界の系列に触らない）。§7: Image は作る時だけ（RAID_MG_TRACER_POOL）・毎フレームは位置だけ。
+// v0.10.1 IP1（ユーザーの実機の感想「射出元が艦の中心から全部出ているため不自然」）: 曳光弾は艇の絵の銃座から（速い組の銃座のうち敵の艦の側を向く物を艇ごとに順に。systems/mount-shells）。
 import type Phaser from 'phaser';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
 import { getBoatRecord, type GameData } from '../config/game-data';
 import { GUN_TRACER_TINT } from '../config/hunt-config';
 import { RAID_MG_SPAWN_MAX_PER_FRAME, RAID_MG_SPREAD_DEG, RAID_MG_TRACER_POOL } from '../config/raid-art-config';
+import type { BoatState } from '../core/boat-motion';
 import { smokeHash01 } from '../core/damage-smoke';
 import { gunBatteryParamsFromData, isGunBatteryDataRecord } from '../core/gun-battery';
+import type { GunMounts, MountPoint } from '../core/gun-mounts';
 import { RAID_END_NONE, type RaidWorld } from '../core/raid-types';
 import { raidBoatActive } from '../core/raid-units';
 import { bearingDeg } from '../core/ship-ai';
 import { degToRad } from '../core/units';
+import { gunMountsForSprite, type HullSprite } from './mount-shells';
 
 export class RaidMgView {
   private readonly imgs: Phaser.GameObjects.Image[] = [];
@@ -29,20 +33,28 @@ export class RaidMgView {
   private readonly gapS: number;
   private readonly tracerMps: number;
   private readonly lifeS: number;
+  /** 艇の絵の銃座（v0.10.1 IP1。艇ごとに回す番。無ければ艇の中心から）・速い組の番号・砲口の点 */
+  private readonly mounts: GunMounts | null;
+  private readonly fastGroup: number;
+  private readonly pt: MountPoint = { x: 0, y: 0 };
 
-  constructor(scene: Phaser.Scene, private readonly w: RaidWorld, data: GameData) {
+  constructor(scene: Phaser.Scene, private readonly w: RaidWorld, data: GameData, hull: HullSprite | null = null) {
     const id = w.setup.rules.player.boatId;
     const g = (getBoatRecord(data, id) as unknown as Record<string, unknown>)['gun_battery'];
     if (!isGunBatteryDataRecord(g)) throw new Error(`boats.json の ${id}.gun_battery が無い（殴り込みの艇の機銃の曳光弾）`);
     const gun = gunBatteryParamsFromData(g);
     let rpm = 0;
     let speed = 0;
-    for (const gr of gun.groups) {
+    let fast = 0;
+    gun.groups.forEach((gr, k) => {
       if (gr.roundsPerMin > rpm) {
         rpm = gr.roundsPerMin;
         speed = gr.shellSpeedMps;
+        fast = k;
       }
-    }
+    });
+    this.fastGroup = fast;
+    this.mounts = hull ? gunMountsForSprite(hull, gun.groups, w.boats.length) : null;
     this.gapS = 60 / rpm;
     this.tracerMps = speed * w.setup.timeScale;
     this.lifeS = gun.rangeM / this.tracerMps;
@@ -69,7 +81,7 @@ export class RaidMgView {
       let t = this.nextS[i]! - realDt;
       for (let k = 0; k < RAID_MG_SPAWN_MAX_PER_FRAME && t <= 0; k++) {
         t += this.gapS;
-        this.fire(b.state.x, b.state.y, b.state.headingDeg);
+        this.fire(i, b.state);
       }
       this.nextS[i] = t > 0 ? t : this.gapS;
     }
@@ -90,8 +102,11 @@ export class RaidMgView {
     }
   }
 
-  /** 1 発: 最寄りの沈んでいない敵の艦の方位（いなければ艇首）＋散らばり */
-  private fire(x: number, y: number, headingDeg: number): void {
+  /** 1 発（艇 u）: 最寄りの沈んでいない敵の艦の方位（いなければ艇首）＋散らばり。出る所はその方位を向く銃座（v0.10.1 IP1） */
+  private fire(u: number, st: BoatState): void {
+    let x = st.x;
+    let y = st.y;
+    const headingDeg = st.headingDeg;
     const ships = this.w.ships;
     let best = -1;
     let bd = Infinity;
@@ -109,6 +124,11 @@ export class RaidMgView {
     const base = best >= 0 ? bearingDeg(x, y, ships[best]!.state.x, ships[best]!.state.y) : headingDeg;
     const deg = base + (smokeHash01(this.shots++) - 0.5) * RAID_MG_SPREAD_DEG;
     const r = degToRad(deg);
+    if (this.mounts) {
+      this.mounts.muzzle(this.pt, u, this.fastGroup, st, x + Math.sin(r) * this.lifeS * this.tracerMps, y - Math.cos(r) * this.lifeS * this.tracerMps);
+      x = this.pt.x;
+      y = this.pt.y;
+    }
     const i = this.nextImg;
     this.nextImg = (i + 1) % this.imgs.length;
     this.age[i] = 0;

@@ -157,16 +157,18 @@ export interface RaidSquad {
   phase: number;
   /** 隊長艇の slot（浮いていて海域の中の最小。無ければ -1） */
   leader: number;
-  /** 奇襲の側（旗艦から見た着く点の方位・度）と見直しの時計・寄り始めたか */
+  /** 着く側（旗艦から見た正横の点の方位・度。NaN は未定。奇襲は core/raid-station が選び、側面の役は core/raid-doctrine が割り振る）と、奇襲の側を替える前の
+   *  「探照灯が今の側へ向いている」続きの実秒（v0.10.1 IP1）・円を回る向き（+1＝方位が増える・−1＝減る・0＝未定。真反対の点で揺れないよう保つ） */
   sideDeg: number;
   sideTimerS: number;
+  circleSign: number;
   /** 奇襲の円の上の着く点に着いている（ほかの奇襲の隊を待つ） */
   ready: boolean;
   /** 奇襲が破れた（寄る途中で照らされた） */
   blown: boolean;
   /** 陽動を終えて強襲に変わった（方針はもう陽動に戻さない） */
   decoyDone: boolean;
-  /** 側面の役: 割り当てられた正横の向き（旗艦の哨戒の針路から ±1 × 90°）と、寄ってよい合図が出たか */
+  /** 側面の役: 割り当てられた正横の印（割り振った時の旗艦の哨戒の針路から ±1 × 90°。左右の数を数える。着く点は sideDeg）と、寄ってよい合図が出たか */
   flankSign: number;
   released: boolean;
   /** 寄っている間に見つかっている続きの実秒（自動が方針を替える判断） */
@@ -273,10 +275,9 @@ export interface RaidWorld {
   /** 艦隊の之字運動: 今の振りの向き（±1）と次に振るまでの実秒 */
   zigSign: number;
   zigLeftS: number;
-  /** 艦隊の全体方針（RAID_DOCTRINE_*。raidSetDoctrine が書く）と、自動が今選んでいる方針・側面の役の近い側（±1。0 は未定）・包囲連携の最初の隊が着いた秒・波状攻撃の前の合図の秒 */
+  /** 艦隊の全体方針（RAID_DOCTRINE_*。raidSetDoctrine が書く）と、自動が今選んでいる方針・包囲連携の最初の隊が着いた秒・波状攻撃の前の合図の秒 */
   doctrine: number;
   autoPick: number;
-  flankNearSign: number;
   flankReadyS: number;
   waveLastS: number;
   nowS: number;

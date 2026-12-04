@@ -255,7 +255,8 @@ describe('音へ届く道は許可表の口だけ（import の許可表。R14）
   it('今の段で import しているゲーム側のファイルは表のとおり（S4: 10 本＝許可表の全部。IP2 で試聴の場を足して 11 本・v0.7.2 S1 で曲の試聴の場を足して 12 本。大発の 13mm の発砲＝barge-hunt は入れない）', () => {
     expect(sfxImporters()).toEqual([...GAME_IMPORTERS_NOW].sort());
     expect(GAME_IMPORTERS_NOW).not.toContain('src/systems/barge-hunt.ts');
-    expect(readFileSync('src/systems/barge-hunt.ts', 'utf8')).toContain('    onFire: () => {},\n');
+    // v0.10.1 IP1: 大発の 13mm の発砲は曳光弾の口（砲座）を付けるだけ（閃光・音は今のまま無し）
+    expect(readFileSync('src/systems/barge-hunt.ts', 'utf8')).toContain('    onFire: (i, x, y) => void this.mgMuzzles.fire(this.pt, this.flotilla.shells, x, y, i, this.flotilla.barges[i]!), // 13mm の曳光弾の口だけ（閃光・音は無し。v0.10.1 IP1）\n');
   });
   it('hook の行の pin（S4: 10 本に 15 行。絵の層の口は 5 行。IP2: 試聴の場の 2 行で 11 本に 17 行。v0.7.2 S1: 曲の 7 行で 12 本に 24 行。S3: 命中スローの 3 行で 27 行）と、触った既存のファイルは 300 行以下', () => {
     for (const p of HOOK_PINS) expect(readFileSync(p.file, 'utf8'), p.file).toContain(p.line);

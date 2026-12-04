@@ -1,6 +1,8 @@
 // 殴り込みモード（v0.10.1 S1a）の世界の見た目と音の口（core/raid-types の RaidFx）: 世界（core/raid-*）が出来事の瞬間に呼ぶのを、絵の層（out＝systems/raid-art が渡す。水柱・砲口・爆発・
 // 沈没・魚雷への射撃の水中爆発）と HUD の出来事の記録（core/raid-events）へ配る。世界の状態は読むだけ（書かない＝模擬の fx null の夜と同じ世界）。乱数を引かない。
 // Phaser 非依存（out は構造の型。tests/raid-battle が偽物で回す）。確保は作る時だけ。
+// v0.10.1 IP1（ユーザーの実機の感想「射出元が艦の中心から全部出ているため不自然」）: 砲口の閃光は艦の絵の砲座から（aim＝systems/raid-ships-view の muzzleOf が撃った艦を位置で見分けて
+//   出たばかりの弾に砲座を当てる。無い間＝作る途中・tests の偽物は艦の中心から）。
 import { RAID_LAUNCH_EVENT_GAP_S } from '../config/raid-hud-config';
 import {
   RAID_EV_ALLY_SUNK, RAID_EV_BOAT_SUNK, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_HIT, RAID_EV_ESCORT_SUNK, RAID_EV_FLAG_DUD, RAID_EV_FLAG_HIT, RAID_EV_FLAG_SUNK, RAID_EV_LAUNCH, RAID_EV_SHOT_DOWN,
@@ -23,10 +25,18 @@ export interface RaidFxOut {
   shotDown(x: number, y: number): void;
 }
 
+/** 砲口の点の口（systems/raid-ships-view が満たす）: (x, y) にいる艦の出たばかりの弾の砲口を out へ（無ければ (x, y)） */
+export interface RaidMuzzleAim {
+  muzzleOf(x: number, y: number, out: { x: number; y: number }): { x: number; y: number };
+}
+
 export class RaidFxBridge implements RaidFx {
   /** 世界（createRaidWorld の後に書く） */
   w: RaidWorld | null = null;
   out: RaidFxOut | null = null;
+  /** 砲口の点（v0.10.1 IP1。raid-scene が艦の絵の後に置く。無い間は艦の中心） */
+  aim: RaidMuzzleAim | null = null;
+  private readonly pt = { x: 0, y: 0 };
   /** 隊ごと（最後は味方の駆逐艦）の最後の「雷撃」の知らせの秒 */
   private readonly lastLaunchS: Float64Array;
 
@@ -35,7 +45,8 @@ export class RaidFxBridge implements RaidFx {
   }
 
   onShellFire(x: number, y: number): void {
-    this.out?.muzzle(x, y);
+    const p = this.aim ? this.aim.muzzleOf(x, y, this.pt) : null;
+    this.out?.muzzle(p ? p.x : x, p ? p.y : y);
   }
 
   onShellImpact(x: number, y: number, hit: boolean): void {

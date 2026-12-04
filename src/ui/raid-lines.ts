@@ -2,8 +2,8 @@
 // 右下の速さ・夜の終わりの板の題と行。文は値が変わった時だけ組む（呼ぶ側の ui/raid-hud が鍵を比べる）。実在の人物は出さない（CLAUDE.md §11）。
 import { RAID_DOCTRINE_AUTO, RAID_ROLE_ASSAULT, RAID_ROLE_DECOY, RAID_ROLE_FLANK, RAID_ROLE_STEALTH } from '../core/raid-data';
 import {
-  RAID_EV_ALLY_SUNK, RAID_EV_AUTO, RAID_EV_BOARD, RAID_EV_BOAT_SUNK, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_HIT, RAID_EV_ESCORT_SUNK, RAID_EV_FLAG_DUD, RAID_EV_FLAG_HIT, RAID_EV_FLAG_SUNK, RAID_EV_LAUNCH,
-  RAID_EV_MANUAL, RAID_EV_SHOT_DOWN,
+  RAID_EV_ALLY_SUNK, RAID_EV_AUTO, RAID_EV_BOARD, RAID_EV_BOAT_SUNK, RAID_EV_DOCTRINE, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_HIT, RAID_EV_ESCORT_SUNK, RAID_EV_FLAG_DUD, RAID_EV_FLAG_HIT, RAID_EV_FLAG_SUNK,
+  RAID_EV_LAUNCH, RAID_EV_MANUAL, RAID_EV_SHOT_DOWN,
 } from '../core/raid-events';
 import { RAID_END_DAWN, RAID_END_SPENT, RAID_END_WIN, RAID_END_WIPED, RAID_PH_ATTACK, RAID_PH_GONE, RAID_PH_LOST, RAID_PH_WITHDRAW } from '../core/raid-types';
 
@@ -76,6 +76,7 @@ export function raidEventJa(kind: number, a: number, b: number): string {
     case RAID_EV_BOARD: return `第 ${a + 1} 隊に乗った（スティックか魚雷で操縦）`;
     case RAID_EV_MANUAL: return `第 ${a + 1} 隊を操縦`;
     case RAID_EV_AUTO: return `第 ${a + 1} 隊を方針に戻した`;
+    case RAID_EV_DOCTRINE: return `自動: ${RAID_DOCTRINE_JA[a] ?? ''}へ切り替え`;
     default: return '';
   }
 }

@@ -1,5 +1,6 @@
 // 殴り込みモード（v0.10.0 S0）の unit（艇 12 ＋ 味方の駆逐艦 2）の小さな読み書き: 生きている unit の位置・煙幕の遮り・沈没・隊長艇の振り替え・人の操縦の旗。Phaser 非依存・確保しない。
 import type { BoatState } from './boat-motion';
+import { RAID_ROLE_FLANK } from './raid-data';
 import { RAID_PH_APPROACH, RAID_PH_ATTACK, RAID_PH_GONE, RAID_PH_LOST, RAID_PH_WITHDRAW, type RaidAlly, type RaidBoat, type RaidSquad, type RaidWorld } from './raid-types';
 import { losBlocked } from './smoke';
 
@@ -97,5 +98,8 @@ export function raidSetManual(w: RaidWorld, i: number, on: boolean): void {
   sq.blown = false;
   sq.ready = false;
   sq.released = false;
+  // 奇襲の側は降りた所から選び直す（側面の役の正横は全体方針が割り振ったまま）。円を回る向きはどの役も選び直す
+  if (sq.role !== RAID_ROLE_FLANK) sq.sideDeg = NaN;
   sq.sideTimerS = 0;
+  sq.circleSign = 0;
 }

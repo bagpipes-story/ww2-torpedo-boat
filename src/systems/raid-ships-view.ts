@@ -2,6 +2,8 @@
 // 味方の駆逐艦（us_07 の青いフレッチャー級 tex-destroyer-ally-us）の船体・探照灯の扇（世界の light が点いている艦だけ。艦が多いので任務より薄く・煙幕で線が切れていれば更に薄く＝systems/enemy-fire と同じ）・星弾の光・
 // 飛んでいる砲弾（艦ごとの弾のプールの数だけ。主砲は点・ほかは曳光弾）。沈む絵は tween を使わず、絵が沈み始めを見てからの実秒で縮み・傾き・薄れ（sea.sink_s。決着の後は世界の時計が
 // 止まるので見た目の時計で）。敵の艦は殴り込みでは見張りの距離で隠さない（艦隊は分かっている相手＝設計の既定）。世界は読むだけ。§7: Image は作る時だけ・毎フレームは位置と見え方だけ。
+// v0.10.1 IP1（ユーザーの実機の感想「射出元が艦の中心から全部出ているため不自然」）: 砲弾の絵と砲口の閃光は艦の絵の砲座から（艦ごとの砲座の表と弾の口＝systems/mount-shells・core/shell-muzzles。
+//   閃光の点は世界の出来事の口 systems/raid-fx-bridge が muzzleOf で聞く＝撃った艦は位置で見分ける）。世界の弾は今のまま中心から（着弾の点と秒は同じ）。
 import type Phaser from 'phaser';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS, artImageScale } from '../config/game-config';
 import { RAID_SEARCHLIGHT_ALPHA } from '../config/raid-art-config';
@@ -9,10 +11,12 @@ import { RESCUE_TEX_ALLY_SHIP } from '../config/rescue-art-config';
 import { shipArtKey } from '../config/ship-art-config';
 import { SEARCHLIGHT_BLOCKED_ALPHA_FACTOR, SEARCHLIGHT_TEX_LENGTH_UNITS, SINK_SCALE_TO, SINK_TILT_DEG, STARSHELL_ALPHA, STARSHELL_TEX_RADIUS_UNITS } from '../config/ui-config';
 import type { BoatState } from '../core/boat-motion';
+import type { MountPoint } from '../core/gun-mounts';
 import type { GunneryParams, GunneryState } from '../core/gunnery';
 import { RAID_END_NONE, type RaidWorld } from '../core/raid-types';
 import { raidSmokeBlocked, raidUnitState } from '../core/raid-units';
-import { radToDeg } from '../core/units';
+import { ShellMuzzles } from '../core/shell-muzzles';
+import { gunMountsForSprite, syncShellSprites, type ShellRetexture } from './mount-shells';
 
 /** 艦 1 隻の絵（船体・弾。探照灯と星弾は敵だけ） */
 interface ShipArt {
@@ -26,6 +30,8 @@ interface ShipArt {
   readonly state: BoatState;
   readonly gunnery: GunneryState;
   readonly params: GunneryParams;
+  /** 砲座からの弾の口（v0.10.1 IP1。艦の絵の砲座の表） */
+  readonly muzzles: ShellMuzzles;
 }
 
 export class RaidShipsView {
@@ -40,6 +46,12 @@ export class RaidShipsView {
   private readonly sinkS: number;
   /** 決着の後に弾を隠した */
   private shellsHidden = false;
+  /** 弾の絵の位置（毎フレームの 1 個） */
+  private readonly pt: MountPoint = { x: 0, y: 0 };
+  /** 主砲（index 0）は点・ほかは曳光弾（枠の砲が変わった時だけ） */
+  private readonly retex: ShellRetexture = (img, gun) => {
+    img.setTexture(gun === 0 ? TEXTURE_KEYS.shell : TEXTURE_KEYS.tracer);
+  };
 
   constructor(scene: Phaser.Scene, private readonly w: RaidWorld) {
     this.sinkS = w.setup.rules.sea.sinkS;
@@ -67,9 +79,24 @@ export class RaidShipsView {
       : null;
     const shells: Phaser.GameObjects.Image[] = [];
     for (let i = 0; i < gunnery.shells.length; i++) shells.push(scene.add.image(0, 0, TEXTURE_KEYS.tracer).setScale(1 / RENDER_SCALE).setDepth(DEPTH.shell).setVisible(false));
-    const a: ShipArt = { hull, scale, light, star, shells, shellGun: new Int8Array(shells.length).fill(-1), state, gunnery, params };
+    const muzzles = new ShellMuzzles(shells.length, gunMountsForSprite(hull, params.guns));
+    const a: ShipArt = { hull, scale, light, star, shells, shellGun: new Int8Array(shells.length).fill(-1), state, gunnery, params, muzzles };
     this.arts.push(a);
     return a;
+  }
+
+  /**
+   * 砲口の点（v0.10.1 IP1。systems/raid-fx-bridge の onShellFire が固定ステップの中で聞く）: (x, y) にいる艦（敵 → 味方の順。撃った艦の中心＝位置で見分ける）の出たばかりの弾に
+   * 砲座を当て、砲口を out へ。見つからなければ out は (x, y)
+   */
+  muzzleOf(x: number, y: number, out: MountPoint): MountPoint {
+    for (let k = 0; k < this.arts.length; k++) {
+      const a = this.arts[k]!;
+      if (a.state.x === x && a.state.y === y) return a.muzzles.fire(out, a.gunnery.shells, x, y, 0, a.state);
+    }
+    out.x = x;
+    out.y = y;
+    return out;
   }
 
   /** 艦 k（敵 → 味方の順）が沈んでいるか（沈み始めた） */
@@ -135,23 +162,9 @@ export class RaidShipsView {
     } else if (star.visible) star.setVisible(false);
   }
 
-  /** 飛んでいる弾（世界の弾のプールの位置。主砲は点・ほかは曳光弾＝砲が変わった時だけ絵を替える） */
+  /** 飛んでいる弾（世界の弾のプールの位置に砲座からのずれ＝着弾までに 0 へ。主砲は点・ほかは曳光弾＝砲が変わった時だけ絵を替える） */
   private updateShells(a: ShipArt): void {
-    const shells = a.gunnery.shells;
-    for (let i = 0; i < shells.length; i++) {
-      const s = shells[i]!;
-      const img = a.shells[i]!;
-      if (!s.active) {
-        if (img.visible) img.setVisible(false);
-        continue;
-      }
-      if (a.shellGun[i] !== s.gunIndex) {
-        a.shellGun[i] = s.gunIndex;
-        img.setTexture(s.gunIndex === 0 ? TEXTURE_KEYS.shell : TEXTURE_KEYS.tracer);
-      }
-      if (!img.visible) img.setVisible(true);
-      img.setPosition(s.x, s.y).setAngle(radToDeg(Math.atan2(s.vx, -s.vy)));
-    }
+    syncShellSprites(a.gunnery.shells, a.shells, a.muzzles, 0, a.state, this.pt, a.shellGun, this.retex);
   }
 
   destroy(): void {

@@ -1,10 +1,10 @@
 // 殴り込みモード（v0.10.1 S1a）の戦闘の HUD の文（ui/raid-lines）・出撃の値の読み（systems/raid-start）・戦闘の絵と HUD のファイルの作法（毎フレームの口で確保しない・世界へ書かない）。
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { RAID_DOCTRINE_AUTO, RAID_DOCTRINE_DECOY_STEALTH, RAID_ROLE_DECOY, RAID_ROLE_STEALTH } from '../src/core/raid-data';
+import { RAID_DOCTRINE_AUTO, RAID_DOCTRINE_DECOY_STEALTH, RAID_DOCTRINE_ENVELOP, RAID_ROLE_DECOY, RAID_ROLE_STEALTH } from '../src/core/raid-data';
 import {
-  RAID_EV_ALLY_SUNK, RAID_EV_AUTO, RAID_EV_BOARD, RAID_EV_BOAT_SUNK, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_HIT, RAID_EV_ESCORT_SUNK, RAID_EV_FLAG_DUD, RAID_EV_FLAG_HIT, RAID_EV_FLAG_SUNK, RAID_EV_LAUNCH,
-  RAID_EV_MANUAL, RAID_EV_SHOT_DOWN,
+  RAID_EV_ALLY_SUNK, RAID_EV_AUTO, RAID_EV_BOARD, RAID_EV_BOAT_SUNK, RAID_EV_DOCTRINE, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_HIT, RAID_EV_ESCORT_SUNK, RAID_EV_FLAG_DUD, RAID_EV_FLAG_HIT, RAID_EV_FLAG_SUNK,
+  RAID_EV_LAUNCH, RAID_EV_MANUAL, RAID_EV_SHOT_DOWN,
 } from '../src/core/raid-events';
 import { RAID_END_DAWN, RAID_END_SPENT, RAID_END_WIN, RAID_END_WIPED, RAID_PH_APPROACH, RAID_PH_ATTACK, RAID_PH_GONE, RAID_PH_LOST, RAID_PH_WITHDRAW } from '../src/core/raid-types';
 import { RAID_END_LINE_PX, RAID_END_PANEL_W, RAID_END_TITLE_PX, RAID_LINE_PX } from '../src/config/raid-hud-config';
@@ -56,6 +56,8 @@ describe('上中央の行の文', () => {
       [RAID_EV_BOARD, 0, 0, '第 1 隊に乗った（スティックか魚雷で操縦）', RAID_TONE_INFO],
       [RAID_EV_MANUAL, 3, 0, '第 4 隊を操縦', RAID_TONE_INFO],
       [RAID_EV_AUTO, 0, 0, '第 1 隊を方針に戻した', RAID_TONE_INFO],
+      [RAID_EV_DOCTRINE, RAID_DOCTRINE_ENVELOP, 0, '自動: 包囲連携へ切り替え', RAID_TONE_INFO],
+      [RAID_EV_DOCTRINE, RAID_DOCTRINE_DECOY_STEALTH, 0, '自動: 陽動＋奇襲へ切り替え', RAID_TONE_INFO],
     ];
     for (const [k, a, b, text, tone] of rows) {
       expect(raidEventJa(k, a, b)).toBe(text);
