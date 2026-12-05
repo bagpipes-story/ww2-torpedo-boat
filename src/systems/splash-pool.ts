@@ -21,14 +21,14 @@ export class SplashPool {
     for (let i = 0; i < size; i++) this.images.push(scene.add.image(0, 0, TEXTURE_KEYS.splash).setDepth(DEPTH.effects).setVisible(false)); // 水柱の絵（v0.7.0 S3b。輪と同じ寸法＝scale はそのまま）
   }
 
-  /** 水柱を置く（hit なら橙で大きく） */
-  splash(x: number, y: number, hit: boolean): void {
+  /** 水柱を置く（hit なら橙で大きく。scale は大きさの倍＝v0.10.1 IP2 の殴り込みの主砲。既定 1＝今まで） */
+  splash(x: number, y: number, hit: boolean, scale = 1): void {
     const i = this.next;
     this.next = (this.next + 1) % this.size;
     this.ages[i] = 0;
     this.images[i]!
       .setPosition(x, y)
-      .setScale((hit ? this.scaleHit : this.scaleMiss) / RENDER_SCALE)
+      .setScale(((hit ? this.scaleHit : this.scaleMiss) * scale) / RENDER_SCALE)
       .setTint(hit ? SPLASH_TINT_HIT : SPLASH_TINT_MISS)
       .setAlpha(1)
       .setVisible(true);

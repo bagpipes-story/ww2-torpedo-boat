@@ -4,19 +4,41 @@
 // 止まるので見た目の時計で）。敵の艦は殴り込みでは見張りの距離で隠さない（艦隊は分かっている相手＝設計の既定）。世界は読むだけ。§7: Image は作る時だけ・毎フレームは位置と見え方だけ。
 // v0.10.1 IP1（ユーザーの実機の感想「射出元が艦の中心から全部出ているため不自然」）: 砲弾の絵と砲口の閃光は艦の絵の砲座から（艦ごとの砲座の表と弾の口＝systems/mount-shells・core/shell-muzzles。
 //   閃光の点は世界の出来事の口 systems/raid-fx-bridge が muzzleOf で聞く＝撃った艦は位置で見分ける）。世界の弾は今のまま中心から（着弾の点と秒は同じ）。
+// v0.10.1 IP2: 味方の駆逐艦がいる夜は艦の砲が組に分かれる（core/raid-enemy-guns）: 組（priority・main）ごとに弾の絵と砲座の口を持ち（muzzleOfGroup）、弾はどれも点（主砲は大きい点）。
+//   弾の絵は砲の id で選ぶ（main_・sec_ は点・ほかは曳光弾＝記録の全部の砲の組では今までの「0 番は点」と同じ）。
 import type Phaser from 'phaser';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS, artImageScale } from '../config/game-config';
-import { RAID_SEARCHLIGHT_ALPHA } from '../config/raid-art-config';
+import { RAID_MAIN_SHELL_SCALE, RAID_SEARCHLIGHT_ALPHA } from '../config/raid-art-config';
 import { RESCUE_TEX_ALLY_SHIP } from '../config/rescue-art-config';
 import { shipArtKey } from '../config/ship-art-config';
 import { SEARCHLIGHT_BLOCKED_ALPHA_FACTOR, SEARCHLIGHT_TEX_LENGTH_UNITS, SINK_SCALE_TO, SINK_TILT_DEG, STARSHELL_ALPHA, STARSHELL_TEX_RADIUS_UNITS } from '../config/ui-config';
 import type { BoatState } from '../core/boat-motion';
 import type { MountPoint } from '../core/gun-mounts';
-import type { GunneryParams, GunneryState } from '../core/gunnery';
+import type { GunParams, GunneryParams, GunneryState } from '../core/gunnery';
 import { RAID_END_NONE, type RaidWorld } from '../core/raid-types';
 import { raidSmokeBlocked, raidUnitState } from '../core/raid-units';
 import { ShellMuzzles } from '../core/shell-muzzles';
 import { gunMountsForSprite, syncShellSprites, type ShellRetexture } from './mount-shells';
+
+/** 見えている絵だけ隠す */
+function hideAll(list: readonly Phaser.GameObjects.Image[]): void {
+  for (let i = 0; i < list.length; i++) if (list[i]!.visible) list[i]!.setVisible(false);
+}
+
+/** 弾の絵が点の砲（主砲・副砲。ほかは曳光弾） */
+function dotShell(gun: GunParams | undefined): boolean {
+  return gun !== undefined && (gun.id.startsWith('main_') || gun.id.startsWith('sec_'));
+}
+
+/** v0.10.1 IP2: 艦の砲の組 1 つの弾の絵（組の弾のプール・砲座の口） */
+interface GroupArt {
+  readonly ship: number;
+  readonly group: number;
+  readonly shells: Phaser.GameObjects.Image[];
+  readonly state: BoatState;
+  readonly gunnery: GunneryState;
+  readonly muzzles: ShellMuzzles;
+}
 
 /** 艦 1 隻の絵（船体・弾。探照灯と星弾は敵だけ） */
 interface ShipArt {
@@ -25,8 +47,10 @@ interface ShipArt {
   readonly light: Phaser.GameObjects.Image | null;
   readonly star: Phaser.GameObjects.Image | null;
   readonly shells: Phaser.GameObjects.Image[];
-  /** 弾の Image ごとの今の砲（-1 は未設定。主砲 0 は点・ほかは曳光弾） */
+  /** 弾の Image ごとの今の砲（-1 は未設定。主砲・副砲は点・ほかは曳光弾） */
   readonly shellGun: Int8Array;
+  /** 枠の砲が変わった時に絵を替える（砲の id で点か曳光弾か） */
+  readonly retex: ShellRetexture;
   readonly state: BoatState;
   readonly gunnery: GunneryState;
   readonly params: GunneryParams;
@@ -40,6 +64,8 @@ export class RaidShipsView {
   /** 味方の駆逐艦の船体 */
   readonly allyHulls: Phaser.GameObjects.Image[] = [];
   private readonly arts: ShipArt[] = [];
+  /** v0.10.1 IP2: 味方の駆逐艦がいる夜の砲の組の弾の絵（艦の番号 × 組） */
+  private readonly groups: GroupArt[] = [];
   /** 艦ごと（敵 → 味方の順）: 沈み始めてからの見た目の秒（NaN は浮いている・Infinity は沈み終えた）と、煙幕で薄くしているか */
   private readonly sinkAge: Float32Array;
   private readonly dim: Uint8Array;
@@ -48,17 +74,15 @@ export class RaidShipsView {
   private shellsHidden = false;
   /** 弾の絵の位置（毎フレームの 1 個） */
   private readonly pt: MountPoint = { x: 0, y: 0 };
-  /** 主砲（index 0）は点・ほかは曳光弾（枠の砲が変わった時だけ） */
-  private readonly retex: ShellRetexture = (img, gun) => {
-    img.setTexture(gun === 0 ? TEXTURE_KEYS.shell : TEXTURE_KEYS.tracer);
-  };
 
   constructor(scene: Phaser.Scene, private readonly w: RaidWorld) {
     this.sinkS = w.setup.rules.sea.sinkS;
     for (const s of w.ships) {
       const key = shipArtKey(s.kit.enemyId);
-      const a = this.add(scene, key, s.state, s.gunnery, s.kit.gunnery, true);
+      const a = this.add(scene, key, s.state, s.gunnery, s.gunParams, true);
       this.hulls.push(a.hull);
+      if (s.priority !== null) this.addGroup(scene, a.hull, s.index, 1, s.state, s.priority.state, s.priority.params, 1);
+      if (s.main !== null) this.addGroup(scene, a.hull, s.index, 2, s.state, s.main.state, s.main.params, RAID_MAIN_SHELL_SCALE);
     }
     for (const al of w.allies) {
       const a = this.add(scene, RESCUE_TEX_ALLY_SHIP, al.state, al.gunnery, w.setup.ally.gunnery, false);
@@ -80,9 +104,30 @@ export class RaidShipsView {
     const shells: Phaser.GameObjects.Image[] = [];
     for (let i = 0; i < gunnery.shells.length; i++) shells.push(scene.add.image(0, 0, TEXTURE_KEYS.tracer).setScale(1 / RENDER_SCALE).setDepth(DEPTH.shell).setVisible(false));
     const muzzles = new ShellMuzzles(shells.length, gunMountsForSprite(hull, params.guns));
-    const a: ShipArt = { hull, scale, light, star, shells, shellGun: new Int8Array(shells.length).fill(-1), state, gunnery, params, muzzles };
+    const retex: ShellRetexture = (img, gun) => {
+      img.setTexture(dotShell(params.guns[gun]) ? TEXTURE_KEYS.shell : TEXTURE_KEYS.tracer);
+    };
+    const a: ShipArt = { hull, scale, light, star, shells, shellGun: new Int8Array(shells.length).fill(-1), retex, state, gunnery, params, muzzles };
     this.arts.push(a);
     return a;
+  }
+
+  /** v0.10.1 IP2: 砲の組の弾の絵（どれも点・shellScale は点の大きさの倍） */
+  private addGroup(scene: Phaser.Scene, hull: Phaser.GameObjects.Image, ship: number, group: number, state: BoatState, gunnery: GunneryState, params: GunneryParams, shellScale: number): void {
+    const shells: Phaser.GameObjects.Image[] = [];
+    for (let i = 0; i < gunnery.shells.length; i++) shells.push(scene.add.image(0, 0, TEXTURE_KEYS.shell).setScale(shellScale / RENDER_SCALE).setDepth(DEPTH.shell).setVisible(false));
+    this.groups.push({ ship, group, shells, state, gunnery, muzzles: new ShellMuzzles(shells.length, gunMountsForSprite(hull, params.guns)) });
+  }
+
+  /** v0.10.1 IP2: 艦 ship の砲の組 group の出たばかりの弾の砲口（systems/raid-fx-bridge の onGroupFire が固定ステップの中で聞く）。見つからなければ out は (x, y) */
+  muzzleOfGroup(ship: number, group: number, x: number, y: number, out: MountPoint): MountPoint {
+    for (let k = 0; k < this.groups.length; k++) {
+      const g = this.groups[k]!;
+      if (g.ship === ship && g.group === group) return g.muzzles.fire(out, g.gunnery.shells, x, y, 0, g.state);
+    }
+    out.x = x;
+    out.y = y;
+    return out;
   }
 
   /**
@@ -99,6 +144,12 @@ export class RaidShipsView {
     return out;
   }
 
+  /** 艦 k（敵 → 味方の順）が戦いの外（沈み始めた・味方の駆逐艦は沈んだか海域を出た） */
+  private out(k: number): boolean {
+    const w = this.w;
+    return this.sunk(k) || (k >= w.ships.length && w.allies[k - w.ships.length]!.gone);
+  }
+
   /** 艦 k（敵 → 味方の順）が沈んでいるか（沈み始めた） */
   private sunk(k: number): boolean {
     const w = this.w;
@@ -112,14 +163,28 @@ export class RaidShipsView {
       const a = this.arts[k]!;
       this.updateHull(k, a, realDt);
       this.updateLight(k, a);
-      if (!ended) this.updateShells(a);
-      else if (!this.shellsHidden) for (let i = 0; i < a.shells.length; i++) a.shells[i]!.setVisible(false);
+      // v0.10.1 IP2: 沈み始めた艦・沈んだか海域を出た味方の駆逐艦の弾は世界が進めない（飛んだまま止まる）ので隠す（見た目だけ）
+      if (!ended && !this.out(k)) this.updateShells(a);
+      else if (!this.shellsHidden) hideAll(a.shells);
+    }
+    for (let k = 0; k < this.groups.length; k++) {
+      const g = this.groups[k]!;
+      if (!ended && !this.w.ships[g.ship]!.sinking) syncShellSprites(g.gunnery.shells, g.shells, g.muzzles, 0, g.state, this.pt);
+      else if (!this.shellsHidden) hideAll(g.shells);
     }
     if (ended) this.shellsHidden = true;
   }
 
   private updateHull(k: number, a: ShipArt, realDt: number): void {
     const hull = a.hull;
+    // v0.10.1 IP2: 魚雷を撃ち終えて海域を出た味方の駆逐艦は隠す（艇の離脱と同じ）
+    if (k >= this.w.ships.length && this.w.allies[k - this.w.ships.length]!.gone) {
+      if (this.sinkAge[k] !== Infinity) {
+        this.sinkAge[k] = Infinity;
+        hull.setVisible(false);
+      }
+      return;
+    }
     if (!this.sunk(k)) {
       hull.setPosition(a.state.x, a.state.y).setAngle(a.state.headingDeg);
       return;
@@ -164,7 +229,7 @@ export class RaidShipsView {
 
   /** 飛んでいる弾（世界の弾のプールの位置に砲座からのずれ＝着弾までに 0 へ。主砲は点・ほかは曳光弾＝砲が変わった時だけ絵を替える） */
   private updateShells(a: ShipArt): void {
-    syncShellSprites(a.gunnery.shells, a.shells, a.muzzles, 0, a.state, this.pt, a.shellGun, this.retex);
+    syncShellSprites(a.gunnery.shells, a.shells, a.muzzles, 0, a.state, this.pt, a.shellGun, a.retex);
   }
 
   destroy(): void {
@@ -174,6 +239,8 @@ export class RaidShipsView {
       a.star?.destroy();
       for (const s of a.shells) s.destroy();
     }
+    for (const g of this.groups) for (const s of g.shells) s.destroy();
     this.arts.length = 0;
+    this.groups.length = 0;
   }
 }

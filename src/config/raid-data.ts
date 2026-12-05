@@ -1,8 +1,9 @@
 // 殴り込みモード（v0.10.0 S0・S0b で全体方針と面。data/raid.json）の Boot の検査 V-G1〜V-G7（壊れていれば Boot で止まる。例外は鍵を名指す日本語）。window を読まない（tests と scripts から読める）。
 // V-G1 形（core/raid-data の raidRulesFromData: 鍵はちょうど表のとおり・数の範囲・方針の語は 5 つの順・面は手作りの 5 つ）
 // V-G2 名指した記録がある: 艇（運動・魚雷 1 本以上・煙幕・被害）・魚雷・味方の駆逐艦と、面ごとの旗艦と護衛（AI と反撃の記録・hull_hp）。旗艦は ship_class が battleship か heavy_cruiser
+//   （v0.10.1 IP2: 護衛の雷撃の魚雷と艦の記録・面の艦の主砲 ship_guns の形・ship_fire.priority_gun_ids は面の艦の guns にある・torpedo_attack.ship_ids は面の艦）
 // V-G3 置き方: 出発点は隊の上限・味方の駆逐艦の上限の数だけあり海域の中・面ごとの艦隊の出発（揺らぎと東西の入れ替え込み）と護衛の位置は縁の向き直しの余白の内側・手持ちの隊は上限以下
-// V-G4 方針の距離の筋: 撃つ距離 ≤ 魚雷の射程・奇襲は fire_range_m < blown_fire_range_m < standoff_m < quiet_m・陽動の輪は flash_reveal_m の内で旗艦が逃げる turn_away_m の外・側面の円も turn_away_m の外
+// V-G4 方針の距離の筋: 撃つ距離 ≤ 魚雷の射程（v0.10.1 IP2: 護衛の雷撃の fire_range_m も）・奇襲は fire_range_m < blown_fire_range_m < standoff_m < quiet_m・陽動の輪は flash_reveal_m の内で旗艦が逃げる turn_away_m の外・側面の円も turn_away_m の外
 //   （v0.10.1 IP1: 着いた扱いの角 arrive_deg ≤ arrive_ahead_deg ≤ arc_step_deg・寄る時の転舵の許し run_in_turn_deg ≥ 90）
 // V-G5 1 面の奇襲の道: 静音の艇が standoff_m の円の上で護衛にも旗艦にも見つからない・正横は護衛の位置から静音で見つかる距離より遠い（空いている）・艦隊は静音の艇より遅い
 //   （2 面からは道を塞ぐ・レーダーで見つける・速い旗艦が面の難しさ＝検査しない）
@@ -14,7 +15,7 @@ import { isBoatDamageDataRecord } from '../core/gunnery';
 import { isBoatSmokeDataRecord, smokeParamsFromData } from '../core/smoke';
 import { torpedoDefenseParamsFromData, type TorpedoDefenseParams } from '../core/torpedo-defense';
 import { ktToMps, wrapDeg180 } from '../core/units';
-import { getBoatRecord, getBoatTorpedoCount, getEnemyRecord, getTorpedoRecord, getVisibilityParams, type GameData } from './game-data';
+import { getBoatRecord, getBoatTorpedoCount, getEnemyRecord, getEnemyShipGuns, getTorpedoRecord, getVisibilityParams, type GameData } from './game-data';
 
 type Rec = Record<string, unknown>;
 export const RAID_FLAGSHIP_CLASSES = ['battleship', 'heavy_cruiser'] as const;
@@ -85,6 +86,18 @@ export function validateRaid(data: GameData): RaidRules {
   torpedoWakeVisible(data, r.allies.torpedoId);
   getEnemyRecord(data, r.allies.enemyId);
   raidHullHp(data, r.allies.enemyId);
+  const ta = r.enemy.torpedoAttack;
+  const taTorp = getTorpedoRecord(data, ta.torpedoId);
+  for (const id of ta.shipIds) getEnemyRecord(data, id);
+  const stageIds = new Set<string>();
+  for (const sg of r.stages) for (const id of [sg.flagship.enemyId, ...sg.escorts.map((e) => e.enemyId)]) stageIds.add(id);
+  const stageGunIds = new Set<string>();
+  for (const id of stageIds) {
+    for (const g of getEnemyRecord(data, id).guns) stageGunIds.add(g.id);
+    getEnemyShipGuns(data, id);
+  }
+  for (const id of r.enemy.shipFire.priorityGunIds) if (!stageGunIds.has(id)) bad('V-G2', `enemy.ship_fire.priority_gun_ids の ${id} は面の艦の guns に無い`);
+  for (const id of ta.shipIds) if (!stageIds.has(id)) bad('V-G2', `enemy.torpedo_attack.ship_ids の ${id} は面の艦に無い`);
   // V-G3
   if (pl.squadsStart > pl.squadsMax) bad('V-G3', 'player.squads_start は squads_max 以下');
   if (pl.startXM.length !== pl.squadsMax) bad('V-G3', `player.start_x_m は squads_max（${pl.squadsMax}）と同じ数`);
@@ -100,6 +113,9 @@ export function validateRaid(data: GameData): RaidRules {
   const po = r.doctrines;
   const torpRange = Math.max(...torp.settings.map((x) => x.range_m));
   if (po.assault.fireRangeM > torpRange || po.flank.fireRangeM > torpRange) bad('V-G4', 'doctrines の fire_range_m が魚雷の射程より遠い');
+  if (ta.fireRangeM > taTorp.settings[taTorp.default_setting]!.range_m) bad('V-G4', 'enemy.torpedo_attack.fire_range_m が魚雷の射程（既定の速さ）より遠い');
+  const allyTorp = getTorpedoRecord(data, r.allies.torpedoId);
+  if (r.allies.torpedoRangeM > allyTorp.settings[allyTorp.default_setting]!.range_m) bad('V-G4', 'allies.torpedo_range_m が味方の駆逐艦の魚雷の射程（既定の速さ）より遠い');
   const st = po.stealth;
   if (!(st.fireRangeM < st.blownFireRangeM && st.blownFireRangeM < st.standoffM && st.standoffM < st.quietM)) bad('V-G4', 'doctrines.stealth は fire_range_m < blown_fire_range_m < standoff_m < quiet_m');
   // v0.10.1 IP1: 着いた扱い（正横の arrive_deg・艦首の側の arrive_ahead_deg）は円を回らずに側の点を狙う角（arc_step_deg）の内。並んで走る隊は艦隊の正横へ寄るので寄る時の転舵は 90° を超えうる

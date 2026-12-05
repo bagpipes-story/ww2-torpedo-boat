@@ -11,7 +11,7 @@ export function raidUnitState(w: RaidWorld, u: number): BoatState | null {
     return b.afloat && !b.gone ? b.state : null;
   }
   const a = w.allies[u - w.boats.length]!;
-  return a.afloat ? a.state : null;
+  return a.afloat && !a.gone ? a.state : null;
 }
 
 /** 線分がどれかの隊の煙幕に遮られているか（煙の無い隊は activeSmoke が 0 で飛ばす） */

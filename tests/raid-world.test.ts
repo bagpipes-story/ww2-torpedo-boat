@@ -226,7 +226,10 @@ describe('魚雷への射撃（ユーザーの決め U-T1。殴り込みは常�
     let down = 0;
     for (let seed = 1; seed <= 6; seed++) {
       const events: number[] = [];
-      const fx = { onShellFire: () => {}, onShellImpact: () => {}, onTorpedoHit: () => {}, onShipSinking: () => {}, onUnitSunk: () => {}, onTorpedoLaunch: () => {}, onTorpedoShotDown: (_s: number, t: number) => void events.push(t) };
+      const fx = {
+        onShellFire: () => {}, onShellImpact: () => {}, onTorpedoHit: () => {}, onShipSinking: () => {}, onUnitSunk: () => {}, onTorpedoLaunch: () => {}, onTorpedoShotDown: (_s: number, t: number) => void events.push(t),
+        onGroupFire: () => {}, onGroupImpact: () => {}, onEnemyTorpedoLaunch: () => {}, onAllyTorpedoed: () => {},
+      };
       const w = createRaidWorld(RAID_SETUP, raidForceOf(4, 2, 'envelop'), seed, fx);
       let engaged = false;
       raidRun(w, rules.sea.durationS, () => {

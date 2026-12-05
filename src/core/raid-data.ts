@@ -67,6 +67,13 @@ export interface RaidRules {
     readonly start: { readonly x: number; readonly y: number; readonly headingDeg: number };
     readonly jitter: { readonly xM: number; readonly yM: number; readonly mirrorChance: number };
     readonly stationGainPerS: number; readonly stationSlackM: number; readonly retargetRatio: number; readonly turnAwayM: number; readonly shellPool: number;
+    /** v0.10.1 IP2: 味方の駆逐艦がいる夜の砲の組（主砲は記録の ship_guns・priority_gun_ids の砲は味方の駆逐艦を先に撃つ。core/raid-enemy-guns） */
+    readonly shipFire: { readonly priorityGunIds: readonly string[]; readonly shellPool: number };
+    /** v0.10.1 IP2: 護衛の駆逐艦が味方の駆逐艦へ撃つ魚雷（core/raid-enemy-torpedoes）。tubeArcDeg は艦首から舷へ測った [下, 上] の度・tubePositions は発射管の位置（艦首 0・艦尾 1） */
+    readonly torpedoAttack: {
+      readonly shipIds: readonly string[]; readonly torpedoId: string; readonly torpedoes: number; readonly salvo: number; readonly salvoGapS: number; readonly fireRangeM: number;
+      readonly spreadDeg: number; readonly aimErrorDeg: number; readonly tubeArcDeg: readonly [number, number]; readonly tubePositions: readonly number[]; readonly hitsToSinkAlly: number;
+    };
   };
   readonly stages: readonly RaidStageRule[];
   readonly endless: {
@@ -76,6 +83,8 @@ export interface RaidRules {
   readonly allies: {
     readonly destroyersMax: number; readonly enemyId: string; readonly torpedoId: string; readonly torpedoes: number; readonly torpedoRangeM: number; readonly torpedoSpreadDeg: number;
     readonly gunRangeM: number; readonly sightM: number; readonly holdRangeM: number; readonly detectFactor: number; readonly startXM: readonly number[]; readonly startYM: number; readonly shellPool: number; readonly aimErrorDeg: number;
+    /** v0.10.1 IP2: 発射管の射界（艦首から左右どちらかの舷へ測った [下, 上] の度）と発射管の位置（艦首 0・艦尾 1。2 基を交互に） */
+    readonly tubeArcDeg: readonly [number, number]; readonly tubePositions: readonly number[];
   };
   readonly bands: readonly RaidBand[];
 }
@@ -94,10 +103,12 @@ const KEYS = {
   decoy: ['orbit_m', 'orbit_band_m', 'orbit_correct_deg', 'loiter_arc_deg', 'zigzag_deg', 'zigzag_s', 'flash_reveal_m', 'flash_hold_s', 'attack_when_alone', 'min_boats', 'source'],
   flank: ['standoff_m', 'fire_range_m', 'envelop_wait_max_s', 'wave_interval_s', 'source'],
   auto: ['decoy_min_squads', 'assault_below_s', 'envelop_min_escorts', 'switch_detected_s', 'switch_to', 'source'],
-  enemy: ['start', 'jitter', 'station_gain_per_s', 'station_slack_m', 'retarget_ratio', 'turn_away_m', 'shell_pool', 'source'],
+  enemy: ['start', 'jitter', 'station_gain_per_s', 'station_slack_m', 'retarget_ratio', 'turn_away_m', 'shell_pool', 'ship_fire', 'torpedo_attack', 'source'],
+  shipFire: ['priority_gun_ids', 'shell_pool', 'source'],
+  torpedoAttack: ['ship_ids', 'torpedo_id', 'torpedoes', 'salvo', 'salvo_gap_s', 'fire_range_m', 'spread_deg', 'aim_error_deg', 'tube_arc_deg', 'tube_positions', 'hits_to_sink_ally', 'source'],
   stage: ['id', 'name_ja', 'flagship', 'escorts', 'fleet_speed_kt', 'zigzag_deg', 'zigzag_s', 'detection_multiplier', 'engaged_lookout_factor', 'radar_picket', 'duration_s', 'torpedo_defense_factor', 'target_win_pct', 'source'],
   endless: ['detection_multiplier_add', 'detection_multiplier_max', 'fleet_speed_add_kt', 'fleet_speed_max_kt', 'zigzag_s_factor', 'zigzag_s_min', 'torpedo_defense_factor_add', 'torpedo_defense_factor_max', 'flagship_hits_add', 'source'],
-  allies: ['destroyers_max', 'enemy_id', 'torpedo_id', 'torpedoes', 'torpedo_range_m', 'torpedo_spread_deg', 'gun_range_m', 'sight_m', 'hold_range_m', 'detect_factor', 'start_x_m', 'start_y_m', 'shell_pool', 'aim_error_deg', 'source'],
+  allies: ['destroyers_max', 'enemy_id', 'torpedo_id', 'torpedoes', 'torpedo_range_m', 'torpedo_spread_deg', 'gun_range_m', 'sight_m', 'hold_range_m', 'detect_factor', 'start_x_m', 'start_y_m', 'shell_pool', 'aim_error_deg', 'tube_arc_deg', 'tube_positions', 'source'],
   sim: ['bands', 'source'],
 } as const;
 
@@ -134,6 +145,24 @@ const nums = (r: Rec, k: string, path: string): number[] => {
   const v = r[k];
   if (!(Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === 'number' && Number.isFinite(x)))) bad(`${path}.${k} は数の配列`);
   return v as number[];
+};
+
+const strs = (r: Rec, k: string, path: string): string[] => {
+  const v = r[k];
+  if (!(Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === 'string' && x !== ''))) bad(`${path}.${k} は空でない文字列の配列`);
+  return v as string[];
+};
+/** 発射管の射界 [下, 上]（艦首から舷へ測った度）: 0 ≤ 下 < 90 < 上 ≤ 180（正横を含む） */
+const tubeArc = (r: Rec, k: string, path: string): [number, number] => {
+  const v = nums(r, k, path);
+  if (!(v.length === 2 && v[0]! >= 0 && v[0]! < 90 && v[1]! > 90 && v[1]! <= 180)) bad(`${path}.${k} は [下, 上]（0 ≤ 下 < 90 < 上 ≤ 180＝正横を含む舷の射界の度）`);
+  return [v[0]!, v[1]!];
+};
+/** 発射管の位置（艦首 0・艦尾 1 の割合。1 つ以上） */
+const tubePositions = (r: Rec, k: string, path: string): number[] => {
+  const v = nums(r, k, path);
+  if (!v.every((x) => x > 0 && x < 1)) bad(`${path}.${k} は 0 と 1 の間の割合（艦首 0・艦尾 1）`);
+  return v;
 };
 
 /** 手作りの面の数（V-G1: stages はちょうどこの数・id は 1〜） */
@@ -194,6 +223,11 @@ export function raidRulesFromData(raw: unknown): RaidRules {
   const en = block(root, 'enemy', KEYS.enemy, 'enemy');
   const es = block(en, 'start', ['x_m', 'y_m', 'heading_deg'], 'enemy.start');
   const ej = block(en, 'jitter', ['x_m', 'y_m', 'mirror_chance'], 'enemy.jitter');
+  const sf = block(en, 'ship_fire', KEYS.shipFire, 'enemy.ship_fire');
+  const ta = block(en, 'torpedo_attack', KEYS.torpedoAttack, 'enemy.torpedo_attack');
+  const taSalvo = num(ta, 'salvo', 'enemy.torpedo_attack', 1, 16, true);
+  const taTorpedoes = num(ta, 'torpedoes', 'enemy.torpedo_attack', 1, 32, true);
+  if (taTorpedoes % taSalvo !== 0) bad('enemy.torpedo_attack.torpedoes は salvo の倍数（斉射ごとに salvo 本）');
   const stagesRaw = root['stages'];
   if (!(Array.isArray(stagesRaw) && stagesRaw.length === RAID_HANDMADE_STAGES)) return bad(`stages は手作りの ${RAID_HANDMADE_STAGES} 面`);
   const stages = stagesRaw.map(stageFromData);
@@ -229,6 +263,12 @@ export function raidRulesFromData(raw: unknown): RaidRules {
       start: { x: num(es, 'x_m', 'enemy.start', 0), y: num(es, 'y_m', 'enemy.start', 0), headingDeg: num(es, 'heading_deg', 'enemy.start', 0, 360) },
       jitter: { xM: num(ej, 'x_m', 'enemy.jitter', 0), yM: num(ej, 'y_m', 'enemy.jitter', 0), mirrorChance: num(ej, 'mirror_chance', 'enemy.jitter', 0, 1) },
       stationGainPerS: pos(en, 'station_gain_per_s', 'enemy'), stationSlackM: num(en, 'station_slack_m', 'enemy', 0), retargetRatio: num(en, 'retarget_ratio', 'enemy', 0, 1), turnAwayM: num(en, 'turn_away_m', 'enemy', 0), shellPool: num(en, 'shell_pool', 'enemy', 1, 256, true),
+      shipFire: { priorityGunIds: strs(sf, 'priority_gun_ids', 'enemy.ship_fire'), shellPool: num(sf, 'shell_pool', 'enemy.ship_fire', 1, 256, true) },
+      torpedoAttack: {
+        shipIds: strs(ta, 'ship_ids', 'enemy.torpedo_attack'), torpedoId: str(ta, 'torpedo_id', 'enemy.torpedo_attack'), torpedoes: taTorpedoes, salvo: taSalvo, salvoGapS: num(ta, 'salvo_gap_s', 'enemy.torpedo_attack', 0),
+        fireRangeM: pos(ta, 'fire_range_m', 'enemy.torpedo_attack'), spreadDeg: num(ta, 'spread_deg', 'enemy.torpedo_attack', 0, 30), aimErrorDeg: num(ta, 'aim_error_deg', 'enemy.torpedo_attack', 0, 45),
+        tubeArcDeg: tubeArc(ta, 'tube_arc_deg', 'enemy.torpedo_attack'), tubePositions: tubePositions(ta, 'tube_positions', 'enemy.torpedo_attack'), hitsToSinkAlly: num(ta, 'hits_to_sink_ally', 'enemy.torpedo_attack', 1, 8, true),
+      },
     },
     stages,
     endless: {
@@ -238,6 +278,7 @@ export function raidRulesFromData(raw: unknown): RaidRules {
     allies: {
       destroyersMax: num(al, 'destroyers_max', 'allies', 0, 4, true), enemyId: str(al, 'enemy_id', 'allies'), torpedoId: str(al, 'torpedo_id', 'allies'), torpedoes: num(al, 'torpedoes', 'allies', 0, 16, true), torpedoRangeM: pos(al, 'torpedo_range_m', 'allies'), torpedoSpreadDeg: num(al, 'torpedo_spread_deg', 'allies', 0, 30),
       gunRangeM: pos(al, 'gun_range_m', 'allies'), sightM: pos(al, 'sight_m', 'allies'), holdRangeM: pos(al, 'hold_range_m', 'allies'), detectFactor: pos(al, 'detect_factor', 'allies'), startXM: nums(al, 'start_x_m', 'allies'), startYM: num(al, 'start_y_m', 'allies', 0), shellPool: num(al, 'shell_pool', 'allies', 1, 256, true), aimErrorDeg: num(al, 'aim_error_deg', 'allies', 0, 45),
+      tubeArcDeg: tubeArc(al, 'tube_arc_deg', 'allies'), tubePositions: tubePositions(al, 'tube_positions', 'allies'),
     },
     bands,
   };

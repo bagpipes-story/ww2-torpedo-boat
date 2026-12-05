@@ -32,3 +32,17 @@ export const RAID_SHAKE_NEAR_M = 1600;
 export const RAID_MG_TRACER_POOL = 48;
 export const RAID_MG_SPREAD_DEG = 4;
 export const RAID_MG_SPAWN_MAX_PER_FRAME = 2;
+/**
+ * v0.10.1 IP2（ユーザーの要望 2026-12-05「…主砲、副砲、敵の駆逐艦の魚雷から集中砲火…」）: 扶桑型・最上の主砲（味方の駆逐艦がいる夜の main の組）の絵: 飛んでいる弾の点の大きさの倍・砲口の閃光の
+ * 大きさの倍（任務の MUZZLE_FLASH_SCALE に掛ける）・着弾の水柱の大きさの倍（任務の SPLASH_SCALE_MISS・HIT に掛ける）。ヘッドレスの画面写しで決めた見え方
+ */
+export const RAID_MAIN_SHELL_SCALE = 1.6;
+export const RAID_MAIN_MUZZLE_SCALE = 2.2;
+export const RAID_MAIN_SPLASH_SCALE = 1.9;
+/**
+ * v0.10.1 IP2: 護衛の駆逐艦が味方の駆逐艦へ撃つ九三式の絵（systems/raid-torpedo-view の 2 つ目）: 魚雷の絵の色（味方の魚雷と見分ける赤み）・雷跡の点の濃さの倍（九三式は航跡がほぼ見えない＝薄く。
+ * 0 にはしない＝上から見る殴り込みの画面で向かってくるのが分かる）・雷跡の点のプール（護衛 6 隻 × 8 本）
+ */
+export const RAID_ENEMY_TORPEDO_TINT = 0xffa080;
+export const RAID_ENEMY_WAKE_ALPHA_FACTOR = 0.5;
+export const RAID_ENEMY_WAKE_DOT_POOL = 120;

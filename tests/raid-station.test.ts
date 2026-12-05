@@ -36,6 +36,10 @@ function commanded(w: RaidWorld, out: { headingDeg: number; speed01: number }, u
 function reversals(w: RaidWorld, maxS: number): number {
   const hist: number[][] = w.squads.map(() => []);
   const ok: boolean[][] = w.squads.map(() => []);
+  // v0.10.1 IP2: 側面の役の「そろって寄れ」の合図（released）の瞬間の向き直しは数えない（艦隊が向きを変えた後に艦隊と並んで走っていた隊が、合図で旗艦へ向き直る＝離れてから戻る謎の動きではない。
+  // 味方の駆逐艦が早く沈むようになって 1 面の包囲連携の seed 3 で初めて出た）。合図の後の 13 標本（6.5 秒）を窓から外し、その後はまた確かめる
+  const releasedAt = w.squads.map(() => -Infinity);
+  const wasReleased = w.squads.map(() => false);
   let n = 0;
   let k = 0;
   raidRun(w, maxS, () => {
@@ -43,7 +47,10 @@ function reversals(w: RaidWorld, maxS: number): number {
     w.squads.forEach((sq, i) => {
       const lead = sq.leader >= 0 ? sq.boats[sq.leader]! : null;
       hist[i]!.push(lead ? lead.state.headingDeg : NaN);
-      ok[i]!.push(!!lead && !sq.lit && !sq.blown && (sq.role === RAID_ROLE_STEALTH || sq.role === RAID_ROLE_FLANK) && (sq.phase === RAID_PH_APPROACH || sq.phase === RAID_PH_RUN_IN));
+      if (sq.released && !wasReleased[i]) releasedAt[i] = hist[i]!.length;
+      wasReleased[i] = sq.released;
+      const afterRelease = hist[i]!.length - releasedAt[i]! < 13;
+      ok[i]!.push(!!lead && !sq.lit && !sq.blown && !afterRelease && (sq.role === RAID_ROLE_STEALTH || sq.role === RAID_ROLE_FLANK) && (sq.phase === RAID_PH_APPROACH || sq.phase === RAID_PH_RUN_IN));
       const h = hist[i]!;
       const o = ok[i]!;
       if (h.length < 13 || !o.slice(-13).every(Boolean)) return;

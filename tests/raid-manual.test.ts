@@ -12,18 +12,21 @@ import { wrapDeg180 } from '../src/core/units';
 import { buildRaidSetup, raidForceOf } from '../src/systems/raid-setup';
 import { RAID_SETUP, raidRun, raidWorld } from './raid-kit';
 
-/** v0.10.1 IP1 の夜の記録（v0.10.0 の 8787eb3 の記録から測り直した）: [面, 隊, 駆逐艦, 方針, seed] → [結末, 終秒, 撃った, 命中, 旗艦への命中, 沈んだ艇, 壊された魚雷, ステップ] */
+/**
+ * v0.10.1 IP2 の夜の記録（IP1 の記録から、味方の駆逐艦のいる夜だけ測り直した＝両舷の雷撃・Mk 15・集中砲火・離脱・3 面と 4 面の沈む本数。駆逐艦のいない 2 夜は IP1 と同じ値のまま）:
+ * [面, 隊, 駆逐艦, 方針, seed] → [結末, 終秒, 撃った, 命中, 旗艦への命中, 沈んだ艇, 壊された魚雷, ステップ]
+ */
 const PINNED: readonly (readonly [number, number, number, string, number, readonly number[]])[] = [
-  [1, 4, 2, 'auto', 1, [1, 121.867, 44, 8, 8, 0, 8, 7312]],
-  [1, 4, 2, 'auto', 2, [3, 227.65, 56, 4, 4, 0, 5, 13659]],
+  [1, 4, 2, 'auto', 1, [3, 281.6, 56, 6, 6, 1, 8, 16896]],
+  [1, 4, 2, 'auto', 2, [1, 168.533, 38, 8, 8, 1, 3, 10112]],
   [1, 1, 0, 'assault', 3, [3, 49, 0, 0, 0, 3, 0, 2940]],
-  [3, 2, 1, 'waves', 2, [3, 195.05, 15, 2, 1, 6, 2, 11703]],
-  [5, 4, 2, 'envelop', 1, [1, 124.067, 60, 14, 13, 5, 14, 7444]],
+  [3, 2, 1, 'waves', 2, [4, 149.767, 22, 1, 1, 6, 2, 8986]],
+  [5, 4, 2, 'envelop', 1, [3, 228.283, 46, 5, 5, 8, 15, 13697]],
   [4, 3, 0, 'decoy_stealth', 4, [2, 109.017, 24, 1, 1, 2, 3, 6541]],
-  [2, 4, 2, 'auto', 7, [3, 222.017, 61, 4, 2, 4, 7, 13321]],
+  [2, 4, 2, 'auto', 7, [1, 130.533, 53, 10, 7, 9, 3, 7832]],
 ];
 
-describe('人の操縦の口を呼ばない夜は模擬と同じ（記録は v0.10.1 IP1）', () => {
+describe('人の操縦の口を呼ばない夜は模擬と同じ（記録は v0.10.1 IP2）', () => {
   it.each(PINNED)('%i 面・%i 隊＋駆逐艦 %i・%s・seed %i', (stage, sq, dd, doctrine, seed, want) => {
     const t = runRaidNight(buildRaidSetup(gameData, stage), raidForceOf(sq, dd, doctrine), seed);
     expect([t.end, Math.round(t.endS * 1000) / 1000, t.fired, t.hits, t.flagshipHits, t.boatsSunk, t.shotDown, t.steps]).toEqual(want);

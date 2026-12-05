@@ -83,14 +83,19 @@ export const GUN_MOUNT_GROUPS: Readonly<Record<GunMountKind, readonly MountGroup
     { guns: ['deck_gun_76mm'], mounts: [[0.06, 0, 'bow', 4], [0.95, 0, 'stern', 4]] },
     { guns: ['mg_13mm'], mounts: sides(0.52, 0.3, 2) },
   ],
-  // 戦艦 扶桑型（us_05 の山城・扶桑・殴り込みの旗艦）: 副砲＝舷側の砲郭 片舷 7・連装の高角砲 4（両舷）・25 mm（両舷）。主砲塔は撃たない（data に主砲の砲が無い）
+  // 戦艦 扶桑型（us_05 の山城・扶桑・殴り込みの旗艦）: 副砲＝舷側の砲郭 片舷 7・連装の高角砲 4（両舷）・25 mm（両舷）。
+  // 主砲塔 6 基（v0.10.1 IP2。記録の ship_guns＝殴り込みで味方の駆逐艦だけを撃つ。ship-art-config の mounts の位置・前向きの 1・2 番は艦首の射界・後ろ向きの 3〜6 番は艦尾の射界。
+  // 砲口までは砲塔の半分＋砲身＝capital-layout-config の turret の (0.042 / 2 + 0.055) × 絵の長さ 425.5）。13 任務は主砲を撃たない（guns に無い）
   fuso: [
+    { guns: ['main_356mm'], mounts: [[0.215, 0, 'bow', 32], [0.285, 0, 'bow', 32], [0.46, 0, 'stern', 32], [0.615, 0, 'stern', 32], [0.765, 0, 'stern', 32], [0.835, 0, 'stern', 32]] },
     { guns: ['sec_152mm'], mounts: casemates(0.22, 0.6, 7, 0.432, 3) },
     { guns: ['aa_127mm'], mounts: [[0.335, 0.31, 'stbd', 10], [0.335, -0.31, 'port', 10], [0.41, 0.33, 'stbd', 10], [0.41, -0.33, 'port', 10]] },
     { guns: ['aa_25mm'], mounts: sideList(FUSO_AA, 3) },
   ],
-  // 重巡 最上（us_05・殴り込みの 3 面の旗艦）: 連装の高角砲 4（両舷）と 25 mm（両舷）。主砲塔は撃たない（data の sec_127mm は高角砲）
+  // 重巡 最上（us_05・殴り込みの 3 面の旗艦）: 連装の高角砲 4（両舷）と 25 mm（両舷）。data の sec_127mm は高角砲。
+  // 主砲塔 3 基（v0.10.1 IP2。記録の ship_guns＝殴り込みで味方の駆逐艦だけを撃つ。前部の 3 基＝艦首の射界。砲口までは (0.036 / 2 + 0.038) × 絵の長さ 401.2）
   mogami: [
+    { guns: ['main_203mm'], mounts: [[0.13, 0, 'bow', 22], [0.205, 0, 'bow', 22], [0.275, 0, 'bow', 22]] },
     { guns: ['sec_127mm', 'aa_127mm'], mounts: [[0.4, 0.32, 'stbd', 8], [0.4, -0.32, 'port', 8], [0.44, 0.32, 'stbd', 8], [0.44, -0.32, 'port', 8]] },
     { guns: ['aa_25mm'], mounts: sideList(MOGAMI_AA, 3) },
   ],

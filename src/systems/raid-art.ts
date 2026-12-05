@@ -3,9 +3,10 @@
 // 砲口（閃光のプール＋水柱のプールの砲口の火花と大砲の音）・着弾の水柱・魚雷の命中（魚雷の命中の見た目）・艇と味方の駆逐艦の沈み（大きい爆発）・魚雷への射撃で壊れた魚雷（曳光弾の絵が水中爆発）。
 // カメラの近くの命中と沈みは揺らす。音の聞き手はカメラが追う点（乗っている隊の隊長艇＝systems/raid-battle の anchor）。乱数を引かない（絵の乱数は各演出の ART_SEED の物）。
 // §7: 物は作る時だけ・毎フレームは位置と濃さだけ。世界は読むだけ（RaidFxOut の口は世界の出来事の瞬間に呼ばれる）。
+// v0.10.1 IP2: 扶桑型・最上の主砲（味方の駆逐艦がいる夜の main の組）は閃光と水柱を config/raid-art-config の倍で大きく（閃光の大きさは置くたびに書く）。
 import type Phaser from 'phaser';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
-import { RAID_MUZZLE_POOL, RAID_SHAKE_NEAR_M, RAID_SPLASH_POOL } from '../config/raid-art-config';
+import { RAID_MAIN_MUZZLE_SCALE, RAID_MAIN_SPLASH_SCALE, RAID_MUZZLE_POOL, RAID_SHAKE_NEAR_M, RAID_SPLASH_POOL } from '../config/raid-art-config';
 import { HIT_SHAKE_INTENSITY, HIT_SHAKE_MS, MUZZLE_FLASH_LIFETIME_S, MUZZLE_FLASH_SCALE, MUZZLE_FLASH_TINT, SPLASH_SCALE_HIT, SPLASH_SCALE_MISS } from '../config/ui-config';
 import type { RaidWorld } from '../core/raid-types';
 import { DamageSmokeFx } from './damage-smoke-fx';
@@ -68,15 +69,29 @@ export class RaidArt implements RaidFxOut {
   }
 
   muzzle(x: number, y: number): void {
+    this.flash(x, y, 1);
+  }
+
+  /** v0.10.1 IP2: 扶桑型・最上の主砲（大きい閃光） */
+  bigMuzzle(x: number, y: number): void {
+    this.flash(x, y, RAID_MAIN_MUZZLE_SCALE);
+  }
+
+  private flash(x: number, y: number, scale: number): void {
     const i = this.nextFlash;
     this.nextFlash = (i + 1) % this.flashes.length;
     this.flashAge[i] = 0;
-    this.flashes[i]!.setPosition(x, y).setAlpha(1).setVisible(true);
+    this.flashes[i]!.setPosition(x, y).setScale((MUZZLE_FLASH_SCALE * scale) / RENDER_SCALE).setAlpha(1).setVisible(true);
     this.splashes.muzzle(x, y, true);
   }
 
   splash(x: number, y: number, hit: boolean): void {
     this.splashes.splash(x, y, hit);
+  }
+
+  /** v0.10.1 IP2: 主砲の着弾（大きい水柱） */
+  bigSplash(x: number, y: number, hit: boolean): void {
+    this.splashes.splash(x, y, hit, RAID_MAIN_SPLASH_SCALE);
   }
 
   torpedoHit(x: number, y: number, dud: boolean): void {

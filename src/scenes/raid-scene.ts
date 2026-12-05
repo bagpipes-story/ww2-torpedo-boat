@@ -8,7 +8,7 @@ import { CAMERA_FOLLOW_LERP, REGISTRY_KEY_DATA, REGISTRY_KEY_INPUT, RENDER_SCALE
 import { DEBUG_RAID_DOCTRINE, DEBUG_RAID_FORCE, DEBUG_RAID_SEED, DEBUG_RAID_STAGE } from '../config/debug-raid';
 import { getGameData } from '../config/game-data';
 import { validateRaid } from '../config/raid-data';
-import { RAID_ZOOM_MIN } from '../config/raid-art-config';
+import { RAID_ENEMY_TORPEDO_TINT, RAID_ENEMY_WAKE_ALPHA_FACTOR, RAID_ENEMY_WAKE_DOT_POOL, RAID_ZOOM_MIN } from '../config/raid-art-config';
 import { REGISTRY_KEY_RAID, REGISTRY_KEY_RAID_CAM } from '../config/raid-hud-config';
 import { CAMERA_LOOK_AHEAD_M, ZOOM_LERP } from '../config/ui-config';
 import { startMissionInput, type InputState } from '../core/input-state';
@@ -39,6 +39,8 @@ export class RaidScene extends Phaser.Scene {
   private ships?: RaidShipsView;
   private boats?: RaidBoatsView;
   private torps?: RaidTorpedoView;
+  /** v0.10.1 IP2: 護衛の駆逐艦の九三式（味方の駆逐艦がいる夜だけ本数がある） */
+  private enemyTorps?: RaidTorpedoView;
   private mg?: RaidMgView;
   private art?: RaidArt;
   private sea?: Phaser.GameObjects.Graphics;
@@ -76,6 +78,7 @@ export class RaidScene extends Phaser.Scene {
     this.ships = new RaidShipsView(this, w);
     this.boats = new RaidBoatsView(this, w);
     this.torps = new RaidTorpedoView(this, w);
+    this.enemyTorps = new RaidTorpedoView(this, w, w.enemyTorpedoes, RAID_ENEMY_TORPEDO_TINT, RAID_ENEMY_WAKE_ALPHA_FACTOR, w.enemyTorpedoes.length > 0 ? RAID_ENEMY_WAKE_DOT_POOL : 0);
     this.mg = new RaidMgView(this, w, data, this.boats.imgs[0] ?? null); // 曳光弾は艇の絵の銃座から（v0.10.1 IP1）
     this.art = new RaidArt(this, w, { hulls: this.ships.hulls, allyHulls: this.ships.allyHulls, boatImgs: this.boats.imgs }, this.battle.anchor);
     this.battle.fx.out = this.art;
@@ -104,12 +107,14 @@ export class RaidScene extends Phaser.Scene {
       this.ships?.destroy();
       this.boats?.destroy();
       this.torps?.destroy();
+      this.enemyTorps?.destroy();
       this.mg?.destroy();
       this.sea?.destroy();
       this.art = undefined;
       this.ships = undefined;
       this.boats = undefined;
       this.torps = undefined;
+      this.enemyTorps = undefined;
       this.mg = undefined;
       this.sea = undefined;
       this.registry.remove(REGISTRY_KEY_RAID);
@@ -131,6 +136,7 @@ export class RaidScene extends Phaser.Scene {
     this.ships!.update(realDt);
     this.boats!.update(realDt, b.boarded, this.zoom);
     this.torps!.update(realDt);
+    this.enemyTorps!.update(realDt);
     this.mg!.update(realDt);
     this.art!.update(realDt);
     this.follow.set(b.anchor.x, b.anchor.y);

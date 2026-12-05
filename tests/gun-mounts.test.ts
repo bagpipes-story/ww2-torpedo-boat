@@ -108,9 +108,9 @@ describe('data の砲の id は形の表に載っている（行き先の規則�
     ijn_destroyer: 'kagero', us_destroyer: 'fletcher', ijn_destroyer_mutsuki: 'mutsuki', ijn_destroyer_mutsuki_enemy: 'mutsuki', ijn_subchaser: 'subchaser', ijn_transport: 'transport',
     ijn_battleship_fuso: 'fuso', ijn_cruiser_mogami: 'mogami', daihatsu_barge: 'barge', us_pt_enemy: 'elco80', de_sboat_enemy: 'sboat',
   };
-  it.each(Object.entries(enemyKind))('敵 %s（%s）: guns と close_guns', (id, kind) => {
+  it.each(Object.entries(enemyKind))('敵 %s（%s）: guns と close_guns と ship_guns（v0.10.1 IP2 の主砲）', (id, kind) => {
     const r = enemyRec(id);
-    const guns = [...((r['guns'] as Rec[] | undefined) ?? []), ...((r['close_guns'] as Rec[] | undefined) ?? [])];
+    const guns = [...((r['guns'] as Rec[] | undefined) ?? []), ...((r['close_guns'] as Rec[] | undefined) ?? []), ...((r['ship_guns'] as Rec[] | undefined) ?? [])];
     expect(guns.length).toBeGreaterThan(0);
     for (const g of guns) expect(GUN_MOUNT_GROUPS[kind].some((m) => m.guns.includes(g['id'] as string)), `${id} ${String(g['id'])}`).toBe(true);
   });
@@ -132,10 +132,11 @@ const pose = { x: 1000, y: 1000, headingDeg: 0 };
 
 describe('core/gun-mounts: 表を解く・砲座を選ぶ・砲口', () => {
   it('組の行き先: id が載っていれば その組、無ければ 0 番の砲は最初の組・ほかは最後の組', () => {
-    const g = GUN_MOUNT_GROUPS.fuso;
-    expect(mountGroupOf(g, 'aa_127mm', 0)).toBe(1);
+    const g = GUN_MOUNT_GROUPS.fuso; // v0.10.1 IP2 で主砲塔の組を先頭に足した（0 番の主砲・1 番の副砲・2 番の高角砲・3 番の 25 mm）
+    expect(mountGroupOf(g, 'aa_127mm', 0)).toBe(2);
+    expect(mountGroupOf(g, 'main_356mm', 0)).toBe(0);
     expect(mountGroupOf(g, 'xx', 0)).toBe(0);
-    expect(mountGroupOf(g, 'xx', 1)).toBe(2);
+    expect(mountGroupOf(g, 'xx', 1)).toBe(3);
     expect(mountGroupOf([], 'xx', 0)).toBe(-1);
   });
   it('割合 → 世界の m（艦首へ＋・右舷へ＋）と射界', () => {

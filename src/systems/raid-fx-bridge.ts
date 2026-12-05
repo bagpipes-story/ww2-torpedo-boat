@@ -3,10 +3,12 @@
 // Phaser 非依存（out は構造の型。tests/raid-battle が偽物で回す）。確保は作る時だけ。
 // v0.10.1 IP1（ユーザーの実機の感想「射出元が艦の中心から全部出ているため不自然」）: 砲口の閃光は艦の絵の砲座から（aim＝systems/raid-ships-view の muzzleOf が撃った艦を位置で見分けて
 //   出たばかりの弾に砲座を当てる。無い間＝作る途中・tests の偽物は艦の中心から）。
+// v0.10.1 IP2（ユーザーの要望 2026-12-05「…主砲、副砲、敵の駆逐艦の魚雷から集中砲火…」）: 味方の駆逐艦がいる夜の砲の組（1＝priority の副砲・護衛の主砲・2＝main の扶桑型・最上の主砲）の
+//   発射と着弾（主砲は大きい閃光と水柱）・護衛の雷撃の知らせ（RAID_LAUNCH_EVENT_GAP_S の内に重ねない）・敵の魚雷が味方の駆逐艦に当たった（魚雷の命中の見た目と知らせ）。
 import { RAID_LAUNCH_EVENT_GAP_S } from '../config/raid-hud-config';
 import {
-  RAID_EV_ALLY_SUNK, RAID_EV_BOAT_SUNK, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_HIT, RAID_EV_ESCORT_SUNK, RAID_EV_FLAG_DUD, RAID_EV_FLAG_HIT, RAID_EV_FLAG_SUNK, RAID_EV_LAUNCH, RAID_EV_SHOT_DOWN,
-  pushRaidEvent, type RaidEventLog,
+  RAID_EV_ALLY_SUNK, RAID_EV_ALLY_TORPEDOED, RAID_EV_BOAT_SUNK, RAID_EV_ENEMY_TORPEDO, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_HIT, RAID_EV_ESCORT_SUNK, RAID_EV_FLAG_DUD, RAID_EV_FLAG_HIT, RAID_EV_FLAG_SUNK,
+  RAID_EV_LAUNCH, RAID_EV_SHOT_DOWN, pushRaidEvent, type RaidEventLog,
 } from '../core/raid-events';
 import { RAID_FLAGSHIP, type RaidFx, type RaidWorld } from '../core/raid-types';
 import { raidSquadActive } from '../core/raid-units';
@@ -23,11 +25,16 @@ export interface RaidFxOut {
   unitSunk(unit: number): void;
   /** 魚雷への射撃で魚雷が壊れた（壊れた所） */
   shotDown(x: number, y: number): void;
+  /** v0.10.1 IP2: 主砲の発射（大きい閃光）と着弾（大きい水柱） */
+  bigMuzzle(x: number, y: number): void;
+  bigSplash(x: number, y: number, hit: boolean): void;
 }
 
 /** 砲口の点の口（systems/raid-ships-view が満たす）: (x, y) にいる艦の出たばかりの弾の砲口を out へ（無ければ (x, y)） */
 export interface RaidMuzzleAim {
   muzzleOf(x: number, y: number, out: { x: number; y: number }): { x: number; y: number };
+  /** v0.10.1 IP2: 艦 ship の砲の組 group（1＝priority・2＝main）の出たばかりの弾の砲口を out へ（無ければ (x, y)） */
+  muzzleOfGroup(ship: number, group: number, x: number, y: number, out: { x: number; y: number }): { x: number; y: number };
 }
 
 export class RaidFxBridge implements RaidFx {
@@ -39,6 +46,8 @@ export class RaidFxBridge implements RaidFx {
   private readonly pt = { x: 0, y: 0 };
   /** 隊ごと（最後は味方の駆逐艦）の最後の「雷撃」の知らせの秒 */
   private readonly lastLaunchS: Float64Array;
+  /** v0.10.1 IP2: 護衛の雷撃の最後の知らせの秒（どの護衛でも 1 つ） */
+  private lastEnemyLaunchS = -Infinity;
 
   constructor(private readonly events: RaidEventLog, squads: number) {
     this.lastLaunchS = new Float64Array(squads + 1).fill(-Infinity);
@@ -87,6 +96,35 @@ export class RaidFxBridge implements RaidFx {
     if (w.nowS - this.lastLaunchS[k]! < RAID_LAUNCH_EVENT_GAP_S) return;
     this.lastLaunchS[k] = w.nowS;
     pushRaidEvent(this.events, RAID_EV_LAUNCH, unit < w.boats.length ? k : -1, 0, w.nowS);
+  }
+
+  /** v0.10.1 IP2: 砲の組の発射（主砲は大きい閃光）。砲口は艦の絵の砲座から */
+  onGroupFire(ship: number, group: number, x: number, y: number): void {
+    const p = this.aim ? this.aim.muzzleOfGroup(ship, group, x, y, this.pt) : null;
+    const mx = p ? p.x : x;
+    const my = p ? p.y : y;
+    if (group === 2) this.out?.bigMuzzle(mx, my);
+    else this.out?.muzzle(mx, my);
+  }
+
+  onGroupImpact(group: number, x: number, y: number, hit: boolean): void {
+    if (group === 2) this.out?.bigSplash(x, y, hit);
+    else this.out?.splash(x, y, hit);
+  }
+
+  /** v0.10.1 IP2: 護衛の雷撃（RAID_LAUNCH_EVENT_GAP_S の内に重ねない） */
+  onEnemyTorpedoLaunch(ship: number): void {
+    const w = this.w;
+    if (w === null || w.nowS - this.lastEnemyLaunchS < RAID_LAUNCH_EVENT_GAP_S) return;
+    this.lastEnemyLaunchS = w.nowS;
+    pushRaidEvent(this.events, RAID_EV_ENEMY_TORPEDO, ship, 0, w.nowS);
+  }
+
+  /** v0.10.1 IP2: 敵の魚雷が味方の駆逐艦に当たった（不発は小さい版） */
+  onAllyTorpedoed(ally: number, x: number, y: number, dud: boolean): void {
+    this.out?.torpedoHit(x, y, dud);
+    const w = this.w;
+    if (w !== null) pushRaidEvent(this.events, RAID_EV_ALLY_TORPEDOED, ally, dud ? 1 : 0, w.nowS);
   }
 
   onTorpedoShotDown(ship: number, _torpedo: number, x: number, y: number): void {
