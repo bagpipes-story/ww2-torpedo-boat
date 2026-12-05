@@ -2,19 +2,22 @@
 // 1 ステップの順（tests/raid-world が固定する）: 時計 → 全体方針（役の割り振り）→ 隊（役の動き・艇・斉射・煙幕）→ 味方の駆逐艦 → 敵の艦隊（見つける・目標・AI・魚雷への射撃・探照灯・砲）→ 魚雷（走る・当たる）→ 決着。
 // 模擬（core/raid-sim）も後の段の Phaser の世界も同じ stepRaidWorld を呼ぶ（世界は fx に見た目と音の口を渡す。人の操縦は core/raid-units の raidSetManual と隊の manualInput）。
 // 決着: 旗艦が沈み始めれば勝ち・夜明け（duration_s）・撃てる魚雷が無くなり走る魚雷も決着すれば負け（隊がみな沈んでいれば全滅）。Phaser 非依存。毎ステップは確保しない。
+// v0.10.1 IP2（ユーザーの要望 2026-12-05「実際に敵艦と距離詰めると主砲、副砲、敵の駆逐艦の魚雷から集中砲火浴びると思うんだよね」）: 味方の駆逐艦がいる夜（split）だけ、艦の砲を組に分け（core/raid-enemy-guns）、
+//   護衛が雷撃し（core/raid-enemy-torpedoes）、魚雷の後に護衛の魚雷を進める。いない夜は今の世界のまま（組も護衛の魚雷のプールも無く、新しい乱数 +60・+61 は引かない＝1 ビットも同じ）。
 import type { BoatState } from './boat-motion';
-import { createDamageState, createGunneryState } from './gunnery';
+import { createDamageState, createGunneryState, type GunneryParams } from './gunnery';
 import { createMagazineLog } from './magazine-detonation';
 import { RaidAllyEvents, stepRaidAllies } from './raid-ally';
 import { RAID_ROLE_ASSAULT } from './raid-data';
 import { raidCheckDoctrine, raidSetDoctrine, stepRaidDoctrine } from './raid-doctrine';
 import { RaidShipEvents, raidRefreshHull, stepRaidEnemy } from './raid-enemy';
+import { stepRaidEnemyTorpedoes } from './raid-enemy-torpedoes';
 import { stepRaidSquads } from './raid-squads';
 import { raidTorpedoesRunning, stepRaidTorpedoes } from './raid-torpedoes';
 import {
   RAID_END_DAWN, RAID_END_NONE, RAID_END_SPENT, RAID_END_WIN, RAID_END_WIPED, RAID_FLAGSHIP, RAID_PH_APPROACH, RAID_PH_LOST, RAID_SEED_ALLY_GUN, RAID_SEED_BOAT_HIT, RAID_SEED_ENEMY_GUN,
-  RAID_SEED_LOOKOUT, RAID_SEED_MAGAZINE, RAID_SEED_NIGHT, RAID_SEED_POLICY, RAID_SEED_TORPEDO, type RaidAlly, type RaidBoat, type RaidForce, type RaidFx, type RaidSetup, type RaidShip,
-  type RaidShipKit, type RaidSquad, type RaidWorld,
+  RAID_SEED_ENEMY_TORPEDO, RAID_SEED_LOOKOUT, RAID_SEED_MAGAZINE, RAID_SEED_NIGHT, RAID_SEED_POLICY, RAID_SEED_SHIP_GUN, RAID_SEED_TORPEDO, type RaidAlly, type RaidBoat, type RaidForce, type RaidFx,
+  type RaidGunGroup, type RaidSetup, type RaidShip, type RaidShipKit, type RaidSquad, type RaidWorld,
 } from './raid-types';
 import { raidBoatActive } from './raid-units';
 import { SeededRng } from './rng';
@@ -33,13 +36,25 @@ export function raidCheckForce(setup: RaidSetup, force: RaidForce): void {
   raidCheckDoctrine(force.doctrine);
 }
 
-function makeShip(w: { units: number }, setup: RaidSetup, index: number, kit: RaidShipKit, start: BoatState, stationBearingDeg: number, stationRangeM: number): RaidShip {
+/**
+ * v0.10.1 IP2: 味方の駆逐艦がいる夜（split）は砲を組に分ける（gunnery＝light の砲・priority・main は組ごとの弾のプールと出来事）。いない夜は今のまま gunnery＝記録の全部の砲
+ */
+function makeShip(w: { units: number; split: boolean }, setup: RaidSetup, index: number, kit: RaidShipKit, start: BoatState, stationBearingDeg: number, stationRangeM: number): RaidShip {
+  const gunParams = w.split ? kit.lightGunnery : kit.gunnery;
+  const groupPool = setup.rules.enemy.shipFire.shellPool;
+  const group = (p: GunneryParams | null, g: number, fallback: boolean): RaidGunGroup | null => {
+    if (p === null || !w.split) return null;
+    let reachM = 0;
+    for (const gun of p.guns) reachM = Math.max(reachM, gun.effectiveM);
+    return { params: p, state: createGunneryState(p, groupPool, start.headingDeg), events: new RaidShipEvents(index, g), reachM, fallback, target: -1 };
+  };
   // 艦隊の速さで巡航する（旗艦の記録の巡航は列の 18 kt。殴り込みは data の fleet_speed_kt）
   const ai = { ...kit.ai, cruiseSpeedMps: setup.stage.fleetSpeedMps };
   const s: RaidShip = {
     index, kit, ai, state: { ...start, speedMps: setup.stage.fleetSpeedMps }, aiState: createShipAiState(start.headingDeg, setup.stage.fleetSpeedMps),
-    gunnery: createGunneryState(kit.gunnery, setup.rules.enemy.shellPool, start.headingDeg), circles: createCircles(kit.hullCircles), stationBearingDeg, stationRangeM,
-    seenLeftS: new Float32Array(w.units), events: new RaidShipEvents(index), target: -1, hitsTaken: 0, hullHp: kit.hullHp, sinking: false, sinkStartS: NaN, firedS: -Infinity,
+    gunnery: createGunneryState(gunParams, setup.rules.enemy.shellPool, start.headingDeg), circles: createCircles(kit.hullCircles), stationBearingDeg, stationRangeM,
+    seenLeftS: new Float32Array(w.units), events: new RaidShipEvents(index, 0), target: -1, hitsTaken: 0, hullHp: kit.hullHp, sinking: false, sinkStartS: NaN, firedS: -Infinity,
+    gunParams, priority: group(kit.priorityGunnery, 1, true), main: group(kit.mainGunnery, 2, false), torpedoesLeft: w.split ? kit.torpedoTubes : 0, torpedoGapS: 0, salvosFired: 0,
   };
   raidRefreshHull(s);
   return s;
@@ -78,7 +93,7 @@ export function createRaidWorld(setup: RaidSetup, force: RaidForce, seed: number
     }
     squads.push({
       index: i, boats: mine, smoke: createSmokeState(pl.smokePool), role: RAID_ROLE_ASSAULT, manual: false, manualInput: { headingDeg: NaN, speed01: 0 }, phase: RAID_PH_APPROACH, leader: 0,
-      sideDeg: 0, sideTimerS: 0, ready: false, blown: false, decoyDone: false, flankSign: 0, released: false, detectedForS: 0, smokeLive: false, zigSign: 1, zigTimerS: 0, orbitSign: 1, attackLeftS: 0, detected: false, lit: false,
+      sideDeg: NaN, sideTimerS: 0, circleSign: 0, ready: false, blown: false, decoyDone: false, flankSign: 0, released: false, detectedForS: 0, smokeLive: false, zigSign: 1, zigTimerS: 0, orbitSign: 1, attackLeftS: 0, detected: false, lit: false,
       fired: 0, hits: 0, firstFireS: NaN, firstFireRangeM: NaN, detectedBeforeFire: false, sunk: 0,
     });
   }
@@ -87,10 +102,11 @@ export function createRaidWorld(setup: RaidSetup, force: RaidForce, seed: number
     allies.push({
       unit: boats.length + i, state: { x: r.allies.startXM[i]!, y: r.allies.startYM, headingDeg: pl.startHeadingDeg, speedMps: 0 },
       gunnery: createGunneryState(setup.ally.gunnery, r.allies.shellPool, pl.startHeadingDeg), events: new RaidAllyEvents(i), hp: setup.ally.hullHp, afloat: true, torpedoesLeft: r.allies.torpedoes,
-      salvoLeft: 0, salvoCount: 0, salvoTimerS: 0, salvoHeadingDeg: 0, aimErrDeg: NaN, target: -1, orbitSign: 0, sunkAtS: NaN, gunHits: 0,
+      salvoLeft: 0, salvoCount: 0, salvoTimerS: 0, salvoHeadingDeg: 0, aimErrDeg: NaN, target: -1, orbitSign: 0, sunkAtS: NaN, gunHits: 0, salvoSide: 1, torpedoHitsTaken: 0, gone: false, lit: false,
     });
   }
-  const shell = { units };
+  const split = force.destroyers > 0;
+  const shell = { units, split };
   const flagStart: BoatState = { x: fx0, y: r.enemy.start.y + jy, headingDeg: fh, speedMps: 0 };
   const sg = setup.stage;
   const ships: RaidShip[] = sg.kits.map((kit, i) => {
@@ -100,14 +116,24 @@ export function createRaidWorld(setup: RaidSetup, force: RaidForce, seed: number
   });
   const poolSize = boats.length * setup.torpedoCount + force.destroyers * r.allies.torpedoes;
   const torpedoes = Array.from({ length: Math.max(poolSize, 1) }, () => createTorpedoState());
+  let enemyPool = 0;
+  for (const s of ships) enemyPool += s.torpedoesLeft;
+  const enemyTorpedoes = Array.from({ length: enemyPool }, () => createTorpedoState());
   const w: RaidWorld = {
     setup, force, fx, squads, boats, allies, ships, torpedoes, torpedoOwner: new Int16Array(torpedoes.length).fill(-1), magazine: createMagazineLog(ships.length), defense: createTorpedoDefense(sg.defense, ships.length, torpedoes.length), radarSeen: new Uint8Array(units),
-    rng: { lookout: rngOf(RAID_SEED_LOOKOUT), enemyGun: rngOf(RAID_SEED_ENEMY_GUN), boatHit: rngOf(RAID_SEED_BOAT_HIT), torpedo: rngOf(RAID_SEED_TORPEDO), policy: rngOf(RAID_SEED_POLICY), allyGun: rngOf(RAID_SEED_ALLY_GUN), magazine: rngOf(RAID_SEED_MAGAZINE), defense: rngOf(TORPEDO_DEFENSE_SEED_OFFSET) },
-    scratch: { input: { headingDeg: NaN, speed01: 0 }, vel: { x: 0, y: 0 }, hit: { destroyed: false, startedFire: false, engineHit: false }, far: { x: -1e9, y: -1e9, headingDeg: 0, speedMps: 0 } },
-    units, zigSign, zigLeftS, doctrine: force.doctrine, autoPick: 0, flankNearSign: 0, flankReadyS: NaN, waveLastS: -Infinity, nowS: 0, steps: 0, dawn: false, end: RAID_END_NONE, endS: NaN, torpedoesFired: 0, torpedoHits: 0, flagshipHits: 0, escortsSunk: 0, magazineBoom: false, torpedoesShotDown: 0,
+    rng: { lookout: rngOf(RAID_SEED_LOOKOUT), enemyGun: rngOf(RAID_SEED_ENEMY_GUN), boatHit: rngOf(RAID_SEED_BOAT_HIT), torpedo: rngOf(RAID_SEED_TORPEDO), policy: rngOf(RAID_SEED_POLICY), allyGun: rngOf(RAID_SEED_ALLY_GUN), magazine: rngOf(RAID_SEED_MAGAZINE), defense: rngOf(TORPEDO_DEFENSE_SEED_OFFSET),
+      shipGun: rngOf(RAID_SEED_SHIP_GUN), enemyTorpedo: rngOf(RAID_SEED_ENEMY_TORPEDO) },
+    split, enemyTorpedoes, enemyTorpedoOwner: new Int16Array(enemyTorpedoes.length).fill(-1),
+    scratch: { input: { headingDeg: NaN, speed01: 0 }, vel: { x: 0, y: 0 }, hit: { destroyed: false, startedFire: false, engineHit: false }, far: { x: -1e9, y: -1e9, headingDeg: 0, speedMps: 0 }, pt: { x: 0, y: 0 } },
+    units, zigSign, zigLeftS, doctrine: force.doctrine, autoPick: 0, flankReadyS: NaN, waveLastS: -Infinity, nowS: 0, steps: 0, dawn: false, end: RAID_END_NONE, endS: NaN, torpedoesFired: 0, torpedoHits: 0, flagshipHits: 0, escortsSunk: 0, magazineBoom: false, torpedoesShotDown: 0,
+    enemyTorpedoesFired: 0, allyTorpedoHits: 0,
   };
   raidSetDoctrine(w, force.doctrine);
-  for (const s of ships) (s.events as RaidShipEvents).w = w;
+  for (const s of ships) {
+    (s.events as RaidShipEvents).w = w;
+    if (s.priority !== null) (s.priority.events as RaidShipEvents).w = w;
+    if (s.main !== null) (s.main.events as RaidShipEvents).w = w;
+  }
   for (const a of allies) (a.events as RaidAllyEvents).w = w;
   return w;
 }
@@ -139,6 +165,7 @@ export function stepRaidWorld(w: RaidWorld): number {
   stepRaidAllies(w, dt, realDt);
   stepRaidEnemy(w, dt, realDt);
   stepRaidTorpedoes(w, dt, realDt);
+  if (w.split) stepRaidEnemyTorpedoes(w, dt, realDt);
   if (w.ships[RAID_FLAGSHIP]!.sinking) finish(w, RAID_END_WIN);
   else if (w.nowS >= w.setup.stage.durationS) {
     w.dawn = true;

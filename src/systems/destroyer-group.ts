@@ -105,6 +105,7 @@ export class DestroyerGroup {
     this.kits = groupKits({ total: this.ships.length, first: ds.starts.length, destroyerCount: this.destroyerCount, transportIndex: this.transportIndex, picketIndex: this.picketIndex }, ds, transport, pickets, transit?.column, destroyerTextureKey, TEXTURE_KEYS.transport);
     this.transit = transit ? new DestroyerTransit(this.ships, ds.starts.length, transit) : null; // 列の艦はここで海域の外（まだ来ない）へ
     this.roles = transit && this.transit ? ColumnRoles.of(this.ships.slice(ds.starts.length, ds.starts.length + transit.ships), transit, this.transit.state) : null; // 見張りのいる片道の列だけ（v0.8.2 S2）
+    this.ships.forEach((d, i) => this.fires[i]!.useMounts(d.sprite)); // 砲口の閃光と弾の絵は艦の絵の砲座から（v0.10.1 IP1。絵だけ）
   }
 
   /** 隊の隻数（輸送船・駆潜艇込み） */

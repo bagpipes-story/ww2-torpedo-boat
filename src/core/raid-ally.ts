@@ -2,13 +2,19 @@
 // hold_range_m の輪を行き来する（旗艦が艦尾を向けて逃げる turn_away_m の外＝敵の目を引くが逃がさない）。torpedo_range_m の内で魚雷を扇で 1 回撃ち、輪の上から、探照灯を点けている・撃ったばかりの艦（gun_range_m の内）か sight_m の内の艦のうち最も近い 1 隻を砲で撃つ。
 // 砲は core/gunnery の updateGuns をそのまま（味方の駆逐艦の記録の砲。探照灯は使わず、見えている艦へ撃つ）。着弾が艦の船体に当たれば艦の hull_hp から引き、0 で沈み始める。
 // 敵からは大きい unit（見つける距離 × detect_factor）で、敵の砲の被害は HP（記録の hull_hp）から引く（core/raid-enemy）。乱数は seed+57（砲の散布）と seed+55（魚雷の狙いと信頼性）。
+// v0.10.1 IP2（ユーザーの要望 2026-12-05「駆逐艦の魚雷発射が魚雷艇と同じく正面から発射しているため、通常の駆逐艦と同じく両舷から射出するようにしてください。」）: 魚雷は中心線の上の
+//   旋回式の発射管から舷側へ撃つ（core/raid-tubes）。見越しの方位が艦首から左右どちらかの舷へ allies.tube_arc_deg の内なら針路はそのまま斉射を始め、外なら近い方の正横へ見越しを回す。
+//   斉射の間は針路を保ち、発射管 2 基（allies.tube_positions）を交互に舷側の発射点から見越し ± 扇で撃つ（艇首の向きには撃たない）。
+//   同じ要望の「実際に敵艦と距離詰めると主砲、副砲、敵の駆逐艦の魚雷から集中砲火浴びる」（core/raid-enemy-guns・raid-enemy-torpedoes）に合わせ、魚雷を撃ち終えたら旗艦から真っ直ぐ全速で
+//   離脱し（夜の雷撃の後に煙の中へ退いた史実の型。輪の上で粘る S0 の陽動の型は集中砲火の下では毎夜沈むだけ）、縁から sea.exit_margin_m の内で海域を出る（gone。砲は離脱の間も撃つ）。
 // Phaser 非依存・毎ステップ確保しない。
 import { clampToBounds } from './boat-motion';
 import { updateGuns, type ShellEvents } from './gunnery';
 import { raidRefreshHull, raidSinkShip } from './raid-enemy';
 import { raidDecoySide } from './raid-decoy';
 import { raidInterceptDeg } from './raid-policy';
-import { raidLaunch, raidSalvoHeading } from './raid-torpedoes';
+import { raidLaunchAt, raidSalvoHeading } from './raid-torpedoes';
+import { raidBeamHeading, raidTubePoint, raidTubeSide } from './raid-tubes';
 import { RAID_FLAGSHIP, type RaidAlly, type RaidWorld } from './raid-types';
 import { bearingDeg, steerShip } from './ship-ai';
 import { clamp, wrapDeg180 } from './units';
@@ -75,27 +81,35 @@ function stepAlly(w: RaidWorld, a: RaidAlly, dt: number, realDt: number): void {
   const side = wrapDeg180(raidDecoySide(w, null) - (toF + 180));
   if (a.orbitSign === 0 || Math.abs(side) > de.loiterArcDeg) a.orbitSign = side > 0 ? -1 : 1;
   let heading = d > al.holdRangeM + de.orbitBandM ? toF : toF + a.orbitSign * (90 - clamp((d - al.holdRangeM) / de.orbitBandM, -1, 1) * de.orbitCorrectDeg);
-  if (a.salvoLeft > 0) {
-    // 斉射の間は針路を保ち、salvo_interval_s おきに 1 本
-    heading = a.salvoHeadingDeg;
+  if (a.torpedoesLeft <= 0 && a.salvoLeft <= 0) {
+    // v0.10.1 IP2: 撃ち終えたら旗艦から真っ直ぐ全速で離脱（縁から exit_margin_m の内で海域を出る）
+    heading = toF + 180;
+    const m = su.rules.sea.exitMarginM;
+    if (a.state.x <= m || a.state.y <= m || a.state.x >= su.bounds.width - m || a.state.y >= su.bounds.height - m) a.gone = true;
+  } else if (a.salvoLeft > 0) {
+    // 斉射の間は針路を保ち、salvo_interval_s おきに 1 本（発射管 2 基を交互に・舷側の発射点から見越し ± 扇）
+    heading = a.state.headingDeg;
     a.salvoTimerS -= realDt;
     while (a.salvoLeft > 0 && a.salvoTimerS <= 0) {
       const k = a.salvoCount - a.salvoLeft;
-      if (!raidLaunch(w, a.unit, a.state, raidSalvoHeading(a.salvoHeadingDeg, k, a.salvoCount, al.torpedoSpreadDeg), k, kit.beamM / 2, su.allyReliability, su.allyErraticBiasDeg)) break;
+      const pt = raidTubePoint(a.state.x, a.state.y, a.state.headingDeg, kit.tubeOffsetsM[k % kit.tubeOffsetsM.length]!, a.salvoSide, (kit.beamM * kit.hitScale) / 2, w.scratch.pt);
+      if (!raidLaunchAt(w, a.unit, pt.x, pt.y, raidSalvoHeading(a.salvoHeadingDeg, k, a.salvoCount, al.torpedoSpreadDeg), d, su.allyReliability, su.allyErraticBiasDeg)) break;
       a.salvoLeft--;
       a.torpedoesLeft--;
       a.salvoTimerS += su.salvoIntervalS;
     }
   } else if (a.torpedoesLeft > 0 && d <= al.torpedoRangeM) {
-    // 魚雷の距離の内: 見越しへ艦首を合わせて扇で 1 回
+    // 魚雷の距離の内: 見越しの方位が発射管の射界（舷側）にあれば針路はそのまま扇で 1 回。無ければ近い方の正横へ回す
     if (Number.isNaN(a.aimErrDeg)) a.aimErrDeg = (w.rng.torpedo.next() * 2 - 1) * al.aimErrorDeg;
-    heading = raidInterceptDeg(w, a.state.x, a.state.y, su.allyTorpedo.speedMps) + a.aimErrDeg;
-    if (Math.abs(wrapDeg180(heading - a.state.headingDeg)) <= su.rules.player.fireAlignDeg) {
+    const aim = raidInterceptDeg(w, a.state.x, a.state.y, su.allyTorpedo.speedMps) + a.aimErrDeg;
+    const tube = raidTubeSide(a.state.headingDeg, aim, al.tubeArcDeg);
+    if (tube !== 0) {
       a.salvoLeft = a.torpedoesLeft;
       a.salvoCount = a.torpedoesLeft;
-      a.salvoHeadingDeg = a.state.headingDeg;
+      a.salvoHeadingDeg = aim;
+      a.salvoSide = tube;
       a.salvoTimerS = 0;
-    }
+    } else heading = raidBeamHeading(a.state.headingDeg, aim);
   }
   steerShip(a.state, heading, kit.ai.maxSpeedMps, kit.ai.turnRateDegS, kit.ai.accelMps2, dt);
   clampToBounds(a.state, su.bounds, kit.boundsMarginM);
@@ -115,6 +129,6 @@ function stepAlly(w: RaidWorld, a: RaidAlly, dt: number, realDt: number): void {
 export function stepRaidAllies(w: RaidWorld, dt: number, realDt: number): void {
   for (let i = 0; i < w.allies.length; i++) {
     const a = w.allies[i]!;
-    if (a.afloat) stepAlly(w, a, dt, realDt);
+    if (a.afloat && !a.gone) stepAlly(w, a, dt, realDt);
   }
 }

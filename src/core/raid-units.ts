@@ -1,5 +1,6 @@
 // 殴り込みモード（v0.10.0 S0）の unit（艇 12 ＋ 味方の駆逐艦 2）の小さな読み書き: 生きている unit の位置・煙幕の遮り・沈没・隊長艇の振り替え・人の操縦の旗。Phaser 非依存・確保しない。
 import type { BoatState } from './boat-motion';
+import { RAID_ROLE_FLANK } from './raid-data';
 import { RAID_PH_APPROACH, RAID_PH_ATTACK, RAID_PH_GONE, RAID_PH_LOST, RAID_PH_WITHDRAW, type RaidAlly, type RaidBoat, type RaidSquad, type RaidWorld } from './raid-types';
 import { losBlocked } from './smoke';
 
@@ -10,7 +11,7 @@ export function raidUnitState(w: RaidWorld, u: number): BoatState | null {
     return b.afloat && !b.gone ? b.state : null;
   }
   const a = w.allies[u - w.boats.length]!;
-  return a.afloat ? a.state : null;
+  return a.afloat && !a.gone ? a.state : null;
 }
 
 /** 線分がどれかの隊の煙幕に遮られているか（煙の無い隊は activeSmoke が 0 で飛ばす） */
@@ -80,7 +81,8 @@ export function raidSinkAlly(w: RaidWorld, a: RaidAlly): void {
 
 /**
  * 人が隊 i に乗る・降りる（ユーザーの決め U-A1: 乗っている間は方針が隊長艇を動かさず manualInput を読み、降りれば方針に戻る）。
- * 降りた隊は魚雷が残っていれば寄り直し（役は次のステップに艦隊の全体方針が割り振り直す＝core/raid-doctrine）、無ければ離脱。撃っている最中と終わった隊は段を変えない。S0 の模擬は呼ばない（世界の配線は後の段）
+ * 降りた隊は魚雷が残っていれば寄り直し（役は次のステップに艦隊の全体方針が割り振り直す＝core/raid-doctrine）、無ければ離脱。撃っている最中と終わった隊は段を変えない。模擬は呼ばない
+ * （v0.10.1 S1a から戦闘の画面の systems/raid-battle が乗り換えで呼ぶ。降りるのは core/raid-manual の raidLeaveSquad）
  */
 export function raidSetManual(w: RaidWorld, i: number, on: boolean): void {
   const sq = w.squads[i]!;
@@ -96,5 +98,8 @@ export function raidSetManual(w: RaidWorld, i: number, on: boolean): void {
   sq.blown = false;
   sq.ready = false;
   sq.released = false;
+  // 奇襲の側は降りた所から選び直す（側面の役の正横は全体方針が割り振ったまま）。円を回る向きはどの役も選び直す
+  if (sq.role !== RAID_ROLE_FLANK) sq.sideDeg = NaN;
   sq.sideTimerS = 0;
+  sq.circleSign = 0;
 }

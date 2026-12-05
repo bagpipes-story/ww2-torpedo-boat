@@ -3,6 +3,7 @@
 // 画面ができてから 0.3 秒は押下を受けない（一時停止を押した指の 2 度押しで再開しない）。作るのは 1 回だけ（§7）。
 // v0.7.1 S3: 下の段の中央に「音」ボタン（音: オン ⇄ 音: オフ。Title のボタンと同じ値＝systems/sfx-settings）。開いた時に低いボタンの音。
 // v0.7.2 S1: 「音」のすぐ上に「曲」ボタン（曲: オン ⇄ 曲: オフ。Title の「曲」と同じ値・「音」とは別。S1 は任務の曲がまだ無いので、押しても設定と題が変わるだけ）。
+// v0.10.1 S1a: 止めた世界のシーンと Hud の鍵（systems/pause-control の PauseTarget。殴り込みは Raid・RaidHud）と左下の文（殴り込みは「出撃をやめる」）を受ける。無ければ Mission・Hud・「任務をやめる」。
 import Phaser from 'phaser';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, SCENE_KEYS } from '../config/game-config';
 import {
@@ -40,6 +41,7 @@ import { sfxCue } from '../systems/sfx-bus';
 import { musicEnabled, setMusicEnabled, setSoundEnabled, soundEnabled } from '../systems/sfx-settings';
 import { HoldConfirmButton } from '../ui/hold-confirm-button';
 import { MenuButton, addBuildLabel } from '../ui/menu-ui';
+import type { PauseTarget } from '../systems/pause-control';
 
 export class PauseScene extends Phaser.Scene {
   private resume?: MenuButton;
@@ -48,9 +50,16 @@ export class PauseScene extends Phaser.Scene {
   private musicBtn?: MenuButton;
   /** 二重遷移の防止 */
   private leaving = false;
+  /** 止めた世界と Hud のシーン・左下の文（init で受ける） */
+  private target: PauseTarget = { world: SCENE_KEYS.mission, hud: SCENE_KEYS.hud };
 
   constructor() {
     super(SCENE_KEYS.pause);
+  }
+
+  init(data: unknown): void {
+    const d = data as Partial<PauseTarget> | undefined;
+    this.target = d && typeof d.world === 'string' && typeof d.hud === 'string' ? (d as PauseTarget) : { world: SCENE_KEYS.mission, hud: SCENE_KEYS.hud };
   }
 
   create(): void {
@@ -66,11 +75,11 @@ export class PauseScene extends Phaser.Scene {
     this.back(PAUSE_SOUND_X, RESULT_BUTTON_Y, PAUSE_SOUND_W, RESULT_BUTTON_H);
     this.back(PAUSE_SOUND_X, PAUSE_MUSIC_Y, PAUSE_SOUND_W, RESULT_BUTTON_H);
     this.add.text(GAME_WIDTH / 2, PAUSE_TITLE_Y, PAUSE_TITLE_JA, hudTextStyle(PAUSE_TITLE_PX, HUD_COLOR_STRONG)).setOrigin(0.5).setDepth(DEPTH.hud);
-    this.add.text(GAME_WIDTH / 2, PAUSE_NOTE_Y, PAUSE_NOTE_JA, hudTextStyle(PAUSE_NOTE_PX, HUD_COLOR)).setOrigin(0.5).setDepth(DEPTH.hud);
+    this.add.text(GAME_WIDTH / 2, PAUSE_NOTE_Y, this.target.noteJa ?? PAUSE_NOTE_JA, hudTextStyle(PAUSE_NOTE_PX, HUD_COLOR)).setOrigin(0.5).setDepth(DEPTH.hud);
     this.resume = new MenuButton(this, { x: MENU_PRIMARY_X, y: RESULT_BUTTON_Y, w: MENU_PRIMARY_W, h: RESULT_BUTTON_H, title: PAUSE_RESUME_JA, titlePx: RESULT_BUTTON_PX, align: 'center' }, () => this.leave(false));
     this.quit = new HoldConfirmButton(
       this,
-      { x: RESULT_LIST_X, y: RESULT_BUTTON_Y, w: MENU_PRIMARY_W, h: RESULT_BUTTON_H, title: PAUSE_QUIT_JA, titlePx: RESULT_BUTTON_PX, sub: PAUSE_QUIT_SUB_JA, holdMs: PAUSE_QUIT_HOLD_MS, barColor: PAUSE_QUIT_BAR_COLOR, barH: PAUSE_QUIT_BAR_H },
+      { x: RESULT_LIST_X, y: RESULT_BUTTON_Y, w: MENU_PRIMARY_W, h: RESULT_BUTTON_H, title: this.target.quitJa ?? PAUSE_QUIT_JA, titlePx: RESULT_BUTTON_PX, sub: this.target.quitSubJa ?? PAUSE_QUIT_SUB_JA, holdMs: PAUSE_QUIT_HOLD_MS, barColor: PAUSE_QUIT_BAR_COLOR, barH: PAUSE_QUIT_BAR_H },
       () => this.leave(true),
     );
     // 「音」ボタン（v0.7.1 S3）: 押すたびに切り替えて覚える（オンにした時はボタンの音が鳴る）。一時停止を開いた合図は低いボタンの音（消音なら鳴らない）
@@ -111,13 +120,13 @@ export class PauseScene extends Phaser.Scene {
     if (this.leaving) return;
     this.leaving = true;
     if (quit) {
-      // Mission を止めると Hud も止まる（Mission の SHUTDOWN）。一覧（Title）へ
-      this.scene.stop(SCENE_KEYS.mission);
+      // 世界（Mission・Raid）を止めると Hud も止まる（世界の SHUTDOWN）。一覧（Title）へ
+      this.scene.stop(this.target.world);
       this.scene.start(SCENE_KEYS.title);
       return;
     }
-    this.scene.resume(SCENE_KEYS.mission);
-    this.scene.resume(SCENE_KEYS.hud);
+    this.scene.resume(this.target.world);
+    this.scene.resume(this.target.hud);
     this.scene.stop();
   }
 }

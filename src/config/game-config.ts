@@ -3,6 +3,7 @@ import { logicalWidthFor, renderScaleFor } from '../core/screen';
 import { parseRaidOverride, type RaidOverride } from '../core/sortie';
 import { startScreenFit } from './screen-fit';
 import { artTexDensity } from './ship-art-config';
+import { DEBUG_RAID_STAGE } from './debug-raid'; // 殴り込みの直行（v0.10.1 S1a）の &raid=<面> は港内空襲の上書きにしない
 
 /** 論理座標の高さ（固定）。幅は起動時の横持ちの縦横比で決める（v0.5.1 実機 1 回目） */
 export const GAME_HEIGHT = 720;
@@ -167,7 +168,7 @@ export const DEBUG_GRID_OFF = DEBUG_ENABLED && new URLSearchParams(window.locati
 /** ?debug（&title なし）: Title・Briefing を飛ばして us_02 の Mission へ直行し、Result の「もう一度」も Mission へ（v0.3.5 までと同じ流れ。既存のヘッドレスと実機の数値比べの URL がそのまま動く）。?debug&title で Title から通す */
 export const DEBUG_DIRECT_MISSION = DEBUG_ENABLED && !new URLSearchParams(window.location.search).has('title');
 /** 港内空襲の上書き（docs/02 §6.8）。通し（&title）: &raid＝必ず起こす、&noraid＝起こさない、&raid=disperse|stay|hit＝起こす（hit は至近弾、stay は無傷に固定。選ぶのは Briefing）。直行: &raid=disperse|stay|hit だけが効き、その結果で出撃する（直行は空襲を振らないので、他は空襲なし） */
-export const DEBUG_RAID_OVERRIDE: RaidOverride = DEBUG_ENABLED
+export const DEBUG_RAID_OVERRIDE: RaidOverride = DEBUG_ENABLED && !Number.isFinite(DEBUG_RAID_STAGE)
   ? parseRaidOverride(new URLSearchParams(window.location.search).get('raid'), new URLSearchParams(window.location.search).has('noraid'))
   : 'none';
 /** ?debug&seed=N: 出撃の seed を固定（Result の seed と同じ値で任務の乱数を再現する。空襲を振るのは通しだけなので、空襲の夜まで再現するのは ?debug&title&seed=N。0 と負は無視） */
@@ -232,7 +233,7 @@ export const SCENE_KEYS = {
   /** 曲の試聴の場（v0.7.2 S1。?sfxlab の時だけ Boot から） */
   musicLab: 'MusicLab',
   /** ストア（v0.9.0 S1。Title の左上の「ストア」から。13 任務の達成か ?debug&store=1 で開く） */
-  store: 'Store',
+  store: 'Store', raid: 'Raid', raidHud: 'RaidHud', // 殴り込みモードの戦闘とその HUD（v0.10.1 S1a。scenes/raid-scene・raid-hud-scene。S1a は ?debug&raid=<面> の直行だけ＝config/debug-raid）
 } as const;
 
 /** 艇の絵の鍵（v0.6.0: 艇ごとに 1 枚。Boot が遊べる任務の自艇と僚艇の寸法から 1 回だけ作る。T-38 は Elco より小さい） */

@@ -15,6 +15,7 @@ import { GUNBOAT_GUN_SEED_OFFSET, type PtCheck, type PtEvents, type PtHull, type
 import { ptHeldFlashM } from '../core/pt-target';
 import { enemyDetectRangeM, speedFactorForBand, type VisibilityParams } from '../core/visibility';
 import { createGunboatCredit, noteGunboatGun, type GunboatCredit } from './gunboat-credit';
+import { gunMountsForSprite } from './mount-shells';
 import { PtGun } from './pt-gun';
 import type { PtTargets } from './pt-target';
 import type { SplashPool } from './splash-pool';
@@ -65,6 +66,7 @@ export class Gunboat {
     this.sprite = scene.add.image(b.x, b.y, boatTextureKey(p.boatId)).setTint(ESCORT_TINT).setScale(artImageScale(boatTextureKey(p.boatId))).setAngle(b.headingDeg).setDepth(DEPTH.playerBoat).setVisible(false);
     this.label = scene.add.text(b.x, b.y + ESCORT_LABEL_OFFSET_M, p.labelJa, hudTextStyle(ESCORT_LABEL_FONT_PX, ESCORT_TEXT_COLOR)).setOrigin(0.5, 0).setAlign('center').setDepth(DEPTH.playerBoat).setVisible(false);
     this.gun = new PtGun(scene, p.gun, kit.seed, b, ctx.pts, kit.pt, kit.events, kit.splashes, kit.onFate, { seedOffset: GUNBOAT_GUN_SEED_OFFSET, tint: GUNBOAT_TRACER_TINT, ring: false });
+    this.gun.setMounts(gunMountsForSprite(this.sprite, p.gun.groups)); // 前後の 25 mm の銃座から（v0.10.1 IP1。絵だけ）
   }
 
   /** 固定ステップ（輸送隊の段の直後。dt は time_scale 込み）: 判断 → 運動 → 帯 → valid を船体へ。ptTarget は米PT の隊の今の標的（0 = 自艇）、visRange2 は自艇の視程の二乗 */

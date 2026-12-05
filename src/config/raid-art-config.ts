@@ -1,0 +1,48 @@
+// 殴り込みモード（v0.10.1 S1a。CLAUDE.md §2「殴り込みモード」）の戦闘の絵とカメラの見せ方の定数。ゲームの強さの値ではない（論理に効く値は data/raid.json のまま）。何も import しない。
+// 絵は任務の物をそのまま使う（艇 tex-boat-us_elco80・艦 tex-battleship-fuso・tex-cruiser-mogami・tex-destroyer・味方の青いフレッチャー級 tex-destroyer-ally-us・輪 tex-evac-ring・魚雷・雷跡・弾・水柱）。
+
+/** 隊の番号（隊長艇の上の「1」〜「4」。jp_03 の隊の番号と同じ置き方）: 画面の上の文字 px と、隊長艇の中心から上へ画面 px（ズームに依らず同じ大きさ） */
+export const RAID_SQUAD_LABEL_PX = 22;
+export const RAID_SQUAD_LABEL_OFFSET_PX = 30;
+/** 隊の番号の色: 乗っている隊・方針で動く隊・離脱している隊（魚雷を撃ち終えて海域の外へ） */
+export const RAID_SQUAD_COLOR_BOARDED = '#ffe27a';
+export const RAID_SQUAD_COLOR_AUTO = '#9fd0ff';
+export const RAID_SQUAD_COLOR_OUT = '#7a8796';
+/** 乗っている隊の隊長艇の輪（tex-evac-ring を流用）: 半径 m・色（乗っているだけ＝方針のまま・人の操縦）・濃さ */
+export const RAID_BOARD_RING_M = 55;
+export const RAID_BOARD_RING_TINT_AUTO = 0xffe27a;
+export const RAID_BOARD_RING_TINT_MANUAL = 0x7fe0d0;
+export const RAID_BOARD_RING_ALPHA = 0.85;
+/** 探照灯の扇の濃さ（任務は 1 隻ずつで 0.2。殴り込みは 5〜7 隻の扇が重なって海が白く飛ぶので薄く。煙幕で線が切れた時はこれに任務と同じ倍率を掛ける） */
+export const RAID_SEARCHLIGHT_ALPHA = 0.11;
+/** 水柱のプール（任務の 32 より多い。艦 7 隻の主砲と 25mm・味方の駆逐艦の砲）と、砲口の閃光の Image の数 */
+export const RAID_SPLASH_POOL = 64;
+export const RAID_MUZZLE_POOL = 16;
+/** 雷跡の点のプール（魚雷 68 本が同時に走れる海。任務は 240） */
+export const RAID_WAKE_DOT_POOL = 360;
+/** カメラ: 見張り（押している間）とピンチの引きの下限（12 × 10 km の海。任務の camera_zoom_min 0.5 より引く）。既定と上限は任務と同じ data の camera_zoom_default・max */
+export const RAID_ZOOM_MIN = 0.32;
+/** 魚雷の命中・艇の沈没でカメラを揺らすのは、カメラの追う点からこの距離の内だけ（m。遠くの隊の命中では揺らさない） */
+export const RAID_SHAKE_NEAR_M = 1600;
+/**
+ * 艇の機銃の曳光弾（絵だけ。systems/raid-mg-view）: Image のプールの数（Elco 80 の速い組 480 発/分・500 m/秒 × time_scale 5 で射程 600 m を 0.24 秒＝1 隻に 2 発ほど。12 隻みなが撃っても 24 発。
+ * 尽きれば古い玉から使い直す）・1 発ごとの向きの散らばり（度。発の通し番号の hash で ±半分）・1 フレームに 1 隻が出す上限（長いフレームの後に同じ点へ溜めて出さない）。
+ * 間隔・速さ・消える距離は艇の gun_battery（boats.json）
+ */
+export const RAID_MG_TRACER_POOL = 48;
+export const RAID_MG_SPREAD_DEG = 4;
+export const RAID_MG_SPAWN_MAX_PER_FRAME = 2;
+/**
+ * v0.10.1 IP2（ユーザーの要望 2026-12-05「…主砲、副砲、敵の駆逐艦の魚雷から集中砲火…」）: 扶桑型・最上の主砲（味方の駆逐艦がいる夜の main の組）の絵: 飛んでいる弾の点の大きさの倍・砲口の閃光の
+ * 大きさの倍（任務の MUZZLE_FLASH_SCALE に掛ける）・着弾の水柱の大きさの倍（任務の SPLASH_SCALE_MISS・HIT に掛ける）。ヘッドレスの画面写しで決めた見え方
+ */
+export const RAID_MAIN_SHELL_SCALE = 1.6;
+export const RAID_MAIN_MUZZLE_SCALE = 2.2;
+export const RAID_MAIN_SPLASH_SCALE = 1.9;
+/**
+ * v0.10.1 IP2: 護衛の駆逐艦が味方の駆逐艦へ撃つ九三式の絵（systems/raid-torpedo-view の 2 つ目）: 魚雷の絵の色（味方の魚雷と見分ける赤み）・雷跡の点の濃さの倍（九三式は航跡がほぼ見えない＝薄く。
+ * 0 にはしない＝上から見る殴り込みの画面で向かってくるのが分かる）・雷跡の点のプール（護衛 6 隻 × 8 本）
+ */
+export const RAID_ENEMY_TORPEDO_TINT = 0xffa080;
+export const RAID_ENEMY_WAKE_ALPHA_FACTOR = 0.5;
+export const RAID_ENEMY_WAKE_DOT_POOL = 120;

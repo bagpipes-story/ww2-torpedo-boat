@@ -1,11 +1,12 @@
 // 殴り込みモード（v0.10.0 S0・S0b で面と全体方針）の 1 夜の設定を data から組む（core/raid-types の RaidSetup）。艇・魚雷・艦の値は任務と同じ読み出し（config/game-data・
 // systems/destroyer-setup・config/magazine-data）で、殴り込みだけの値は data/raid.json（config/raid-data の検査 V-G1〜V-G7 を通す）。面（1〜。6 面からは伸び）ごとに敵が替わる。
 // Phaser 非依存・window を読まない（模擬と tests、後の段の世界が使う）。S0 は装備デフォルト・史実モードなし（ストアの装備と史実モードを殴り込みに通すのは後の段）。
-import { getBoatDamageParams, getBoatRecord, getBoatSmokeParams, getBoatTorpedoCount, getEnemyRecord, getTorpedoRecord, getVisibilityParams, type GameData } from '../config/game-data';
+import { getBoatDamageParams, getBoatRecord, getBoatSmokeParams, getBoatTorpedoCount, getEnemyRecord, getEnemyShipGuns, getTorpedoRecord, getVisibilityParams, type GameData } from '../config/game-data';
 import { magazineRuleOf } from '../config/magazine-data';
 import { getTorpedoDefenseParams, raidHullHp, torpedoWakeVisible, validateRaid } from '../config/raid-data';
 import { FIXED_STEP_S } from '../config/step-config';
 import { boatParamsFromData } from '../core/boat-motion';
+import type { GunParams, GunneryParams } from '../core/gunnery';
 import { raidDoctrineIndex, raidStageRule, type RaidRules } from '../core/raid-data';
 import type { RaidForce, RaidSetup, RaidShipKit, RaidStageSetup } from '../core/raid-types';
 import { torpedoParamsFromData, torpedoReliabilityFromData } from '../core/torpedo';
@@ -13,9 +14,26 @@ import { torpedoDefenseEngagements } from '../core/torpedo-defense';
 import { ktToMps } from '../core/units';
 import { destroyerSetup } from './destroyer-setup';
 
-function shipKit(data: GameData, enemyId: string, hitsOverride: number | null): RaidShipKit {
+/**
+ * 艦 1 種の値。v0.10.1 IP2: 味方の駆逐艦がいる夜の砲の組（light＝priority_gun_ids でない砲・priority＝priority_gun_ids の砲・main＝記録の ship_guns）と、
+ * 雷撃の本数 tubes と発射管の位置（艦首 0・艦尾 1 の割合 → 当たりの船体の中心から艦首へ m）
+ */
+function shipKit(data: GameData, rules: RaidRules, enemyId: string, hitsOverride: number | null, tubes: number, tubePositions: readonly number[]): RaidShipKit {
   const d = destroyerSetup(data, [], enemyId, hitsOverride, data.hitRateModel.world.ship_hit_scale, false);
-  return { enemyId, ...d.spec, ai: d.shipAi, gunnery: d.gunnery, passRadius2: d.passRadius2, baseDetectM: d.baseDetectM, hullHp: raidHullHp(data, enemyId), magazine: magazineRuleOf(data, enemyId) };
+  const prio = rules.enemy.shipFire.priorityGunIds;
+  const groupOf = (guns: GunParams[]): GunneryParams | null => (guns.length === 0 ? null : { ...d.gunnery, guns });
+  const hullM = d.spec.lengthM * d.spec.hitScale;
+  return {
+    enemyId, ...d.spec, ai: d.shipAi, gunnery: d.gunnery, passRadius2: d.passRadius2, baseDetectM: d.baseDetectM, hullHp: raidHullHp(data, enemyId), magazine: magazineRuleOf(data, enemyId),
+    lightGunnery: { ...d.gunnery, guns: d.gunnery.guns.filter((g) => !prio.includes(g.id)) }, priorityGunnery: groupOf(d.gunnery.guns.filter((g) => prio.includes(g.id))), mainGunnery: groupOf(getEnemyShipGuns(data, enemyId)),
+    torpedoTubes: tubes, tubeOffsetsM: tubePositions.map((f) => (0.5 - f) * hullM),
+  };
+}
+
+/** 面の艦の値（護衛の雷撃は data の enemy.torpedo_attack.ship_ids の艦だけ） */
+function enemyKit(data: GameData, rules: RaidRules, enemyId: string, hitsOverride: number | null): RaidShipKit {
+  const ta = rules.enemy.torpedoAttack;
+  return shipKit(data, rules, enemyId, hitsOverride, ta.shipIds.includes(enemyId) ? ta.torpedoes : 0, ta.tubePositions);
 }
 
 /** n 面の敵（旗艦 → 護衛の順の kits・位置・速さ・見張り・レーダーの見張り艦・魚雷への射撃） */
@@ -23,7 +41,7 @@ export function raidStageSetup(data: GameData, rules: RaidRules, n: number): Rai
   const base = rules.stages[Math.min(n, rules.stages.length) - 1];
   if (!base) throw new Error(`殴り込みの面（${n}）は 1 以上の整数`);
   const sg = raidStageRule(rules, n, getEnemyRecord(data, base.flagship.enemyId).torpedo_hits_to_sink);
-  const kits = [shipKit(data, sg.flagship.enemyId, sg.flagship.hitsToSink), ...sg.escorts.map((e) => shipKit(data, e.enemyId, null))];
+  const kits = [enemyKit(data, rules, sg.flagship.enemyId, sg.flagship.hitsToSink), ...sg.escorts.map((e) => enemyKit(data, rules, e.enemyId, null))];
   const defense = getTorpedoDefenseParams(data, sg.defenseFactor);
   return {
     n, durationS: sg.durationS ?? rules.sea.durationS, kits, stationBearingDeg: [0, ...sg.escorts.map((e) => e.station.bearingDeg)], stationRangeM: [0, ...sg.escorts.map((e) => e.station.rangeM)],
@@ -41,6 +59,7 @@ export function buildRaidSetup(data: GameData, stage = 1, checked?: RaidRules): 
   const boat = getBoatRecord(data, rules.player.boatId);
   const torp = getTorpedoRecord(data, rules.player.torpedoId);
   const allyTorp = getTorpedoRecord(data, rules.allies.torpedoId);
+  const enemyTorp = getTorpedoRecord(data, rules.enemy.torpedoAttack.torpedoId);
   const smoke = getBoatSmokeParams(data, rules.player.boatId);
   if (!smoke) throw new Error(`raid.json: ${rules.player.boatId} に煙幕が無い`);
   return {
@@ -51,7 +70,8 @@ export function buildRaidSetup(data: GameData, stage = 1, checked?: RaidRules): 
     torpedoWakeVisible: torpedoWakeVisible(data, rules.player.torpedoId), allyTorpedoWakeVisible: torpedoWakeVisible(data, rules.allies.torpedoId),
     salvoIntervalS: launch.salvo_interval_s, salvoSpacingDeg: launch.salvo_spacing_deg, launchOffsetM: boat.beam_m / 2,
     vis: getVisibilityParams(data, rules.sea.moon, false), stage: raidStageSetup(data, rules, stage),
-    ally: shipKit(data, rules.allies.enemyId, null), allyTorpedo: torpedoParamsFromData(allyTorp, launch.arming_distance_m, launch.erratic_period_s), allyReliability: torpedoReliabilityFromData(allyTorp), allyErraticBiasDeg: allyTorp.reliability.jitter_deg,
+    ally: shipKit(data, rules, rules.allies.enemyId, null, rules.allies.torpedoes, rules.allies.tubePositions), allyTorpedo: torpedoParamsFromData(allyTorp, launch.arming_distance_m, launch.erratic_period_s), allyReliability: torpedoReliabilityFromData(allyTorp), allyErraticBiasDeg: allyTorp.reliability.jitter_deg,
+    enemyTorpedo: torpedoParamsFromData(enemyTorp, launch.arming_distance_m, launch.erratic_period_s), enemyReliability: torpedoReliabilityFromData(enemyTorp), enemyErraticBiasDeg: enemyTorp.reliability.jitter_deg,
   };
 }
 

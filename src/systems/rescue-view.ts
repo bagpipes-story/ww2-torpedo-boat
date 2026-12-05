@@ -4,6 +4,7 @@
 // 読むだけ（世界の状態・AI・乱数に書かない）。フィッチの砲火の閃光と水柱は世界の水柱のプール（SplashPool の muzzle・splash）＝絵が出すので音（遠い砲・水柱）も鳴る（音は絵と HUD に従う）。
 // 機雷原の区画（data の fields の矩形）は描かない（v0.8.5 IP1。実機 1 回目のユーザー「わざわざ赤くエリアを示さなくていい」。機雷は見えた物だけ＝昼の 150 m）。
 // §7: 物は起動時に数を決めて作り（群 ≤ 16・機雷 ≤ 64・ブイ ≤ BUOY_MAX）、毎フレームは変わった時だけ setVisible・setFrame・setText・setAlpha。平方根なし。
+// v0.10.1 IP1（ユーザーの実機の感想「射出元が艦の中心から全部出ているため不自然」）: フィッチの砲火の閃光は絵の 5 インチ砲の砲座から（S ボートの側を向く砲を順に。systems/mount-shells）。
 import type Phaser from 'phaser';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS, artImageScale, boatTextureKey } from '../config/game-config';
 import { hudTextStyle, RETURN_RING_TEX_RADIUS_UNITS } from '../config/ui-config';
@@ -12,7 +13,7 @@ import { rescueArtScale } from '../assets/rescue-art';
 import {
   BUOY_INSET_M, BUOY_MAX, BUOY_SPACING_M,
   CORRY_ALPHA_FROM, CORRY_ALPHA_STEPS, CORRY_ALPHA_TO, CORRY_LIST_SCALE_X, CORRY_OIL_ALPHA, CORRY_OIL_RADIUS_M, CORRY_SETTLE_DEG, CORRY_TINT,
-  FITCH_FIRE_INTERVAL_S, FITCH_RING_ALPHA, FITCH_RING_COLOR, FITCH_SPLASH_OFFSETS,
+  FITCH_FIRE_GUNS, FITCH_FIRE_INTERVAL_S, FITCH_RING_ALPHA, FITCH_RING_COLOR, FITCH_SPLASH_OFFSETS,
   LANE_FILL_ALPHA, LANE_FILL_COLOR,
   RESCUE_TEX_ALLY_SHIP, RESCUE_TEX_BUOY, RESCUE_TEX_MINE, RESCUE_TEX_SURVIVORS, SHIP_LABEL_COLOR, SHIP_LABEL_FONT_PX, SHIP_LABEL_GAP,
   SURVIVOR_HEADS_MAX, SURVIVOR_LABEL_COLOR, SURVIVOR_LABEL_DY, SURVIVOR_LABEL_FONT_PX, SURVIVOR_TEX_UNITS,
@@ -21,7 +22,9 @@ import { corryLabelSpot } from '../ui/rescue-label-spot';
 import { MINE_SEEN } from '../core/minefield';
 import type { PtSection } from '../core/pt-boats';
 import type { FriendlyState } from '../core/friendly-boats';
+import type { GunMounts, MountPoint, MountPose } from '../core/gun-mounts';
 import { FriendlyBoatsView } from './friendly-boats-view';
+import { gunMountsForSprite } from './mount-shells';
 import type { SplashPool } from './splash-pool';
 import type { WorldSetup } from './world-setup';
 
@@ -60,6 +63,10 @@ export class RescueView {
   private fireN = 0;
   private readonly fitchX: number;
   private readonly fitchY: number;
+  /** フィッチの砲座（v0.10.1 IP1。無ければ中心から）・姿勢（止まっている）・砲口の点 */
+  private readonly fitchMounts: GunMounts | null;
+  private readonly fitchPose: MountPose;
+  private readonly pt: MountPoint = { x: 0, y: 0 };
   private readonly friendly: FriendlyBoatsView | null;
 
   constructor(
@@ -84,6 +91,8 @@ export class RescueView {
     this.ring = scene.add.image(r.fitch.x, r.fitch.y, TEXTURE_KEYS.returnRing).setScale(r.fitch.ringM / RETURN_RING_TEX_RADIUS_UNITS / RENDER_SCALE).setTint(FITCH_RING_COLOR).setAlpha(FITCH_RING_ALPHA).setDepth(DEPTH.returnRing);
     const shipScale = artImageScale(RESCUE_TEX_ALLY_SHIP);
     this.fitch = scene.add.image(r.fitch.x, r.fitch.y, RESCUE_TEX_ALLY_SHIP).setScale(shipScale).setAngle(r.fitch.headingDeg).setDepth(DEPTH.destroyer);
+    this.fitchMounts = gunMountsForSprite(this.fitch, FITCH_FIRE_GUNS);
+    this.fitchPose = { x: r.fitch.x, y: r.fitch.y, headingDeg: r.fitch.headingDeg };
     this.oil = scene.add.image(r.corry.x, r.corry.y, TEXTURE_KEYS.oilSlick).setScale(CORRY_OIL_RADIUS_M / EXPLOSION_RING_RADIUS_UNITS / RENDER_SCALE).setAlpha(CORRY_OIL_ALPHA).setDepth(DEPTH.wake);
     this.corryHeading = r.corry.headingDeg;
     this.corry = scene.add.image(r.corry.x, r.corry.y, RESCUE_TEX_ALLY_SHIP).setScale(shipScale * CORRY_LIST_SCALE_X, shipScale).setAngle(r.corry.headingDeg).setTint(CORRY_TINT).setAlpha(CORRY_ALPHA_FROM).setDepth(DEPTH.destroyer);
@@ -189,7 +198,13 @@ export class RescueView {
     const b = q.boats[target]!;
     const o = FITCH_SPLASH_OFFSETS[this.fireN % FITCH_SPLASH_OFFSETS.length]!;
     this.fireN++;
-    this.splashes.muzzle(this.fitchX, this.fitchY, true);
+    const mz = this.pt;
+    if (this.fitchMounts) this.fitchMounts.muzzle(mz, 0, 0, this.fitchPose, b.x, b.y); // S ボートの側を向く 5 インチ砲の砲口（v0.10.1 IP1）
+    else {
+      mz.x = this.fitchX;
+      mz.y = this.fitchY;
+    }
+    this.splashes.muzzle(mz.x, mz.y, true);
     this.splashes.splash(b.x + o[0], b.y + o[1], false);
   }
 

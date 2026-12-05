@@ -56,8 +56,10 @@ describe('今の記録と data は main 0176202 のまま（新しい記録・�
 
 describe('戦艦（扶桑型）と重巡（最上型）の記録（spec §4.3）', () => {
   it('鍵（ijn_destroyer の鍵に ship_class を足した形。戦艦は magazine も）・艦種・寸法・速さ・沈む本数', () => {
-    expect(Object.keys(rec('ijn_battleship_fuso'))).toEqual([...KEYS.slice(0, 13), 'magazine', ...KEYS.slice(13)]);
-    expect(Object.keys(rec('ijn_cruiser_mogami'))).toEqual(KEYS);
+    // v0.10.1 IP2: guns の後ろに ship_guns（主砲。殴り込みで味方の駆逐艦だけを撃つ＝13 任務は読まない）
+    const withMain = [...KEYS.slice(0, 14), 'ship_guns', ...KEYS.slice(14)];
+    expect(Object.keys(rec('ijn_battleship_fuso'))).toEqual([...withMain.slice(0, 13), 'magazine', ...withMain.slice(13)]);
+    expect(Object.keys(rec('ijn_cruiser_mogami'))).toEqual(withMain);
     const pick = (id: string): unknown[] => ['name_ja', 'ship_class', 'length_m', 'beam_m', 'speed_max_kt', 'speed_typical_kt', 'turn_rate_deg_s', 'accel_mps2', 'hull_hp', 'hull_circles', 'torpedo_hits_to_sink'].map((k) => rec(id)[k]);
     expect(pick('ijn_battleship_fuso')).toEqual(['戦艦（扶桑型）', 'battleship', 212.75, 33.1, 24.7, 18, 0.8, 0.15, 2000, 9, 6]);
     expect(pick('ijn_cruiser_mogami')).toEqual(['重巡洋艦（最上型）', 'heavy_cruiser', 200.6, 20.2, 35, 18, 1.2, 0.2, 1000, 8, 3]);

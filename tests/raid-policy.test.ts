@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { RAID_DOCTRINE_ASSAULT, RAID_DOCTRINE_DECOY_STEALTH, RAID_DOCTRINE_ENVELOP, RAID_DOCTRINE_IDS, RAID_ROLE_ASSAULT, RAID_ROLE_DECOY, RAID_ROLE_FLANK, RAID_ROLE_STEALTH } from '../src/core/raid-data';
 import { raidActiveDoctrine, raidSetDoctrine } from '../src/core/raid-doctrine';
-import { RAID_FLAGSHIP, RAID_PH_APPROACH, RAID_PH_ATTACK, RAID_PH_LOST, RAID_PH_ORBIT, RAID_PH_RUN_IN, RAID_PH_WITHDRAW } from '../src/core/raid-types';
+import { RAID_FLAGSHIP, RAID_PH_APPROACH, RAID_PH_ATTACK, RAID_PH_GONE, RAID_PH_LOST, RAID_PH_ORBIT, RAID_PH_RUN_IN, RAID_PH_WITHDRAW } from '../src/core/raid-types';
 import { wrapDeg180 } from '../src/core/units';
 import { bearingDeg } from '../src/core/ship-ai';
 import { RAID_SETUP, dist, raidRun, raidSetup, raidWorld } from './raid-kit';
@@ -63,9 +63,10 @@ describe('陽動＋奇襲', () => {
     }
   });
 
-  it('2 隊以上なら番号の小さい隊が陽動（輪を回り・閃光を出し続け・旗艦の目を引く）でほかは奇襲。ほかの隊が終われば陽動は強襲に変わる', () => {
+  it('2 隊以上なら番号の小さい隊が陽動（輪を回り・閃光を出し続け・旗艦の目を引く）でほかは奇襲。ほかの隊が終われば陽動は強襲に変わる（attack_when_alone）か離脱する', () => {
     let drewEyes = 0;
     let turnedAssault = 0;
+    let withdrew = 0;
     for (const seed of SEEDS) {
       const w = raidWorld(3, 0, 'decoy_stealth', seed);
       const decoy = w.squads[0]!;
@@ -94,9 +95,15 @@ describe('陽動＋奇襲', () => {
       expect(dark / orbitSteps, `seed ${seed}`).toBeLessThan(0.02);
       if (eyed / orbitSteps > 0.5) drewEyes++;
       if (decoy.role === RAID_ROLE_ASSAULT && decoy.decoyDone) turnedAssault++;
+      // 魚雷を持ったまま離脱した陽動（attack_when_alone が偽の時。v0.10.1 IP1 の帯の較正）
+      if (decoy.role === RAID_ROLE_DECOY && (decoy.phase === RAID_PH_WITHDRAW || decoy.phase === RAID_PH_GONE) && decoy.boats.some((b) => b.afloat && b.torpedoesLeft > 0)) withdrew++;
     }
     expect(drewEyes).toBeGreaterThanOrEqual(SEEDS.length - 1);
-    expect(turnedAssault).toBeGreaterThanOrEqual(1);
+    if (po.decoy.attackWhenAlone) expect(turnedAssault).toBeGreaterThanOrEqual(1);
+    else {
+      expect(turnedAssault).toBe(0);
+      expect(withdrew).toBeGreaterThanOrEqual(1);
+    }
   });
 });
 

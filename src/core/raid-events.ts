@@ -1,0 +1,51 @@
+// 殴り込みモード（v0.10.1 S1a）の戦闘の出来事の記録: 上中央 3 行目の知らせ（「旗艦に命中 3/7」「護衛の駆逐艦を撃沈」「第 2 隊の艇が沈没」「魚雷が敵の銃撃で爆発」「自動: 包囲連携へ切り替え」…）の元。
+// 世界の見た目と音の口（core/raid-types の RaidFx。systems/raid-fx-bridge）と乗り換え（systems/raid-battle）が書き、HUD（ui/raid-hud）が通し番号の変わりを読む＝世界の状態には書かない。
+// 固定長の輪（作る時だけ確保）。文は ui/raid-lines。Phaser 非依存。
+export const RAID_EV_FLAG_HIT = 1; // a＝旗艦への命中の数・b＝沈む本数
+export const RAID_EV_FLAG_DUD = 2;
+export const RAID_EV_ESCORT_HIT = 3; // a＝艦の番号
+export const RAID_EV_ESCORT_DUD = 4;
+export const RAID_EV_ESCORT_SUNK = 5;
+export const RAID_EV_FLAG_SUNK = 6; // a＝1 なら弾薬庫の誘爆
+export const RAID_EV_BOAT_SUNK = 7; // a＝隊・b＝隊に残る艇
+export const RAID_EV_ALLY_SUNK = 8; // a＝味方の駆逐艦の番号
+export const RAID_EV_SHOT_DOWN = 9;
+export const RAID_EV_LAUNCH = 10; // a＝隊（-1 は味方の駆逐艦）
+export const RAID_EV_BOARD = 11; // a＝隊（乗った＝方針のまま）
+export const RAID_EV_MANUAL = 12; // a＝隊（操縦を始めた）
+export const RAID_EV_AUTO = 13; // a＝隊（乗ったまま方針に戻した＝1 隊だけの時の［切替］）
+export const RAID_EV_DOCTRINE = 14; // a＝全体方針「自動」が夜の間に替えた方針（RAID_DOCTRINE_*。v0.10.1 IP1。寄る前の隊の役と進路が替わる知らせ）
+export const RAID_EV_ENEMY_TORPEDO = 15; // a＝撃った艦の番号（v0.10.1 IP2。護衛の駆逐艦が味方の駆逐艦へ雷撃）
+export const RAID_EV_ALLY_TORPEDOED = 16; // a＝味方の駆逐艦の番号・b＝1 なら不発（v0.10.1 IP2。敵の魚雷が味方の駆逐艦に命中）
+
+export interface RaidEventLog {
+  /** 書いた数（通し番号。0 は何も無い） */
+  seq: number;
+  readonly kind: Uint8Array;
+  readonly a: Int16Array;
+  readonly b: Int16Array;
+  /** 世界の秒（w.nowS） */
+  readonly atS: Float64Array;
+}
+
+/** 作る時だけ確保（ring は 1 以上） */
+export function createRaidEventLog(ring: number): RaidEventLog {
+  const n = Math.max(1, Math.floor(ring));
+  return { seq: 0, kind: new Uint8Array(n), a: new Int16Array(n), b: new Int16Array(n), atS: new Float64Array(n) };
+}
+
+/** 1 件書く（輪がいっぱいなら一番古い所へ） */
+export function pushRaidEvent(log: RaidEventLog, kind: number, a: number, b: number, atS: number): void {
+  const i = log.seq % log.kind.length;
+  log.kind[i] = kind;
+  log.a[i] = a;
+  log.b[i] = b;
+  log.atS[i] = atS;
+  log.seq++;
+}
+
+/** 通し番号 seq（1 から）の件の輪の中の番号。輪から落ちた・まだ無い件は -1 */
+export function raidEventIndex(log: RaidEventLog, seq: number): number {
+  if (seq < 1 || seq > log.seq || log.seq - seq >= log.kind.length) return -1;
+  return (seq - 1) % log.kind.length;
+}

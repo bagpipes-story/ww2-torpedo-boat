@@ -3,9 +3,13 @@
 // 陽動が効く仕組みは今の規則の延長の 2 つだけ（data/raid.json の enemy.targeting）: ① 艦は 1 つの目標しか照らして撃てず、今の目標が見えている間は、ほかが retarget_ratio 倍より近くなるまで替えない
 // ② 目標を持つ艦がほかの unit を見つける距離は engaged_lookout_factor 倍。見つける距離は任務と同じ式（艦の base_detect_m × 艇の速力帯 × 月 × 煙幕で線が切れれば smoke_factor）で、
 // 陽動の機銃の閃光は flash_reveal_m まで見える。乱数: 雷跡の見張りは seed+52・砲の散布は seed+53（1 発 2 回）・艇の被害（火災・機関）は seed+54。
+// v0.10.1 IP2: 味方の駆逐艦がいる夜（w.split）は、艦の light の組（gunnery＝今の目標を照らして撃つ）の後に、砲の組（core/raid-enemy-guns。priority・main）と護衛の雷撃
+// （core/raid-enemy-torpedoes）を進める。いない夜は今のまま（gunnery は記録の全部の砲＝s.gunParams が kit.gunnery）。
 import { clampToBounds, type BoatState } from './boat-motion';
 import { applyShellHit, updateGuns, updateIllumination, type ShellEvents } from './gunnery';
 import { RAID_FLAGSHIP, type RaidShip, type RaidWorld } from './raid-types';
+import { stepRaidShipGroups } from './raid-enemy-guns';
+import { raidEnemyTorpedoAttack } from './raid-enemy-torpedoes';
 import { raidSinkAlly, raidSinkBoat, raidSmokeBlocked, raidUnitState } from './raid-units';
 import { bearingDeg, steerShip, turnRateFor, updateShipAi } from './ship-ai';
 import { stepTorpedoDefenseShip } from './torpedo-defense';
@@ -13,32 +17,40 @@ import { fillHullCircles } from './torpedo-solver';
 import { degToRad } from './units';
 import { speedFactorForBand } from './visibility';
 
-/** 艦ごとの砲の出来事（1 夜に 1 回作る。着弾が当たれば今の目標へ被害） */
+/**
+ * 艦ごと・砲の組ごとの出来事（1 夜に 1 回作る。group 0＝gunnery の組・1＝priority・2＝main（v0.10.1 IP2。味方の駆逐艦がいる夜だけ））。着弾が当たれば組の今の目標へ被害
+ */
 export class RaidShipEvents implements ShellEvents {
   w: RaidWorld | null = null;
-  constructor(private readonly shipIndex: number) {}
+  constructor(
+    private readonly shipIndex: number,
+    private readonly group: number = 0,
+  ) {}
 
   onFire(_gunIndex: number, x: number, y: number): void {
     const w = this.w!;
     w.ships[this.shipIndex]!.firedS = w.nowS;
-    w.fx?.onShellFire(x, y);
+    if (this.group === 0) w.fx?.onShellFire(x, y);
+    else w.fx?.onGroupFire(this.shipIndex, this.group, x, y);
   }
 
   onImpact(gunIndex: number, x: number, y: number, hit: boolean): void {
     const w = this.w!;
-    w.fx?.onShellImpact(x, y, hit);
+    if (this.group === 0) w.fx?.onShellImpact(x, y, hit);
+    else w.fx?.onGroupImpact(this.group, x, y, hit);
     if (!hit) return;
     const ship = w.ships[this.shipIndex]!;
-    const u = ship.target;
+    const gr = this.group === 1 ? ship.priority : this.group === 2 ? ship.main : null;
+    const u = gr === null ? ship.target : gr.target;
     if (u < 0) return;
-    const gun = ship.kit.gunnery.guns[gunIndex]!;
+    const gun = (gr === null ? ship.gunParams : gr.params).guns[gunIndex]!;
     if (u < w.boats.length) {
       const b = w.boats[u]!;
       if (!b.afloat || b.gone) return;
       if (applyShellHit(b.damage, gun, w.setup.damage, w.rng.boatHit, w.scratch.hit).destroyed) raidSinkBoat(w, b);
     } else {
       const a = w.allies[u - w.boats.length]!;
-      if (!a.afloat) return;
+      if (!a.afloat || a.gone) return;
       a.hp -= gun.damage;
       if (a.hp <= 0) raidSinkAlly(w, a);
     }
@@ -210,20 +222,34 @@ export function stepRaidEnemy(w: RaidWorld, dt: number, realDt: number): void {
     if (anyTorpedo) w.torpedoesShotDown += stepTorpedoDefenseShip(w.defense, su.stage.defense, i, su.stage.engagements[i]!, s.state.x, s.state.y, s.target >= 0 || s.aiState.wakeSpotted, w.torpedoes, realDt, w.rng.defense, w.fx);
     // 探照灯と砲（目標の 1 unit へ。煙幕で線が切れていれば照らせず撃てない）
     const g = s.gunnery;
+    const gp = s.gunParams;
     if (tgt === null) {
-      updateIllumination(g, s.state, far, false, s.kit.gunnery, realDt);
-      updateGuns(g, s.state, far, false, 0, 0, s.kit.gunnery, w.rng.enemyGun, realDt, dt, s.events);
-      continue;
+      updateIllumination(g, s.state, far, false, gp, realDt);
+      updateGuns(g, s.state, far, false, 0, 0, gp, w.rng.enemyGun, realDt, dt, s.events);
+    } else {
+      const isBoat = s.target < boats.length;
+      updateIllumination(g, s.state, tgt, true, gp, realDt, raidSmokeBlocked(w, s.state.x, s.state.y, tgt.x, tgt.y));
+      if (g.illuminated && isBoat) {
+        const b = boats[s.target]!;
+        b.lit = true;
+        w.squads[b.squad]!.lit = true;
+      }
+      const halfL = isBoat ? su.boatHalfLengthM : su.ally.lengthM / 2;
+      const halfB = isBoat ? su.boatHalfBeamM : su.ally.beamM / 2;
+      updateGuns(g, s.state, tgt, true, halfL, halfB, gp, w.rng.enemyGun, realDt, dt, s.events);
     }
-    const isBoat = s.target < boats.length;
-    updateIllumination(g, s.state, tgt, true, s.kit.gunnery, realDt, raidSmokeBlocked(w, s.state.x, s.state.y, tgt.x, tgt.y));
-    if (g.illuminated && isBoat) {
-      const b = boats[s.target]!;
-      b.lit = true;
-      w.squads[b.squad]!.lit = true;
-    }
-    const halfL = isBoat ? su.boatHalfLengthM : su.ally.lengthM / 2;
-    const halfB = isBoat ? su.boatHalfBeamM : su.ally.beamM / 2;
-    updateGuns(g, s.state, tgt, true, halfL, halfB, s.kit.gunnery, w.rng.enemyGun, realDt, dt, s.events);
+  }
+  // v0.10.1 IP2: 味方の駆逐艦がいる夜だけ、照らされた味方の駆逐艦の印を付けてから、砲の組（主砲・副砲が照らされた味方の駆逐艦を先に）と護衛の雷撃
+  if (!w.split) return;
+  for (let i = 0; i < w.allies.length; i++) w.allies[i]!.lit = false;
+  for (let i = 0; i < w.ships.length; i++) {
+    const s = w.ships[i]!;
+    if (!s.sinking && s.target >= boats.length && s.gunnery.illuminated) w.allies[s.target - boats.length]!.lit = true;
+  }
+  for (let i = 0; i < w.ships.length; i++) {
+    const s = w.ships[i]!;
+    if (s.sinking) continue;
+    stepRaidShipGroups(w, s, dt, realDt);
+    raidEnemyTorpedoAttack(w, s, realDt);
   }
 }

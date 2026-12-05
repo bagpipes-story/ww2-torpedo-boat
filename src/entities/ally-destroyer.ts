@@ -3,6 +3,7 @@
 // 海の上の見張りの扇（tex-ally-fan。ui/ally-fan の形＝速い PT の見張りの半径・陸を切り落とした 1 枚。薄く、照らす PT がいる間は少し濃く）・探照灯（敵の駆逐艦と同じ tex-searchlight を
 // 光の向き core/gunnery の light.bearingDeg へ回す。消えたら ALLY_BEAM_FADE_S で薄れる）・砲弾（core の砲弾のプールと同じ数の絵。12 cm は点・25 mm は曳光、薄い青）・砲口の閃光・着弾の水柱（自分のプール）。
 // 艦は動かない: 艦・ラベル・扇・探照灯の位置は起動時に 1 回。§7: 絵はみな起動時に作り、毎フレームは位置・角度・alpha・visible のうち変わるものだけ触る（Graphics.clear も setText もしない）。
+// v0.10.1 IP1（ユーザーの実機の感想「射出元が艦の中心から全部出ているため不自然」）: 砲口の閃光と砲弾の絵は睦月型の絵の砲座から（12 cm は前後の砲・25 mm は両舷の台。systems/mount-shells）。
 import Phaser from 'phaser';
 import { ALLY_BEAM_FADE_S, ALLY_FAN_ALPHA, ALLY_FAN_ALPHA_ACTIVE, ALLY_SPLASH_POOL_SIZE, ALLY_TRACER_TINT } from '../config/ally-config';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS, artImageScale } from '../config/game-config';
@@ -11,8 +12,12 @@ import {
   ESCORT_LABEL_FONT_PX, ESCORT_LABEL_OFFSET_M, ESCORT_TEXT_COLOR, MUZZLE_FLASH_LIFETIME_S, MUZZLE_FLASH_SCALE, SEARCHLIGHT_ALPHA, SEARCHLIGHT_TEX_LENGTH_UNITS, SPLASH_SCALE_HIT, SPLASH_SCALE_MISS, hudTextStyle,
 } from '../config/ui-config';
 import type { AllyDestroyerParams } from '../core/ally-destroyer-data';
+import type { MountPoint } from '../core/gun-mounts';
 import type { GunneryState } from '../core/gunnery';
-import { degToRad, radToDeg } from '../core/units';
+import { ShellMuzzles } from '../core/shell-muzzles';
+import type { ShellState } from '../core/shells';
+import { degToRad } from '../core/units';
+import { gunMountsForSprite, syncShellSprites, type ShellRetexture } from '../systems/mount-shells';
 import { SplashPool } from '../systems/splash-pool';
 import { allyFanFor } from '../ui/ally-fan';
 import { allyMarkLabelShown, allyShipLabelYs } from '../ui/ally-ship-view';
@@ -36,6 +41,12 @@ export class AllyDestroyerView {
   /** ラベルの中央の x・下端の y（ワールド。動かない） */
   private readonly labelX: number;
   private readonly labelY: number;
+  /** 砲座からの砲弾の絵（v0.10.1 IP1）・砲口の点・12 cm は点・ほかは曳光（枠の砲が変わった時だけ） */
+  private readonly muzzles: ShellMuzzles;
+  private readonly pt: MountPoint = { x: 0, y: 0 };
+  private readonly retex: ShellRetexture = (img, gun) => {
+    img.setTexture(gun === this.p.sinkGunIndex ? TEXTURE_KEYS.shell : TEXTURE_KEYS.tracer);
+  };
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -66,13 +77,15 @@ export class AllyDestroyerView {
     this.shellGun = new Int8Array(p.shellPoolSize).fill(-1);
     for (let i = 0; i < p.shellPoolSize; i++) this.shells.push(scene.add.image(0, 0, TEXTURE_KEYS.tracer).setScale(1 / RENDER_SCALE).setTint(ALLY_TRACER_TINT).setDepth(DEPTH.shell).setVisible(false));
     this.splashes = new SplashPool(scene, ALLY_SPLASH_POOL_SIZE, SPLASH_SCALE_MISS, SPLASH_SCALE_HIT);
+    this.muzzles = new ShellMuzzles(p.shellPoolSize, gunMountsForSprite(this.sprite, p.gunnery.guns));
   }
 
-  /** 撃った（core の AllyFx。固定ステップの中）: 砲口の閃光 */
-  fired(x: number, y: number): void {
-    this.flash.setPosition(x, y).setAlpha(1).setVisible(true);
+  /** 撃った（core の AllyFx。固定ステップの中。shells は core の砲弾のプール）: 出たばかりの弾に砲座を当て、その砲口に閃光（v0.10.1 IP1） */
+  fired(x: number, y: number, shells: ReadonlyArray<ShellState>): void {
+    const q = this.muzzles.fire(this.pt, shells, x, y, 0, this.p);
+    this.flash.setPosition(q.x, q.y).setAlpha(1).setVisible(true);
     this.flashAge = 0;
-    this.splashes.muzzle(x, y, true); // 砲口の火花と硝煙（v0.7.0 IP1b。見た目だけ）
+    this.splashes.muzzle(q.x, q.y, true); // 砲口の火花と硝煙（v0.7.0 IP1b。見た目だけ）
   }
 
   /** 着弾（core の AllyFx。固定ステップの中）: 水柱（生きた PT に当たれば橙で大きく） */
@@ -88,21 +101,7 @@ export class AllyDestroyerView {
       this.fan.setAlpha(active ? ALLY_FAN_ALPHA_ACTIVE : ALLY_FAN_ALPHA);
     }
     this.updateBeam(realDt, g);
-    const shells = g.shells;
-    for (let i = 0; i < shells.length; i++) {
-      const s = shells[i]!;
-      const img = this.shells[i]!;
-      if (!s.active) {
-        if (img.visible) img.setVisible(false);
-        continue;
-      }
-      if (this.shellGun[i] !== s.gunIndex) {
-        this.shellGun[i] = s.gunIndex;
-        img.setTexture(s.gunIndex === this.p.sinkGunIndex ? TEXTURE_KEYS.shell : TEXTURE_KEYS.tracer);
-      }
-      if (!img.visible) img.setVisible(true);
-      img.setPosition(s.x, s.y).setAngle(radToDeg(Math.atan2(s.vx, -s.vy)));
-    }
+    syncShellSprites(g.shells, this.shells, this.muzzles, 0, this.p, this.pt, this.shellGun, this.retex); // 砲座からのずれは着弾までに 0 へ（v0.10.1 IP1）
     if (this.flashAge !== Infinity) {
       this.flashAge += realDt;
       if (this.flashAge >= MUZZLE_FLASH_LIFETIME_S) {

@@ -3,6 +3,8 @@
 // 艦への弾の水柱と撃墜の水柱は世界の SplashPool、撃墜の爆発と命中スローは世界の onSunk（大発の撃破と同じ。固定ステップの中で呼ぶ）。
 // MissionWorld が敵の側・危険の後に 1 回だけ作る（+24・+25 の系列は ArmsStep が使う任務だけで作る）。§7: 絵は constructor で作り、毎フレームは transform/alpha/visible だけ。
 // ?debug&aa=<p>（config/game-config の DEBUG_AA_CHANCE）は 1 発の撃墜の確率を上書きする（実機で撃墜を見るため）。
+// v0.10.1 IP1（ユーザーの実機の感想「射出元が艦の中心から全部出ているため不自然」）: 艦への機銃の閃光と弾・対空の閃光と曳光弾は艇の絵の銃座から（機・艦の側を向く銃座を順に。
+//   jp_03 は撃つ隊の艇ごと。systems/mount-shells・core/shell-muzzles）。世界の弾と対空の判定は今のまま。
 import type Phaser from 'phaser';
 import { AA_TRACER_OFFSETS_M, AA_TRACER_POOL, AA_TRACER_S, ARMS_SHELL_POOL_SIZE, ARMS_WRECK_POOL, ARMS_WRECK_S, ARMS_WRECK_SCALE_TO, ARMS_WRECK_SPIN_DEG } from '../config/arms-config';
 import { DEBUG_AA_CHANCE, DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
@@ -10,12 +12,15 @@ import type { GameData } from '../config/game-data';
 import { GUN_FLASH_LIFETIME_S, GUN_FLASH_SCALE, GUN_TRACER_TINT } from '../config/hunt-config';
 import { getBoatShipEffective, getLoadout } from '../config/loadout-data';
 import type { BlindKind } from '../core/arms-cue';
+import type { BoatState } from '../core/boat-motion';
 import { evacGunVariants } from '../core/evac-sim-aa';
+import type { GunMounts, MountPoint } from '../core/gun-mounts';
+import { ShellMuzzles } from '../core/shell-muzzles';
 import { transportGunfireParamsFromData } from '../core/transport-gunfire';
 import { radToDeg } from '../core/units';
 import { ArmsStep, type ArmsKit } from './arms-step';
-import { syncShells } from './barge-hunt';
 import type { MissionWorld } from './mission-world';
+import { gunMountsForSprite, syncShellSprites } from './mount-shells';
 import type { SplashPool } from './splash-pool';
 
 export class WorldArms extends ArmsStep {
@@ -33,6 +38,11 @@ export class WorldArms extends ArmsStep {
   private readonly wreckAge: Float32Array;
   private readonly wreckAngle: Float32Array;
   private wreckNext = 0;
+  /** 銃座（v0.10.1 IP1。無ければ艇の中心から）: 艦への機銃の弾の口・対空に使う組（速い組＝最後の組）・自艇の姿勢・砲口の点 */
+  private readonly shipMuzzles: ShellMuzzles;
+  private readonly aaGun: number;
+  private readonly boatPose: BoatState;
+  private readonly pt: MountPoint = { x: 0, y: 0 };
 
   constructor(
     scene: Phaser.Scene,
@@ -41,8 +51,13 @@ export class WorldArms extends ArmsStep {
     private readonly splashes: SplashPool,
     /** 撃墜（世界の命中スローと Scene の爆発・揺れ。大発の撃破と同じ） */
     private readonly onSunk: (x: number, y: number) => void,
+    /** 艇の絵の銃座（v0.10.1 IP1。buildArms が自艇の絵から。無ければ今のまま中心から） */
+    private readonly mounts: GunMounts | null = null,
   ) {
     super(kind, kit);
+    this.shipMuzzles = new ShellMuzzles(ARMS_SHELL_POOL_SIZE, mounts);
+    this.aaGun = kit.gun ? kit.gun.groups.length - 1 : 0;
+    this.boatPose = kit.world.boat.state;
     if (this.shipGun) for (let i = 0; i < ARMS_SHELL_POOL_SIZE; i++) this.shellImgs.push(scene.add.image(0, 0, TEXTURE_KEYS.gunTracer).setScale(1 / RENDER_SCALE).setTint(GUN_TRACER_TINT).setDepth(DEPTH.shell).setVisible(false));
     const aa = this.aa !== null;
     this.aaFrom = new Float32Array(aa ? AA_TRACER_POOL * 2 : 0);
@@ -57,7 +72,25 @@ export class WorldArms extends ArmsStep {
     this.flashImg = this.shipGun || aa ? scene.add.image(0, 0, TEXTURE_KEYS.muzzleFlash).setTint(GUN_TRACER_TINT).setScale(GUN_FLASH_SCALE / RENDER_SCALE).setDepth(DEPTH.effects).setVisible(false) : null;
   }
 
+  /** 艦への機銃の閃光（x, y は艇の中心）: 出たばかりの弾に銃座を当てた砲口（v0.10.1 IP1） */
   protected override fxMuzzle(x: number, y: number): void {
+    const p = this.shipGun ? this.shipMuzzles.fire(this.pt, this.shipGun.battery.shells, x, y, 0, this.boatPose) : this.at(x, y);
+    this.flashAt(p.x, p.y);
+  }
+
+  /** 対空の閃光（v0.10.1 IP1。機の側を向く銃座から） */
+  protected override fxAaMuzzle(from: BoatState, toX: number, toY: number): void {
+    const p = this.mounts ? this.mounts.muzzle(this.pt, 0, this.aaGun, from, toX, toY) : this.at(from.x, from.y);
+    this.flashAt(p.x, p.y);
+  }
+
+  private at(x: number, y: number): MountPoint {
+    this.pt.x = x;
+    this.pt.y = y;
+    return this.pt;
+  }
+
+  private flashAt(x: number, y: number): void {
     if (!this.flashImg) return;
     this.flashImg.setPosition(x, y).setAlpha(1).setVisible(true);
     this.flashAge = 0;
@@ -68,7 +101,11 @@ export class WorldArms extends ArmsStep {
     this.splashes.splash(x, y, hit);
   }
 
-  protected override fxAaRound(fromX: number, fromY: number, toX: number, toY: number): void {
+  /** 対空の 1 発（撃つ艇 from の機の側を向く銃座から。jp_03 は隊の艇ごと） */
+  protected override fxAaRound(from: BoatState, toX: number, toY: number): void {
+    const p = this.mounts ? this.mounts.muzzle(this.pt, 0, this.aaGun, from, toX, toY) : this.at(from.x, from.y);
+    const fromX = p.x;
+    const fromY = p.y;
     const i = this.aaNext;
     this.aaNext = (i + 1) % AA_TRACER_POOL;
     const o = this.aaOffset;
@@ -94,7 +131,7 @@ export class WorldArms extends ArmsStep {
 
   /** 毎フレーム（mission-world の updateFrame の最後）: 艦への弾・閃光・対空の曳光弾・落ちる機（変わるものだけ触る） */
   updateVisuals(realDt: number, _w: MissionWorld): void {
-    if (this.shipGun) syncShells(this.shipGun.battery.shells, this.shellImgs, null);
+    if (this.shipGun) syncShellSprites(this.shipGun.battery.shells, this.shellImgs, this.shipMuzzles, 0, this.boatPose, this.pt); // 銃座からのずれは着弾までに 0 へ
     if (this.flashImg && this.flashAge !== Infinity) {
       this.flashAge += realDt;
       if (this.flashAge >= GUN_FLASH_LIFETIME_S) {
@@ -153,7 +190,8 @@ export function buildArms(scene: Phaser.Scene, w: MissionWorld, data: GameData, 
   const ev = w.setup.evac;
   const tr = w.setup.transport;
   const transportGun = tr && w.destroyers ? { p: transportGunfireParamsFromData((data.enemies.enemies.find((e) => e.id === tr.enemyId) as Record<string, unknown> | undefined)?.['gun_sinking'], tr.enemyId), effective: getBoatShipEffective(data, w.setup.mission.playerBoatId), sink: (i: number, x: number, y: number) => sinkTransportByGun(w, i, x, y, onSunk) } : null;
-  return new WorldArms(scene, kind, { gun: lo.gun, aa, seed, world: w, evacGuns: ev && lo.gun ? evacGunVariants(lo.gun, ev.params.groupSize) : null, transportGun }, w.splashes, onSunk);
+  const mounts = lo.gun ? gunMountsForSprite(w.boat.sprite, lo.gun.groups) : null; // 艇の絵の銃座（v0.10.1 IP1。jp_03 の隊の艇も同じ絵）
+  return new WorldArms(scene, kind, { gun: lo.gun, aa, seed, world: w, evacGuns: ev && lo.gun ? evacGunVariants(lo.gun, ev.params.groupSize) : null, transportGun }, w.splashes, onSunk, mounts);
 }
 
 /**
