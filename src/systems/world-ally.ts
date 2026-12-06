@@ -44,9 +44,9 @@ export class WorldAlly implements AllyFx {
     pts.setAlly(this.a);
   }
 
-  /** AllyFx: 撃った（砲口の閃光） */
+  /** AllyFx: 撃った（砲口の閃光。v0.10.1 IP1 から出たばかりの弾の砲座＝砲弾のプールを渡す） */
   onFire(_gunIndex: number, x: number, y: number): void {
-    this.view.fired(x, y);
+    this.view.fired(x, y, this.a.g.shells);
   }
 
   /** AllyFx: 着弾（水柱。hit は生きた PT に当たって hitPt を呼んだ） */

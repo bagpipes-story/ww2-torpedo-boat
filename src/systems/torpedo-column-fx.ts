@@ -3,6 +3,9 @@
 // 全部の枠で分ける落ちる水滴のプール（tex-spark の p1。崩れ始めに柱の頂の近くから落ちる）。閃光は今の爆発（explosion-fx。U6 で落ち着かせた）のまま。
 // 呼ぶ口は explosion-fx の play（mission-scene の onTorpedoHit が playExplosion に 'torpedo' を渡した時だけ＝見た目だけの引数。論理と呼ぶ順は変えない）。
 // §7: 確保は constructor だけ。play・update は書くだけ。乱数は絵だけ（ART_SEED_COLUMN）。論理の状態は読まない（呼ぶ側が位置を渡す）。
+// v0.10.1 IP3（ユーザーの要望 2026-12-06「戦艦の主砲の水柱はもっと大きく差別化してください。」）: 殴り込みの扶桑型・最上の主砲の外れ弾も同じ柱を立てる（systems/raid-art が 2 つ目を作る）。
+//   play の size は柱の長さ（高さ・塊と輪と霧の半径・ずらし・水滴の高さと横の速さ）の倍で、枠ごとに持つ。時間・水滴の粒の大きさ・霧の流れは同じ。枠の数は作る時に選べる。
+//   任務の魚雷の命中は size 1・枠 COLUMN_SLOTS のまま（1 を掛けるだけで乱数の引き方も同じ＝見た目は今と同じ）。
 import type Phaser from 'phaser';
 import { columnBlobInto, columnFall, columnHeightM, columnRingInto, columnSkirtInto, rainHeightM } from '../assets/column-shape';
 import { EXPLOSION_RING_RADIUS_UNITS } from '../assets/art-dims';
@@ -33,19 +36,21 @@ export class TorpedoColumnFx {
   private readonly foam: Phaser.GameObjects.Image[] = [];
   private readonly mists: Phaser.GameObjects.Image[] = [];
   private readonly rain: Phaser.GameObjects.Image[] = [];
-  private readonly age = new Float32Array(COLUMN_SLOTS).fill(Infinity);
-  private readonly cx = new Float32Array(COLUMN_SLOTS);
-  private readonly cy = new Float32Array(COLUMN_SLOTS);
-  private readonly rained = new Uint8Array(COLUMN_SLOTS);
-  private readonly skirtDx = new Float32Array(COLUMN_SLOTS * COLUMN_SKIRTS);
-  private readonly mistDx = new Float32Array(COLUMN_SLOTS * COLUMN_MISTS);
-  private readonly mistH = new Float32Array(COLUMN_SLOTS * COLUMN_MISTS);
-  private readonly mistR = new Float32Array(COLUMN_SLOTS * COLUMN_MISTS);
-  private readonly rainAge = new Float32Array(COLUMN_RAIN_POOL).fill(Infinity);
-  private readonly rainX = new Float32Array(COLUMN_RAIN_POOL);
-  private readonly rainY = new Float32Array(COLUMN_RAIN_POOL);
-  private readonly rainH = new Float32Array(COLUMN_RAIN_POOL);
-  private readonly rainVx = new Float32Array(COLUMN_RAIN_POOL);
+  private readonly age: Float32Array;
+  private readonly cx: Float32Array;
+  private readonly cy: Float32Array;
+  /** 枠ごとの大きさの倍（v0.10.1 IP3。任務は 1） */
+  private readonly size: Float32Array;
+  private readonly rained: Uint8Array;
+  private readonly skirtDx: Float32Array;
+  private readonly mistDx: Float32Array;
+  private readonly mistH: Float32Array;
+  private readonly mistR: Float32Array;
+  private readonly rainAge: Float32Array;
+  private readonly rainX: Float32Array;
+  private readonly rainY: Float32Array;
+  private readonly rainH: Float32Array;
+  private readonly rainVx: Float32Array;
   private readonly rng = new SeededRng(ART_SEED_COLUMN);
   private readonly pose = new Float32Array(5);
   private next = 0;
@@ -56,9 +61,24 @@ export class TorpedoColumnFx {
   private readonly driftX = Math.sin((FIRE_DRIFT_DEG * Math.PI) / 180) * COLUMN_MIST_DRIFT_MPS;
   private readonly driftY = -Math.cos((FIRE_DRIFT_DEG * Math.PI) / 180) * COLUMN_MIST_DRIFT_MPS;
 
-  constructor(scene: Phaser.Scene) {
+  /** slots＝同時に立つ柱の枠（v0.10.1 IP3。既定は任務の魚雷の命中の数） */
+  constructor(scene: Phaser.Scene, private readonly slots = COLUMN_SLOTS) {
+    this.age = new Float32Array(slots).fill(Infinity);
+    this.cx = new Float32Array(slots);
+    this.cy = new Float32Array(slots);
+    this.size = new Float32Array(slots).fill(1);
+    this.rained = new Uint8Array(slots);
+    this.skirtDx = new Float32Array(slots * COLUMN_SKIRTS);
+    this.mistDx = new Float32Array(slots * COLUMN_MISTS);
+    this.mistH = new Float32Array(slots * COLUMN_MISTS);
+    this.mistR = new Float32Array(slots * COLUMN_MISTS);
+    this.rainAge = new Float32Array(COLUMN_RAIN_POOL).fill(Infinity);
+    this.rainX = new Float32Array(COLUMN_RAIN_POOL);
+    this.rainY = new Float32Array(COLUMN_RAIN_POOL);
+    this.rainH = new Float32Array(COLUMN_RAIN_POOL);
+    this.rainVx = new Float32Array(COLUMN_RAIN_POOL);
     const top = DEPTH.effects - ADD_DEPTH_STEP;
-    for (let i = 0; i < COLUMN_SLOTS; i++) {
+    for (let i = 0; i < slots; i++) {
       for (let j = 0; j < COLUMN_SKIRTS; j++) this.skirts.push(scene.add.image(0, 0, TEXTURE_KEYS.splash).setTint(COLUMN_SKIRT_TINT).setDepth(top - ADD_DEPTH_STEP).setVisible(false));
       for (let j = 0; j < COLUMN_BLOBS; j++) this.blobs.push(scene.add.image(0, 0, TEXTURE_KEYS.splash).setTint(mixTint(COLUMN_TINT_BASE, COLUMN_TINT_TOP, j / (COLUMN_BLOBS - 1))).setDepth(top).setVisible(false));
       this.spray.push(scene.add.image(0, 0, TEXTURE_KEYS.shockwave).setTint(COLUMN_SPRAY_RING_TINT).setDepth(COLUMN_RING_DEPTH).setVisible(false));
@@ -68,13 +88,14 @@ export class TorpedoColumnFx {
     for (let i = 0; i < COLUMN_RAIN_POOL; i++) this.rain.push(scene.add.image(0, 0, TEXTURE_KEYS.spark, 'p1').setTint(COLUMN_RAIN_TINT).setDepth(SPARK_DEPTH).setVisible(false));
   }
 
-  /** 水柱を立てる（explosion-fx の play から。魚雷の命中で不発でない時だけ） */
-  play(x: number, y: number): void {
+  /** 水柱を立てる（explosion-fx の play から。魚雷の命中で不発でない時だけ。v0.10.1 IP3: raid-art の主砲の外れ弾から size＝大きさの倍で。既定 1＝任務） */
+  play(x: number, y: number, size = 1): void {
     const i = this.next;
-    this.next = (i + 1) % COLUMN_SLOTS;
+    this.next = (i + 1) % this.slots;
     this.age[i] = 0;
     this.cx[i] = x;
     this.cy[i] = y;
+    this.size[i] = size;
     this.rained[i] = 0;
     for (let j = 0; j < COLUMN_SKIRTS; j++) this.skirtDx[i * COLUMN_SKIRTS + j] = (j === 0 ? -1 : 1) * this.rng.nextRange(6, 14);
     for (let j = 0; j < COLUMN_MISTS; j++) {
@@ -97,15 +118,16 @@ export class TorpedoColumnFx {
   /** 崩れ始め: 柱の頂の近くから水滴を落とす */
   private letRain(i: number): void {
     const h = columnHeightM(COLUMN_RAIN_AT_S);
+    const s = this.size[i]!;
     for (let k = 0; k < COLUMN_RAIN_PER; k++) {
       const r = this.nextRain;
       this.nextRain = (r + 1) % COLUMN_RAIN_POOL;
       const side = this.rng.nextRange(-1, 1);
       this.rainAge[r] = 0;
-      this.rainX[r] = this.cx[i]! + side * COLUMN_BLOB_R_TOP_M * COLUMN_RAIN_SPREAD * 0.6;
-      this.rainY[r] = this.cy[i]! + this.rng.nextRange(-8, 8);
-      this.rainH[r] = h * this.rng.nextRange(COLUMN_RAIN_HEIGHT[0], COLUMN_RAIN_HEIGHT[1]);
-      this.rainVx[r] = Math.sign(side || 1) * this.rng.nextRange(COLUMN_RAIN_VX[0], COLUMN_RAIN_VX[1]);
+      this.rainX[r] = this.cx[i]! + side * COLUMN_BLOB_R_TOP_M * COLUMN_RAIN_SPREAD * 0.6 * s;
+      this.rainY[r] = this.cy[i]! + this.rng.nextRange(-8, 8) * s;
+      this.rainH[r] = h * this.rng.nextRange(COLUMN_RAIN_HEIGHT[0], COLUMN_RAIN_HEIGHT[1]) * s;
+      this.rainVx[r] = Math.sign(side || 1) * this.rng.nextRange(COLUMN_RAIN_VX[0], COLUMN_RAIN_VX[1]) * s;
       this.rain[r]!.setScale((2 * this.rng.nextRange(COLUMN_RAIN_R_M[0], COLUMN_RAIN_R_M[1])) / SPARK_TEX_H);
     }
   }
@@ -113,7 +135,7 @@ export class TorpedoColumnFx {
   /** 毎フレーム（explosion-fx の update から。realDt は見た目の時計） */
   update(realDt: number): void {
     const o = this.pose;
-    for (let i = 0; i < COLUMN_SLOTS; i++) {
+    for (let i = 0; i < this.slots; i++) {
       if (this.age[i] === Infinity) continue;
       const a = this.age[i]! + realDt;
       if (a >= COLUMN_SLOT_S) {
@@ -124,6 +146,7 @@ export class TorpedoColumnFx {
       this.age[i] = a;
       const x = this.cx[i]!;
       const y = this.cy[i]!;
+      const s = this.size[i]!;
       if (!this.rained[i] && a >= COLUMN_RAIN_AT_S) {
         this.rained[i] = 1;
         this.letRain(i);
@@ -135,7 +158,7 @@ export class TorpedoColumnFx {
           if (img.visible) img.setVisible(false);
           continue;
         }
-        img.setPosition(x, y - o[0]!).setScale(o[1]! * this.perM, o[2]! * this.perM).setAlpha(o[3]!);
+        img.setPosition(x, y - o[0]! * s).setScale(o[1]! * s * this.perM, o[2]! * s * this.perM).setAlpha(o[3]!);
         if (!img.visible) img.setVisible(true);
       }
       columnSkirtInto(o, a);
@@ -145,11 +168,11 @@ export class TorpedoColumnFx {
           if (img.visible) img.setVisible(false);
           continue;
         }
-        img.setPosition(x + this.skirtDx[i * COLUMN_SKIRTS + j]! * (1 + columnFall(a)), y).setScale(o[0]! * this.perM, o[1]! * this.perM).setAlpha(o[2]!);
+        img.setPosition(x + this.skirtDx[i * COLUMN_SKIRTS + j]! * s * (1 + columnFall(a)), y).setScale(o[0]! * s * this.perM, o[1]! * s * this.perM).setAlpha(o[2]!);
         if (!img.visible) img.setVisible(true);
       }
-      this.ring(this.spray[i]!, x, y, columnRingInto(o, a, 0, COLUMN_SPRAY_RING_S, COLUMN_SPRAY_RING_R_M[0], COLUMN_SPRAY_RING_R_M[1], COLUMN_SPRAY_RING_ALPHA));
-      this.ring(this.foam[i]!, x, y, columnRingInto(o, a, COLUMN_FOAM_RING_AT_S, COLUMN_FOAM_RING_S, COLUMN_FOAM_RING_R_M[0], COLUMN_FOAM_RING_R_M[1], COLUMN_FOAM_RING_ALPHA));
+      this.ring(this.spray[i]!, x, y, s, columnRingInto(o, a, 0, COLUMN_SPRAY_RING_S, COLUMN_SPRAY_RING_R_M[0], COLUMN_SPRAY_RING_R_M[1], COLUMN_SPRAY_RING_ALPHA));
+      this.ring(this.foam[i]!, x, y, s, columnRingInto(o, a, COLUMN_FOAM_RING_AT_S, COLUMN_FOAM_RING_S, COLUMN_FOAM_RING_R_M[0], COLUMN_FOAM_RING_R_M[1], COLUMN_FOAM_RING_ALPHA));
       const ma = a - COLUMN_MIST_AT_S;
       for (let j = 0; j < COLUMN_MISTS; j++) {
         const img = this.mists[i * COLUMN_MISTS + j]!;
@@ -159,21 +182,21 @@ export class TorpedoColumnFx {
         }
         const m = i * COLUMN_MISTS + j;
         const t = ma / COLUMN_MIST_S;
-        const r = (COLUMN_MIST_R_M[0] + (COLUMN_MIST_R_M[1] - COLUMN_MIST_R_M[0]) * (1 - (1 - t) * (1 - t))) * this.mistR[m]!;
-        const lift = Math.max(0, this.mistH[m]! * columnHeightM(COLUMN_MIST_AT_S) - COLUMN_MIST_SINK_MPS * ma);
-        img.setPosition(x + this.mistDx[m]! + this.driftX * ma, y + this.driftY * ma - lift).setScale(r * this.puffPerM).setAlpha(COLUMN_MIST_ALPHA * Math.min(1, ma / 0.4) * (1 - t));
+        const r = (COLUMN_MIST_R_M[0] + (COLUMN_MIST_R_M[1] - COLUMN_MIST_R_M[0]) * (1 - (1 - t) * (1 - t))) * this.mistR[m]! * s;
+        const lift = Math.max(0, this.mistH[m]! * columnHeightM(COLUMN_MIST_AT_S) - COLUMN_MIST_SINK_MPS * ma) * s;
+        img.setPosition(x + this.mistDx[m]! * s + this.driftX * ma, y + this.driftY * ma - lift).setScale(r * this.puffPerM).setAlpha(COLUMN_MIST_ALPHA * Math.min(1, ma / 0.4) * (1 - t));
         if (!img.visible) img.setVisible(true);
       }
     }
     this.updateRain(realDt);
   }
 
-  private ring(img: Phaser.GameObjects.Image, x: number, y: number, o: Float32Array): void {
+  private ring(img: Phaser.GameObjects.Image, x: number, y: number, s: number, o: Float32Array): void {
     if (o[1]! <= 0) {
       if (img.visible) img.setVisible(false);
       return;
     }
-    img.setPosition(x, y).setScale(o[0]! * this.ringPerM).setAlpha(o[1]!);
+    img.setPosition(x, y).setScale(o[0]! * s * this.ringPerM).setAlpha(o[1]!);
     if (!img.visible) img.setVisible(true);
   }
 

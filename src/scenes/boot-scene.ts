@@ -24,6 +24,8 @@ import { directSortie } from '../core/sortie';
 import { migrateLegacyUnlocks } from '../systems/progress-storage';
 import { debugStoreMemory } from '../systems/sortie-loadout';
 import { createSfx } from '../systems/sfx-boot';
+import { DEBUG_RAID_MEMORY, DEBUG_RAID_OPEN, DEBUG_RAID_STAGE } from '../config/debug-raid';
+import { enableRaidMemory } from '../systems/raid-storage';
 import {
   generateDebugRingTexture,
   generateGunneryTextures,
@@ -194,10 +196,13 @@ export class BootScene extends Phaser.Scene {
     validateStore(gameData); // ストア（v0.9.0。data/store.json）: 品の表と貯め方の V-S1〜V-S4（全任務の組み立ては tests/custom-loadout。壊れていれば Boot で止まる）
     validateRaid(gameData); // 殴り込みモード（v0.10.0 S0。data/raid.json）: 海・隊・方針・敵の陣形・味方の駆逐艦の V-G1〜V-G6（壊れていれば Boot で止まる。S0 では画面は読まない＝世界の配線は後の段）
     debugStoreMemory(gameData); // ?debug&points=N（v0.9.0 S1）・?debug&achieved=all:hardhist（IP3・IP4）: 財布を写しに（N 点・ご褒美を持つ。localStorage の財布は変えない）
+    if (DEBUG_RAID_MEMORY) enableRaidMemory(); // ?debug の殴り込みの上書き（v0.10.1 S1b。直行・&raidopen・&raidown）: 面の進みを写しに（localStorage の night-hunters.raid は変えない）
     createSfx(this.game); // 合成の効果音（v0.7.1 S1。再生の context が無い端末は何もしない＝音なしで続ける）
     if (DEBUG_ENABLED) generateDebugRingTexture(this);
 
     if (SFX_LAB_ENABLED) this.scene.start(SCENE_KEYS.musicLab); // 試聴の場（?sfxlab の時だけ。v0.7.2 S1 から曲の試聴の場＝効果音の試聴の場はその中のボタンから。ふだんの URL は Title・?debug は Mission のまま）
+    else if (Number.isFinite(DEBUG_RAID_STAGE)) this.scene.start(SCENE_KEYS.raid); // ?debug&raid=<面>（v0.10.1 S1a）: 殴り込みの戦闘へ直行（値は config/debug-raid を Raid の init が読む）
+    else if (DEBUG_RAID_OPEN) this.scene.start(SCENE_KEYS.title); // ?debug&raidopen（v0.10.1 S1b）: &title が無くても Title へ（左上に「殴り込み」が出る）
     else if (DEBUG_DIRECT_MISSION) this.scene.start(SCENE_KEYS.mission, directSortie(debugMissionId(), sortieSeed(), DEBUG_RAID_OVERRIDE, DEBUG_HARD, DEBUG_HISTORICAL));
     else this.scene.start(SCENE_KEYS.title);
   }

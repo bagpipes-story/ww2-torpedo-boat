@@ -1,0 +1,200 @@
+// 殴り込みモード（v0.10.1 S1a。CLAUDE.md §2「殴り込みモード」）の戦闘のシーン（世界と絵）: 模擬と同じ世界（systems/raid-battle が core/raid-world の stepRaidWorld を固定ステップで）を進め、
+// 艦（systems/raid-ships-view）・艇（raid-boats-view）・艇の機銃の曳光弾（raid-mg-view）・魚雷（raid-torpedo-view）・海と演出（raid-art）を描き、カメラは乗っている隊の隊長艇を任務と同じ
+// ズームと見越しで追う（見張りとピンチで引ける）。
+// HUD は scenes/raid-hud-scene（Registry の REGISTRY_KEY_RAID の戦闘を読む）。夜の終わりの板の「もう一度」「タイトルへ」は HUD が戦闘の request に書き、ここが動く（同じ出撃の値でやり直す・Title へ）。
+// S1a は ?debug&raid=<面>（config/debug-raid）の直行だけ。§7: 物は create で作るだけ・update は進めて写すだけ。
+// v0.10.1 S1b: 編成の画面（scenes/raid-menu-scene）からも出撃の値を受ける。決着を見た最初のフレームで面の進みを 1 回だけ記録し（systems/raid-storage。勝てば次の面が開く）、結果の板の
+//   「次の面へ」（面 + 1）・「編成へ」（編成の画面）・「もう一度」を受けて動く（reseed の出撃は新しい夜＝seed を替える。?debug&raid の直行は今のまま同じ夜）。
+//   「もう一度」「次の面へ」は今の全体方針で出る（一時停止で替えていれば替えた方針。自動の中の切り替えは方針「自動」のまま）。
+import Phaser from 'phaser';
+import { CAMERA_FOLLOW_LERP, REGISTRY_KEY_DATA, REGISTRY_KEY_INPUT, RENDER_SCALE, SCENE_KEYS, sortieSeed } from '../config/game-config';
+import { DEBUG_RAID_DOCTRINE, DEBUG_RAID_FORCE, DEBUG_RAID_SEED, DEBUG_RAID_STAGE } from '../config/debug-raid';
+import { getGameData } from '../config/game-data';
+import { validateRaid } from '../config/raid-data';
+import { RAID_ENEMY_TORPEDO_TINT, RAID_ENEMY_WAKE_ALPHA_FACTOR, RAID_ENEMY_WAKE_DOT_POOL, RAID_ZOOM_MIN } from '../config/raid-art-config';
+import { REGISTRY_KEY_RAID, REGISTRY_KEY_RAID_CAM } from '../config/raid-hud-config';
+import { CAMERA_LOOK_AHEAD_M, ZOOM_LERP } from '../config/ui-config';
+import { startMissionInput, type InputState } from '../core/input-state';
+import { RAID_DOCTRINE_IDS } from '../core/raid-data';
+import { RAID_END_NONE, RAID_END_WIN } from '../core/raid-types';
+import { clamp, degToRad } from '../core/units';
+import { drawSea } from '../entities/sea';
+import { ensureRaidTextures } from '../assets/raid-ship-art';
+import { RAID_REQ_MENU, RAID_REQ_NEXT, RAID_REQ_NONE, RAID_REQ_RETRY, RAID_REQ_TITLE, RaidBattle } from '../systems/raid-battle';
+import { RaidArt } from '../systems/raid-art';
+import { RaidBoatsView } from '../systems/raid-boats-view';
+import { RaidMgView } from '../systems/raid-mg-view';
+import { buildRaidSetup, raidForceOf } from '../systems/raid-setup';
+import { RaidShipsView } from '../systems/raid-ships-view';
+import { isRaidStart, raidStartChecked, type RaidStart } from '../systems/raid-start';
+import { recordRaidNight } from '../systems/raid-storage';
+import { RaidTorpedoView } from '../systems/raid-torpedo-view';
+
+/** HUD（端の印・ピンチ）が読むカメラの見え方（Registry の REGISTRY_KEY_RAID_CAM。毎フレーム書く・確保しない）: 見越しの向き・論理ズーム・カメラの本当の中心（世界の m。前のフレームの描画の値＝乗り換えの途中の追いかけも含む） */
+export interface RaidCamView {
+  headingDeg: number;
+  cameraZoom: number;
+  centerX: number;
+  centerY: number;
+}
+
+export class RaidScene extends Phaser.Scene {
+  private raidStart!: RaidStart;
+  private battle!: RaidBattle;
+  private inputState!: InputState;
+  private ships?: RaidShipsView;
+  private boats?: RaidBoatsView;
+  private torps?: RaidTorpedoView;
+  /** v0.10.1 IP2: 護衛の駆逐艦の九三式（味方の駆逐艦がいる夜だけ本数がある） */
+  private enemyTorps?: RaidTorpedoView;
+  private mg?: RaidMgView;
+  private art?: RaidArt;
+  private sea?: Phaser.GameObjects.Graphics;
+  private readonly cam: RaidCamView = { headingDeg: 0, cameraZoom: 1, centerX: 0, centerY: 0 };
+  /** カメラが追う点（戦闘の anchor を毎フレーム写す。startFollow の的） */
+  private readonly follow = new Phaser.Math.Vector2();
+  private zoomDefault = 1;
+  private zoomMax = 1;
+  private zoomUser = 1;
+  private zoom = 1;
+  private leaving = false;
+
+  constructor() {
+    super(SCENE_KEYS.raid);
+  }
+
+  /** 出撃の値（「もう一度」は同じ値。無ければ ?debug&raid の値＝同じ夜） */
+  init(data: unknown): void {
+    if (isRaidStart(data)) this.raidStart = data;
+    else this.raidStart = { stage: DEBUG_RAID_STAGE, squads: DEBUG_RAID_FORCE[0], destroyers: DEBUG_RAID_FORCE[1], doctrine: DEBUG_RAID_DOCTRINE ?? 'auto', seed: DEBUG_RAID_SEED, reseed: false };
+  }
+
+  create(): void {
+    const data = getGameData(this.registry, REGISTRY_KEY_DATA);
+    const rules = validateRaid(data);
+    const s = (this.raidStart = raidStartChecked(rules, this.raidStart.stage, this.raidStart.squads, this.raidStart.destroyers, this.raidStart.doctrine, this.raidStart.seed, this.raidStart.reseed));
+    const setup = buildRaidSetup(data, s.stage, rules);
+    ensureRaidTextures(this, data, setup);
+    this.inputState = this.registry.get(REGISTRY_KEY_INPUT) as InputState;
+    startMissionInput(this.inputState); // 静音と倍速も切る（どの出撃も切れた状態で始まる）
+    this.leaving = false;
+    this.battle = new RaidBattle(setup, raidForceOf(s.squads, s.destroyers, s.doctrine), s.seed, this.inputState);
+    const w = this.battle.w;
+    this.sea = drawSea(this, setup.bounds);
+    this.ships = new RaidShipsView(this, w);
+    this.boats = new RaidBoatsView(this, w);
+    this.torps = new RaidTorpedoView(this, w);
+    this.enemyTorps = new RaidTorpedoView(this, w, w.enemyTorpedoes, RAID_ENEMY_TORPEDO_TINT, RAID_ENEMY_WAKE_ALPHA_FACTOR, w.enemyTorpedoes.length > 0 ? RAID_ENEMY_WAKE_DOT_POOL : 0);
+    this.mg = new RaidMgView(this, w, data, this.boats.imgs[0] ?? null); // 曳光弾は艇の絵の銃座から（v0.10.1 IP1）
+    this.art = new RaidArt(this, w, { hulls: this.ships.hulls, allyHulls: this.ships.allyHulls, boatImgs: this.boats.imgs }, this.battle.anchor);
+    this.battle.fx.out = this.art;
+    this.battle.fx.aim = this.ships; // 砲口の閃光は艦の絵の砲座から（v0.10.1 IP1）
+
+    const world = data.hitRateModel.world;
+    this.zoomDefault = world.camera_zoom_default;
+    this.zoomMax = world.camera_zoom_max;
+    this.zoomUser = this.zoomDefault;
+    this.zoom = this.zoomDefault;
+    this.follow.set(this.battle.anchor.x, this.battle.anchor.y);
+    const cam = this.cameras.main;
+    cam.setZoom(this.zoom * RENDER_SCALE);
+    cam.startFollow(this.follow, false, CAMERA_FOLLOW_LERP, CAMERA_FOLLOW_LERP);
+    this.updateLookAhead();
+    this.cam.cameraZoom = this.zoom;
+    this.cam.centerX = this.battle.anchor.x;
+    this.cam.centerY = this.battle.anchor.y;
+    this.registry.set(REGISTRY_KEY_RAID, this.battle);
+    this.registry.set(REGISTRY_KEY_RAID_CAM, this.cam);
+    this.scene.launch(SCENE_KEYS.raidHud, s);
+
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.scene.stop(SCENE_KEYS.raidHud);
+      this.art?.destroy();
+      this.ships?.destroy();
+      this.boats?.destroy();
+      this.torps?.destroy();
+      this.enemyTorps?.destroy();
+      this.mg?.destroy();
+      this.sea?.destroy();
+      this.art = undefined;
+      this.ships = undefined;
+      this.boats = undefined;
+      this.torps = undefined;
+      this.enemyTorps = undefined;
+      this.mg = undefined;
+      this.sea = undefined;
+      this.registry.remove(REGISTRY_KEY_RAID);
+      this.registry.remove(REGISTRY_KEY_RAID_CAM);
+    });
+  }
+
+  override update(_time: number, delta: number): void {
+    if (this.leaving) return;
+    const b = this.battle;
+    if (b.request !== RAID_REQ_NONE) {
+      this.leave(b.request);
+      return;
+    }
+    const realDt = delta / 1000;
+    b.frame(realDt);
+    // 決着を見た最初のフレームで面の進みを 1 回だけ記録する（勝てば次の面が開く。結果の板は決着の RAID_END_PANEL_DELAY_MS 後にこれを読む）
+    if (b.endNote === null && b.w.end !== RAID_END_NONE) b.endNote = recordRaidNight(this.raidStart.stage, b.w.end === RAID_END_WIN);
+    this.ships!.update(realDt);
+    this.boats!.update(realDt, b.boarded, this.zoom);
+    this.torps!.update(realDt);
+    this.enemyTorps!.update(realDt);
+    this.mg!.update(realDt);
+    this.art!.update(realDt);
+    this.follow.set(b.anchor.x, b.anchor.y);
+    this.updateZoom();
+    this.updateLookAhead();
+    const mid = this.cameras.main.midPoint;
+    this.cam.centerX = mid.x;
+    this.cam.centerY = mid.y;
+  }
+
+  /**
+   * 結果の板の頼みで動く（もう一度＝同じ面・次の面へ＝面 + 1。今の全体方針で・reseed の出撃は新しい夜。編成へ・タイトルへ）。出撃の値はいつも明示して渡す
+   * （Phaser は data を省くと前回の物を使い回す）
+   */
+  private leave(request: number): void {
+    this.leaving = true;
+    const s = this.raidStart;
+    const seed = s.reseed ? sortieSeed() : s.seed;
+    const doctrine = RAID_DOCTRINE_IDS[this.battle.w.doctrine] ?? s.doctrine;
+    if (request === RAID_REQ_RETRY) this.scene.restart({ ...s, doctrine, seed });
+    else if (request === RAID_REQ_NEXT) this.scene.restart({ ...s, stage: s.stage + 1, doctrine, seed });
+    else if (request === RAID_REQ_MENU) this.scene.start(SCENE_KEYS.raidMenu, {});
+    else if (request === RAID_REQ_TITLE) this.scene.start(SCENE_KEYS.title);
+    else this.leaving = false;
+  }
+
+  /** 見張り（押している間）は引きの下限へ・ピンチは data の既定〜上限と殴り込みの下限の間（任務の mission-scene と同じ寄せ方） */
+  private updateZoom(): void {
+    const input = this.inputState;
+    if (Number.isFinite(input.zoomRequest)) {
+      this.zoomUser = clamp(input.zoomRequest, RAID_ZOOM_MIN, this.zoomMax);
+      input.zoomRequest = NaN;
+    }
+    const target = input.lookout ? RAID_ZOOM_MIN : this.zoomUser;
+    const diff = target - this.zoom;
+    if (Math.abs(diff) < 1e-4) {
+      if (this.zoom !== target) {
+        this.zoom = target;
+        this.cameras.main.setZoom(this.zoom * RENDER_SCALE);
+      }
+    } else {
+      this.zoom += diff * ZOOM_LERP;
+      this.cameras.main.setZoom(this.zoom * RENDER_SCALE);
+    }
+    this.cam.cameraZoom = this.zoom;
+  }
+
+  /** 乗っている隊の隊長艇の艇首の向きへ CAMERA_LOOK_AHEAD_M 先を見る（任務と同じ） */
+  private updateLookAhead(): void {
+    const h = this.battle.anchor.headingDeg;
+    this.cam.headingDeg = h;
+    const r = degToRad(h);
+    this.cameras.main.setFollowOffset(-Math.sin(r) * CAMERA_LOOK_AHEAD_M, Math.cos(r) * CAMERA_LOOK_AHEAD_M);
+  }
+}

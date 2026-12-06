@@ -1,0 +1,173 @@
+// 殴り込みモード（v0.10.1 S1a）の人の操縦（core/raid-manual）: 手撃ちの魚雷（タップ 1 本・扇 2〜4 本＝方針の撃つ段と同じ斉射の仕掛け）・機銃（陽動の閃光の規則）・降りる・次の隊・隊長艇の読み。
+// 人の操縦の口を呼ばない夜は模擬と 1 ビットも同じ（core/raid-squads に足した 1 行は manual の隊だけ通る。下の記録は v0.10.0 の main 8787eb3 で測り、v0.10.1 IP1 で測り直した値＝隊の U ターンの直しと
+// 帯の較正で夜が変わった。1 面・1 隊の強襲は強襲の動きを変えていないので同じ）。
+import { describe, expect, it } from 'vitest';
+import { gameData } from '../src/config/game-data';
+import { raidLeaderOf, raidLeaveSquad, raidManualFire, raidManualGun, raidNextSquad, raidSquadBoardable } from '../src/core/raid-manual';
+import { runRaidNight } from '../src/core/raid-sim';
+import { RAID_PH_APPROACH, RAID_PH_WITHDRAW } from '../src/core/raid-types';
+import { raidSetManual, raidSinkBoat } from '../src/core/raid-units';
+import { stepRaidWorld } from '../src/core/raid-world';
+import { wrapDeg180 } from '../src/core/units';
+import { buildRaidSetup, raidForceOf } from '../src/systems/raid-setup';
+import { RAID_SETUP, raidRun, raidWorld } from './raid-kit';
+
+/**
+ * v0.10.1 IP2 の夜の記録（IP1 の記録から、味方の駆逐艦のいる夜だけ測り直した＝両舷の雷撃・Mk 15・集中砲火・離脱・3 面と 4 面の沈む本数。駆逐艦のいない 2 夜は IP1 と同じ値のまま）:
+ * [面, 隊, 駆逐艦, 方針, seed] → [結末, 終秒, 撃った, 命中, 旗艦への命中, 沈んだ艇, 壊された魚雷, ステップ]
+ */
+const PINNED: readonly (readonly [number, number, number, string, number, readonly number[]])[] = [
+  [1, 4, 2, 'auto', 1, [3, 281.6, 56, 6, 6, 1, 8, 16896]],
+  [1, 4, 2, 'auto', 2, [1, 168.533, 38, 8, 8, 1, 3, 10112]],
+  [1, 1, 0, 'assault', 3, [3, 49, 0, 0, 0, 3, 0, 2940]],
+  [3, 2, 1, 'waves', 2, [4, 149.767, 22, 1, 1, 6, 2, 8986]],
+  [5, 4, 2, 'envelop', 1, [3, 228.283, 46, 5, 5, 8, 15, 13697]],
+  [4, 3, 0, 'decoy_stealth', 4, [2, 109.017, 24, 1, 1, 2, 3, 6541]],
+  [2, 4, 2, 'auto', 7, [1, 130.533, 53, 10, 7, 9, 3, 7832]],
+];
+
+describe('人の操縦の口を呼ばない夜は模擬と同じ（記録は v0.10.1 IP2）', () => {
+  it.each(PINNED)('%i 面・%i 隊＋駆逐艦 %i・%s・seed %i', (stage, sq, dd, doctrine, seed, want) => {
+    const t = runRaidNight(buildRaidSetup(gameData, stage), raidForceOf(sq, dd, doctrine), seed);
+    expect([t.end, Math.round(t.endS * 1000) / 1000, t.fired, t.hits, t.flagshipHits, t.boatsSunk, t.shotDown, t.steps]).toEqual(want);
+  }, 60_000);
+});
+
+describe('手撃ち（タップ 1 本・長押しの扇）', () => {
+  it('人の操縦の隊の戦える艇がみな、撃った時の艇首の向きへ 1 本ずつ（艇ごとに 1 回）', () => {
+    const w = raidWorld(2, 0, 'assault', 5);
+    raidSetManual(w, 0, true);
+    const sq = w.squads[0]!;
+    sq.manualInput.headingDeg = 30;
+    sq.manualInput.speed01 = 0.5;
+    raidRun(w, 6);
+    const heads = sq.boats.map((b) => b.state.headingDeg);
+    expect(raidManualFire(w, 0, 1)).toBe(3);
+    // 斉射の途中は重ねて撃たない
+    expect(raidManualFire(w, 0, 1)).toBe(0);
+    const fired0 = w.torpedoesFired;
+    stepRaidWorld(w);
+    expect(w.torpedoesFired - fired0).toBe(3);
+    expect(sq.fired).toBe(3);
+    for (let i = 0; i < 3; i++) expect(sq.boats[i]!.torpedoesLeft).toBe(RAID_SETUP.torpedoCount - 1);
+    // 走っている魚雷の向き（蛇行の偏りを除く）は撃った艇の艇首
+    const runs = w.torpedoes.filter((t) => t.active);
+    expect(runs.length).toBe(3);
+    for (const t of runs) expect(heads.some((h) => Math.abs(wrapDeg180(t.baseHeadingDeg - t.erraticBiasDeg - h)) < 1e-6)).toBe(true);
+    // 隊 1（方針のまま）は撃っていない
+    expect(w.squads[1]!.fired).toBe(0);
+  });
+
+  it('長押しの扇: 艇ごとに count 本を salvo_interval_s おきに、隣どうし salvo_spacing_deg の扇で。0 は残り全部', () => {
+    const w = raidWorld(1, 0, 'assault', 6);
+    raidSetManual(w, 0, true);
+    const sq = w.squads[0]!;
+    sq.boats[1]!.gone = true;
+    sq.boats[2]!.gone = true;
+    const b = sq.boats[0]!;
+    expect(raidManualFire(w, 0, 3)).toBe(1);
+    const h0 = b.salvoHeadingDeg;
+    const at: number[] = [];
+    let n = 0;
+    raidRun(w, 3, () => {
+      if (w.torpedoesFired > n) {
+        n = w.torpedoesFired;
+        at.push(w.nowS);
+      }
+    });
+    expect(n).toBe(3);
+    expect(b.torpedoesLeft).toBe(RAID_SETUP.torpedoCount - 3);
+    for (let k = 1; k < at.length; k++) expect(at[k]! - at[k - 1]!).toBeCloseTo(RAID_SETUP.salvoIntervalS, 1);
+    const sp = RAID_SETUP.salvoSpacingDeg;
+    const dirs = w.torpedoes.filter((t) => t.active).map((t) => wrapDeg180(t.baseHeadingDeg - t.erraticBiasDeg - h0)).sort((x, y) => x - y);
+    expect(dirs.map((d) => Math.round(d * 1000) / 1000)).toEqual([-sp, 0, sp]);
+    expect(raidManualFire(w, 0, 0)).toBe(1);
+    raidRun(w, 3);
+    expect(b.torpedoesLeft).toBe(0);
+    expect(raidManualFire(w, 0, 1)).toBe(0);
+  });
+
+  it('人の操縦でない隊・決着の後は撃たない', () => {
+    const w = raidWorld(1, 0, 'assault', 7);
+    expect(raidManualFire(w, 0, 1)).toBe(0);
+    raidSetManual(w, 0, true);
+    w.end = 1;
+    expect(raidManualFire(w, 0, 1)).toBe(0);
+  });
+});
+
+describe('機銃（押している間）', () => {
+  it('人の操縦の隊の戦える艇がみな閃光の時計を doctrines.decoy の flash_hold_s に（艦には効かない）。人の操縦でない隊・沈んだ艇・決着の後は撃たない', () => {
+    const w = raidWorld(2, 0, 'assault', 12);
+    const hold = w.setup.rules.doctrines.decoy.flashHoldS;
+    expect(hold).toBeGreaterThan(0);
+    expect(raidManualGun(w, 0)).toBe(0);
+    raidSetManual(w, 0, true);
+    raidSinkBoat(w, w.squads[0]!.boats[2]!);
+    const hp = w.ships.map((s) => s.hullHp);
+    expect(raidManualGun(w, 0)).toBe(2);
+    expect(w.squads[0]!.boats.map((b) => b.flashLeftS)).toEqual([hold, hold, 0]);
+    expect(w.squads[1]!.boats.every((b) => b.flashLeftS === 0)).toBe(true);
+    // 離せば flash_hold_s で消える（艇の時計は隊のステップが減らす）
+    const n = Math.ceil(hold / w.setup.stepS) + 1;
+    for (let i = 0; i < n; i++) stepRaidWorld(w);
+    expect(w.squads[0]!.boats.every((b) => b.flashLeftS <= 0)).toBe(true);
+    expect(w.ships.map((s) => s.hullHp)).toEqual(hp);
+    w.end = 1;
+    expect(raidManualGun(w, 0)).toBe(0);
+  });
+});
+
+describe('降りる・次の隊・隊長艇', () => {
+  it('降りると撃ちかけの斉射を捨てて方針に戻る（魚雷は持ったまま）。人の操縦でない隊は何もしない', () => {
+    const w = raidWorld(2, 0, 'assault', 8);
+    raidSetManual(w, 0, true);
+    raidManualFire(w, 0, 4);
+    stepRaidWorld(w);
+    const sq = w.squads[0]!;
+    const left = sq.boats.map((b) => b.torpedoesLeft);
+    expect(sq.boats.some((b) => b.salvoLeft > 0)).toBe(true);
+    raidLeaveSquad(w, 0);
+    expect(sq.manual).toBe(false);
+    expect(sq.boats.every((b) => b.salvoLeft === 0)).toBe(true);
+    expect(sq.boats.map((b) => b.torpedoesLeft)).toEqual(left);
+    expect(sq.phase).toBe(RAID_PH_APPROACH);
+    raidLeaveSquad(w, 1);
+    expect(w.squads[1]!.manual).toBe(false);
+  });
+
+  it('魚雷を撃ち尽くした隊から降りると離脱', () => {
+    const w = raidWorld(2, 0, 'assault', 9);
+    raidSetManual(w, 0, true);
+    for (const b of w.squads[0]!.boats) b.torpedoesLeft = 0;
+    raidLeaveSquad(w, 0);
+    expect(w.squads[0]!.phase).toBe(RAID_PH_WITHDRAW);
+  });
+
+  it('次の隊は番号の順に回り、乗れない隊（みな沈んだ・海域を出た）を飛ばす。ほかに無ければ自分・自分も乗れなければ -1', () => {
+    const w = raidWorld(4, 0, 'auto', 10);
+    expect(raidNextSquad(w, -1)).toBe(0);
+    expect(raidNextSquad(w, 0)).toBe(1);
+    expect(raidNextSquad(w, 3)).toBe(0);
+    for (const b of w.squads[1]!.boats) raidSinkBoat(w, b);
+    for (const b of w.squads[2]!.boats) b.gone = true;
+    expect(raidSquadBoardable(w.squads[1]!)).toBe(false);
+    expect(raidNextSquad(w, 0)).toBe(3);
+    for (const b of w.squads[3]!.boats) raidSinkBoat(w, b);
+    expect(raidNextSquad(w, 0)).toBe(0);
+    for (const b of w.squads[0]!.boats) raidSinkBoat(w, b);
+    expect(raidNextSquad(w, 0)).toBe(-1);
+  });
+
+  it('隊長艇の読み（書かない）: 戦える艇のうち slot が最小。いなければ null', () => {
+    const w = raidWorld(1, 0, 'assault', 11);
+    const sq = w.squads[0]!;
+    expect(raidLeaderOf(sq)).toBe(sq.boats[0]);
+    raidSinkBoat(w, sq.boats[0]!);
+    expect(raidLeaderOf(sq)).toBe(sq.boats[1]);
+    expect(sq.leader).toBe(0); // 隊のステップまで世界の隊長艇の番号は替わらない（読むだけ）
+    sq.boats[1]!.gone = true;
+    sq.boats[2]!.gone = true;
+    expect(raidLeaderOf(sq)).toBeNull();
+  });
+});

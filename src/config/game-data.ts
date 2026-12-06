@@ -12,7 +12,7 @@ import raid from '../../data/raid.json';
 import { isBoatDataRecord, type BoatDataRecord } from '../core/boat-motion';
 import { fuelCurveFromData, isBoatFuelDataRecord, type FuelCurve } from '../core/fuel';
 import { friendlyParamsFromData, isFriendlyFireDataRecord, type FriendlyParams } from '../core/friendly';
-import { damageParamsFromData, isBoatDamageDataRecord, isEnemyGunneryDataRecord, type DamageParams, type EnemyGunneryDataRecord } from '../core/gunnery';
+import { damageParamsFromData, gunParamsFromData, isBoatDamageDataRecord, isEnemyGunneryDataRecord, isGunDataRecord, type DamageParams, type EnemyGunneryDataRecord, type GunParams } from '../core/gunnery';
 import { isEnemyAircraftEventRecord, isSeaplaneDataRecord, seaplaneParamsFromData, type SeaplaneParams } from '../core/seaplane-data';
 import { isShoreBatteryDataRecord, shoreBatteryParamsFromData, type ShoreBatteryParams } from '../core/shore-battery';
 import { escortParamsFromData, type EscortParams } from '../core/escort';
@@ -117,6 +117,19 @@ export function getEnemyRecord(data: GameData, enemyId: string): EnemyDataRecord
     searchlight: e.searchlight,
     starshell: e.starshell,
   };
+}
+
+/**
+ * enemies.json の記録の ship_guns（v0.10.1 IP2。艦だけを撃つ主砲＝殴り込みモードの扶桑型・最上が買った味方の駆逐艦へ。13 任務は読まない）。
+ * 無い記録は空の配列・形が壊れていれば例外
+ */
+export function getEnemyShipGuns(data: GameData, enemyId: string): GunParams[] {
+  const e = data.enemies.enemies.find((x) => x.id === enemyId) as Record<string, unknown> | undefined;
+  if (!e) throw new Error(`enemies.json に ${enemyId} が無い`);
+  const g = e['ship_guns'];
+  if (g === undefined) return [];
+  if (!(Array.isArray(g) && g.length > 0 && g.every(isGunDataRecord))) throw new Error(`enemies.json の ${enemyId}.ship_guns は砲の記録の配列（guns と同じ形）`);
+  return g.map(gunParamsFromData);
 }
 
 /** boats.json の煙幕パラメータ。発生器が無い艇なら null */

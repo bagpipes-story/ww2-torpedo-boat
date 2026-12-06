@@ -4,17 +4,20 @@
 // §7: 曳光弾 PT_GUN_SHELL_POOL_SIZE 枚・閃光 1 枚・輪 1 枚を起動時に作り、毎フレームは transform/alpha/visible だけ触る。events は 1 個だけ作る（閉包を毎ステップ作らない）。
 // 乱数: seed+20（PT_GUN_SEED_OFFSET）の 1 系列だけ（1 発 2 回・生きた PT への命中 1 回。模擬 core/pt-pass-sim と同じ）。艇に砲のある米PT の任務（jp_05）だけ PtSquadron が作る。押さなければ引かない。
 // v0.6.6（隼艇の 25mm。jp_01 のハード）: 任意の見た目 PtGunLook（系列 seed+22・曳光弾と閃光の色・標的の輪なし）と updateVisuals の shown（偽なら曳光弾・閃光・輪を隠す＝隼艇の絵が見えない間）。既定は自艇の砲のまま。
+// v0.10.1 IP1（ユーザーの実機の感想「射出元が艦の中心から全部出ているため不自然」）: 閃光と曳光弾は艇の絵の銃座から（setMounts で 1 回。自艇は world-enemies・隼艇は systems/gunboat）。
 import Phaser from 'phaser';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
 import { GUN_FLASH_LIFETIME_S, GUN_FLASH_SCALE, GUN_TRACER_TINT, TARGET_RING_ALPHA, TARGET_RING_SCALE, TARGET_RING_TINT } from '../config/hunt-config';
 import { PT_GUN_SHELL_POOL_SIZE } from '../config/pt-config';
 import type { BoatState, SpeedStep } from '../core/boat-motion';
 import { GUN_FIRING, type GunBatteryParams, type GunEvents } from '../core/gun-battery';
+import type { GunMounts } from '../core/gun-mounts';
 import { PT_GUN_SEED_OFFSET, type PtEvents, type PtParams, type PtSection } from '../core/pt-boats';
 import { hitPt } from '../core/pt-damage';
 import { createPtGun, stepPtGun, type PtGunState } from '../core/pt-gun';
 import { SeededRng } from '../core/rng';
-import { syncShells } from './barge-hunt';
+import { ShellMuzzles } from '../core/shell-muzzles';
+import { syncShellSprites } from './mount-shells';
 import type { SplashPool } from './splash-pool';
 
 /** 砲の見た目と乱数の系列（v0.6.6）: 系列は seed + seedOffset、曳光弾と砲口の閃光の色、撃っている PT に標的の輪を重ねるか */
@@ -30,12 +33,16 @@ export class PtGun {
   private readonly flash: Phaser.GameObjects.Image;
   private readonly ring: Phaser.GameObjects.Image | null;
   private flashAge = Infinity;
+  /** 銃座からの曳光弾（v0.10.1 IP1。setMounts の前は中心から）と砲口の点 */
+  private readonly muzzles = new ShellMuzzles(PT_GUN_SHELL_POOL_SIZE);
+  private readonly pt = { x: 0, y: 0 };
 
   private readonly events: GunEvents = {
     onFire: (x, y) => {
-      this.flash.setPosition(x, y).setAlpha(1).setVisible(true);
+      const p = this.muzzles.fire(this.pt, this.state.battery.shells, x, y, 0, this.boat); // 出たばかりの弾に銃座を当てた砲口（v0.10.1 IP1）
+      this.flash.setPosition(p.x, p.y).setAlpha(1).setVisible(true);
       this.flashAge = 0;
-      this.splashes.muzzle(x, y, false); // 砲口の火花（v0.7.0 IP1b。見た目だけ）
+      this.splashes.muzzle(p.x, p.y, false); // 砲口の火花（v0.7.0 IP1b。見た目だけ）
     },
     // 生きた PT に当たった（gun-battery は ptLive の PT にだけ当てる）: 1 回引いて撃退・撃沈を決め、結末が変わったら絵を持つ側へ
     onHit: (i, group, x, y) => {
@@ -69,6 +76,11 @@ export class PtGun {
     this.ring = look.ring ? scene.add.image(0, 0, TEXTURE_KEYS.explosionRing).setTint(TARGET_RING_TINT).setAlpha(TARGET_RING_ALPHA).setScale(TARGET_RING_SCALE / RENDER_SCALE).setDepth(DEPTH.effects).setVisible(false) : null;
   }
 
+  /** 艇の絵の銃座を付ける（v0.10.1 IP1。作った後に 1 回。無ければ今のまま艇の中心から） */
+  setMounts(m: GunMounts | null): void {
+    this.muzzles.mounts = m;
+  }
+
   /**
    * 固定ステップ（米PT の隊の前。模擬と同じ順）: 弾倉 → 標的 → 発射 → 着弾 → 撃退・撃沈。held は射撃ボタン、canFire は艇が浮いていて帰投の輪の外。
    * 撃ったか（このステップは閃光で PT が見つける）を返す
@@ -81,7 +93,7 @@ export class PtGun {
   /** 毎フレーム: 曳光弾、閃光、標的の輪（撃っている間だけ。変わるものだけ触る）。shown が偽（隼艇の絵が自艇の視程の外。v0.6.6）なら曳光弾・閃光・輪を隠す */
   updateVisuals(realDt: number, shown = true): void {
     const b = this.state.battery;
-    if (shown) syncShells(b.shells, this.tracers, null);
+    if (shown) syncShellSprites(b.shells, this.tracers, this.muzzles, 0, this.boat, this.pt); // 2 つ目の組の弾（知らせ無し）もここで銃座へ
     else for (let i = 0; i < this.tracers.length; i++) if (this.tracers[i]!.visible) this.tracers[i]!.setVisible(false);
     if (this.flashAge !== Infinity) {
       this.flashAge += realDt;

@@ -4,7 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
 import { validateRaid } from '../src/config/raid-data';
 import { RAID_DOCTRINE_AUTO, RAID_DOCTRINE_IDS, RAID_HANDMADE_STAGES, raidDoctrineIndex, raidStageRule } from '../src/core/raid-data';
-import { RAID_SEED_ALLY_GUN, RAID_SEED_BOAT_HIT, RAID_SEED_ENEMY_GUN, RAID_SEED_LOOKOUT, RAID_SEED_MAGAZINE, RAID_SEED_NIGHT, RAID_SEED_POLICY, RAID_SEED_TORPEDO } from '../src/core/raid-types';
+import {
+  RAID_SEED_ALLY_GUN, RAID_SEED_BOAT_HIT, RAID_SEED_ENEMY_GUN, RAID_SEED_ENEMY_TORPEDO, RAID_SEED_LOOKOUT, RAID_SEED_MAGAZINE, RAID_SEED_NIGHT, RAID_SEED_POLICY, RAID_SEED_SHIP_GUN, RAID_SEED_TORPEDO,
+} from '../src/core/raid-types';
+import { ktToMps } from '../src/core/units';
 import { TORPEDO_DEFENSE_SEED_OFFSET } from '../src/core/torpedo-defense';
 import { buildRaidSetup, raidForceOf } from '../src/systems/raid-setup';
 import { RAID_RULES, RAID_SETUP, raidDataWith, raidSetup } from './raid-kit';
@@ -33,9 +36,29 @@ describe('data/raid.json（殴り込みモード）', () => {
     expect(() => validateRaid(raidDataWith((d) => (at(d, 'doctrines')['enabled'] = ['assault', 'auto'])))).toThrow(/V-G1.*doctrines\.enabled/);
   });
 
-  it('乱数の系列は seed+51〜+58 と、魚雷への射撃の +59（今までの +50 までと重ならない）', () => {
-    const offs = [RAID_SEED_NIGHT, RAID_SEED_LOOKOUT, RAID_SEED_ENEMY_GUN, RAID_SEED_BOAT_HIT, RAID_SEED_TORPEDO, RAID_SEED_POLICY, RAID_SEED_ALLY_GUN, RAID_SEED_MAGAZINE, TORPEDO_DEFENSE_SEED_OFFSET];
-    expect(offs).toEqual([51, 52, 53, 54, 55, 56, 57, 58, 59]);
+  it('乱数の系列は seed+51〜+58 と、魚雷への射撃の +59、v0.10.1 IP2 の砲の組 +60・護衛の雷撃 +61（今までの +50 までと重ならない）', () => {
+    const offs = [RAID_SEED_NIGHT, RAID_SEED_LOOKOUT, RAID_SEED_ENEMY_GUN, RAID_SEED_BOAT_HIT, RAID_SEED_TORPEDO, RAID_SEED_POLICY, RAID_SEED_ALLY_GUN, RAID_SEED_MAGAZINE, TORPEDO_DEFENSE_SEED_OFFSET, RAID_SEED_SHIP_GUN, RAID_SEED_ENEMY_TORPEDO];
+    expect(offs).toEqual([51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61]);
+  });
+
+  it('v0.10.1 IP2: 味方の駆逐艦は史実の Mk 15・舷側の発射管、護衛は九三式を 4 本ずつ 2 回、扶桑型・最上の主砲は記録の ship_guns（殴り込みだけ）', () => {
+    const r = RAID_RULES;
+    expect([r.allies.torpedoId, r.allies.torpedoRangeM, r.allies.tubeArcDeg, r.allies.tubePositions]).toEqual(['us_mk15', 3300, [60, 120], [0.56, 0.64]]);
+    const ta = r.enemy.torpedoAttack;
+    expect([ta.shipIds, ta.torpedoId, ta.torpedoes, ta.salvo, ta.salvoGapS, ta.fireRangeM, ta.spreadDeg, ta.aimErrorDeg, ta.tubeArcDeg, ta.tubePositions, ta.hitsToSinkAlly]).toEqual([
+      ['ijn_destroyer'], 'jp_type93', 8, 4, 20, 5000, 3, 4, [60, 120], [0.45, 0.62], 1,
+    ]);
+    expect([r.enemy.shipFire.priorityGunIds, r.enemy.shipFire.shellPool]).toEqual([['sec_152mm', 'main_127mm'], 12]);
+    const s = RAID_SETUP;
+    expect(s.allyTorpedo.speedMps).toBeCloseTo(ktToMps(45), 9);
+    expect(s.enemyTorpedo.speedMps).toBeCloseTo(ktToMps(48), 9);
+    expect(s.ally.torpedoTubes).toBe(10);
+    expect(s.stage.kits.map((k) => k.torpedoTubes)).toEqual([0, 8, 8, 8, 8]);
+    const flag = s.stage.kits[0]!;
+    expect(flag.mainGunnery?.guns.map((g) => [g.id, g.count, g.effectiveM, g.roundsPerMinPerGun, g.damage])).toEqual([['main_356mm', 12, 6000, 1.5, 120]]);
+    expect(raidSetup(3).stage.kits[0]!.mainGunnery?.guns.map((g) => [g.id, g.count, g.effectiveM, g.roundsPerMinPerGun, g.damage])).toEqual([['main_203mm', 6, 5500, 2, 80]]);
+    // 記録の guns（13 任務が読む）は主砲を持たないまま
+    for (const id of ['ijn_battleship_fuso', 'ijn_cruiser_mogami']) expect(((gameData.enemies.enemies.find((e) => e.id === id) as unknown as { guns: { id: string }[] }).guns).some((g) => g.id.startsWith('main_'))).toBe(false);
   });
 
   it('設定は記録の値を読む: 艇は Elco 80 の魚雷 4 本と煙幕・1 面の旗艦は扶桑型（弾薬庫の規則つき・沈む本数は面の上書き）・味方の駆逐艦は us_destroyer・魚雷への射撃の口は砲から', () => {
@@ -111,6 +134,9 @@ describe('壊した data は Boot で止まる（鍵を名指す）', () => {
     ['V-G3 艦隊の出発が縁に近い', (d) => (at(d, 'enemy', 'start')['x_m'] = 1200), /V-G3.*余白/],
     ['V-G4 奇襲の距離の順', (d) => (at(d, 'doctrines', 'stealth')['blown_fire_range_m'] = 500), /V-G4.*stealth/],
     ['V-G4 陽動の輪は閃光の内', (d) => (at(d, 'doctrines', 'decoy')['flash_reveal_m'] = 3000), /V-G4.*decoy/],
+    ['V-G4 着いた扱いの角は円を回らない角の内（v0.10.1 IP1）', (d) => (at(d, 'doctrines', 'stealth')['arrive_ahead_deg'] = 40), /V-G4.*arrive_ahead_deg/],
+    ['V-G4 寄る時の転舵の許しは 90° 以上', (d) => (at(d, 'doctrines', 'stealth')['run_in_turn_deg'] = 80), /V-G4.*run_in_turn_deg/],
+    ['V-G1 待つ点の速度合わせの利き', (d) => (at(d, 'doctrines', 'stealth')['hold_gain_per_s'] = 0), /V-G1.*hold_gain_per_s/],
     ['V-G4 側面の円は旗艦が逃げる距離の外', (d) => (at(d, 'doctrines', 'flank')['standoff_m'] = 2000), /V-G4.*flank/],
     ['V-G5 1 面の円の上で見つかる', (d) => (at(d, 'doctrines', 'stealth')['standoff_m'] = 1600), /V-G[45]/],
     ['V-G5 1 面の艦隊が静音より速い', (d) => (at(d, 'stages', 0)['fleet_speed_kt'] = 18), /V-G5.*fleet_speed_kt/],
@@ -118,6 +144,15 @@ describe('壊した data は Boot で止まる（鍵を名指す）', () => {
     ['V-G6 帯の編成が上限を超える', (d) => ((at(d, 'sim')['bands'] as Rec[])[0]!['squads'] = 9), /V-G6/],
     ['V-G6 面の狙いは下がり続ける', (d) => (at(d, 'stages', 3)['target_win_pct'] = { min: 60, max: 80 }), /V-G6.*stages\[3\]/],
     ['V-G7 伸びの上限が最後の面より低い', (d) => (at(d, 'endless')['detection_multiplier_max'] = 1), /V-G7/],
+    ['V-G1 発射管の射界は正横を含む（v0.10.1 IP2）', (d) => (at(d, 'allies')['tube_arc_deg'] = [100, 135]), /V-G1.*allies\.tube_arc_deg/],
+    ['V-G1 発射管の位置は艦首 0・艦尾 1 の間', (d) => (at(d, 'enemy', 'torpedo_attack')['tube_positions'] = [1.2]), /V-G1.*tube_positions/],
+    ['V-G1 雷撃の本数は斉射の倍数', (d) => (at(d, 'enemy', 'torpedo_attack')['torpedoes'] = 6), /V-G1.*torpedoes は salvo の倍数/],
+    ['V-G1 知らない鍵（ship_fire）', (d) => (at(d, 'enemy', 'ship_fire')['extra'] = 1), /V-G1.*enemy\.ship_fire\.extra/],
+    ['V-G2 priority_gun_ids は面の艦の砲', (d) => (at(d, 'enemy', 'ship_fire')['priority_gun_ids'] = ['sec_999mm']), /V-G2.*priority_gun_ids/],
+    ['V-G2 雷撃の艦は面の艦', (d) => (at(d, 'enemy', 'torpedo_attack')['ship_ids'] = ['ijn_transport']), /V-G2.*ship_ids/],
+    ['V-G2 雷撃の魚雷が無い', (d) => (at(d, 'enemy', 'torpedo_attack')['torpedo_id'] = 'nope'), /nope/],
+    ['V-G4 雷撃の距離は魚雷の射程の内', (d) => (at(d, 'enemy', 'torpedo_attack')['fire_range_m'] = 30000), /V-G4.*torpedo_attack/],
+    ['V-G4 味方の駆逐艦の撃つ距離は Mk 15 の射程の内', (d) => (at(d, 'allies')['torpedo_range_m'] = 6000), /V-G4.*allies\.torpedo_range_m/],
   ];
   it.each(cases)('%s', (_name, f, re) => {
     expect(() => validateRaid(raidDataWith(f))).toThrow(re);

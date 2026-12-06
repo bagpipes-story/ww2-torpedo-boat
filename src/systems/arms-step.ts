@@ -216,9 +216,9 @@ export class ArmsStep {
       if (n > 0) {
         this.aaRounds += n;
         this.flash(w);
-        const b = w.boat.state;
-        this.fxMuzzle(b.x, b.y);
-        for (let r = 0; r < n; r++) this.fxAaRound(w.evac ? w.evac.shooter(this.aaRounds - n + r).x : b.x, w.evac ? w.evac.shooter(this.aaRounds - n + r).y : b.y, t.x[st.target]!, t.y[st.target]!); // jp_03 は隊の艇へ順に
+        const b = w.boat.state, tx = t.x[st.target]!, ty = t.y[st.target]!; // 機の位置（v0.10.1 IP1: 閃光と曳光弾は艇の銃座から）
+        this.fxAaMuzzle(b, tx, ty);
+        for (let r = 0; r < n; r++) this.fxAaRound(w.evac ? w.evac.shooter(this.aaRounds - n + r) : b, tx, ty); // jp_03 は隊の艇へ順に
       }
       if (k >= 0) this.down(w, k);
       this.aaLingerS = st.status === AA_FIRING ? ARMS_CUE_LINGER_S : Math.max(0, this.aaLingerS - feelDt);
@@ -291,9 +291,10 @@ export class ArmsStep {
     this.stN = n;
   }
 
-  /** 絵の口（Phaser 非依存の段では何もしない。systems/world-arms が描く）: 砲口の閃光・艦への弾の水柱・対空の 1 発・撃墜（世界の座標と向き） */
+  /** 絵の口（Phaser 非依存の段では何もしない。systems/world-arms が描く）: 砲口の閃光・艦への弾の水柱・対空の閃光と 1 発（v0.10.1 IP1 から撃つ艇の姿勢と機＝銃座から）・撃墜 */
   protected fxMuzzle(_x: number, _y: number): void {}
   protected fxSplash(_x: number, _y: number, _hit: boolean): void {}
-  protected fxAaRound(_fromX: number, _fromY: number, _toX: number, _toY: number): void {}
+  protected fxAaMuzzle(_from: BoatState, _toX: number, _toY: number): void {}
+  protected fxAaRound(_from: BoatState, _toX: number, _toY: number): void {}
   protected fxDown(_src: number, _x: number, _y: number, _headingDeg: number): void {}
 }

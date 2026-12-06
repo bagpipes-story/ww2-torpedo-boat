@@ -20,6 +20,19 @@ export function raidSalvoHeading(centerDeg: number, k: number, count: number, sp
  * 信頼性は撃つたびに 3 回引く（不発・蛇行・偏り。確率 0 でも引く回数は同じ）
  */
 export function raidLaunch(w: RaidWorld, unit: number, from: BoatState, headingDeg: number, k: number, offsetM: number, rel: TorpedoReliability, biasMaxDeg: number): boolean {
+  const h = degToRad(from.headingDeg);
+  const side = k % 2 === 0 ? -1 : 1;
+  const flag = w.ships[RAID_FLAGSHIP]!.state;
+  const dx = flag.x - from.x;
+  const dy = flag.y - from.y;
+  return raidLaunchAt(w, unit, from.x + Math.cos(h) * side * offsetM, from.y + Math.sin(h) * side * offsetM, headingDeg, Math.sqrt(dx * dx + dy * dy), rel, biasMaxDeg);
+}
+
+/**
+ * v0.10.1 IP2: 発射点 (x, y) から 1 本撃つ（味方の駆逐艦の舷側の発射管。艇は raidLaunch がここを呼ぶ）。rangeM は発射の時の旗艦までの距離（記録）。
+ * プールが満ちていれば false。信頼性は撃つたびに 3 回引く（不発・蛇行・偏り。確率 0 でも引く回数は同じ）
+ */
+export function raidLaunchAt(w: RaidWorld, unit: number, x: number, y: number, headingDeg: number, rangeM: number, rel: TorpedoReliability, biasMaxDeg: number): boolean {
   const pool = w.torpedoes;
   let slot = -1;
   for (let i = 0; i < pool.length; i++) {
@@ -33,12 +46,7 @@ export function raidLaunch(w: RaidWorld, unit: number, from: BoatState, headingD
   const dud = rng.next() < rel.dud;
   const erratic = rng.next() < rel.erratic;
   const bias = (rng.next() * 2 - 1) * biasMaxDeg;
-  const h = degToRad(from.headingDeg);
-  const side = k % 2 === 0 ? -1 : 1;
-  const flag = w.ships[RAID_FLAGSHIP]!.state;
-  const dx = flag.x - from.x;
-  const dy = flag.y - from.y;
-  launchTorpedo(pool[slot]!, from.x + Math.cos(h) * side * offsetM, from.y + Math.sin(h) * side * offsetM, headingDeg, dud, erratic, bias, Math.sqrt(dx * dx + dy * dy), 0);
+  launchTorpedo(pool[slot]!, x, y, headingDeg, dud, erratic, bias, rangeM, 0);
   w.torpedoOwner[slot] = unit;
   markTorpedoDefense(w.defense, slot, unit < w.boats.length ? w.setup.torpedoWakeVisible : w.setup.allyTorpedoWakeVisible);
   w.torpedoesFired++;

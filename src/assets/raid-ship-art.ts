@@ -1,0 +1,36 @@
+// 殴り込みモード（v0.10.1 S1a）の艦と艇の絵の用意: 絵は任務の物をそのまま使う（扶桑型・最上は us_05 の列から、護衛の陽炎型は us_02 から、味方の青いフレッチャー級は us_07 から、
+// Elco 80 は us_02 の自艇から、どれも Boot が作る）。任務の表が変わってまだ無い鍵だけ、ここで同じ描き方・同じ寸法（記録 × sprite_scale）で 1 回だけ作る（今の data では何も作らない）。
+// 戦闘の始めに 1 回（scenes/raid-scene の create）。新しい絵の鍵は作らない（tests/art-inventory の鍵の表はそのまま）。
+import type Phaser from 'phaser';
+import { boatTextureKey } from '../config/game-config';
+import { getBoatRecord, getEnemyRecord, type GameData } from '../config/game-data';
+import { RESCUE_TEX_ALLY_SHIP } from '../config/rescue-art-config';
+import { shipArtKey } from '../config/ship-art-config';
+import type { RaidSetup } from '../core/raid-types';
+import { generatePlayerBoatTexture } from './boat-art';
+import { generateDestroyerTexture, paintAllyFletcherTexture } from './destroyer-art';
+
+/** 戦闘に要る絵の鍵のうち無い物を作る（艇・敵の艦の記録ごと・味方の駆逐艦）。作った数を返す */
+export function ensureRaidTextures(scene: Phaser.Scene, data: GameData, setup: RaidSetup): number {
+  const k = data.hitRateModel.world.sprite_scale;
+  let made = 0;
+  const boatKey = boatTextureKey(setup.rules.player.boatId);
+  if (!scene.textures.exists(boatKey)) {
+    const b = getBoatRecord(data, setup.rules.player.boatId);
+    generatePlayerBoatTexture(scene, { lengthUnits: b.length_m * k, beamUnits: b.beam_m * k }, boatKey);
+    made++;
+  }
+  for (const kit of setup.stage.kits) {
+    const key = shipArtKey(kit.enemyId);
+    if (scene.textures.exists(key)) continue;
+    const r = getEnemyRecord(data, kit.enemyId);
+    generateDestroyerTexture(scene, { lengthUnits: r.length_m * k, beamUnits: r.beam_m * k }, key);
+    made++;
+  }
+  if (!scene.textures.exists(RESCUE_TEX_ALLY_SHIP)) {
+    const r = getEnemyRecord(data, setup.rules.allies.enemyId);
+    paintAllyFletcherTexture(scene, { lengthUnits: r.length_m * k, beamUnits: r.beam_m * k }, RESCUE_TEX_ALLY_SHIP);
+    made++;
+  }
+  return made;
+}
