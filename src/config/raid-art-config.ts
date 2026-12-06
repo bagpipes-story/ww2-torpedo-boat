@@ -34,11 +34,30 @@ export const RAID_MG_SPREAD_DEG = 4;
 export const RAID_MG_SPAWN_MAX_PER_FRAME = 2;
 /**
  * v0.10.1 IP2（ユーザーの要望 2026-12-05「…主砲、副砲、敵の駆逐艦の魚雷から集中砲火…」）: 扶桑型・最上の主砲（味方の駆逐艦がいる夜の main の組）の絵: 飛んでいる弾の点の大きさの倍・砲口の閃光の
- * 大きさの倍（任務の MUZZLE_FLASH_SCALE に掛ける）・着弾の水柱の大きさの倍（任務の SPLASH_SCALE_MISS・HIT に掛ける）。ヘッドレスの画面写しで決めた見え方
+ * 大きさの倍（任務の MUZZLE_FLASH_SCALE に掛ける）。ヘッドレスの画面写しで決めた見え方
  */
 export const RAID_MAIN_SHELL_SCALE = 1.6;
 export const RAID_MAIN_MUZZLE_SCALE = 2.2;
-export const RAID_MAIN_SPLASH_SCALE = 1.9;
+/**
+ * v0.10.1 IP3（ユーザーの要望 2026-12-06「戦艦の主砲の水柱はもっと大きく差別化してください。」）: 主砲の着弾の絵（砲の id＝enemies.json の ship_guns ごと）。
+ * column＝外れ弾の水柱の大きさの倍（魚雷の命中の水柱＝config/column-art-config の高さ 190 m・塊の半径 62〜108 m に掛ける。速く立ち上がって崩れ、泡の輪と霧が残る）・
+ * blast＝直撃の爆発の大きさの倍（爆発の大きい版＝systems/explosion-fx に掛ける。水柱は立てない）。副砲・護衛の主砲・機銃は任務と同じ小さい水柱のまま（IP2 の 1.9 倍の水柱はやめた）
+ */
+export interface RaidMainShellArt {
+  readonly column: number;
+  readonly blast: number;
+}
+export const RAID_MAIN_SHELL_ART: Readonly<Record<string, RaidMainShellArt>> = {
+  main_356mm: { column: 0.6, blast: 0.5 },
+  main_203mm: { column: 0.4, blast: 0.35 },
+};
+/** 表に無い主砲の id（data に主砲を足した時。tests/raid-ip3 が今の記録の id はみな表にあると確かめる）は小さい方 */
+export const RAID_MAIN_SHELL_ART_FALLBACK: RaidMainShellArt = { column: 0.4, blast: 0.35 };
+/**
+ * 主砲の水柱の枠（1 本は霧まで 6.2 秒。主砲を持つのは面ごとに旗艦 1 隻で、扶桑型は約 3.3 秒・最上は 5 秒に 1 発＝倍速の扶桑型で同時に約 4 本。尽きれば一番古い枠を使い直す。
+ * 落ちる水滴のプールは任務の柱と同じ COLUMN_RAIN_POOL）
+ */
+export const RAID_MAIN_COLUMN_SLOTS = 6;
 /**
  * v0.10.1 IP2: 護衛の駆逐艦が味方の駆逐艦へ撃つ九三式の絵（systems/raid-torpedo-view の 2 つ目）: 魚雷の絵の色（味方の魚雷と見分ける赤み）・雷跡の点の濃さの倍（九三式は航跡がほぼ見えない＝薄く。
  * 0 にはしない＝上から見る殴り込みの画面で向かってくるのが分かる）・雷跡の点のプール（護衛 6 隻 × 8 本）

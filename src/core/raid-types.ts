@@ -294,9 +294,9 @@ export interface RaidFx {
   onTorpedoLaunch(unit: number): void;
   /** 魚雷への射撃で魚雷が壊れた（core/torpedo-defense の TorpedoDefenseFx と同じ形。撃っている艦と魚雷は world.defense.target を読む） */
   onTorpedoShotDown(ship: number, torpedo: number, x: number, y: number): void;
-  /** v0.10.1 IP2: 味方の駆逐艦がいる夜の砲の組（group 1＝priority・2＝main）の発射（ship は艦の番号・x, y は艦の中心）と着弾 */
+  /** v0.10.1 IP2: 味方の駆逐艦がいる夜の砲の組（group 1＝priority・2＝main）の発射（ship は艦の番号・x, y は艦の中心）と着弾（IP3: gunIndex は組の砲の番号＝絵が砲で水柱を選ぶ） */
   onGroupFire(ship: number, group: number, x: number, y: number): void;
-  onGroupImpact(group: number, x: number, y: number, hit: boolean): void;
+  onGroupImpact(ship: number, group: number, gunIndex: number, x: number, y: number, hit: boolean): void;
   /** v0.10.1 IP2: 護衛が味方の駆逐艦へ斉射した（ship は艦の番号）・敵の魚雷が味方の駆逐艦に当たった（ally は味方の駆逐艦の番号。dud は不発） */
   onEnemyTorpedoLaunch(ship: number): void;
   onAllyTorpedoed(ally: number, x: number, y: number, dud: boolean): void;

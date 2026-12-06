@@ -3,10 +3,14 @@
 // 砲口（閃光のプール＋水柱のプールの砲口の火花と大砲の音）・着弾の水柱・魚雷の命中（魚雷の命中の見た目）・艇と味方の駆逐艦の沈み（大きい爆発）・魚雷への射撃で壊れた魚雷（曳光弾の絵が水中爆発）。
 // カメラの近くの命中と沈みは揺らす。音の聞き手はカメラが追う点（乗っている隊の隊長艇＝systems/raid-battle の anchor）。乱数を引かない（絵の乱数は各演出の ART_SEED の物）。
 // §7: 物は作る時だけ・毎フレームは位置と濃さだけ。世界は読むだけ（RaidFxOut の口は世界の出来事の瞬間に呼ばれる）。
-// v0.10.1 IP2: 扶桑型・最上の主砲（味方の駆逐艦がいる夜の main の組）は閃光と水柱を config/raid-art-config の倍で大きく（閃光の大きさは置くたびに書く）。
+// v0.10.1 IP2: 扶桑型・最上の主砲（味方の駆逐艦がいる夜の main の組）は閃光を config/raid-art-config の倍で大きく（閃光の大きさは置くたびに書く。水柱は IP3 で下の柱に）。
+// v0.10.1 IP3（ユーザーの要望 2026-12-06「戦艦の主砲の水柱はもっと大きく差別化してください。」）: 主砲の外れ弾は魚雷の命中と同じ高い水柱（systems/torpedo-column-fx の 2 つ目・
+//   枠 RAID_MAIN_COLUMN_SLOTS）を砲ごとの大きさで（35.6 cm は 0.6 倍・20.3 cm は 0.4 倍）立てて大きい水柱の音、直撃は爆発の大きい版を砲ごとの大きさで（近ければ揺らす）。
 import type Phaser from 'phaser';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
-import { RAID_MAIN_MUZZLE_SCALE, RAID_MAIN_SPLASH_SCALE, RAID_MUZZLE_POOL, RAID_SHAKE_NEAR_M, RAID_SPLASH_POOL } from '../config/raid-art-config';
+import {
+  RAID_MAIN_COLUMN_SLOTS, RAID_MAIN_MUZZLE_SCALE, RAID_MAIN_SHELL_ART, RAID_MAIN_SHELL_ART_FALLBACK, RAID_MUZZLE_POOL, RAID_SHAKE_NEAR_M, RAID_SPLASH_POOL,
+} from '../config/raid-art-config';
 import { HIT_SHAKE_INTENSITY, HIT_SHAKE_MS, MUZZLE_FLASH_LIFETIME_S, MUZZLE_FLASH_SCALE, MUZZLE_FLASH_TINT, SPLASH_SCALE_HIT, SPLASH_SCALE_MISS } from '../config/ui-config';
 import type { RaidWorld } from '../core/raid-types';
 import { DamageSmokeFx } from './damage-smoke-fx';
@@ -18,10 +22,11 @@ import { registerExplosionFx } from './mission-effects';
 import type { RaidFxOut } from './raid-fx-bridge';
 import { buildRaidArtViews, type RaidArtViews } from './raid-art-views';
 import { SeaFx } from './sea-fx';
-import { registerSfxListener, type SfxListenerPos } from './sfx-bus';
+import { registerSfxListener, sfxAt, type SfxListenerPos } from './sfx-bus';
 import { SinkFx } from './sink-fx';
 import { SparkFx } from './spark-fx';
 import { SplashPool } from './splash-pool';
+import { TorpedoColumnFx } from './torpedo-column-fx';
 import { TorpedoDefenseFx } from './torpedo-defense-fx';
 import { WakeFx } from './wake-fx';
 
@@ -43,6 +48,8 @@ export class RaidArt implements RaidFxOut {
   private readonly damageSmoke: DamageSmokeFx | null;
   private readonly magazine: MagazineFx | null;
   private readonly tdef: TorpedoDefenseFx | null;
+  /** v0.10.1 IP3: 主砲の外れ弾の高い水柱 */
+  private readonly mainColumns: TorpedoColumnFx;
   private readonly views: RaidArtViews;
   private readonly flashes: Phaser.GameObjects.Image[] = [];
   private readonly flashAge = new Float32Array(RAID_MUZZLE_POOL).fill(Infinity);
@@ -64,6 +71,7 @@ export class RaidArt implements RaidFxOut {
     this.fire = new FireFx(scene, this.views.fire, this.sink);
     this.magazine = MagazineFx.of(this.explosions, this.views.magazine);
     this.tdef = TorpedoDefenseFx.of(scene, this.explosions, this.views.tdef);
+    this.mainColumns = new TorpedoColumnFx(scene, RAID_MAIN_COLUMN_SLOTS);
     for (let i = 0; i < RAID_MUZZLE_POOL; i++) this.flashes.push(scene.add.image(0, 0, TEXTURE_KEYS.muzzleFlash).setTint(MUZZLE_FLASH_TINT).setScale(MUZZLE_FLASH_SCALE / RENDER_SCALE).setDepth(DEPTH.effects).setVisible(false));
     registerSfxListener(this.listener); // 音の聞き手はカメラが追う点（乗っている隊の隊長艇。読むだけ）
   }
@@ -89,9 +97,16 @@ export class RaidArt implements RaidFxOut {
     this.splashes.splash(x, y, hit);
   }
 
-  /** v0.10.1 IP2: 主砲の着弾（大きい水柱） */
-  bigSplash(x: number, y: number, hit: boolean): void {
-    this.splashes.splash(x, y, hit, RAID_MAIN_SPLASH_SCALE);
+  /** v0.10.1 IP3: 主砲の着弾（外れは高い水柱と大きい水柱の音・直撃は爆発の大きい版。大きさは砲の id で） */
+  bigSplash(x: number, y: number, hit: boolean, gunId: string): void {
+    const art = RAID_MAIN_SHELL_ART[gunId] ?? RAID_MAIN_SHELL_ART_FALLBACK;
+    if (hit) {
+      this.explosions.play(x, y, false, false, art.blast);
+      this.shakeNear(x, y);
+      return;
+    }
+    this.mainColumns.play(x, y, art.column);
+    sfxAt('splash_l', x, y);
   }
 
   torpedoHit(x: number, y: number, dud: boolean): void {
@@ -133,6 +148,7 @@ export class RaidArt implements RaidFxOut {
     this.explosions.update(realDt);
     this.magazine?.update(realDt);
     this.tdef?.update(realDt);
+    this.mainColumns.update(realDt);
     this.damageSmoke?.update(realDt);
     this.fire.update(realDt);
     this.sink.update(realDt);
@@ -164,6 +180,7 @@ export class RaidArt implements RaidFxOut {
     this.sink.destroy();
     this.sparks.destroy();
     this.tdef?.destroy();
+    this.mainColumns.destroy();
     for (const f of this.flashes) f.destroy();
     this.flashes.length = 0;
   }

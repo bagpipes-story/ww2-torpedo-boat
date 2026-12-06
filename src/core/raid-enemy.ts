@@ -37,7 +37,7 @@ export class RaidShipEvents implements ShellEvents {
   onImpact(gunIndex: number, x: number, y: number, hit: boolean): void {
     const w = this.w!;
     if (this.group === 0) w.fx?.onShellImpact(x, y, hit);
-    else w.fx?.onGroupImpact(this.group, x, y, hit);
+    else w.fx?.onGroupImpact(this.shipIndex, this.group, gunIndex, x, y, hit);
     if (!hit) return;
     const ship = w.ships[this.shipIndex]!;
     const gr = this.group === 1 ? ship.priority : this.group === 2 ? ship.main : null;

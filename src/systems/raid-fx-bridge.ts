@@ -5,6 +5,7 @@
 //   出たばかりの弾に砲座を当てる。無い間＝作る途中・tests の偽物は艦の中心から）。
 // v0.10.1 IP2（ユーザーの要望 2026-12-05「…主砲、副砲、敵の駆逐艦の魚雷から集中砲火…」）: 味方の駆逐艦がいる夜の砲の組（1＝priority の副砲・護衛の主砲・2＝main の扶桑型・最上の主砲）の
 //   発射と着弾（主砲は大きい閃光と水柱）・護衛の雷撃の知らせ（RAID_LAUNCH_EVENT_GAP_S の内に重ねない）・敵の魚雷が味方の駆逐艦に当たった（魚雷の命中の見た目と知らせ）。
+// v0.10.1 IP3（ユーザーの要望 2026-12-06「戦艦の主砲の水柱はもっと大きく差別化してください。」）: 主砲の着弾は撃った砲の id（組の params の guns[gunIndex]）を絵へ渡す（絵が砲で水柱と直撃の大きさを選ぶ）。
 import { RAID_LAUNCH_EVENT_GAP_S } from '../config/raid-hud-config';
 import {
   RAID_EV_ALLY_SUNK, RAID_EV_ALLY_TORPEDOED, RAID_EV_BOAT_SUNK, RAID_EV_ENEMY_TORPEDO, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_HIT, RAID_EV_ESCORT_SUNK, RAID_EV_FLAG_DUD, RAID_EV_FLAG_HIT, RAID_EV_FLAG_SUNK,
@@ -25,9 +26,9 @@ export interface RaidFxOut {
   unitSunk(unit: number): void;
   /** 魚雷への射撃で魚雷が壊れた（壊れた所） */
   shotDown(x: number, y: number): void;
-  /** v0.10.1 IP2: 主砲の発射（大きい閃光）と着弾（大きい水柱） */
+  /** v0.10.1 IP2: 主砲の発射（大きい閃光）と着弾（IP3: gunId＝砲の id で外れは高い水柱・直撃は爆発） */
   bigMuzzle(x: number, y: number): void;
-  bigSplash(x: number, y: number, hit: boolean): void;
+  bigSplash(x: number, y: number, hit: boolean, gunId: string): void;
 }
 
 /** 砲口の点の口（systems/raid-ships-view が満たす）: (x, y) にいる艦の出たばかりの弾の砲口を out へ（無ければ (x, y)） */
@@ -107,9 +108,13 @@ export class RaidFxBridge implements RaidFx {
     else this.out?.muzzle(mx, my);
   }
 
-  onGroupImpact(group: number, x: number, y: number, hit: boolean): void {
-    if (group === 2) this.out?.bigSplash(x, y, hit);
-    else this.out?.splash(x, y, hit);
+  onGroupImpact(ship: number, group: number, gunIndex: number, x: number, y: number, hit: boolean): void {
+    if (group !== 2) {
+      this.out?.splash(x, y, hit);
+      return;
+    }
+    const gun = this.w?.ships[ship]?.main?.params.guns[gunIndex];
+    this.out?.bigSplash(x, y, hit, gun ? gun.id : '');
   }
 
   /** v0.10.1 IP2: 護衛の雷撃（RAID_LAUNCH_EVENT_GAP_S の内に重ねない） */

@@ -298,17 +298,17 @@ describe('出来事の口（systems/raid-fx-bridge）', () => {
     const calls: string[] = [];
     const out: RaidFxOut = {
       muzzle: () => void calls.push('muzzle'), splash: () => void calls.push('splash'), torpedoHit: (_x, _y, dud) => void calls.push(`hit${dud ? '-dud' : ''}`), unitSunk: () => {}, shotDown: () => {},
-      bigMuzzle: () => void calls.push('bigMuzzle'), bigSplash: () => void calls.push('bigSplash'),
+      bigMuzzle: () => void calls.push('bigMuzzle'), bigSplash: (_x, _y, _hit, gunId) => void calls.push(`bigSplash:${gunId}`),
     };
     const log = createRaidEventLog(16);
     const fx = new RaidFxBridge(log, 4);
     fx.w = raidWorld(4, 2, 'auto', 1);
     fx.out = out;
     fx.onGroupFire(0, 2, 100, 100);
-    fx.onGroupImpact(2, 100, 100, false);
+    fx.onGroupImpact(0, 2, 0, 100, 100, false);
     fx.onGroupFire(1, 1, 100, 100);
-    fx.onGroupImpact(1, 100, 100, true);
-    expect(calls).toEqual(['bigMuzzle', 'bigSplash', 'muzzle', 'splash']);
+    fx.onGroupImpact(1, 1, 0, 100, 100, true);
+    expect(calls).toEqual(['bigMuzzle', 'bigSplash:main_356mm', 'muzzle', 'splash']);
     fx.onEnemyTorpedoLaunch(1);
     fx.onEnemyTorpedoLaunch(2);
     fx.onAllyTorpedoed(1, 5, 5, false);
