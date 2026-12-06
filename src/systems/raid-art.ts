@@ -6,6 +6,7 @@
 // v0.10.1 IP2: 扶桑型・最上の主砲（味方の駆逐艦がいる夜の main の組）は閃光を config/raid-art-config の倍で大きく（閃光の大きさは置くたびに書く。水柱は IP3 で下の柱に）。
 // v0.10.1 IP3（ユーザーの要望 2026-12-06「戦艦の主砲の水柱はもっと大きく差別化してください。」）: 主砲の外れ弾は魚雷の命中と同じ高い水柱（systems/torpedo-column-fx の 2 つ目・
 //   枠 RAID_MAIN_COLUMN_SLOTS）を砲ごとの大きさで（35.6 cm は 0.6 倍・20.3 cm は 0.4 倍）立てて大きい水柱の音、直撃は爆発の大きい版を砲ごとの大きさで（近ければ揺らす）。
+// v0.10.1 S1b: 殴り込みに曲は無い（S1a の設計の既定）＝作る時にメニューの曲を止める（Title → 編成の画面から来ると鳴っている。戻る編成の画面がまたメニューの曲を頼む）。
 import type Phaser from 'phaser';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
 import {
@@ -22,7 +23,8 @@ import { registerExplosionFx } from './mission-effects';
 import type { RaidFxOut } from './raid-fx-bridge';
 import { buildRaidArtViews, type RaidArtViews } from './raid-art-views';
 import { SeaFx } from './sea-fx';
-import { registerSfxListener, sfxAt, type SfxListenerPos } from './sfx-bus';
+import { registerSfxListener, sfxAt, sfxMusic, type SfxListenerPos } from './sfx-bus';
+import { MUSIC_CTX_NONE } from '../config/sfx-music-config';
 import { SinkFx } from './sink-fx';
 import { SparkFx } from './spark-fx';
 import { SplashPool } from './splash-pool';
@@ -74,6 +76,7 @@ export class RaidArt implements RaidFxOut {
     this.mainColumns = new TorpedoColumnFx(scene, RAID_MAIN_COLUMN_SLOTS);
     for (let i = 0; i < RAID_MUZZLE_POOL; i++) this.flashes.push(scene.add.image(0, 0, TEXTURE_KEYS.muzzleFlash).setTint(MUZZLE_FLASH_TINT).setScale(MUZZLE_FLASH_SCALE / RENDER_SCALE).setDepth(DEPTH.effects).setVisible(false));
     registerSfxListener(this.listener); // 音の聞き手はカメラが追う点（乗っている隊の隊長艇。読むだけ）
+    sfxMusic(MUSIC_CTX_NONE); // 殴り込みに曲は無い（v0.10.1 S1b。編成の画面から来た時のメニューの曲を止める）
   }
 
   muzzle(x: number, y: number): void {

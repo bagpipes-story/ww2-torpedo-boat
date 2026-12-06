@@ -11,6 +11,7 @@ import { RaidScene } from '../scenes/raid-scene';
 import { ResultScene } from '../scenes/result-scene';
 import { SoundLabScene } from '../scenes/sound-lab-scene';
 import { StoreScene } from '../scenes/store-scene';
+import { RaidMenuScene } from '../scenes/raid-menu-scene';
 import { TitleScene } from '../scenes/title-scene';
 import { ACTIVE_TOUCH_POINTERS, GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, SEA_COLOR } from './game-config';
 
@@ -40,5 +41,5 @@ export const phaserConfig: Phaser.Types.Core.GameConfig = {
   },
   // 後ろほど手前に描く（Pause は Mission・Hud の上。v0.5.1）。試聴の場（v0.7.1 IP2 の効果音・v0.7.2 S1 の曲）は ?sfxlab の時だけ Boot から（ほかのシーンとは重ならない）。
   // 殴り込みの戦闘（v0.10.1 S1a）の Raid・RaidHud は Hud の後・Pause の前（一時停止の画面が上に重なる）
-  scene: [BootScene, TitleScene, BriefingScene, MissionScene, HudScene, RaidScene, RaidHudScene, ResultScene, PauseScene, SoundLabScene, MusicLabScene, StoreScene],
+  scene: [BootScene, TitleScene, BriefingScene, MissionScene, HudScene, RaidScene, RaidHudScene, ResultScene, PauseScene, SoundLabScene, MusicLabScene, StoreScene, RaidMenuScene],
 };

@@ -3,8 +3,11 @@
 // ズームと見越しで追う（見張りとピンチで引ける）。
 // HUD は scenes/raid-hud-scene（Registry の REGISTRY_KEY_RAID の戦闘を読む）。夜の終わりの板の「もう一度」「タイトルへ」は HUD が戦闘の request に書き、ここが動く（同じ出撃の値でやり直す・Title へ）。
 // S1a は ?debug&raid=<面>（config/debug-raid）の直行だけ。§7: 物は create で作るだけ・update は進めて写すだけ。
+// v0.10.1 S1b: 編成の画面（scenes/raid-menu-scene）からも出撃の値を受ける。決着を見た最初のフレームで面の進みを 1 回だけ記録し（systems/raid-storage。勝てば次の面が開く）、結果の板の
+//   「次の面へ」（面 + 1）・「編成へ」（編成の画面）・「もう一度」を受けて動く（reseed の出撃は新しい夜＝seed を替える。?debug&raid の直行は今のまま同じ夜）。
+//   「もう一度」「次の面へ」は今の全体方針で出る（一時停止で替えていれば替えた方針。自動の中の切り替えは方針「自動」のまま）。
 import Phaser from 'phaser';
-import { CAMERA_FOLLOW_LERP, REGISTRY_KEY_DATA, REGISTRY_KEY_INPUT, RENDER_SCALE, SCENE_KEYS } from '../config/game-config';
+import { CAMERA_FOLLOW_LERP, REGISTRY_KEY_DATA, REGISTRY_KEY_INPUT, RENDER_SCALE, SCENE_KEYS, sortieSeed } from '../config/game-config';
 import { DEBUG_RAID_DOCTRINE, DEBUG_RAID_FORCE, DEBUG_RAID_SEED, DEBUG_RAID_STAGE } from '../config/debug-raid';
 import { getGameData } from '../config/game-data';
 import { validateRaid } from '../config/raid-data';
@@ -12,16 +15,19 @@ import { RAID_ENEMY_TORPEDO_TINT, RAID_ENEMY_WAKE_ALPHA_FACTOR, RAID_ENEMY_WAKE_
 import { REGISTRY_KEY_RAID, REGISTRY_KEY_RAID_CAM } from '../config/raid-hud-config';
 import { CAMERA_LOOK_AHEAD_M, ZOOM_LERP } from '../config/ui-config';
 import { startMissionInput, type InputState } from '../core/input-state';
+import { RAID_DOCTRINE_IDS } from '../core/raid-data';
+import { RAID_END_NONE, RAID_END_WIN } from '../core/raid-types';
 import { clamp, degToRad } from '../core/units';
 import { drawSea } from '../entities/sea';
 import { ensureRaidTextures } from '../assets/raid-ship-art';
-import { RAID_REQ_RETRY, RAID_REQ_TITLE, RaidBattle } from '../systems/raid-battle';
+import { RAID_REQ_MENU, RAID_REQ_NEXT, RAID_REQ_NONE, RAID_REQ_RETRY, RAID_REQ_TITLE, RaidBattle } from '../systems/raid-battle';
 import { RaidArt } from '../systems/raid-art';
 import { RaidBoatsView } from '../systems/raid-boats-view';
 import { RaidMgView } from '../systems/raid-mg-view';
 import { buildRaidSetup, raidForceOf } from '../systems/raid-setup';
 import { RaidShipsView } from '../systems/raid-ships-view';
 import { isRaidStart, raidStartChecked, type RaidStart } from '../systems/raid-start';
+import { recordRaidNight } from '../systems/raid-storage';
 import { RaidTorpedoView } from '../systems/raid-torpedo-view';
 
 /** HUD（端の印・ピンチ）が読むカメラの見え方（Registry の REGISTRY_KEY_RAID_CAM。毎フレーム書く・確保しない）: 見越しの向き・論理ズーム・カメラの本当の中心（世界の m。前のフレームの描画の値＝乗り換えの途中の追いかけも含む） */
@@ -57,16 +63,16 @@ export class RaidScene extends Phaser.Scene {
     super(SCENE_KEYS.raid);
   }
 
-  /** 出撃の値（「もう一度」は同じ値。無ければ ?debug&raid の値） */
+  /** 出撃の値（「もう一度」は同じ値。無ければ ?debug&raid の値＝同じ夜） */
   init(data: unknown): void {
     if (isRaidStart(data)) this.raidStart = data;
-    else this.raidStart = { stage: DEBUG_RAID_STAGE, squads: DEBUG_RAID_FORCE[0], destroyers: DEBUG_RAID_FORCE[1], doctrine: DEBUG_RAID_DOCTRINE ?? 'auto', seed: DEBUG_RAID_SEED };
+    else this.raidStart = { stage: DEBUG_RAID_STAGE, squads: DEBUG_RAID_FORCE[0], destroyers: DEBUG_RAID_FORCE[1], doctrine: DEBUG_RAID_DOCTRINE ?? 'auto', seed: DEBUG_RAID_SEED, reseed: false };
   }
 
   create(): void {
     const data = getGameData(this.registry, REGISTRY_KEY_DATA);
     const rules = validateRaid(data);
-    const s = (this.raidStart = raidStartChecked(rules, this.raidStart.stage, this.raidStart.squads, this.raidStart.destroyers, this.raidStart.doctrine, this.raidStart.seed));
+    const s = (this.raidStart = raidStartChecked(rules, this.raidStart.stage, this.raidStart.squads, this.raidStart.destroyers, this.raidStart.doctrine, this.raidStart.seed, this.raidStart.reseed));
     const setup = buildRaidSetup(data, s.stage, rules);
     ensureRaidTextures(this, data, setup);
     this.inputState = this.registry.get(REGISTRY_KEY_INPUT) as InputState;
@@ -125,14 +131,14 @@ export class RaidScene extends Phaser.Scene {
   override update(_time: number, delta: number): void {
     if (this.leaving) return;
     const b = this.battle;
-    if (b.request === RAID_REQ_RETRY || b.request === RAID_REQ_TITLE) {
-      this.leaving = true;
-      if (b.request === RAID_REQ_RETRY) this.scene.restart(this.raidStart);
-      else this.scene.start(SCENE_KEYS.title);
+    if (b.request !== RAID_REQ_NONE) {
+      this.leave(b.request);
       return;
     }
     const realDt = delta / 1000;
     b.frame(realDt);
+    // 決着を見た最初のフレームで面の進みを 1 回だけ記録する（勝てば次の面が開く。結果の板は決着の RAID_END_PANEL_DELAY_MS 後にこれを読む）
+    if (b.endNote === null && b.w.end !== RAID_END_NONE) b.endNote = recordRaidNight(this.raidStart.stage, b.w.end === RAID_END_WIN);
     this.ships!.update(realDt);
     this.boats!.update(realDt, b.boarded, this.zoom);
     this.torps!.update(realDt);
@@ -145,6 +151,22 @@ export class RaidScene extends Phaser.Scene {
     const mid = this.cameras.main.midPoint;
     this.cam.centerX = mid.x;
     this.cam.centerY = mid.y;
+  }
+
+  /**
+   * 結果の板の頼みで動く（もう一度＝同じ面・次の面へ＝面 + 1。今の全体方針で・reseed の出撃は新しい夜。編成へ・タイトルへ）。出撃の値はいつも明示して渡す
+   * （Phaser は data を省くと前回の物を使い回す）
+   */
+  private leave(request: number): void {
+    this.leaving = true;
+    const s = this.raidStart;
+    const seed = s.reseed ? sortieSeed() : s.seed;
+    const doctrine = RAID_DOCTRINE_IDS[this.battle.w.doctrine] ?? s.doctrine;
+    if (request === RAID_REQ_RETRY) this.scene.restart({ ...s, doctrine, seed });
+    else if (request === RAID_REQ_NEXT) this.scene.restart({ ...s, stage: s.stage + 1, doctrine, seed });
+    else if (request === RAID_REQ_MENU) this.scene.start(SCENE_KEYS.raidMenu, {});
+    else if (request === RAID_REQ_TITLE) this.scene.start(SCENE_KEYS.title);
+    else this.leaving = false;
   }
 
   /** 見張り（押している間）は引きの下限へ・ピンチは data の既定〜上限と殴り込みの下限の間（任務の mission-scene と同じ寄せ方） */

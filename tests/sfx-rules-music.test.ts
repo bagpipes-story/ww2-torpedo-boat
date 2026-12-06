@@ -90,7 +90,8 @@ describe('曲の骨組み（v0.7.2 S0）と再生（S1）', () => {
       users.push(f);
       for (const p of ps) expect(p, f).toMatch(f.endsWith('/music-lab-scene.ts') ? /^\.\.\/(?:config\/sfx-music-config|assets\/sfx-music-themes)$/ : /^\.\.\/config\/sfx-music-config$/);
     }
-    expect(users.sort()).toEqual(['src/scenes/music-lab-scene.ts', 'src/scenes/result-scene.ts', 'src/scenes/sound-lab-scene.ts', 'src/scenes/title-scene.ts']);
+    // v0.10.1 S1b: 殴り込みの編成の画面（メニューの曲）と戦闘の絵の持ち主（曲を止める）も定数だけ
+    expect(users.sort()).toEqual(['src/scenes/music-lab-scene.ts', 'src/scenes/raid-menu-scene.ts', 'src/scenes/result-scene.ts', 'src/scenes/sound-lab-scene.ts', 'src/scenes/title-scene.ts', 'src/systems/raid-art.ts']);
   });
 });
 

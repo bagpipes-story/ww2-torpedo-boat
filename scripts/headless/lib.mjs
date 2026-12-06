@@ -105,6 +105,7 @@ function pageInit() {
  * ゲームを開く: query は ?debug の後ろ（例 'mission=jp_04&seed=3&hard'）。opts.width（論理幅 1560 か 1280）。戻りは { page, errors }。
  * v0.7.0 S0（tex-ab）: opts.viewport（CSS px の { width, height }。VIEWPORTS の代わり。例 1560×720 dpr 2＝RENDER_SCALE 2）・opts.init（pageInit の後に入れる init script の関数）
  * v0.10.1 S1a: opts.raid（true なら Mission ではなく殴り込みの Raid と RaidHud ができるまで待つ。query は raid=<面> を含める）
+ * v0.10.1 S1b: opts.title（true なら Title ができるまで待つ。query は &title か &raidopen を含める）
  */
 export async function openGame(browser, base, query, opts = {}) {
   const vp = opts.viewport ?? VIEWPORTS[opts.width ?? 1560];
@@ -119,11 +120,11 @@ export async function openGame(browser, base, query, opts = {}) {
   await page.goto(`${base}?debug&nosw${query ? `&${query}` : ''}`);
   await page.waitForFunction(() => window.__game && window.__game.isBooted, null, { timeout: 60000 });
   // delta 0 のフレームで Boot → Mission（と Hud）まで（固定ステップは回らない）。opts.raid（v0.10.1 S1a）は Raid（と RaidHud）まで
-  await page.evaluate((raid) => {
-    const ready = () => (raid ? window.__hl.battle() && window.__hl.active('RaidHud') : window.__hl.world() && window.__hl.active('Hud'));
+  await page.evaluate((o) => {
+    const ready = () => (o.title ? window.__hl.active('Title') : o.raid ? window.__hl.battle() && window.__hl.active('RaidHud') : window.__hl.world() && window.__hl.active('Hud'));
     for (let i = 0; i < 50 && !ready(); i++) window.__hl.frame(0);
-    if (raid ? !window.__hl.battle() : !window.__hl.world()) throw new Error(raid ? 'Raid の戦闘ができない' : 'Mission の world ができない');
-  }, opts.raid === true);
+    if (!ready()) throw new Error(o.title ? 'Title ができない' : o.raid ? 'Raid の戦闘ができない' : 'Mission の world ができない');
+  }, { raid: opts.raid === true, title: opts.title === true });
   return { page, ctx, errors };
 }
 

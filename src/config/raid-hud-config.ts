@@ -32,8 +32,28 @@ export const RAID_END_WIN_COLOR = '#8fc8ff';
 export const RAID_END_LOSE_COLOR = '#ff8a7a';
 /** 一時停止の画面の左下と題の下の一言（殴り込みだけ。任務は「任務をやめる」と任務の一言） */
 export const RAID_PAUSE_QUIT_JA = '出撃をやめる';
-export const RAID_PAUSE_QUIT_SUB_JA = '1 秒長押しでタイトルへ';
+export const RAID_PAUSE_QUIT_SUB_JA = '1 秒長押しで編成へ'; // v0.10.1 S1b: 行き先を Title から編成の画面へ
 export const RAID_PAUSE_NOTE_JA = '殴り込みは止まっています（夜明けの時計・敵も止まる）';
-/** 夜の終わりの板のボタン */
+/** 夜の終わりの板（v0.10.1 S1b から結果の画面）のボタン: 編成へ・もう一度・次の面へ（S1a の「タイトルへ」は編成の画面の「← タイトルへ」へ移した） */
+export const RAID_TO_MENU_JA = '編成へ';
 export const RAID_RETRY_JA = 'もう一度';
-export const RAID_TO_TITLE_JA = 'タイトルへ';
+export const RAID_NEXT_JA = '次の面へ';
+
+/**
+ * 一時停止の画面の全体方針の段（v0.10.1 S1b。殴り込みだけ＝ユーザーの決め U-A2「方針は出撃前と一時停止中に変える」。ui/raid-pause-doctrine）: 見出し（y 336・18 px）と
+ * data の enabled の方針のボタン（上端 364・高さ 80・間 16・左右 64）。一時停止の画面の題の下の一言（y 280）と中央の「曲」（上端 488＝menu-config の PAUSE_MUSIC_Y）の間
+ */
+export const RAID_PAUSE_DOCTRINE_LABEL_JA = '全体方針（替えると寄る前の隊から替わる）';
+export const RAID_PAUSE_DOCTRINE_LABEL_Y = 336;
+export const RAID_PAUSE_DOCTRINE_LABEL_PX = 18;
+export const RAID_PAUSE_DOCTRINE_Y = 364;
+export const RAID_PAUSE_DOCTRINE_H = 80;
+export const RAID_PAUSE_DOCTRINE_GAP = 16;
+export const RAID_PAUSE_DOCTRINE_PX = 24;
+/** 段の下に敷く黒の余白（下の HUD の字が透けないように） */
+export const RAID_PAUSE_DOCTRINE_BACK_PAD = 12;
+const RAID_PAUSE_DOCTRINE_SIDE = 64;
+export function raidPauseDoctrineRect(i: number, n: number, width: number): { readonly x: number; readonly y: number; readonly w: number; readonly h: number } {
+  const w = (width - 2 * RAID_PAUSE_DOCTRINE_SIDE - (n - 1) * RAID_PAUSE_DOCTRINE_GAP) / n;
+  return { x: RAID_PAUSE_DOCTRINE_SIDE + i * (w + RAID_PAUSE_DOCTRINE_GAP), y: RAID_PAUSE_DOCTRINE_Y, w, h: RAID_PAUSE_DOCTRINE_H };
+}

@@ -233,7 +233,7 @@ export const SCENE_KEYS = {
   /** 曲の試聴の場（v0.7.2 S1。?sfxlab の時だけ Boot から） */
   musicLab: 'MusicLab',
   /** ストア（v0.9.0 S1。Title の左上の「ストア」から。13 任務の達成か ?debug&store=1 で開く） */
-  store: 'Store', raid: 'Raid', raidHud: 'RaidHud', // 殴り込みモードの戦闘とその HUD（v0.10.1 S1a。scenes/raid-scene・raid-hud-scene。S1a は ?debug&raid=<面> の直行だけ＝config/debug-raid）
+  store: 'Store', raid: 'Raid', raidHud: 'RaidHud', raidMenu: 'RaidMenu', // 殴り込みの戦闘とその HUD（v0.10.1 S1a。scenes/raid-scene・raid-hud-scene）と編成の画面（S1b。scenes/raid-menu-scene）
 } as const;
 
 /** 艇の絵の鍵（v0.6.0: 艇ごとに 1 枚。Boot が遊べる任務の自艇と僚艇の寸法から 1 回だけ作る。T-38 は Elco より小さい） */

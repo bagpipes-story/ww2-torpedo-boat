@@ -181,8 +181,8 @@ describe('音を足しても絵の鍵は今のまま（v0.7.0 の main 3a9e7aa�
     expect(h).toBe(TEXTURE_KEYS_FNV);
   });
   it('シーンの並びは Boot・Title・Briefing・Mission・Hud・Result・Pause・SoundLab・MusicLab・Store（v0.7.2 S1。?sfxlab の時だけ Boot から曲の試聴の場へ＝ふだんの URL は Title・?debug は Mission。v0.9.0 S1 でストアを最後に足した＝Title の左上から）', () => {
-    // v0.10.1 S1a: 殴り込みの戦闘 Raid・RaidHud を Hud の後・Pause の前に（?debug&raid=<面> の時だけ Boot から＝ふだんの URL は Title のまま）
-    expect(readFileSync('src/config/phaser-config.ts', 'utf8')).toContain('  scene: [BootScene, TitleScene, BriefingScene, MissionScene, HudScene, RaidScene, RaidHudScene, ResultScene, PauseScene, SoundLabScene, MusicLabScene, StoreScene],');
+    // v0.10.1 S1a: 殴り込みの戦闘 Raid・RaidHud を Hud の後・Pause の前に（?debug&raid=<面> の時だけ Boot から＝ふだんの URL は Title のまま）。S1b: 編成の画面 RaidMenu を最後に（Title の左上の「殴り込み」から）
+    expect(readFileSync('src/config/phaser-config.ts', 'utf8')).toContain('  scene: [BootScene, TitleScene, BriefingScene, MissionScene, HudScene, RaidScene, RaidHudScene, ResultScene, PauseScene, SoundLabScene, MusicLabScene, StoreScene, RaidMenuScene],');
     const boot = readFileSync('src/scenes/boot-scene.ts', 'utf8');
     expect(boot).toContain('    if (SFX_LAB_ENABLED) this.scene.start(SCENE_KEYS.musicLab); //');
     expect(boot).not.toContain('SCENE_KEYS.soundLab');

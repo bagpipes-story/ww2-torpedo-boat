@@ -2,10 +2,11 @@
 // 右下の速さ・夜の終わりの板の題と行。文は値が変わった時だけ組む（呼ぶ側の ui/raid-hud が鍵を比べる）。実在の人物は出さない（CLAUDE.md §11）。
 import { RAID_DOCTRINE_AUTO, RAID_ROLE_ASSAULT, RAID_ROLE_DECOY, RAID_ROLE_FLANK, RAID_ROLE_STEALTH } from '../core/raid-data';
 import {
-  RAID_EV_ALLY_SUNK, RAID_EV_ALLY_TORPEDOED, RAID_EV_AUTO, RAID_EV_BOARD, RAID_EV_BOAT_SUNK, RAID_EV_DOCTRINE, RAID_EV_ENEMY_TORPEDO, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_HIT, RAID_EV_ESCORT_SUNK,
+  RAID_EV_ALLY_SUNK, RAID_EV_ALLY_TORPEDOED, RAID_EV_AUTO, RAID_EV_BOARD, RAID_EV_BOAT_SUNK, RAID_EV_DOCTRINE, RAID_EV_DOCTRINE_SET, RAID_EV_ENEMY_TORPEDO, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_HIT, RAID_EV_ESCORT_SUNK,
   RAID_EV_FLAG_DUD, RAID_EV_FLAG_HIT, RAID_EV_FLAG_SUNK, RAID_EV_LAUNCH, RAID_EV_MANUAL, RAID_EV_SHOT_DOWN,
 } from '../core/raid-events';
-import { RAID_END_DAWN, RAID_END_SPENT, RAID_END_WIN, RAID_END_WIPED, RAID_PH_ATTACK, RAID_PH_GONE, RAID_PH_LOST, RAID_PH_WITHDRAW } from '../core/raid-types';
+import type { RaidEndNote } from '../core/raid-progress';
+import { RAID_END_DAWN, RAID_END_SPENT, RAID_END_WIN, RAID_END_WIPED, RAID_FLAGSHIP, RAID_PH_ATTACK, RAID_PH_GONE, RAID_PH_LOST, RAID_PH_WITHDRAW, type RaidWorld } from '../core/raid-types';
 
 /** 全体方針の名（RAID_DOCTRINE_* の順＝data の doctrines.enabled） */
 export const RAID_DOCTRINE_JA: readonly string[] = ['強襲', '陽動＋奇襲', '包囲連携', '波状攻撃', '自動'];
@@ -79,6 +80,7 @@ export function raidEventJa(kind: number, a: number, b: number): string {
     case RAID_EV_DOCTRINE: return `自動: ${RAID_DOCTRINE_JA[a] ?? ''}へ切り替え`;
     case RAID_EV_ENEMY_TORPEDO: return '敵の駆逐艦が味方の駆逐艦へ雷撃';
     case RAID_EV_ALLY_TORPEDOED: return b === 1 ? `味方の駆逐艦 ${a + 1} 番艦に魚雷（不発）` : `味方の駆逐艦 ${a + 1} 番艦に魚雷が命中`;
+    case RAID_EV_DOCTRINE_SET: return `方針を${RAID_DOCTRINE_JA[a] ?? ''}に替えた（寄る前の隊から）`;
     default: return '';
   }
 }
@@ -131,4 +133,33 @@ export function raidEndLinesJa(c: RaidEndCounts): string[] {
     `${raidStageJa(c.stage, c.stageNameJa)} ・ 方針 ${raidDoctrineLineJa(c.doctrine, c.autoPick)} ・ ${raidClockJa(c.endS)}`,
   ];
   return lines;
+}
+
+/**
+ * 結果の板の面の進みの行（v0.10.1 S1b。題のすぐ下）: 勝って次の面が開いた「2 面が開いた」・勝ったが開いていた「勝利（届いた面 3 面）」・負け「届いた面 1 面（もう一度挑める）」。
+ * ?debug の写しは「 ・ 試し（保存しない）」、保存できなかった時は「 ・ 保存できなかった」を足す
+ */
+export function raidProgressLineJa(n: RaidEndNote): string {
+  const head = n.won ? (n.opened ? `${n.stage + 1} 面が開いた` : `勝利（届いた面 ${n.reached} 面）`) : `届いた面 ${n.reached} 面（もう一度挑める）`;
+  return `${head}${n.memory ? ' ・ 試し（保存しない）' : ''}${n.saveFailed ? ' ・ 保存できなかった' : ''}`;
+}
+
+// v0.10.1 S1b: 結果の板の数と行（ui/raid-end-panel から移した＝Phaser を読まない tests が読める）
+/** 板の行（面の進みの行が先・無ければ数の行だけ。tests が読む） */
+export function raidEndPanelLines(w: RaidWorld, stageNameJa: string, note: RaidEndNote | null): string[] {
+  const lines = raidEndLinesJa(raidEndCountsOf(w, stageNameJa));
+  return note === null ? lines : [raidProgressLineJa(note), ...lines];
+}
+
+/** 世界の記録から板の数（決着の後に 1 回） */
+export function raidEndCountsOf(w: RaidWorld, stageNameJa: string): RaidEndCounts {
+  let boatsSunk = 0;
+  for (const b of w.boats) if (!b.afloat) boatsSunk++;
+  let alliesSunk = 0;
+  for (const a of w.allies) if (!a.afloat) alliesSunk++;
+  const flag = w.ships[RAID_FLAGSHIP]!;
+  return {
+    stage: w.setup.stage.n, stageNameJa, doctrine: w.doctrine, autoPick: w.autoPick, endS: w.endS, flagHits: flag.hitsTaken, flagHitsToSink: flag.kit.hitsToSink, fired: w.torpedoesFired, hits: w.torpedoHits,
+    shotDown: w.torpedoesShotDown, escortsSunk: w.escortsSunk, escorts: w.ships.length - 1, boatsSunk, boats: w.boats.length, alliesSunk, allies: w.allies.length,
+  };
 }

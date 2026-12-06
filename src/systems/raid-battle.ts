@@ -8,6 +8,7 @@
 // - ［切替］は次の乗れる隊（番号の順に回る）へ。降りた隊は方針に戻る（撃ちかけの手撃ちの斉射は捨てる）。乗れる隊が 1 つだけなら、その隊を方針に戻すだけ。
 // - 乗っている隊の艇がみな沈むか海域を出れば、次の乗れる隊へ自動で移る。
 // - 全体方針「自動」が夜の間に方針を替えたら出来事の行で知らせる（v0.10.1 IP1。寄る前の隊が向きを変える理由が分かるように）。
+// - 一時停止の画面で全体方針を替えられる（v0.10.1 S1b・ユーザーの決め U-A2。setDoctrine＝core/raid-doctrine の raidSetDoctrine。寄る前の隊の役から替わる）。替えたら出来事の行で知らせる。
 // 決着の後は入力を捨てる。世界の状態は入力の消費（固定ステップの前）でだけ書く＝同じ入力の列なら同じ夜。
 import { TIME_BOOST_FACTOR } from '../config/control-toggle-config';
 import { RAID_EVENT_RING } from '../config/raid-hud-config';
@@ -17,18 +18,22 @@ import { engineCap01 } from '../core/engine-trouble';
 import { FixedStepper } from '../core/fixed-stepper';
 import { discardFireInput, type InputState } from '../core/input-state';
 import { RAID_DOCTRINE_AUTO } from '../core/raid-data';
-import { RAID_EV_AUTO, RAID_EV_BOARD, RAID_EV_DOCTRINE, RAID_EV_MANUAL, createRaidEventLog, pushRaidEvent, type RaidEventLog } from '../core/raid-events';
+import { raidSetDoctrine } from '../core/raid-doctrine';
+import { RAID_EV_AUTO, RAID_EV_BOARD, RAID_EV_DOCTRINE, RAID_EV_DOCTRINE_SET, RAID_EV_MANUAL, createRaidEventLog, pushRaidEvent, type RaidEventLog } from '../core/raid-events';
 import { raidLeaderOf, raidLeaveSquad, raidManualFire, raidManualGun, raidNextSquad, raidSquadBoardable } from '../core/raid-manual';
+import type { RaidEndNote } from '../core/raid-progress';
 import { RAID_END_NONE, type RaidForce, type RaidSetup, type RaidWorld } from '../core/raid-types';
 import { raidSetManual } from '../core/raid-units';
 import { createRaidWorld, stepRaidWorld } from '../core/raid-world';
 import { startSmoke } from '../core/smoke';
 import { RaidFxBridge } from './raid-fx-bridge';
 
-/** HUD からの頼み（夜の終わりの板のボタン。raid-scene が読んで動く） */
+/** HUD からの頼み（夜の終わりの板のボタン。raid-scene が読んで動く。v0.10.1 S1b: 次の面へ・編成へ） */
 export const RAID_REQ_NONE = 0;
 export const RAID_REQ_RETRY = 1;
 export const RAID_REQ_TITLE = 2;
+export const RAID_REQ_NEXT = 3;
+export const RAID_REQ_MENU = 4;
 
 export class RaidBattle {
   readonly w: RaidWorld;
@@ -40,6 +45,8 @@ export class RaidBattle {
   readonly anchor = { x: 0, y: 0, headingDeg: 0 };
   /** HUD からの頼み（RAID_REQ_*） */
   request = RAID_REQ_NONE;
+  /** 夜の終わりの面の進み（v0.10.1 S1b。raid-scene が決着を見た時に 1 回だけ systems/raid-storage で記録して書く。結果の板が読む。まだなら null） */
+  endNote: RaidEndNote | null = null;
   private readonly stepper: FixedStepper;
   /** 倍速の 2 回目を止める命中スローは殴り込みには無い（boostedFrames の読み口） */
   private readonly noSlow = { slowMoLeftS: 0 };
@@ -76,6 +83,18 @@ export class RaidBattle {
     stepRaidWorld(w);
     if (w.doctrine === RAID_DOCTRINE_AUTO && w.autoPick !== before) pushRaidEvent(this.events, RAID_EV_DOCTRINE, w.autoPick, 0, w.nowS);
   };
+
+  /**
+   * 全体方針を替える（v0.10.1 S1b。一時停止の画面＝ユーザーの決め U-A2。世界が止まっている間に 1 回）。寄る前の隊の役は次の固定ステップで割り振り直す。
+   * 決着の後・同じ方針は何もしない（false）。替えたら出来事の行で知らせる
+   */
+  setDoctrine(d: number): boolean {
+    const w = this.w;
+    if (w.end !== RAID_END_NONE || w.doctrine === d) return false;
+    raidSetDoctrine(w, d);
+    pushRaidEvent(this.events, RAID_EV_DOCTRINE_SET, d, 0, w.nowS);
+    return true;
+  }
 
   /** 乗る（前の隊は方針に戻す） */
   private board(next: number): void {

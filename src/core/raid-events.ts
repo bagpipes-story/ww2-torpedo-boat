@@ -17,6 +17,7 @@ export const RAID_EV_AUTO = 13; // a＝隊（乗ったまま方針に戻した�
 export const RAID_EV_DOCTRINE = 14; // a＝全体方針「自動」が夜の間に替えた方針（RAID_DOCTRINE_*。v0.10.1 IP1。寄る前の隊の役と進路が替わる知らせ）
 export const RAID_EV_ENEMY_TORPEDO = 15; // a＝撃った艦の番号（v0.10.1 IP2。護衛の駆逐艦が味方の駆逐艦へ雷撃）
 export const RAID_EV_ALLY_TORPEDOED = 16; // a＝味方の駆逐艦の番号・b＝1 なら不発（v0.10.1 IP2。敵の魚雷が味方の駆逐艦に命中）
+export const RAID_EV_DOCTRINE_SET = 17; // a＝一時停止の画面で替えた全体方針（RAID_DOCTRINE_*。v0.10.1 S1b・ユーザーの決め U-A2。寄る前の隊から替わる）
 
 export interface RaidEventLog {
   /** 書いた数（通し番号。0 は何も無い） */

@@ -1,0 +1,120 @@
+// 殴り込みモード（v0.10.1 S1b）の編成の画面（scenes/raid-menu-scene）と Title の入口の置き方と語。論理 px（高さ 720・幅 1280〜1584＝幅は引数で受ける）。
+// ゲームの強さの値ではない（data/raid.json と別）。何も import しない（menu-config・game-config は DOM を読む＝tests が node で読めるように。store-layout-config と同じ考え）。
+
+export interface RaidMenuRect {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+/** 画面の縁の余白（game-config の HUD_MARGIN と同じ 24）と、左の字の始まり（ストアの題と同じ 64） */
+export const RAID_MENU_MARGIN = 24;
+const LEFT = 64;
+const SCREEN_H = 720;
+
+/**
+ * Title の入口（13 任務の達成か ?debug&raidopen の端末だけ。閉じている端末には何も出さない＝Title は今と同じ）: 左上の「ストア」（x 24〜224・y 20〜100）の右に同じ 200 × 80・間 12
+ * （右上の「曲」「音」と左右対称。題は「殴り込み」、2 行目は届いた面）
+ */
+export const TITLE_RAID_RECT: RaidMenuRect = { x: RAID_MENU_MARGIN + 200 + 12, y: 20, w: 200, h: 80 };
+/** ストアのボタンが無い時（?debug&raidopen だけの試し）はストアの場所（x 24）へ＝左上に空きを作らない */
+export const TITLE_RAID_RECT_ALONE: RaidMenuRect = { ...TITLE_RAID_RECT, x: RAID_MENU_MARGIN };
+export const TITLE_RAID_JA = '殴り込み';
+export const TITLE_RAID_PX = 26;
+export const TITLE_RAID_SUB_PX = 18;
+
+/** 題（ストアの題と同じ 40 px・x 64）とその下の一言（右上の「← タイトルへ」にかからない長さ） */
+export const RAID_MENU_TITLE_X = LEFT;
+export const RAID_MENU_TITLE_Y = 48;
+export const RAID_MENU_TITLE_PX = 40;
+export const RAID_MENU_TITLE_JA = '殴り込み — 編成';
+export const RAID_MENU_LEAD_Y = 100;
+export const RAID_MENU_LEAD_PX = 18;
+export const RAID_MENU_LEAD_JA = '敵艦隊の旗艦（戦艦か重巡）を沈めれば勝ち。勝つと次の面が開く';
+
+/** 右上の「← タイトルへ」（ストアの「← 任務一覧」と同じ 240 × 96・上端 24） */
+export const RAID_MENU_BACK_JA = '← タイトルへ';
+export const RAID_MENU_BACK_PX = 24;
+export function raidMenuBackRect(width: number): RaidMenuRect {
+  return { x: width - RAID_MENU_MARGIN - 240, y: RAID_MENU_MARGIN, w: 240, h: 96 };
+}
+
+/** 右下の「出撃」（ストアの主ボタン・Briefing の出撃と同じ 320 × 112） */
+export const RAID_MENU_SORTIE_JA = '出撃';
+export const RAID_MENU_SORTIE_PX = 32;
+export function raidMenuSortieRect(width: number): RaidMenuRect {
+  return { x: width - RAID_MENU_MARGIN - 320, y: SCREEN_H - RAID_MENU_MARGIN - 112, w: 320, h: 112 };
+}
+
+/** 左右の矢印（◀ ▶）の文字 px と、値の札の中の余白（MenuButton の MENU_PAD_X と同じ 24） */
+export const RAID_MENU_ARROW_PREV_JA = '◀';
+export const RAID_MENU_ARROW_NEXT_JA = '▶';
+export const RAID_MENU_ARROW_PX = 30;
+export const RAID_MENU_CARD_PAD_X = 24;
+/** 札とボタンの間・節の見出しの字（18 px）とその下の段の間 */
+const GAP = 12;
+export const RAID_MENU_LABEL_PX = 18;
+
+/**
+ * 面の段（上端 140・高さ 96）: ◀（96 × 96）・札（面の名・敵の顔ぶれ・右に勝ったか）・▶。札の題 30 px・2 行目 18 px・右 22 px。届いた面の内だけ回る
+ */
+export const RAID_MENU_STAGE_Y = 140;
+export const RAID_MENU_STAGE_H = 96;
+export const RAID_MENU_STAGE_TITLE_PX = 30;
+export const RAID_MENU_STAGE_SUB_PX = 18;
+export const RAID_MENU_STAGE_STATE_PX = 22;
+export function raidMenuStageRects(width: number): { readonly prev: RaidMenuRect; readonly card: RaidMenuRect; readonly next: RaidMenuRect } {
+  const h = RAID_MENU_STAGE_H;
+  const y = RAID_MENU_STAGE_Y;
+  const right = width - LEFT;
+  return {
+    prev: { x: LEFT, y, w: h, h },
+    card: { x: LEFT + h + GAP, y, w: right - LEFT - 2 * (h + GAP), h },
+    next: { x: right - h, y, w: h, h },
+  };
+}
+
+/**
+ * 全体方針の段: 見出し（y 252）・5 つのボタン（上端 280・高さ 80・間 16。左右は面の段と同じ）・選んだ方針の説明（y 372・20 px・2 行まで）
+ */
+export const RAID_MENU_DOCTRINE_LABEL_Y = 252;
+export const RAID_MENU_DOCTRINE_LABEL_JA = '全体方針（出撃の後も一時停止の画面で替えられる）';
+export const RAID_MENU_DOCTRINE_Y = 280;
+export const RAID_MENU_DOCTRINE_H = 80;
+export const RAID_MENU_DOCTRINE_GAP = 16;
+export const RAID_MENU_DOCTRINE_PX = 24;
+export const RAID_MENU_DOCTRINE_DESC_Y = 372;
+export const RAID_MENU_DOCTRINE_DESC_PX = 20;
+export function raidMenuDoctrineRect(i: number, n: number, width: number): RaidMenuRect {
+  const w = (width - 2 * LEFT - (n - 1) * RAID_MENU_DOCTRINE_GAP) / n;
+  return { x: LEFT + i * (w + RAID_MENU_DOCTRINE_GAP), y: RAID_MENU_DOCTRINE_Y, w, h: RAID_MENU_DOCTRINE_H };
+}
+/** 説明の折り返しの幅（左右は面の段と同じ） */
+export function raidMenuDescWrap(width: number): number {
+  return width - 2 * LEFT;
+}
+
+/**
+ * 編成の段: 見出し（y 440。手持ちの数）・隊と駆逐艦の 2 組（上端 468・高さ 88）。1 組は ◀（80）・札（300）・▶（80）・間 12＝484、組の間 48（2 組で 1,016。左は 64＝右下の「出撃」の左端 936 にかからない）。
+ * 下の一言（y 584・18 px）は左下（右下の「出撃」の左）
+ */
+export const RAID_MENU_FORCE_LABEL_Y = 440;
+export const RAID_MENU_FORCE_Y = 468;
+export const RAID_MENU_FORCE_H = 88;
+export const RAID_MENU_FORCE_ARROW_W = 80;
+export const RAID_MENU_FORCE_CARD_W = 300;
+export const RAID_MENU_FORCE_GROUP_GAP = 48;
+export const RAID_MENU_FORCE_PX = 26;
+export const RAID_MENU_NOTE_Y = 584;
+export const RAID_MENU_NOTE_PX = 18;
+export const RAID_MENU_NOTE_JA = '味方の隊と駆逐艦は、後でストアで足せるようになります';
+export function raidMenuForceRects(group: number): { readonly prev: RaidMenuRect; readonly card: RaidMenuRect; readonly next: RaidMenuRect } {
+  const aw = RAID_MENU_FORCE_ARROW_W;
+  const cw = RAID_MENU_FORCE_CARD_W;
+  const gw = 2 * aw + cw + 2 * GAP;
+  const x0 = LEFT + group * (gw + RAID_MENU_FORCE_GROUP_GAP);
+  const y = RAID_MENU_FORCE_Y;
+  const h = RAID_MENU_FORCE_H;
+  return { prev: { x: x0, y, w: aw, h }, card: { x: x0 + aw + GAP, y, w: cw, h }, next: { x: x0 + aw + GAP + cw + GAP, y, w: aw, h } };
+}

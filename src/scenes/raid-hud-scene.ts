@@ -1,6 +1,6 @@
 // 殴り込みモード（v0.10.1 S1a）の戦闘の HUD のシーン（scenes/raid-scene の上に重ねる。カメラは RENDER_SCALE 倍で論理座標 GAME_WIDTH × 720）: ビルド番号と FPS（ui/debug-hud。上中央の 1 行目）・
 // 上中央の 2〜4 行目と右下の速さ（ui/raid-hud）・画面の端の印（ui/raid-markers）・左下のスティック・右下の魚雷と機銃・右端の煙幕・見張り・［切替］（ui/raid-panel）・一時停止と静音・倍速の衛星（任務と同じ物。
-// 一時停止は Raid を止める＝systems/pause-control）・キーボード（PC の試し。Tab で［切替］）・ピンチ。夜の終わりは決着から少し後に板（ui/raid-end-panel）。
+// 一時停止は Raid を止める＝systems/pause-control）・キーボード（PC の試し。Tab で［切替］）・ピンチ。夜の終わりは決着から少し後に板（ui/raid-end-panel。v0.10.1 S1b から結果の画面）。
 // 入力は共有の InputState に書くだけ（世界へ渡すのは systems/raid-battle）。§7: 物は create で作り、update は値が変わった時だけ書く。
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, REGISTRY_KEY_DATA, REGISTRY_KEY_INPUT, RENDER_SCALE, SCENE_KEYS } from '../config/game-config';
@@ -14,7 +14,7 @@ import { ControlToggleButtons } from '../systems/control-toggle-buttons';
 import { KeyboardInput } from '../systems/keyboard-input';
 import { PauseControl } from '../systems/pause-control';
 import { PinchZoom } from '../systems/pinch-zoom';
-import { RAID_REQ_RETRY, RAID_REQ_TITLE, type RaidBattle } from '../systems/raid-battle';
+import { RAID_REQ_MENU, RAID_REQ_NEXT, RAID_REQ_RETRY, type RaidBattle } from '../systems/raid-battle';
 import { VirtualStick } from '../systems/virtual-stick';
 import { DebugHud } from '../ui/debug-hud';
 import { RaidEndPanel } from '../ui/raid-end-panel';
@@ -65,7 +65,7 @@ export class RaidHudScene extends Phaser.Scene {
     this.keyboard = new KeyboardInput(this, input, true); // Tab で［切替］
     this.pinch = new PinchZoom(this, input, cam, RAID_ZOOM_MIN, data.hitRateModel.world.camera_zoom_max);
     this.toggles = new ControlToggleButtons(this, input, this.stick); // 一時停止の前に作る（一時停止の取り消しの的に入れる）
-    this.pause = new PauseControl(this, input, () => [this.stick, ...(this.panel ? this.panel.controls() : []), this.pinch, this.toggles], SCENE_KEYS.raid, { ja: RAID_PAUSE_QUIT_JA, subJa: RAID_PAUSE_QUIT_SUB_JA, noteJa: RAID_PAUSE_NOTE_JA });
+    this.pause = new PauseControl(this, input, () => [this.stick, ...(this.panel ? this.panel.controls() : []), this.pinch, this.toggles], SCENE_KEYS.raid, { ja: RAID_PAUSE_QUIT_JA, subJa: RAID_PAUSE_QUIT_SUB_JA, noteJa: RAID_PAUSE_NOTE_JA, scene: SCENE_KEYS.raidMenu });
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.endPanel?.destroy();
@@ -104,9 +104,14 @@ export class RaidHudScene extends Phaser.Scene {
     if (!this.endPanel && now >= this.endSeenMs + RAID_END_PANEL_DELAY_MS) this.openEndPanel();
   }
 
-  /** 夜の終わりの板（決着から RAID_END_PANEL_DELAY_MS 後に 1 回だけ作る）。端の印は隠す */
+  /** 夜の終わりの板（決着から RAID_END_PANEL_DELAY_MS 後に 1 回だけ作る。v0.10.1 S1b から結果の画面＝面の進みの行と「編成へ」「もう一度」「次の面へ」）。端の印は隠す */
   private openEndPanel(): void {
     this.markers?.hide();
-    this.endPanel = new RaidEndPanel(this, this.battle.w, this.stageNameJa, () => (this.battle.request = RAID_REQ_RETRY), () => (this.battle.request = RAID_REQ_TITLE));
+    const b = this.battle;
+    this.endPanel = new RaidEndPanel(this, b.w, this.stageNameJa, b.endNote, {
+      menu: () => (b.request = RAID_REQ_MENU),
+      retry: () => (b.request = RAID_REQ_RETRY),
+      next: () => (b.request = RAID_REQ_NEXT),
+    });
   }
 }

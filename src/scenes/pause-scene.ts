@@ -4,6 +4,7 @@
 // v0.7.1 S3: 下の段の中央に「音」ボタン（音: オン ⇄ 音: オフ。Title のボタンと同じ値＝systems/sfx-settings）。開いた時に低いボタンの音。
 // v0.7.2 S1: 「音」のすぐ上に「曲」ボタン（曲: オン ⇄ 曲: オフ。Title の「曲」と同じ値・「音」とは別。S1 は任務の曲がまだ無いので、押しても設定と題が変わるだけ）。
 // v0.10.1 S1a: 止めた世界のシーンと Hud の鍵（systems/pause-control の PauseTarget。殴り込みは Raid・RaidHud）と左下の文（殴り込みは「出撃をやめる」）を受ける。無ければ Mission・Hud・「任務をやめる」。
+// v0.10.1 S1b: 殴り込みは中段に全体方針のボタン（ui/raid-pause-doctrine。ユーザーの決め U-A2）・「やめる」の行き先は PauseTarget の quitScene（殴り込みは編成の画面）。任務の一時停止は今のまま。
 import Phaser from 'phaser';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, SCENE_KEYS } from '../config/game-config';
 import {
@@ -42,12 +43,15 @@ import { musicEnabled, setMusicEnabled, setSoundEnabled, soundEnabled } from '..
 import { HoldConfirmButton } from '../ui/hold-confirm-button';
 import { MenuButton, addBuildLabel } from '../ui/menu-ui';
 import type { PauseTarget } from '../systems/pause-control';
+import { RaidPauseDoctrine } from '../ui/raid-pause-doctrine';
 
 export class PauseScene extends Phaser.Scene {
   private resume?: MenuButton;
   private quit?: HoldConfirmButton;
   private soundBtn?: MenuButton;
   private musicBtn?: MenuButton;
+  /** 殴り込みの全体方針の段（v0.10.1 S1b。殴り込みの時だけ） */
+  private doctrine: RaidPauseDoctrine | null = null;
   /** 二重遷移の防止 */
   private leaving = false;
   /** 止めた世界と Hud のシーン・左下の文（init で受ける） */
@@ -94,8 +98,11 @@ export class PauseScene extends Phaser.Scene {
       setMusicEnabled(!musicEnabled());
       this.musicBtn?.setTitle(musicTitle());
     });
+    this.doctrine = this.target.world === SCENE_KEYS.raid ? RaidPauseDoctrine.of(this) : null; // 殴り込みの全体方針（v0.10.1 S1b）
     sfxCue('ui_tap', SFX_PAUSE_OPEN.gain, 0, SFX_PAUSE_OPEN.rate);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.doctrine?.destroy();
+      this.doctrine = null;
       this.resume?.destroy();
       this.quit?.destroy();
       this.soundBtn?.destroy();
@@ -122,7 +129,9 @@ export class PauseScene extends Phaser.Scene {
     if (quit) {
       // 世界（Mission・Raid）を止めると Hud も止まる（世界の SHUTDOWN）。一覧（Title）へ
       this.scene.stop(this.target.world);
-      this.scene.start(SCENE_KEYS.title);
+      const to = this.target.quitScene;
+      if (to !== undefined) this.scene.start(to, {}); // 殴り込みの編成の画面（v0.10.1 S1b。値は保存の選びから）
+      else this.scene.start(SCENE_KEYS.title);
       return;
     }
     this.scene.resume(this.target.world);
