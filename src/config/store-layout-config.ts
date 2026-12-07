@@ -58,7 +58,7 @@ export function storeTabRect(i: number): Rect {
 }
 /** タブのある時の一言（題の代わりに頭に「ストア ・ 」。「← 任務一覧」にかからない長さ） */
 export const STORE_LEAD_TABBED_JA = 'ストア ・ 任務と殴り込みの得点が点として貯まり、装備と味方に交換できる';
-export const STORE_ALLY_LEAD_JA = 'ストア ・ 殴り込みの味方（隊と駆逐艦）を点と交換する';
+export const STORE_ALLY_LEAD_JA = 'ストア ・ 殴り込みの味方（隊・駆逐艦・補強）を点と交換する';
 /** 編成の画面から開いた時の右上（行き先は編成の画面） */
 export const STORE_BACK_RAID_JA = '← 編成';
 
@@ -149,6 +149,8 @@ export const STORE_SAVE_FAILED_JA = '保存できなかった（プライベー�
 /** 殴り込みの味方（v0.10.2）の主ボタン: 交換済み（押せない）と、前の品がまだの時の 2 行目の頭 */
 export const STORE_ALLY_OWNED_JA = '交換済み';
 export const STORE_ALLY_OWNED_SUB_JA = '編成の画面で選べる';
+/** 駆逐艦の補強（v0.10.3）の交換済みの 2 行目（編成の画面で選ぶ物ではない） */
+export const STORE_UPGRADE_OWNED_SUB_JA = '持っていればいつも効く';
 export const STORE_ALLY_HAVE_JA = '持っている';
 
 /**

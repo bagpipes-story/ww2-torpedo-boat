@@ -87,6 +87,11 @@ export interface RaidRules {
     readonly tubeArcDeg: readonly [number, number]; readonly tubePositions: readonly number[];
   };
   readonly bands: readonly RaidBand[];
+  /**
+   * v0.10.3（ユーザーの決め U-A10）: 帯と面の狙いを測る時に殴り込みの艇が持っている前提のストアの艇の装備（品の id。config/raid-loadout の raidSimData が写しに当てる。
+   * 殴り込みで効く品だけ＝tests/raid-loadout が確かめる）。ゲームの世界は読まない（夜の装備は編成の画面の「装備」の選び）
+   */
+  readonly simGear: readonly string[];
 }
 
 type Rec = Record<string, unknown>;
@@ -109,7 +114,7 @@ const KEYS = {
   stage: ['id', 'name_ja', 'flagship', 'escorts', 'fleet_speed_kt', 'zigzag_deg', 'zigzag_s', 'detection_multiplier', 'engaged_lookout_factor', 'radar_picket', 'duration_s', 'torpedo_defense_factor', 'target_win_pct', 'source'],
   endless: ['detection_multiplier_add', 'detection_multiplier_max', 'fleet_speed_add_kt', 'fleet_speed_max_kt', 'zigzag_s_factor', 'zigzag_s_min', 'torpedo_defense_factor_add', 'torpedo_defense_factor_max', 'flagship_hits_add', 'source'],
   allies: ['destroyers_max', 'enemy_id', 'torpedo_id', 'torpedoes', 'torpedo_range_m', 'torpedo_spread_deg', 'gun_range_m', 'sight_m', 'hold_range_m', 'detect_factor', 'start_x_m', 'start_y_m', 'shell_pool', 'aim_error_deg', 'tube_arc_deg', 'tube_positions', 'source'],
-  sim: ['bands', 'source'],
+  sim: ['gear', 'bands', 'source'],
 } as const;
 
 function bad(msg: string): never {
@@ -234,6 +239,8 @@ export function raidRulesFromData(raw: unknown): RaidRules {
   const el = block(root, 'endless', KEYS.endless, 'endless');
   const al = block(root, 'allies', KEYS.allies, 'allies');
   const sim = block(root, 'sim', KEYS.sim, 'sim');
+  const gearRaw = sim['gear'];
+  if (!(Array.isArray(gearRaw) && gearRaw.every((x) => typeof x === 'string' && x !== '') && new Set(gearRaw).size === gearRaw.length)) return bad('sim.gear は重ならない品の id の配列（空でもよい）');
   const bandsRaw = sim['bands'];
   if (!(Array.isArray(bandsRaw) && bandsRaw.length > 0)) return bad('sim.bands は 1 つ以上');
   const bands = bandsRaw.map((b, i): RaidBand => {
@@ -281,6 +288,7 @@ export function raidRulesFromData(raw: unknown): RaidRules {
       tubeArcDeg: tubeArc(al, 'tube_arc_deg', 'allies'), tubePositions: tubePositions(al, 'tube_positions', 'allies'),
     },
     bands,
+    simGear: gearRaw as string[],
   };
 }
 

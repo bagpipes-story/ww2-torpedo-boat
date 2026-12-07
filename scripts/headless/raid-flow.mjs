@@ -1,7 +1,7 @@
 // 殴り込みモード（v0.10.1 S1b）の通しの試し（ヘッドレス。lib.mjs の偽の時計）: ?debug&raidopen&raidown=4,2&seed=1 で開き、Title の「殴り込み」→ 編成の画面（方針と隊の数をボタンで替える）
 // → 出撃 → 一時停止で全体方針を替える → 再開 → 決着 → 結果の板（面の進みの行・3 つのボタン）→ 勝てば「次の面へ」（2 面）・負ければ「編成へ」→ 編成の画面の面の札 → 一時停止の「出撃をやめる」の行き先。
 // ボタンは MenuButton の四角に pointerdown・pointerup を送って押す（押せるようになるまで少し回してから）。面の進みは ?debug の写し（保存しない）。
-// 実行: SITE=<VITE_BASE=/ww2-torpedo-boat/ でビルドした site> [SHOTDIR=<dir>] [W=1560|1280] [SEED=1] node scripts/headless/raid-flow.mjs（終了コード 1 は失敗あり。SEED=1 は負ける夜・SEED=3 は勝つ夜＝両方の道）
+// 実行: SITE=<VITE_BASE=/ww2-torpedo-boat/ でビルドした site> [SHOTDIR=<dir>] [W=1560|1280] [SEED=1] node scripts/headless/raid-flow.mjs（終了コード 1 は失敗あり。SEED=1 は負ける夜・SEED=19 は勝つ夜＝両方の道。v0.10.3 の装備込みの較正の後は装備なしの 3 隊の 1 面が厳しく、SEED 1〜18 はみな負け。v0.10.2 までの勝つ夜は 3・17）
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { FRAME_MS, chromium, openGame, serve } from './lib.mjs';
 

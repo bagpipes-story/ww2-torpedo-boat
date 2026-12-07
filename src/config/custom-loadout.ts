@@ -69,6 +69,49 @@ export function effectiveStoreItems(data: GameData, missionId: string, ids: read
   return getStoreCatalogue(data).items.filter((it) => ids.includes(it.id) && itemChanges(data, it, m)).map((it) => it.id);
 }
 
+/**
+ * 艇の記録に 1 品の効きを当てた写し（boat_* と mission_radar の艇の側だけ。任務の記録の側＝mission_torpedo・mission_fuel_factor・レーダーの block は呼ぶ側）。b は変えない。
+ * v0.10.3: 任務（applyStoreItems）と殴り込み（config/raid-loadout）が同じ物を使う（中身は v0.9.2 の applyStoreItems の艇の分そのまま）
+ */
+export function boatWithStoreEffect(b: Rec, e: StoreEffect): Rec {
+  const boat: Rec = { ...b };
+  switch (e.kind) {
+    case 'boat_torpedo_count':
+      boat['torpedoes'] = { ...(boat['torpedoes'] as Rec), count: e.count };
+      break;
+    case 'boat_smoke':
+      boat['smoke'] = { ...(boat['smoke'] as Rec), duration_s: e.durationS, cooldown_s: e.cooldownS };
+      break;
+    case 'boat_crew': {
+      // ご褒美「歴戦の乗員」（v0.9.0 IP3）: 砲・弾倉・被害の記録を写して 2 つの値だけ（乗員の減りの倍率 crew_effects と他の値は同じ物を指す）。
+      // v0.9.1 から今の写し（boat）から読む＝先に当てた重い砲の組・弾倉の発を消さない（v0.9.0 の 5 品では b0 と同じ物）
+      const gun = boat['gun_battery'] as Rec;
+      boat['gun_battery'] = { ...gun, magazine: { ...(gun['magazine'] as Rec), reload_s: e.reloadS } };
+      boat['damage'] = { ...(boat['damage'] as Rec), extinguish_hold_s: e.extinguishHoldS };
+      break;
+    }
+    case 'boat_gun_heavy':
+      boat['gun_battery'] = withHeavyGun(boat['gun_battery'] as Rec, e);
+      break;
+    case 'boat_engine': {
+      // 機関の整備（v0.9.1）: 最大速力と加速。fuel_hours_full は燃料曲線の指数が同じ値へ（同じ速さなら同じ gal/h。静音の上限・速力帯・巡航は変えない）
+      const maxKt = (boat['speed_max_kt'] as number) + e.speedAddKt;
+      boat['fuel_hours_full'] = fuelHoursFullKeepingExponent(boat as unknown as BoatFuelDataRecord, maxKt);
+      boat['speed_max_kt'] = maxKt;
+      boat['accel_mps2'] = (boat['accel_mps2'] as number) * e.accelFactor;
+      break;
+    }
+    case 'mission_radar':
+      // SO レーダー（v0.9.2）の艇の側: 自艇の radar に型と射程（Elco 77 の range_m 0 も。base の記録は変えない）
+      boat['radar'] = { ...(boat['radar'] as Rec | undefined), type: e.boatRadarType, range_m: e.boatRadarRangeM };
+      break;
+    case 'mission_torpedo':
+    case 'mission_fuel_factor':
+      break;
+  }
+  return boat;
+}
+
 /** 品を当てた data（効く品が無ければ base そのもの）。base は書き換えない */
 export function applyStoreItems(base: GameData, missionId: string, ids: readonly string[]): GameData {
   const eff = effectiveStoreItems(base, missionId, ids);
@@ -79,47 +122,14 @@ export function applyStoreItems(base: GameData, missionId: string, ids: readonly
   const b0 = (base.boats.boats as readonly Rec[]).find((b) => b['id'] === boatId)!;
   const m: Rec = { ...m0 };
   const proto: Rec = { ...(m0['v0_1_prototype'] as Rec) };
-  const boat: Rec = { ...b0 };
+  let boat: Rec = { ...b0 };
   for (const id of eff) {
     const e = storeItemById(cat, id)!.effect;
-    switch (e.kind) {
-      case 'mission_torpedo':
-        m['torpedo_type'] = e.torpedoId;
-        break;
-      case 'boat_torpedo_count':
-        boat['torpedoes'] = { ...(boat['torpedoes'] as Rec), count: e.count };
-        break;
-      case 'boat_smoke':
-        boat['smoke'] = { ...(boat['smoke'] as Rec), duration_s: e.durationS, cooldown_s: e.cooldownS };
-        break;
-      case 'mission_fuel_factor':
-        proto['fuel_allotment_gal'] = (proto['fuel_allotment_gal'] as number) * e.factor;
-        break;
-      case 'boat_crew': {
-        // ご褒美「歴戦の乗員」（v0.9.0 IP3）: 砲・弾倉・被害の記録を写して 2 つの値だけ（乗員の減りの倍率 crew_effects と他の値は同じ物を指す）。
-        // v0.9.1 から今の写し（boat）から読む＝先に当てた重い砲の組・弾倉の発を消さない（v0.9.0 の 5 品では b0 と同じ物）
-        const gun = boat['gun_battery'] as Rec;
-        boat['gun_battery'] = { ...gun, magazine: { ...(gun['magazine'] as Rec), reload_s: e.reloadS } };
-        boat['damage'] = { ...(boat['damage'] as Rec), extinguish_hold_s: e.extinguishHoldS };
-        break;
-      }
-      case 'boat_gun_heavy':
-        boat['gun_battery'] = withHeavyGun(boat['gun_battery'] as Rec, e);
-        break;
-      case 'boat_engine': {
-        // 機関の整備（v0.9.1）: 最大速力と加速。fuel_hours_full は燃料曲線の指数が同じ値へ（同じ速さなら同じ gal/h。静音の上限・速力帯・巡航は変えない）
-        const maxKt = (boat['speed_max_kt'] as number) + e.speedAddKt;
-        boat['fuel_hours_full'] = fuelHoursFullKeepingExponent(boat as unknown as BoatFuelDataRecord, maxKt);
-        boat['speed_max_kt'] = maxKt;
-        boat['accel_mps2'] = (boat['accel_mps2'] as number) * e.accelFactor;
-        break;
-      }
-      case 'mission_radar':
-        // SO レーダー（v0.9.2）: 任務の block（store_item の印＝V-R2 の日付を見ない）と、自艇の radar に型と射程（Elco 77 の range_m 0 も。base の記録は変えない）
-        proto['radar'] = { model: e.model, fit: e.fit, source: `design (ストアの品 ${id}。config/custom-loadout)`, store_item: id };
-        boat['radar'] = { ...(boat['radar'] as Rec | undefined), type: e.boatRadarType, range_m: e.boatRadarRangeM };
-        break;
-    }
+    if (e.kind === 'mission_torpedo') m['torpedo_type'] = e.torpedoId;
+    else if (e.kind === 'mission_fuel_factor') proto['fuel_allotment_gal'] = (proto['fuel_allotment_gal'] as number) * e.factor;
+    // SO レーダー（v0.9.2）: 任務の block（store_item の印＝V-R2 の日付を見ない）。艇の radar は boatWithStoreEffect
+    else if (e.kind === 'mission_radar') proto['radar'] = { model: e.model, fit: e.fit, source: `design (ストアの品 ${id}。config/custom-loadout)`, store_item: id };
+    boat = boatWithStoreEffect(boat, e);
   }
   m['v0_1_prototype'] = proto;
   const boats = (base.boats.boats as readonly Rec[]).map((b) => (b === b0 ? boat : b));

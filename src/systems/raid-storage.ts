@@ -4,7 +4,7 @@
 // ?debug の殴り込みの上書き（&raid=<面> の直行・&raidopen・&raidown。config/debug-raid の DEBUG_RAID_MEMORY）では Boot が enableRaidMemory を 1 回呼び、ページを閉じるまでの写しを読み書きする
 // （localStorage は書かない＝試しの全戦力の勝ちで本当の進みが開かない。?debug&points の財布の写しと同じ考え）。
 // iOS の注意: Safari とホーム画面のアプリ（PWA）は保存場所が別＝届いた面も別。window を読まない（config/game-config を import しない＝tests が node で読める）。
-import { parseRaidProgress, raidProgressAfterWin, raidProgressWithChoice, serializeRaidProgress, type RaidEndNote, type RaidOwned, type RaidProgress } from '../core/raid-progress';
+import { parseRaidProgress, raidProgressAfterWin, raidProgressWithChoice, serializeRaidProgress, type RaidEndNote, type RaidLoadout, type RaidOwned, type RaidProgress } from '../core/raid-progress';
 
 const RAID_KEY = 'night-hunters.raid';
 
@@ -57,9 +57,9 @@ export function loadRaidProgress(): RaidProgress {
   return parseRaidProgress(getItem());
 }
 
-/** 出撃の選びとその時の手持ち（v0.10.2）を覚える（編成の画面の「出撃」で 1 回）。書けたら true */
-export function recordRaidChoice(stage: number, doctrine: string, squads: number, destroyers: number, owned: RaidOwned): boolean {
-  return setItem(serializeRaidProgress(raidProgressWithChoice(loadRaidProgress(), stage, doctrine, squads, destroyers, owned)));
+/** 出撃の選びとその時の手持ち（v0.10.2）・「装備」の選び（v0.10.3）を覚える（編成の画面の「出撃」で 1 回）。書けたら true */
+export function recordRaidChoice(stage: number, doctrine: string, squads: number, destroyers: number, owned: RaidOwned, loadout: RaidLoadout): boolean {
+  return setItem(serializeRaidProgress(raidProgressWithChoice(loadRaidProgress(), stage, doctrine, squads, destroyers, owned, loadout)));
 }
 
 /** 夜の終わりに 1 回: 勝てば届いた面を進める（次の面が開いた時だけ書く）。結果の板の面の進みの材料を返す */

@@ -16,9 +16,10 @@ type Rec = Record<string, unknown>;
 const at = (r: Rec, ...keys: (string | number)[]): Rec => keys.reduce((o, k) => (o as Record<string | number, unknown>)[k] as Rec, r);
 
 describe('data/raid.json（殴り込みモード）', () => {
-  it('今の data は V-G1〜V-G7 を通り、設計の既定（隊 4 × 3 隻・手持ち 1 隊・駆逐艦 2・全体方針 5 つ・手作りの 5 面）のとおり', () => {
+  it('今の data は V-G1〜V-G7 を通り、設計の既定（隊 4 × 3 隻・手持ち 1 隊・駆逐艦 3〔v0.10.3 の U-A9。帯は 2 隻のまま〕・全体方針 5 つ・手作りの 5 面）のとおり', () => {
     const r = RAID_RULES;
-    expect([r.player.squadsMax, r.player.boatsPerSquad, r.player.squadsStart, r.allies.destroyersMax]).toEqual([4, 3, 1, 2]);
+    expect([r.player.squadsMax, r.player.boatsPerSquad, r.player.squadsStart, r.allies.destroyersMax]).toEqual([4, 3, 1, 3]);
+    expect(r.simGear).toEqual(['engine_tuned', 'torp_rack6', 'smoke_large', 'torp_mk13']); // v0.10.3 U-A10: 帯は装備 4 品を持った艇で測る
     expect(r.doctrines.enabled).toEqual(['assault', 'decoy_stealth', 'envelop', 'waves', 'auto']);
     expect(r.stages.map((s) => s.id)).toEqual([1, 2, 3, 4, 5]);
     expect(RAID_HANDMADE_STAGES).toBe(5);
@@ -90,7 +91,8 @@ describe('面（ユーザーの決め U-A4）', () => {
     expect(st[3]!.durationS).toBeLessThan(st[0]!.durationS);
     expect(st[2]!.fleetSpeedMps).toBeGreaterThan(st[0]!.fleetSpeedMps);
     expect(st[4]!.engagedLookoutFactor).toBe(1);
-    expect(st[4]!.defense.killRatePerS).toBeGreaterThan(st[0]!.defense.killRatePerS);
+    // 決戦の本隊は 2〜4 面より魚雷をよく撃つ（v0.10.3: 1 面は装備込みの較正で倍率 12＝5 面の 8 より強い。1 隊の扇に強く効かせて帯 R1 を保つため）
+    for (const k of [1, 2, 3]) expect(st[4]!.defense.killRatePerS).toBeGreaterThan(st[k]!.defense.killRatePerS);
   });
 
   it('6 面からは最後の手作りの面に面ごとの伸びを掛け、難しくなり続ける（上限・下限まで）', () => {

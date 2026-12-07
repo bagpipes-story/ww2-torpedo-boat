@@ -110,7 +110,7 @@ export function raidMenuDescWrap(width: number): number {
 
 /**
  * 編成の段: 見出し（y 440。手持ちの数）・隊と駆逐艦の 2 組（上端 468・高さ 88）。1 組は ◀（80）・札（300）・▶（80）・間 12＝484、組の間 48（2 組で 1,016。左は 64＝右下の「出撃」の左端 936 にかからない）。
- * 下の一言（y 584・18 px）は左下（右下の「出撃」の左）
+ * v0.10.2 の下の一言（y 584）は v0.10.3 でやめた（左下に「装備」を置く。「沈んでも失わない」はストアの品の説明にある）
  */
 export const RAID_MENU_FORCE_LABEL_Y = 440;
 export const RAID_MENU_FORCE_Y = 468;
@@ -119,10 +119,21 @@ export const RAID_MENU_FORCE_ARROW_W = 80;
 export const RAID_MENU_FORCE_CARD_W = 300;
 export const RAID_MENU_FORCE_GROUP_GAP = 48;
 export const RAID_MENU_FORCE_PX = 26;
-export const RAID_MENU_NOTE_Y = 584;
-export const RAID_MENU_NOTE_PX = 18;
-/** v0.10.2: 味方はストアで足せるようになった（右下の「味方を足す」）＝一言は買った味方の扱い（右の「味方を足す」の左端 640＝1280 にかからない長さ） */
-export const RAID_MENU_NOTE_JA = '買った味方は沈んでも失わない（次の出撃でまた揃う）';
+/**
+ * v0.10.3: 左下の「装備: デフォルト／カスタム」（ユーザーの決め U1「買った装備は…後の殴り込みで使える」・Briefing と同じ語）。ストアが開いていて、殴り込みで効く装着中の品
+ * （config/raid-loadout）が 1 つ以上ある時だけ。「出撃」と同じ高さで左 64 から幅 420（効く 4 品の短い名が 2 行目に並ぶ幅。1280 で「味方を足す」の左端 640 まで 156 空く）。
+ * 2 行目はカスタムなら効く品の短い名・デフォルトは下の語
+ */
+export const RAID_MENU_LOADOUT_W = 420;
+export const RAID_MENU_LOADOUT_PX = 28;
+export const RAID_MENU_LOADOUT_SUB_PX = 20;
+export const RAID_MENU_LOADOUT_DEFAULT_SUB_JA = '初期の装備 ・ タップで切替';
+/** カスタムの 2 行目の幅の上限（枠の幅 − MenuButton の左右の余白 32 × 2） */
+export const RAID_MENU_LOADOUT_SUB_MAX_PX = RAID_MENU_LOADOUT_W - 64;
+export function raidMenuLoadoutRect(width: number): RaidMenuRect {
+  const s = raidMenuSortieRect(width);
+  return { x: LEFT, y: s.y, w: RAID_MENU_LOADOUT_W, h: s.h };
+}
 export function raidMenuForceRects(group: number): { readonly prev: RaidMenuRect; readonly card: RaidMenuRect; readonly next: RaidMenuRect } {
   const aw = RAID_MENU_FORCE_ARROW_W;
   const cw = RAID_MENU_FORCE_CARD_W;

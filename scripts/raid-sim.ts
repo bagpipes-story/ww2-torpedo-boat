@@ -5,12 +5,14 @@
 //   OUT（結果を JSON に書く）・IN（OUT の , 区切りを順に合わせて ✓/✗ と md5＝面ごとに並べて回す時）・
 //   ROWS（行の id の頭の , 区切り。例 ROWS=S1:auto,S3:envelop）・SET（data/raid.json の値の上書き。点で区切った鍵=値 を , 区切り。配列は番号。例 SET=stages.0.zigzag_deg=30,doctrines.flank.fire_range_m=1200。
 //   頭が hrm: なら hit_rate_model.json＝例 hrm:historical_mode.torpedo_defense.kill_rate_per_s=0.05。較正の探り用＝検査 V-G は通る値だけ）。
+//   GEAR（v0.10.3 U-A10: 帯は raid.json の sim.gear の装備を持った艇で測る＝既定。GEAR=none で装備なし・GEAR=<品の id の , 区切り> でその装備）。
 // 列: 勝ち・夜明け・撃尽（撃ち尽くした）・全滅・誘爆（弾薬庫で勝った）・旗命（旗艦への命中の平均と p10-中-p90）・撃（撃った本数）・命中%・壊（魚雷への射撃で壊された本数と 壊÷(壊＋命中)%）・艇沈%・駆沈・護沈・終秒・替（自動が方針を替えた夜 %）
 // 実行: npx esbuild scripts/raid-sim.ts --bundle --platform=node --format=esm --outfile=<scratch>/raid-sim.mjs && TABLE=2 node <scratch>/raid-sim.mjs
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gameData, type GameData } from '../src/config/game-data';
 import { validateRaid } from '../src/config/raid-data';
+import { applyRaidGear, raidEffectiveGear, raidSimGear } from '../src/config/raid-loadout';
 import { runRaidNight, type RaidTrial } from '../src/core/raid-sim';
 import { raidCellOf, type RaidCell } from '../src/core/raid-sim-cell';
 import type { RaidSetup } from '../src/core/raid-types';
@@ -43,7 +45,10 @@ function withSets(data: GameData, sets: string | undefined): GameData {
   return { ...data, raid, hitRateModel: hrm } as unknown as GameData;
 }
 
-const data = withSets(gameData, env('SET'));
+const base = withSets(gameData, env('SET'));
+const gearEnv = env('GEAR');
+const gear = gearEnv === 'none' ? [] : gearEnv ? raidEffectiveGear(base, gearEnv.split(',')) : raidSimGear(base);
+const data = applyRaidGear(base, gear);
 const rules = validateRaid(data);
 const setups = new Map<number, RaidSetup>();
 const setupOf = (stage: number, d: GameData = data): RaidSetup => {
@@ -105,7 +110,7 @@ if (env('PERF') === '1') {
       for (const [id, c] of part.cells) cells.set(id, c);
     }
   } else {
-    say(`[殴り込み N ${n}（seed ${seed0}〜${seed0 + n - 1}）${env('SET') ? ` SET ${env('SET')}` : ''}]`);
+    say(`[殴り込み N ${n}（seed ${seed0}〜${seed0 + n - 1}）・装備 ${gear.length > 0 ? gear.join('・') : 'なし'}${env('SET') ? ` SET ${env('SET')}` : ''}]`);
     for (const stage of stages) {
       const setup = setupOf(stage);
       const sg = setup.stage;

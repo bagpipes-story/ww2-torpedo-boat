@@ -7,9 +7,9 @@ import { describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
 import {
   RAID_MENU_DOCTRINE_DESC_PX, RAID_MENU_DOCTRINE_DESC_Y, RAID_MENU_DOCTRINE_LABEL_JA, RAID_MENU_DOCTRINE_LABEL_Y, RAID_MENU_DOCTRINE_PX, RAID_MENU_FORCE_LABEL_Y, RAID_MENU_FORCE_PX, RAID_MENU_LABEL_PX,
-  RAID_MENU_LEAD_JA, RAID_MENU_LEAD_PX, RAID_MENU_LEAD_Y, RAID_MENU_MARGIN, RAID_MENU_NOTE_JA, RAID_MENU_NOTE_PX, RAID_MENU_NOTE_Y, RAID_MENU_STAGE_STATE_PX, RAID_MENU_STAGE_SUB_PX, RAID_MENU_STAGE_TITLE_PX,
+  RAID_MENU_LEAD_JA, RAID_MENU_LEAD_PX, RAID_MENU_LEAD_Y, RAID_MENU_MARGIN, RAID_MENU_STAGE_STATE_PX, RAID_MENU_STAGE_SUB_PX, RAID_MENU_STAGE_TITLE_PX,
   RAID_MENU_TITLE_X, TITLE_RAID_JA, TITLE_RAID_PX, TITLE_RAID_RECT, TITLE_RAID_RECT_ALONE, TITLE_RAID_SUB_PX, raidMenuBackRect, raidMenuDescWrap, raidMenuDoctrineRect, raidMenuForceRects, raidMenuSortieRect,
-  raidMenuStageRects, type RaidMenuRect,
+  raidMenuLoadoutRect, raidMenuStageRects, raidMenuStoreRect, type RaidMenuRect,
 } from '../src/config/raid-menu-config';
 import { validateRaid } from '../src/config/raid-data';
 import { TITLE_STORE_RECT } from '../src/config/store-layout-config';
@@ -72,12 +72,16 @@ describe('編成の画面の置き方（config/raid-menu-config）', () => {
       const f0 = raidMenuForceRects(0);
       const f1 = raidMenuForceRects(1);
       const n = RAID_DOCTRINE_IDS.length;
-      const rects: RaidMenuRect[] = [raidMenuBackRect(w), s.prev, s.card, s.next, ...Array.from({ length: n }, (_, i) => raidMenuDoctrineRect(i, n, w)), f0.prev, f0.card, f0.next, f1.prev, f1.card, f1.next, raidMenuSortieRect(w)];
+      // v0.10.2 の「味方を足す」・v0.10.3 の左下の「装備」（どちらもストアが開いている端末だけ）も重ならない
+      const rects: RaidMenuRect[] = [
+        raidMenuBackRect(w), s.prev, s.card, s.next, ...Array.from({ length: n }, (_, i) => raidMenuDoctrineRect(i, n, w)), f0.prev, f0.card, f0.next, f1.prev, f1.card, f1.next, raidMenuSortieRect(w),
+        raidMenuStoreRect(w), raidMenuLoadoutRect(w),
+      ];
       for (const [i, r] of rects.entries()) {
         expect(inside(r, w), `${w} ${i}`).toBe(true);
         for (let j = i + 1; j < rects.length; j++) expect(overlap(r, rects[j]!), `${w} ${i}×${j}`).toBe(false);
       }
-      // 字の段（見出し・説明・一言）は物と重ならない: 一言は左下の 1 行（「出撃」の左）・説明は 2 行まで
+      // 字の段（見出し・説明）は物と重ならない: 説明は 2 行まで（v0.10.2 の左下の一言は v0.10.3 でやめた＝そこに「装備」）
       const text = (y: number, px: number, lines: number, width: number): RaidMenuRect => ({ x: RAID_MENU_TITLE_X, y, w: width, h: px * LINE_H * lines });
       const descLines = Math.max(...RAID_DOCTRINE_DESC_JA.map((d) => Math.ceil(textWidthPx(d, RAID_MENU_DOCTRINE_DESC_PX) / raidMenuDescWrap(w))));
       expect(descLines, `${w}`).toBeLessThanOrEqual(2);
@@ -85,8 +89,8 @@ describe('編成の画面の置き方（config/raid-menu-config）', () => {
         text(RAID_MENU_LEAD_Y, RAID_MENU_LEAD_PX, 1, textWidthPx(RAID_MENU_LEAD_JA, RAID_MENU_LEAD_PX)),
         text(RAID_MENU_DOCTRINE_LABEL_Y, RAID_MENU_LABEL_PX, 1, textWidthPx(RAID_MENU_DOCTRINE_LABEL_JA, RAID_MENU_LABEL_PX)),
         text(RAID_MENU_DOCTRINE_DESC_Y, RAID_MENU_DOCTRINE_DESC_PX, descLines, raidMenuDescWrap(w)),
-        text(RAID_MENU_FORCE_LABEL_Y, RAID_MENU_LABEL_PX, 1, textWidthPx(raidOwnedLabelJa(4, 2), RAID_MENU_LABEL_PX)),
-        text(RAID_MENU_NOTE_Y, RAID_MENU_NOTE_PX, 1, textWidthPx(RAID_MENU_NOTE_JA, RAID_MENU_NOTE_PX)),
+        // いちばん長い見出し＝全部の味方と補強 2 つ（v0.10.3）
+        text(RAID_MENU_FORCE_LABEL_Y, RAID_MENU_LABEL_PX, 1, textWidthPx(raidOwnedLabelJa(RULES.player.squadsMax, RULES.allies.destroyersMax, ['遠い雷撃', '応急修理']), RAID_MENU_LABEL_PX)),
       ];
       for (const [i, t] of texts.entries()) for (const [j, r] of rects.entries()) expect(overlap(t, r), `${w} 字 ${i}×物 ${j}`).toBe(false);
     }
@@ -116,6 +120,7 @@ describe('編成の画面の文（ui/raid-menu-texts）', () => {
     expect(raidStageSubJa('戦艦（扶桑型）', 8, 4, 12, 420)).toBe('旗艦 戦艦（扶桑型）・魚雷 8 本で沈む ・ 護衛 4 隻 ・ 12 kt ・ 夜明けまで 7:00');
     expect([raidStageStateJa(1, 2), raidStageStateJa(2, 2)]).toEqual(['勝利済み', '未勝利']);
     expect([raidSquadsJa(2, 3), raidDestroyersJa(1), raidOwnedLabelJa(1, 0), raidTitleSubJa(3)]).toEqual(['2 隊（6 隻）', '駆逐艦 1 隻', '編成（手持ち: 隊 1・駆逐艦 0 隻）', '届いた面 3 面']);
+    expect(raidOwnedLabelJa(4, 3, ['遠い雷撃', '応急修理'])).toBe('編成（手持ち: 隊 4・駆逐艦 3 隻 ・ 補強: 遠い雷撃・応急修理）'); // v0.10.3
     expect(raidEnemyNameJa(gameData, 'ijn_battleship_fuso')).toBe('戦艦（扶桑型）');
     expect(raidEnemyNameJa(gameData, 'no_such_ship')).toBe('no_such_ship');
     expect(RAID_DOCTRINE_DESC_JA.length).toBe(RAID_DOCTRINE_IDS.length);
@@ -139,7 +144,7 @@ describe('手持ちと初めの選び（core/raid-progress）', () => {
     const own = { squads: 4, destroyers: 2 };
     const en = RULES.doctrines.enabled;
     expect(raidMenuInitial(RAID_PROGRESS_DEFAULT, own, en)).toEqual({ stage: 1, doctrine: 'auto', squads: 4, destroyers: 2 });
-    const p = { reached: 3, stage: 3, doctrine: 'envelop', squads: 2, destroyers: 1, chosen: true, ownedSquads: 4, ownedDestroyers: 2 };
+    const p = { reached: 3, stage: 3, doctrine: 'envelop', squads: 2, destroyers: 1, chosen: true, ownedSquads: 4, ownedDestroyers: 2, loadout: 'custom' as const };
     expect(raidMenuInitial(p, own, en)).toEqual({ stage: 3, doctrine: 'envelop', squads: 2, destroyers: 1 });
     expect(raidMenuInitial({ ...p, squads: 4, destroyers: 2 }, { squads: 1, destroyers: 0 }, en)).toEqual({ stage: 3, doctrine: 'envelop', squads: 1, destroyers: 0 });
     expect(raidMenuInitial({ ...p, doctrine: 'nope' }, own, en).doctrine).toBe('auto');
@@ -147,7 +152,7 @@ describe('手持ちと初めの選び（core/raid-progress）', () => {
   });
   it('v0.10.2: 前の出撃でその時の手持ちの全部を選んでいた項目は、買い足した後は今の手持ちの全部（買った味方がすぐ入る）・少なく選んでいた項目は前の数のまま', () => {
     const en = RULES.doctrines.enabled;
-    const all = { ...RAID_PROGRESS_DEFAULT, chosen: true, squads: 1, destroyers: 0, ownedSquads: 1, ownedDestroyers: 0 };
+    const all = { ...RAID_PROGRESS_DEFAULT, chosen: true, squads: 1, destroyers: 0, ownedSquads: 1, ownedDestroyers: 0 };  // v0.10.3 から loadout も持つ（既定の custom）
     expect(raidMenuInitial(all, { squads: 2, destroyers: 1 }, en)).toMatchObject({ squads: 2, destroyers: 1 });
     const fewer = { ...RAID_PROGRESS_DEFAULT, chosen: true, squads: 1, destroyers: 1, ownedSquads: 2, ownedDestroyers: 1 };
     expect(raidMenuInitial(fewer, { squads: 3, destroyers: 2 }, en)).toMatchObject({ squads: 1, destroyers: 2 });
@@ -161,9 +166,11 @@ describe('配線（ソース）', () => {
     const m = src('scenes/raid-menu-scene.ts');
     expect(m).not.toMatch(/\n  (?:override )?update\(/);
     expect(m).toContain('    sfxMusic(MUSIC_CTX_MENU); //');
-    const rec = m.indexOf('    recordRaidChoice(this.stage, this.doctrine, this.squads, this.destroyers, this.owned);\n');
+    const rec = m.indexOf('    recordRaidChoice(this.stage, this.doctrine, this.squads, this.destroyers, this.owned, this.loadout);\n');
     expect(rec).toBeGreaterThan(0);
-    expect(m.indexOf("const start: RaidStart = { stage: this.stage, squads: this.squads, destroyers: this.destroyers, doctrine: this.doctrine, seed: sortieSeed(), reseed: true };")).toBeGreaterThan(rec);
+    // v0.10.3: 装備はボタンがあってカスタムの時だけ効く品を渡す（デフォルトは []）
+    expect(m.indexOf("    const gear = this.loadoutBtn && this.loadout === 'custom' ? this.gearIds : [];\n")).toBeGreaterThan(rec);
+    expect(m.indexOf("const start: RaidStart = { stage: this.stage, squads: this.squads, destroyers: this.destroyers, doctrine: this.doctrine, seed: sortieSeed(), reseed: true, gear,")).toBeGreaterThan(rec);
     expect(m).toContain('    if (start) this.go(SCENE_KEYS.raid, start);\n    else this.go(SCENE_KEYS.title, {});\n');
   });
   it('戦闘: 決着を見た最初のフレームで面の進みを 1 回だけ記録・次の面へは面 + 1・編成へは {}・reseed の出撃は新しい seed', () => {
@@ -174,7 +181,7 @@ describe('配線（ソース）', () => {
     expect(r).toContain('    if (request === RAID_REQ_RETRY) this.scene.restart({ ...s, doctrine, seed });\n');
     expect(r).toContain('    else if (request === RAID_REQ_NEXT) this.scene.restart({ ...s, stage: s.stage + 1, doctrine, seed });\n');
     expect(r).toContain('    else if (request === RAID_REQ_MENU) this.scene.start(SCENE_KEYS.raidMenu, {});\n');
-    expect(r).toContain("reseed: false };"); // ?debug&raid の直行は同じ夜
+    expect(r).toContain("seed: DEBUG_RAID_SEED, reseed: false, gear: custom, upgrades: custom };"); // ?debug&raid の直行は同じ夜（v0.10.3: &custom の品）
     const h = src('scenes/raid-hud-scene.ts');
     expect(h).toContain('this.endPanel = new RaidEndPanel(this, b.w, this.stageNameJa, b.endNote, b.storeNote, {');
     const boot = src('scenes/boot-scene.ts');

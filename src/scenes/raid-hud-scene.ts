@@ -3,10 +3,12 @@
 // 一時停止は Raid を止める＝systems/pause-control）・キーボード（PC の試し。Tab で［切替］）・ピンチ。夜の終わりは決着から少し後に板（ui/raid-end-panel。v0.10.1 S1b から結果の画面）。
 // 入力は共有の InputState に書くだけ（世界へ渡すのは systems/raid-battle）。§7: 物は create で作り、update は値が変わった時だけ書く。
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH, REGISTRY_KEY_DATA, REGISTRY_KEY_INPUT, RENDER_SCALE, SCENE_KEYS } from '../config/game-config';
+import { DEPTH, GAME_HEIGHT, GAME_WIDTH, HUD_MARGIN, REGISTRY_KEY_DATA, REGISTRY_KEY_INPUT, RENDER_SCALE, SCENE_KEYS } from '../config/game-config';
 import { getGameData } from '../config/game-data';
 import { RAID_ZOOM_MIN } from '../config/raid-art-config';
 import { RAID_END_PANEL_DELAY_MS, RAID_PAUSE_NOTE_JA, RAID_PAUSE_QUIT_JA, RAID_PAUSE_QUIT_SUB_JA, REGISTRY_KEY_RAID, REGISTRY_KEY_RAID_CAM } from '../config/raid-hud-config';
+import { HUD_CUSTOM_BADGE_JA } from '../config/store-layout-config';
+import { HOME_COLOR_TEXT, HUD_FONT_DEBUG_PX, HUD_HIST_BADGE_X, hudTextStyle } from '../config/ui-config';
 import type { InputState } from '../core/input-state';
 import { RAID_END_NONE } from '../core/raid-types';
 import type { SpreadConfig } from '../core/salvo';
@@ -15,6 +17,7 @@ import { KeyboardInput } from '../systems/keyboard-input';
 import { PauseControl } from '../systems/pause-control';
 import { PinchZoom } from '../systems/pinch-zoom';
 import { RAID_REQ_MENU, RAID_REQ_NEXT, RAID_REQ_RETRY, type RaidBattle } from '../systems/raid-battle';
+import { isRaidStart } from '../systems/raid-start';
 import { VirtualStick } from '../systems/virtual-stick';
 import { DebugHud } from '../ui/debug-hud';
 import { RaidEndPanel } from '../ui/raid-end-panel';
@@ -42,8 +45,10 @@ export class RaidHudScene extends Phaser.Scene {
     super(SCENE_KEYS.raidHud);
   }
 
-  create(): void {
+  /** start は scenes/raid-scene が launch に渡す出撃の値（v0.10.3: 艇の装備が効く夜は左上に「［カスタム］」＝任務の HUD と同じ所と色） */
+  create(start?: unknown): void {
     this.cameras.main.setZoom(RENDER_SCALE).centerOn(GAME_WIDTH / 2, GAME_HEIGHT / 2);
+    if (isRaidStart(start) && start.gear.length > 0) this.add.text(HUD_HIST_BADGE_X, HUD_MARGIN, HUD_CUSTOM_BADGE_JA, hudTextStyle(HUD_FONT_DEBUG_PX, HOME_COLOR_TEXT)).setDepth(DEPTH.hud);
     const data = getGameData(this.registry, REGISTRY_KEY_DATA);
     const input = this.registry.get(REGISTRY_KEY_INPUT) as InputState;
     const b = (this.battle = this.registry.get(REGISTRY_KEY_RAID) as RaidBattle);

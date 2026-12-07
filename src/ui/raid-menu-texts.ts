@@ -43,9 +43,10 @@ export function raidDestroyersJa(destroyers: number): string {
   return `駆逐艦 ${destroyers} 隻`;
 }
 
-/** 編成の段の見出し: 「編成（手持ち: 隊 1・駆逐艦 0 隻）」 */
-export function raidOwnedLabelJa(squads: number, destroyers: number): string {
-  return `編成（手持ち: 隊 ${squads}・駆逐艦 ${destroyers} 隻）`;
+/** 編成の段の見出し: 「編成（手持ち: 隊 1・駆逐艦 0 隻）」。v0.10.3: 持っている駆逐艦の補強があれば「 ・ 補強: 遠い雷撃・応急修理」を中に足す */
+export function raidOwnedLabelJa(squads: number, destroyers: number, upgradesJa: readonly string[] = []): string {
+  const up = upgradesJa.length > 0 ? ` ・ 補強: ${upgradesJa.join('・')}` : '';
+  return `編成（手持ち: 隊 ${squads}・駆逐艦 ${destroyers} 隻${up}）`;
 }
 
 /** Title の入口の 2 行目: 「届いた面 2 面」 */

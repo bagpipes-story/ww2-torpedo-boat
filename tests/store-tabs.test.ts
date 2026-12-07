@@ -1,13 +1,17 @@
 // v0.10.2: ストアのタブ「艇の装備」「殴り込みの味方」（config/store-layout-config・ui/store-entries・scenes/store-scene）と編成の画面の「味方を足す」（config/raid-menu-config）・
 // 結果の板のストアの行（ui/raid-lines の raidStoreLineJa）を論理幅 1,280〜1,584 の 8 刻みの全部で確かめる。艇の装備のタブの中身は v0.9.2 と同じ（札・状態・主ボタン）。
 // menu-config・game-config は DOM を読むので import しない（DOM の側の値はソースを読んで結ぶ＝tests/store-layout と同じ）。
+// v0.10.3（ユーザーの決め U-A9）: 味方のタブは 8 品（3 番艦と駆逐艦の補強 2 つ）＝76 px の 4 段（下の段に補強）。
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
 import { getRaidAllyCatalogue } from '../src/config/raid-store-data';
 import { RAID_END_LINE_GAP, RAID_END_LINE_PX, RAID_END_PANEL_TOP_Y, RAID_END_PANEL_W, RAID_END_TITLE_PX } from '../src/config/raid-hud-config';
-import { RAID_MENU_NOTE_JA, RAID_MENU_NOTE_PX, RAID_MENU_NOTE_Y, RAID_MENU_STORE_JA, RAID_MENU_STORE_PX, RAID_MENU_STORE_SUB_PX, TITLE_RAID_RECT, raidMenuForceRects, raidMenuSortieRect, raidMenuStoreRect } from '../src/config/raid-menu-config';
+import {
+  RAID_MENU_LOADOUT_DEFAULT_SUB_JA, RAID_MENU_LOADOUT_PX, RAID_MENU_LOADOUT_SUB_MAX_PX, RAID_MENU_LOADOUT_SUB_PX, RAID_MENU_STORE_JA, RAID_MENU_STORE_PX, RAID_MENU_STORE_SUB_PX, TITLE_RAID_RECT,
+  raidMenuForceRects, raidMenuLoadoutRect, raidMenuSortieRect, raidMenuStoreRect,
+} from '../src/config/raid-menu-config';
 import { getStoreCatalogue } from '../src/config/store-data';
 import {
   STORE_ALLY_HAVE_JA, STORE_ALLY_LEAD_JA, STORE_BACK_RAID_JA, STORE_BACK_PX, STORE_CARD_STATE_PX, STORE_CARD_SUB_PX, STORE_CARD_TITLE_PX, STORE_DESC_GAP, STORE_DESC_LINE_GAP, STORE_DESC_PX, STORE_DESC_WRAP,
@@ -80,14 +84,17 @@ describe('タブ（左上。Title の「ストア」「殴り込み」と同じ�
   });
 });
 
-describe('殴り込みの味方のタブ（5 品・96 px の 3 段）', () => {
-  it('左の列に隊・右の列に駆逐艦・説明（3 行まで）と使う所が左下の一言（2 行）の上・一言は折り返さない', () => {
-    expect(ALLY.map((e) => e.id)).toEqual(['raid_squad_2', 'raid_destroyer_1', 'raid_squad_3', 'raid_destroyer_2', 'raid_squad_4']);
+describe('殴り込みの味方のタブ（8 品・76 px の 4 段）', () => {
+  it('左の列に隊・右の列に駆逐艦・下の段に補強・説明（3 行まで）と使う所が左下の一言（2 行）の上・一言は折り返さない', () => {
+    expect(ALLY.map((e) => e.id)).toEqual(['raid_squad_2', 'raid_destroyer_1', 'raid_squad_3', 'raid_destroyer_2', 'raid_squad_4', 'raid_destroyer_3', 'raid_dd_far', 'raid_dd_repair']);
     const n = ALLY.length;
     const xs = ALLY.map((_, i) => storeCardRect(i, n, 1280).x);
-    expect([xs[0], xs[2], xs[4]]).toEqual([31, 31, 31]);
-    expect([xs[1], xs[3]]).toEqual([652, 652]);
-    expect(storeGridBottom(n)).toBe(452);
+    expect([xs[0], xs[2], xs[4], xs[6]]).toEqual([31, 31, 31, 31]);
+    expect([xs[1], xs[3], xs[5], xs[7]]).toEqual([652, 652, 652, 652]);
+    expect(ALLY.slice(0, 6).map((e) => e.ally!.kind)).toEqual(['squad', 'destroyer', 'squad', 'destroyer', 'squad', 'destroyer']);
+    expect(ALLY.slice(6).map((e) => [e.ally!.kind, storeCardRect(6, n, 1280).y])).toEqual([['upgrade', 140 + 3 * (76 + 12)], ['upgrade', 140 + 3 * (76 + 12)]]);
+    expect(storeCardRect(0, n, 1280).h).toBe(76);
+    expect(storeGridBottom(n)).toBe(480); // v0.9.1 の艇の装備 8 品と同じ
     const hint = storeAllyHintJa(gameData);
     expect(hint).toBe('殴り込みの夜も点が貯まる（命中 100・護衛の撃沈 300・勝利 1,000）\n点と味方はこの端末のこのアプリだけに保存（Safari とホーム画面のアプリは別）');
     for (const l of hint.split('\n')) expect(textWidthPx(l, STORE_HINT_PX), l).toBeLessThanOrEqual(STORE_DESC_WRAP);
@@ -95,7 +102,7 @@ describe('殴り込みの味方のタブ（5 品・96 px の 3 段）', () => {
     const hintTop = 720 - STORE_MARGIN - 2 * STORE_HINT_PX * LINE_H;
     for (const e of ALLY) {
       const lines = phaserWrapLines(e.descJa, STORE_DESC_PX, STORE_DESC_WRAP);
-      expect(lines, e.id).toBeLessThanOrEqual(4);
+      expect(lines, e.id).toBeLessThanOrEqual(3);
       const bottom = storeGridBottom(n) + STORE_DESC_GAP + lines * STORE_DESC_PX * LINE_H + STORE_DESC_LINE_GAP + STORE_DESC_PX * LINE_H;
       expect(bottom, e.id).toBeLessThan(hintTop);
       expect(textWidthPx(e.whereJa, STORE_DESC_PX), e.id).toBeLessThanOrEqual(STORE_DESC_WRAP);
@@ -103,8 +110,12 @@ describe('殴り込みの味方のタブ（5 品・96 px の 3 段）', () => {
       for (const run of e.descJa.split(' ')) expect(textWidthPx(run, STORE_DESC_PX), `${e.id} ${run}`).toBeLessThanOrEqual(STORE_DESC_WRAP);
     }
   });
-  it('札の 2 行目は data から（隊「魚雷艇 3 隻 ・ N 隊まで出せる」・駆逐艦「魚雷 10 本 ・ N 隻まで出せる」）。題・2 行目と右の状態（いちばん長い物）が余白の内', () => {
-    expect(ALLY.map((e) => e.subJa)).toEqual(['魚雷艇 3 隻 ・ 2 隊まで出せる', '魚雷 10 本 ・ 1 隻まで出せる', '魚雷艇 3 隻 ・ 3 隊まで出せる', '魚雷 10 本 ・ 2 隻まで出せる', '魚雷艇 3 隻 ・ 4 隊まで出せる']);
+  it('札の 2 行目は data から（隊「魚雷艇 3 隻 ・ N 隊まで出せる」・駆逐艦「魚雷 10 本 ・ N 隻まで出せる」・補強は効き）。題・2 行目と右の状態（いちばん長い物）が余白の内', () => {
+    expect(ALLY.map((e) => e.subJa)).toEqual([
+      '魚雷艇 3 隻 ・ 2 隊まで出せる', '魚雷 10 本 ・ 1 隻まで出せる', '魚雷艇 3 隻 ・ 3 隊まで出せる', '魚雷 10 本 ・ 2 隻まで出せる', '魚雷艇 3 隻 ・ 4 隊まで出せる', '魚雷 10 本 ・ 3 隻まで出せる',
+      '撃つ距離 4,500 m（今 3,300 m）', '船体 ×1.5（300 → 450）',
+    ]);
+    expect(ALLY.map((e) => e.whereJa).slice(5)).toEqual(['使う所: 殴り込み（編成の画面の駆逐艦の数）', '使う所: 殴り込み（駆逐艦を出す夜の全部の駆逐艦）', '使う所: 殴り込み（駆逐艦を出す夜の全部の駆逐艦）']);
     const inner = 597 - 2 * MENU_PAD_X;
     for (const e of ALLY) {
       const states = [`${e.price.toLocaleString('en-US')} 点`, STORE_ALLY_HAVE_JA, `${e.requiresNameJa}の後`];
@@ -127,6 +138,13 @@ describe('殴り込みの味方のタブ（5 品・96 px の 3 段）', () => {
     expect(storeEntryState(s1, e('raid_squad_2'), PROGRESS)).toEqual({ text: '持っている', tone: 'on' });
     expect(storeEntryAction(s1, e('raid_squad_2'), PROGRESS)).toEqual({ title: '交換済み', sub: '編成の画面で選べる', enabled: false, act: 'none' });
     expect(storeEntryState(s1, e('raid_squad_3'), PROGRESS)).toEqual({ text: '12,500 点', tone: 'short' });
+    // 補強（v0.10.3）: 駆逐艦 1 番艦の後・交換済みは「持っていればいつも効く」（編成の画面で選ぶ物ではない）
+    expect(storeEntryState(s0, e('raid_dd_far'), PROGRESS)).toEqual({ text: '駆逐艦 1 番艦の後', tone: 'short' });
+    expect(storeEntryAction(s0, e('raid_dd_repair'), PROGRESS)).toEqual({ title: '交換する', sub: '先に駆逐艦 1 番艦を交換', enabled: false, act: 'none' });
+    const s2: StoreState = { ...s0, owned: ['raid_destroyer_1', 'raid_dd_far'] };
+    expect(storeEntryState(s2, e('raid_dd_repair'), PROGRESS)).toEqual({ text: '10,000 点', tone: 'price' });
+    expect(storeEntryAction(s2, e('raid_dd_far'), PROGRESS)).toEqual({ title: '交換済み', sub: '持っていればいつも効く', enabled: false, act: 'none' });
+    expect(storeEntryState(s2, e('raid_destroyer_3'), PROGRESS)).toEqual({ text: '駆逐艦 2 番艦の後', tone: 'short' });
   });
 });
 
@@ -150,15 +168,17 @@ describe('艇の装備のタブ（v0.9.2 と同じ中身）', () => {
 });
 
 describe('編成の画面の「味方を足す」と結果の板のストアの行', () => {
-  it('「出撃」の左 16・同じ高さ・一言と編成の段と重ならない・題と 2 行目（所持 999,999 点）が余白の内', () => {
+  it('「出撃」の左 16・同じ高さ・左下の「装備」（v0.10.3）と 24 以上離れ・編成の段と重ならない・題と 2 行目（所持 999,999 点）が余白の内', () => {
     for (const w of WIDTHS) {
       const s = raidMenuSortieRect(w);
       const b = raidMenuStoreRect(w);
+      const l = raidMenuLoadoutRect(w);
       expect([b.y, b.h, s.x - (b.x + b.w), b.w], `${w}`).toEqual([s.y, s.h, 16, 280]);
-      expect(RAID_MENU_NOTE_Y + RAID_MENU_NOTE_PX * LINE_H, `${w}`).toBeGreaterThan(b.y - 1); // 同じ段（一言は左・ボタンは右）
-      expect(64 + textWidthPx(RAID_MENU_NOTE_JA, RAID_MENU_NOTE_PX), `${w}`).toBeLessThan(b.x - 24);
-      for (const g of [0, 1]) expect(overlap(raidMenuForceRects(g).card, b) || overlap(raidMenuForceRects(g).next, b), `${w} ${g}`).toBe(false);
+      expect([l.x, l.y, l.w, l.h], `${w}`).toEqual([64, s.y, 420, s.h]);
+      expect(b.x - (l.x + l.w), `${w}`).toBeGreaterThanOrEqual(24);
+      for (const g of [0, 1]) for (const r of [b, l]) expect(overlap(raidMenuForceRects(g).card, r) || overlap(raidMenuForceRects(g).next, r) || overlap(raidMenuForceRects(g).prev, r), `${w} ${g}`).toBe(false);
     }
+    expect(raidMenuStoreRect(1280).x - (raidMenuLoadoutRect(1280).x + raidMenuLoadoutRect(1280).w)).toBe(156);
     expect(textWidthPx(RAID_MENU_STORE_JA, RAID_MENU_STORE_PX)).toBeLessThanOrEqual(280 - 2 * MENU_PAD_X);
     expect(textWidthPx(walletJa(999_999), RAID_MENU_STORE_SUB_PX)).toBeLessThanOrEqual(280 - 2 * MENU_PAD_X);
   });
@@ -211,6 +231,6 @@ describe('配線（ソース）', () => {
     expect(boot.indexOf('    if (DEBUG_RAID_MEMORY && !storeMemoryOn()) enableStoreMemory(gameData, null); //')).toBeGreaterThan(boot.indexOf('    debugStoreMemory(gameData); //'));
     // 味方の表は任務の世界に入らない: custom-loadout・store-data は味方の表を読まない
     for (const f of ['config/custom-loadout.ts', 'config/store-data.ts', 'systems/sortie-loadout.ts']) expect(src(f), f).not.toContain('raid-store-data');
-    expect(getRaidAllyCatalogue(gameData).allies.length).toBe(5);
+    expect(getRaidAllyCatalogue(gameData).allies.length).toBe(8);
   });
 });

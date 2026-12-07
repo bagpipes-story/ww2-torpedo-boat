@@ -2,15 +2,22 @@
 // V-S5 形（鍵はちょうど id・kind・name_ja・desc_ja・price・requires・source／id は空でなく重複せず、任務の装備の品 items の id とも重ならない＝持ち物 owned は 1 つの財布で分け合う／
 //      kind は squad・destroyer／値段は正の整数／source は design）・V-S6 数と順（隊の品は raid.json の squads_max − squads_start 個・駆逐艦の品は destroyers_max 個＝全部買うとちょうど全戦力。
 //      種類ごとに 1 本の鎖: 最初の品は requires が null、次の品は同じ種類の 1 つ前の品）・V-S7 raid_points（hit・escort_sunk・win は 0 以上の整数・source は design）。
+// v0.10.3（ユーザーの決め U-A9）: kind upgrade（駆逐艦の補強）は鍵に short_ja・effect を足す。V-S8 補強（前の品は駆逐艦の品・効きの形は 2 つで 1 つずつ・
+//      ally_torpedo_range の range_m は今の allies.torpedo_range_m より遠く味方の駆逐艦の魚雷の射程〔既定の速さ〕の内・ally_hull_factor の factor は 1 より大きく hull_hp × factor が整数）。
 // 任務の装備の検査（V-S1〜V-S4）と組み立て（config/custom-loadout）はこの表を読まない＝任務の世界は変わらない。window を読まない（tests と scripts から読める）。
 import type { GameData } from './game-data';
-import { getRaidRules } from './raid-data';
+import { getTorpedoRecord } from './game-data';
+import { getRaidRules, raidHullHp } from './raid-data';
 import { getStoreCatalogue } from './store-data';
-import { RAID_ALLY_KINDS, type RaidAlly, type RaidAllyCatalogue, type RaidAllyKind, type RaidPointsRule } from '../core/raid-allies';
+import { RAID_ALLY_COUNT_KINDS, RAID_ALLY_EFFECT_KINDS, RAID_ALLY_KINDS, type RaidAlly, type RaidAllyCatalogue, type RaidAllyEffect, type RaidAllyKind, type RaidPointsRule } from '../core/raid-allies';
 
 type Rec = Record<string, unknown>;
 
 const ALLY_KEYS = ['id', 'kind', 'name_ja', 'desc_ja', 'price', 'requires', 'source'] as const;
+/** 補強（kind upgrade。v0.10.3）は短い名と効きも持つ */
+const UPGRADE_KEYS = [...ALLY_KEYS, 'short_ja', 'effect'] as const;
+/** 効きの形ごとの鍵（kind を除く） */
+const EFFECT_KEYS: Readonly<Record<RaidAllyEffect['kind'], readonly string[]>> = { ally_torpedo_range: ['range_m'], ally_hull_factor: ['factor'] };
 const POINT_KEYS = ['hit', 'escort_sunk', 'win', 'source'] as const;
 
 const isObj = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -29,10 +36,31 @@ function exactKeys(r: Rec, keys: readonly string[], at: string, code: string): v
   if (extra.length > 0 || missing.length > 0) bad(code, `${at} の鍵はちょうど ${keys.join('・')}（余り ${extra.join('・') || 'なし'}・欠け ${missing.join('・') || 'なし'}）`);
 }
 
-function readAlly(raw: unknown, i: number, seen: Set<string>, itemIds: ReadonlySet<string>): RaidAlly {
+/** 補強の効き（V-S8。範囲は data の今の値に照らす） */
+function readEffect(data: GameData, raw: unknown, L: string): RaidAllyEffect {
+  if (!isObj(raw)) return bad('V-S8', `${L}.effect は object`);
+  const kind = raw['kind'];
+  if (!(RAID_ALLY_EFFECT_KINDS as readonly unknown[]).includes(kind)) return bad('V-S8', `${L}.effect.kind は ${RAID_ALLY_EFFECT_KINDS.join('・')}（${String(kind)}）`);
+  const k = kind as RaidAllyEffect['kind'];
+  exactKeys(raw, ['kind', ...EFFECT_KEYS[k]], `${L}.effect`, 'V-S8');
+  const al = getRaidRules(data).allies;
+  if (k === 'ally_torpedo_range') {
+    const torp = getTorpedoRecord(data, al.torpedoId);
+    const maxM = torp.settings[torp.default_setting]!.range_m;
+    const r = raw['range_m'];
+    if (!(typeof r === 'number' && Number.isFinite(r) && r > al.torpedoRangeM && r <= maxM)) bad('V-S8', `${L}.effect.range_m は今の allies.torpedo_range_m（${al.torpedoRangeM}）より遠く ${al.torpedoId} の射程（${maxM}）の内`);
+    return { kind: k, rangeM: r as number };
+  }
+  const f = raw['factor'];
+  const hp = raidHullHp(data, al.enemyId);
+  if (!(typeof f === 'number' && f > 1 && Number.isInteger(hp * f))) bad('V-S8', `${L}.effect.factor は 1 より大きく、hull_hp（${hp}）× factor が整数`);
+  return { kind: k, factor: f as number };
+}
+
+function readAlly(data: GameData, raw: unknown, i: number, seen: Set<string>, itemIds: ReadonlySet<string>): RaidAlly {
   const at = `allies[${i}]`;
   if (!isObj(raw)) return bad('V-S5', `${at} は object`);
-  exactKeys(raw, ALLY_KEYS, at, 'V-S5');
+  exactKeys(raw, raw['kind'] === 'upgrade' ? UPGRADE_KEYS : ALLY_KEYS, at, 'V-S5');
   const id = raw['id'];
   if (!isStr(id)) return bad('V-S5', `${at}.id は空でない文字列`);
   if (seen.has(id)) bad('V-S5', `allies の id（${id}）が重複している`);
@@ -46,7 +74,12 @@ function readAlly(raw: unknown, i: number, seen: Set<string>, itemIds: ReadonlyS
   const req = raw['requires'];
   if (!(req === null || isStr(req))) bad('V-S5', `${L}.requires は前の品の id か null`);
   if (!isDesign(raw['source'])) bad('V-S5', `${L}.source は design で始める（味方の値はみな設計値）`);
-  return { id, kind: kind as RaidAllyKind, nameJa: raw['name_ja'] as string, descJa: raw['desc_ja'] as string, price: raw['price'] as number, requires: req as string | null };
+  const upgrade = kind === 'upgrade';
+  if (upgrade && !isStr(raw['short_ja'])) bad('V-S5', `${L}.short_ja は空でない文字列`);
+  return {
+    id, kind: kind as RaidAllyKind, nameJa: raw['name_ja'] as string, descJa: raw['desc_ja'] as string, price: raw['price'] as number, requires: req as string | null,
+    shortJa: upgrade ? (raw['short_ja'] as string) : (raw['name_ja'] as string), effect: upgrade ? readEffect(data, raw['effect'], L) : null,
+  };
 }
 
 function readPoints(raw: unknown): RaidPointsRule {
@@ -57,15 +90,20 @@ function readPoints(raw: unknown): RaidPointsRule {
   return { hit: raw['hit'] as number, escortSunk: raw['escort_sunk'] as number, win: raw['win'] as number };
 }
 
-/** V-S6: 種類ごとの数（全部買うとちょうど全戦力）と 1 本の鎖（最初は null・次は同じ種類の 1 つ前） */
-function checkChains(allies: readonly RaidAlly[], want: Readonly<Record<RaidAllyKind, number>>): void {
-  for (const kind of RAID_ALLY_KINDS) {
+/** V-S6: 数を足す種類ごとの数（全部買うとちょうど全戦力）と 1 本の鎖（最初は null・次は同じ種類の 1 つ前）。その後に V-S8: 補強の前の品は駆逐艦の品・効きの形は 1 つずつ */
+function checkChains(allies: readonly RaidAlly[], want: Readonly<Partial<Record<RaidAllyKind, number>>>): void {
+  for (const kind of RAID_ALLY_COUNT_KINDS) {
     const list = allies.filter((a) => a.kind === kind);
     if (list.length !== want[kind]) bad('V-S6', `${kind} の品は ${want[kind]} 個（raid.json の上限まで。今 ${list.length} 個）`);
     list.forEach((a, k) => {
       const prev = k === 0 ? null : list[k - 1]!.id;
       if (a.requires !== prev) bad('V-S6', `allies.${a.id}.requires は ${prev === null ? 'null（最初の品）' : `${prev}（同じ種類の 1 つ前）`}（${String(a.requires)}）`);
     });
+  }
+  for (const u of allies.filter((a) => a.kind === 'upgrade')) {
+    const req = allies.find((a) => a.id === u.requires);
+    if (!req || req.kind !== 'destroyer') bad('V-S8', `allies.${u.id}.requires は駆逐艦の品（${String(u.requires)}）`);
+    if (allies.filter((a) => a.effect?.kind === u.effect!.kind).length > 1) bad('V-S8', `補強の効き ${u.effect!.kind} が 2 つある`);
   }
 }
 
@@ -80,7 +118,7 @@ export function getRaidAllyCatalogue(data: GameData): RaidAllyCatalogue {
   if (!Array.isArray(list)) return bad('V-S5', 'allies は配列');
   const itemIds = new Set(getStoreCatalogue(data).items.map((x) => x.id));
   const seen = new Set<string>();
-  const allies = list.map((x, i) => readAlly(x, i, seen, itemIds));
+  const allies = list.map((x, i) => readAlly(data, x, i, seen, itemIds));
   const pl = getRaidRules(data).player;
   checkChains(allies, { squad: pl.squadsMax - pl.squadsStart, destroyer: getRaidRules(data).allies.destroyersMax });
   const cat: RaidAllyCatalogue = { allies, points: readPoints(raw['raid_points']) };

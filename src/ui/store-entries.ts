@@ -1,12 +1,13 @@
 // ストアの画面（scenes/store-scene）の 1 枚ずつの中身と主ボタン（v0.10.2）: タブ「艇の装備」（任務の装備とご褒美＝v0.9 の品の表 items）と「殴り込みの味方」（別の表 allies。
 // config/raid-store-data）を同じ形の札にする（題・2 行目・右の状態・説明・効く任務／使う所・主ボタン）。v0.9 の画面の主ボタンの決め（scenes/store-scene の resetAction）をここへ移した
 // （艇の装備の文と規則は v0.9.2 と同じ）。Phaser も DOM を読む config も使わない（文と状態を組むだけ。tests/store-tabs が node で読める）。数は data から（直書きしない）。
+// v0.10.3（ユーザーの決め U-A9）: 駆逐艦の補強（kind upgrade）の札＝2 行目は効き（撃つ距離・船体）・使う所は「駆逐艦を出す夜」・交換済みの 2 行目は「持っていればいつも効く」。
 import type { GameData } from '../config/game-data';
-import { getRaidRules } from '../config/raid-data';
+import { getRaidRules, raidHullHp } from '../config/raid-data';
 import { getRaidAllyCatalogue } from '../config/raid-store-data';
 import { getStoreCatalogue } from '../config/store-data';
 import {
-  STORE_ALLY_HAVE_JA, STORE_ALLY_OWNED_JA, STORE_ALLY_OWNED_SUB_JA, STORE_BUY_JA, STORE_EQUIP_JA, STORE_UNEQUIP_JA,
+  STORE_ALLY_HAVE_JA, STORE_ALLY_OWNED_JA, STORE_ALLY_OWNED_SUB_JA, STORE_BUY_JA, STORE_EQUIP_JA, STORE_UNEQUIP_JA, STORE_UPGRADE_OWNED_SUB_JA,
 } from '../config/store-layout-config';
 import { STORE_REWARD_ACTION_JA, storeRewardProgressJa } from '../config/trophy-config';
 import { raidAllyLocked, type RaidAlly } from '../core/raid-allies';
@@ -43,11 +44,18 @@ export interface StoreEntryAction {
 /** 味方の札の 2 行目（data から）: 隊「魚雷艇 3 隻 ・ 2 隊まで出せる」・駆逐艦「魚雷 10 本 ・ 1 隻まで出せる」（自動で動くことは説明に。右の「駆逐艦 1 番艦の後」と並べて収まる長さ） */
 function allySubJa(data: GameData, a: RaidAlly, rank: number): string {
   const r = getRaidRules(data);
-  return a.kind === 'squad' ? `魚雷艇 ${r.player.boatsPerSquad} 隻 ・ ${r.player.squadsStart + rank} 隊まで出せる` : `魚雷 ${r.allies.torpedoes} 本 ・ ${rank} 隻まで出せる`;
+  if (a.kind === 'squad') return `魚雷艇 ${r.player.boatsPerSquad} 隻 ・ ${r.player.squadsStart + rank} 隊まで出せる`;
+  if (a.kind === 'destroyer') return `魚雷 ${r.allies.torpedoes} 本 ・ ${rank} 隻まで出せる`;
+  // 補強（v0.10.3）: 効きの値を data から（今の値は買っていない夜の raid.json・enemies.json）
+  const e = a.effect!;
+  if (e.kind === 'ally_torpedo_range') return `撃つ距離 ${formatPoints(e.rangeM)} m（今 ${formatPoints(r.allies.torpedoRangeM)} m）`;
+  const hp = raidHullHp(data, r.allies.enemyId);
+  return `船体 ×${e.factor}（${hp} → ${hp * e.factor}）`;
 }
 
 /** 味方の説明の 2 行目 */
 function allyWhereJa(a: RaidAlly): string {
+  if (a.kind === 'upgrade') return '使う所: 殴り込み（駆逐艦を出す夜の全部の駆逐艦）';
   return a.kind === 'squad' ? '使う所: 殴り込み（編成の画面の隊の数）' : '使う所: 殴り込み（編成の画面の駆逐艦の数）';
 }
 
@@ -86,7 +94,7 @@ export function storeEntryAction(s: StoreState, e: StoreEntry, progress: { reado
     return { title: on ? STORE_UNEQUIP_JA : STORE_EQUIP_JA, sub: on ? '今は装着中' : '今は外している', enabled: true, act: 'toggle' };
   }
   if (e.item?.reward) return { title: STORE_REWARD_ACTION_JA, sub: storeRewardProgressJa(progress.done, progress.total), enabled: false, act: 'none' };
-  if (e.ally && owned) return { title: STORE_ALLY_OWNED_JA, sub: STORE_ALLY_OWNED_SUB_JA, enabled: false, act: 'none' };
+  if (e.ally && owned) return { title: STORE_ALLY_OWNED_JA, sub: e.ally.kind === 'upgrade' ? STORE_UPGRADE_OWNED_SUB_JA : STORE_ALLY_OWNED_SUB_JA, enabled: false, act: 'none' };
   if (e.ally && raidAllyLocked(s.owned, e.ally)) return { title: STORE_BUY_JA, sub: `先に${e.requiresNameJa}を交換`, enabled: false, act: 'none' };
   const short = e.price - s.points;
   return { title: STORE_BUY_JA, sub: short > 0 ? `あと ${formatPoints(short)} 点` : `${formatPoints(e.price)} 点`, enabled: short <= 0, act: short <= 0 ? 'buy' : 'none' };

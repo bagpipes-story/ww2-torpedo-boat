@@ -102,10 +102,13 @@ describe('夜の終わりの板の文', () => {
 describe('出撃の値の読み（systems/raid-start）', () => {
   it('隊・駆逐艦は data の上限の内（NaN は全戦力）・方針は data の語でなければ自動・面と seed は整数', () => {
     const r = RAID_RULES;
-    expect(raidStartChecked(r, 2, NaN, NaN, null, 7, false)).toEqual({ stage: 2, squads: r.player.squadsMax, destroyers: r.allies.destroyersMax, doctrine: 'auto', seed: 7, reseed: false });
-    expect(raidStartChecked(r, NaN, 9, 5, 'waves', 1.5, true)).toEqual({ stage: 1, squads: r.player.squadsMax, destroyers: r.allies.destroyersMax, doctrine: 'waves', seed: 1, reseed: true });
-    expect(raidStartChecked(r, 6, 0, 0, 'nope', 0, false)).toEqual({ stage: 6, squads: 1, destroyers: 0, doctrine: 'auto', seed: 0, reseed: false });
-    expect(raidStartChecked(r, 1, 2, 1, 'decoy_stealth', 3, true)).toEqual({ stage: 1, squads: 2, destroyers: 1, doctrine: 'decoy_stealth', seed: 3, reseed: true });
+    const none = { gear: [], upgrades: [] };
+    expect(raidStartChecked(r, 2, NaN, NaN, null, 7, false)).toEqual({ stage: 2, squads: r.player.squadsMax, destroyers: r.allies.destroyersMax, doctrine: 'auto', seed: 7, reseed: false, ...none });
+    expect(raidStartChecked(r, NaN, 9, 5, 'waves', 1.5, true)).toEqual({ stage: 1, squads: r.player.squadsMax, destroyers: r.allies.destroyersMax, doctrine: 'waves', seed: 1, reseed: true, ...none });
+    expect(raidStartChecked(r, 6, 0, 0, 'nope', 0, false)).toEqual({ stage: 6, squads: 1, destroyers: 0, doctrine: 'auto', seed: 0, reseed: false, ...none });
+    expect(raidStartChecked(r, 1, 2, 1, 'decoy_stealth', 3, true)).toEqual({ stage: 1, squads: 2, destroyers: 1, doctrine: 'decoy_stealth', seed: 3, reseed: true, ...none });
+    // v0.10.3: 装備と補強の id は重なりを落として引き継ぐ（効く物だけにするのは scenes/raid-scene）
+    expect(raidStartChecked(r, 1, 1, 0, 'auto', 3, true, ['engine_tuned', 'engine_tuned', 'x'], ['raid_dd_far'])).toMatchObject({ gear: ['engine_tuned', 'x'], upgrades: ['raid_dd_far'] });
   });
 });
 
