@@ -1,4 +1,4 @@
-// 殴り込みの味方の通しの試し（v0.10.2。ヘッドレス。lib.mjs の偽の時計）: ?debug&raidopen&store=1&points=30000 で開き、Title の「殴り込み」→ 編成の画面（手持ち 1 隊・駆逐艦 0・
+// 殴り込みの味方の通しの試し（v0.10.2。ヘッドレス。lib.mjs の偽の時計）: ?debug&raidopen&store=1&points=40000 で開き（IP1 の値段＝第 2 隊 7,500・第 3 隊と駆逐艦 1 番艦 12,500）、Title の「殴り込み」→ 編成の画面（手持ち 1 隊・駆逐艦 0・
 // 「味方を足す」）→ ストアの「殴り込み」のタブ（左上。右上「← 編成」）で第 2 隊・第 3 隊・駆逐艦 1 番艦を交換（2 回押し）→ 艇の装備のタブへ切り替えて戻る →「← 編成」→ 手持ち 3 隊・駆逐艦 1
 // （初めての出撃は手持ちの全部）→ 出撃 → 決着 → 結果の板のストアの行「ストア +N（計 T 点）」（N は命中・撃沈した護衛・勝ちから。「試し（保存しない）」は面の進みの行に 1 回）→「編成へ」の財布 →
 // 「← タイトルへ」→ Title の「ストア」は艇の装備のタブ・右上「← 任務一覧」で開く（来る所が {} を渡す）。財布と面の進みは写し（localStorage は書かない）。
@@ -64,7 +64,7 @@ async function shot(page, name) {
 }
 if (shotDir) mkdirSync(shotDir, { recursive: true });
 try {
-  const { page, ctx, errors } = await openGame(browser, sv.base, `raidopen&store=1&points=30000&seed=${Number(process.env.SEED ?? 17)}`, { title: true, viewport: VIEW, init: tools });
+  const { page, ctx, errors } = await openGame(browser, sv.base, `raidopen&store=1&points=40000&seed=${Number(process.env.SEED ?? 17)}`, { title: true, viewport: VIEW, init: tools });
   const F = FRAME_MS;
 
   // 1) Title → 編成の画面: 手持ち 1 隊・駆逐艦 0・「味方を足す」（2 行目は財布）
@@ -77,7 +77,7 @@ try {
     return { title, tapped, menu: window.__hl.active('RaidMenu'), texts: window.__flow.texts('RaidMenu') };
   }, F);
   check(m1.title.includes('ストア') && m1.title.includes('殴り込み'), 'Title: 左上に「ストア」と「殴り込み」');
-  check(m1.tapped && m1.menu && ['編成（手持ち: 隊 1・駆逐艦 0 隻）', '1 隊（3 隻）', '駆逐艦 0 隻', '味方を足す', '所持 30,000 点', '買った味方は沈んでも失わない（次の出撃でまた揃う）'].every((s) => m1.texts.includes(s)), '編成の画面: 手持ち 1 隊・駆逐艦 0・「味方を足す」（所持 30,000 点）・一言');
+  check(m1.tapped && m1.menu && ['編成（手持ち: 隊 1・駆逐艦 0 隻）', '1 隊（3 隻）', '駆逐艦 0 隻', '味方を足す', '所持 40,000 点', '買った味方は沈んでも失わない（次の出撃でまた揃う）'].every((s) => m1.texts.includes(s)), '編成の画面: 手持ち 1 隊・駆逐艦 0・「味方を足す」（所持 40,000 点）・一言');
   await shot(page, 'menu-before');
 
   // 2) 「味方を足す」→ ストアの味方のタブ（右上「← 編成」）→ 第 2 隊・第 3 隊・駆逐艦 1 番艦を交換
@@ -99,7 +99,7 @@ try {
   check(['殴り込み', '艇の装備', '選択中', 'タップで切替', '← 編成', '第 2 隊', '第 3 隊', '第 4 隊', '駆逐艦 1 番艦', '駆逐艦 2 番艦', '第 2 隊の後', 'ストア ・ 殴り込みの味方（隊と駆逐艦）を点と交換する'].every((s) => s1.before.includes(s)) && !s1.before.includes('ストア'), '味方のタブ: 5 品・前の品の後・左上のタブ 2 つ・一言（題は一言の頭）');
   check(s1.lockedFirst && s1.lockedAction.includes('先に第 2 隊を交換'), '第 3 隊は第 2 隊の前には交換できない（「先に第 2 隊を交換」）');
   check(s1.b2 && s1.b3 && s1.d1, '第 2 隊・第 3 隊・駆逐艦 1 番艦を 2 回押しで交換');
-  check(s1.after.includes('所持 17,000 点') && s1.after.filter((s) => s === '持っている').length === 3, `交換の後: 所持 17,000 点・3 枚が「持っている」（${s1.after.filter((s) => /所持|持っている/.test(s)).join(' / ')}）`);
+  check(s1.after.includes('所持 7,500 点') && s1.after.filter((s) => s === '持っている').length === 3, `交換の後: 所持 7,500 点・3 枚が「持っている」（${s1.after.filter((s) => /所持|持っている/.test(s)).join(' / ')}）`);
   await shot(page, 'store-ally');
 
   // 3) タブを艇の装備へ・味方へ戻す（戻り先は保つ）
@@ -119,7 +119,7 @@ try {
     window.__flow.run(40, f);
     return { toAlly, back, menu: window.__hl.active('RaidMenu'), texts: window.__flow.texts('RaidMenu') };
   }, F);
-  check(t2.toAlly && t2.back && t2.menu && ['編成（手持ち: 隊 3・駆逐艦 1 隻）', '3 隊（9 隻）', '駆逐艦 1 隻', '所持 17,000 点'].every((s) => t2.texts.includes(s)), `「← 編成」: 手持ち 3 隊・駆逐艦 1（初めての出撃は全部）（${t2.texts.filter((s) => /隊|駆逐艦|所持/.test(s)).join(' / ')}）`);
+  check(t2.toAlly && t2.back && t2.menu && ['編成（手持ち: 隊 3・駆逐艦 1 隻）', '3 隊（9 隻）', '駆逐艦 1 隻', '所持 7,500 点'].every((s) => t2.texts.includes(s)), `「← 編成」: 手持ち 3 隊・駆逐艦 1（初めての出撃は全部）（${t2.texts.filter((s) => /隊|駆逐艦|所持/.test(s)).join(' / ')}）`);
   await shot(page, 'menu-after-buy');
 
   // 4) 出撃 → 決着 → 結果の板のストアの行（命中・撃沈した護衛・勝ちから）
@@ -134,8 +134,8 @@ try {
   }, F);
   const want = e1.hits * 100 + e1.escorts * 300 + (e1.end === 1 ? 1000 : 0);
   check(e1.tapped && e1.force.squads === 3 && e1.force.allies === 1, `出撃: 3 隊・駆逐艦 1（${JSON.stringify(e1.force)}）`);
-  check(e1.end !== 0 && e1.store !== null && e1.store.credited === want && e1.store.total === 17000 + want && e1.store.memory === true, `夜の点: 命中 ${e1.hits}・護衛 ${e1.escorts}・${e1.end === 1 ? '勝ち' : `end ${e1.end}`} → +${want}（${JSON.stringify(e1.store)}）`);
-  const line = `ストア +${want.toLocaleString('en-US')}（計 ${(17000 + want).toLocaleString('en-US')} 点）`; // 「試し（保存しない）」は上の面の進みの行に 1 回
+  check(e1.end !== 0 && e1.store !== null && e1.store.credited === want && e1.store.total === 7500 + want && e1.store.memory === true, `夜の点: 命中 ${e1.hits}・護衛 ${e1.escorts}・${e1.end === 1 ? '勝ち' : `end ${e1.end}`} → +${want}（${JSON.stringify(e1.store)}）`);
+  const line = `ストア +${want.toLocaleString('en-US')}（計 ${(7500 + want).toLocaleString('en-US')} 点）`; // 「試し（保存しない）」は上の面の進みの行に 1 回
   check(e1.texts.includes(line), `結果の板: 「${line}」`);
   await shot(page, 'result');
 
@@ -158,7 +158,7 @@ try {
     })();
     return { tapped, menu, toTitle, toStore, tab: sc.tab, back: sc.backKey, texts: window.__flow.texts('Store'), stored };
   }, F);
-  check(q1.tapped && q1.menu.includes(`所持 ${(17000 + want).toLocaleString('en-US')} 点`) && q1.menu.includes('3 隊（9 隻）'), '「編成へ」: 財布に夜の点・編成は 3 隊のまま');
+  check(q1.tapped && q1.menu.includes(`所持 ${(7500 + want).toLocaleString('en-US')} 点`) && q1.menu.includes('3 隊（9 隻）'), '「編成へ」: 財布に夜の点・編成は 3 隊のまま');
   check(q1.toTitle && q1.toStore && q1.tab === 'gear' && q1.back === 'Title' && q1.texts.includes('← 任務一覧'), `Title の「ストア」: 艇の装備のタブ・「← 任務一覧」（${q1.tab} ${q1.back}）`);
   check(q1.stored[0] === null && q1.stored[1] === null, 'localStorage は書かない（財布と面の進みは ?debug の写し）');
   check(errors.length === 0, `ページのエラー 0（${errors.length}）${errors.slice(0, 3).join(' | ')}`);

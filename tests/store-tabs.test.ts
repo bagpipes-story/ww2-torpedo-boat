@@ -116,17 +116,17 @@ describe('殴り込みの味方のタブ（5 品・96 px の 3 段）', () => {
   });
   it('状態と主ボタン: 持っている＝「持っている」「交換済み」（押せない）・前の品がまだ＝「第 2 隊の後」「先に第 2 隊を交換」（押せない）・足りない＝「あと N 点」・足りる＝交換する', () => {
     const e = (id: string) => ALLY.find((x) => x.id === id)!;
-    const s0: StoreState = { ...emptyStoreState(), points: 4000 };
-    expect(storeEntryState(s0, e('raid_squad_2'), PROGRESS)).toEqual({ text: '3,000 点', tone: 'price' });
-    expect(storeEntryAction(s0, e('raid_squad_2'), PROGRESS)).toEqual({ title: '交換する', sub: '3,000 点', enabled: true, act: 'buy' });
+    const s0: StoreState = { ...emptyStoreState(), points: 10000 };
+    expect(storeEntryState(s0, e('raid_squad_2'), PROGRESS)).toEqual({ text: '7,500 点', tone: 'price' });
+    expect(storeEntryAction(s0, e('raid_squad_2'), PROGRESS)).toEqual({ title: '交換する', sub: '7,500 点', enabled: true, act: 'buy' });
     expect(storeEntryState(s0, e('raid_squad_3'), PROGRESS)).toEqual({ text: '第 2 隊の後', tone: 'short' });
     expect(storeEntryAction(s0, e('raid_squad_3'), PROGRESS)).toEqual({ title: '交換する', sub: '先に第 2 隊を交換', enabled: false, act: 'none' });
-    expect(storeEntryState(s0, e('raid_destroyer_1'), PROGRESS)).toEqual({ text: '5,000 点', tone: 'short' });
-    expect(storeEntryAction(s0, e('raid_destroyer_1'), PROGRESS)).toEqual({ title: '交換する', sub: 'あと 1,000 点', enabled: false, act: 'none' });
+    expect(storeEntryState(s0, e('raid_destroyer_1'), PROGRESS)).toEqual({ text: '12,500 点', tone: 'short' });
+    expect(storeEntryAction(s0, e('raid_destroyer_1'), PROGRESS)).toEqual({ title: '交換する', sub: 'あと 2,500 点', enabled: false, act: 'none' });
     const s1: StoreState = { ...s0, owned: ['raid_squad_2'] };
     expect(storeEntryState(s1, e('raid_squad_2'), PROGRESS)).toEqual({ text: '持っている', tone: 'on' });
     expect(storeEntryAction(s1, e('raid_squad_2'), PROGRESS)).toEqual({ title: '交換済み', sub: '編成の画面で選べる', enabled: false, act: 'none' });
-    expect(storeEntryState(s1, e('raid_squad_3'), PROGRESS)).toEqual({ text: '5,000 点', tone: 'short' });
+    expect(storeEntryState(s1, e('raid_squad_3'), PROGRESS)).toEqual({ text: '12,500 点', tone: 'short' });
   });
 });
 

@@ -51,15 +51,15 @@ function withStore(mut: (s: Record<string, unknown>) => void): GameData {
 const allies = (s: Record<string, unknown>) => s['allies'] as Record<string, unknown>[];
 
 describe('表（data/store.json の allies・raid_points）', () => {
-  it('5 品: 左の列に隊・右の列に駆逐艦（格子の順）・値段 3,000〜7,000・前の品の鎖・夜の点は 命中 100・護衛の撃沈 300・勝利 1,000', () => {
+  it('5 品: 左の列に隊・右の列に駆逐艦（格子の順）・値段 7,500〜17,500（ユーザーの決め U-A8「約2.5倍」＝v0.10.2 の 2.5 倍）・前の品の鎖・夜の点は 命中 100・護衛の撃沈 300・勝利 1,000', () => {
     expect(CAT.allies.map((a) => [a.id, a.kind, a.nameJa, a.price, a.requires])).toEqual([
-      ['raid_squad_2', 'squad', '第 2 隊', 3000, null],
-      ['raid_destroyer_1', 'destroyer', '駆逐艦 1 番艦', 5000, null],
-      ['raid_squad_3', 'squad', '第 3 隊', 5000, 'raid_squad_2'],
-      ['raid_destroyer_2', 'destroyer', '駆逐艦 2 番艦', 7000, 'raid_destroyer_1'],
-      ['raid_squad_4', 'squad', '第 4 隊', 7000, 'raid_squad_3'],
+      ['raid_squad_2', 'squad', '第 2 隊', 7500, null],
+      ['raid_destroyer_1', 'destroyer', '駆逐艦 1 番艦', 12500, null],
+      ['raid_squad_3', 'squad', '第 3 隊', 12500, 'raid_squad_2'],
+      ['raid_destroyer_2', 'destroyer', '駆逐艦 2 番艦', 17500, 'raid_destroyer_1'],
+      ['raid_squad_4', 'squad', '第 4 隊', 17500, 'raid_squad_3'],
     ]);
-    expect(CAT.allies.reduce((s, a) => s + a.price, 0)).toBe(27000);
+    expect(CAT.allies.reduce((s, a) => s + a.price, 0)).toBe(67500); // v0.10.2 の 27,000 の 2.5 倍
     expect(CAT.points).toEqual({ hit: 100, escortSunk: 300, win: 1000 });
     // 全部買うとちょうど全戦力（raid.json の上限）
     expect(raidOwnedFromAllies(LIMITS, CAT.allies.map((a) => a.id), CAT.allies)).toEqual({ squads: RAID_RULES.player.squadsMax, destroyers: RAID_RULES.allies.destroyersMax });
@@ -103,13 +103,13 @@ describe('規則（core/raid-allies）', () => {
     expect(raidOwnedFromAllies({ ...LIMITS, squadsMax: 2 }, ['raid_squad_2', 'raid_squad_3'], CAT.allies).squads).toBe(2);
   });
   it('交換: 表に無い・持っている・前の品がまだ・点が足りない品は断る。成り立てば点を引いて持ち物に足す（装着の入り切り off は触らない）', () => {
-    const s = { ...emptyStoreState(), points: 6000, owned: ['fuel_tank'], off: ['fuel_tank'] };
+    const s = { ...emptyStoreState(), points: 10000, owned: ['fuel_tank'], off: ['fuel_tank'] };
     expect(purchaseAlly(s, undefined)).toEqual({ ok: false, reason: 'unknown' });
     expect(raidAllyLocked(s.owned, ally('raid_squad_3'))).toBe(true);
     expect(purchaseAlly(s, ally('raid_squad_3'))).toEqual({ ok: false, reason: 'locked' });
-    expect(purchaseAlly({ ...s, points: 2999 }, ally('raid_squad_2'))).toEqual({ ok: false, reason: 'short' });
+    expect(purchaseAlly({ ...s, points: 7499 }, ally('raid_squad_2'))).toEqual({ ok: false, reason: 'short' });
     const r = purchaseAlly(s, ally('raid_squad_2'));
-    expect(r).toEqual({ ok: true, state: { ...s, points: 3000, owned: ['fuel_tank', 'raid_squad_2'], off: ['fuel_tank'] } });
+    expect(r).toEqual({ ok: true, state: { ...s, points: 2500, owned: ['fuel_tank', 'raid_squad_2'], off: ['fuel_tank'] } });
     if (!r.ok) return;
     expect(purchaseAlly(r.state, ally('raid_squad_2'))).toEqual({ ok: false, reason: 'owned' });
     expect(raidAllyLocked(r.state.owned, ally('raid_squad_3'))).toBe(false);
@@ -127,13 +127,13 @@ describe('規則（core/raid-allies）', () => {
 
 describe('保存（systems/store-storage）', () => {
   it('味方の交換は 1 回の setItem（点と持ち物）。読み直しても味方の id を落とさない', () => {
-    ls.map.set('night-hunters.store', serializeStoreState({ ...emptyStoreState(), points: 9000 }));
+    ls.map.set('night-hunters.store', serializeStoreState({ ...emptyStoreState(), points: 21000 }));
     expect(purchaseStoreAlly(gameData, 'raid_squad_3')).toEqual({ ok: false, reason: 'locked' });
     expect(ls.writes).toBe(0);
     const r = purchaseStoreAlly(gameData, 'raid_squad_2');
     expect(r.ok && r.saved).toBe(true);
     expect(ls.writes).toBe(1);
-    expect(loadStoreState(gameData)).toMatchObject({ points: 6000, owned: ['raid_squad_2'] });
+    expect(loadStoreState(gameData)).toMatchObject({ points: 13500, owned: ['raid_squad_2'] });
     expect(purchaseStoreAlly(gameData, 'raid_squad_3').ok).toBe(true);
     expect(loadStoreState(gameData)).toMatchObject({ points: 1000, owned: ['raid_squad_2', 'raid_squad_3'] });
     // 表に無い id は落とす（v0.9 の作法のまま。味方の id は表にある）
