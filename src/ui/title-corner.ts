@@ -1,6 +1,7 @@
 // Title の左上の入口（v0.9.0 S1 の「ストア」・v0.10.1 S1b の「殴り込み」）: 開いている端末だけ作る（閉じている端末には何も出さない＝Title は今と同じ）。v0.10.1 S1b で title-scene
 // （300 行の目安）から分けた（ストアの作りは v0.9.0 S1 のまま）。
 // - ストア: 13 任務を達成した端末か ?debug&store=1。右上の「曲」「音」と左右対称の 200 × 80。2 行目は財布の点。支度金は保存の達成で開いた端末に 1 回だけ（?debug&store では配らない）。
+//   v0.10.2: ストアへもいつも {} を渡す（ストアは編成の画面から来た時に味方のタブと戻り先を受け取る＝省くと前回の物が残る）。
 // - 殴り込み: 13 任務を達成した端末か ?debug&raidopen（systems/raid-entry）。ストアの右（ストアが無ければストアの場所）。2 行目は届いた面。行き先の編成の画面へはいつも {} を渡す。
 import type Phaser from 'phaser';
 import { SCENE_KEYS } from '../config/game-config';
@@ -22,7 +23,7 @@ export function addTitleCorner(scene: Phaser.Scene, data: GameData, go: (sceneKe
   if (storeOpen) {
     grantStoreOpening(data);
     const sub = `${formatPoints(loadStoreState(data).points)} 点`;
-    out.push(new MenuButton(scene, { ...TITLE_STORE_RECT, title: TITLE_STORE_JA, titlePx: TITLE_STORE_PX, sub, subPx: TITLE_STORE_SUB_PX, align: 'center' }, () => go(SCENE_KEYS.store)));
+    out.push(new MenuButton(scene, { ...TITLE_STORE_RECT, title: TITLE_STORE_JA, titlePx: TITLE_STORE_PX, sub, subPx: TITLE_STORE_SUB_PX, align: 'center' }, () => go(SCENE_KEYS.store, {})));
   }
   if (raidIsOpen(data)) {
     const r = storeOpen ? TITLE_RAID_RECT : TITLE_RAID_RECT_ALONE;

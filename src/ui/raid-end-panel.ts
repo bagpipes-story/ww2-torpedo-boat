@@ -3,6 +3,7 @@
 // （ui/raid-hud を作る時ではない＝毎フレームは何もしない）。文は ui/raid-lines。ボタンは任務の Result と同じ ui/menu-ui の MenuButton（2 度押しを受けない間あり）。
 // v0.10.1 S1b（結果の画面）: 題のすぐ下に面の進みの行（systems/raid-storage の記録＝勝てば次の面が開く・?debug は写し）。ボタンは 1 列に「編成へ」「もう一度」「次の面へ」
 //   （次の面まで届いていなければ押せない。S1a の「タイトルへ」は編成の画面の「← タイトルへ」へ）。板の下端は 6 行で 582（画面 720 の内）。
+// v0.10.2: 面の進みの行の下にストアの行「ストア +N（計 T 点）」（殴り込みの夜の点＝ユーザーの決め U-A7）。板の下端は 7 行で 618。
 import type Phaser from 'phaser';
 import { DEPTH, GAME_WIDTH } from '../config/game-config';
 import { RESULT_BUTTON_H, RESULT_BUTTON_PX } from '../config/menu-config';
@@ -12,6 +13,7 @@ import {
 } from '../config/raid-hud-config';
 import { HUD_COLOR_STRONG, hudTextStyle } from '../config/ui-config';
 import { raidNextOpen, type RaidEndNote } from '../core/raid-progress';
+import type { RaidStoreNote } from '../core/raid-allies';
 import { RAID_END_WIN, type RaidWorld } from '../core/raid-types';
 import { MenuButton } from './menu-ui';
 import { raidEndPanelLines, raidEndTitleJa } from './raid-lines';
@@ -33,8 +35,8 @@ export class RaidEndPanel {
   private readonly objs: Phaser.GameObjects.GameObject[] = [];
   private readonly buttons: MenuButton[] = [];
 
-  constructor(scene: Phaser.Scene, w: RaidWorld, stageNameJa: string, note: RaidEndNote | null, on: RaidEndActions) {
-    const lines = raidEndPanelLines(w, stageNameJa, note);
+  constructor(scene: Phaser.Scene, w: RaidWorld, stageNameJa: string, note: RaidEndNote | null, store: RaidStoreNote | null, on: RaidEndActions) {
+    const lines = raidEndPanelLines(w, stageNameJa, note, store);
     const x0 = GAME_WIDTH / 2 - RAID_END_PANEL_W / 2;
     const y0 = RAID_END_PANEL_TOP_Y;
     const linesY = y0 + PAD + RAID_END_TITLE_PX + TITLE_GAP;

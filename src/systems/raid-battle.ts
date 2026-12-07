@@ -22,6 +22,7 @@ import { raidSetDoctrine } from '../core/raid-doctrine';
 import { RAID_EV_AUTO, RAID_EV_BOARD, RAID_EV_DOCTRINE, RAID_EV_DOCTRINE_SET, RAID_EV_MANUAL, createRaidEventLog, pushRaidEvent, type RaidEventLog } from '../core/raid-events';
 import { raidLeaderOf, raidLeaveSquad, raidManualFire, raidManualGun, raidNextSquad, raidSquadBoardable } from '../core/raid-manual';
 import type { RaidEndNote } from '../core/raid-progress';
+import type { RaidStoreNote } from '../core/raid-allies';
 import { RAID_END_NONE, type RaidForce, type RaidSetup, type RaidWorld } from '../core/raid-types';
 import { raidSetManual } from '../core/raid-units';
 import { createRaidWorld, stepRaidWorld } from '../core/raid-world';
@@ -47,6 +48,8 @@ export class RaidBattle {
   request = RAID_REQ_NONE;
   /** 夜の終わりの面の進み（v0.10.1 S1b。raid-scene が決着を見た時に 1 回だけ systems/raid-storage で記録して書く。結果の板が読む。まだなら null） */
   endNote: RaidEndNote | null = null;
+  /** 夜の終わりにストアへ足した点（v0.10.2。ユーザーの決め U-A7。endNote と同じフレームで 1 回だけ。結果の板が読む。まだなら null） */
+  storeNote: RaidStoreNote | null = null;
   private readonly stepper: FixedStepper;
   /** 倍速の 2 回目を止める命中スローは殴り込みには無い（boostedFrames の読み口） */
   private readonly noSlow = { slowMoLeftS: 0 };

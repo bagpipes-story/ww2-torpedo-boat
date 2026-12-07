@@ -47,6 +47,19 @@ export function raidMenuSortieRect(width: number): RaidMenuRect {
   return { x: width - RAID_MENU_MARGIN - 320, y: SCREEN_H - RAID_MENU_MARGIN - 112, w: 320, h: 112 };
 }
 
+/**
+ * v0.10.2: 右下の「出撃」の左 16 に「味方を足す」（ストアが開いている端末だけ。押すとストアの「殴り込みの味方」のタブで開き、右上は「← 編成」）。2 行目は財布「所持 N 点」
+ */
+export const RAID_MENU_STORE_JA = '味方を足す';
+export const RAID_MENU_STORE_PX = 28;
+export const RAID_MENU_STORE_SUB_PX = 18;
+export const RAID_MENU_STORE_W = 280;
+export const RAID_MENU_STORE_GAP = 16;
+export function raidMenuStoreRect(width: number): RaidMenuRect {
+  const s = raidMenuSortieRect(width);
+  return { x: s.x - RAID_MENU_STORE_GAP - RAID_MENU_STORE_W, y: s.y, w: RAID_MENU_STORE_W, h: s.h };
+}
+
 /** 左右の矢印（◀ ▶）の文字 px と、値の札の中の余白（MenuButton の MENU_PAD_X と同じ 24） */
 export const RAID_MENU_ARROW_PREV_JA = '◀';
 export const RAID_MENU_ARROW_NEXT_JA = '▶';
@@ -108,7 +121,8 @@ export const RAID_MENU_FORCE_GROUP_GAP = 48;
 export const RAID_MENU_FORCE_PX = 26;
 export const RAID_MENU_NOTE_Y = 584;
 export const RAID_MENU_NOTE_PX = 18;
-export const RAID_MENU_NOTE_JA = '味方の隊と駆逐艦は、後でストアで足せるようになります';
+/** v0.10.2: 味方はストアで足せるようになった（右下の「味方を足す」）＝一言は買った味方の扱い（右の「味方を足す」の左端 640＝1280 にかからない長さ） */
+export const RAID_MENU_NOTE_JA = '買った味方は沈んでも失わない（次の出撃でまた揃う）';
 export function raidMenuForceRects(group: number): { readonly prev: RaidMenuRect; readonly card: RaidMenuRect; readonly next: RaidMenuRect } {
   const aw = RAID_MENU_FORCE_ARROW_W;
   const cw = RAID_MENU_FORCE_CARD_W;

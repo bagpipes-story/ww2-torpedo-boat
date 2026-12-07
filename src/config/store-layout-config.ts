@@ -35,6 +35,33 @@ export const STORE_LEAD_Y = 100;
 export const STORE_LEAD_PX = 18;
 /** 右上の「← 任務一覧」（1280 で x 1,016〜）にかからない長さ（18 px で 約 560 px） */
 export const STORE_LEAD_JA = '任務の得点が点として貯まり、装備と交換できる';
+/**
+ * v0.10.2: 左上のタブ「艇の装備」「殴り込み」（殴り込みが開いている端末だけ。開いていなければタブは無く、題「ストア」と一言 y 100 のまま＝v0.10.1 と同じ画面）。
+ * Title の左上の「ストア」「殴り込み」と同じ所と大きさ（x 24・236、y 20、200 × 80＝上端中央のビルド番号から 24 px 以上離れる所。tests/store-layout の Title の検査と同じ幅）。
+ * タブのある時は題「ストア」を出さず、一言（タブの下 y 112・格子の上端 140 の上）の頭に「ストア ・ 」
+ */
+export const STORE_TAB_X = STORE_MARGIN;
+export const STORE_TAB_Y = TITLE_SOUND_Y;
+export const STORE_TAB_W = TITLE_SOUND_W;
+export const STORE_TAB_H = TITLE_SOUND_H;
+export const STORE_TAB_GAP = 12;
+export const STORE_TAB_PX = 26;
+export const STORE_TAB_SUB_PX = 18;
+export const STORE_TAB_GEAR_JA = '艇の装備';
+export const STORE_TAB_ALLY_JA = '殴り込み';
+/** タブの 2 行目（Title の任務のタブと同じ語） */
+export const STORE_TAB_SUB_JA = 'タップで切替';
+export const STORE_TAB_SELECTED_SUB_JA = '選択中';
+export const STORE_LEAD_TABS_Y = 112;
+export function storeTabRect(i: number): Rect {
+  return { x: STORE_TAB_X + i * (STORE_TAB_W + STORE_TAB_GAP), y: STORE_TAB_Y, w: STORE_TAB_W, h: STORE_TAB_H };
+}
+/** タブのある時の一言（題の代わりに頭に「ストア ・ 」。「← 任務一覧」にかからない長さ） */
+export const STORE_LEAD_TABBED_JA = 'ストア ・ 任務と殴り込みの得点が点として貯まり、装備と味方に交換できる';
+export const STORE_ALLY_LEAD_JA = 'ストア ・ 殴り込みの味方（隊と駆逐艦）を点と交換する';
+/** 編成の画面から開いた時の右上（行き先は編成の画面） */
+export const STORE_BACK_RAID_JA = '← 編成';
+
 /** 右上の「← 任務一覧」（Briefing の BRIEF_BACK_* と同じ 240 × 96・上端 24） */
 export const STORE_BACK_W = 240;
 export const STORE_BACK_H = 96;
@@ -119,6 +146,10 @@ export const STORE_EQUIP_JA = '装着する';
 export const STORE_EQUIPPED_JA = '装着中';
 export const STORE_UNEQUIPPED_JA = '外している';
 export const STORE_SAVE_FAILED_JA = '保存できなかった（プライベートブラウズ・容量）。交換していない';
+/** 殴り込みの味方（v0.10.2）の主ボタン: 交換済み（押せない）と、前の品がまだの時の 2 行目の頭 */
+export const STORE_ALLY_OWNED_JA = '交換済み';
+export const STORE_ALLY_OWNED_SUB_JA = '編成の画面で選べる';
+export const STORE_ALLY_HAVE_JA = '持っている';
 
 /**
  * Briefing の「装備: デフォルト／カスタム」（ユーザーの決め U1 の語）: 出撃（右下の主ボタン）の左 16 に 400 × 112（1280 で 520〜920・1560 で 800〜1200）。

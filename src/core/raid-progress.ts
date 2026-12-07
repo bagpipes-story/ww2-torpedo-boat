@@ -1,6 +1,7 @@
 // 殴り込みモード（v0.10.1 S1b。CLAUDE.md §2「殴り込みモード」の設計の既定「届いた面を保存・負けた面はやり直せる」）の面の進みと編成の覚え: localStorage の night-hunters.raid の
 // 1 つの JSON の形（systems/raid-storage が読み書き）・壊れた値を既定へ寄せる読み・勝った夜の進み（勝った面の次の面が開く）・出撃の選びの覚え。
-// 編成の画面の手持ち（何も買っていない手持ちは data の player.squads_start 隊・駆逐艦 0。味方の品はストアの後の版）と初めの選び（初めての出撃は手持ちの全戦力・2 回目からは前の選びを手持ちの内へ）も。
+// 編成の画面の手持ち（何も買っていない手持ちは data の player.squads_start 隊・駆逐艦 0。v0.10.2 からストアの味方の品の分を足す＝core/raid-allies）と初めの選び（初めての出撃は手持ちの全戦力・
+// 2 回目からは前の選びを手持ちの内へ。v0.10.2: 前の出撃で手持ちの全部を選んでいた項目は、買い足した後は今の手持ちの全部へ＝買った味方がすぐ編成に入る）も。
 // Phaser 非依存・window を読まない・乱数なし（tests/raid-progress）。
 import type { RaidRules } from './raid-data';
 
@@ -15,10 +16,13 @@ export interface RaidProgress {
   readonly destroyers: number;
   /** 出撃したことがある（無ければ編成の画面は手持ちの全戦力から始める） */
   readonly chosen: boolean;
+  /** 最後に出撃した時の手持ち（v0.10.2。全部を選んでいた項目は買い足した後に今の手持ちの全部へ。v0.10.1 の保存には無い＝その頃の手持ちは 1 隊・駆逐艦 0 しか無かった） */
+  readonly ownedSquads: number;
+  readonly ownedDestroyers: number;
 }
 
 /** 何も保存していない端末（1 面だけ・自動・1 隊・駆逐艦なし・まだ選んでいない） */
-export const RAID_PROGRESS_DEFAULT: RaidProgress = { reached: 1, stage: 1, doctrine: 'auto', squads: 1, destroyers: 0, chosen: false };
+export const RAID_PROGRESS_DEFAULT: RaidProgress = { reached: 1, stage: 1, doctrine: 'auto', squads: 1, destroyers: 0, chosen: false, ownedSquads: 1, ownedDestroyers: 0 };
 
 /** 面の数の上限（6 面からの伸びは data に終わりが無い。保存の値が壊れていても画面の数が膨らまないための天井） */
 export const RAID_STAGE_CAP = 999;
@@ -50,12 +54,16 @@ export function parseRaidProgress(json: string | null): RaidProgress {
     squads: intIn(r['squads'], 1, 99, d.squads),
     destroyers: intIn(r['destroyers'], 0, 99, d.destroyers),
     chosen: r['chosen'] === true,
+    ownedSquads: intIn(r['ownedSquads'], 1, 99, d.ownedSquads),
+    ownedDestroyers: intIn(r['ownedDestroyers'], 0, 99, d.ownedDestroyers),
   };
 }
 
 /** 保存の文字列へ */
 export function serializeRaidProgress(p: RaidProgress): string {
-  return JSON.stringify({ v: VERSION, reached: p.reached, stage: p.stage, doctrine: p.doctrine, squads: p.squads, destroyers: p.destroyers, chosen: p.chosen });
+  return JSON.stringify({
+    v: VERSION, reached: p.reached, stage: p.stage, doctrine: p.doctrine, squads: p.squads, destroyers: p.destroyers, chosen: p.chosen, ownedSquads: p.ownedSquads, ownedDestroyers: p.ownedDestroyers,
+  });
 }
 
 /** 勝った夜の進み: stage を勝てば stage + 1 まで届く（届いていた面より先が開いた時だけ opened） */
@@ -65,9 +73,9 @@ export function raidProgressAfterWin(p: RaidProgress, stage: number): { readonly
   return { progress: { ...p, reached: next }, opened: true };
 }
 
-/** 出撃の選びを覚える（届いた面は変えない） */
-export function raidProgressWithChoice(p: RaidProgress, stage: number, doctrine: string, squads: number, destroyers: number): RaidProgress {
-  return { ...p, stage: Math.min(p.reached, Math.max(1, Math.floor(stage))), doctrine, squads, destroyers, chosen: true };
+/** 出撃の選びとその時の手持ちを覚える（届いた面は変えない） */
+export function raidProgressWithChoice(p: RaidProgress, stage: number, doctrine: string, squads: number, destroyers: number, owned: RaidOwned): RaidProgress {
+  return { ...p, stage: Math.min(p.reached, Math.max(1, Math.floor(stage))), doctrine, squads, destroyers, chosen: true, ownedSquads: owned.squads, ownedDestroyers: owned.destroyers };
 }
 
 /** 編成の画面の手持ち（隊・駆逐艦） */
@@ -76,12 +84,15 @@ export interface RaidOwned {
   readonly destroyers: number;
 }
 
-/** 手持ち: 何も買っていなければ data の player.squads_start 隊・駆逐艦 0。debugOwn（?debug&raidown の [隊, 駆逐艦]。NaN は data のまま）は data の上限の内へ */
-export function raidOwnedOf(rules: RaidRules, debugOwn: readonly [number, number]): RaidOwned {
+/**
+ * 手持ち: bought（ストアの味方の品を足した手持ち＝core/raid-allies の raidOwnedFromAllies。何も買っていなければ data の player.squads_start 隊・駆逐艦 0）。
+ * debugOwn（?debug&raidown の [隊, 駆逐艦]。NaN の項目は bought のまま）は data の上限の内へ
+ */
+export function raidOwnedOf(rules: RaidRules, debugOwn: readonly [number, number], bought: RaidOwned): RaidOwned {
   const clampInt = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, Math.floor(v)));
   return {
-    squads: Number.isFinite(debugOwn[0]) ? clampInt(debugOwn[0], 1, rules.player.squadsMax) : rules.player.squadsStart,
-    destroyers: Number.isFinite(debugOwn[1]) ? clampInt(debugOwn[1], 0, rules.allies.destroyersMax) : 0,
+    squads: Number.isFinite(debugOwn[0]) ? clampInt(debugOwn[0], 1, rules.player.squadsMax) : bought.squads,
+    destroyers: Number.isFinite(debugOwn[1]) ? clampInt(debugOwn[1], 0, rules.allies.destroyersMax) : bought.destroyers,
   };
 }
 
@@ -95,15 +106,16 @@ export interface RaidMenuChoice {
 
 /**
  * 編成の画面の初めの選び: 面は前の面（届いた面の内）・方針は前の方針（data の enabled に無ければ自動、自動も無ければ先頭）・
- * 隊と駆逐艦は出撃したことがあれば前の数を手持ちの内へ、無ければ手持ちの全部
+ * 隊と駆逐艦は出撃したことがあれば前の数を手持ちの内へ（v0.10.2: 前の出撃でその時の手持ちの全部を選んでいた項目は今の手持ちの全部＝買い足した味方がすぐ入る）、無ければ手持ちの全部
  */
 export function raidMenuInitial(p: RaidProgress, owned: RaidOwned, enabled: readonly string[]): RaidMenuChoice {
   const doctrine = enabled.includes(p.doctrine) ? p.doctrine : enabled.includes('auto') ? 'auto' : (enabled[0] ?? 'auto');
+  const pick = (chose: number, had: number, now: number, lo: number): number => (!p.chosen || chose >= had ? now : Math.min(now, Math.max(lo, chose)));
   return {
     stage: Math.min(p.reached, Math.max(1, p.stage)),
     doctrine,
-    squads: p.chosen ? Math.min(owned.squads, Math.max(1, p.squads)) : owned.squads,
-    destroyers: p.chosen ? Math.min(owned.destroyers, Math.max(0, p.destroyers)) : owned.destroyers,
+    squads: pick(p.squads, p.ownedSquads, owned.squads, 1),
+    destroyers: pick(p.destroyers, p.ownedDestroyers, owned.destroyers, 0),
   };
 }
 

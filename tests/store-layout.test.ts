@@ -97,7 +97,7 @@ describe('Title の左上の「ストア」', () => {
   it('配線（ソース）: 開いている端末だけ作る（閉じている端末の Title は v0.8.5 と同じ）・支度金はその前に 1 回・SHUTDOWN で破棄（v0.10.1 S1b から ui/title-corner）', () => {
     const code = src('ui/title-corner.ts');
     expect(code).toContain('  const storeOpen = storeIsOpen(data);\n  if (storeOpen) {\n    grantStoreOpening(data);\n');
-    expect(code).toContain('() => go(SCENE_KEYS.store))');
+    expect(code).toContain('() => go(SCENE_KEYS.store, {}))'); // v0.10.2: いつも {}（ストアは編成の画面から来た時にタブと戻り先を受け取る）
     const ts = src('scenes/title-scene.ts');
     expect(ts).toContain('    this.corner = addTitleCorner(this, data, (key, init) => {\n      if (this.leaving) return;\n      this.leaving = true;\n      this.scene.start(key, init);\n');
     expect(ts).toContain('      for (const b of this.corner) b.destroy();\n');

@@ -108,7 +108,7 @@ export class RaidHudScene extends Phaser.Scene {
   private openEndPanel(): void {
     this.markers?.hide();
     const b = this.battle;
-    this.endPanel = new RaidEndPanel(this, b.w, this.stageNameJa, b.endNote, {
+    this.endPanel = new RaidEndPanel(this, b.w, this.stageNameJa, b.endNote, b.storeNote, {
       menu: () => (b.request = RAID_REQ_MENU),
       retry: () => (b.request = RAID_REQ_RETRY),
       next: () => (b.request = RAID_REQ_NEXT),

@@ -26,6 +26,8 @@ import { debugStoreMemory } from '../systems/sortie-loadout';
 import { createSfx } from '../systems/sfx-boot';
 import { DEBUG_RAID_MEMORY, DEBUG_RAID_OPEN, DEBUG_RAID_STAGE } from '../config/debug-raid';
 import { enableRaidMemory } from '../systems/raid-storage';
+import { enableStoreMemory, storeMemoryOn } from '../systems/store-storage';
+import { validateRaidAllies } from '../config/raid-store-data';
 import {
   generateDebugRingTexture,
   generateGunneryTextures,
@@ -195,8 +197,10 @@ export class BootScene extends Phaser.Scene {
     validateMinefieldMissions(gameData);
     validateStore(gameData); // ストア（v0.9.0。data/store.json）: 品の表と貯め方の V-S1〜V-S4（全任務の組み立ては tests/custom-loadout。壊れていれば Boot で止まる）
     validateRaid(gameData); // 殴り込みモード（v0.10.0 S0。data/raid.json）: 海・隊・方針・敵の陣形・味方の駆逐艦の V-G1〜V-G6（壊れていれば Boot で止まる。S0 では画面は読まない＝世界の配線は後の段）
+    validateRaidAllies(gameData); // 殴り込みの味方（v0.10.2。data/store.json の allies・raid_points）: V-S5〜V-S7（全部買うとちょうど全戦力・前の品の鎖）
     debugStoreMemory(gameData); // ?debug&points=N（v0.9.0 S1）・?debug&achieved=all:hardhist（IP3・IP4）: 財布を写しに（N 点・ご褒美を持つ。localStorage の財布は変えない）
     if (DEBUG_RAID_MEMORY) enableRaidMemory(); // ?debug の殴り込みの上書き（v0.10.1 S1b。直行・&raidopen・&raidown）: 面の進みを写しに（localStorage の night-hunters.raid は変えない）
+    if (DEBUG_RAID_MEMORY && !storeMemoryOn()) enableStoreMemory(gameData, null); // v0.10.2: 同じ時は財布も写しに（試しの夜の点・味方の交換を保存しない。&points があればその写しのまま）
     createSfx(this.game); // 合成の効果音（v0.7.1 S1。再生の context が無い端末は何もしない＝音なしで続ける）
     if (DEBUG_ENABLED) generateDebugRingTexture(this);
 
