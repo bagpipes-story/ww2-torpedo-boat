@@ -6,6 +6,8 @@ import {
   RAID_EV_FLAG_DUD, RAID_EV_FLAG_HIT, RAID_EV_FLAG_SUNK, RAID_EV_LAUNCH, RAID_EV_MANUAL, RAID_EV_SHOT_DOWN,
 } from '../core/raid-events';
 import type { RaidEndNote } from '../core/raid-progress';
+import type { RaidStoreNote } from '../core/raid-allies';
+import { formatPoints } from './store-texts';
 import { RAID_END_DAWN, RAID_END_SPENT, RAID_END_WIN, RAID_END_WIPED, RAID_FLAGSHIP, RAID_PH_ATTACK, RAID_PH_GONE, RAID_PH_LOST, RAID_PH_WITHDRAW, type RaidWorld } from '../core/raid-types';
 
 /** 全体方針の名（RAID_DOCTRINE_* の順＝data の doctrines.enabled） */
@@ -144,11 +146,23 @@ export function raidProgressLineJa(n: RaidEndNote): string {
   return `${head}${n.memory ? ' ・ 試し（保存しない）' : ''}${n.saveFailed ? ' ・ 保存できなかった' : ''}`;
 }
 
+/**
+ * 結果の板のストアの行（v0.10.2。ユーザーの決め U-A7「殴り込みでも貯める」。面の進みの行のすぐ下）: 「ストア +1,530（計 12,345 点）」。支度金を配った夜は「 ・ 開店 +G」、
+ * 書けなければ「・保存できず」、?debug の財布の写しは「 ・ 試し（保存しない）」（任務の Result の「ストア +M（計 T 点）」と同じ語。上の面の進みの行が同じ一言なら quietMemory で省く）
+ */
+export function raidStoreLineJa(n: RaidStoreNote, quietMemory = false): string {
+  const grant = n.granted > 0 ? ` ・ 開店 +${formatPoints(n.granted)}` : '';
+  return `ストア +${formatPoints(n.credited)}${grant}（計 ${formatPoints(n.total)} 点${n.saved ? '' : '・保存できず'}）${n.memory && !quietMemory ? ' ・ 試し（保存しない）' : ''}`;
+}
+
 // v0.10.1 S1b: 結果の板の数と行（ui/raid-end-panel から移した＝Phaser を読まない tests が読める）
-/** 板の行（面の進みの行が先・無ければ数の行だけ。tests が読む） */
-export function raidEndPanelLines(w: RaidWorld, stageNameJa: string, note: RaidEndNote | null): string[] {
+/** 板の行（面の進みの行・v0.10.2 のストアの行が先・無ければ数の行だけ。tests が読む） */
+export function raidEndPanelLines(w: RaidWorld, stageNameJa: string, note: RaidEndNote | null, store: RaidStoreNote | null = null): string[] {
   const lines = raidEndLinesJa(raidEndCountsOf(w, stageNameJa));
-  return note === null ? lines : [raidProgressLineJa(note), ...lines];
+  const head: string[] = [];
+  if (note !== null) head.push(raidProgressLineJa(note));
+  if (store !== null) head.push(raidStoreLineJa(store, note !== null && note.memory)); // 「試し（保存しない）」は 1 回
+  return [...head, ...lines];
 }
 
 /** 世界の記録から板の数（決着の後に 1 回） */

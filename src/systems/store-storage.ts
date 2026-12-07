@@ -5,12 +5,15 @@
 // 書くのは任務の終わり（Mission の endMission で 1 回）とストアの画面の交換・装着の時だけ（update では触らない。§7）。読めない・書けない（プライベートブラウズ・容量・無効）時は
 // 既定（0 点・持ち物なし・デフォルト）のまま／覚えないだけで、例外を外へ出さない（progress-storage・kpi-storage と同じ作法）。
 // iOS の注意: Safari とホーム画面のアプリ（PWA）は保存場所が別＝点も別。?debug&store=1 で開いたとみなすのは systems/sortie-loadout の storeIsOpen（保存は変えない）。
+// v0.10.2: 殴り込みの味方（data の別の表 allies。config/raid-store-data）も同じ財布と持ち物（交換は 1 回の setItem）。殴り込みの夜の点（ユーザーの決め U-A7）は夜の終わりに 1 回（recordStoreRaid）。
 // window を読まない（config/game-config を import しない＝tests が node で読める）。
 import type { GameData } from '../config/game-data';
 import { getStoreCatalogue, storeItemById } from '../config/store-data';
+import { getRaidAllyCatalogue, raidAllyById } from '../config/raid-store-data';
 import { hardVariantOf } from '../config/mission-data';
 import { ACH_BIT_PLAIN, achievedIdSet, addAchieved, historicalDefaultAll, parseAchievedRecord, serializeAchievedRecord, type AchievedRecord } from '../core/achieved-record';
-import { creditSortie, equippedItemIds, grantRewards, parseStoreState, purchaseItem, serializeStoreState, setItemEquipped, storeOpenStatus, type LoadoutMode, type PurchaseRefusal, type StoreState } from '../core/store';
+import { creditSortie, equippedItemIds, grantRewards, parseStoreState, purchaseItem, serializeStoreState, setItemEquipped, sortieAccrual, storeOpenStatus, type LoadoutMode, type PurchaseRefusal, type StoreState } from '../core/store';
+import { purchaseAlly, raidNightScore, type RaidAllyRefusal, type RaidNightCounts, type RaidStoreNote } from '../core/raid-allies';
 
 const STORE_KEY = 'night-hunters.store';
 const ACHIEVED_KEY = 'night-hunters.achieved';
@@ -35,6 +38,11 @@ export function enableStoreMemory(data: GameData, points: number | null, grant: 
 /** tests: 写しをやめる */
 export function clearStoreMemory(): void {
   memoryStore = null;
+}
+
+/** 財布が写しか（v0.10.2。Boot が ?debug の殴り込みの時に、まだ写しでなければ写しにする＝試しの夜の点を保存しない） */
+export function storeMemoryOn(): boolean {
+  return memoryStore !== null;
 }
 
 function getItem(key: string): string | null {
@@ -62,8 +70,9 @@ function setItem(key: string, value: string): boolean {
   }
 }
 
+/** 表にある品の id（任務の装備と殴り込みの味方。v0.10.2 から味方も＝読みで落とさない） */
 function knownIds(data: GameData): Set<string> {
-  return new Set(getStoreCatalogue(data).items.map((x) => x.id));
+  return new Set([...getStoreCatalogue(data).items.map((x) => x.id), ...getRaidAllyCatalogue(data).allies.map((x) => x.id)]);
 }
 
 /** 保存した財布と持ち物（表に無い品は落とす） */
@@ -141,6 +150,26 @@ export function purchaseStoreItem(data: GameData, id: string): { ok: true; state
   const r = purchaseItem(loadStoreState(data), storeItemById(getStoreCatalogue(data), id));
   if (!r.ok) return r;
   return { ok: true, state: r.state, saved: saveStoreState(r.state) };
+}
+
+/** 殴り込みの味方の交換（v0.10.2。ストアの画面の「殴り込みの味方」）: 成り立てば保存する（点を引くのと持ち物に足すのを 1 回の setItem で） */
+export function purchaseStoreAlly(data: GameData, id: string): { ok: true; state: StoreState; saved: boolean } | { ok: false; reason: RaidAllyRefusal } {
+  const r = purchaseAlly(loadStoreState(data), raidAllyById(getRaidAllyCatalogue(data), id));
+  if (!r.ok) return r;
+  return { ok: true, state: r.state, saved: saveStoreState(r.state) };
+}
+
+/**
+ * 殴り込みの夜の終わりに 1 回だけ（v0.10.2。ユーザーの決め U-A7「殴り込みでも貯める」。scenes/raid-scene が面の進みと同じフレームで）: 1 夜の点（core/raid-allies の raidNightScore を
+ * 任務と同じ倍率の規則で。殴り込みにハードと史実モードは無い）を足し、保存の達成で開いていてまだ配っていなければ支度金も（任務の終わりと同じ creditSortie）。達成とご褒美は触らない
+ */
+export function recordStoreRaid(data: GameData, counts: RaidNightCounts): RaidStoreNote {
+  const cat = getStoreCatalogue(data);
+  const points = sortieAccrual(raidNightScore(getRaidAllyCatalogue(data).points, counts), cat.accrual, { hardVariant: false, historical: false, custom: false });
+  const before = loadStoreState(data);
+  const { state, granted } = creditSortie(before, points, storedStoreStatus(data).open, cat.grantPoints);
+  const saved = saveStoreState(state);
+  return { credited: state.points - before.points - granted, granted, total: state.points, saved, memory: memoryStore !== null };
 }
 
 /** 装着の入り切り（ストアの画面。S1） */

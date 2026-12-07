@@ -6,15 +6,17 @@
 // v0.10.1 S1b: 編成の画面（scenes/raid-menu-scene）からも出撃の値を受ける。決着を見た最初のフレームで面の進みを 1 回だけ記録し（systems/raid-storage。勝てば次の面が開く）、結果の板の
 //   「次の面へ」（面 + 1）・「編成へ」（編成の画面）・「もう一度」を受けて動く（reseed の出撃は新しい夜＝seed を替える。?debug&raid の直行は今のまま同じ夜）。
 //   「もう一度」「次の面へ」は今の全体方針で出る（一時停止で替えていれば替えた方針。自動の中の切り替えは方針「自動」のまま）。
+// v0.10.2: 同じフレームで殴り込みの夜の点をストアへ 1 回だけ足す（ユーザーの決め U-A7。systems/store-storage の recordStoreRaid。?debug の殴り込みは財布の写し）。
 import Phaser from 'phaser';
 import { CAMERA_FOLLOW_LERP, REGISTRY_KEY_DATA, REGISTRY_KEY_INPUT, RENDER_SCALE, SCENE_KEYS, sortieSeed } from '../config/game-config';
 import { DEBUG_RAID_DOCTRINE, DEBUG_RAID_FORCE, DEBUG_RAID_SEED, DEBUG_RAID_STAGE } from '../config/debug-raid';
-import { getGameData } from '../config/game-data';
+import { getGameData, type GameData } from '../config/game-data';
 import { validateRaid } from '../config/raid-data';
 import { RAID_ENEMY_TORPEDO_TINT, RAID_ENEMY_WAKE_ALPHA_FACTOR, RAID_ENEMY_WAKE_DOT_POOL, RAID_ZOOM_MIN } from '../config/raid-art-config';
 import { REGISTRY_KEY_RAID, REGISTRY_KEY_RAID_CAM } from '../config/raid-hud-config';
 import { CAMERA_LOOK_AHEAD_M, ZOOM_LERP } from '../config/ui-config';
 import { startMissionInput, type InputState } from '../core/input-state';
+import { raidNightCountsOf } from '../core/raid-allies';
 import { RAID_DOCTRINE_IDS } from '../core/raid-data';
 import { RAID_END_NONE, RAID_END_WIN } from '../core/raid-types';
 import { clamp, degToRad } from '../core/units';
@@ -28,6 +30,7 @@ import { buildRaidSetup, raidForceOf } from '../systems/raid-setup';
 import { RaidShipsView } from '../systems/raid-ships-view';
 import { isRaidStart, raidStartChecked, type RaidStart } from '../systems/raid-start';
 import { recordRaidNight } from '../systems/raid-storage';
+import { recordStoreRaid } from '../systems/store-storage';
 import { RaidTorpedoView } from '../systems/raid-torpedo-view';
 
 /** HUD（端の印・ピンチ）が読むカメラの見え方（Registry の REGISTRY_KEY_RAID_CAM。毎フレーム書く・確保しない）: 見越しの向き・論理ズーム・カメラの本当の中心（世界の m。前のフレームの描画の値＝乗り換えの途中の追いかけも含む） */
@@ -40,6 +43,7 @@ export interface RaidCamView {
 
 export class RaidScene extends Phaser.Scene {
   private raidStart!: RaidStart;
+  private data0!: GameData;
   private battle!: RaidBattle;
   private inputState!: InputState;
   private ships?: RaidShipsView;
@@ -70,7 +74,7 @@ export class RaidScene extends Phaser.Scene {
   }
 
   create(): void {
-    const data = getGameData(this.registry, REGISTRY_KEY_DATA);
+    const data = (this.data0 = getGameData(this.registry, REGISTRY_KEY_DATA));
     const rules = validateRaid(data);
     const s = (this.raidStart = raidStartChecked(rules, this.raidStart.stage, this.raidStart.squads, this.raidStart.destroyers, this.raidStart.doctrine, this.raidStart.seed, this.raidStart.reseed));
     const setup = buildRaidSetup(data, s.stage, rules);
@@ -139,6 +143,7 @@ export class RaidScene extends Phaser.Scene {
     b.frame(realDt);
     // 決着を見た最初のフレームで面の進みを 1 回だけ記録する（勝てば次の面が開く。結果の板は決着の RAID_END_PANEL_DELAY_MS 後にこれを読む）
     if (b.endNote === null && b.w.end !== RAID_END_NONE) b.endNote = recordRaidNight(this.raidStart.stage, b.w.end === RAID_END_WIN);
+    if (b.storeNote === null && b.w.end !== RAID_END_NONE) b.storeNote = recordStoreRaid(this.data0, raidNightCountsOf(b.w));
     this.ships!.update(realDt);
     this.boats!.update(realDt, b.boarded, this.zoom);
     this.torps!.update(realDt);

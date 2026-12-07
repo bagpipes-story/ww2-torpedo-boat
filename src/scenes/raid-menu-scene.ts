@@ -2,6 +2,7 @@
 // 隊と駆逐艦の数（手持ちの内。何も買っていない手持ちは 1 隊・駆逐艦 0＝ユーザーの要望「初期は絶対に勝てない…ストアで味方を追加してようやくクリア」。味方の品はストアの後の版）・右下の「出撃」・
 // 右上の「← タイトルへ」。Title の「殴り込み」と結果の板の「編成へ」・一時停止の「出撃をやめる」から来る。
 // 出撃は選びを覚えて（systems/raid-storage の recordRaidChoice。1 回の setItem）新しい夜（seed は sortieSeed）で Raid へ。曲は Title と同じメニューの曲（戦闘では systems/raid-art が止める）。
+// v0.10.2: 手持ちはストアの味方の品の分を足す（systems/raid-entry）。右下の「出撃」の左に「味方を足す」（ストアが開いている端末だけ）＝ストアの味方のタブで開き、戻ると編成の画面。
 // 静的な画面（§7）: 物は create で 1 回だけ作り、update は持たない。押した時だけ変わった字を setText（値を覚えて同じなら書かない）・矢印の setEnabled・方針の setSelected。
 import Phaser from 'phaser';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, REGISTRY_KEY_DATA, RENDER_SCALE, SCENE_KEYS, sortieSeed } from '../config/game-config';
@@ -11,8 +12,9 @@ import { validateRaid } from '../config/raid-data';
 import {
   RAID_MENU_ARROW_NEXT_JA, RAID_MENU_ARROW_PREV_JA, RAID_MENU_ARROW_PX, RAID_MENU_BACK_JA, RAID_MENU_BACK_PX, RAID_MENU_CARD_PAD_X, RAID_MENU_DOCTRINE_DESC_PX, RAID_MENU_DOCTRINE_DESC_Y,
   RAID_MENU_DOCTRINE_LABEL_JA, RAID_MENU_DOCTRINE_LABEL_Y, RAID_MENU_DOCTRINE_PX, RAID_MENU_FORCE_LABEL_Y, RAID_MENU_FORCE_PX, RAID_MENU_LABEL_PX, RAID_MENU_LEAD_JA, RAID_MENU_LEAD_PX, RAID_MENU_LEAD_Y,
-  RAID_MENU_NOTE_JA, RAID_MENU_NOTE_PX, RAID_MENU_NOTE_Y, RAID_MENU_SORTIE_JA, RAID_MENU_SORTIE_PX, RAID_MENU_STAGE_STATE_PX, RAID_MENU_STAGE_SUB_PX, RAID_MENU_STAGE_TITLE_PX, RAID_MENU_TITLE_JA,
-  RAID_MENU_TITLE_PX, RAID_MENU_TITLE_X, RAID_MENU_TITLE_Y, raidMenuBackRect, raidMenuDescWrap, raidMenuDoctrineRect, raidMenuForceRects, raidMenuSortieRect, raidMenuStageRects, type RaidMenuRect,
+  RAID_MENU_NOTE_JA, RAID_MENU_NOTE_PX, RAID_MENU_NOTE_Y, RAID_MENU_SORTIE_JA, RAID_MENU_SORTIE_PX, RAID_MENU_STAGE_STATE_PX, RAID_MENU_STAGE_SUB_PX, RAID_MENU_STAGE_TITLE_PX, RAID_MENU_STORE_JA,
+  RAID_MENU_STORE_PX, RAID_MENU_STORE_SUB_PX, RAID_MENU_TITLE_JA, RAID_MENU_TITLE_PX, RAID_MENU_TITLE_X, RAID_MENU_TITLE_Y, raidMenuBackRect, raidMenuDescWrap, raidMenuDoctrineRect, raidMenuForceRects,
+  raidMenuSortieRect, raidMenuStageRects, raidMenuStoreRect, type RaidMenuRect,
 } from '../config/raid-menu-config';
 import { HUD_COLOR, HUD_COLOR_STRONG, hudTextStyle } from '../config/ui-config';
 import { RAID_DOCTRINE_IDS, type RaidRules } from '../core/raid-data';
@@ -24,6 +26,9 @@ import { raidOwned } from '../systems/raid-entry';
 import { raidStageSetup } from '../systems/raid-setup';
 import type { RaidStart } from '../systems/raid-start';
 import { loadRaidProgress, recordRaidChoice } from '../systems/raid-storage';
+import { storeIsOpen } from '../systems/sortie-loadout';
+import { loadStoreState } from '../systems/store-storage';
+import { walletJa } from '../ui/store-texts';
 import { MenuButton, addBuildLabel, menuWrapStyle } from '../ui/menu-ui';
 import { RAID_DOCTRINE_JA, raidStageJa } from '../ui/raid-lines';
 import { RAID_DOCTRINE_DESC_JA, raidDestroyersJa, raidEnemyNameJa, raidOwnedLabelJa, raidSquadsJa, raidStageStateJa, raidStageSubJa } from '../ui/raid-menu-texts';
@@ -74,7 +79,7 @@ export class RaidMenuScene extends Phaser.Scene {
     this.leaving = false;
     this.data0 = getGameData(this.registry, REGISTRY_KEY_DATA);
     this.rules = validateRaid(this.data0);
-    this.owned = raidOwned(this.rules);
+    this.owned = raidOwned(this.data0, this.rules);
     const progress = loadRaidProgress();
     this.reached = progress.reached;
     const first = raidMenuInitial(progress, this.owned, this.rules.doctrines.enabled);
@@ -114,6 +119,10 @@ export class RaidMenuScene extends Phaser.Scene {
     this.add.text(RAID_MENU_TITLE_X, RAID_MENU_NOTE_Y, RAID_MENU_NOTE_JA, hudTextStyle(RAID_MENU_NOTE_PX, HUD_COLOR)).setDepth(DEPTH.hud);
 
     this.button({ ...raidMenuSortieRect(W), title: RAID_MENU_SORTIE_JA, titlePx: RAID_MENU_SORTIE_PX }, () => this.sortie());
+    if (storeIsOpen(this.data0)) {
+      const sub = walletJa(loadStoreState(this.data0).points);
+      this.button({ ...raidMenuStoreRect(W), title: RAID_MENU_STORE_JA, titlePx: RAID_MENU_STORE_PX, sub, subPx: RAID_MENU_STORE_SUB_PX }, () => this.go(SCENE_KEYS.store, { tab: 'ally', back: SCENE_KEYS.raidMenu }));
+    }
 
     // 初めの選び（保存の選びを届いた面・手持ちの内へ。初めての出撃は手持ちの全部）
     this.stage = 0;
@@ -133,7 +142,7 @@ export class RaidMenuScene extends Phaser.Scene {
   }
 
   /** ボタン（中央揃え。作った物は SHUTDOWN で壊す） */
-  private button(spec: RaidMenuRect & { title: string; titlePx: number }, onTap: () => void): MenuButton {
+  private button(spec: RaidMenuRect & { title: string; titlePx: number; sub?: string; subPx?: number }, onTap: () => void): MenuButton {
     const b = new MenuButton(this, { ...spec, align: 'center' }, onTap);
     this.buttons.push(b);
     return b;
@@ -201,16 +210,21 @@ export class RaidMenuScene extends Phaser.Scene {
   /** 出撃: 選びを覚えて（書けなくても出撃はする）新しい夜で Raid へ */
   private sortie(): void {
     if (this.leaving) return;
-    recordRaidChoice(this.stage, this.doctrine, this.squads, this.destroyers);
+    recordRaidChoice(this.stage, this.doctrine, this.squads, this.destroyers, this.owned);
     const start: RaidStart = { stage: this.stage, squads: this.squads, destroyers: this.destroyers, doctrine: this.doctrine, seed: sortieSeed(), reseed: true };
     this.leave(start);
   }
 
   /** start が null なら Title へ */
   private leave(start: RaidStart | null): void {
+    if (start) this.go(SCENE_KEYS.raid, start);
+    else this.go(SCENE_KEYS.title, {});
+  }
+
+  /** 遷移（1 回だけ。渡す物はいつも明示する） */
+  private go(key: string, init: object): void {
     if (this.leaving) return;
     this.leaving = true;
-    if (start) this.scene.start(SCENE_KEYS.raid, start);
-    else this.scene.start(SCENE_KEYS.title);
+    this.scene.start(key, init);
   }
 }

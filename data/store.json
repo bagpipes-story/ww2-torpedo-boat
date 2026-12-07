@@ -1,6 +1,6 @@
 {
-  "$schema_note": "ストア（v0.9.0。spec-v0900 §4.2・§4.5）。任務の得点をストアの点として貯め、13 任務（open.campaigns の遊べる任務）をすべて達成した端末で開く店の品と貯め方。数値はすべて design（史実の値ではない）。品の効きは data の鍵を写して直す（config/custom-loadout の copy-on-write。base の data は書き換えない）。効きの形は effect.kind の 8 つだけ（config/store-data の V-S1）: mission_torpedo（任務の torpedo_type を替える）・boat_torpedo_count（艇の torpedoes.count）・boat_smoke（艇の smoke.duration_s・cooldown_s）・mission_fuel_factor（任務の v0_1_prototype.fuel_allotment_gal に掛ける）・boat_crew・boat_gun_heavy（v0.9.1。艇の gun_battery に重い組を足す。merge_into の組を持つ艇はその発射速度に足す。弾倉 magazine.rounds に magazine_add 発。2 つの砲の品は足し合わせる）・boat_engine（v0.9.1。艇の speed_max_kt と accel_mps2。fuel_hours_full は燃料曲線の指数を保つ値へ）。mission_radar（v0.9.2。レーダーの無い任務の v0_1_prototype.radar に型 model と付き方 fit の block を足し、艇の radar に boat_radar の型と射程を写す。block には store_item の印＝V-R2 の日付の検査の外）。boats は効く艇の id（任務の player_boat）、boat_condition は艇の記録が満たす条件（点で区切った鍵 → 値）、exclude_missions は効かない任務、shared_ok は自艇の記録を自艇以外も読む所（escort・evac・rescue_player_full）のうち、触ってよい物（V-S4）。日本の艇には品を置かない（ユーザーの決め Q2 の設計の既定＝弱者視点）。kind は equipment（点で交換）と reward（v0.9.0 IP3 のご褒美。price を持たず reward_rule の条件で渡す）（v0.10 の殴り込みの味方は ally の予約）。効きの形 boat_crew（v0.9.0 IP3）は艇の gun_battery.magazine.reload_s と damage.extinguish_hold_s。",
-  "version": "0.9.2",
+  "$schema_note": "ストア（v0.9.0。spec-v0900 §4.2・§4.5）。任務の得点をストアの点として貯め、13 任務（open.campaigns の遊べる任務）をすべて達成した端末で開く店の品と貯め方。数値はすべて design（史実の値ではない）。品の効きは data の鍵を写して直す（config/custom-loadout の copy-on-write。base の data は書き換えない）。効きの形は effect.kind の 8 つだけ（config/store-data の V-S1）: mission_torpedo（任務の torpedo_type を替える）・boat_torpedo_count（艇の torpedoes.count）・boat_smoke（艇の smoke.duration_s・cooldown_s）・mission_fuel_factor（任務の v0_1_prototype.fuel_allotment_gal に掛ける）・boat_crew・boat_gun_heavy（v0.9.1。艇の gun_battery に重い組を足す。merge_into の組を持つ艇はその発射速度に足す。弾倉 magazine.rounds に magazine_add 発。2 つの砲の品は足し合わせる）・boat_engine（v0.9.1。艇の speed_max_kt と accel_mps2。fuel_hours_full は燃料曲線の指数を保つ値へ）。mission_radar（v0.9.2。レーダーの無い任務の v0_1_prototype.radar に型 model と付き方 fit の block を足し、艇の radar に boat_radar の型と射程を写す。block には store_item の印＝V-R2 の日付の検査の外）。boats は効く艇の id（任務の player_boat）、boat_condition は艇の記録が満たす条件（点で区切った鍵 → 値）、exclude_missions は効かない任務、shared_ok は自艇の記録を自艇以外も読む所（escort・evac・rescue_player_full）のうち、触ってよい物（V-S4）。日本の艇には品を置かない（ユーザーの決め Q2 の設計の既定＝弱者視点）。kind は equipment（点で交換）と reward（v0.9.0 IP3 のご褒美。price を持たず reward_rule の条件で渡す）（v0.10.2 から殴り込みの味方は別の表 allies＝任務の data を触らない。allies の各品と raid_points の source）。効きの形 boat_crew（v0.9.0 IP3）は艇の gun_battery.magazine.reload_s と damage.extinguish_hold_s。",
+  "version": "0.10.2",
   "open": {
     "campaigns": ["us_pt", "jp_hard"],
     "grant_points": 3000,
@@ -126,5 +126,58 @@
       "effect": { "kind": "boat_crew", "reload_s": 2.0, "extinguish_hold_s": 0.6 },
       "source": "design (v0.9.0 IP3。ユーザーの言葉 2026-11-27「全シナリオ史実デフォルトでクリアして場合のみ、ご褒美追加装備がもらえるなど、頑張った証が分かるようになればいいな」と問いの答え「歴戦の乗員（推奨）」。kind reward＝交換できず、reward_rule hard_historical_default_all（open の 13 任務をみなハード × 史実モード × デフォルトの装備で達成。v0.9.0 IP4 のユーザーの言葉 2026-11-28「画面はうまくできてるんだけど達成条件をハード×史実 × デフォルトにしてください」。IP3 は historical_default_all＝ノーマルでも可。ハードの違いの無い jp_02・jp_05 はハードがノーマルと同じ世界なので史実 × デフォルトで数える＝設計の既定）を満たした任務の終わりに持ち物に入り装着される。reload_s 2.0 はユーザーが選んだ案の値（3.2 → 2.0＝0.625 倍）。extinguish_hold_s 0.6 は同じ割合（1 × 0.625 を 0.1 秒に丸め）。乗員の減りの倍率 damage.crew_effects はそのまま（減れば今と同じ割合で遅くなる）。命中率の設計（正しく狙った 1 本 35〜45%）は魚雷と照準に触れないので変えない。us_01 の僚艇（escort）は同じ us_elco77 の記録の速さ・加速・旋回・寸法・HP だけを読み、us_07 の味方の艇は speed_max_kt だけを読む＝この 2 つの鍵は自艇だけに効く（V-S4）。使えばカスタム（印が付く・通算の命中率に数えない）)"
     }
-  ]
+  ],
+  "allies": [
+    {
+      "id": "raid_squad_2",
+      "kind": "squad",
+      "name_ja": "第 2 隊",
+      "desc_ja": "魚雷艇 3 隻の隊を 1 つ足す。編成の画面で隊を 2 つまで選べる（役は全体方針が割り振り、 ［切替］で乗れる）。沈んでも失わない（次の出撃でまた揃う）",
+      "price": 3000,
+      "requires": null,
+      "source": "design (v0.10.2。ユーザーの要望 2026-11-15「殴り込みは初期は絶対に勝てないようにして、ストアで味方の魚雷艇や駆逐艦などを追加してようやくクリアできるようにしてください」・CLAUDE.md §2「殴り込みモード」の設計の既定「隊は最大 4 つ（3 隻ずつ 12 隻）＋買った駆逐艦は最大 2 隻・買った味方は沈んでも失わない」。殴り込みの味方は任務の data を触らない別の表（config/raid-store-data の V-S5〜V-S7。品の表 items の効きの形・Briefing の切り替え・カスタムの組み立ては読まない）。kind は squad（raid.json の player.squads_start に足す隊）と destroyer（allies.destroyers_max までの味方の駆逐艦）。requires は同じ kind の 1 つ前の品（第 3 隊は第 2 隊の後）。並びはストアの格子の順（左の列に隊・右の列に駆逐艦）。値段は見積もり: v0.10.2 の模擬（1 面・自動・各 200 夜）の勝ち 1 隊 2.5%・2 隊 14.5%・3 隊 44.0%・4 隊 65.5%・4 隊＋駆逐艦 1 隻 75.5%・2 隻 78.5%、2 面は 0・5.0・26.0・32.5・48.0・61.5%（駆逐艦は護衛の厚い面ほど効く）。任務 1 出撃は約 1,000 点・ハード約 1,350＝5 品の計 27,000 は約 20〜27 出撃（殴り込みの夜の点を除く）。開店の支度金 3,000 で第 2 隊にすぐ届く。直すのは実機で貯まる速さを聞いてから)"
+    },
+    {
+      "id": "raid_destroyer_1",
+      "kind": "destroyer",
+      "name_ja": "駆逐艦 1 番艦",
+      "desc_ja": "米駆逐艦（フレッチャー級）を 1 隻足す。 操縦できず自動で、両舷の発射管から魚雷を撃ち、砲で護衛を撃つ。 照らされると戦艦の主砲と護衛の魚雷が集まり、沈むことが多い。 沈んでも失わない（次の出撃でまた揃う）",
+      "price": 5000,
+      "requires": null,
+      "source": "design (v0.10.2。値段と並びの理由は raid_squad_2 の source)"
+    },
+    {
+      "id": "raid_squad_3",
+      "kind": "squad",
+      "name_ja": "第 3 隊",
+      "desc_ja": "魚雷艇 3 隻の隊を 1 つ足す。編成の画面で隊を 3 つまで選べる（役は全体方針が割り振り、 ［切替］で乗れる）。沈んでも失わない（次の出撃でまた揃う）",
+      "price": 5000,
+      "requires": "raid_squad_2",
+      "source": "design (v0.10.2。値段と並びの理由は raid_squad_2 の source)"
+    },
+    {
+      "id": "raid_destroyer_2",
+      "kind": "destroyer",
+      "name_ja": "駆逐艦 2 番艦",
+      "desc_ja": "米駆逐艦（フレッチャー級）をもう 1 隻足す（2 隻で出られる）。 操縦できず自動で、両舷の発射管から魚雷を撃ち、砲で護衛を撃つ。 照らされると戦艦の主砲と護衛の魚雷が集まり、沈むことが多い。 沈んでも失わない（次の出撃でまた揃う）",
+      "price": 7000,
+      "requires": "raid_destroyer_1",
+      "source": "design (v0.10.2。値段と並びの理由は raid_squad_2 の source)"
+    },
+    {
+      "id": "raid_squad_4",
+      "kind": "squad",
+      "name_ja": "第 4 隊",
+      "desc_ja": "魚雷艇 3 隻の隊を 1 つ足す。編成の画面で隊を 4 つまで選べる（役は全体方針が割り振り、 ［切替］で乗れる）。沈んでも失わない（次の出撃でまた揃う）",
+      "price": 7000,
+      "requires": "raid_squad_3",
+      "source": "design (v0.10.2。値段と並びの理由は raid_squad_2 の source)"
+    }
+  ],
+  "raid_points": {
+    "hit": 100,
+    "escort_sunk": 300,
+    "win": 1000,
+    "source": "design (v0.10.2。ユーザーの決め U-A7〔2026-12-07。問い「殴り込みの味方…を買うストアの点を、殴り込みの夜でも貯められるようにしますか？」への答え「殴り込みでも貯める（推奨）」＝その案の言葉「負けた夜も、命中と撃沈の分だけ少し貯まる（例: 命中100・護衛の撃沈300・勝ち1,000）…倍率は任務と同じ規則で、結果の板に「ストア +N」を出す」〕。1 夜の点 = 命中（味方の魚雷が敵の艦に当たった本数。味方の駆逐艦の魚雷も）× hit ＋ 撃沈した護衛 × escort_sunk ＋（旗艦を沈めて勝てば）win を、accrual の倍率で（殴り込みにハードと史実モードは無い＝normal・カスタムは v0.10.3）。夜の終わりに 1 回だけ足す（core/raid-allies の raidNightPoints）。模擬（1 面・自動・各 200 夜）の 1 夜の平均: 1 隊 約 180 点・2 隊 約 540・3 隊 約 920・4 隊＋駆逐艦 2 隻 約 1,530。?debug の殴り込み（&raid・&raidopen・&raidown）では財布の写しに足す（保存しない）)"
+  }
 }
