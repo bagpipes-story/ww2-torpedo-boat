@@ -82,6 +82,8 @@ export interface RaidRules {
   };
   readonly allies: {
     readonly destroyersMax: number; readonly enemyId: string; readonly torpedoId: string; readonly torpedoes: number; readonly torpedoRangeM: number; readonly torpedoSpreadDeg: number;
+    /** v0.10.3 IP1: 照らされている時の撃つ距離（補強「遠距離雷撃」がこれを延ばす。買っていない夜は torpedo_range_m と同じ＝今の世界のまま） */
+    readonly litTorpedoRangeM: number;
     readonly gunRangeM: number; readonly sightM: number; readonly holdRangeM: number; readonly detectFactor: number; readonly startXM: readonly number[]; readonly startYM: number; readonly shellPool: number; readonly aimErrorDeg: number;
     /** v0.10.1 IP2: 発射管の射界（艦首から左右どちらかの舷へ測った [下, 上] の度）と発射管の位置（艦首 0・艦尾 1。2 基を交互に） */
     readonly tubeArcDeg: readonly [number, number]; readonly tubePositions: readonly number[];
@@ -113,7 +115,7 @@ const KEYS = {
   torpedoAttack: ['ship_ids', 'torpedo_id', 'torpedoes', 'salvo', 'salvo_gap_s', 'fire_range_m', 'spread_deg', 'aim_error_deg', 'tube_arc_deg', 'tube_positions', 'hits_to_sink_ally', 'source'],
   stage: ['id', 'name_ja', 'flagship', 'escorts', 'fleet_speed_kt', 'zigzag_deg', 'zigzag_s', 'detection_multiplier', 'engaged_lookout_factor', 'radar_picket', 'duration_s', 'torpedo_defense_factor', 'target_win_pct', 'source'],
   endless: ['detection_multiplier_add', 'detection_multiplier_max', 'fleet_speed_add_kt', 'fleet_speed_max_kt', 'zigzag_s_factor', 'zigzag_s_min', 'torpedo_defense_factor_add', 'torpedo_defense_factor_max', 'flagship_hits_add', 'source'],
-  allies: ['destroyers_max', 'enemy_id', 'torpedo_id', 'torpedoes', 'torpedo_range_m', 'torpedo_spread_deg', 'gun_range_m', 'sight_m', 'hold_range_m', 'detect_factor', 'start_x_m', 'start_y_m', 'shell_pool', 'aim_error_deg', 'tube_arc_deg', 'tube_positions', 'source'],
+  allies: ['destroyers_max', 'enemy_id', 'torpedo_id', 'torpedoes', 'torpedo_range_m', 'lit_torpedo_range_m', 'torpedo_spread_deg', 'gun_range_m', 'sight_m', 'hold_range_m', 'detect_factor', 'start_x_m', 'start_y_m', 'shell_pool', 'aim_error_deg', 'tube_arc_deg', 'tube_positions', 'source'],
   sim: ['gear', 'bands', 'source'],
 } as const;
 
@@ -283,7 +285,7 @@ export function raidRulesFromData(raw: unknown): RaidRules {
       zigzagSFactor: num(el, 'zigzag_s_factor', 'endless', 0.1, 1), zigzagSMin: pos(el, 'zigzag_s_min', 'endless'), defenseFactorAdd: num(el, 'torpedo_defense_factor_add', 'endless', 0), defenseFactorMax: pos(el, 'torpedo_defense_factor_max', 'endless'), hitsAdd: num(el, 'flagship_hits_add', 'endless', 0, 99, true),
     },
     allies: {
-      destroyersMax: num(al, 'destroyers_max', 'allies', 0, 4, true), enemyId: str(al, 'enemy_id', 'allies'), torpedoId: str(al, 'torpedo_id', 'allies'), torpedoes: num(al, 'torpedoes', 'allies', 0, 16, true), torpedoRangeM: pos(al, 'torpedo_range_m', 'allies'), torpedoSpreadDeg: num(al, 'torpedo_spread_deg', 'allies', 0, 30),
+      destroyersMax: num(al, 'destroyers_max', 'allies', 0, 4, true), enemyId: str(al, 'enemy_id', 'allies'), torpedoId: str(al, 'torpedo_id', 'allies'), torpedoes: num(al, 'torpedoes', 'allies', 0, 16, true), torpedoRangeM: pos(al, 'torpedo_range_m', 'allies'), litTorpedoRangeM: pos(al, 'lit_torpedo_range_m', 'allies'), torpedoSpreadDeg: num(al, 'torpedo_spread_deg', 'allies', 0, 30),
       gunRangeM: pos(al, 'gun_range_m', 'allies'), sightM: pos(al, 'sight_m', 'allies'), holdRangeM: pos(al, 'hold_range_m', 'allies'), detectFactor: pos(al, 'detect_factor', 'allies'), startXM: nums(al, 'start_x_m', 'allies'), startYM: num(al, 'start_y_m', 'allies', 0), shellPool: num(al, 'shell_pool', 'allies', 1, 256, true), aimErrorDeg: num(al, 'aim_error_deg', 'allies', 0, 45),
       tubeArcDeg: tubeArc(al, 'tube_arc_deg', 'allies'), tubePositions: tubePositions(al, 'tube_positions', 'allies'),
     },

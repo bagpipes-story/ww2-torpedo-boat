@@ -1,11 +1,13 @@
 // 殴り込みの出撃の data（v0.10.3 S1。ユーザーの決め U1「買った装備は全任務（やり直し）と後の殴り込みで使える」）: ストアの艇の装備（品の表 items）のうち殴り込みの艇
-// （raid.json の player.boat_id）に効く品だけを写しに当てる。効く形は RAID_GEAR_KINDS＝機関・魚雷の本数・煙幕・魚雷の型（mission_torpedo は raid.json の player.torpedo_id を替える）。
+// （raid.json の player.boat_id）に効く品だけを写しに当てる。効く形は RAID_GEAR_KINDS＝機関・煙幕・魚雷の型（mission_torpedo は raid.json の player.torpedo_id を替える）。
+// v0.10.3 IP1（ユーザーの要望 2026-12-08「魚雷艇のカスタム装備での魚雷6本は多すぎて面白く無くなってしまうので殴り込みでは使えないようして4本固定にしましょう」）: 魚雷の本数
+//   （boat_torpedo_count＝魚雷架台 6 基）を効く形から外した＝殴り込みの艇は装備に依らず 4 本。任務では今までどおり効く（config/custom-loadout は変えない）。
 // 燃料・レーダー・重い砲・乗員は殴り込みが読まない（燃料もレーダーも無い・機銃は陽動の閃光だけ・火は乗員が ai_extinguish_s で消す）＝効かない。
 // 艇の直し方は任務と同じ config/custom-loadout の boatWithStoreEffect。効く品が無ければ base そのもの（同じ参照）＝デフォルトと何も持っていない夜の世界は 1 ビットも同じ。
 // base は書き換えない（copy-on-write）。window を読まない（tests と scripts から読める）。呼ぶのは出撃の時だけ（scenes/raid-scene の create・編成の画面の create）＝毎フレームは何もしない。
-// v0.10.3 S2（ユーザーの決め U-A9）: 駆逐艦の補強（data/store.json の allies の kind upgrade。持っていればいつも効く）も写しに当てる＝遠い雷撃は raid.json の allies.torpedo_range_m を、
-//   応急修理は enemies.json の味方の駆逐艦（allies.enemy_id）の hull_hp を替える。殴り込みの出撃の data は raidSortieData（装備 → 補強の順。どちらも無ければ base そのもの）。
-// v0.10.3 S3（ユーザーの決め U-A10「4 品効く＋敵を強く」）: 帯と面の狙いは raid.json の sim.gear の装備を持った艇で測る（raidSimData。scripts/raid-sim と tests の軽い組）。
+// v0.10.3 S2（ユーザーの決め U-A9）: 駆逐艦の補強（data/store.json の allies の kind upgrade。持っていればいつも効く）も写しに当てる＝遠距離雷撃は raid.json の allies.lit_torpedo_range_m
+//   （照らされている時の撃つ距離。v0.10.3 IP1 で torpedo_range_m から替えた＝照らされていない駆逐艦は今までどおり寄って撃つ）を、応急修理は enemies.json の味方の駆逐艦（allies.enemy_id）の hull_hp を替える。殴り込みの出撃の data は raidSortieData（装備 → 補強の順。どちらも無ければ base そのもの）。
+// v0.10.3 S3（ユーザーの決め U-A10「4 品効く＋敵を強く」。IP1 で魚雷架台 6 基を外して 3 品）: 帯と面の狙いは raid.json の sim.gear の装備を持った艇で測る（raidSimData。scripts/raid-sim と tests の軽い組）。
 import type { GameData } from './game-data';
 import { boatWithStoreEffect } from './custom-loadout';
 import { getRaidRules } from './raid-data';
@@ -16,7 +18,7 @@ import type { StoreEffectKind, StoreItem } from '../core/store';
 type Rec = Record<string, unknown>;
 
 /** 殴り込みで効く艇の装備の効きの形（品の表 items の effect.kind） */
-export const RAID_GEAR_KINDS: readonly StoreEffectKind[] = ['boat_engine', 'boat_torpedo_count', 'boat_smoke', 'mission_torpedo'];
+export const RAID_GEAR_KINDS: readonly StoreEffectKind[] = ['boat_engine', 'boat_smoke', 'mission_torpedo'];
 
 function boatRecord(data: GameData, id: string): Rec | undefined {
   return (data.boats.boats as readonly Rec[]).find((b) => b['id'] === id);
@@ -32,8 +34,6 @@ function raidGearChanges(data: GameData, item: StoreItem): boolean {
   switch (e.kind) {
     case 'mission_torpedo':
       return pl.torpedoId !== e.torpedoId;
-    case 'boat_torpedo_count':
-      return pathValue(boat, 'torpedoes.count') !== e.count;
     case 'boat_smoke':
       return pathValue(boat, 'smoke.duration_s') !== e.durationS || pathValue(boat, 'smoke.cooldown_s') !== e.cooldownS;
     case 'boat_engine':
@@ -94,7 +94,7 @@ export function applyRaidUpgrades(base: GameData, ids: readonly string[]): GameD
   let enemies: readonly Rec[] = base.enemies.enemies as readonly Rec[];
   for (const u of ups) {
     const e = u.effect!;
-    if (e.kind === 'ally_torpedo_range') allies = { ...allies, torpedo_range_m: e.rangeM };
+    if (e.kind === 'ally_torpedo_range') allies = { ...allies, lit_torpedo_range_m: e.rangeM };
     else enemies = enemies.map((r) => (r['id'] === allies['enemy_id'] ? { ...r, hull_hp: (r['hull_hp'] as number) * e.factor } : r));
   }
   return { ...base, raid: { ...raid0, allies }, enemies: { ...base.enemies, enemies } } as unknown as GameData;

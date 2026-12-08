@@ -1,6 +1,7 @@
 // 殴り込みモード（v0.10.0 S0・S0b で面 × 全体方針 × 編成）の模擬の行と帯の ✓/✗（scripts/raid-sim.ts と tests/raid-sim-* が同じ物を使う。ゲームは import しない）。
-// 帯: 1 面は data/raid.json の sim.bands（全体方針「自動」の勝ち %）。2〜5 面は全戦力（帯の最後の行＝4 隊＋駆逐艦 2。v0.10.3 で駆逐艦の上限は 3 になったが、帯と面の狙いは
-// ユーザーの決め U-A5 のまま 2 隻で測る＝3 番艦・補強・装備は買い足しで易しくなる側）の一番良い方針の勝ちが面の target_win_pct の内で、面ごとに下がり続け、
+// 帯: 1 面は data/raid.json の sim.bands（全体方針「自動」の勝ち %）。2〜5 面は標準の戦力（帯の最後の行＝4 隊＋駆逐艦 2＝ユーザーの決め U-A5 の「全戦力」。v0.10.3 の駆逐艦
+// 3 番艦・補強と v0.10.3 IP1 の第 5〜8 隊は買い足しで易しくなる側＝ユーザーの要望 2026-12-08「…8チームくらいまでストアで順に購入できるようにして面を重ねていくにつれて強化できるように」。
+// 8 隊＋駆逐艦 3 で狙いを測ると旗艦が 30〜40 本で沈む敵になった＝v0.10.3 IP1 の探り）の一番良い方針の勝ちが面の target_win_pct の内で、面ごとに下がり続け、
 // 6 面からの伸びでも下がる。方針の設計の狙い（lead の指定。届かなければ正直に ✗ を出す）: 一番良い「自動のほかの方針」が面で替わる（T1）・自動はどの面でも一番良い方針の auto_floor 倍以上（T2）で、
 // どの面でも一番ではない（T3）。
 import { RAID_DOCTRINE_IDS, type RaidRules } from '../core/raid-data';
@@ -8,17 +9,22 @@ import type { RaidCell } from '../core/raid-sim-cell';
 
 export interface RaidRow { readonly id: string; readonly stage: number; readonly squads: number; readonly destroyers: number; readonly doctrine: string }
 
-/** 模擬の編成の 4 つ（帯の 4 つと同じ: 手持ち・2 隊・3 隊・全戦力） */
+/** 模擬の編成の 4 つ（帯の 4 つと同じ: 手持ち・2 隊・3 隊・4 隊＋駆逐艦 2） */
 export function raidForces(rules: RaidRules): readonly (readonly [number, number])[] {
   return rules.bands.map((b) => [b.squads, b.destroyers] as const);
 }
 
+/** 面の狙い G・M と方針の狙い T を測る標準の戦力（帯の最後の行＝4 隊＋駆逐艦 2。上の注） */
+export function raidStandardForce(rules: RaidRules): readonly [number, number] {
+  const b = rules.bands[rules.bands.length - 1]!;
+  return [b.squads, b.destroyers];
+}
+
 export const raidRowId = (stage: number, doctrine: string, squads: number, destroyers: number): string => `S${stage}:${doctrine}×${squads}${destroyers ? `+DD${destroyers}` : ''}`;
 
-/** stage 面の行: 方針 5 つ × 編成（fullOnly なら全戦力だけ） */
+/** stage 面の行: 方針 5 つ × 編成（fullOnly なら標準の戦力だけ） */
 export function raidRows(rules: RaidRules, stage: number, fullOnly = false): RaidRow[] {
-  const forces = raidForces(rules);
-  const use = fullOnly ? [forces[forces.length - 1]!] : forces;
+  const use = fullOnly ? [raidStandardForce(rules)] : raidForces(rules);
   const rows: RaidRow[] = [];
   for (const d of RAID_DOCTRINE_IDS) for (const [squads, destroyers] of use) rows.push({ id: raidRowId(stage, d, squads, destroyers), stage, squads, destroyers, doctrine: d });
   return rows;
@@ -28,9 +34,9 @@ export interface RaidCheck { readonly id: string; readonly text: string; readonl
 
 const f1 = (x: number): string => x.toFixed(1);
 
-/** 全戦力の行の勝ち %（方針ごと）。行が無ければ NaN */
+/** 標準の戦力の行の勝ち %（方針ごと）。行が無ければ NaN */
 function fullWins(rules: RaidRules, cells: ReadonlyMap<string, RaidCell>, stage: number): number[] {
-  const [sq, dd] = raidForces(rules)[raidForces(rules).length - 1]!;
+  const [sq, dd] = raidStandardForce(rules);
   return RAID_DOCTRINE_IDS.map((d) => cells.get(raidRowId(stage, d, sq, dd))?.winPct ?? NaN);
 }
 
@@ -65,8 +71,8 @@ export function raidStageChecks(rules: RaidRules, cells: ReadonlyMap<string, Rai
     const bi = wins.findIndex((x, i) => i !== auto && x === bestOtherWin);
     const sg = rules.stages[n - 1];
     const table = RAID_DOCTRINE_IDS.map((d, i) => `${d} ${f1(wins[i]!)}`).join('・');
-    if (sg && sg.winMinPct !== null && sg.winMaxPct !== null) out.push({ id: `G${n}`, text: `${n} 面・全戦力の一番良い方針 ${f1(best)}%（狙い ${sg.winMinPct}〜${sg.winMaxPct}%。${table}）`, ok: best >= sg.winMinPct && best <= sg.winMaxPct });
-    else if (n > rules.stages.length) out.push({ id: `G${n}`, text: `${n} 面（伸び）・全戦力の一番良い方針 ${f1(best)}%（${table}）`, ok: true });
+    if (sg && sg.winMinPct !== null && sg.winMaxPct !== null) out.push({ id: `G${n}`, text: `${n} 面・4 隊＋駆逐艦 2 の一番良い方針 ${f1(best)}%（狙い ${sg.winMinPct}〜${sg.winMaxPct}%。${table}）`, ok: best >= sg.winMinPct && best <= sg.winMaxPct });
+    else if (n > rules.stages.length) out.push({ id: `G${n}`, text: `${n} 面（伸び）・4 隊＋駆逐艦 2 の一番良い方針 ${f1(best)}%（${table}）`, ok: true });
     if (!Number.isNaN(prevBest)) out.push({ id: `M${n}`, text: `${n} 面は前の面より難しい: 一番良い方針 ${f1(prevBest)} → ${f1(best)}%`, ok: best < prevBest });
     prevBest = best;
     if (n <= rules.stages.length) {

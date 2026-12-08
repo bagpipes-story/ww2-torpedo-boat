@@ -2,6 +2,7 @@
 // config/raid-store-data）を同じ形の札にする（題・2 行目・右の状態・説明・効く任務／使う所・主ボタン）。v0.9 の画面の主ボタンの決め（scenes/store-scene の resetAction）をここへ移した
 // （艇の装備の文と規則は v0.9.2 と同じ）。Phaser も DOM を読む config も使わない（文と状態を組むだけ。tests/store-tabs が node で読める）。数は data から（直書きしない）。
 // v0.10.3（ユーザーの決め U-A9）: 駆逐艦の補強（kind upgrade）の札＝2 行目は効き（撃つ距離・船体）・使う所は「駆逐艦を出す夜」・交換済みの 2 行目は「持っていればいつも効く」。
+// v0.10.3 IP1（隊が第 8 隊まで＝味方は 12 品）: 殴り込みのタブの札は種類ごとに次の品 1 枚（core/raid-allies の raidAllyCards。隊 → 駆逐艦 → 補強 2 つの 4 枚＝96 px の 2 段）。
 import type { GameData } from '../config/game-data';
 import { getRaidRules, raidHullHp } from '../config/raid-data';
 import { getRaidAllyCatalogue } from '../config/raid-store-data';
@@ -10,7 +11,7 @@ import {
   STORE_ALLY_HAVE_JA, STORE_ALLY_OWNED_JA, STORE_ALLY_OWNED_SUB_JA, STORE_BUY_JA, STORE_EQUIP_JA, STORE_UNEQUIP_JA, STORE_UPGRADE_OWNED_SUB_JA,
 } from '../config/store-layout-config';
 import { STORE_REWARD_ACTION_JA, storeRewardProgressJa } from '../config/trophy-config';
-import { raidAllyLocked, type RaidAlly } from '../core/raid-allies';
+import { raidAllyCards, raidAllyLocked, type RaidAlly } from '../core/raid-allies';
 import type { StoreItem, StoreState } from '../core/store';
 import { formatPoints, storeCardState, storeCardSubJa, storeItemMissionsJa, type StoreCardTone } from './store-texts';
 
@@ -48,7 +49,8 @@ function allySubJa(data: GameData, a: RaidAlly, rank: number): string {
   if (a.kind === 'destroyer') return `魚雷 ${r.allies.torpedoes} 本 ・ ${rank} 隻まで出せる`;
   // 補強（v0.10.3）: 効きの値を data から（今の値は買っていない夜の raid.json・enemies.json）
   const e = a.effect!;
-  if (e.kind === 'ally_torpedo_range') return `撃つ距離 ${formatPoints(e.rangeM)} m（今 ${formatPoints(r.allies.torpedoRangeM)} m）`;
+  // v0.10.3 IP1: 遠距離雷撃は照らされた時だけ効く（今の距離は説明に。右の「駆逐艦 1 番艦の後」と並べて収まる長さ）
+  if (e.kind === 'ally_torpedo_range') return `照らされたら ${formatPoints(e.rangeM)} m から雷撃`;
   const hp = raidHullHp(data, r.allies.enemyId);
   return `船体 ×${e.factor}（${hp} → ${hp * e.factor}）`;
 }
@@ -59,15 +61,15 @@ function allyWhereJa(a: RaidAlly): string {
   return a.kind === 'squad' ? '使う所: 殴り込み（編成の画面の隊の数）' : '使う所: 殴り込み（編成の画面の駆逐艦の数）';
 }
 
-/** タブの札（表の順。艇の装備は v0.9.2 の 9 品、殴り込みの味方は 5 品） */
-export function storeEntriesOf(data: GameData, tab: StoreTab): StoreEntry[] {
+/** タブの札（艇の装備は表の順の 9 品。殴り込みの味方は owned から種類ごとに次の品＝v0.10.3 IP1 の raidAllyCards） */
+export function storeEntriesOf(data: GameData, tab: StoreTab, owned: readonly string[] = []): StoreEntry[] {
   if (tab === 'gear') {
     return getStoreCatalogue(data).items.map((it) => ({
       id: it.id, nameJa: it.nameJa, subJa: storeCardSubJa(data, it), descJa: it.descJa, whereJa: storeItemMissionsJa(data, it), price: it.price, item: it, ally: null, requiresNameJa: '',
     }));
   }
   const allies = getRaidAllyCatalogue(data).allies;
-  return allies.map((a) => {
+  return raidAllyCards(owned, allies).map((a) => {
     const rank = allies.filter((x) => x.kind === a.kind).indexOf(a) + 1;
     const req = a.requires === null ? undefined : allies.find((x) => x.id === a.requires);
     return { id: a.id, nameJa: a.nameJa, subJa: allySubJa(data, a, rank), descJa: a.descJa, whereJa: allyWhereJa(a), price: a.price, item: null, ally: a, requiresNameJa: req ? req.nameJa : '' };

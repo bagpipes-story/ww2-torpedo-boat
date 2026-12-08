@@ -116,6 +116,7 @@ export function validateRaid(data: GameData): RaidRules {
   if (ta.fireRangeM > taTorp.settings[taTorp.default_setting]!.range_m) bad('V-G4', 'enemy.torpedo_attack.fire_range_m が魚雷の射程（既定の速さ）より遠い');
   const allyTorp = getTorpedoRecord(data, r.allies.torpedoId);
   if (r.allies.torpedoRangeM > allyTorp.settings[allyTorp.default_setting]!.range_m) bad('V-G4', 'allies.torpedo_range_m が味方の駆逐艦の魚雷の射程（既定の速さ）より遠い');
+  if (!(r.allies.litTorpedoRangeM >= r.allies.torpedoRangeM && r.allies.litTorpedoRangeM <= allyTorp.settings[allyTorp.default_setting]!.range_m)) bad('V-G4', 'allies.lit_torpedo_range_m は torpedo_range_m 以上で味方の駆逐艦の魚雷の射程（既定の速さ）の内（v0.10.3 IP1）');
   const st = po.stealth;
   if (!(st.fireRangeM < st.blownFireRangeM && st.blownFireRangeM < st.standoffM && st.standoffM < st.quietM)) bad('V-G4', 'doctrines.stealth は fire_range_m < blown_fire_range_m < standoff_m < quiet_m');
   // v0.10.1 IP1: 着いた扱い（正横の arrive_deg・艦首の側の arrive_ahead_deg）は円を回らずに側の点を狙う角（arc_step_deg）の内。並んで走る隊は艦隊の正横へ寄るので寄る時の転舵は 90° を超えうる

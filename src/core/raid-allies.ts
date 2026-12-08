@@ -2,7 +2,7 @@
 // ストアの別の表 allies（data/store.json。第 2〜4 隊・駆逐艦 1〜2 番艦）の手持ちへの足し方・前の品の後でしか交換できない・交換（財布は任務の装備と同じ 1 つ＝core/store の StoreState）・
 // 殴り込みの夜の点（ユーザーの決め U-A7「殴り込みでも貯める」。命中・撃沈した護衛・勝ち）。表の読み出しと検査は config/raid-store-data（V-S5〜V-S7）、保存は systems/store-storage。
 // 味方の品は持ち物 owned に入るが、装着の入り切り off は使わない（編成の画面で数を選ぶ）。任務の装備の規則（効きの形・Briefing の切り替え）は読まない。Phaser 非依存・乱数なし（tests/raid-allies）。
-// v0.10.3（ユーザーの決め U-A9）: 駆逐艦の補強（kind upgrade。遠い雷撃・応急修理）。持っていればいつも効く（効きを data の写しに当てるのは config/raid-loadout）。3 番艦は kind destroyer の 3 つ目。
+// v0.10.3（ユーザーの決め U-A9）: 駆逐艦の補強（kind upgrade。遠距離雷撃〔v0.10.3 IP1 で遠い雷撃から〕・応急修理）。持っていればいつも効く（効きを data の写しに当てるのは config/raid-loadout）。3 番艦は kind destroyer の 3 つ目。
 import type { RaidOwned } from './raid-progress';
 import { RAID_END_WIN } from './raid-types';
 import type { PurchaseRefusal, StoreState } from './store';
@@ -70,6 +70,21 @@ export function raidOwnedFromAllies(
 /** 持っている補強（表の順。v0.10.3） */
 export function raidUpgradesOwned(owned: readonly string[], allies: readonly RaidAlly[]): RaidAlly[] {
   return allies.filter((a) => a.kind === 'upgrade' && owned.includes(a.id));
+}
+
+/**
+ * ストアの殴り込みのタブに出す札（v0.10.3 IP1。隊が 7 品になり 1 枚ずつでは画面に収まらない）: 数の種類（隊・駆逐艦）は種類ごとに 1 枚＝鎖の順で次に交換する品
+ * （みな持っていれば最後の品＝「持っている」）、補強は 1 品ずつ。並びは 隊 → 駆逐艦 → 補強（表の順）。確保は札を組む時だけ（ストアの画面の create）
+ */
+export function raidAllyCards(owned: readonly string[], allies: readonly RaidAlly[]): RaidAlly[] {
+  const out: RaidAlly[] = [];
+  for (const kind of RAID_ALLY_COUNT_KINDS) {
+    const chain = allies.filter((a) => a.kind === kind);
+    const next = chain.find((a) => !owned.includes(a.id)) ?? chain[chain.length - 1];
+    if (next) out.push(next);
+  }
+  for (const a of allies) if (!RAID_ALLY_COUNT_KINDS.includes(a.kind)) out.push(a);
+  return out;
 }
 
 /** 前の品をまだ持っていない（交換できない） */

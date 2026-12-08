@@ -33,7 +33,8 @@ describe('世界の確保は編成の上限の固定長', () => {
   });
 
   it('編成の検査: 隊の数・味方の駆逐艦の数は data の上限の内・全体方針は 5 つの番号', () => {
-    expect(() => raidWorld(5, 0, 'auto', 1)).toThrow(/隊の数/);
+    expect(() => raidWorld(9, 0, 'auto', 1)).toThrow(/隊の数/); // v0.10.3 IP1 から隊の上限は 8（ストアの第 8 隊）
+    expect(() => raidWorld(8, 3, 'auto', 1)).not.toThrow();
     expect(() => raidWorld(1, 4, 'auto', 1)).toThrow(/駆逐艦/); // v0.10.3 から駆逐艦の上限は 3（ストアの 3 番艦）
     expect(() => runRaidNight(RAID_SETUP, { squads: 1, destroyers: 0, doctrine: 5 }, 1)).toThrow(/方針の番号 5/);
   });

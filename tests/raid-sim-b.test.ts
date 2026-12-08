@@ -3,15 +3,16 @@
 // （表の本番は余白なし）。面ごとに難しくなる（勝ちが下がる）も余白つきで見る。
 // v0.10.3（ユーザーの決め U-A10）: 帯と面の狙いは装備 4 品（raid.json の sim.gear）を持った艇で測る（tests/raid-kit の raidLightCells）。その表（N 400）で一番は 2 面 包囲連携 62.0%・3 面 包囲連携 47.8%
 // （装備の速い魚雷で波状攻撃は 17.8% と一番ではなくなった）・4 面 強襲 30.0%・5 面 包囲連携 23.0%。
+// v0.10.3 IP1（殴り込みの魚雷は 4 本固定・装備 3 品・沈む本数 12・7・18・19）の表（N 400・4 隊＋駆逐艦 2）で一番は 2 面 包囲連携 66.0%・3 面 陽動＋奇襲 49.8%・4 面 強襲 29.0%・5 面 包囲連携 23.3%。
 import { describe, expect, it } from 'vitest';
 import { RAID_RULES, raidLightCells } from './raid-kit';
 
 const SEEDS = Array.from({ length: 40 }, (_, i) => 1 + i);
 const SLACK = 12;
-// v0.10.3 の表（装備 4 品）で一番: 2 面 包囲連携・3 面 包囲連携・4 面 強襲・5 面 包囲連携（v0.10.1 IP2 は 3 面が波状攻撃）
-const BEST = ['S2:envelop×4+DD2', 'S3:envelop×4+DD2', 'S4:assault×4+DD2', 'S5:envelop×4+DD2'] as const;
+// v0.10.3 IP1 の表（装備 3 品・4 隊＋駆逐艦 2）で一番: 2 面 包囲連携・3 面 陽動＋奇襲・4 面 強襲・5 面 包囲連携（v0.10.3 は 3 面も包囲連携・v0.10.1 IP2 は 3 面が波状攻撃）
+const BEST = ['S2:envelop×4+DD2', 'S3:decoy_stealth×4+DD2', 'S4:assault×4+DD2', 'S5:envelop×4+DD2'] as const;
 
-describe('殴り込みの 2〜5 面の狙い（軽い組 N 40・全戦力・表で一番だった方針）', () => {
+describe('殴り込みの 2〜5 面の狙い（軽い組 N 40・標準の戦力＝4 隊＋駆逐艦 2・表で一番だった方針）', () => {
   it('2 面 55〜70%・3 面 40〜55%・4 面 25〜40%・5 面 15〜30%（± 12）で、面ごとに下がる', () => {
     const cells = raidLightCells(BEST, SEEDS);
     const wins = BEST.map((id) => cells.get(id)!.winPct);

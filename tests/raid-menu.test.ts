@@ -90,7 +90,7 @@ describe('編成の画面の置き方（config/raid-menu-config）', () => {
         text(RAID_MENU_DOCTRINE_LABEL_Y, RAID_MENU_LABEL_PX, 1, textWidthPx(RAID_MENU_DOCTRINE_LABEL_JA, RAID_MENU_LABEL_PX)),
         text(RAID_MENU_DOCTRINE_DESC_Y, RAID_MENU_DOCTRINE_DESC_PX, descLines, raidMenuDescWrap(w)),
         // いちばん長い見出し＝全部の味方と補強 2 つ（v0.10.3）
-        text(RAID_MENU_FORCE_LABEL_Y, RAID_MENU_LABEL_PX, 1, textWidthPx(raidOwnedLabelJa(RULES.player.squadsMax, RULES.allies.destroyersMax, ['遠い雷撃', '応急修理']), RAID_MENU_LABEL_PX)),
+        text(RAID_MENU_FORCE_LABEL_Y, RAID_MENU_LABEL_PX, 1, textWidthPx(raidOwnedLabelJa(RULES.player.squadsMax, RULES.allies.destroyersMax, ['遠距離雷撃', '応急修理']), RAID_MENU_LABEL_PX)),
       ];
       for (const [i, t] of texts.entries()) for (const [j, r] of rects.entries()) expect(overlap(t, r), `${w} 字 ${i}×物 ${j}`).toBe(false);
     }
@@ -120,7 +120,7 @@ describe('編成の画面の文（ui/raid-menu-texts）', () => {
     expect(raidStageSubJa('戦艦（扶桑型）', 8, 4, 12, 420)).toBe('旗艦 戦艦（扶桑型）・魚雷 8 本で沈む ・ 護衛 4 隻 ・ 12 kt ・ 夜明けまで 7:00');
     expect([raidStageStateJa(1, 2), raidStageStateJa(2, 2)]).toEqual(['勝利済み', '未勝利']);
     expect([raidSquadsJa(2, 3), raidDestroyersJa(1), raidOwnedLabelJa(1, 0), raidTitleSubJa(3)]).toEqual(['2 隊（6 隻）', '駆逐艦 1 隻', '編成（手持ち: 隊 1・駆逐艦 0 隻）', '届いた面 3 面']);
-    expect(raidOwnedLabelJa(4, 3, ['遠い雷撃', '応急修理'])).toBe('編成（手持ち: 隊 4・駆逐艦 3 隻 ・ 補強: 遠い雷撃・応急修理）'); // v0.10.3
+    expect(raidOwnedLabelJa(4, 3, ['遠距離雷撃', '応急修理'])).toBe('編成（手持ち: 隊 4・駆逐艦 3 隻 ・ 補強: 遠距離雷撃・応急修理）'); // v0.10.3
     expect(raidEnemyNameJa(gameData, 'ijn_battleship_fuso')).toBe('戦艦（扶桑型）');
     expect(raidEnemyNameJa(gameData, 'no_such_ship')).toBe('no_such_ship');
     expect(RAID_DOCTRINE_DESC_JA.length).toBe(RAID_DOCTRINE_IDS.length);

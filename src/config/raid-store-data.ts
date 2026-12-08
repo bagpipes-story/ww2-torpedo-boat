@@ -3,7 +3,7 @@
 //      kind は squad・destroyer／値段は正の整数／source は design）・V-S6 数と順（隊の品は raid.json の squads_max − squads_start 個・駆逐艦の品は destroyers_max 個＝全部買うとちょうど全戦力。
 //      種類ごとに 1 本の鎖: 最初の品は requires が null、次の品は同じ種類の 1 つ前の品）・V-S7 raid_points（hit・escort_sunk・win は 0 以上の整数・source は design）。
 // v0.10.3（ユーザーの決め U-A9）: kind upgrade（駆逐艦の補強）は鍵に short_ja・effect を足す。V-S8 補強（前の品は駆逐艦の品・効きの形は 2 つで 1 つずつ・
-//      ally_torpedo_range の range_m は今の allies.torpedo_range_m より遠く味方の駆逐艦の魚雷の射程〔既定の速さ〕の内・ally_hull_factor の factor は 1 より大きく hull_hp × factor が整数）。
+//      ally_torpedo_range の range_m は今の allies.lit_torpedo_range_m〔照らされている時の撃つ距離。v0.10.3 IP1〕より遠く味方の駆逐艦の魚雷の射程〔既定の速さ〕の内・ally_hull_factor の factor は 1 より大きく hull_hp × factor が整数）。
 // 任務の装備の検査（V-S1〜V-S4）と組み立て（config/custom-loadout）はこの表を読まない＝任務の世界は変わらない。window を読まない（tests と scripts から読める）。
 import type { GameData } from './game-data';
 import { getTorpedoRecord } from './game-data';
@@ -48,7 +48,7 @@ function readEffect(data: GameData, raw: unknown, L: string): RaidAllyEffect {
     const torp = getTorpedoRecord(data, al.torpedoId);
     const maxM = torp.settings[torp.default_setting]!.range_m;
     const r = raw['range_m'];
-    if (!(typeof r === 'number' && Number.isFinite(r) && r > al.torpedoRangeM && r <= maxM)) bad('V-S8', `${L}.effect.range_m は今の allies.torpedo_range_m（${al.torpedoRangeM}）より遠く ${al.torpedoId} の射程（${maxM}）の内`);
+    if (!(typeof r === 'number' && Number.isFinite(r) && r > al.litTorpedoRangeM && r <= maxM)) bad('V-S8', `${L}.effect.range_m は今の allies.lit_torpedo_range_m（${al.litTorpedoRangeM}）より遠く ${al.torpedoId} の射程（${maxM}）の内`);
     return { kind: k, rangeM: r as number };
   }
   const f = raw['factor'];

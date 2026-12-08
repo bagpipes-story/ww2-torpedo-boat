@@ -5,7 +5,7 @@
 // v0.10.2: 手持ちはストアの味方の品の分を足す（systems/raid-entry）。右下の「出撃」の左に「味方を足す」（ストアが開いている端末だけ）＝ストアの味方のタブで開き、戻ると編成の画面。
 // v0.10.3: 左下に「装備: デフォルト／カスタム」（ユーザーの決め U1。ストアが開いていて殴り込みで効く装着中の品＝config/raid-loadout がある時だけ。押すと入れ替わるだけで、選びは出撃の時に
 //   night-hunters.raid に覚える）。出撃の値の gear はカスタムの時だけ効く品の id（デフォルトは []）。
-//   v0.10.3 S2（ユーザーの決め U-A9）: 持っている駆逐艦の補強（遠い雷撃・応急修理）はいつも出撃の値の upgrades へ・編成の見出しに「補強: …」。
+//   v0.10.3 S2（ユーザーの決め U-A9）: 持っている駆逐艦の補強（遠距離雷撃・応急修理）はいつも出撃の値の upgrades へ・編成の見出しに「補強: …」。
 // 静的な画面（§7）: 物は create で 1 回だけ作り、update は持たない。押した時だけ変わった字を setText（値を覚えて同じなら書かない）・矢印の setEnabled・方針の setSelected。
 import Phaser from 'phaser';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, REGISTRY_KEY_DATA, RENDER_SCALE, SCENE_KEYS, sortieSeed } from '../config/game-config';
