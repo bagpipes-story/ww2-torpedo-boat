@@ -19,7 +19,7 @@ import { FixedStepper } from '../core/fixed-stepper';
 import { discardFireInput, type InputState } from '../core/input-state';
 import { RAID_DOCTRINE_AUTO } from '../core/raid-data';
 import { raidSetDoctrine } from '../core/raid-doctrine';
-import { RAID_EV_AUTO, RAID_EV_BOARD, RAID_EV_DOCTRINE, RAID_EV_DOCTRINE_SET, RAID_EV_MANUAL, createRaidEventLog, pushRaidEvent, type RaidEventLog } from '../core/raid-events';
+import { RAID_EV_AUTO, RAID_EV_BOARD, RAID_EV_DAWN_RUSH, RAID_EV_DOCTRINE, RAID_EV_DOCTRINE_SET, RAID_EV_MANUAL, createRaidEventLog, pushRaidEvent, type RaidEventLog } from '../core/raid-events';
 import { raidLeaderOf, raidLeaveSquad, raidManualFire, raidManualGun, raidNextSquad, raidSquadBoardable } from '../core/raid-manual';
 import type { RaidEndNote } from '../core/raid-progress';
 import type { RaidStoreNote } from '../core/raid-allies';
@@ -79,12 +79,17 @@ export class RaidBattle {
     this.stepper.advance(realDt, this.step);
   };
 
-  /** 固定ステップ 1 回。全体方針「自動」が夜の間に方針を替えたら知らせる（v0.10.1 IP1: 寄る前の隊の役と進路が替わる。一時停止の画面で方針を替えた時は知らせない＝ここの前後だけを比べる） */
+  /**
+   * 固定ステップ 1 回。全体方針「自動」が夜の間に方針を替えたら知らせる（v0.10.1 IP1: 寄る前の隊の役と進路が替わる。一時停止の画面で方針を替えた時は知らせない＝ここの前後だけを比べる）。
+   * 夜明けの締め切りで待っていた隊が初めて突撃したら 1 回知らせる（v0.10.3 IP2）
+   */
   private readonly step = (): void => {
     const w = this.w;
     const before = w.autoPick;
+    const rushed = !Number.isNaN(w.dawnRushS);
     stepRaidWorld(w);
     if (w.doctrine === RAID_DOCTRINE_AUTO && w.autoPick !== before) pushRaidEvent(this.events, RAID_EV_DOCTRINE, w.autoPick, 0, w.nowS);
+    if (!rushed && !Number.isNaN(w.dawnRushS)) pushRaidEvent(this.events, RAID_EV_DAWN_RUSH, 0, 0, w.nowS);
   };
 
   /**

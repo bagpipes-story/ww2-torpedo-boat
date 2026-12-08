@@ -58,10 +58,16 @@ export interface RaidRules {
     readonly stealth: {
       readonly standoffM: number; readonly arcStepDeg: number; readonly arriveDeg: number; readonly arriveBandM: number; readonly quietM: number; readonly silentSpeedFrac: number; readonly fireRangeM: number; readonly blownFireRangeM: number;
       readonly arriveAheadDeg: number; readonly holdAheadM: number; readonly sideFlipCos: number; readonly sideFlipHoldS: number; readonly circleKeepDeg: number; readonly holdGainPerS: number; readonly runInTurnDeg: number; readonly waveSize: number;
+      /** v0.10.3 IP2: 奇襲の波の数の上限（隊が多ければ 1 波を大きく）と、同じ側で待つ隊の筋の間（円の上の m。側面の役も同じ） */
+      readonly wavesMax: number; readonly laneSpacingM: number;
+      /** v0.10.3 IP2: 筋で待つ・筋へ向かう隊どうしが近づいた時に離れる距離と、重なった時の離れる速さ（世界の m/秒。距離が 0 から separationM まで直線に 0 へ） */
+      readonly separationM: number; readonly separationMps: number;
     };
     readonly decoy: { readonly orbitM: number; readonly orbitBandM: number; readonly orbitCorrectDeg: number; readonly loiterArcDeg: number; readonly zigzagDeg: number; readonly zigzagS: number; readonly flashRevealM: number; readonly flashHoldS: number; readonly attackWhenAlone: boolean; readonly minBoats: number };
-    readonly flank: { readonly standoffM: number; readonly fireRangeM: number; readonly envelopWaitMaxS: number; readonly waveIntervalS: number };
+    readonly flank: { readonly standoffM: number; readonly fireRangeM: number; readonly envelopWaitMaxS: number; readonly waveIntervalS: number; readonly waveWindowS: number };
     readonly auto: { readonly decoyMinSquads: number; readonly assaultBelowS: number; readonly envelopMinEscorts: number; readonly switchDetectedS: number; readonly switchTo: RaidDoctrineId };
+    /** v0.10.3 IP2: 夜明けの締め切り（寄る前の隊が、全速で撃つ距離まで寄る秒 × approachFactor ＋ 魚雷の走る秒 ＋ marginS を夜明けまでの残りが切れば突撃。core/raid-deadline） */
+    readonly deadline: { readonly approachFactor: number; readonly marginS: number };
   };
   readonly enemy: {
     readonly start: { readonly x: number; readonly y: number; readonly headingDeg: number };
@@ -104,11 +110,12 @@ const KEYS = {
   root: ['$schema_note', 'version', 'sea', 'player', 'doctrines', 'enemy', 'stages', 'endless', 'allies', 'sim'],
   sea: ['width_m', 'height_m', 'moon', 'duration_s', 'exit_margin_m', 'sink_s', 'source'],
   player: ['boat_id', 'torpedo_id', 'squads_max', 'boats_per_squad', 'squads_start', 'start_x_m', 'start_y_m', 'start_heading_deg', 'column_gap_m', 'follow_gain_per_s', 'follow_slack_m', 'fire_align_deg', 'ai_extinguish_s', 'smoke_pool', 'source'],
-  doctrines: ['enabled', 'withdraw_speed01', 'attack_window_s', 'aim_error_full_deg', 'aim_error_silent_deg', 'assault', 'stealth', 'decoy', 'flank', 'auto', 'source'],
+  doctrines: ['enabled', 'withdraw_speed01', 'attack_window_s', 'aim_error_full_deg', 'aim_error_silent_deg', 'assault', 'stealth', 'decoy', 'flank', 'auto', 'deadline', 'source'],
   assault: ['fire_range_m', 'source'],
-  stealth: ['standoff_m', 'arc_step_deg', 'arrive_deg', 'arrive_ahead_deg', 'arrive_band_m', 'quiet_m', 'silent_speed_frac', 'fire_range_m', 'blown_fire_range_m', 'side_flip_cos', 'side_flip_hold_s', 'circle_keep_deg', 'hold_gain_per_s', 'hold_ahead_m', 'run_in_turn_deg', 'wave_size', 'source'],
+  stealth: ['standoff_m', 'arc_step_deg', 'arrive_deg', 'arrive_ahead_deg', 'arrive_band_m', 'quiet_m', 'silent_speed_frac', 'fire_range_m', 'blown_fire_range_m', 'side_flip_cos', 'side_flip_hold_s', 'circle_keep_deg', 'hold_gain_per_s', 'hold_ahead_m', 'run_in_turn_deg', 'wave_size', 'waves_max', 'lane_spacing_m', 'separation_m', 'separation_mps', 'source'],
   decoy: ['orbit_m', 'orbit_band_m', 'orbit_correct_deg', 'loiter_arc_deg', 'zigzag_deg', 'zigzag_s', 'flash_reveal_m', 'flash_hold_s', 'attack_when_alone', 'min_boats', 'source'],
-  flank: ['standoff_m', 'fire_range_m', 'envelop_wait_max_s', 'wave_interval_s', 'source'],
+  flank: ['standoff_m', 'fire_range_m', 'envelop_wait_max_s', 'wave_interval_s', 'wave_window_s', 'source'],
+  deadline: ['approach_factor', 'margin_s', 'source'],
   auto: ['decoy_min_squads', 'assault_below_s', 'envelop_min_escorts', 'switch_detected_s', 'switch_to', 'source'],
   enemy: ['start', 'jitter', 'station_gain_per_s', 'station_slack_m', 'retarget_ratio', 'turn_away_m', 'shell_pool', 'ship_fire', 'torpedo_attack', 'source'],
   shipFire: ['priority_gun_ids', 'shell_pool', 'source'],
@@ -224,6 +231,7 @@ export function raidRulesFromData(raw: unknown): RaidRules {
   const de = block(po, 'decoy', KEYS.decoy, 'doctrines.decoy');
   const fk = block(po, 'flank', KEYS.flank, 'doctrines.flank');
   const au = block(po, 'auto', KEYS.auto, 'doctrines.auto');
+  const dl = block(po, 'deadline', KEYS.deadline, 'doctrines.deadline');
   if (typeof de['attack_when_alone'] !== 'boolean') bad('doctrines.decoy.attack_when_alone は真偽');
   const switchTo = au['switch_to'];
   if (!((RAID_DOCTRINE_IDS as readonly unknown[]).includes(switchTo) && switchTo !== 'auto')) bad('doctrines.auto.switch_to は自動のほかの方針の語');
@@ -263,10 +271,12 @@ export function raidRulesFromData(raw: unknown): RaidRules {
       assault: { fireRangeM: pos(as, 'fire_range_m', 'doctrines.assault') },
       stealth: { standoffM: pos(st, 'standoff_m', 'doctrines.stealth'), arcStepDeg: num(st, 'arc_step_deg', 'doctrines.stealth', 1, 90), arriveDeg: num(st, 'arrive_deg', 'doctrines.stealth', 1, 90), arriveBandM: num(st, 'arrive_band_m', 'doctrines.stealth', 0), quietM: pos(st, 'quiet_m', 'doctrines.stealth'), silentSpeedFrac: num(st, 'silent_speed_frac', 'doctrines.stealth', 0.1, 1), fireRangeM: pos(st, 'fire_range_m', 'doctrines.stealth'), blownFireRangeM: pos(st, 'blown_fire_range_m', 'doctrines.stealth'), arriveAheadDeg: num(st, 'arrive_ahead_deg', 'doctrines.stealth', 0, 90), holdAheadM: num(st, 'hold_ahead_m', 'doctrines.stealth', 0), sideFlipCos: num(st, 'side_flip_cos', 'doctrines.stealth', 0, 1), sideFlipHoldS: num(st, 'side_flip_hold_s', 'doctrines.stealth', 0),
         circleKeepDeg: num(st, 'circle_keep_deg', 'doctrines.stealth', 0, 90), holdGainPerS: num(st, 'hold_gain_per_s', 'doctrines.stealth', 0.001, 1), runInTurnDeg: num(st, 'run_in_turn_deg', 'doctrines.stealth', 1, 180), waveSize: num(st, 'wave_size', 'doctrines.stealth', 1, 8, true),
+        wavesMax: num(st, 'waves_max', 'doctrines.stealth', 1, 8, true), laneSpacingM: num(st, 'lane_spacing_m', 'doctrines.stealth', 0), separationM: num(st, 'separation_m', 'doctrines.stealth', 0), separationMps: num(st, 'separation_mps', 'doctrines.stealth', 0),
       },
       decoy: { orbitM: pos(de, 'orbit_m', 'doctrines.decoy'), orbitBandM: pos(de, 'orbit_band_m', 'doctrines.decoy'), orbitCorrectDeg: num(de, 'orbit_correct_deg', 'doctrines.decoy', 0, 89), loiterArcDeg: num(de, 'loiter_arc_deg', 'doctrines.decoy', 1, 90), zigzagDeg: num(de, 'zigzag_deg', 'doctrines.decoy', 0, 80), zigzagS: pos(de, 'zigzag_s', 'doctrines.decoy'), flashRevealM: num(de, 'flash_reveal_m', 'doctrines.decoy', 0), flashHoldS: num(de, 'flash_hold_s', 'doctrines.decoy', 0), attackWhenAlone: de['attack_when_alone'] as boolean, minBoats: num(de, 'min_boats', 'doctrines.decoy', 1, 4, true) },
-      flank: { standoffM: pos(fk, 'standoff_m', 'doctrines.flank'), fireRangeM: pos(fk, 'fire_range_m', 'doctrines.flank'), envelopWaitMaxS: pos(fk, 'envelop_wait_max_s', 'doctrines.flank'), waveIntervalS: num(fk, 'wave_interval_s', 'doctrines.flank', 0) },
+      flank: { standoffM: pos(fk, 'standoff_m', 'doctrines.flank'), fireRangeM: pos(fk, 'fire_range_m', 'doctrines.flank'), envelopWaitMaxS: pos(fk, 'envelop_wait_max_s', 'doctrines.flank'), waveIntervalS: num(fk, 'wave_interval_s', 'doctrines.flank', 0), waveWindowS: num(fk, 'wave_window_s', 'doctrines.flank', 0) },
       auto: { decoyMinSquads: num(au, 'decoy_min_squads', 'doctrines.auto', 2, 99, true), assaultBelowS: num(au, 'assault_below_s', 'doctrines.auto', 0), envelopMinEscorts: num(au, 'envelop_min_escorts', 'doctrines.auto', 1, 99, true), switchDetectedS: num(au, 'switch_detected_s', 'doctrines.auto', 0), switchTo: switchTo as RaidDoctrineId },
+      deadline: { approachFactor: num(dl, 'approach_factor', 'doctrines.deadline', 1, 4), marginS: num(dl, 'margin_s', 'doctrines.deadline', 0) },
     },
     enemy: {
       start: { x: num(es, 'x_m', 'enemy.start', 0), y: num(es, 'y_m', 'enemy.start', 0), headingDeg: num(es, 'heading_deg', 'enemy.start', 0, 360) },

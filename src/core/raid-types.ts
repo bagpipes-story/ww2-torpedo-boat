@@ -179,6 +179,8 @@ export interface RaidSquad {
   sideDeg: number;
   sideTimerS: number;
   circleSign: number;
+  /** v0.10.3 IP2: 筋のずれ（側の点からの度。core/raid-station の raidLaneDeg が書く。NaN は未定）。寄り始めた隊はこの値のまま同じ側の筋に数える＝残りの隊の筋が詰め直されない */
+  laneDeg: number;
   /** 奇襲の円の上の着く点に着いている（ほかの奇襲の隊を待つ） */
   ready: boolean;
   /** 奇襲が破れた（寄る途中で照らされた） */
@@ -341,6 +343,8 @@ export interface RaidWorld {
   autoPick: number;
   flankReadyS: number;
   waveLastS: number;
+  /** v0.10.3 IP2: 夜明けの締め切りで初めて隊を突撃させた秒（NaN はまだ。core/raid-deadline。systems/raid-battle が出来事の行で 1 回知らせる） */
+  dawnRushS: number;
   nowS: number;
   steps: number;
   dawn: boolean;

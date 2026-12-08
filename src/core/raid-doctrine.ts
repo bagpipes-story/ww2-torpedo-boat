@@ -4,7 +4,9 @@
 // 1 隊ずつ寄る＝前の波に気を取られて向きを変えた旗艦を次の波が撃つ／自動＝夜明けが近ければ強襲・厚い護衛なら包囲連携・ほかは陽動＋奇襲で始め、寄る前の奇襲の隊が switch_detected_s 続けて見つかったら（レーダーや厚い護衛）switch_to に替える。
 // 役を替えるのは寄る前の隊（段が APPROACH か陽動の輪）だけ: 寄り始めた・撃っている・離れている隊・照らされて寄っている奇襲の隊と人が操縦している隊はそのまま＝方針は夜の間（一時停止の画面）に
 // 替えても壊れない。側面の役の左右は、両方の正横の数をそろえつつ今いる方位に近い方（v0.10.1 IP1。自動が包囲連携へ替えた時に遠い正横へ回す U ターンが無い）。
-// Phaser 非依存・毎ステップ確保しない・乱数なし。stepRaidDoctrine は隊の 1 ステップの前に呼ぶ（sq.detected・sq.lit は前のステップの敵の目）。
+// v0.10.3 IP2: 役の割り振りの後に夜明けの締め切り（core/raid-deadline。間に合わなくなる待っている隊を突撃させる。突撃が始まった夜は陽動を新しく選ばない）、波状攻撃の間隔は隊が多いほど短く
+// （wave_window_s）。Phaser 非依存・毎ステップ確保しない・乱数なし。stepRaidDoctrine は隊の 1 ステップの前に呼ぶ（sq.detected・sq.lit は前のステップの敵の目）。
+import { stepRaidDeadline } from './raid-deadline';
 import { RAID_DOCTRINE_ASSAULT, RAID_DOCTRINE_AUTO, RAID_DOCTRINE_DECOY_STEALTH, RAID_DOCTRINE_ENVELOP, RAID_DOCTRINE_IDS, RAID_DOCTRINE_WAVES, RAID_ROLE_ASSAULT, RAID_ROLE_DECOY, RAID_ROLE_FLANK, RAID_ROLE_STEALTH, raidDoctrineIndex } from './raid-data';
 import { RAID_FLAGSHIP, RAID_PH_APPROACH, RAID_PH_ATTACK, RAID_PH_ORBIT, type RaidSquad, type RaidWorld } from './raid-types';
 import { raidSquadTorpedoes } from './raid-units';
@@ -59,6 +61,7 @@ function setRole(sq: RaidSquad, role: number): void {
   sq.sideDeg = NaN;
   sq.sideTimerS = 0;
   sq.circleSign = 0;
+  sq.laneDeg = NaN;
   sq.flankSign = 0;
 }
 
@@ -80,7 +83,10 @@ function stepAuto(w: RaidWorld, realDt: number): void {
   }
 }
 
-/** 陽動＋奇襲の陽動の隊: 今の陽動（終えていない・輪までの段）がいればその隊。いなければ、まだ攻める隊が decoy_min_squads 以上の時だけ、寄る前の番号の最小の隊（終えた隊は除く）。無ければ -1 */
+/**
+ * 陽動＋奇襲の陽動の隊: 今の陽動（終えていない・輪までの段）がいればその隊。いなければ、まだ攻める隊が decoy_min_squads 以上で、夜明けの締め切りの突撃が始まっていない時だけ（v0.10.3 IP2）、
+ * 寄る前の番号の最小の隊（終えた隊は除く）。無ければ -1
+ */
 function decoyHolder(w: RaidWorld): number {
   let attacking = 0;
   let first = -1;
@@ -91,7 +97,7 @@ function decoyHolder(w: RaidWorld): number {
     if (sq.role === RAID_ROLE_DECOY && !sq.decoyDone && sq.phase <= RAID_PH_ORBIT && !sq.manual) return i;
     if (first < 0 && uncommitted(sq) && sq.phase === RAID_PH_APPROACH && !sq.decoyDone) first = i;
   }
-  return attacking >= w.setup.rules.doctrines.auto.decoyMinSquads ? first : -1;
+  return attacking >= w.setup.rules.doctrines.auto.decoyMinSquads && Number.isNaN(w.dawnRushS) ? first : -1;
 }
 
 /** 側面の役で正横がまだ決まっていない隊か（左右の数を数える隊は決まっている隊） */
@@ -147,7 +153,15 @@ function assignFlankSides(w: RaidWorld): void {
   }
 }
 
-/** 側面の役の合図: 包囲連携はみな着いたら（照らされた隊は着いた扱い。最初の隊が着いて envelop_wait_max_s 経っても）そろって、波状攻撃は着いた（か照らされた）番号の小さい隊から wave_interval_s おきに 1 隊 */
+/** 波状攻撃の間隔（v0.10.3 IP2）: wave_interval_s と、wave_window_s ÷（側面の役の隊の数 − 1）の短い方（隊が多くても最後の波が遅れすぎない。4 隊までは wave_interval_s のまま） */
+export function raidWavesIntervalS(w: RaidWorld): number {
+  const fk = w.setup.rules.doctrines.flank;
+  let n = 0;
+  for (let i = 0; i < w.squads.length; i++) if (w.squads[i]!.role === RAID_ROLE_FLANK) n++;
+  return n <= 1 ? fk.waveIntervalS : Math.min(fk.waveIntervalS, fk.waveWindowS / (n - 1));
+}
+
+/** 側面の役の合図: 包囲連携はみな着いたら（照らされた隊は着いた扱い。最初の隊が着いて envelop_wait_max_s 経っても）そろって、波状攻撃は着いた（か照らされた）番号の小さい隊から波の間隔（raidWavesIntervalS）おきに 1 隊 */
 function releaseFlank(w: RaidWorld, doctrine: number): void {
   const fk = w.setup.rules.doctrines.flank;
   let n = 0;
@@ -167,7 +181,7 @@ function releaseFlank(w: RaidWorld, doctrine: number): void {
     return;
   }
   if (doctrine === RAID_DOCTRINE_WAVES) {
-    if (firstReady >= 0 && w.nowS - w.waveLastS >= fk.waveIntervalS) {
+    if (firstReady >= 0 && w.nowS - w.waveLastS >= raidWavesIntervalS(w)) {
       w.squads[firstReady]!.released = true;
       w.waveLastS = w.nowS;
     }
@@ -183,7 +197,7 @@ function releaseFlank(w: RaidWorld, doctrine: number): void {
   }
 }
 
-/** 全体方針の 1 ステップ（隊の前）: 自動の見直し → 寄る前の隊の役の割り振り → 側面の役の左右と合図 */
+/** 全体方針の 1 ステップ（隊の前）: 自動の見直し → 寄る前の隊の役の割り振り → 夜明けの締め切り（v0.10.3 IP2）→ 側面の役の左右と合図 */
 export function stepRaidDoctrine(w: RaidWorld, realDt: number): void {
   stepAuto(w, realDt);
   const d = raidActiveDoctrine(w);
@@ -196,6 +210,7 @@ export function stepRaidDoctrine(w: RaidWorld, realDt: number): void {
     else if (flank) setRole(sq, RAID_ROLE_FLANK);
     else setRole(sq, i === holder ? RAID_ROLE_DECOY : RAID_ROLE_STEALTH);
   }
+  stepRaidDeadline(w);
   if (!flank) return;
   assignFlankSides(w);
   releaseFlank(w, d);

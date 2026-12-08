@@ -139,6 +139,8 @@ describe('壊した data は Boot で止まる（鍵を名指す）', () => {
     ['V-G4 陽動の輪は閃光の内', (d) => (at(d, 'doctrines', 'decoy')['flash_reveal_m'] = 3000), /V-G4.*decoy/],
     ['V-G4 着いた扱いの角は円を回らない角の内（v0.10.1 IP1）', (d) => (at(d, 'doctrines', 'stealth')['arrive_ahead_deg'] = 40), /V-G4.*arrive_ahead_deg/],
     ['V-G4 寄る時の転舵の許しは 90° 以上', (d) => (at(d, 'doctrines', 'stealth')['run_in_turn_deg'] = 80), /V-G4.*run_in_turn_deg/],
+    ['V-G4 離れる距離は筋の間より短い（v0.10.3 IP2）', (d) => (at(d, 'doctrines', 'stealth')['separation_m'] = 400), /V-G4.*separation_m/],
+    ['V-G4 筋の間は円の 1/4 以下（v0.10.3 IP2）', (d) => (at(d, 'doctrines', 'stealth')['lane_spacing_m'] = 900), /V-G4.*lane_spacing_m/],
     ['V-G1 待つ点の速度合わせの利き', (d) => (at(d, 'doctrines', 'stealth')['hold_gain_per_s'] = 0), /V-G1.*hold_gain_per_s/],
     ['V-G4 側面の円は旗艦が逃げる距離の外', (d) => (at(d, 'doctrines', 'flank')['standoff_m'] = 2000), /V-G4.*flank/],
     ['V-G5 1 面の円の上で見つかる', (d) => (at(d, 'doctrines', 'stealth')['standoff_m'] = 1600), /V-G[45]/],
