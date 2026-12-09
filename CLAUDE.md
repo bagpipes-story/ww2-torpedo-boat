@@ -84,7 +84,8 @@ ww2-torpedo-boat/
       torpedo-defense-hud-config.ts ほか 魚雷への射撃（史実モード）の 2 行目と Result の文と秒（torpedo-defense-hud-config）・絵の定数（torpedo-defense-art-config＝曳光弾の枠・長さ・散らばり・水柱の間引き）。何も import しない。v0.10.0 S0b Part B
       raid-art-config.ts ほか 殴り込みの戦闘の絵とカメラ（raid-art-config）・HUD の置き方と字と秒（raid-hud-config）の見せ方の定数（何も import しない）と ?debug&raid=<面> の読み出し（debug-raid。game-config を import しない）。v0.10.1 S1a
       raid-menu-config.ts     殴り込みの編成の画面と Title の入口の置き方と語（何も import しない）。v0.10.1 S1b
-      gun-mount-art-config.ts 艦艇の絵の砲座の表（形ごと＝陽炎型・フレッチャー級・睦月型・駆潜艇・輸送船・扶桑型・最上・Elco 80/77・Higgins・T-38・T-14・隼艇・S ボート・大発の、砲の id の組・位置〔絵の割合〕・射界・砲口までの長さ）。何も import しない。v0.10.1 IP1
+      gun-mount-art-config.ts 艦艇の絵の砲座の表（形ごと＝陽炎型・フレッチャー級・睦月型・駆潜艇・輸送船・扶桑型・最上・Elco 80/77・Higgins・T-38・T-14・隼艇・S ボート・大発の、砲の id の組・位置〔絵の割合〕・射界・砲口までの長さ）。何も import しない。v0.10.1 IP1。v0.10.4 S1 で殴り込みの金剛型・大和型・妙高型・長良型
+      raid-capital-art-config.ts 殴り込みの戦艦 金剛型・大和型・重巡 妙高型・軽巡 長良型の絵の細部の置き方（1944 年の並び）・塔の段の表・木甲板・防波堤・主砲塔の耳。型だけを import する。v0.10.4 S1
       rescue-mission-data.ts ほか 救助（V-Q・V-U1・V-D）・機雷原（minefield-mission-data＝V-X）・任務の沿岸砲（shore-guns-mission-data＝V-U2）の検査と setup、救助の見せ方の定数（rescue-art-config・rescue-hud-config。何も import しない）・S ボートの見た目の鍵（pt-look-data）。v0.8.5
       column-mission-data.ts ほか 片道の列の艦ごとの記録（column kits）・報告（recon）・戦艦の弾薬庫（magazine）の検査と setup（V-C・V-N・V-M）と見せ方の定数（recon-hud-config・capital-art-config・capital-layout-config。何も import しない）。v0.8.2
     core/                     Phaser非依存の純粋ロジック（必ずvitestでテスト）
@@ -163,10 +164,10 @@ ww2-torpedo-boat/
       radar-art.ts            レーダーの緑の輪（初めて使う時に 1 回 generateTexture。v0.8.0）
       backdrop-art.ts         暗い陸の帯と岸の陰の海（任務の開始に 1 回。陰は艦の位置が夜ごとに揺れるので世界の破棄で消す。v0.8.1 IP1）
       rescue-art.ts           生存者の群・機雷・水路のブイ・Higgins 型・S ボート・味方の Fletcher 型の絵（Boot に 1 回 generateTexture。v0.8.5）
-      capital-*.ts            戦艦 扶桑型と重巡 最上の絵（置き方 capital-plan・描き方 capital-paint ほか。Boot に 1 回 generateTexture。v0.8.2）
+      capital-*.ts            戦艦 扶桑型と重巡 最上の絵（置き方 capital-plan・描き方 capital-paint ほか。Boot に 1 回 generateTexture。v0.8.2）。v0.10.4 S1 から殴り込みの金剛型・大和型・妙高型・長良型も同じ描き方（形ごとの細部の読み口 capital-kinds・三連装の砲塔・台なしの煙突）
       trophy-art.ts           金の杯（Title・Briefing の史実×デフォルトの印。初めて使う時に 1 回 generateTexture。v0.9.0 IP3）
       damage-smoke-art.ts     中破の煙の玉（初めて使う時に 1 回 generateTexture。v0.9.1 IP2）
-      raid-ship-art.ts        殴り込みの艦と艇の絵の用意（任務の絵の鍵を使う。無い鍵だけ同じ描き方で 1 回）。v0.10.1 S1a
+      raid-ship-art.ts        殴り込みの艦と艇の絵の用意（任務の絵の鍵を使う。無い鍵だけ同じ描き方で 1 回）。v0.10.1 S1a。v0.10.4 S1 から殴り込みだけの 4 艦の絵（tex-battleship-kongo ほか）をその面の戦闘の始めに作る（Boot は作らない）
   public/                     PWA manifest・アイコン
   tests/                      vitest
 ```

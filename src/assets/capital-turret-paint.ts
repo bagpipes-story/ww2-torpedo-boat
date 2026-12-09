@@ -4,7 +4,7 @@
 import { LIFT_SHADOW_ALPHA, LIFT_SHADOW_UNITS } from '../config/capital-art-config';
 import { DESTROYER_BARREL_UNITS, DESTROYER_TONES as T, DESTROYER_TWIN_DX } from '../config/destroyer-art-config';
 import type { DestroyerPart } from './destroyer-plan';
-import { paintPart } from './destroyer-part-paint';
+import { barrelOffsets, paintPart } from './destroyer-part-paint';
 import { ellipse, rrect, toneCss, type C } from './destroyer-pen';
 
 /** 高い主砲塔（背負い式・高い台）: 描く前に砲塔と砲身の影を下（甲板・下の砲塔の屋根）へ落とす */
@@ -17,7 +17,7 @@ function paintLiftShadow(ctx: C, base: number, p: Extract<DestroyerPart, { t: 'g
   const y = p.dir === 1 ? p.cy - p.len / 2 - p.barrel : p.cy + p.len / 2;
   const tdx = p.dx ?? DESTROYER_TWIN_DX;
   const bw = p.bw ?? DESTROYER_BARREL_UNITS;
-  for (const bx of [-tdx, tdx]) ctx.fillRect(p.cx + bx - bw / 2 + dx, y + dy, bw, p.barrel);
+  for (const bx of barrelOffsets(p.style, tdx)) ctx.fillRect(p.cx + bx - bw / 2 + dx, y + dy, bw, p.barrel);
 }
 
 /** 主砲塔の細部（u は砲の前 −len/2 → 後ろ +len/2）: 砲身の付け根の明るい防水布と暗い砲口・屋根の前の観測鏡の覆い 2・後ろの測距儀の耳（両端の明るい覆い） */
@@ -26,7 +26,7 @@ function paintTurretDetail(ctx: C, base: number, p: Extract<DestroyerPart, { t: 
   const [h, hw] = [p.len / 2, p.w / 2];
   const tdx = p.dx ?? DESTROYER_TWIN_DX;
   const bw = p.bw ?? DESTROYER_BARREL_UNITS;
-  for (const bx of [-tdx, tdx]) {
+  for (const bx of barrelOffsets(p.style, tdx)) {
     ctx.fillStyle = toneCss(base, T.super1);
     ctx.fillRect(p.cx + bx - bw * 0.8, Math.min(Y(-h), Y(-h - p.barrel * 0.1)), bw * 1.6, p.barrel * 0.1);
     ctx.fillStyle = toneCss(base, T.soot);
@@ -55,9 +55,9 @@ function paintTurretDetail(ctx: C, base: number, p: Extract<DestroyerPart, { t: 
   }
 }
 
-/** 主砲塔: 高い砲塔は下へ影 → 砲塔 → 細部 */
+/** 主砲塔: 高い砲塔は下へ影 → 砲塔 → 細部（盾つきの単装砲＝v0.10.4 S1 の長良型の 14 cm は屋根が無いので細部を描かない） */
 export function paintMainTurret(ctx: C, base: number, p: Extract<DestroyerPart, { t: 'gun' }>): void {
   if ((p.lift ?? 0) > 0) paintLiftShadow(ctx, base, p);
   paintPart(ctx, base, p);
-  paintTurretDetail(ctx, base, p);
+  if (p.style !== 'single12') paintTurretDetail(ctx, base, p);
 }

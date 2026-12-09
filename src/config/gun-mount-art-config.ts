@@ -23,7 +23,9 @@ export interface MountGroup {
 }
 
 /** 砲座の表の形（艦の絵の形 ship-art-config の ShipArtKind・艇の絵の形 boat-art-config の BoatArtKind・大発） */
-export type GunMountKind = 'kagero' | 'fletcher' | 'mutsuki' | 'subchaser' | 'transport' | 'fuso' | 'mogami' | 'elco80' | 'elco77' | 'higgins78' | 't38' | 't14' | 'h38' | 'sboat' | 'barge';
+export type GunMountKind =
+  | 'kagero' | 'fletcher' | 'mutsuki' | 'subchaser' | 'transport' | 'fuso' | 'mogami' | 'kongo' | 'yamato' | 'myoko' | 'nagara'
+  | 'elco80' | 'elco77' | 'higgins78' | 't38' | 't14' | 'h38' | 'sboat' | 'barge';
 
 /** 両舷の 1 組（右舷・左舷の順） */
 function sides(f: number, x: number, reach: number): MountSpec[] {
@@ -51,6 +53,26 @@ const FUSO_AA: readonly (readonly [number, number])[] = [
 const MOGAMI_AA: readonly (readonly [number, number])[] = [
   [0.29, 0.36], [0.29, -0.36], [0.33, 0.39], [0.33, -0.39], [0.5, 0.15], [0.5, -0.15], [0.545, 0.41], [0.545, -0.41], [0.95, 0.24], [0.95, -0.24],
   [0.11, 0.22], [0.11, -0.22], [0.15, 0.36], [0.15, -0.36], [0.6, 0.44], [0.6, -0.44], [0.62, 0.44], [0.62, -0.44],
+];
+
+/** v0.10.4 S1 の殴り込みの艦の高角砲と 25 mm（raid-capital-art-config の RAID_CAPITAL_ART の ha・aa3・aa1 の並び） */
+const KONGO_HA: readonly (readonly [number, number])[] = [[0.4, 0.33], [0.4, -0.33], [0.47, 0.34], [0.47, -0.34], [0.545, 0.33], [0.545, -0.33]];
+const KONGO_AA: readonly (readonly [number, number])[] = [
+  [0.36, 0.36], [0.36, -0.36], [0.5, 0.37], [0.5, -0.37], [0.6, 0.35], [0.6, -0.35], [0.7, 0.36], [0.7, -0.36],
+  [0.24, 0.36], [0.24, -0.36], [0.64, 0.38], [0.64, -0.38], [0.86, 0.34], [0.86, -0.34], [0.9, 0.3], [0.9, -0.3],
+];
+const YAMATO_HA: readonly (readonly [number, number])[] = [
+  [0.41, 0.33], [0.41, -0.33], [0.45, 0.35], [0.45, -0.35], [0.49, 0.35], [0.49, -0.35], [0.53, 0.35], [0.53, -0.35], [0.57, 0.35], [0.57, -0.35], [0.61, 0.33], [0.61, -0.33],
+];
+const YAMATO_AA: readonly (readonly [number, number])[] = [
+  [0.21, 0.32], [0.21, -0.32], [0.38, 0.4], [0.38, -0.4], [0.43, 0.42], [0.43, -0.42], [0.51, 0.42], [0.51, -0.42], [0.55, 0.42], [0.55, -0.42], [0.59, 0.42], [0.59, -0.42],
+  [0.7, 0.36], [0.7, -0.36], [0.74, 0.38], [0.74, -0.38], [0.17, 0.3], [0.17, -0.3], [0.27, 0.42], [0.27, -0.42], [0.66, 0.42], [0.66, -0.42], [0.8, 0.4], [0.8, -0.4],
+];
+const MYOKO_AA: readonly (readonly [number, number])[] = [
+  [0.33, 0.36], [0.33, -0.36], [0.52, 0.38], [0.52, -0.38], [0.66, 0.36], [0.66, -0.36], [0.11, 0.22], [0.11, -0.22], [0.6, 0.42], [0.6, -0.42], [0.86, 0.3], [0.86, -0.3],
+];
+const NAGARA_AA: readonly (readonly [number, number])[] = [
+  [0.56, 0.3], [0.56, -0.3], [0.62, 0.3], [0.62, -0.3], [0.27, 0.36], [0.27, -0.36], [0.5, 0.38], [0.5, -0.38], [0.7, 0.36], [0.7, -0.36], [0.78, 0.36], [0.78, -0.36],
 ];
 
 /**
@@ -98,6 +120,33 @@ export const GUN_MOUNT_GROUPS: Readonly<Record<GunMountKind, readonly MountGroup
     { guns: ['main_203mm'], mounts: [[0.13, 0, 'bow', 22], [0.205, 0, 'bow', 22], [0.275, 0, 'bow', 22]] },
     { guns: ['sec_127mm', 'aa_127mm'], mounts: [[0.4, 0.32, 'stbd', 8], [0.4, -0.32, 'port', 8], [0.44, 0.32, 'stbd', 8], [0.44, -0.32, 'port', 8]] },
     { guns: ['aa_25mm'], mounts: sideList(MOGAMI_AA, 3) },
+  ],
+  // v0.10.4 S1（殴り込みの新しい艦。位置は ship-art-config の SHIP_ART_LAYOUTS の mounts と raid-capital-art-config の細部。砲口までは砲塔の半分＋砲身 × 絵の長さ）
+  // 金剛型: 主砲塔 4 基（1・2 番は艦首・3・4 番は艦尾の射界）・舷側の砲郭 片舷 4・連装の高角砲 6・25 mm
+  kongo: [
+    { guns: ['main_356mm'], mounts: [[0.19, 0, 'bow', 32], [0.255, 0, 'bow', 32], [0.645, 0, 'stern', 32], [0.815, 0, 'stern', 32]] },
+    { guns: ['sec_152mm'], mounts: casemates(0.25, 0.56, 4, 0.427, 3) },
+    { guns: ['aa_127mm'], mounts: sideList(KONGO_HA, 10) },
+    { guns: ['aa_25mm'], mounts: sideList(KONGO_AA, 3) },
+  ],
+  // 大和型: 主砲塔 3 基（1・2 番は艦首・3 番は艦尾の射界）・中心線の 15.5 cm 三連装 2 基（前・後ろ）・連装の高角砲 片舷 6・25 mm
+  yamato: [
+    { guns: ['main_460mm'], mounts: [[0.245, 0, 'bow', 44], [0.305, 0, 'bow', 44], [0.685, 0, 'stern', 44]] },
+    { guns: ['sec_155mm'], mounts: [[0.365, 0, 'bow', 21], [0.625, 0, 'stern', 21]] },
+    { guns: ['aa_127mm'], mounts: sideList(YAMATO_HA, 10) },
+    { guns: ['aa_25mm'], mounts: sideList(YAMATO_AA, 3) },
+  ],
+  // 妙高型: 主砲塔 5 基（1〜3 番は艦首・4・5 番は艦尾の射界）・連装の高角砲 4・25 mm。data の sec_127mm は高角砲
+  myoko: [
+    { guns: ['main_203mm'], mounts: [[0.12, 0, 'bow', 22], [0.18, 0, 'bow', 22], [0.235, 0, 'bow', 22], [0.745, 0, 'stern', 22], [0.81, 0, 'stern', 22]] },
+    { guns: ['sec_127mm', 'aa_127mm'], mounts: [[0.43, 0.33, 'stbd', 8], [0.43, -0.33, 'port', 8], [0.47, 0.34, 'stbd', 8], [0.47, -0.34, 'port', 8]] },
+    { guns: ['aa_25mm'], mounts: sideList(MYOKO_AA, 3) },
+  ],
+  // 長良型: 単装 14 cm（1・2 番は艦首・舷側の 3・4 番は舷・5・6 番は艦尾の射界）・艦尾の連装の高角砲・25 mm
+  nagara: [
+    { guns: ['main_140mm'], mounts: [[0.085, 0, 'bow', 11], [0.14, 0, 'bow', 11], [0.245, 0.29, 'stbd', 11], [0.245, -0.29, 'port', 11], [0.7, 0, 'stern', 11], [0.81, 0, 'stern', 11]] },
+    { guns: ['aa_127mm'], mounts: [[0.9, 0, 'stern', 10]] },
+    { guns: ['aa_25mm'], mounts: sideList(NAGARA_AA, 3) },
   ],
   // Elco 80（us_02・us_06 の自艇・敵の米PT・殴り込みの艇）: 艇尾の 40 mm（ストアの 37mm も）と、左右の連装 .50 の銃座・艇首の 20 mm
   elco80: [

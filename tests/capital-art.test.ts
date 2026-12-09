@@ -70,7 +70,7 @@ describe('見分けの鍵（L30・D-A1・D-A2）と 1944 年の並び（v0.8.2 S
     const towers = [...capitalPlan('fuso', FUSO.L, FUSO.B).parts, ...capitalPlan('mogami', MOGAMI.L, MOGAMI.B).parts].filter((p): p is Extract<DestroyerPart, { t: 'pagoda' }> => p.t === 'pagoda');
     expect(towers.map((p) => p.style).sort()).toEqual(['fuso', 'fusoAft', 'mogami']);
     for (const p of towers) {
-      expect(p.tiers).toBe(CAPITAL_TOWER_ROWS[p.style].length);
+      expect(p.tiers).toBe(CAPITAL_TOWER_ROWS[p.style as 'fuso' | 'fusoAft' | 'mogami'].length); // v0.10.4 S1: 塔の名の型が殴り込みの艦の名まで広がった（13 任務の 2 隻はこの表のまま）
       const areas: number[] = [];
       for (let k = 0; k < p.tiers; k++) {
         const [x, y, w, h] = pagodaTier(p, k);

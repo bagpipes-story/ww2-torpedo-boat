@@ -11,11 +11,14 @@
  * aa3・aa1: 25 mm の三連装・単装 [位置, x]。tubes・tubeSize: 発射管 [位置, x] と [幅（B 倍）, 長さ（L の割合）, 連装の数]。catapults・catapultSize: [位置, x, 角度] と [長さ（L の割合）, 幅（単位）]。
  * planes: 置いた水上機 [位置, x, 角度, 複葉 1・単葉 0]。deck・deckPlanes: 後部の飛行甲板 [前, 後, 前の幅, 後ろの幅（B 倍）, レールの数] と、その上に艦首側から並べる水上機（複葉 1・単葉 0）。
  * cranes: [柱の位置, 柱の x, 先の位置, 先の x]。boats・boatSize: 短艇 [位置, x] と [幅, 長さ（単位）]（舷側寄りにダビット 2）。lockers: 甲板の小物 [位置, x]。yardHalfB: マストの桁の半分（B 倍）
+ * v0.10.4 S1（殴り込みの新しい艦。config/raid-capital-art-config。扶桑型・最上には無い欄＝今の絵は同じ）: style 主砲の描き方（無ければ連装）・aftTower 後部の上部構造の段の表（無ければ fusoAft）・
+ * sec 中心線の副砲塔（大和型の 15.5 cm 三連装: at [位置, 砲身の向き, 段]・size [幅（B 倍）, 長さ, 砲身（L の割合）, 太さ, 間隔（単位）]・ears）・wing 舷側の単装の主砲 [位置, x, 向き]（長良型の 3・4 番）・
+ * funnel 'plain' は煙突を台なしの楕円に（探照灯の台を描かない）
  */
 export interface CapitalDetail {
   readonly turret: readonly [number, number, number, number];
   readonly lifts: readonly number[];
-  readonly tower: 'fuso' | 'mogami';
+  readonly tower: CapitalTowerName;
   readonly aftHouse: readonly [number, number, number] | null;
   readonly stack: readonly [number, number, boolean];
   readonly casemates: readonly [number, number, number] | null;
@@ -35,7 +38,14 @@ export interface CapitalDetail {
   readonly boatSize: readonly [number, number];
   readonly lockers: readonly (readonly [number, number])[];
   readonly yardHalfB: number;
+  readonly style?: 'triple' | 'single12';
+  readonly aftTower?: CapitalTowerName;
+  readonly sec?: { readonly at: readonly (readonly [number, 1 | -1, number])[]; readonly size: readonly [number, number, number, number, number]; readonly ears: number };
+  readonly wing?: readonly (readonly [number, number, 1 | -1])[];
+  readonly funnel?: 'plain';
 }
+/** 塔の段の表の名（扶桑型・最上はここの CAPITAL_TOWER_ROWS、v0.10.4 S1 の殴り込みの艦は raid-capital-art-config の RAID_TOWER_ROWS） */
+export type CapitalTowerName = 'fuso' | 'fusoAft' | 'mogami' | 'kongo' | 'kongoAft' | 'yamato' | 'yamatoAft' | 'myoko' | 'nagara';
 const pair = (f: number, x: number): [number, number][] => [[f, x], [f, -x]];
 export const CAPITAL_DETAILS: Readonly<Record<'fuso' | 'mogami', CapitalDetail>> = {
   // 山城（1944 年）: 主砲塔 1・2（2 が背負い式で 1 の上へ）・塔の艦橋・3（後ろ向き・高い台）・煙突と探照灯の台・4（後ろ向き）・後部の上部構造と後檣とデリック・5（背負い式）・6、

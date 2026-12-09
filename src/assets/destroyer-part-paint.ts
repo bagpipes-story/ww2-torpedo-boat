@@ -1,8 +1,13 @@
 // v0.7.0 IP2（U8）: 駆逐艦の部品の描き方（Phaser に依らない。assets/destroyer-paint が甲板の後に呼ぶ）: 高い物の陰（右舷・艦尾へずらす）と、砲（連装の砲塔・単装の密閉の砲塔・盾つきの砲）・
 // 発射管（筒の陰影と盾）・艦橋（段・窓・測距儀や方位盤）・煙突（胴の陰影・冠・煤の口）・マスト（桁）・短艇・機銃の台・甲板の小物。どれも明るい側（左）と暗い側（右）・屋根の光・縁の線を持つ。
-import { DESTROYER_BARREL_UNITS, DESTROYER_SHADOW_DX, DESTROYER_SHADOW_DY, DESTROYER_TONES as T, DESTROYER_TWIN_DX } from '../config/destroyer-art-config';
+import { DESTROYER_BARREL_UNITS, DESTROYER_SHADOW_DX, DESTROYER_SHADOW_DY, DESTROYER_TONES as T, DESTROYER_TWIN_DX, type DestroyerGunStyle } from '../config/destroyer-art-config';
 import type { DestroyerPart } from './destroyer-plan';
 import { ellipse, rrect, toneCss, xGrad, type C } from './destroyer-pen';
+
+/** 砲身の横の位置（砲の中心から）: 連装は ±dx・三連装は −dx・0・+dx（v0.10.4 S1）・単装は 0。描くのは起動時と戦闘の始めだけ（毎フレームではない） */
+export function barrelOffsets(style: DestroyerGunStyle, dx: number): number[] {
+  return style === 'twin' ? [-dx, dx] : style === 'triple' ? [-dx, 0, dx] : [0];
+}
 
 /** 高い物の陰の形（甲板に落ちる。右舷・艦尾へずらして描く） */
 export function shadowOf(ctx: C, p: DestroyerPart): void {
@@ -27,7 +32,7 @@ export function shadowOf(ctx: C, p: DestroyerPart): void {
       const y = p.dir === 1 ? p.cy - p.len / 2 - p.barrel : p.cy + p.len / 2;
       const tdx = p.dx ?? DESTROYER_TWIN_DX; // 戦艦・重巡の砲塔だけ任意の欄（v0.8.2 S2b）。無ければ今の値
       const bw = p.bw ?? DESTROYER_BARREL_UNITS;
-      for (const bx of p.style === 'twin' ? [-tdx, tdx] : [0]) ctx.fillRect(p.cx + bx - bw / 2 + dx, y + dy, bw, p.barrel);
+      for (const bx of barrelOffsets(p.style, tdx)) ctx.fillRect(p.cx + bx - bw / 2 + dx, y + dy, bw, p.barrel);
     }
   }
 }
@@ -41,7 +46,7 @@ function paintGun(ctx: C, base: number, p: Extract<DestroyerPart, { t: 'gun' }>)
   const tip = Y(-h - p.barrel);
   const tdx = p.dx ?? DESTROYER_TWIN_DX; // 戦艦・重巡の砲塔の砲身の間隔と太さ（v0.8.2 S2b）。無ければ今の値
   const bw = p.bw ?? DESTROYER_BARREL_UNITS;
-  const barrels = p.style === 'twin' ? [-tdx, tdx] : [0];
+  const barrels = barrelOffsets(p.style, tdx);
   for (const dx of barrels) {
     const bx = p.cx + dx - bw / 2;
     ctx.fillStyle = toneCss(base, T.dark);
@@ -50,8 +55,8 @@ function paintGun(ctx: C, base: number, p: Extract<DestroyerPart, { t: 'gun' }>)
     ctx.fillRect(bx, Math.min(front, tip), bw * 0.4, p.barrel + 1);
   }
   ctx.fillStyle = xGrad(ctx, base, p.cx - hw, p.cx + hw, [[0, T.turretLight], [0.55, (T.turretLight + T.turretDark) / 2], [1, T.turretDark]]);
-  if (p.style === 'twin') {
-    // 前が細く後ろが丸い砲塔
+  if (p.style === 'twin' || p.style === 'triple') {
+    // 前が細く後ろが丸い砲塔（三連装も同じ形。v0.10.4 S1）
     const r = Math.min(hw * 0.7, h * 0.8);
     ctx.beginPath();
     ctx.moveTo(p.cx - hw * 0.72, Y(-h));

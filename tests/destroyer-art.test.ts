@@ -30,6 +30,11 @@ const SHIPS: { kind: DestroyerKind | CapitalKind; L: number; B: number; base: nu
   { kind: 'subchaser', ...dims('ijn_subchaser'), base: PALETTE_ENEMY.deck }, // v0.8.1 S2b（D-A2。102 × 13.4 単位）
   { kind: 'fuso', ...dims('ijn_battleship_fuso'), base: PALETTE_ENEMY.deck }, // v0.8.2 S2b（D-A1。425.5 × 66.2 単位）
   { kind: 'mogami', ...dims('ijn_cruiser_mogami'), base: PALETTE_ENEMY.deck }, // v0.8.2 S2b（D-A2。401.2 × 40.4 単位）
+  // v0.10.4 S1: 殴り込みの戦艦 金剛型・大和型・重巡 妙高型・軽巡 長良型（同じ描き方＝同じ決まり。並びの見分けは tests/raid-capital-art）
+  { kind: 'kongo', ...dims('ijn_battleship_kongo'), base: PALETTE_ENEMY.deck },
+  { kind: 'yamato', ...dims('ijn_battleship_yamato'), base: PALETTE_ENEMY.deck },
+  { kind: 'myoko', ...dims('ijn_cruiser_myoko'), base: PALETTE_ENEMY.deck },
+  { kind: 'nagara', ...dims('ijn_cruiser_nagara'), base: PALETTE_ENEMY.deck },
 ];
 
 function hsv(r: number, g: number, b: number): { h: number; s: number } {

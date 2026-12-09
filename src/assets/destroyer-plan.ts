@@ -6,13 +6,17 @@ import {
   DESTROYER_BARREL_LEN, DESTROYER_BOAT_LEN_UNITS, DESTROYER_SHORT_BARREL_SHARE, DESTROYER_BOAT_W_UNITS, DESTROYER_DETAILS, DESTROYER_LOCKER_UNITS, DESTROYER_TWIN_LEN, type DestroyerBridgeStyle, type DestroyerDetail,
   type DestroyerGunStyle,
 } from '../config/destroyer-art-config';
+import type { CapitalTowerName } from '../config/capital-layout-config';
 import { hullHalfWidthAt, hullOutline, type Pt } from './boat-shape';
 
 export type DestroyerKind = 'kagero' | 'fletcher' | 'mutsuki' | 'subchaser'; // 駆潜艇は v0.8.1 S2b（us_06 のハード）
-/** 戦艦 扶桑型・重巡 最上（v0.8.2 S2b。us_05。置き方は assets/capital-plan。同じ DestroyerPlan の形で destroyer-paint が描く） */
-export type CapitalKind = 'fuso' | 'mogami';
-/** 塔の段の表の名（v0.8.2 S2c。config/capital-layout-config の CAPITAL_TOWER_ROWS: 山城の塔の艦橋・山城の後部の上部構造・最上の塔の艦橋） */
-export type CapitalTower = 'fuso' | 'fusoAft' | 'mogami';
+/**
+ * 戦艦 扶桑型・重巡 最上（v0.8.2 S2b。us_05。置き方は assets/capital-plan。同じ DestroyerPlan の形で destroyer-paint が描く）と、
+ * v0.10.4 S1 の殴り込みの戦艦 金剛型・大和型・重巡 妙高型・軽巡 長良型（細部は config/raid-capital-art-config。殴り込みの戦闘の始めに 1 回＝assets/raid-ship-art）
+ */
+export type CapitalKind = 'fuso' | 'mogami' | 'kongo' | 'yamato' | 'myoko' | 'nagara';
+/** 塔の段の表の名（v0.8.2 S2c。config/capital-layout-config の CAPITAL_TOWER_ROWS: 山城の塔の艦橋・山城の後部の上部構造・最上の塔の艦橋。v0.10.4 S1 の殴り込みの艦は RAID_TOWER_ROWS） */
+export type CapitalTower = CapitalTowerName;
 
 /**
  * 置いた部品（世界単位。cx・cy は中心、w は横・len は縦の大きさ）。砲の dx・bw は連装の砲身の間隔（中心から）と太さ（v0.8.2 S2b の戦艦・重巡の砲塔だけ。無ければ destroyer-art-config の値）。
