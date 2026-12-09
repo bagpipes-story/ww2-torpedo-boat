@@ -27,7 +27,7 @@ describe('data/raid.json（殴り込みモード）', () => {
     expect(r.player.boatId).toBe('us_elco80');
     expect(r.bands.map((b) => [b.squads, b.destroyers, b.winMinPct, b.winMaxPct])).toEqual([[1, 0, 0, 3], [2, 0, 10, 25], [3, 0, 30, 50], [4, 2, 65, 85]]);
     // 面の狙い（全戦力の一番良い方針）は 2 面から下がり続ける（2〜5 面はユーザーの決め U-A5・6〜10 面は v0.10.4 S0 の設計の既定）
-    expect(r.stages.slice(1).map((s) => [s.winMinPct, s.winMaxPct])).toEqual([[55, 70], [40, 55], [25, 40], [15, 30], [12, 27], [10, 24], [8, 21], [6, 18], [4, 15]]);
+    expect(r.stages.slice(1).map((s) => [s.winMinPct, s.winMaxPct])).toEqual([[55, 70], [40, 55], [25, 40], [15, 30], [12, 27], [10, 24], [8, 21], [6, 18], [0, 8]]);
   });
 
   it('全体方針の番号は enabled の語の順（ユーザーの決め U-A3: 強襲・陽動＋奇襲・包囲連携・波状攻撃・自動）', () => {

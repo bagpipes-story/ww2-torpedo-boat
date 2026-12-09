@@ -50,14 +50,17 @@ export interface RaidMainShellArt {
 export const RAID_MAIN_SHELL_ART: Readonly<Record<string, RaidMainShellArt>> = {
   main_356mm: { column: 0.6, blast: 0.5 },
   main_203mm: { column: 0.4, blast: 0.35 },
+  // v0.10.4 S0: 大和型の 46 cm（35.6 cm より一回り大きい＝口径の比 約 1.3 倍。魚雷の命中の柱よりは小さい）
+  main_460mm: { column: 0.75, blast: 0.65 },
 };
 /** 表に無い主砲の id（data に主砲を足した時。tests/raid-ip3 が今の記録の id はみな表にあると確かめる）は小さい方 */
 export const RAID_MAIN_SHELL_ART_FALLBACK: RaidMainShellArt = { column: 0.4, blast: 0.35 };
 /**
- * 主砲の水柱の枠（1 本は霧まで 6.2 秒。主砲を持つのは面ごとに旗艦 1 隻で、扶桑型は約 3.3 秒・最上は 5 秒に 1 発＝倍速の扶桑型で同時に約 4 本。尽きれば一番古い枠を使い直す。
+ * 主砲の水柱の枠（1 本は霧まで 6.2 秒。v0.10.3 までは主砲を持つのは面ごとに旗艦 1 隻で枠 6。v0.10.4 S0 から面に最大 5 隻＝10 面の大和型・金剛型 2・妙高型 2 で 1 分に 77.5 発・
+ * 倍速で同時に約 17 本＝枠 18。尽きれば一番古い枠を使い直す。
  * 落ちる水滴のプールは任務の柱と同じ COLUMN_RAIN_POOL）
  */
-export const RAID_MAIN_COLUMN_SLOTS = 6;
+export const RAID_MAIN_COLUMN_SLOTS = 18;
 /**
  * v0.10.1 IP2: 護衛の駆逐艦が味方の駆逐艦へ撃つ九三式の絵（systems/raid-torpedo-view の 2 つ目）: 魚雷の絵の色（味方の魚雷と見分ける赤み）・雷跡の点の濃さの倍（九三式は航跡がほぼ見えない＝薄く。
  * 0 にはしない＝上から見る殴り込みの画面で向かってくるのが分かる）・雷跡の点のプール（護衛 6 隻 × 8 本）
