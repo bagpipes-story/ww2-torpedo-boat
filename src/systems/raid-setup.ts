@@ -2,12 +2,14 @@
 // systems/destroyer-setup・config/magazine-data）で、殴り込みだけの値は data/raid.json（config/raid-data の検査 V-G1〜V-G7 を通す）。面（1〜。6 面からは伸び）ごとに敵が替わる。
 // Phaser 非依存・window を読まない（模擬と tests、後の段の世界が使う）。S0 は装備デフォルト・史実モードなし（ストアの装備と史実モードを殴り込みに通すのは後の段）。
 import { getBoatDamageParams, getBoatRecord, getBoatSmokeParams, getBoatTorpedoCount, getEnemyRecord, getEnemyShipGuns, getTorpedoRecord, getVisibilityParams, type GameData } from '../config/game-data';
+import { shipClassOf } from '../config/column-mission-data';
 import { magazineRuleOf } from '../config/magazine-data';
 import { getTorpedoDefenseParams, raidHullHp, torpedoWakeVisible, validateRaid } from '../config/raid-data';
 import { FIXED_STEP_S } from '../config/step-config';
 import { boatParamsFromData } from '../core/boat-motion';
 import type { GunParams, GunneryParams } from '../core/gunnery';
 import { raidDoctrineIndex, raidStageRule, type RaidRules } from '../core/raid-data';
+import { RAID_SHIP_CLASS_IDS } from '../core/raid-events';
 import { RAID_FLAGSHIP, type RaidForce, type RaidSetup, type RaidShipKit, type RaidStageSetup } from '../core/raid-types';
 import { torpedoParamsFromData, torpedoReliabilityFromData } from '../core/torpedo';
 import { torpedoDefenseEngagements } from '../core/torpedo-defense';
@@ -25,6 +27,7 @@ function shipKit(data: GameData, rules: RaidRules, enemyId: string, hitsOverride
   const hullM = d.spec.lengthM * d.spec.hitScale;
   return {
     enemyId, ...d.spec, ai: d.shipAi, gunnery: d.gunnery, passRadius2: d.passRadius2, baseDetectM: d.baseDetectM, hullHp: raidHullHp(data, enemyId), magazine: magazineRuleOf(data, enemyId),
+    classCode: Math.max(0, (RAID_SHIP_CLASS_IDS as readonly string[]).indexOf(shipClassOf(data, enemyId))),
     lightGunnery: { ...d.gunnery, guns: d.gunnery.guns.filter((g) => !prio.includes(g.id)) }, priorityGunnery: groupOf(d.gunnery.guns.filter((g) => prio.includes(g.id))), mainGunnery: groupOf(getEnemyShipGuns(data, enemyId)),
     torpedoTubes: tubes, tubeOffsetsM: tubePositions.map((f) => (0.5 - f) * hullM),
   };

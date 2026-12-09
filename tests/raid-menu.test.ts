@@ -19,7 +19,7 @@ import { mpsToKt } from '../src/core/units';
 import { raidStageSetup } from '../src/systems/raid-setup';
 import { RAID_DOCTRINE_JA, raidEndPanelLines, raidStageJa } from '../src/ui/raid-lines';
 import {
-  RAID_DOCTRINE_DESC_JA, raidDestroyersJa, raidDoctrineIndexOf, raidEnemyNameJa, raidOwnedLabelJa, raidSquadsJa, raidStageStateJa, raidStageSubJa, raidTitleSubJa,
+  RAID_DOCTRINE_DESC_JA, raidDestroyersJa, raidDoctrineIndexOf, raidEnemyNameJa, raidEscortBattleships, raidOwnedLabelJa, raidSquadsJa, raidStageStateJa, raidStageSubJa, raidTitleSubJa,
 } from '../src/ui/raid-menu-texts';
 import { textWidthPx } from './pt-ui-kit';
 import { RAID_SETUP, raidWorld } from './raid-kit';
@@ -98,11 +98,12 @@ describe('編成の画面の置き方（config/raid-menu-config）', () => {
   it('札とボタンの字が収まる（いちばん狭い 1,280）: 面の札（題と右の状態・2 行目）・方針の 5 つ・隊と駆逐艦の札', () => {
     const w = 1280;
     const card = raidMenuStageRects(w).card;
-    for (let n = 1; n <= 8; n++) {
+    // v0.10.4 S0: 手作りの 10 面と伸びの面（護衛に戦艦がいる面は「（戦艦 N）」が付く）
+    for (let n = 1; n <= 13; n++) {
       const sg = raidStageSetup(gameData, RULES, n);
       const flag = sg.kits[0]!;
       const title = raidStageJa(n, RULES.stages[n - 1]?.nameJa ?? '');
-      const sub = raidStageSubJa(raidEnemyNameJa(gameData, flag.enemyId), flag.hitsToSink, sg.kits.length - 1, mpsToKt(sg.fleetSpeedMps), sg.durationS);
+      const sub = raidStageSubJa(raidEnemyNameJa(gameData, flag.enemyId), flag.hitsToSink, sg.kits.length - 1, mpsToKt(sg.fleetSpeedMps), sg.durationS, raidEscortBattleships(sg));
       expect(textWidthPx(title, RAID_MENU_STAGE_TITLE_PX) + textWidthPx('勝利済み', RAID_MENU_STAGE_STATE_PX) + 3 * 24, `${n} 面`).toBeLessThanOrEqual(card.w);
       expect(textWidthPx(sub, RAID_MENU_STAGE_SUB_PX) + 2 * 24, `${n} 面 ${sub}`).toBeLessThanOrEqual(card.w);
     }
@@ -118,6 +119,9 @@ describe('編成の画面の置き方（config/raid-menu-config）', () => {
 describe('編成の画面の文（ui/raid-menu-texts）', () => {
   it('面の札・状態・隊と駆逐艦・手持ち・Title の 2 行目・艦の名・方針の説明の並び', () => {
     expect(raidStageSubJa('戦艦（扶桑型）', 8, 4, 12, 420)).toBe('旗艦 戦艦（扶桑型）・魚雷 8 本で沈む ・ 護衛 4 隻 ・ 12 kt ・ 夜明けまで 7:00');
+    // v0.10.4 S0: 護衛に戦艦がいる面
+    expect(raidStageSubJa('戦艦（大和型）', 20, 11, 14, 420, 2)).toBe('旗艦 戦艦（大和型）・魚雷 20 本で沈む ・ 護衛 11 隻（戦艦 2） ・ 14 kt ・ 夜明けまで 7:00');
+    expect([1, 5, 6, 7, 8, 9, 10].map((n) => raidEscortBattleships(raidStageSetup(gameData, RULES, n)))).toEqual([0, 0, 1, 1, 0, 1, 2]);
     expect([raidStageStateJa(1, 2), raidStageStateJa(2, 2)]).toEqual(['勝利済み', '未勝利']);
     expect([raidSquadsJa(2, 3), raidDestroyersJa(1), raidOwnedLabelJa(1, 0), raidTitleSubJa(3)]).toEqual(['2 隊（6 隻）', '駆逐艦 1 隻', '編成（手持ち: 隊 1・駆逐艦 0 隻）', '届いた面 3 面']);
     expect(raidOwnedLabelJa(4, 3, ['遠距離雷撃', '応急修理'])).toBe('編成（手持ち: 隊 4・駆逐艦 3 隻 ・ 補強: 遠距離雷撃・応急修理）'); // v0.10.3

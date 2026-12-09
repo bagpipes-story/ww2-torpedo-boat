@@ -57,6 +57,8 @@ export interface RaidShipKit {
   readonly baseDetectM: number;
   readonly hullHp: number;
   readonly magazine: MagazinePlan | null;
+  /** v0.10.4 S0: 艦種の番号（core/raid-events の RAID_SHIP_CLASS_IDS。護衛の知らせ「護衛の戦艦に命中」の名詞だけが読む） */
+  readonly classCode: number;
   /**
    * v0.10.1 IP2（味方の駆逐艦がいる夜だけ使う）: 砲の組。light＝今の目標（照らした艇か艦）を撃つ砲・priority＝見えている味方の駆逐艦を先に撃つ砲（data の enemy.ship_fire.priority_gun_ids。
    * 無ければ null）・main＝記録の ship_guns（主砲。味方の駆逐艦だけを撃つ。無ければ null）。味方の駆逐艦のいない夜は gunnery（記録の全部の砲）のまま

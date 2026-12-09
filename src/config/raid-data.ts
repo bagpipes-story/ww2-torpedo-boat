@@ -1,5 +1,5 @@
 // 殴り込みモード（v0.10.0 S0・S0b で全体方針と面。data/raid.json）の Boot の検査 V-G1〜V-G8（壊れていれば Boot で止まる。例外は鍵を名指す日本語）。window を読まない（tests と scripts から読める）。
-// V-G1 形（core/raid-data の raidRulesFromData: 鍵はちょうど表のとおり・数の範囲・方針の語は 5 つの順・面は手作りの 5 つ）
+// V-G1 形（core/raid-data の raidRulesFromData: 鍵はちょうど表のとおり・数の範囲・方針の語は 5 つの順・面は手作りの 10（v0.10.4 S0 で 5 → 10））
 // V-G2 名指した記録がある: 艇（運動・魚雷 1 本以上・煙幕・被害）・魚雷・味方の駆逐艦と、面ごとの旗艦と護衛（AI と反撃の記録・hull_hp）。旗艦は ship_class が battleship か heavy_cruiser
 //   （v0.10.1 IP2: 護衛の雷撃の魚雷と艦の記録・面の艦の主砲 ship_guns の形・ship_fire.priority_gun_ids は面の艦の guns にある・torpedo_attack.ship_ids は面の艦）
 //   （v0.10.3 IP3: 味方の駆逐艦の砲が撃つ allies.gun_target_ids は面の艦で、どの面の旗艦でもない）

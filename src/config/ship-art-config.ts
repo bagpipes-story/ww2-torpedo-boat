@@ -13,6 +13,8 @@ export const SHIP_ART_KEY_BY_ENEMY: Readonly<Record<string, string>> = {
   ijn_subchaser: 'tex-subchaser', // v0.8.1 S2b（D-A2）: us_06 のハードの駆潜艇（第13号型）＝新しい形 'subchaser' を敵の色で（Boot の generatePicketTextures が hard の picket_enemy_id から 1 回）
   // v0.8.2 S2b（spec-v0820 D-A1・D-A2）: us_05 の列の戦艦（扶桑型）と重巡（最上）＝新しい形 'fuso'・'mogami' を敵の色で（Boot の generateColumnTextures が transit.column から 1 回ずつ）
   ijn_battleship_fuso: 'tex-battleship-fuso', ijn_cruiser_mogami: 'tex-cruiser-mogami',
+  // v0.10.4 S0: 殴り込みの新しい艦の代用（S1 で金剛型・大和型・妙高型・長良型の絵を描くまで。長良型は既定の駆逐艦の絵）
+  ijn_battleship_kongo: 'tex-battleship-fuso', ijn_battleship_yamato: 'tex-battleship-fuso', ijn_cruiser_myoko: 'tex-cruiser-mogami',
 };
 export function shipArtKey(enemyId: string): string {
   return SHIP_ART_KEY_BY_ENEMY[enemyId] ?? SHIP_ART_DEFAULT_KEY;

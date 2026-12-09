@@ -70,13 +70,15 @@ export class RaidFxBridge implements RaidFx {
     if (w === null) return;
     const s = w.ships[shipIndex]!;
     if (shipIndex === RAID_FLAGSHIP) pushRaidEvent(this.events, dud ? RAID_EV_FLAG_DUD : RAID_EV_FLAG_HIT, s.hitsTaken + 1, s.kit.hitsToSink, w.nowS);
-    else pushRaidEvent(this.events, dud ? RAID_EV_ESCORT_DUD : RAID_EV_ESCORT_HIT, shipIndex, 0, w.nowS);
+    else pushRaidEvent(this.events, dud ? RAID_EV_ESCORT_DUD : RAID_EV_ESCORT_HIT, shipIndex, s.kit.classCode, w.nowS);
   }
 
   onShipSinking(shipIndex: number, magazine: boolean): void {
     const w = this.w;
     if (w === null) return;
-    pushRaidEvent(this.events, shipIndex === RAID_FLAGSHIP ? RAID_EV_FLAG_SUNK : RAID_EV_ESCORT_SUNK, magazine ? 1 : 0, shipIndex, w.nowS);
+    const mag = magazine ? 1 : 0;
+    // v0.10.4 S0: 護衛は艦種を a に重ねる（駆逐艦は 0＝今までと同じ値）
+    pushRaidEvent(this.events, shipIndex === RAID_FLAGSHIP ? RAID_EV_FLAG_SUNK : RAID_EV_ESCORT_SUNK, shipIndex === RAID_FLAGSHIP ? mag : mag + 2 * w.ships[shipIndex]!.kit.classCode, shipIndex, w.nowS);
   }
 
   onUnitSunk(unit: number): void {

@@ -83,14 +83,17 @@ describe('既定の data（us_05 の第三部隊。spec §4.1 D-M2・D-M3・§4.
     const t = getTransitParams(gameData, getPrototypeMission(gameData, 'us_05'), { dx: 92.6, dy: -80, dh: 0 }, false)!;
     expect([t.inbound.laneY, t.enterS, t.enterAtS![0]]).toEqual([2320, p.enterAtS[0], p.enterAtS[0]]);
   });
-  it('艦種（ship_class）: 新しい 2 記録だけが持ち、ほかは destroyer（今の記録に足さない）', () => {
+  it('艦種（ship_class）: 新しい記録（v0.8.2 の 2 つと v0.10.4 S0 の殴り込みの 4 つ）だけが持ち、ほかは destroyer（今の記録に足さない）', () => {
     const withClass = (gameData.enemies.enemies as unknown as Rec[]).filter((e) => e['ship_class'] !== undefined).map((e) => [e['id'], e['ship_class']]);
-    expect(withClass).toEqual([['ijn_battleship_fuso', 'battleship'], ['ijn_cruiser_mogami', 'heavy_cruiser']]);
+    expect(withClass).toEqual([
+      ['ijn_battleship_fuso', 'battleship'], ['ijn_cruiser_mogami', 'heavy_cruiser'],
+      ['ijn_battleship_kongo', 'battleship'], ['ijn_battleship_yamato', 'battleship'], ['ijn_cruiser_myoko', 'heavy_cruiser'], ['ijn_cruiser_nagara', 'light_cruiser'],
+    ]);
     expect([shipClassOf(gameData, 'ijn_destroyer'), shipClassOf(gameData, 'ijn_transport'), shipClassOf(gameData, 'ijn_battleship_fuso')]).toEqual(['destroyer', 'destroyer', 'battleship']);
-    expect(SHIP_CLASSES).toEqual(['destroyer', 'heavy_cruiser', 'battleship']);
+    expect(SHIP_CLASSES).toEqual(['destroyer', 'heavy_cruiser', 'battleship', 'light_cruiser']);
     const d = clone();
     ((d.enemies.enemies as unknown as Rec[]).find((e) => e['id'] === 'ijn_subchaser')!)['ship_class'] = 'carrier';
-    expect(() => validateColumnMissions(d)).toThrow(/enemies\.json の ijn_subchaser\.ship_class は destroyer・heavy_cruiser・battleship のどれか（carrier。V-C2/);
+    expect(() => validateColumnMissions(d)).toThrow(/enemies\.json の ijn_subchaser\.ship_class は destroyer・heavy_cruiser・battleship・light_cruiser のどれか（carrier。V-C2/);
   });
   it('検査の定数と Boot の順（海峡の両岸・止まった艦・水上機の検査の後に 1 回）', () => {
     expect([TRANSIT_MAX_SHIPS, COLUMN_GAP_MIN_S, COLUMN_CHECK_LANE_MARGIN_M, COLUMN_CHECK_DAWN_MARGIN_S, COLUMN_CHECK_START_CLEAR_M, COLUMN_CHECK_START_WINDOW_S, ...COLUMN_REJOIN_RANGE_S]).toEqual([8, 5, 200, 20, 1500, 10, 10, 120]);

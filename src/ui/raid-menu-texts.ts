@@ -2,6 +2,8 @@
 // 方針の説明は CLAUDE.md §2「殴り込みモード」の全体方針（ユーザーの決め U-A3）と core/raid-doctrine の動き（自動の選びは data の doctrines.auto）を短くした物。
 import type { GameData } from '../config/game-data';
 import { RAID_DOCTRINE_AUTO, RAID_DOCTRINE_IDS } from '../core/raid-data';
+import { RAID_SHIP_CLASS_IDS } from '../core/raid-events';
+import type { RaidStageSetup } from '../core/raid-types';
 import { raidClockJa } from './raid-lines';
 
 /** 全体方針の説明（RAID_DOCTRINE_IDS と同じ並び: 強襲・陽動＋奇襲・包囲連携・波状攻撃・自動） */
@@ -19,9 +21,21 @@ export function raidDoctrineIndexOf(id: string): number {
   return i >= 0 ? i : RAID_DOCTRINE_AUTO;
 }
 
-/** 面の札の 2 行目: 「旗艦 戦艦（扶桑型）・魚雷 8 本で沈む ・ 護衛 4 隻 ・ 12 kt ・ 夜明けまで 7:00」 */
-export function raidStageSubJa(flagNameJa: string, flagHitsToSink: number, escorts: number, fleetKt: number, durationS: number): string {
-  return `旗艦 ${flagNameJa}・魚雷 ${flagHitsToSink} 本で沈む ・ 護衛 ${escorts} 隻 ・ ${Math.round(fleetKt)} kt ・ 夜明けまで ${raidClockJa(durationS)}`;
+/**
+ * 面の札の 2 行目: 「旗艦 戦艦（扶桑型）・魚雷 8 本で沈む ・ 護衛 4 隻 ・ 12 kt ・ 夜明けまで 7:00」。v0.10.4 S0: 護衛に戦艦がいる面は「護衛 11 隻（戦艦 2）」
+ * （重巡・軽巡まで並べると 1,280 の札に収まらない＝戦艦だけ。ユーザーの要望「戦艦の数が増えたり」）
+ */
+export function raidStageSubJa(flagNameJa: string, flagHitsToSink: number, escorts: number, fleetKt: number, durationS: number, escortBattleships = 0): string {
+  const bb = escortBattleships > 0 ? `（戦艦 ${escortBattleships}）` : '';
+  return `旗艦 ${flagNameJa}・魚雷 ${flagHitsToSink} 本で沈む ・ 護衛 ${escorts} 隻${bb} ・ ${Math.round(fleetKt)} kt ・ 夜明けまで ${raidClockJa(durationS)}`;
+}
+
+/** v0.10.4 S0: 面の護衛のうち戦艦の数（面の札の「護衛 11 隻（戦艦 2）」。艦種の番号は core/raid-events の RAID_SHIP_CLASS_IDS） */
+export function raidEscortBattleships(sg: Pick<RaidStageSetup, 'kits'>): number {
+  const bb = RAID_SHIP_CLASS_IDS.indexOf('battleship');
+  let n = 0;
+  for (let i = 1; i < sg.kits.length; i++) if (sg.kits[i]!.classCode === bb) n++;
+  return n;
 }
 
 /** 艦の日本語の名（enemies.json の name_ja。無ければ id のまま） */

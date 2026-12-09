@@ -39,7 +39,7 @@ import { equippedStoreItems, loadStoreState } from '../systems/store-storage';
 import { loadoutSubJa, walletJa } from '../ui/store-texts';
 import { MenuButton, addBuildLabel, menuWrapStyle } from '../ui/menu-ui';
 import { RAID_DOCTRINE_JA, raidStageJa } from '../ui/raid-lines';
-import { RAID_DOCTRINE_DESC_JA, raidDestroyersJa, raidEnemyNameJa, raidOwnedLabelJa, raidSquadsJa, raidStageStateJa, raidStageSubJa } from '../ui/raid-menu-texts';
+import { RAID_DOCTRINE_DESC_JA, raidDestroyersJa, raidEnemyNameJa, raidEscortBattleships, raidOwnedLabelJa, raidSquadsJa, raidStageStateJa, raidStageSubJa } from '../ui/raid-menu-texts';
 
 /** 値の札（枠と字。押せない） */
 interface ValueCard {
@@ -198,7 +198,7 @@ export class RaidMenuScene extends Phaser.Scene {
     const flag = sg.kits[0]!;
     const rule = this.rules.stages[v - 1];
     RaidMenuScene.put(this.stageCard?.title, raidStageJa(v, rule ? rule.nameJa : ''));
-    RaidMenuScene.put(this.stageCard?.sub, raidStageSubJa(raidEnemyNameJa(this.data0, flag.enemyId), flag.hitsToSink, sg.kits.length - 1, mpsToKt(sg.fleetSpeedMps), sg.durationS));
+    RaidMenuScene.put(this.stageCard?.sub, raidStageSubJa(raidEnemyNameJa(this.data0, flag.enemyId), flag.hitsToSink, sg.kits.length - 1, mpsToKt(sg.fleetSpeedMps), sg.durationS, raidEscortBattleships(sg)));
     RaidMenuScene.put(this.stageCard?.right, raidStageStateJa(v, this.reached));
     this.stagePrev?.setEnabled(v > 1);
     this.stageNext?.setEnabled(v < this.reached);

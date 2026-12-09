@@ -16,18 +16,18 @@ type Rec = Record<string, unknown>;
 const at = (r: Rec, ...keys: (string | number)[]): Rec => keys.reduce((o, k) => (o as Record<string | number, unknown>)[k] as Rec, r);
 
 describe('data/raid.json（殴り込みモード）', () => {
-  it('今の data は V-G1〜V-G7 を通り、設計の既定（隊 8 × 3 隻〔v0.10.3 IP1。v0.10.3 までは 4〕・手持ち 1 隊・駆逐艦 3〔v0.10.3 の U-A9〕・全体方針 5 つ・手作りの 5 面）のとおり', () => {
+  it('今の data は V-G1〜V-G7 を通り、設計の既定（隊 8 × 3 隻〔v0.10.3 IP1。v0.10.3 までは 4〕・手持ち 1 隊・駆逐艦 3〔v0.10.3 の U-A9〕・全体方針 5 つ・手作りの 10 面〔v0.10.4 S0。v0.10.3 までは 5〕）のとおり', () => {
     const r = RAID_RULES;
     expect([r.player.squadsMax, r.player.boatsPerSquad, r.player.squadsStart, r.allies.destroyersMax]).toEqual([8, 3, 1, 3]);
     expect(r.player.startXM).toEqual([6000, 4400, 7600, 2800, 9200, 1200, 10800, 3600]); // 1〜4 隊は今までの点（1〜4 隊の夜は v0.10.3 と同じ出発）
     expect(r.simGear).toEqual(['engine_tuned', 'smoke_large', 'torp_mk13']); // v0.10.3 U-A10: 帯は装備を持った艇で測る（IP1 で魚雷架台 6 基を外して 3 品）
     expect(r.doctrines.enabled).toEqual(['assault', 'decoy_stealth', 'envelop', 'waves', 'auto']);
-    expect(r.stages.map((s) => s.id)).toEqual([1, 2, 3, 4, 5]);
-    expect(RAID_HANDMADE_STAGES).toBe(5);
+    expect(r.stages.map((s) => s.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(RAID_HANDMADE_STAGES).toBe(10);
     expect(r.player.boatId).toBe('us_elco80');
     expect(r.bands.map((b) => [b.squads, b.destroyers, b.winMinPct, b.winMaxPct])).toEqual([[1, 0, 0, 3], [2, 0, 10, 25], [3, 0, 30, 50], [4, 2, 65, 85]]);
-    // 面の狙い（全戦力の一番良い方針）は 2 面から下がり続ける
-    expect(r.stages.slice(1).map((s) => [s.winMinPct, s.winMaxPct])).toEqual([[55, 70], [40, 55], [25, 40], [15, 30]]);
+    // 面の狙い（全戦力の一番良い方針）は 2 面から下がり続ける（2〜5 面はユーザーの決め U-A5・6〜10 面は v0.10.4 S0 の設計の既定）
+    expect(r.stages.slice(1).map((s) => [s.winMinPct, s.winMaxPct])).toEqual([[55, 70], [40, 55], [25, 40], [15, 30], [12, 27], [10, 24], [8, 21], [6, 18], [4, 15]]);
   });
 
   it('全体方針の番号は enabled の語の順（ユーザーの決め U-A3: 強襲・陽動＋奇襲・包囲連携・波状攻撃・自動）', () => {
@@ -50,7 +50,8 @@ describe('data/raid.json（殴り込みモード）', () => {
     expect([ta.shipIds, ta.torpedoId, ta.torpedoes, ta.salvo, ta.salvoGapS, ta.fireRangeM, ta.spreadDeg, ta.aimErrorDeg, ta.tubeArcDeg, ta.tubePositions, ta.hitsToSinkAlly]).toEqual([
       ['ijn_destroyer'], 'jp_type93', 8, 4, 20, 5000, 3, 4, [60, 120], [0.45, 0.62], 1,
     ]);
-    expect([r.enemy.shipFire.priorityGunIds, r.enemy.shipFire.shellPool]).toEqual([['sec_152mm', 'main_127mm'], 12]);
+    // v0.10.4 S0: 大和型の 15.5 cm と長良型の 14 cm も味方の駆逐艦を先に撃つ組に（1〜5 面の艦は持たない＝1〜5 面の夜は同じ）
+    expect([r.enemy.shipFire.priorityGunIds, r.enemy.shipFire.shellPool]).toEqual([['sec_152mm', 'main_127mm', 'sec_155mm', 'main_140mm'], 12]);
     const s = RAID_SETUP;
     expect(s.allyTorpedo.speedMps).toBeCloseTo(ktToMps(45), 9);
     expect(s.enemyTorpedo.speedMps).toBeCloseTo(ktToMps(48), 9);
@@ -96,11 +97,11 @@ describe('面（ユーザーの決め U-A4）', () => {
     for (const k of [1, 2, 3]) expect(st[4]!.defense.killRatePerS).toBeGreaterThan(st[k]!.defense.killRatePerS);
   });
 
-  it('6 面からは最後の手作りの面に面ごとの伸びを掛け、難しくなり続ける（上限・下限まで）', () => {
+  it('11 面からは最後の手作りの面（10 面。v0.10.3 までは 6 面から 5 面）に面ごとの伸びを掛け、難しくなり続ける（上限・下限まで）', () => {
     const e = RAID_RULES.endless;
-    const s5 = raidStageRule(RAID_RULES, 5, 6);
-    let prev = s5;
-    for (const n of [6, 7, 8, 12, 40]) {
+    const s10 = raidStageRule(RAID_RULES, 10, 6);
+    let prev = s10;
+    for (const n of [11, 12, 13, 17, 45]) {
       const s = raidStageRule(RAID_RULES, n, 6);
       expect(s.id).toBe(n);
       expect(s.flagship.hitsToSink!).toBeGreaterThan(prev.flagship.hitsToSink!);
@@ -108,16 +109,16 @@ describe('面（ユーザーの決め U-A4）', () => {
       expect(s.defenseFactor).toBeGreaterThanOrEqual(prev.defenseFactor);
       expect(s.zigzagS).toBeLessThanOrEqual(prev.zigzagS);
       expect(s.fleetSpeedKt).toBeGreaterThanOrEqual(prev.fleetSpeedKt);
-      expect(s.escorts).toEqual(s5.escorts);
+      expect(s.escorts).toEqual(s10.escorts);
       prev = s;
     }
     expect(prev.detectionMultiplier).toBe(e.detectionMultiplierMax);
     expect(prev.fleetSpeedKt).toBe(e.fleetSpeedMaxKt);
     expect(prev.zigzagS).toBe(e.zigzagSMin);
     expect(prev.defenseFactor).toBe(e.defenseFactorMax);
-    expect(raidStageRule(RAID_RULES, 6, 6).flagship.hitsToSink).toBe(s5.flagship.hitsToSink! + e.hitsAdd);
+    expect(raidStageRule(RAID_RULES, 11, 6).flagship.hitsToSink).toBe(s10.flagship.hitsToSink! + e.hitsAdd);
     expect(() => raidStageRule(RAID_RULES, 0, 6)).toThrow(/面/);
-    expect(raidSetup(7).stage.n).toBe(7);
+    expect(raidSetup(12).stage.n).toBe(12);
   });
 });
 

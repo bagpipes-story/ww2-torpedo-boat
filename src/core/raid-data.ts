@@ -196,8 +196,8 @@ const hitsRange = (r: Rec, k: string, path: string): [number, number] => {
   return [v[0]!, v[1]!];
 };
 
-/** 手作りの面の数（V-G1: stages はちょうどこの数・id は 1〜） */
-export const RAID_HANDMADE_STAGES = 5;
+/** 手作りの面の数（V-G1: stages はちょうどこの数・id は 1〜。v0.10.4 S0 で 5 → 10＝ユーザーの要望「敵艦数が増えたり、戦艦の数が増えたり」の 6〜10 面） */
+export const RAID_HANDMADE_STAGES = 10;
 
 function stageFromData(raw: unknown, i: number): RaidStageRule {
   const path = `stages[${i}]`;

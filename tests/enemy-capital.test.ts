@@ -22,7 +22,9 @@ describe('今の記録と data は main 0176202 のまま（新しい記録・�
     ]);
     const ids = ENEMIES.map((e) => e['id']);
     expect(ids.slice(ids.indexOf('ijn_subchaser'), ids.indexOf('ijn_subchaser') + 4)).toEqual(['ijn_subchaser', 'ijn_battleship_fuso', 'ijn_cruiser_mogami', 'daihatsu_barge']);
-    expect(ids.length).toBe(19);
+    // v0.10.4 S0: 殴り込みの 4 記録（金剛型・大和型・妙高型・長良型）を末尾に足した（今の 19 記録の字と並びは同じ）
+    expect(ids.slice(19)).toEqual(['ijn_battleship_kongo', 'ijn_battleship_yamato', 'ijn_cruiser_myoko', 'ijn_cruiser_nagara']);
+    expect(ids.length).toBe(23);
   });
   // v0.8.5 S0: us_07 を書き直し（spec-v0850 §2.2）・order を年代順に（us_06 6 → 7・us_05 5 → 6）・risk_events の mine に params・scoring.json に 3 つの鍵（rescue）。
   // 今の値は us_07 と us_05 を除き us_06 の order を 6 に戻した sha（main 38acd73 の data で同じ式が同じ値。main 0176202 の式の値 669f69e0… は 38acd73 でも同じだった）・mine は params を外した sha（0176202 の値のまま）
