@@ -6,10 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ART_DETAIL_MIN_UNITS, ART_RIM_UNITS, ART_SIDE_BAND_MIN_BEAM_UNITS, PALETTE_ALLY, PALETTE_ENEMY, PALETTE_TRANSPORT, TORPEDO_ART, TORPEDO_TAIL_UNITS, TORPEDO_TIP_UNITS } from '../src/config/boat-art-config';
-import {
-  BARGE_RAMP_BEAM_SHARE, BARGE_RAMP_LEN_SHARE, SHIP_ART_KEY_BY_ENEMY, SHIP_ART_KIND_BY_KEY, SHIP_ART_LAYOUTS, SHIP_FULL_BEAM_FROM, SHIP_FULL_BEAM_SHARE, SHIP_FULL_BEAM_TO,
-  shipArtKey, shipArtKind, type ShipArtKind,
-} from '../src/config/ship-art-config';
+import { BARGE_RAMP_BEAM_SHARE, BARGE_RAMP_LEN_SHARE, SHIP_ART_KEY_BY_ENEMY, SHIP_ART_KIND_BY_KEY, SHIP_ART_LAYOUTS, SHIP_FULL_BEAM_FROM, SHIP_FULL_BEAM_SHARE, SHIP_FULL_BEAM_TO, shipArtKey, shipArtKind, type ShipArtKind, SHIP_TRUE_FORM_KINDS, SHIP_TRUE_FORM_MID, SHIP_TRUE_FORM_MIN_SHARE } from '../src/config/ship-art-config';
 import { bargeShape, shipPartBounds, shipShape, type ShipShape } from '../src/assets/ship-shape';
 import { hullHalfWidthAt } from '../src/assets/boat-shape';
 import { gameData, getBargeParams, getEnemyRecord, getPrototypeMission } from '../src/config/game-data';
@@ -73,7 +70,7 @@ describe('艦の絵の形（v0.7.0 S2a）', () => {
     expect(shipArtKind('tex-boat-jp_t38')).toBe('kagero');
     for (const s of SHIPS) expect(s.B, s.key).toBeGreaterThanOrEqual(ART_SIDE_BAND_MIN_BEAM_UNITS); // 艦はみな側の暗い帯あり
   });
-  it.each(SHIPS)('$key: 輪郭は矩形の内・艦首の先が上の中央・0.19〜0.86 は幅いっぱい（R22）・艦尾は L', ({ kind, L, B }) => {
+  it.each(SHIPS)('$key: 輪郭は矩形の内・艦首の先が上の中央・0.19〜0.86 は幅いっぱい（R22。v0.10.4 IP1 から戦艦 3 形は実艦の平面形＝中央部だけ幅いっぱい）・艦尾は L', ({ kind, L, B }) => {
     const layout = SHIP_ART_LAYOUTS[kind];
     const shape = shipShape(layout, L, B);
     for (const p of shape.outline) {
@@ -82,10 +79,23 @@ describe('艦の絵の形（v0.7.0 S2a）', () => {
     }
     expect(shape.outline[0]).toEqual({ x: B / 2, y: 0 });
     expect(layout.hull[layout.hull.length - 1]![0]).toBe(1);
+    expect(hullHalfWidthAt(layout.hull, 1, B)).toBeGreaterThan(0); // 艦尾は丸いか角（尖らない）
+    if (SHIP_TRUE_FORM_KINDS.includes(kind)) {
+      // 戦艦の例外: 中央部は船幅いっぱい（当たりのカプセルと同じ）・0.19〜0.86 は船幅の SHIP_TRUE_FORM_MIN_SHARE 以上・艦首から中央部までと中央部から艦尾まで細らない（凸の平面形）
+      const [m0, m1] = SHIP_TRUE_FORM_MID;
+      for (let f = m0; f <= m1 + 1e-9; f += 0.01) expect(hullHalfWidthAt(layout.hull, f, B), `${kind} ${f.toFixed(2)}`).toBeCloseTo(B / 2, 9);
+      for (let f = SHIP_FULL_BEAM_FROM - 0.01; f <= SHIP_FULL_BEAM_TO + 0.01; f += 0.01) expect(hullHalfWidthAt(layout.hull, f, B), `${kind} ${f.toFixed(2)}`).toBeGreaterThanOrEqual((SHIP_TRUE_FORM_MIN_SHARE * B) / 2);
+      for (let i = 1; i < layout.hull.length; i++) {
+        const [[f0, w0], [f1, w1]] = [layout.hull[i - 1]!, layout.hull[i]!];
+        if (f1 <= m0) expect(w1, `${kind} 艦首 ${f1}`).toBeGreaterThanOrEqual(w0);
+        if (f0 >= m1) expect(w1, `${kind} 艦尾 ${f1}`).toBeLessThanOrEqual(w0);
+      }
+      return;
+    }
+    expect(layout.deckEdge).toBeUndefined(); // 甲板の縁は戦艦の例外だけ
     for (let f = SHIP_FULL_BEAM_FROM - 0.01; f <= SHIP_FULL_BEAM_TO + 0.01; f += 0.01) expect(hullHalfWidthAt(layout.hull, f, B), `${kind} ${f.toFixed(2)}`).toBeGreaterThanOrEqual((SHIP_FULL_BEAM_SHARE * B) / 2);
     expect(hullHalfWidthAt(layout.hull, 0.19, B)).toBeCloseTo(B / 2, 9);
     expect(hullHalfWidthAt(layout.hull, 0.86, B)).toBeCloseTo(B / 2, 9);
-    expect(hullHalfWidthAt(layout.hull, 1, B)).toBeGreaterThan(0); // 艦尾は丸いか角（尖らない）
   });
   it.each(SHIPS)('$key: 部品は縁から 1 単位以上内で 2 単位以上（R17）・側の暗い帯と地と中心線の筋がある', ({ kind, L, B }) => {
     const layout = SHIP_ART_LAYOUTS[kind];

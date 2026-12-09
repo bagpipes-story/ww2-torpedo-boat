@@ -50,6 +50,8 @@ export interface DestroyerPlan {
   readonly B: number;
   readonly detail: DestroyerDetail;
   readonly hull: (typeof SHIP_ART_LAYOUTS)['kagero']['hull'];
+  /** 甲板の縁（v0.10.4 IP1。張り出しのある戦艦だけ hull より細い。ほかは hull と同じ配列＝今の絵のまま）。甲板・部品・甲板の模様はこの内 */
+  readonly deckEdge: (typeof SHIP_ART_LAYOUTS)['kagero']['hull'];
   /** 船体の輪郭（艦首の先から右舷→左舷） */
   readonly outline: readonly Pt[];
   /** 船首楼の段（長さの割合）と描き方（'line' 段・'notch' 切れ込み）。null は平甲板 */
@@ -58,9 +60,9 @@ export interface DestroyerPlan {
   readonly parts: readonly DestroyerPart[];
 }
 
-/** 長さの割合 f の半幅（世界単位） */
+/** 長さの割合 f の甲板の半幅（世界単位。v0.10.4 IP1 から甲板の縁＝張り出しのある戦艦は外の輪郭より細い） */
 export function planHalfAt(plan: DestroyerPlan, f: number): number {
-  return hullHalfWidthAt(plan.hull, f, plan.B);
+  return hullHalfWidthAt(plan.deckEdge, f, plan.B);
 }
 
 /** 置き方 → 描く部品の並び */
@@ -84,7 +86,7 @@ export function destroyerPlan(kind: DestroyerKind, L: number, B: number): Destro
   }
   for (const [f, wf, lf] of lay.funnels) parts.push({ t: 'funnel', cx, cy: f * L, w: wf * B, len: lf * L });
   for (const f of lay.masts) parts.push({ t: 'mast', cx, cy: f * L, w: d.yardHalfB * B * 2, len: 2 });
-  return { kind, L, B, detail: d, hull: lay.hull, outline: hullOutline(lay.hull, L, B), forecastle: lay.forecastle, parts };
+  return { kind, L, B, detail: d, hull: lay.hull, deckEdge: lay.hull, outline: hullOutline(lay.hull, L, B), forecastle: lay.forecastle, parts };
 }
 
 /** 部品の範囲（世界単位。砲は砲身まで）。tests が船体の内に収まるか・重ならないかを見る */

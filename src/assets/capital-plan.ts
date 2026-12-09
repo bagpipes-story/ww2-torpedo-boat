@@ -49,7 +49,8 @@ export function capitalPlan(kind: CapitalKind, L: number, B: number): DestroyerP
   if (d.casemates) {
     // 舷側の砲郭の列: 列の前後で狭い方の半幅から、縁の余白と列の幅の半分だけ内（甲板の輪郭の内）
     const [f0, f1, n] = d.casemates;
-    const off = Math.min(hullHalfWidthAt(lay.hull, f0, B), hullHalfWidthAt(lay.hull, f1, B)) - CASEMATE_EDGE_UNITS - CASEMATE_W_UNITS / 2;
+    const edge = lay.deckEdge ?? lay.hull; // v0.10.4 IP1: 張り出しのある戦艦は甲板の縁から
+    const off = Math.min(hullHalfWidthAt(edge, f0, B), hullHalfWidthAt(edge, f1, B)) - CASEMATE_EDGE_UNITS - CASEMATE_W_UNITS / 2;
     for (const side of [1, -1] as const) parts.push({ t: 'casemate', cx: cx + side * off, cy: ((f0 + f1) / 2) * L, w: CASEMATE_W_UNITS, len: (f1 - f0) * L, n, side });
   }
   const [tw, tl, tn] = d.tubeSize;
@@ -120,7 +121,7 @@ export function capitalPlan(kind: CapitalKind, L: number, B: number): DestroyerP
   const detail: DestroyerDetail = {
     gun: 'twin', bridge: 'ijn', tubeN: 1, tubeLen: cl, tubeShield: false, boats: d.boats, lockers: d.lockers, dcRacks: false, yardHalfB: d.yardHalfB, panelUnits: L,
   };
-  return { kind, L, B, detail, hull: lay.hull, outline: hullOutline(lay.hull, L, B), forecastle: lay.forecastle, parts };
+  return { kind, L, B, detail, hull: lay.hull, deckEdge: lay.deckEdge ?? lay.hull, outline: hullOutline(lay.hull, L, B), forecastle: lay.forecastle, parts };
 }
 
 /** 塔の k 段目の箱 [x, y, w, h]（capital-layout-config の CAPITAL_TOWER_ROWS。どの段も部品の箱の内＝tests/capital-art）。assets/capital-paint が描く（起動時だけ） */

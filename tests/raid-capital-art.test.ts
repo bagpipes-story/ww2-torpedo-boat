@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { hullTexSize } from '../src/assets/art-dims';
+import { hullHalfWidthAt } from '../src/assets/boat-shape';
 import { capitalPlan, isCapitalKind, pagodaTier } from '../src/assets/capital-plan';
 import { destroyerPlan, type DestroyerPart } from '../src/assets/destroyer-plan';
 import { paintDestroyer, type PaintCtx } from '../src/assets/destroyer-paint';
@@ -43,14 +44,15 @@ function recorder(): { ctx: PaintCtx; log: string[] } {
 const sha = (s: string): string => createHash('sha256').update(s).digest('hex').slice(0, 16);
 
 describe('13 任務の艦の絵は 1 本の線も変わらない（v0.10.4 S0 の描く呼び出しの指紋）', () => {
-  // 指紋は v0.10.4 S0（d78e444）の描き方で取った値。新しい形のために描き方を広げても（三連装の砲身・台なしの煙突・塔の段の表の読み口）、今の形の呼び出しは同じ
+  // 指紋は v0.10.4 S0（d78e444）の描き方で取った値。新しい形のために描き方を広げても（三連装の砲身・台なしの煙突・塔の段の表の読み口・甲板の縁）、今の形の呼び出しは同じ。
+  // 扶桑型だけは v0.10.4 IP1 で平面形を実艦に寄せた（ユーザーの実機の感想「艦のフォルムが…デフォルメしすぎて見分けにくい」。us_05 の絵も変わる・世界は同じ）＝IP1 の指紋
   it.each([
     ['kagero', 'ijn_destroyer', PALETTE_ENEMY.deck, 1062, '4e629f1c115f2315'],
     ['fletcher', 'us_destroyer', PALETTE_ENEMY.deck, 1086, 'dc196cadfb390d4f'],
     ['mutsuki', 'ijn_destroyer_mutsuki_enemy', PALETTE_ENEMY.deck, 908, '5b682d2369b6d52f'],
     ['mutsuki', 'ijn_destroyer_mutsuki_enemy', PALETTE_ALLY.deck, 908, '2770b598f37421ba'],
     ['subchaser', 'ijn_subchaser', PALETTE_ENEMY.deck, 566, '87166efcafecbec0'],
-    ['fuso', 'ijn_battleship_fuso', PALETTE_ENEMY.deck, 5188, 'ddc124b65b576c49'],
+    ['fuso', 'ijn_battleship_fuso', PALETTE_ENEMY.deck, 5344, '9a8f114a6aa91db0'], // v0.10.4 IP1（S0 は 5188・ddc124b65b576c49）
     ['mogami', 'ijn_cruiser_mogami', PALETTE_ENEMY.deck, 3816, 'abc61e7e2a20f054'],
     ['fletcher', 'us_destroyer', PALETTE_ALLY.deck, 1086, '912741c8776737f2'],
   ] as const)('%s（%s・地の色 %d）: 呼び出し %d 回・指紋 %s', (kind, id, base, n, hash) => {
@@ -286,6 +288,29 @@ describe('見分けの鍵（1944 年の並び。資料は CHANGELOG の v0.10.4 
       }
       expect(Math.min(...areas)).toBe(areas[areas.length - 1]);
     }
+  });
+  it('平面形（v0.10.4 IP1。ユーザーの実機の感想「艦のフォルムが大和型、金剛型、扶桑型ともにデフォルメしすぎて見分けにくい」）: 扶桑型と金剛型は甲板の縁が改装前の船幅（張り出しの帯が中央部の外）・大和型は甲板の縁＝外の輪郭。艦首の太さは大和型＞扶桑型＞金剛型・艦尾の端の幅も同じ順', () => {
+    const L_ = SHIP_ART_LAYOUTS;
+    const half = (h: readonly (readonly [number, number])[], f: number): number => hullHalfWidthAt(h, f, 2);
+    expect(L_.yamato.deckEdge).toBeUndefined();
+    for (const [k, share] of [['fuso', 28.65 / 33.1], ['kongo', 28.04 / 31.02]] as const) {
+      const deck = L_[k].deckEdge!;
+      expect(half(deck, 0.5)).toBeCloseTo(share, 2); // 改装前の船幅（張り出しを含む船幅＝当たりの幅の 87%・90%）
+      expect(half(L_[k].hull, 0.5)).toBe(1);
+      for (let f = 0; f <= 1 + 1e-9; f += 0.01) expect(half(deck, f), `${k} ${f.toFixed(2)}`).toBeLessThanOrEqual(half(L_[k].hull, f) + 1e-9);
+      for (const f of [0.05, 0.15, 0.9, 0.97]) expect(half(deck, f), `${k} ${f}`).toBeCloseTo(half(L_[k].hull, f), 9); // 艦首と艦尾は張り出しが無い
+      const plan = capitalPlan(k, ...(Object.values(dims(k === 'fuso' ? 'ijn_battleship_fuso' : 'ijn_battleship_kongo')) as [number, number]));
+      expect(plan.deckEdge).toBe(L_[k].deckEdge);
+    }
+    for (const f of [0.05, 0.1, 0.15]) {
+      expect(half(L_.yamato.hull, f), `${f}`).toBeGreaterThan(half(L_.fuso.hull, f) * 1.2);
+      expect(half(L_.fuso.hull, f), `${f}`).toBeGreaterThan(half(L_.kongo.hull, f) * 1.15);
+    }
+    expect(half(L_.yamato.hull, 1) > half(L_.fuso.hull, 1) && half(L_.fuso.hull, 1) > half(L_.kongo.hull, 1)).toBe(true);
+    // 甲板の縁の上の縦横比（上から見た細さ）: 金剛型 ＞ 扶桑型 ＞ 大和型（S0 の絵は張り出しを含む船幅で甲板を描き、扶桑型が大和型より太く見えた）
+    const slender = (k: 'fuso' | 'kongo' | 'yamato', id: string): number => { const { L, B } = dims(id); return L / (B * half(L_[k].deckEdge ?? L_[k].hull, 0.5)); };
+    expect(slender('kongo', 'ijn_battleship_kongo')).toBeGreaterThan(slender('fuso', 'ijn_battleship_fuso'));
+    expect(slender('fuso', 'ijn_battleship_fuso')).toBeGreaterThan(slender('yamato', 'ijn_battleship_yamato') * 1.08);
   });
   it('大きさでも見分く（記録の寸法）: 大和型は扶桑型より 1.2 倍長く・幅広い、金剛型は扶桑型より長く細い、妙高型は最上とほぼ同じ長さ、長良型は陽炎型の 1.37 倍の長さ', () => {
     const [Y, K, F, M, Mo, N, D] = ['ijn_battleship_yamato', 'ijn_battleship_kongo', 'ijn_battleship_fuso', 'ijn_cruiser_myoko', 'ijn_cruiser_mogami', 'ijn_cruiser_nagara', 'ijn_destroyer'].map(dims) as { L: number; B: number }[];

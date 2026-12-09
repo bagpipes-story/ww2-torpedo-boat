@@ -6,6 +6,7 @@
 // v0.8.2 S2b（D-A1・D-A2）: 戦艦・重巡の部品の型 3 つ（塔の艦橋・舷側の砲郭・飛行甲板）は assets/capital-paint。駆逐艦の置き方にこの型は無い＝駆逐艦の絵の画素は今のまま（tex-ab）。
 // v0.8.2 S2c: 戦艦・重巡の新しい型（煙突の台・25 mm・ダビット・カタパルト・水上機・クレーン）の影と描き方は capital-detail-paint、甲板の模様は capital-deck-paint（駆逐艦では呼ばない・何もしない）。
 import { DESTROYER_BOW_FLARE_TO, DESTROYER_SHADOW_ALPHA, DESTROYER_SHEER_UNITS, DESTROYER_STEP_SHADOW_UNITS, DESTROYER_TONES as T, DESTROYER_WATERLINE_UNITS } from '../config/destroyer-art-config';
+import { BULGE_TONE } from '../config/capital-art-config';
 import { hullOutline } from './boat-shape';
 import { paintCapitalDeck } from './capital-deck-paint';
 import { capitalShadow } from './capital-detail-paint';
@@ -82,10 +83,16 @@ export function paintDestroyer(ctx: C, plan: DestroyerPlan, base: number): void 
   path(ctx, plan.outline);
   ctx.fillStyle = toneCss(base, T.waterline);
   ctx.fill();
-  path(ctx, hullOutline(plan.hull, L, B, DESTROYER_WATERLINE_UNITS));
+  if (plan.deckEdge !== plan.hull) {
+    // v0.10.4 IP1: 張り出し（バルジ。扶桑型・金剛型）＝外の輪郭と甲板の縁の間の帯（水線の少し上の丸い面＝舷より暗い）。甲板の縁を持たない形は描かない＝今の絵のまま
+    path(ctx, hullOutline(plan.hull, L, B, DESTROYER_WATERLINE_UNITS));
+    ctx.fillStyle = xGrad(ctx, base, 0, B, [[0, T.sheerLeft * BULGE_TONE], [0.5, T.sheerMid * BULGE_TONE], [1, T.sheerRight * BULGE_TONE]]);
+    ctx.fill();
+  }
+  path(ctx, hullOutline(plan.deckEdge, L, B, DESTROYER_WATERLINE_UNITS));
   ctx.fillStyle = xGrad(ctx, base, 0, B, [[0, T.sheerLeft], [0.5, T.sheerMid], [1, T.sheerRight]]);
   ctx.fill();
-  const deck = hullOutline(plan.hull, L, B, DESTROYER_WATERLINE_UNITS + DESTROYER_SHEER_UNITS);
+  const deck = hullOutline(plan.deckEdge, L, B, DESTROYER_WATERLINE_UNITS + DESTROYER_SHEER_UNITS);
   path(ctx, deck);
   ctx.fillStyle = xGrad(ctx, base, 0, B, [[0, T.deckLeft], [0.42, T.deckMid], [1, T.deckRight]]);
   ctx.fill();

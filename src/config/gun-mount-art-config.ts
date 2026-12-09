@@ -59,7 +59,7 @@ const MOGAMI_AA: readonly (readonly [number, number])[] = [
 const KONGO_HA: readonly (readonly [number, number])[] = [[0.35, 0.33], [0.35, -0.33], [0.4, 0.34], [0.4, -0.34], [0.49, 0.33], [0.49, -0.33]];
 const KONGO_AA: readonly (readonly [number, number])[] = [
   [0.27, 0.33], [0.27, -0.33], [0.445, 0.34], [0.445, -0.34], [0.535, 0.33], [0.535, -0.33], [0.66, 0.36], [0.66, -0.36], [0.745, 0.36], [0.745, -0.36],
-  [0.13, 0.25], [0.13, -0.25], [0.225, 0.36], [0.225, -0.36], [0.575, 0.36], [0.575, -0.36], [0.86, 0.33], [0.86, -0.33], [0.9, 0.28], [0.9, -0.28],
+  [0.135, 0.18], [0.135, -0.18], [0.225, 0.31], [0.225, -0.31], [0.575, 0.36], [0.575, -0.36], [0.86, 0.28], [0.86, -0.28], [0.9, 0.22], [0.9, -0.22],
 ];
 const YAMATO_HA: readonly (readonly [number, number])[] = [
   [0.44, 0.4], [0.44, -0.4], [0.465, 0.4], [0.465, -0.4], [0.49, 0.4], [0.49, -0.4], [0.515, 0.35], [0.515, -0.35], [0.545, 0.35], [0.545, -0.35], [0.575, 0.35], [0.575, -0.35],
@@ -112,7 +112,7 @@ export const GUN_MOUNT_GROUPS: Readonly<Record<GunMountKind, readonly MountGroup
   // 砲口までは砲塔の半分＋砲身＝capital-layout-config の turret の (0.042 / 2 + 0.055) × 絵の長さ 425.5）。13 任務は主砲を撃たない（guns に無い）
   fuso: [
     { guns: ['main_356mm'], mounts: [[0.215, 0, 'bow', 32], [0.285, 0, 'bow', 32], [0.46, 0, 'stern', 32], [0.615, 0, 'stern', 32], [0.765, 0, 'stern', 32], [0.835, 0, 'stern', 32]] },
-    { guns: ['sec_152mm'], mounts: casemates(0.22, 0.6, 7, 0.432, 3) },
+    { guns: ['sec_152mm'], mounts: casemates(0.22, 0.6, 7, 0.35, 3) }, // v0.10.4 IP1: 甲板の縁（改装前の船幅）から＝0.432 → 0.35
     { guns: ['aa_127mm'], mounts: [[0.335, 0.31, 'stbd', 10], [0.335, -0.31, 'port', 10], [0.41, 0.33, 'stbd', 10], [0.41, -0.33, 'port', 10]] },
     { guns: ['aa_25mm'], mounts: sideList(FUSO_AA, 3) },
   ],
@@ -127,7 +127,7 @@ export const GUN_MOUNT_GROUPS: Readonly<Record<GunMountKind, readonly MountGroup
   // 金剛型: 主砲塔 4 基（1・2 番は艦首・3・4 番は艦尾の射界。(0.04 / 2 + 0.053) × 444）・舷側の砲郭 片舷 4・連装の高角砲 6・25 mm
   kongo: [
     { guns: ['main_356mm'], mounts: [[0.185, 0, 'bow', 32], [0.25, 0, 'bow', 32], [0.6, 0, 'stern', 32], [0.8, 0, 'stern', 32]] },
-    { guns: ['sec_152mm'], mounts: casemates(0.32, 0.55, 4, 0.427, 3) },
+    { guns: ['sec_152mm'], mounts: casemates(0.32, 0.55, 4, 0.375, 3) },
     { guns: ['aa_127mm'], mounts: sideList(KONGO_HA, 10) },
     { guns: ['aa_25mm'], mounts: sideList(KONGO_AA, 3) },
   ],
