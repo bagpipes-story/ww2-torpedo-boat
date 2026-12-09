@@ -73,7 +73,11 @@ export function raidStageChecks(rules: RaidRules, cells: ReadonlyMap<string, Rai
     const table = RAID_DOCTRINE_IDS.map((d, i) => `${d} ${f1(wins[i]!)}`).join('・');
     if (sg && sg.winMinPct !== null && sg.winMaxPct !== null) out.push({ id: `G${n}`, text: `${n} 面・4 隊＋駆逐艦 2 の一番良い方針 ${f1(best)}%（狙い ${sg.winMinPct}〜${sg.winMaxPct}%。${table}）`, ok: best >= sg.winMinPct && best <= sg.winMaxPct });
     else if (n > rules.stages.length) out.push({ id: `G${n}`, text: `${n} 面（伸び）・4 隊＋駆逐艦 2 の一番良い方針 ${f1(best)}%（${table}）`, ok: true });
-    if (!Number.isNaN(prevBest)) out.push({ id: `M${n}`, text: `${n} 面は前の面より難しい: 一番良い方針 ${f1(prevBest)} → ${f1(best)}%`, ok: best < prevBest });
+    if (!Number.isNaN(prevBest)) {
+      // v0.10.4 S0: 標準の戦力が勝てない面どうし（どちらも 0%）は難しさを測れない＝同じ扱い（10 面「大和の艦隊」とその先の伸びは買い足しの側＝全戦力で測る）
+      const zero = prevBest === 0 && best === 0;
+      out.push({ id: `M${n}`, text: `${n} 面は前の面より難しい: 一番良い方針 ${f1(prevBest)} → ${f1(best)}%${zero ? '（どちらも 0%＝標準の戦力では勝てない面）' : ''}`, ok: best < prevBest || zero });
+    }
     prevBest = best;
     if (n <= rules.stages.length) {
       bestOther.push(RAID_DOCTRINE_IDS[bi]!);

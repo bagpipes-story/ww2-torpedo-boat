@@ -12,7 +12,7 @@ import { stepRaidWorld } from '../src/core/raid-world';
 import { degToRad } from '../src/core/units';
 import { RaidFxBridge } from '../src/systems/raid-fx-bridge';
 import { raidEventJa } from '../src/ui/raid-lines';
-import { RAID_RULES, raidSetup, raidWorld } from './raid-kit';
+import { RAID_RULES, raidLightCells, raidSetup, raidWorld } from './raid-kit';
 
 const KONGO = 'ijn_battleship_kongo';
 const YAMATO = 'ijn_battleship_yamato';
@@ -96,6 +96,23 @@ describe('手作りの 6〜10 面（v0.10.4 S0）', () => {
     }
     expect(raidSetup(11).stage.kits.map((k) => k.enemyId)).toEqual(raidSetup(10).stage.kits.map((k) => k.enemyId));
   });
+});
+
+describe('6〜10 面の狙い（軽い組 N 40・標準の戦力＝4 隊＋駆逐艦 2・表で一番だった包囲連携）', () => {
+  // 表（scripts/raid-sim.ts・N 400・装備 3 品）: 包囲連携＝自動 6 面 21.3・7 面 16.5・8 面 13.3・9 面 8.8・10 面 0.0%（5 面 25.8% から下がり続ける。10 面「大和の艦隊」は
+  // 標準の戦力の魚雷では届かない＝買い足しが要る面）。全戦力（8 隊＋駆逐艦 3・自動・N 200）は 5 面 86.0 → 68.0・67.5・55.5・45.0・42.5%
+  it('どの面も狙いの帯 ± 12 の内で、10 面は 6 面より難しい', () => {
+    const ids = [6, 7, 8, 9, 10].map((n) => `S${n}:envelop×4+DD2`);
+    const cells = raidLightCells(ids, Array.from({ length: 40 }, (_, i) => 1 + i));
+    const wins = ids.map((id) => cells.get(id)!.winPct);
+    const miss: string[] = [];
+    wins.forEach((w, i) => {
+      const sg = RAID_RULES.stages[5 + i]!;
+      if (!(w >= sg.winMinPct! - 12 && w <= sg.winMaxPct! + 12)) miss.push(`${ids[i]} ${w.toFixed(1)}%（狙い ${sg.winMinPct}〜${sg.winMaxPct}% ± 12）`);
+    });
+    expect(miss).toEqual([]);
+    expect(wins[4]!).toBeLessThan(wins[0]!);
+  }, 240_000);
 });
 
 describe('重い護衛の動き（v0.10.4 S0）', () => {
