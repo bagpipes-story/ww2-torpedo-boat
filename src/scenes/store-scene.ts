@@ -74,8 +74,8 @@ export class StoreScene extends Phaser.Scene {
     const data = getGameData(this.registry, REGISTRY_KEY_DATA);
     const tabbed = raidIsOpen(data); // 殴り込みが開いていなければタブは無い（v0.10.1 と同じ画面）
     if (!tabbed) this.tab = 'gear';
-    this.entries = storeEntriesOf(data, this.tab);
     this.state = loadStoreState(data);
+    this.entries = storeEntriesOf(data, this.tab, this.state.owned); // 味方は種類ごとに次の品（v0.10.3 IP1。交換の後の組み直しで次の品へ替わる）
     this.progress = rewardProgress(data);
     const n = this.entries.length;
     if (this.selected < 0 || this.selected >= n) this.selected = 0;

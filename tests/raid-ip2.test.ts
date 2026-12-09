@@ -7,7 +7,8 @@ import { RAID_EV_ALLY_TORPEDOED, RAID_EV_ENEMY_TORPEDO, raidEventIndex } from '.
 import { raidNearestSeenAlly } from '../src/core/raid-enemy-guns';
 import { raidEnemyTorpedoAttack, stepRaidEnemyTorpedoes } from '../src/core/raid-enemy-torpedoes';
 import { raidBeamHeading, raidTubePoint, raidTubeSide } from '../src/core/raid-tubes';
-import { RAID_FLAGSHIP, RAID_SEED_ENEMY_TORPEDO, RAID_SEED_SHIP_GUN, type RaidFx, type RaidWorld } from '../src/core/raid-types';
+import { RAID_END_NONE, RAID_FLAGSHIP, RAID_SEED_ENEMY_TORPEDO, RAID_SEED_SHIP_GUN, type RaidFx, type RaidWorld } from '../src/core/raid-types';
+import { stepRaidAllies } from '../src/core/raid-ally';
 import { raidUnitState } from '../src/core/raid-units';
 import { stepRaidWorld } from '../src/core/raid-world';
 import { SeededRng } from '../src/core/rng';
@@ -47,6 +48,11 @@ function allyNight(seed: number, shots: Shot[]): RaidWorld {
   });
   w = createRaidWorld(RAID_SETUP, raidForceOf(1, 1, 'assault'), seed, fx);
   return w;
+}
+
+/** 味方の駆逐艦だけを 1 ステップ（照らされの旗 lit を世界の敵の目で上書きさせない） */
+function stepAlly1(w: RaidWorld): void {
+  stepRaidAllies(w, w.setup.stepS * w.setup.timeScale, w.setup.stepS);
 }
 
 /** 味方の駆逐艦を旗艦から bearing の方へ range m に置き、艦首を heading に（止めて） */
@@ -126,22 +132,51 @@ describe('味方の駆逐艦の両舷からの雷撃（core/raid-ally）', () =>
     }
   });
 
-  it('撃ち終えたら旗艦から真っ直ぐ離脱し、縁で海域を出る（gone。敵はもう見ない）', () => {
-    const w = allyNight(5, []);
+  // v0.10.3 IP1（ユーザーの要望 2026-12-08「駆逐艦は魚雷撃っても逃げずに砲撃で戦う」・答え「10本を打ち切り後、主砲で応戦」）: IP2 の「撃ち終えたら離脱して海域を出る」をやめた
+  it('撃ち終えても離れず、hold_range_m の輪の上に残って砲を撃ち続ける（gone にならない。v0.10.3 IP1）', () => {
+    let w: RaidWorld | null = null;
+    let allyShots = 0;
+    const fx = quietFx({
+      onShellFire: (x: number, y: number) => {
+        const s = w!.allies[0]!.state;
+        if (Math.hypot(x - s.x, y - s.y) < 80) allyShots++;
+      },
+    });
+    w = createRaidWorld(RAID_SETUP, raidForceOf(1, 1, 'assault'), 5, fx);
     const a = w.allies[0]!;
     placeAlly(w, 180, 3000, 90);
+    a.hp = 1e6; // 集中砲火で 20〜30 秒で沈む（輪に残る動きだけを見るため砲では沈まないように。九三式の 1 本では沈む）
     raidRun(w, 8);
     expect(a.torpedoesLeft).toBe(0);
+    const shots0 = allyShots;
     const f = w.ships[RAID_FLAGSHIP]!.state;
-    const d0 = Math.hypot(a.state.x - f.x, a.state.y - f.y);
-    raidRun(w, 10);
-    if (a.afloat) expect(Math.hypot(a.state.x - f.x, a.state.y - f.y)).toBeGreaterThan(d0);
-    raidRun(w, 120);
-    if (a.afloat) {
-      expect(a.gone).toBe(true);
-      expect(raidUnitState(w, a.unit)).toBeNull();
+    const far = RAID_RULES.allies.holdRangeM + RAID_RULES.doctrines.decoy.orbitBandM + 800; // IP2 の離脱なら 30 秒ほどで超える
+    let checked = 0;
+    for (let k = 0; k < 10 && w.end === RAID_END_NONE && a.afloat; k++) {
+      raidRun(w, 5);
+      if (!a.afloat) break;
+      expect(a.gone).toBe(false);
+      expect(raidUnitState(w, a.unit)).not.toBeNull();
+      expect(Math.hypot(a.state.x - f.x, a.state.y - f.y)).toBeLessThan(far);
+      checked++;
     }
+    expect(checked).toBeGreaterThanOrEqual(3);
+    expect(allyShots).toBeGreaterThan(shots0);
   }, 30_000);
+
+  it('照らされている時だけ lit_torpedo_range_m から撃つ（遠距離雷撃の写しで 3,800 m。照らされていなければ torpedo_range_m まで寄る。v0.10.3 IP1）', () => {
+    const rules = { ...RAID_SETUP.rules, allies: { ...RAID_SETUP.rules.allies, litTorpedoRangeM: 3800 } };
+    const su = { ...RAID_SETUP, rules };
+    for (const lit of [true, false]) {
+      const w = createRaidWorld(su, raidForceOf(1, 1, 'assault'), 4, quietFx());
+      const a = w.allies[0]!;
+      placeAlly(w, 180, 3600, 90); // 正横（舷側の射界の内）・3,300 と 3,800 の間
+      a.lit = lit;
+      w.ships[RAID_FLAGSHIP]!.state.speedMps = 0;
+      stepAlly1(w);
+      expect(a.salvoLeft > 0, `lit ${lit}`).toBe(lit);
+    }
+  });
 });
 
 describe('駆逐艦のいない夜は今のまま（組も護衛の魚雷も無い・新しい乱数を引かない）', () => {

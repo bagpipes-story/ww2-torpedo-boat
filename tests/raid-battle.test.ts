@@ -5,7 +5,7 @@ import { createInputState } from '../src/core/input-state';
 import { RAID_DOCTRINE_AUTO, RAID_DOCTRINE_DECOY_STEALTH } from '../src/core/raid-data';
 import { raidSetDoctrine } from '../src/core/raid-doctrine';
 import {
-  RAID_EV_AUTO, RAID_EV_BOARD, RAID_EV_BOAT_SUNK, RAID_EV_DOCTRINE, RAID_EV_FLAG_HIT, RAID_EV_LAUNCH, RAID_EV_MANUAL, createRaidEventLog, pushRaidEvent, raidEventIndex,
+  RAID_EV_AUTO, RAID_EV_BOARD, RAID_EV_BOAT_SUNK, RAID_EV_DAWN_RUSH, RAID_EV_DOCTRINE, RAID_EV_FLAG_HIT, RAID_EV_LAUNCH, RAID_EV_MANUAL, createRaidEventLog, pushRaidEvent, raidEventIndex,
 } from '../src/core/raid-events';
 import { runRaidNight } from '../src/core/raid-sim';
 import { RAID_END_NONE } from '../src/core/raid-types';
@@ -28,6 +28,26 @@ describe('触らなければ模擬と同じ夜（同じ stepRaidWorld・出来�
     const w = b.w;
     expect([w.end, w.endS, w.steps, w.torpedoesFired, w.torpedoHits, w.flagshipHits, w.torpedoesShotDown, w.escortsSunk]).toEqual([t.end, t.endS, t.steps, t.fired, t.hits, t.flagshipHits, t.shotDown, t.escortsSunk]);
     expect(b.boarded).toBeGreaterThanOrEqual(-1);
+  }, 60_000);
+});
+
+describe('夜明けの締め切りの知らせ（v0.10.3 IP2）', () => {
+  it('4 面（109 秒）の包囲連携: 待っていた隊が突撃した時に出来事「夜明けが近い」を夜に 1 回だけ書く（世界の dawnRushS と同じ秒）', () => {
+    const b = new RaidBattle(raidSetup(4), raidForceOf(4, 2, 'envelop'), 1, createInputState());
+    let rushEvents = 0;
+    let seen = 0;
+    for (let i = 0; i < 1e5 && b.w.end === RAID_END_NONE; i++) {
+      b.frame(FIXED_STEP_S);
+      for (; seen < b.events.seq; seen++) {
+        const k = raidEventIndex(b.events, seen + 1);
+        if (k >= 0 && b.events.kind[k] === RAID_EV_DAWN_RUSH) {
+          rushEvents++;
+          expect(b.events.atS[k]).toBe(b.w.dawnRushS);
+        }
+      }
+    }
+    expect(Number.isNaN(b.w.dawnRushS)).toBe(false);
+    expect(rushEvents).toBe(1);
   }, 60_000);
 });
 

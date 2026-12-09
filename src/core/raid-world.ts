@@ -93,7 +93,7 @@ export function createRaidWorld(setup: RaidSetup, force: RaidForce, seed: number
     }
     squads.push({
       index: i, boats: mine, smoke: createSmokeState(pl.smokePool), role: RAID_ROLE_ASSAULT, manual: false, manualInput: { headingDeg: NaN, speed01: 0 }, phase: RAID_PH_APPROACH, leader: 0,
-      sideDeg: NaN, sideTimerS: 0, circleSign: 0, ready: false, blown: false, decoyDone: false, flankSign: 0, released: false, detectedForS: 0, smokeLive: false, zigSign: 1, zigTimerS: 0, orbitSign: 1, attackLeftS: 0, detected: false, lit: false,
+      sideDeg: NaN, sideTimerS: 0, circleSign: 0, laneDeg: NaN, ready: false, holdAtS: NaN, blown: false, decoyDone: false, flankSign: 0, released: false, detectedForS: 0, smokeLive: false, zigSign: 1, zigTimerS: 0, orbitSign: 1, attackLeftS: 0, detected: false, lit: false,
       fired: 0, hits: 0, firstFireS: NaN, firstFireRangeM: NaN, detectedBeforeFire: false, sunk: 0,
     });
   }
@@ -125,7 +125,7 @@ export function createRaidWorld(setup: RaidSetup, force: RaidForce, seed: number
       shipGun: rngOf(RAID_SEED_SHIP_GUN), enemyTorpedo: rngOf(RAID_SEED_ENEMY_TORPEDO) },
     split, enemyTorpedoes, enemyTorpedoOwner: new Int16Array(enemyTorpedoes.length).fill(-1),
     scratch: { input: { headingDeg: NaN, speed01: 0 }, vel: { x: 0, y: 0 }, hit: { destroyed: false, startedFire: false, engineHit: false }, far: { x: -1e9, y: -1e9, headingDeg: 0, speedMps: 0 }, pt: { x: 0, y: 0 } },
-    units, zigSign, zigLeftS, doctrine: force.doctrine, autoPick: 0, flankReadyS: NaN, waveLastS: -Infinity, nowS: 0, steps: 0, dawn: false, end: RAID_END_NONE, endS: NaN, torpedoesFired: 0, torpedoHits: 0, flagshipHits: 0, escortsSunk: 0, magazineBoom: false, torpedoesShotDown: 0,
+    units, zigSign, zigLeftS, doctrine: force.doctrine, autoPick: 0, flankReadyS: NaN, waveLastS: -Infinity, dawnRushS: NaN, nowS: 0, steps: 0, dawn: false, end: RAID_END_NONE, endS: NaN, torpedoesFired: 0, torpedoHits: 0, flagshipHits: 0, escortsSunk: 0, magazineBoom: false, torpedoesShotDown: 0,
     enemyTorpedoesFired: 0, allyTorpedoHits: 0,
   };
   raidSetDoctrine(w, force.doctrine);

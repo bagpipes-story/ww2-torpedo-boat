@@ -1,8 +1,10 @@
 // 殴り込みモード（v0.10.1 S1a）の戦闘の煙の試し（ヘッドレス。lib.mjs の偽の時計・固定ステップ）: ?debug&raid=<面> で開き、件ごとに回してページのエラー・世界の記録・HUD の文を出す。
-//   auto   全戦力（4 隊＋駆逐艦 2）・自動・seed 1 を決着まで（描かない）。update（headlessStep）の 1 フレームの ms・決着の記録・夜の終わりの板の文。もう一度（同じ値で同じ夜）とタイトルへも試す。
+//   auto   全戦力（data の上限。v0.10.3 から 4 隊＋駆逐艦 3・v0.10.3 IP1 から 8 隊＋駆逐艦 3）・自動・seed 1 を決着まで（描かない）。update（headlessStep）の 1 フレームの ms・決着の記録・夜の終わりの板の文。もう一度（同じ値で同じ夜）とタイトルへも試す。
 //   manual 2 隊・強襲・seed 2: スティックで第 1 隊を旗艦へ全速で寄せ（人の操縦になる）、1,800 m の内で扇 2 本を撃って背を向け、30 秒後にタップで 1 本ずつ（戦える艇ごとに 2＋1 本）。
 //          その 5 秒後に機銃を 1.5 秒押す（閃光の艇と、見えている曳光弾 tex-gun-tracer の数）。第 2 隊は方針のまま。
 //   switch ［切替］で第 2 隊へ（第 1 隊は方針に戻る）・Tab の代わりに switchTap。一時停止（Raid が止まり Pause の左下が「出撃をやめる」）→ 再開。
+//   markers 全戦力（8 隊＋駆逐艦 3）の自動と包囲連携・seed 1 を決着まで回し、10 フレームおきに出ている端の印（旗艦・隊）の矢印とラベルの箱が互いに重ならないか（v0.10.3 IP2:
+//          ui/edge-pack の並べ直し。実機の画面写しで「第2隊」「第8隊」が重なった）。
 //   shots  SHOTDIR がある時だけ: 全戦力・自動・seed 1 を毎フレーム描きながら（ズーム 0.32＝見張りの引き）、旗艦に一番近い隊へ乗り換えて見る。engaged（探照灯と砲弾）・hit（魚雷の命中
 //          ＝HUD の 3 行目の出来事）・end（夜の終わりの板）の 3 枚（W × 720・dpr 1。名前は raid-<場面>-w<W>.png）と、描く 1 フレームの ms。EVERY=n は撮るまでの間を n フレームに 1 回だけ描く
 //          （速い。カメラの追いかけは描く時だけ進むので、engaged は撮る前に 30 回描いて寄せ切る。hit の後の 14 フレームと決着の後は今のまま。既定 1＝毎フレーム）。
@@ -14,7 +16,7 @@ const site = process.env.SITE;
 if (!site) throw new Error('SITE=<site> が要る');
 const shotDir = process.env.SHOTDIR ?? '';
 const stage = Number(process.env.STAGE ?? 1);
-const cases = (process.env.CASES ?? 'auto,manual,switch,shots').split(',');
+const cases = (process.env.CASES ?? 'auto,manual,switch,markers,shots').split(',');
 /** 画面（CSS px・dpr 1）: W=1560（iPhone 15 の論理幅）か W=1280（iPhone SE・16:9）。高さ 720＝論理の 1 px が 1 CSS px */
 const VIEW = { width: Number(process.env.W ?? 1560), height: 720 };
 /** 撮るまでの間に描くフレームの間隔（shots） */
@@ -150,6 +152,46 @@ function retryRun(o) {
   return { fresh, same, title: hl.active('Title'), raid: hl.active('Raid'), raidHud: hl.active('RaidHud') };
 }
 
+/** 端の印の重なり（v0.10.3 IP2）: 決着まで回し、10 フレームおきに出ている印の矢印とラベルの箱（EdgeMarker の writeBoxes）が互いに重なる組を数える */
+function markersRun(o) {
+  const hl = window.__hl;
+  const w = hl.battle().w;
+  const mk = hl.game().scene.getScene('RaidHud').markers;
+  const ms = [mk.flag, ...mk.squads];
+  const boxes = ms.map(() => ({ a: { x0: 0, x1: 0, y0: 0, y1: 0 }, l: { x0: 0, x1: 0, y0: 0, y1: 0 } }));
+  const hit = (p, q) => p.x0 < q.x1 && q.x0 < p.x1 && p.y0 < q.y1 && q.y0 < p.y1;
+  let samples = 0;
+  let overlaps = 0;
+  let shownMax = 0;
+  const bad = [];
+  for (let k = 0; k < o.maxFrames && w.end === 0; k++) {
+    hl.frame(o.frameMs);
+    if (k % 10 !== 0) continue;
+    let shown = 0;
+    ms.forEach((m, i) => {
+      if (!m.isShown) return;
+      m.writeBoxes(boxes[i].a, boxes[i].l);
+      shown++;
+    });
+    if (shown < 2) continue;
+    samples++;
+    shownMax = Math.max(shownMax, shown);
+    for (let i = 0; i < ms.length; i++) {
+      for (let j = i + 1; j < ms.length; j++) {
+        if (!ms[i].isShown || !ms[j].isShown) continue;
+        const A = boxes[i];
+        const B = boxes[j];
+        if (hit(A.l, B.l) || hit(A.a, B.l) || hit(A.l, B.a) || hit(A.a, B.a)) {
+          overlaps++;
+          const bx = (q) => `[${Math.round(q.x0)}..${Math.round(q.x1)}×${Math.round(q.y0)}..${Math.round(q.y1)}]`;
+          if (bad.length < 6) bad.push(`t ${w.nowS.toFixed(1)} ${i === 0 ? '旗艦' : `第${i}隊`}-第${j}隊 (${Math.round(ms[i].shownX)},${Math.round(ms[i].shownY)})(${Math.round(ms[j].shownX)},${Math.round(ms[j].shownY)}) 矢${bx(A.a)}字${bx(A.l)}／矢${bx(B.a)}字${bx(B.l)}`);
+        }
+      }
+    }
+  }
+  return { samples, overlaps, shownMax, bad, end: w.end, squads: w.squads.length };
+}
+
 /** 描きながら回し、3 つの場面で止める（返すのは場面の名と、その時の HUD の文）。撮るのは呼ぶ側。乗る隊は旗艦に一番近い隊（乗るだけ＝方針のまま。世界は変わらない） */
 function shotStep(o) {
   const hl = window.__hl;
@@ -261,6 +303,18 @@ try {
     check(r.paused[0] && r.paused[1] && r.pauseTexts.includes('出撃をやめる') && r.frozen, '一時停止: Raid が止まり Pause の左下は「出撃をやめる」・世界は進まない');
     check(r.resumed[0] && !r.resumed[1] && r.resumed[2], '再開: Raid が動き直す');
     await ctx.close();
+  }
+  if (cases.includes('markers')) {
+    for (const doctrine of ['auto', 'envelop']) {
+      const { page, ctx, errors } = await openGame(browser, sv.base, `raid=${stage}&doctrine=${doctrine}&seed=1`, { raid: true, viewport: VIEW });
+      const r = await page.evaluate(markersRun, { maxFrames: 60 * 60 * 10, frameMs: FRAME_MS });
+      out[`markers-${doctrine}`] = { ...r, errors };
+      console.log(`markers ${doctrine}`, JSON.stringify(r));
+      check(errors.length === 0, `markers ${doctrine}: ページのエラー 0（${errors.length}）`);
+      check(r.squads === 8 && r.samples > 50 && r.shownMax >= 4, `markers ${doctrine}: 8 隊の夜で印が 2 つ以上出ている標本 ${r.samples}・一度に最大 ${r.shownMax} 本`);
+      check(r.overlaps === 0, `markers ${doctrine}: 端の印の矢印とラベルが重ならない（重なった組 ${r.overlaps}${r.bad.length ? `・${r.bad.join('／')}` : ''}）`);
+      await ctx.close();
+    }
   }
   if (cases.includes('shots') && shotDir) {
     mkdirSync(shotDir, { recursive: true });

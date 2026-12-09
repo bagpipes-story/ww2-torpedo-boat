@@ -1,7 +1,7 @@
 // ?debug&raid=<面>（v0.10.1 S1a。殴り込みモードの戦闘へ直行する試しの URL。CLAUDE.md §2「殴り込みモード」）の読み出し。S1a は Title・編成・結果の画面がまだ無いので、iPhone ではこの URL で試す。
 // game-config の DEBUG_RAID_OVERRIDE（港内空襲の上書き）がこのファイルを読むので、ここは game-config を import しない（?debug の判定は DEBUG_ENABLED と同じ式）。
 // - &raid=<面>: &title の無い直行だけ（面は 1 以上の整数）。&title のある通しの &raid は今までどおり港内空襲の上書き。
-// - &raidforce=<隊>,<駆逐艦>（既定は全戦力 4,2）・&doctrine=<assault|decoy_stealth|envelop|waves|auto>（既定 auto）・&seed=N（既定 1）。範囲と語は scenes/raid-scene が data で直す。
+// - &raidforce=<隊>,<駆逐艦>（既定は data の上限＝全戦力。v0.10.3 から駆逐艦の上限は 3 で 4,3）・&doctrine=<assault|decoy_stealth|envelop|waves|auto>（既定 auto）・&seed=N（既定 1）。範囲と語は scenes/raid-scene が data で直す。
 // v0.10.1 S1b: &raidopen（13 任務の達成が無くても Title に「殴り込み」を出す）・&raidown=<隊>,<駆逐艦>（編成の画面の手持ちの写し。ストアの味方の品の前の試し）。
 //   殴り込みの上書きのどれかがあれば面の進みは写し（DEBUG_RAID_MEMORY → Boot が systems/raid-storage の enableRaidMemory。保存しない）。
 const QUERY = typeof window !== 'undefined' && window.location.search.includes('debug') ? new URLSearchParams(window.location.search) : null;

@@ -5,16 +5,20 @@
 //   OUT（結果を JSON に書く）・IN（OUT の , 区切りを順に合わせて ✓/✗ と md5＝面ごとに並べて回す時）・
 //   ROWS（行の id の頭の , 区切り。例 ROWS=S1:auto,S3:envelop）・SET（data/raid.json の値の上書き。点で区切った鍵=値 を , 区切り。配列は番号。例 SET=stages.0.zigzag_deg=30,doctrines.flank.fire_range_m=1200。
 //   頭が hrm: なら hit_rate_model.json＝例 hrm:historical_mode.torpedo_defense.kill_rate_per_s=0.05。較正の探り用＝検査 V-G は通る値だけ）。
+//   GEAR（v0.10.3 U-A10: 帯は raid.json の sim.gear の装備を持った艇で測る＝既定。GEAR=none で装備なし・GEAR=<品の id の , 区切り> でその装備）。
+//   SETJ（v0.10.3 IP1: 鍵=JSON を ; 区切り＝配列や object をまるごと替える探り用。例 SETJ=stages.1.escorts=[...]）。
+//   FORCES（v0.10.3 IP1: 編成の並び。例 FORCES=4+2,6+2,8+3＝買い足しの進みの表。DOCTRINES=auto などで方針を絞る）。UPS（補強の id の , 区切り。例 UPS=raid_dd_far,raid_dd_repair）。
 // 列: 勝ち・夜明け・撃尽（撃ち尽くした）・全滅・誘爆（弾薬庫で勝った）・旗命（旗艦への命中の平均と p10-中-p90）・撃（撃った本数）・命中%・壊（魚雷への射撃で壊された本数と 壊÷(壊＋命中)%）・艇沈%・駆沈・護沈・終秒・替（自動が方針を替えた夜 %）
 // 実行: npx esbuild scripts/raid-sim.ts --bundle --platform=node --format=esm --outfile=<scratch>/raid-sim.mjs && TABLE=2 node <scratch>/raid-sim.mjs
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gameData, type GameData } from '../src/config/game-data';
 import { validateRaid } from '../src/config/raid-data';
+import { applyRaidGear, applyRaidUpgrades, raidEffectiveGear, raidSimGear, raidUpgradeIds } from '../src/config/raid-loadout';
 import { runRaidNight, type RaidTrial } from '../src/core/raid-sim';
 import { raidCellOf, type RaidCell } from '../src/core/raid-sim-cell';
 import type { RaidSetup } from '../src/core/raid-types';
-import { raidBandChecks, raidForces, raidRows, raidStageChecks } from '../src/systems/raid-calibration';
+import { raidBandChecks, raidRowId, raidRows, raidStageChecks, raidStandardForce, type RaidRow } from '../src/systems/raid-calibration';
 import { buildRaidSetup, raidForceOf } from '../src/systems/raid-setup';
 
 const env = (k: string): string | undefined => (process.env[k] !== undefined && process.env[k] !== '' ? process.env[k] : undefined);
@@ -43,7 +47,31 @@ function withSets(data: GameData, sets: string | undefined): GameData {
   return { ...data, raid, hitRateModel: hrm } as unknown as GameData;
 }
 
-const data = withSets(gameData, env('SET'));
+/** SETJ（v0.10.3 IP1。較正の探り用）: 鍵=JSON を ; 区切り（配列や object をまるごと替える。例 SETJ=stages.1.escorts=[...]）。base は書き換えない */
+function withJsonSets(data: GameData, sets: string | undefined): GameData {
+  if (!sets) return data;
+  const raid = JSON.parse(JSON.stringify(data.raid)) as Record<string, unknown>;
+  for (const kv of sets.split(';')) {
+    const i = kv.indexOf('=');
+    if (i < 0) throw new Error(`SETJ の ${kv} は 鍵=JSON`);
+    const keys = kv.slice(0, i).split('.');
+    let o = raid;
+    for (const k of keys.slice(0, -1)) {
+      if (typeof o[k] !== 'object' || o[k] === null) throw new Error(`SETJ の ${kv.slice(0, i)} は無い`);
+      o = o[k] as Record<string, unknown>;
+    }
+    const last = keys[keys.length - 1]!;
+    if (!(last in o)) throw new Error(`SETJ の ${kv.slice(0, i)} は無い`);
+    o[last] = JSON.parse(kv.slice(i + 1)) as unknown;
+  }
+  return { ...data, raid } as unknown as GameData;
+}
+
+const base = withJsonSets(withSets(gameData, env('SET')), env('SETJ'));
+const gearEnv = env('GEAR');
+const gear = gearEnv === 'none' ? [] : gearEnv ? raidEffectiveGear(base, gearEnv.split(',')) : raidSimGear(base);
+const ups = raidUpgradeIds(base, (env('UPS') ?? '').split(','));
+const data = applyRaidUpgrades(applyRaidGear(base, gear), ups);
 const rules = validateRaid(data);
 const setups = new Map<number, RaidSetup>();
 const setupOf = (stage: number, d: GameData = data): RaidSetup => {
@@ -54,8 +82,7 @@ const setupOf = (stage: number, d: GameData = data): RaidSetup => {
 };
 const pct = (x: number): string => (Number.isFinite(x) ? `${x.toFixed(1)}%` : '—');
 const fx = (x: number, d: number): string => (Number.isFinite(x) ? x.toFixed(d) : '—');
-const forces = raidForces(rules);
-const [fullSq, fullDd] = forces[forces.length - 1]!;
+const [fullSq, fullDd] = raidStandardForce(rules);
 
 if (env('PERF') === '1') {
   const reps = Number(env('REPS') ?? 50);
@@ -105,14 +132,24 @@ if (env('PERF') === '1') {
       for (const [id, c] of part.cells) cells.set(id, c);
     }
   } else {
-    say(`[殴り込み N ${n}（seed ${seed0}〜${seed0 + n - 1}）${env('SET') ? ` SET ${env('SET')}` : ''}]`);
+    say(`[殴り込み N ${n}（seed ${seed0}〜${seed0 + n - 1}）・装備 ${gear.length > 0 ? gear.join('・') : 'なし'}${ups.length > 0 ? `・補強 ${ups.join('・')}` : ''}${env('SET') ? ` SET ${env('SET')}` : ''}]`);
     for (const stage of stages) {
       const setup = setupOf(stage);
       const sg = setup.stage;
       const flag = sg.kits[0]!;
       say(`-- ${stage} 面: 旗艦 ${flag.enemyId}（沈む本数 ${flag.hitsToSink}）・護衛 ${sg.kits.length - 1} 隻・艦隊 ${fx(sg.fleetSpeedMps / 0.5144, 1)} kt・之字 ±${sg.zigzagDeg}°/${fx(sg.zigzagS, 1)} 秒・見張り ×${fx(sg.detectionMultiplier, 2)}・目標を持つ艦の見張り ×${sg.engagedLookoutFactor}・レーダー ${sg.radarShip >= 0 ? `${sg.radarRangeM} m` : 'なし'}・夜明け ${sg.durationS} 秒・魚雷への射撃 ${fx(sg.defense.killRatePerS, 4)}/秒（口 ${sg.engagements.join('/')}）`);
       say(`${'行'.padEnd(26)}勝ち    夜明け 撃尽   全滅   誘爆   旗命(p10-中-p90)  撃    命中%  壊(本・%)    艇沈%  駆沈  護沈  終秒  替`);
-      let rows = raidRows(rules, stage, env('FULL') === '1' || stage > rules.stages.length);
+      let rows: RaidRow[] = raidRows(rules, stage, env('FULL') === '1' || stage > rules.stages.length);
+      // FORCES（v0.10.3 IP1。例 FORCES=4+2,6+2,8+3）: 編成をこの並びに替える（買い足しの進みの表。DOCTRINES で方針を絞れる）
+      const forcesEnv = env('FORCES');
+      if (forcesEnv) {
+        const ds = (env('DOCTRINES') ?? 'assault,decoy_stealth,envelop,waves,auto').split(',');
+        rows = [];
+        for (const d of ds) for (const f of forcesEnv.split(',')) {
+          const [sq, dd] = f.split('+').map(Number) as [number, number | undefined];
+          rows.push({ id: raidRowId(stage, d, sq, dd ?? 0), stage, squads: sq, destroyers: dd ?? 0, doctrine: d });
+        }
+      }
       if (only) rows = rows.filter((r) => only.some((o) => r.id.startsWith(o)));
       for (const r of rows) {
         const force = raidForceOf(r.squads, r.destroyers, r.doctrine);

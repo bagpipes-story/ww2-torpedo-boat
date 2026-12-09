@@ -1,6 +1,6 @@
 {
   "$schema_note": "ストア（v0.9.0。spec-v0900 §4.2・§4.5）。任務の得点をストアの点として貯め、13 任務（open.campaigns の遊べる任務）をすべて達成した端末で開く店の品と貯め方。数値はすべて design（史実の値ではない）。品の効きは data の鍵を写して直す（config/custom-loadout の copy-on-write。base の data は書き換えない）。効きの形は effect.kind の 8 つだけ（config/store-data の V-S1）: mission_torpedo（任務の torpedo_type を替える）・boat_torpedo_count（艇の torpedoes.count）・boat_smoke（艇の smoke.duration_s・cooldown_s）・mission_fuel_factor（任務の v0_1_prototype.fuel_allotment_gal に掛ける）・boat_crew・boat_gun_heavy（v0.9.1。艇の gun_battery に重い組を足す。merge_into の組を持つ艇はその発射速度に足す。弾倉 magazine.rounds に magazine_add 発。2 つの砲の品は足し合わせる）・boat_engine（v0.9.1。艇の speed_max_kt と accel_mps2。fuel_hours_full は燃料曲線の指数を保つ値へ）。mission_radar（v0.9.2。レーダーの無い任務の v0_1_prototype.radar に型 model と付き方 fit の block を足し、艇の radar に boat_radar の型と射程を写す。block には store_item の印＝V-R2 の日付の検査の外）。boats は効く艇の id（任務の player_boat）、boat_condition は艇の記録が満たす条件（点で区切った鍵 → 値）、exclude_missions は効かない任務、shared_ok は自艇の記録を自艇以外も読む所（escort・evac・rescue_player_full）のうち、触ってよい物（V-S4）。日本の艇には品を置かない（ユーザーの決め Q2 の設計の既定＝弱者視点）。kind は equipment（点で交換）と reward（v0.9.0 IP3 のご褒美。price を持たず reward_rule の条件で渡す）（v0.10.2 から殴り込みの味方は別の表 allies＝任務の data を触らない。allies の各品と raid_points の source）。効きの形 boat_crew（v0.9.0 IP3）は艇の gun_battery.magazine.reload_s と damage.extinguish_hold_s。",
-  "version": "0.10.2",
+  "version": "0.10.3",
   "open": {
     "campaigns": ["us_pt", "jp_hard"],
     "grant_points": 3000,
@@ -141,7 +141,7 @@
       "id": "raid_destroyer_1",
       "kind": "destroyer",
       "name_ja": "駆逐艦 1 番艦",
-      "desc_ja": "米駆逐艦（フレッチャー級）を 1 隻足す。 操縦できず自動で、両舷の発射管から魚雷を撃ち、砲で護衛を撃つ。 照らされると戦艦の主砲と護衛の魚雷が集まり、沈むことが多い。 沈んでも失わない（次の出撃でまた揃う）",
+      "desc_ja": "米駆逐艦（フレッチャー級）を 1 隻足す（操縦できず自動）。 両舷から雷撃し、残って護衛の駆逐艦を砲で撃つ。 主砲 2〜3 発か九三式 1 本で沈む。 沈んでも失わない（次の出撃でまた揃う）",
       "price": 12500,
       "requires": null,
       "source": "design (v0.10.2。値段と並びの理由は raid_squad_2 の source)"
@@ -159,7 +159,7 @@
       "id": "raid_destroyer_2",
       "kind": "destroyer",
       "name_ja": "駆逐艦 2 番艦",
-      "desc_ja": "米駆逐艦（フレッチャー級）をもう 1 隻足す（2 隻で出られる）。 操縦できず自動で、両舷の発射管から魚雷を撃ち、砲で護衛を撃つ。 照らされると戦艦の主砲と護衛の魚雷が集まり、沈むことが多い。 沈んでも失わない（次の出撃でまた揃う）",
+      "desc_ja": "米駆逐艦（フレッチャー級）をもう 1 隻足す（2 隻で出られる）。 両舷から雷撃し、残って護衛の駆逐艦を砲で撃つ。 主砲 2〜3 発か九三式 1 本で沈む。 沈んでも失わない（次の出撃でまた揃う）",
       "price": 17500,
       "requires": "raid_destroyer_1",
       "source": "design (v0.10.2。値段と並びの理由は raid_squad_2 の source)"
@@ -172,6 +172,73 @@
       "price": 17500,
       "requires": "raid_squad_3",
       "source": "design (v0.10.2。値段と並びの理由は raid_squad_2 の source)"
+    },
+    {
+      "id": "raid_destroyer_3",
+      "kind": "destroyer",
+      "name_ja": "駆逐艦 3 番艦",
+      "desc_ja": "米駆逐艦（フレッチャー級）をもう 1 隻足す（3 隻で出られる）。 両舷から雷撃し、残って護衛の駆逐艦を砲で撃つ。 主砲 2〜3 発か九三式 1 本で沈む。 沈んでも失わない（次の出撃でまた揃う）",
+      "price": 22500,
+      "requires": "raid_destroyer_2",
+      "source": "design (v0.10.3。理由は raid_dd_far の source＝ユーザーの決め U-A9)"
+    },
+    {
+      "id": "raid_dd_far",
+      "kind": "upgrade",
+      "name_ja": "駆逐艦の遠距離雷撃",
+      "short_ja": "遠距離雷撃",
+      "desc_ja": "味方の駆逐艦が照らされた時だけ 3,800 m から雷撃する（今は 3,300 m まで寄る）。 照らされていなければ今までどおり寄って撃つ。 持っていればいつも効く",
+      "price": 10000,
+      "requires": "raid_destroyer_1",
+      "effect": { "kind": "ally_torpedo_range", "range_m": 3800 },
+      "source": "design (v0.10.3。ユーザーの決め U-A9〔2026-12-07。問い「駆逐艦の補強として、ストアの「殴り込み」のタブに何を置きますか？（複数選べます。…）」の案 遠い雷撃（推奨）・3 隻目の駆逐艦・応急修理（船体 1.5 倍）・離脱の煙幕への答え「遠い雷撃、3隻目、応急処置全て入れましょう」＝上の 3 つ。離脱の煙幕は入れない〕。U-A6（2026-12-06「駆逐艦ほぼすぐに沈みますが…のちのちストアで補強できるようにしたらいいと思います」）の品。kind upgrade は持っていればいつも効く（編成の画面の「装備」の入り切りとは別。駆逐艦を出す夜だけ意味がある）・前の品は駆逐艦 1 番艦。効きは effect の 2 つの形（config/raid-store-data の V-S5〜V-S8）: ally_torpedo_range＝味方の駆逐艦が撃つ距離（raid.json の allies.torpedo_range_m 3,300 を写しで替える。Mk 15 の 45 kt の射程 5,486 m の内）・ally_hull_factor＝味方の駆逐艦の船体（enemies.json の us_destroyer の hull_hp 300 に掛ける。九三式の 1 本で沈むのは今のまま）。模擬（v0.10.3 の問いの材料・全戦力 4 隊＋駆逐艦 2・自動・各 200 夜）: 今 1 面の勝ち 78.5%・駆逐艦が沈む 77%／2 面 61.5%・99%、遠い雷撃（4,500 m）75.5%・14%／64.5%・44%、船体 1.5 倍 82.0%・51%／63.0%・94%、3 隻目（4 隊＋駆逐艦 3）77.5%・62%／74.5%・90%。値段は約 2.5 倍の並び（U-A8）に合わせた設計の既定: 3 番艦 22,500（1・2 番艦 12,500・17,500 の次）・補強 2 つは各 10,000。v0.10.3 IP1（ユーザーの要望 2026-12-08「遠い雷撃は遠距離雷撃と名前を変えつつ、撃つ距離 3,300 → 4,500 m→3,800mと変更してください。また、照らされた時だけ遠くから撃つようにしてください。」）: 名を遠距離雷撃に・効く所を照らされている時の撃つ距離（raid.json の allies.lit_torpedo_range_m 3,300）に・3,800 m（id は保存の持ち物の鍵なので raid_dd_far のまま))"
+    },
+    {
+      "id": "raid_dd_repair",
+      "kind": "upgrade",
+      "name_ja": "駆逐艦の応急修理",
+      "short_ja": "応急修理",
+      "desc_ja": "味方の駆逐艦の船体を 1.5 倍に強くする（300 → 450。戦艦の主砲 2〜3 発 → 3〜4 発）。 九三式は今と同じく 1 本で沈む。 持っていればいつも効く",
+      "price": 10000,
+      "requires": "raid_destroyer_1",
+      "effect": { "kind": "ally_hull_factor", "factor": 1.5 },
+      "source": "design (v0.10.3。理由は raid_dd_far の source＝ユーザーの決め U-A9)"
+    },
+    {
+      "id": "raid_squad_5",
+      "kind": "squad",
+      "name_ja": "第 5 隊",
+      "desc_ja": "魚雷艇 3 隻の隊を 1 つ足す。編成の画面で隊を 5 つまで選べる（役は全体方針が割り振り、 ［切替］で乗れる）。沈んでも失わない（次の出撃でまた揃う）",
+      "price": 22500,
+      "requires": "raid_squad_4",
+      "source": "design (v0.10.3 IP1。ユーザーの要望 2026-12-08「味方の魚雷艇チームを現在の四チームから8チームくらいまでストアで順に購入できるようにして面を重ねていくにつれて強化できるように調整しましょう」＝raid.json の squads_max 4 → 8 の第 5〜8 隊。前の品は 1 つ前の隊（順に交換）。値段は第 2〜4 隊（7,500・12,500・17,500＝ユーザーの決め U-A8 の約 2.5 倍）の 5,000 ずつの続きで 22,500・27,500・32,500・37,500（設計の既定）。表の並びは v0.10.3 までの 8 品の後ろ（ストアの殴り込みのタブは種類ごとに次の品の札 1 枚＝ui/store-entries）)"
+    },
+    {
+      "id": "raid_squad_6",
+      "kind": "squad",
+      "name_ja": "第 6 隊",
+      "desc_ja": "魚雷艇 3 隻の隊を 1 つ足す。編成の画面で隊を 6 つまで選べる（役は全体方針が割り振り、 ［切替］で乗れる）。沈んでも失わない（次の出撃でまた揃う）",
+      "price": 27500,
+      "requires": "raid_squad_5",
+      "source": "design (v0.10.3 IP1。理由は raid_squad_5 の source)"
+    },
+    {
+      "id": "raid_squad_7",
+      "kind": "squad",
+      "name_ja": "第 7 隊",
+      "desc_ja": "魚雷艇 3 隻の隊を 1 つ足す。編成の画面で隊を 7 つまで選べる（役は全体方針が割り振り、 ［切替］で乗れる）。沈んでも失わない（次の出撃でまた揃う）",
+      "price": 32500,
+      "requires": "raid_squad_6",
+      "source": "design (v0.10.3 IP1。理由は raid_squad_5 の source)"
+    },
+    {
+      "id": "raid_squad_8",
+      "kind": "squad",
+      "name_ja": "第 8 隊",
+      "desc_ja": "魚雷艇 3 隻の隊を 1 つ足す。編成の画面で隊を 8 つまで選べる（役は全体方針が割り振り、 ［切替］で乗れる）。沈んでも失わない（次の出撃でまた揃う）",
+      "price": 37500,
+      "requires": "raid_squad_7",
+      "source": "design (v0.10.3 IP1。理由は raid_squad_5 の source)"
     }
   ],
   "raid_points": {

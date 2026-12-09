@@ -5,6 +5,8 @@
 // 陽動の機銃の閃光は flash_reveal_m まで見える。乱数: 雷跡の見張りは seed+52・砲の散布は seed+53（1 発 2 回）・艇の被害（火災・機関）は seed+54。
 // v0.10.1 IP2: 味方の駆逐艦がいる夜（w.split）は、艦の light の組（gunnery＝今の目標を照らして撃つ）の後に、砲の組（core/raid-enemy-guns。priority・main）と護衛の雷撃
 // （core/raid-enemy-torpedoes）を進める。いない夜は今のまま（gunnery は記録の全部の砲＝s.gunParams が kit.gunnery）。
+// v0.10.3 IP3（ユーザーの要望 2026-12-08「味方の駆逐艦が敵の主砲1発で沈むのが理不尽なので2,3発で沈むようにしてください」）: 主砲（main の組）のほかの組の命中は、味方の駆逐艦の HP を
+// 船体 × enemy.ship_fire.ally_floor_ratio より下へ削れない（下限より下なら何も引かない）＝沈めるのは主砲と魚雷。主砲 1 門で 2〜3 発（config/raid-data の V-G8）。
 import { clampToBounds, type BoatState } from './boat-motion';
 import { applyShellHit, updateGuns, updateIllumination, type ShellEvents } from './gunnery';
 import { RAID_FLAGSHIP, type RaidShip, type RaidWorld } from './raid-types';
@@ -51,7 +53,12 @@ export class RaidShipEvents implements ShellEvents {
     } else {
       const a = w.allies[u - w.boats.length]!;
       if (!a.afloat || a.gone) return;
-      a.hp -= gun.damage;
+      if (this.group === 2) a.hp -= gun.damage;
+      else {
+        // 主砲のほかの組: 船体 × ally_floor_ratio（補強の応急修理の船体なら延びた船体の割合）より下へは削れない
+        const floor = w.setup.ally.hullHp * w.setup.rules.enemy.shipFire.allyFloorRatio;
+        if (a.hp > floor) a.hp = Math.max(floor, a.hp - gun.damage);
+      }
       if (a.hp <= 0) raidSinkAlly(w, a);
     }
   }

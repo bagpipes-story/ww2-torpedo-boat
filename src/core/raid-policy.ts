@@ -59,12 +59,20 @@ export function raidAssaultStep(w: RaidWorld, sq: RaidSquad, lead: RaidBoat, out
   out.speed01 = 1;
 }
 
+/** 奇襲の 1 波の隊の数（v0.10.3 IP2）: wave_size と、奇襲の役の隊の数 ÷ waves_max の切り上げの大きい方（隊が多くても波は waves_max まで。8 隊の陽動＋奇襲は 4 隊・3 隊の 2 波。4 隊までは wave_size 2 のまま） */
+export function raidStealthWaveSize(w: RaidWorld): number {
+  const st = w.setup.rules.doctrines.stealth;
+  let count = 0;
+  for (let i = 0; i < w.squads.length; i++) if (w.squads[i]!.role === RAID_ROLE_STEALTH) count++;
+  return Math.max(st.waveSize, Math.ceil(count / st.wavesMax));
+}
+
 /**
- * 奇襲の波: 奇襲の役の隊を番号の順に wave_size 隊ずつの波に分ける。寄り始めてよいのは、前の波の隊がみな撃ち終えたか破れたか居なくなり、同じ波の隊（破れていない・まだ円へ向かっている）が
+ * 奇襲の波: 奇襲の役の隊を番号の順に 1 波 raidStealthWaveSize 隊ずつの波に分ける。寄り始めてよいのは、前の波の隊がみな撃ち終えたか破れたか居なくなり、同じ波の隊（破れていない・まだ円へ向かっている）が
  * みな着いている時（そろって寄る。ばらばらに寄ると先に見つかった隊が旗艦を逃がし、後の隊の奇襲が破れる。大勢で一度に寄ると護衛に見つかりやすい）
  */
 function waveReady(w: RaidWorld, sq: RaidSquad): boolean {
-  const size = w.setup.rules.doctrines.stealth.waveSize;
+  const size = raidStealthWaveSize(w);
   let rank = 0;
   for (let i = 0; i < sq.index; i++) if (w.squads[i]!.role === RAID_ROLE_STEALTH) rank++;
   const wave = Math.floor(rank / size);

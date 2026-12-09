@@ -136,6 +136,19 @@ export class EdgeMarker {
     this.arrow.setScale(k / RENDER_SCALE);
   }
 
+  /**
+   * refresh の後に矢印を (x, y) へ置き直し、ラベルを矢印に合わせて置き直す（refresh と同じ置き方・左右の枠の内へ）。v0.10.3 IP2（ui/raid-markers の並べ直し）: nudge は枠の内へ寄せた
+   * ラベルのずれを持ち越す（縁の近くで寄せたラベルが、縁から離した矢印から外れて隣の印に掛かった＝ヘッドレスの raid-smoke の markers）
+   */
+  moveTo(x: number, y: number): void {
+    this.mx = x;
+    this.my = y;
+    this.arrow.setPosition(x, y);
+    const gap = TARGET_MARKER_MARGIN * 0.35;
+    this.label.setPosition(x, this.opts.labelAbove ? y - gap : y + gap);
+    this.clampLabel();
+  }
+
   /** refresh の後に矢印とラベルを (dx, dy) px だけ動かす（v0.6.6。隼艇の矢印を輸送隊の矢印から縁に沿ってずらす） */
   nudge(dx: number, dy: number): void {
     if (dx === 0 && dy === 0) return;

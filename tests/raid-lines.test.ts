@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { RAID_DOCTRINE_AUTO, RAID_DOCTRINE_DECOY_STEALTH, RAID_DOCTRINE_ENVELOP, RAID_ROLE_DECOY, RAID_ROLE_STEALTH } from '../src/core/raid-data';
 import {
   RAID_EV_ALLY_SUNK, RAID_EV_ALLY_TORPEDOED, RAID_EV_AUTO, RAID_EV_BOARD, RAID_EV_ENEMY_TORPEDO, RAID_EV_BOAT_SUNK, RAID_EV_DOCTRINE, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_HIT, RAID_EV_ESCORT_SUNK, RAID_EV_FLAG_DUD, RAID_EV_FLAG_HIT, RAID_EV_FLAG_SUNK,
-  RAID_EV_LAUNCH, RAID_EV_MANUAL, RAID_EV_SHOT_DOWN,
+  RAID_EV_DAWN_RUSH, RAID_EV_LAUNCH, RAID_EV_MANUAL, RAID_EV_SHOT_DOWN,
 } from '../src/core/raid-events';
 import { RAID_END_DAWN, RAID_END_SPENT, RAID_END_WIN, RAID_END_WIPED, RAID_PH_APPROACH, RAID_PH_ATTACK, RAID_PH_GONE, RAID_PH_LOST, RAID_PH_WITHDRAW } from '../src/core/raid-types';
 import { RAID_END_LINE_PX, RAID_END_PANEL_W, RAID_END_TITLE_PX, RAID_LINE_PX } from '../src/config/raid-hud-config';
@@ -61,6 +61,7 @@ describe('上中央の行の文', () => {
       [RAID_EV_ENEMY_TORPEDO, 3, 0, '敵の駆逐艦が味方の駆逐艦へ雷撃', RAID_TONE_BAD],
       [RAID_EV_ALLY_TORPEDOED, 1, 0, '味方の駆逐艦 2 番艦に魚雷が命中', RAID_TONE_BAD],
       [RAID_EV_ALLY_TORPEDOED, 0, 1, '味方の駆逐艦 1 番艦に魚雷（不発）', RAID_TONE_BAD],
+      [RAID_EV_DAWN_RUSH, 0, 0, '夜明けが近い: 待っていた隊が突撃', RAID_TONE_INFO],
     ];
     for (const [k, a, b, text, tone] of rows) {
       expect(raidEventJa(k, a, b)).toBe(text);
@@ -102,10 +103,13 @@ describe('夜の終わりの板の文', () => {
 describe('出撃の値の読み（systems/raid-start）', () => {
   it('隊・駆逐艦は data の上限の内（NaN は全戦力）・方針は data の語でなければ自動・面と seed は整数', () => {
     const r = RAID_RULES;
-    expect(raidStartChecked(r, 2, NaN, NaN, null, 7, false)).toEqual({ stage: 2, squads: r.player.squadsMax, destroyers: r.allies.destroyersMax, doctrine: 'auto', seed: 7, reseed: false });
-    expect(raidStartChecked(r, NaN, 9, 5, 'waves', 1.5, true)).toEqual({ stage: 1, squads: r.player.squadsMax, destroyers: r.allies.destroyersMax, doctrine: 'waves', seed: 1, reseed: true });
-    expect(raidStartChecked(r, 6, 0, 0, 'nope', 0, false)).toEqual({ stage: 6, squads: 1, destroyers: 0, doctrine: 'auto', seed: 0, reseed: false });
-    expect(raidStartChecked(r, 1, 2, 1, 'decoy_stealth', 3, true)).toEqual({ stage: 1, squads: 2, destroyers: 1, doctrine: 'decoy_stealth', seed: 3, reseed: true });
+    const none = { gear: [], upgrades: [] };
+    expect(raidStartChecked(r, 2, NaN, NaN, null, 7, false)).toEqual({ stage: 2, squads: r.player.squadsMax, destroyers: r.allies.destroyersMax, doctrine: 'auto', seed: 7, reseed: false, ...none });
+    expect(raidStartChecked(r, NaN, 9, 5, 'waves', 1.5, true)).toEqual({ stage: 1, squads: r.player.squadsMax, destroyers: r.allies.destroyersMax, doctrine: 'waves', seed: 1, reseed: true, ...none });
+    expect(raidStartChecked(r, 6, 0, 0, 'nope', 0, false)).toEqual({ stage: 6, squads: 1, destroyers: 0, doctrine: 'auto', seed: 0, reseed: false, ...none });
+    expect(raidStartChecked(r, 1, 2, 1, 'decoy_stealth', 3, true)).toEqual({ stage: 1, squads: 2, destroyers: 1, doctrine: 'decoy_stealth', seed: 3, reseed: true, ...none });
+    // v0.10.3: 装備と補強の id は重なりを落として引き継ぐ（効く物だけにするのは scenes/raid-scene）
+    expect(raidStartChecked(r, 1, 1, 0, 'auto', 3, true, ['engine_tuned', 'engine_tuned', 'x'], ['raid_dd_far'])).toMatchObject({ gear: ['engine_tuned', 'x'], upgrades: ['raid_dd_far'] });
   });
 });
 

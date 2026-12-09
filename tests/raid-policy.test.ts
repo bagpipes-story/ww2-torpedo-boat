@@ -161,7 +161,7 @@ describe('包囲連携と波状攻撃（側面の役）', () => {
 });
 
 describe('自動（戦力と状況で選ぶ）', () => {
-  it('1 面: 1 隊は奇襲・2 隊以上は陽動＋奇襲で始める。厚い護衛の面は包囲連携・夜明けの近い面は強襲', () => {
+  it('1 面: 1 隊は奇襲・2 隊以上は陽動＋奇襲で始める。厚い護衛の面は包囲連携・夜明けまで assault_below_s（60 秒）を切れば強襲', () => {
     const one = raidWorld(1, 0, 'auto', 1);
     raidRun(one, 2);
     expect(raidActiveDoctrine(one)).toBe(RAID_DOCTRINE_DECOY_STEALTH);
@@ -172,9 +172,15 @@ describe('自動（戦力と状況で選ぶ）', () => {
     const thick = raidWorld(3, 0, 'auto', 1, raidSetup(2));
     raidRun(thick, 2);
     expect(raidActiveDoctrine(thick)).toBe(RAID_DOCTRINE_ENVELOP);
-    const dawn = raidWorld(3, 0, 'auto', 1, raidSetup(4));
-    raidRun(dawn, 2);
-    expect(raidActiveDoctrine(dawn)).toBe(RAID_DOCTRINE_ASSAULT);
+    // v0.10.3 IP2: 夜明けまで 109 秒の 4 面も陽動＋奇襲で始める（締め切りで夜明けの前に撃つ。assault_below_s 180 → 60）。残り 60 秒を切って自動へ替えた時は強襲
+    expect(po.auto.assaultBelowS).toBe(60);
+    const s4 = raidWorld(3, 0, 'auto', 1, raidSetup(4));
+    raidRun(s4, 2);
+    expect(raidActiveDoctrine(s4)).toBe(RAID_DOCTRINE_DECOY_STEALTH);
+    const late = raidWorld(3, 0, 'envelop', 1, raidSetup(4));
+    raidRun(late, s4.setup.stage.durationS - po.auto.assaultBelowS + 1);
+    raidSetDoctrine(late, RAID_DOCTRINE_IDS.indexOf('auto'));
+    expect(raidActiveDoctrine(late)).toBe(RAID_DOCTRINE_ASSAULT);
   });
 
   it('寄る前の奇襲の隊が見つかり続けたら（レーダー）switch_to の方針に替える', () => {

@@ -8,7 +8,7 @@ import { FIXED_STEP_S } from '../config/step-config';
 import { boatParamsFromData } from '../core/boat-motion';
 import type { GunParams, GunneryParams } from '../core/gunnery';
 import { raidDoctrineIndex, raidStageRule, type RaidRules } from '../core/raid-data';
-import type { RaidForce, RaidSetup, RaidShipKit, RaidStageSetup } from '../core/raid-types';
+import { RAID_FLAGSHIP, type RaidForce, type RaidSetup, type RaidShipKit, type RaidStageSetup } from '../core/raid-types';
 import { torpedoParamsFromData, torpedoReliabilityFromData } from '../core/torpedo';
 import { torpedoDefenseEngagements } from '../core/torpedo-defense';
 import { ktToMps } from '../core/units';
@@ -48,6 +48,7 @@ export function raidStageSetup(data: GameData, rules: RaidRules, n: number): Rai
     fleetSpeedMps: ktToMps(sg.fleetSpeedKt), zigzagDeg: sg.zigzagDeg, zigzagS: sg.zigzagS, detectionMultiplier: sg.detectionMultiplier, engagedLookoutFactor: sg.engagedLookoutFactor,
     radarShip: sg.radarPicket ? sg.radarPicket.escort : -1, radarRangeM: sg.radarPicket ? sg.radarPicket.rangeM : 0,
     defense, engagements: kits.map((k) => torpedoDefenseEngagements(defense, k.gunnery.guns.map((g) => ({ count: g.count, effectiveM: g.effectiveM })))),
+    allyGunTargets: kits.map((k, i) => i !== RAID_FLAGSHIP && rules.allies.gunTargetIds.includes(k.enemyId)),
   };
 }
 

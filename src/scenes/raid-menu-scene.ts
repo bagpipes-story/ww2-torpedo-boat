@@ -3,6 +3,9 @@
 // 右上の「← タイトルへ」。Title の「殴り込み」と結果の板の「編成へ」・一時停止の「出撃をやめる」から来る。
 // 出撃は選びを覚えて（systems/raid-storage の recordRaidChoice。1 回の setItem）新しい夜（seed は sortieSeed）で Raid へ。曲は Title と同じメニューの曲（戦闘では systems/raid-art が止める）。
 // v0.10.2: 手持ちはストアの味方の品の分を足す（systems/raid-entry）。右下の「出撃」の左に「味方を足す」（ストアが開いている端末だけ）＝ストアの味方のタブで開き、戻ると編成の画面。
+// v0.10.3: 左下に「装備: デフォルト／カスタム」（ユーザーの決め U1。ストアが開いていて殴り込みで効く装着中の品＝config/raid-loadout がある時だけ。押すと入れ替わるだけで、選びは出撃の時に
+//   night-hunters.raid に覚える）。出撃の値の gear はカスタムの時だけ効く品の id（デフォルトは []）。
+//   v0.10.3 S2（ユーザーの決め U-A9）: 持っている駆逐艦の補強（遠距離雷撃・応急修理）はいつも出撃の値の upgrades へ・編成の見出しに「補強: …」。
 // 静的な画面（§7）: 物は create で 1 回だけ作り、update は持たない。押した時だけ変わった字を setText（値を覚えて同じなら書かない）・矢印の setEnabled・方針の setSelected。
 import Phaser from 'phaser';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, REGISTRY_KEY_DATA, RENDER_SCALE, SCENE_KEYS, sortieSeed } from '../config/game-config';
@@ -12,13 +15,18 @@ import { validateRaid } from '../config/raid-data';
 import {
   RAID_MENU_ARROW_NEXT_JA, RAID_MENU_ARROW_PREV_JA, RAID_MENU_ARROW_PX, RAID_MENU_BACK_JA, RAID_MENU_BACK_PX, RAID_MENU_CARD_PAD_X, RAID_MENU_DOCTRINE_DESC_PX, RAID_MENU_DOCTRINE_DESC_Y,
   RAID_MENU_DOCTRINE_LABEL_JA, RAID_MENU_DOCTRINE_LABEL_Y, RAID_MENU_DOCTRINE_PX, RAID_MENU_FORCE_LABEL_Y, RAID_MENU_FORCE_PX, RAID_MENU_LABEL_PX, RAID_MENU_LEAD_JA, RAID_MENU_LEAD_PX, RAID_MENU_LEAD_Y,
-  RAID_MENU_NOTE_JA, RAID_MENU_NOTE_PX, RAID_MENU_NOTE_Y, RAID_MENU_SORTIE_JA, RAID_MENU_SORTIE_PX, RAID_MENU_STAGE_STATE_PX, RAID_MENU_STAGE_SUB_PX, RAID_MENU_STAGE_TITLE_PX, RAID_MENU_STORE_JA,
+  RAID_MENU_LOADOUT_DEFAULT_SUB_JA, RAID_MENU_LOADOUT_PX, RAID_MENU_LOADOUT_SUB_MAX_PX, RAID_MENU_LOADOUT_SUB_PX, RAID_MENU_SORTIE_JA, RAID_MENU_SORTIE_PX, RAID_MENU_STAGE_STATE_PX, RAID_MENU_STAGE_SUB_PX, RAID_MENU_STAGE_TITLE_PX, RAID_MENU_STORE_JA,
   RAID_MENU_STORE_PX, RAID_MENU_STORE_SUB_PX, RAID_MENU_TITLE_JA, RAID_MENU_TITLE_PX, RAID_MENU_TITLE_X, RAID_MENU_TITLE_Y, raidMenuBackRect, raidMenuDescWrap, raidMenuDoctrineRect, raidMenuForceRects,
-  raidMenuSortieRect, raidMenuStageRects, raidMenuStoreRect, type RaidMenuRect,
+  raidMenuLoadoutRect, raidMenuSortieRect, raidMenuStageRects, raidMenuStoreRect, type RaidMenuRect,
 } from '../config/raid-menu-config';
+import { raidEffectiveGear } from '../config/raid-loadout';
+import { BRIEF_LOADOUT_CUSTOM_JA, BRIEF_LOADOUT_DEFAULT_JA } from '../config/store-layout-config';
+import { getStoreCatalogue, storeItemById } from '../config/store-data';
 import { HUD_COLOR, HUD_COLOR_STRONG, hudTextStyle } from '../config/ui-config';
 import { RAID_DOCTRINE_IDS, type RaidRules } from '../core/raid-data';
-import { raidMenuInitial, type RaidOwned } from '../core/raid-progress';
+import { raidMenuInitial, type RaidLoadout, type RaidOwned } from '../core/raid-progress';
+import { raidUpgradesOwned } from '../core/raid-allies';
+import { getRaidAllyCatalogue } from '../config/raid-store-data';
 import { mpsToKt } from '../core/units';
 import { sfxMusic } from '../systems/sfx-bus';
 import { MUSIC_CTX_MENU } from '../config/sfx-music-config';
@@ -27,8 +35,8 @@ import { raidStageSetup } from '../systems/raid-setup';
 import type { RaidStart } from '../systems/raid-start';
 import { loadRaidProgress, recordRaidChoice } from '../systems/raid-storage';
 import { storeIsOpen } from '../systems/sortie-loadout';
-import { loadStoreState } from '../systems/store-storage';
-import { walletJa } from '../ui/store-texts';
+import { equippedStoreItems, loadStoreState } from '../systems/store-storage';
+import { loadoutSubJa, walletJa } from '../ui/store-texts';
 import { MenuButton, addBuildLabel, menuWrapStyle } from '../ui/menu-ui';
 import { RAID_DOCTRINE_JA, raidStageJa } from '../ui/raid-lines';
 import { RAID_DOCTRINE_DESC_JA, raidDestroyersJa, raidEnemyNameJa, raidOwnedLabelJa, raidSquadsJa, raidStageStateJa, raidStageSubJa } from '../ui/raid-menu-texts';
@@ -61,6 +69,12 @@ export class RaidMenuScene extends Phaser.Scene {
   private squadCard?: ValueCard;
   private ddCard?: ValueCard;
   private desc?: Phaser.GameObjects.Text;
+  /** 「装備」（v0.10.3）: 殴り込みで効く装着中の品（品の表の順）・選び・ボタン（効く品が無ければ作らない） */
+  private gearIds: string[] = [];
+  private loadout: RaidLoadout = 'custom';
+  private loadoutBtn?: MenuButton;
+  /** 持っている駆逐艦の補強の id（v0.10.3 S2。いつも出撃の値へ） */
+  private upgradeIds: string[] = [];
   /** 二重遷移の防止 */
   private leaving = false;
 
@@ -106,8 +120,11 @@ export class RaidMenuScene extends Phaser.Scene {
     });
     this.desc = this.add.text(RAID_MENU_TITLE_X, RAID_MENU_DOCTRINE_DESC_Y, '', menuWrapStyle(RAID_MENU_DOCTRINE_DESC_PX, HUD_COLOR_STRONG, raidMenuDescWrap(W))).setDepth(DEPTH.hud);
 
-    // 編成の段: 見出し（手持ち）・隊と駆逐艦（手持ちの内）・下の一言（味方はストアで足せるようになる）
-    this.add.text(RAID_MENU_TITLE_X, RAID_MENU_FORCE_LABEL_Y, raidOwnedLabelJa(this.owned.squads, this.owned.destroyers), hudTextStyle(RAID_MENU_LABEL_PX, HUD_COLOR)).setDepth(DEPTH.hud);
+    // 編成の段: 見出し（手持ちと持っている補強）・隊と駆逐艦（手持ちの内）
+    const ups = raidUpgradesOwned(loadStoreState(this.data0).owned, getRaidAllyCatalogue(this.data0).allies);
+    this.upgradeIds = ups.map((u) => u.id);
+    const label = raidOwnedLabelJa(this.owned.squads, this.owned.destroyers, ups.map((u) => u.shortJa));
+    this.add.text(RAID_MENU_TITLE_X, RAID_MENU_FORCE_LABEL_Y, label, hudTextStyle(RAID_MENU_LABEL_PX, HUD_COLOR)).setDepth(DEPTH.hud);
     const fs = raidMenuForceRects(0);
     this.squadPrev = this.button({ ...fs.prev, title: RAID_MENU_ARROW_PREV_JA, titlePx: RAID_MENU_ARROW_PX }, () => this.setSquads(this.squads - 1));
     this.squadCard = this.card(fs.card, RAID_MENU_FORCE_PX, null, null);
@@ -116,12 +133,18 @@ export class RaidMenuScene extends Phaser.Scene {
     this.ddPrev = this.button({ ...fd.prev, title: RAID_MENU_ARROW_PREV_JA, titlePx: RAID_MENU_ARROW_PX }, () => this.setDestroyers(this.destroyers - 1));
     this.ddCard = this.card(fd.card, RAID_MENU_FORCE_PX, null, null);
     this.ddNext = this.button({ ...fd.next, title: RAID_MENU_ARROW_NEXT_JA, titlePx: RAID_MENU_ARROW_PX }, () => this.setDestroyers(this.destroyers + 1));
-    this.add.text(RAID_MENU_TITLE_X, RAID_MENU_NOTE_Y, RAID_MENU_NOTE_JA, hudTextStyle(RAID_MENU_NOTE_PX, HUD_COLOR)).setDepth(DEPTH.hud);
 
     this.button({ ...raidMenuSortieRect(W), title: RAID_MENU_SORTIE_JA, titlePx: RAID_MENU_SORTIE_PX }, () => this.sortie());
+    this.gearIds = [];
+    this.loadoutBtn = undefined;
+    this.loadout = progress.loadout;
     if (storeIsOpen(this.data0)) {
       const sub = walletJa(loadStoreState(this.data0).points);
       this.button({ ...raidMenuStoreRect(W), title: RAID_MENU_STORE_JA, titlePx: RAID_MENU_STORE_PX, sub, subPx: RAID_MENU_STORE_SUB_PX }, () => this.go(SCENE_KEYS.store, { tab: 'ally', back: SCENE_KEYS.raidMenu }));
+      // 「装備」: 殴り込みで効く装着中の品がある時だけ（押すと入れ替わる。覚えるのは出撃の時）
+      this.gearIds = raidEffectiveGear(this.data0, equippedStoreItems(this.data0));
+      if (this.gearIds.length > 0) this.loadoutBtn = this.button({ ...raidMenuLoadoutRect(W), title: '', titlePx: RAID_MENU_LOADOUT_PX, sub: '', subPx: RAID_MENU_LOADOUT_SUB_PX }, () => this.toggleLoadout());
+      this.refreshLoadout();
     }
 
     // 初めの選び（保存の選びを届いた面・手持ちの内へ。初めての出撃は手持ちの全部）
@@ -207,11 +230,29 @@ export class RaidMenuScene extends Phaser.Scene {
     this.ddNext?.setEnabled(v < this.owned.destroyers);
   }
 
-  /** 出撃: 選びを覚えて（書けなくても出撃はする）新しい夜で Raid へ */
+  /** 「装備」の入れ替え（押した時だけ。覚えるのは出撃の時） */
+  private toggleLoadout(): void {
+    this.loadout = this.loadout === 'custom' ? 'default' : 'custom';
+    this.refreshLoadout();
+  }
+
+  /** 「装備」のボタンの字（カスタムは効く品の短い名・デフォルトは初期の装備） */
+  private refreshLoadout(): void {
+    const b = this.loadoutBtn;
+    if (!b) return;
+    const custom = this.loadout === 'custom';
+    const cat = getStoreCatalogue(this.data0);
+    b.setTitle(custom ? BRIEF_LOADOUT_CUSTOM_JA : BRIEF_LOADOUT_DEFAULT_JA);
+    b.setSub(custom ? loadoutSubJa(this.gearIds.map((id) => storeItemById(cat, id)?.shortJa ?? id), RAID_MENU_LOADOUT_SUB_MAX_PX, RAID_MENU_LOADOUT_SUB_PX) : RAID_MENU_LOADOUT_DEFAULT_SUB_JA);
+    b.setSelected(custom);
+  }
+
+  /** 出撃: 選びを覚えて（書けなくても出撃はする）新しい夜で Raid へ。装備はボタンがあってカスタムの時だけ効く品を渡す */
   private sortie(): void {
     if (this.leaving) return;
-    recordRaidChoice(this.stage, this.doctrine, this.squads, this.destroyers, this.owned);
-    const start: RaidStart = { stage: this.stage, squads: this.squads, destroyers: this.destroyers, doctrine: this.doctrine, seed: sortieSeed(), reseed: true };
+    recordRaidChoice(this.stage, this.doctrine, this.squads, this.destroyers, this.owned, this.loadout);
+    const gear = this.loadoutBtn && this.loadout === 'custom' ? this.gearIds : [];
+    const start: RaidStart = { stage: this.stage, squads: this.squads, destroyers: this.destroyers, doctrine: this.doctrine, seed: sortieSeed(), reseed: true, gear, upgrades: this.upgradeIds };
     this.leave(start);
   }
 

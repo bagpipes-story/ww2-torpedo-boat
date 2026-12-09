@@ -1,5 +1,6 @@
 // 殴り込みモードの模擬の帯を軽い組で見る（v0.10.0 S0・S0b）: 1 面の全体方針「自動」の 4 つの編成（data/raid.json の sim.bands）を N 80（seed 1〜80）で。
 // 軽い組は表（scripts/raid-sim の TABLE=2・N 400）の先頭の 80 夜。帯の端に寄った値は軽い組で裏返りうるので余白 ± 5 点を付ける（表の本番は余白なし）。つまみや規則を動かしたら表と比べ直す。
+// v0.10.3 IP1 の表（N 400・装備 3 品）: 1 隊 0.0%・2 隊 16.0%・3 隊 46.5%・4 隊＋駆逐艦 2 隻 81.8%。v0.10.3 IP2（同じ側で待つ隊の筋・夜明けの締め切り）: 0.0・16.0・41.5・81.3%。
 import { describe, expect, it } from 'vitest';
 import { raidBandChecks } from '../src/systems/raid-calibration';
 import { RAID_RULES, raidLightCells } from './raid-kit';

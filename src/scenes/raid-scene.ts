@@ -7,11 +7,16 @@
 //   「次の面へ」（面 + 1）・「編成へ」（編成の画面）・「もう一度」を受けて動く（reseed の出撃は新しい夜＝seed を替える。?debug&raid の直行は今のまま同じ夜）。
 //   「もう一度」「次の面へ」は今の全体方針で出る（一時停止で替えていれば替えた方針。自動の中の切り替えは方針「自動」のまま）。
 // v0.10.2: 同じフレームで殴り込みの夜の点をストアへ 1 回だけ足す（ユーザーの決め U-A7。systems/store-storage の recordStoreRaid。?debug の殴り込みは財布の写し）。
+// v0.10.3: 出撃の値の gear（殴り込みで効く艇の装備。ユーザーの決め U1）を data の写しに当ててから夜を組む（config/raid-loadout。無ければ base そのもの＝世界は 1 ビットも同じ）。
+//   ?debug&raid の直行は &custom=<品の id>|all（任務の ?debug&custom と同じ語）で当てる。
 import Phaser from 'phaser';
-import { CAMERA_FOLLOW_LERP, REGISTRY_KEY_DATA, REGISTRY_KEY_INPUT, RENDER_SCALE, SCENE_KEYS, sortieSeed } from '../config/game-config';
+import { CAMERA_FOLLOW_LERP, DEBUG_CUSTOM_ALL, DEBUG_CUSTOM_ITEMS, REGISTRY_KEY_DATA, REGISTRY_KEY_INPUT, RENDER_SCALE, SCENE_KEYS, sortieSeed } from '../config/game-config';
 import { DEBUG_RAID_DOCTRINE, DEBUG_RAID_FORCE, DEBUG_RAID_SEED, DEBUG_RAID_STAGE } from '../config/debug-raid';
 import { getGameData, type GameData } from '../config/game-data';
 import { validateRaid } from '../config/raid-data';
+import { raidEffectiveGear, raidSortieData, raidUpgradeIds } from '../config/raid-loadout';
+import { getRaidAllyCatalogue } from '../config/raid-store-data';
+import { getStoreCatalogue } from '../config/store-data';
 import { RAID_ENEMY_TORPEDO_TINT, RAID_ENEMY_WAKE_ALPHA_FACTOR, RAID_ENEMY_WAKE_DOT_POOL, RAID_ZOOM_MIN } from '../config/raid-art-config';
 import { REGISTRY_KEY_RAID, REGISTRY_KEY_RAID_CAM } from '../config/raid-hud-config';
 import { CAMERA_LOOK_AHEAD_M, ZOOM_LERP } from '../config/ui-config';
@@ -70,13 +75,21 @@ export class RaidScene extends Phaser.Scene {
   /** 出撃の値（「もう一度」は同じ値。無ければ ?debug&raid の値＝同じ夜） */
   init(data: unknown): void {
     if (isRaidStart(data)) this.raidStart = data;
-    else this.raidStart = { stage: DEBUG_RAID_STAGE, squads: DEBUG_RAID_FORCE[0], destroyers: DEBUG_RAID_FORCE[1], doctrine: DEBUG_RAID_DOCTRINE ?? 'auto', seed: DEBUG_RAID_SEED, reseed: false };
+    else {
+      const custom = DEBUG_CUSTOM_ITEMS ?? [];
+      this.raidStart = { stage: DEBUG_RAID_STAGE, squads: DEBUG_RAID_FORCE[0], destroyers: DEBUG_RAID_FORCE[1], doctrine: DEBUG_RAID_DOCTRINE ?? 'auto', seed: DEBUG_RAID_SEED, reseed: false, gear: custom, upgrades: custom };
+    }
   }
 
   create(): void {
-    const data = (this.data0 = getGameData(this.registry, REGISTRY_KEY_DATA));
+    const base = (this.data0 = getGameData(this.registry, REGISTRY_KEY_DATA));
+    const r0 = this.raidStart;
+    // 殴り込みで効く艇の装備と駆逐艦の補強だけを当てた写し（v0.10.3。?debug の all は品の表の全部）
+    const gear = raidEffectiveGear(base, r0.gear.includes(DEBUG_CUSTOM_ALL) ? getStoreCatalogue(base).items.map((x) => x.id) : r0.gear);
+    const upgrades = raidUpgradeIds(base, r0.upgrades.includes(DEBUG_CUSTOM_ALL) ? getRaidAllyCatalogue(base).allies.map((x) => x.id) : r0.upgrades);
+    const data = raidSortieData(base, gear, upgrades);
     const rules = validateRaid(data);
-    const s = (this.raidStart = raidStartChecked(rules, this.raidStart.stage, this.raidStart.squads, this.raidStart.destroyers, this.raidStart.doctrine, this.raidStart.seed, this.raidStart.reseed));
+    const s = (this.raidStart = raidStartChecked(rules, r0.stage, r0.squads, r0.destroyers, r0.doctrine, r0.seed, r0.reseed, gear, upgrades));
     const setup = buildRaidSetup(data, s.stage, rules);
     ensureRaidTextures(this, data, setup);
     this.inputState = this.registry.get(REGISTRY_KEY_INPUT) as InputState;

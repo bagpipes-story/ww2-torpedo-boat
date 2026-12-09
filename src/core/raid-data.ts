@@ -57,18 +57,32 @@ export interface RaidRules {
     readonly assault: { readonly fireRangeM: number };
     readonly stealth: {
       readonly standoffM: number; readonly arcStepDeg: number; readonly arriveDeg: number; readonly arriveBandM: number; readonly quietM: number; readonly silentSpeedFrac: number; readonly fireRangeM: number; readonly blownFireRangeM: number;
-      readonly arriveAheadDeg: number; readonly holdAheadM: number; readonly sideFlipCos: number; readonly sideFlipHoldS: number; readonly circleKeepDeg: number; readonly holdGainPerS: number; readonly runInTurnDeg: number; readonly waveSize: number;
+      readonly arriveAheadDeg: number; readonly holdAheadM: number; readonly holdKeepDeg: number; readonly holdRegripS: number; readonly sideFlipCos: number; readonly sideFlipHoldS: number; readonly circleKeepDeg: number; readonly holdGainPerS: number; readonly runInTurnDeg: number; readonly waveSize: number;
+      /** v0.10.3 IP2: 奇襲の波の数の上限（隊が多ければ 1 波を大きく）と、同じ側で待つ隊の筋の間（円の上の m。側面の役も同じ） */
+      readonly wavesMax: number; readonly laneSpacingM: number;
+      /** v0.10.3 IP2: 筋で待つ・筋へ向かう隊どうしが近づいた時に離れる距離と、重なった時の離れる速さ（世界の m/秒。距離が 0 から separationM まで直線に 0 へ） */
+      readonly separationM: number; readonly separationMps: number;
     };
     readonly decoy: { readonly orbitM: number; readonly orbitBandM: number; readonly orbitCorrectDeg: number; readonly loiterArcDeg: number; readonly zigzagDeg: number; readonly zigzagS: number; readonly flashRevealM: number; readonly flashHoldS: number; readonly attackWhenAlone: boolean; readonly minBoats: number };
-    readonly flank: { readonly standoffM: number; readonly fireRangeM: number; readonly envelopWaitMaxS: number; readonly waveIntervalS: number };
+    readonly flank: { readonly standoffM: number; readonly fireRangeM: number; readonly envelopWaitMaxS: number; readonly waveIntervalS: number; readonly waveWindowS: number };
     readonly auto: { readonly decoyMinSquads: number; readonly assaultBelowS: number; readonly envelopMinEscorts: number; readonly switchDetectedS: number; readonly switchTo: RaidDoctrineId };
+    /** v0.10.3 IP2: 夜明けの締め切り（寄る前の隊が、全速で撃つ距離まで寄る秒 × approachFactor ＋ 魚雷の走る秒 ＋ marginS を夜明けまでの残りが切れば突撃。core/raid-deadline） */
+    readonly deadline: { readonly approachFactor: number; readonly marginS: number };
   };
   readonly enemy: {
     readonly start: { readonly x: number; readonly y: number; readonly headingDeg: number };
     readonly jitter: { readonly xM: number; readonly yM: number; readonly mirrorChance: number };
     readonly stationGainPerS: number; readonly stationSlackM: number; readonly retargetRatio: number; readonly turnAwayM: number; readonly shellPool: number;
     /** v0.10.1 IP2: 味方の駆逐艦がいる夜の砲の組（主砲は記録の ship_guns・priority_gun_ids の砲は味方の駆逐艦を先に撃つ。core/raid-enemy-guns） */
-    readonly shipFire: { readonly priorityGunIds: readonly string[]; readonly shellPool: number };
+    readonly shipFire: {
+      readonly priorityGunIds: readonly string[]; readonly shellPool: number;
+      /**
+       * v0.10.3 IP3（ユーザーの要望 2026-12-08「味方の駆逐艦が敵の主砲1発で沈むのが理不尽なので2,3発で沈むようにしてください」）: 主砲（記録の ship_guns＝main の組）のほかの砲
+       * （light・priority の組＝副砲・高角砲・護衛の主砲・機銃）は、味方の駆逐艦の HP を船体（記録の hull_hp）× allyFloorRatio より下へ削れない（沈めるのは主砲と魚雷。core/raid-enemy）。
+       * allyMainHits は主砲 1 門の命中で沈むまでの [最少, 最多]（下限まで削れた船体と満ちた船体。config/raid-data の V-G8 が面の艦の主砲の damage と補強の無い船体で確かめる）
+       */
+      readonly allyFloorRatio: number; readonly allyMainHits: readonly [number, number];
+    };
     /** v0.10.1 IP2: 護衛の駆逐艦が味方の駆逐艦へ撃つ魚雷（core/raid-enemy-torpedoes）。tubeArcDeg は艦首から舷へ測った [下, 上] の度・tubePositions は発射管の位置（艦首 0・艦尾 1） */
     readonly torpedoAttack: {
       readonly shipIds: readonly string[]; readonly torpedoId: string; readonly torpedoes: number; readonly salvo: number; readonly salvoGapS: number; readonly fireRangeM: number;
@@ -82,11 +96,20 @@ export interface RaidRules {
   };
   readonly allies: {
     readonly destroyersMax: number; readonly enemyId: string; readonly torpedoId: string; readonly torpedoes: number; readonly torpedoRangeM: number; readonly torpedoSpreadDeg: number;
+    /** v0.10.3 IP1: 照らされている時の撃つ距離（補強「遠距離雷撃」がこれを延ばす。買っていない夜は torpedo_range_m と同じ＝今の世界のまま） */
+    readonly litTorpedoRangeM: number;
     readonly gunRangeM: number; readonly sightM: number; readonly holdRangeM: number; readonly detectFactor: number; readonly startXM: readonly number[]; readonly startYM: number; readonly shellPool: number; readonly aimErrorDeg: number;
     /** v0.10.1 IP2: 発射管の射界（艦首から左右どちらかの舷へ測った [下, 上] の度）と発射管の位置（艦首 0・艦尾 1。2 基を交互に） */
     readonly tubeArcDeg: readonly [number, number]; readonly tubePositions: readonly number[];
+    /** v0.10.3 IP3（ユーザーの要望 2026-12-08「主砲での攻撃対象は敵駆逐艦（旗艦以外）としてください」）: 砲で撃つ艦の記録の id（旗艦は id に依らず撃たない。core/raid-ally） */
+    readonly gunTargetIds: readonly string[];
   };
   readonly bands: readonly RaidBand[];
+  /**
+   * v0.10.3（ユーザーの決め U-A10）: 帯と面の狙いを測る時に殴り込みの艇が持っている前提のストアの艇の装備（品の id。config/raid-loadout の raidSimData が写しに当てる。
+   * 殴り込みで効く品だけ＝tests/raid-loadout が確かめる）。ゲームの世界は読まない（夜の装備は編成の画面の「装備」の選び）
+   */
+  readonly simGear: readonly string[];
 }
 
 type Rec = Record<string, unknown>;
@@ -97,19 +120,20 @@ const KEYS = {
   root: ['$schema_note', 'version', 'sea', 'player', 'doctrines', 'enemy', 'stages', 'endless', 'allies', 'sim'],
   sea: ['width_m', 'height_m', 'moon', 'duration_s', 'exit_margin_m', 'sink_s', 'source'],
   player: ['boat_id', 'torpedo_id', 'squads_max', 'boats_per_squad', 'squads_start', 'start_x_m', 'start_y_m', 'start_heading_deg', 'column_gap_m', 'follow_gain_per_s', 'follow_slack_m', 'fire_align_deg', 'ai_extinguish_s', 'smoke_pool', 'source'],
-  doctrines: ['enabled', 'withdraw_speed01', 'attack_window_s', 'aim_error_full_deg', 'aim_error_silent_deg', 'assault', 'stealth', 'decoy', 'flank', 'auto', 'source'],
+  doctrines: ['enabled', 'withdraw_speed01', 'attack_window_s', 'aim_error_full_deg', 'aim_error_silent_deg', 'assault', 'stealth', 'decoy', 'flank', 'auto', 'deadline', 'source'],
   assault: ['fire_range_m', 'source'],
-  stealth: ['standoff_m', 'arc_step_deg', 'arrive_deg', 'arrive_ahead_deg', 'arrive_band_m', 'quiet_m', 'silent_speed_frac', 'fire_range_m', 'blown_fire_range_m', 'side_flip_cos', 'side_flip_hold_s', 'circle_keep_deg', 'hold_gain_per_s', 'hold_ahead_m', 'run_in_turn_deg', 'wave_size', 'source'],
+  stealth: ['standoff_m', 'arc_step_deg', 'arrive_deg', 'arrive_ahead_deg', 'arrive_band_m', 'quiet_m', 'silent_speed_frac', 'fire_range_m', 'blown_fire_range_m', 'side_flip_cos', 'side_flip_hold_s', 'circle_keep_deg', 'hold_gain_per_s', 'hold_ahead_m', 'hold_keep_deg', 'hold_regrip_s', 'run_in_turn_deg', 'wave_size', 'waves_max', 'lane_spacing_m', 'separation_m', 'separation_mps', 'source'],
   decoy: ['orbit_m', 'orbit_band_m', 'orbit_correct_deg', 'loiter_arc_deg', 'zigzag_deg', 'zigzag_s', 'flash_reveal_m', 'flash_hold_s', 'attack_when_alone', 'min_boats', 'source'],
-  flank: ['standoff_m', 'fire_range_m', 'envelop_wait_max_s', 'wave_interval_s', 'source'],
+  flank: ['standoff_m', 'fire_range_m', 'envelop_wait_max_s', 'wave_interval_s', 'wave_window_s', 'source'],
+  deadline: ['approach_factor', 'margin_s', 'source'],
   auto: ['decoy_min_squads', 'assault_below_s', 'envelop_min_escorts', 'switch_detected_s', 'switch_to', 'source'],
   enemy: ['start', 'jitter', 'station_gain_per_s', 'station_slack_m', 'retarget_ratio', 'turn_away_m', 'shell_pool', 'ship_fire', 'torpedo_attack', 'source'],
-  shipFire: ['priority_gun_ids', 'shell_pool', 'source'],
+  shipFire: ['priority_gun_ids', 'shell_pool', 'ally_floor_ratio', 'ally_main_hits', 'source'],
   torpedoAttack: ['ship_ids', 'torpedo_id', 'torpedoes', 'salvo', 'salvo_gap_s', 'fire_range_m', 'spread_deg', 'aim_error_deg', 'tube_arc_deg', 'tube_positions', 'hits_to_sink_ally', 'source'],
   stage: ['id', 'name_ja', 'flagship', 'escorts', 'fleet_speed_kt', 'zigzag_deg', 'zigzag_s', 'detection_multiplier', 'engaged_lookout_factor', 'radar_picket', 'duration_s', 'torpedo_defense_factor', 'target_win_pct', 'source'],
   endless: ['detection_multiplier_add', 'detection_multiplier_max', 'fleet_speed_add_kt', 'fleet_speed_max_kt', 'zigzag_s_factor', 'zigzag_s_min', 'torpedo_defense_factor_add', 'torpedo_defense_factor_max', 'flagship_hits_add', 'source'],
-  allies: ['destroyers_max', 'enemy_id', 'torpedo_id', 'torpedoes', 'torpedo_range_m', 'torpedo_spread_deg', 'gun_range_m', 'sight_m', 'hold_range_m', 'detect_factor', 'start_x_m', 'start_y_m', 'shell_pool', 'aim_error_deg', 'tube_arc_deg', 'tube_positions', 'source'],
-  sim: ['bands', 'source'],
+  allies: ['destroyers_max', 'enemy_id', 'torpedo_id', 'torpedoes', 'torpedo_range_m', 'lit_torpedo_range_m', 'torpedo_spread_deg', 'gun_range_m', 'sight_m', 'hold_range_m', 'detect_factor', 'start_x_m', 'start_y_m', 'shell_pool', 'aim_error_deg', 'tube_arc_deg', 'tube_positions', 'gun_target_ids', 'source'],
+  sim: ['gear', 'bands', 'source'],
 } as const;
 
 function bad(msg: string): never {
@@ -165,6 +189,13 @@ const tubePositions = (r: Rec, k: string, path: string): number[] => {
   return v;
 };
 
+/** 命中の数の幅 [最少, 最多]（1 ≤ 最少 ≤ 最多 ≤ 8 の整数） */
+const hitsRange = (r: Rec, k: string, path: string): [number, number] => {
+  const v = nums(r, k, path);
+  if (!(v.length === 2 && v.every((x) => Number.isInteger(x) && x >= 1 && x <= 8) && v[0]! <= v[1]!)) bad(`${path}.${k} は [最少, 最多]（1 ≤ 最少 ≤ 最多 ≤ 8 の整数）`);
+  return [v[0]!, v[1]!];
+};
+
 /** 手作りの面の数（V-G1: stages はちょうどこの数・id は 1〜） */
 export const RAID_HANDMADE_STAGES = 5;
 
@@ -217,6 +248,7 @@ export function raidRulesFromData(raw: unknown): RaidRules {
   const de = block(po, 'decoy', KEYS.decoy, 'doctrines.decoy');
   const fk = block(po, 'flank', KEYS.flank, 'doctrines.flank');
   const au = block(po, 'auto', KEYS.auto, 'doctrines.auto');
+  const dl = block(po, 'deadline', KEYS.deadline, 'doctrines.deadline');
   if (typeof de['attack_when_alone'] !== 'boolean') bad('doctrines.decoy.attack_when_alone は真偽');
   const switchTo = au['switch_to'];
   if (!((RAID_DOCTRINE_IDS as readonly unknown[]).includes(switchTo) && switchTo !== 'auto')) bad('doctrines.auto.switch_to は自動のほかの方針の語');
@@ -234,6 +266,8 @@ export function raidRulesFromData(raw: unknown): RaidRules {
   const el = block(root, 'endless', KEYS.endless, 'endless');
   const al = block(root, 'allies', KEYS.allies, 'allies');
   const sim = block(root, 'sim', KEYS.sim, 'sim');
+  const gearRaw = sim['gear'];
+  if (!(Array.isArray(gearRaw) && gearRaw.every((x) => typeof x === 'string' && x !== '') && new Set(gearRaw).size === gearRaw.length)) return bad('sim.gear は重ならない品の id の配列（空でもよい）');
   const bandsRaw = sim['bands'];
   if (!(Array.isArray(bandsRaw) && bandsRaw.length > 0)) return bad('sim.bands は 1 つ以上');
   const bands = bandsRaw.map((b, i): RaidBand => {
@@ -252,18 +286,23 @@ export function raidRulesFromData(raw: unknown): RaidRules {
     doctrines: {
       enabled: enabled as RaidDoctrineId[], withdrawSpeed01: num(po, 'withdraw_speed01', 'doctrines', 0, 1), attackWindowS: pos(po, 'attack_window_s', 'doctrines'), aimErrorFullDeg: num(po, 'aim_error_full_deg', 'doctrines', 0, 45), aimErrorSilentDeg: num(po, 'aim_error_silent_deg', 'doctrines', 0, 45),
       assault: { fireRangeM: pos(as, 'fire_range_m', 'doctrines.assault') },
-      stealth: { standoffM: pos(st, 'standoff_m', 'doctrines.stealth'), arcStepDeg: num(st, 'arc_step_deg', 'doctrines.stealth', 1, 90), arriveDeg: num(st, 'arrive_deg', 'doctrines.stealth', 1, 90), arriveBandM: num(st, 'arrive_band_m', 'doctrines.stealth', 0), quietM: pos(st, 'quiet_m', 'doctrines.stealth'), silentSpeedFrac: num(st, 'silent_speed_frac', 'doctrines.stealth', 0.1, 1), fireRangeM: pos(st, 'fire_range_m', 'doctrines.stealth'), blownFireRangeM: pos(st, 'blown_fire_range_m', 'doctrines.stealth'), arriveAheadDeg: num(st, 'arrive_ahead_deg', 'doctrines.stealth', 0, 90), holdAheadM: num(st, 'hold_ahead_m', 'doctrines.stealth', 0), sideFlipCos: num(st, 'side_flip_cos', 'doctrines.stealth', 0, 1), sideFlipHoldS: num(st, 'side_flip_hold_s', 'doctrines.stealth', 0),
+      stealth: { standoffM: pos(st, 'standoff_m', 'doctrines.stealth'), arcStepDeg: num(st, 'arc_step_deg', 'doctrines.stealth', 1, 90), arriveDeg: num(st, 'arrive_deg', 'doctrines.stealth', 1, 90), arriveBandM: num(st, 'arrive_band_m', 'doctrines.stealth', 0), quietM: pos(st, 'quiet_m', 'doctrines.stealth'), silentSpeedFrac: num(st, 'silent_speed_frac', 'doctrines.stealth', 0.1, 1), fireRangeM: pos(st, 'fire_range_m', 'doctrines.stealth'), blownFireRangeM: pos(st, 'blown_fire_range_m', 'doctrines.stealth'), arriveAheadDeg: num(st, 'arrive_ahead_deg', 'doctrines.stealth', 0, 90), holdAheadM: num(st, 'hold_ahead_m', 'doctrines.stealth', 0), holdKeepDeg: num(st, 'hold_keep_deg', 'doctrines.stealth', 0, 89), holdRegripS: num(st, 'hold_regrip_s', 'doctrines.stealth', 0, 10), sideFlipCos: num(st, 'side_flip_cos', 'doctrines.stealth', 0, 1), sideFlipHoldS: num(st, 'side_flip_hold_s', 'doctrines.stealth', 0),
         circleKeepDeg: num(st, 'circle_keep_deg', 'doctrines.stealth', 0, 90), holdGainPerS: num(st, 'hold_gain_per_s', 'doctrines.stealth', 0.001, 1), runInTurnDeg: num(st, 'run_in_turn_deg', 'doctrines.stealth', 1, 180), waveSize: num(st, 'wave_size', 'doctrines.stealth', 1, 8, true),
+        wavesMax: num(st, 'waves_max', 'doctrines.stealth', 1, 8, true), laneSpacingM: num(st, 'lane_spacing_m', 'doctrines.stealth', 0), separationM: num(st, 'separation_m', 'doctrines.stealth', 0), separationMps: num(st, 'separation_mps', 'doctrines.stealth', 0),
       },
       decoy: { orbitM: pos(de, 'orbit_m', 'doctrines.decoy'), orbitBandM: pos(de, 'orbit_band_m', 'doctrines.decoy'), orbitCorrectDeg: num(de, 'orbit_correct_deg', 'doctrines.decoy', 0, 89), loiterArcDeg: num(de, 'loiter_arc_deg', 'doctrines.decoy', 1, 90), zigzagDeg: num(de, 'zigzag_deg', 'doctrines.decoy', 0, 80), zigzagS: pos(de, 'zigzag_s', 'doctrines.decoy'), flashRevealM: num(de, 'flash_reveal_m', 'doctrines.decoy', 0), flashHoldS: num(de, 'flash_hold_s', 'doctrines.decoy', 0), attackWhenAlone: de['attack_when_alone'] as boolean, minBoats: num(de, 'min_boats', 'doctrines.decoy', 1, 4, true) },
-      flank: { standoffM: pos(fk, 'standoff_m', 'doctrines.flank'), fireRangeM: pos(fk, 'fire_range_m', 'doctrines.flank'), envelopWaitMaxS: pos(fk, 'envelop_wait_max_s', 'doctrines.flank'), waveIntervalS: num(fk, 'wave_interval_s', 'doctrines.flank', 0) },
+      flank: { standoffM: pos(fk, 'standoff_m', 'doctrines.flank'), fireRangeM: pos(fk, 'fire_range_m', 'doctrines.flank'), envelopWaitMaxS: pos(fk, 'envelop_wait_max_s', 'doctrines.flank'), waveIntervalS: num(fk, 'wave_interval_s', 'doctrines.flank', 0), waveWindowS: num(fk, 'wave_window_s', 'doctrines.flank', 0) },
       auto: { decoyMinSquads: num(au, 'decoy_min_squads', 'doctrines.auto', 2, 99, true), assaultBelowS: num(au, 'assault_below_s', 'doctrines.auto', 0), envelopMinEscorts: num(au, 'envelop_min_escorts', 'doctrines.auto', 1, 99, true), switchDetectedS: num(au, 'switch_detected_s', 'doctrines.auto', 0), switchTo: switchTo as RaidDoctrineId },
+      deadline: { approachFactor: num(dl, 'approach_factor', 'doctrines.deadline', 1, 4), marginS: num(dl, 'margin_s', 'doctrines.deadline', 0) },
     },
     enemy: {
       start: { x: num(es, 'x_m', 'enemy.start', 0), y: num(es, 'y_m', 'enemy.start', 0), headingDeg: num(es, 'heading_deg', 'enemy.start', 0, 360) },
       jitter: { xM: num(ej, 'x_m', 'enemy.jitter', 0), yM: num(ej, 'y_m', 'enemy.jitter', 0), mirrorChance: num(ej, 'mirror_chance', 'enemy.jitter', 0, 1) },
       stationGainPerS: pos(en, 'station_gain_per_s', 'enemy'), stationSlackM: num(en, 'station_slack_m', 'enemy', 0), retargetRatio: num(en, 'retarget_ratio', 'enemy', 0, 1), turnAwayM: num(en, 'turn_away_m', 'enemy', 0), shellPool: num(en, 'shell_pool', 'enemy', 1, 256, true),
-      shipFire: { priorityGunIds: strs(sf, 'priority_gun_ids', 'enemy.ship_fire'), shellPool: num(sf, 'shell_pool', 'enemy.ship_fire', 1, 256, true) },
+      shipFire: {
+        priorityGunIds: strs(sf, 'priority_gun_ids', 'enemy.ship_fire'), shellPool: num(sf, 'shell_pool', 'enemy.ship_fire', 1, 256, true),
+        allyFloorRatio: num(sf, 'ally_floor_ratio', 'enemy.ship_fire', 0, 1), allyMainHits: hitsRange(sf, 'ally_main_hits', 'enemy.ship_fire'),
+      },
       torpedoAttack: {
         shipIds: strs(ta, 'ship_ids', 'enemy.torpedo_attack'), torpedoId: str(ta, 'torpedo_id', 'enemy.torpedo_attack'), torpedoes: taTorpedoes, salvo: taSalvo, salvoGapS: num(ta, 'salvo_gap_s', 'enemy.torpedo_attack', 0),
         fireRangeM: pos(ta, 'fire_range_m', 'enemy.torpedo_attack'), spreadDeg: num(ta, 'spread_deg', 'enemy.torpedo_attack', 0, 30), aimErrorDeg: num(ta, 'aim_error_deg', 'enemy.torpedo_attack', 0, 45),
@@ -276,11 +315,12 @@ export function raidRulesFromData(raw: unknown): RaidRules {
       zigzagSFactor: num(el, 'zigzag_s_factor', 'endless', 0.1, 1), zigzagSMin: pos(el, 'zigzag_s_min', 'endless'), defenseFactorAdd: num(el, 'torpedo_defense_factor_add', 'endless', 0), defenseFactorMax: pos(el, 'torpedo_defense_factor_max', 'endless'), hitsAdd: num(el, 'flagship_hits_add', 'endless', 0, 99, true),
     },
     allies: {
-      destroyersMax: num(al, 'destroyers_max', 'allies', 0, 4, true), enemyId: str(al, 'enemy_id', 'allies'), torpedoId: str(al, 'torpedo_id', 'allies'), torpedoes: num(al, 'torpedoes', 'allies', 0, 16, true), torpedoRangeM: pos(al, 'torpedo_range_m', 'allies'), torpedoSpreadDeg: num(al, 'torpedo_spread_deg', 'allies', 0, 30),
+      destroyersMax: num(al, 'destroyers_max', 'allies', 0, 4, true), enemyId: str(al, 'enemy_id', 'allies'), torpedoId: str(al, 'torpedo_id', 'allies'), torpedoes: num(al, 'torpedoes', 'allies', 0, 16, true), torpedoRangeM: pos(al, 'torpedo_range_m', 'allies'), litTorpedoRangeM: pos(al, 'lit_torpedo_range_m', 'allies'), torpedoSpreadDeg: num(al, 'torpedo_spread_deg', 'allies', 0, 30),
       gunRangeM: pos(al, 'gun_range_m', 'allies'), sightM: pos(al, 'sight_m', 'allies'), holdRangeM: pos(al, 'hold_range_m', 'allies'), detectFactor: pos(al, 'detect_factor', 'allies'), startXM: nums(al, 'start_x_m', 'allies'), startYM: num(al, 'start_y_m', 'allies', 0), shellPool: num(al, 'shell_pool', 'allies', 1, 256, true), aimErrorDeg: num(al, 'aim_error_deg', 'allies', 0, 45),
-      tubeArcDeg: tubeArc(al, 'tube_arc_deg', 'allies'), tubePositions: tubePositions(al, 'tube_positions', 'allies'),
+      tubeArcDeg: tubeArc(al, 'tube_arc_deg', 'allies'), tubePositions: tubePositions(al, 'tube_positions', 'allies'), gunTargetIds: strs(al, 'gun_target_ids', 'allies'),
     },
     bands,
+    simGear: gearRaw as string[],
   };
 }
 

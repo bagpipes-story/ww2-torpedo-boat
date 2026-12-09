@@ -14,8 +14,18 @@ export const RAID_EVENT_SHOW_MS = 4000;
 export const RAID_LAUNCH_EVENT_GAP_S = 4;
 /** 出来事の記録の輪の長さ（HUD が読むのは最新だけ。ヘッドレスの道具が少し前まで読む） */
 export const RAID_EVENT_RING = 32;
-/** 画面の端の印どうしを縁に沿って離す px（「第4隊 9900 m」の 18 px の字の幅 約 130 ＋ 隙間。ui/marker-separation の separateMarker） */
+/**
+ * 画面の端の印どうしを縁に沿って離す px の下限（「第4隊 9900 m」の 18 px の字の幅 約 130 ＋ 隙間）と、出ている一番広いラベルの幅に足す隙間（v0.10.3 IP2。ui/edge-pack の並べ直しの間＝
+ * max(下限, 幅 ＋ 隙間)）・旗艦の印の動きにくさ（並べ直しの重み。隊の印は 1＝旗艦はほぼ動かさない）
+ */
 export const RAID_MARKER_SEP_PX = 140;
+export const RAID_MARKER_LABEL_GAP_PX = 14;
+export const RAID_MARKER_PIN_WEIGHT = 1e6;
+/**
+ * 角の両脇の使わない長さ px（v0.10.3 IP2。ui/edge-pack）: 左右の縁の印のラベルは矢印の上（約 20 px 上に高さ約 25 px）に出て横に広がる（左の縁では画面の枠の内へ寄せられて右へ約 25 px 出る）。
+ * 角を回った上下の縁の矢印（半分 約 13 px）やラベルに掛からない間＋余白（ヘッドレスの raid-smoke の markers で 8 隊の夜に重なる組 0）
+ */
+export const RAID_MARKER_CORNER_PX = 72;
 /** 右下の速さの行（乗っている隊の隊長艇）の文字 px と、いちばん長い行（「39 kt ・ 針路 359°」）の幅（その px の字の何個ぶん。端の印が避ける右下の角の左端＝ui/raid-markers） */
 export const RAID_SPEED_PX = 30;
 export const RAID_SPEED_LINE_EM = 10.5;

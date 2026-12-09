@@ -1,4 +1,4 @@
-// 殴り込みモード（v0.10.0 S0）の味方の駆逐艦（買った味方。最大 2 隻・操縦できず自動。data/raid.json の allies）: 全速で旗艦へ寄り、陽動と同じ側（攻める隊の反対の正横）の
+// 殴り込みモード（v0.10.0 S0）の味方の駆逐艦（買った味方。最大 2 隻〔v0.10.3 から 3 隻〕・操縦できず自動。data/raid.json の allies）: 全速で旗艦へ寄り、陽動と同じ側（攻める隊の反対の正横）の
 // hold_range_m の輪を行き来する（旗艦が艦尾を向けて逃げる turn_away_m の外＝敵の目を引くが逃がさない）。torpedo_range_m の内で魚雷を扇で 1 回撃ち、輪の上から、探照灯を点けている・撃ったばかりの艦（gun_range_m の内）か sight_m の内の艦のうち最も近い 1 隻を砲で撃つ。
 // 砲は core/gunnery の updateGuns をそのまま（味方の駆逐艦の記録の砲。探照灯は使わず、見えている艦へ撃つ）。着弾が艦の船体に当たれば艦の hull_hp から引き、0 で沈み始める。
 // 敵からは大きい unit（見つける距離 × detect_factor）で、敵の砲の被害は HP（記録の hull_hp）から引く（core/raid-enemy）。乱数は seed+57（砲の散布）と seed+55（魚雷の狙いと信頼性）。
@@ -7,6 +7,11 @@
 //   斉射の間は針路を保ち、発射管 2 基（allies.tube_positions）を交互に舷側の発射点から見越し ± 扇で撃つ（艇首の向きには撃たない）。
 //   同じ要望の「実際に敵艦と距離詰めると主砲、副砲、敵の駆逐艦の魚雷から集中砲火浴びる」（core/raid-enemy-guns・raid-enemy-torpedoes）に合わせ、魚雷を撃ち終えたら旗艦から真っ直ぐ全速で
 //   離脱し（夜の雷撃の後に煙の中へ退いた史実の型。輪の上で粘る S0 の陽動の型は集中砲火の下では毎夜沈むだけ）、縁から sea.exit_margin_m の内で海域を出る（gone。砲は離脱の間も撃つ）。
+// v0.10.3 IP1（ユーザーの答え 2026-12-08「今のまま、10本を打ち切り後、主砲で応戦するようにしてください」・要望「駆逐艦は魚雷撃っても逃げずに砲撃で戦う」）: 撃ち終えても離脱せず、
+//   輪の上に残って砲で戦い続ける（gone にならない。夜は艇と駆逐艦の魚雷が尽きて走る魚雷も無くなれば決着＝core/raid-world）。撃つ距離は照らされている時だけ allies.lit_torpedo_range_m
+//   （補強「遠距離雷撃」が延ばす。買っていない夜は torpedo_range_m と同じ）。照らされているかは前のステップの lit（core/raid-enemy が付ける）。
+// v0.10.3 IP3（ユーザーの要望 2026-12-08「味方駆逐艦は雷撃後は主砲で攻撃しますが、主砲での攻撃対象は敵駆逐艦（旗艦以外）としてください」）: 砲で撃つのは data の allies.gun_target_ids の艦
+//   （護衛の駆逐艦）だけ＝旗艦は撃たない（面の設定の allyGunTargets。雷撃の前も同じ・高角砲と機銃も同じ目標。撃てる艦がいなければ撃たない）。
 // Phaser 非依存・毎ステップ確保しない。
 import { clampToBounds } from './boat-motion';
 import { updateGuns, type ShellEvents } from './gunnery';
@@ -44,9 +49,13 @@ export class RaidAllyEvents implements ShellEvents {
   }
 }
 
-/** 砲で撃つ艦: 探照灯を点けているか flash_hold_s の内に撃った艦（gun_range_m の内）か、sight_m の内の艦のうち最も近い 1 隻（無ければ -1） */
+/**
+ * 砲で撃つ艦: 撃つ艦（面の設定の allyGunTargets＝護衛の駆逐艦。旗艦は撃たない＝v0.10.3 IP3）のうち、探照灯を点けているか flash_hold_s の内に撃った艦（gun_range_m の内）か、
+ * sight_m の内の艦の最も近い 1 隻（無ければ -1）
+ */
 function chooseGunTarget(w: RaidWorld, a: RaidAlly): number {
   const al = w.setup.rules.allies;
+  const targets = w.setup.stage.allyGunTargets;
   const flashS = w.setup.rules.doctrines.decoy.flashHoldS;
   const sight2 = al.sightM * al.sightM;
   const gun2 = al.gunRangeM * al.gunRangeM;
@@ -54,7 +63,7 @@ function chooseGunTarget(w: RaidWorld, a: RaidAlly): number {
   let best2 = Infinity;
   for (let i = 0; i < w.ships.length; i++) {
     const s = w.ships[i]!;
-    if (s.sinking) continue;
+    if (s.sinking || !targets[i]) continue;
     const dx = s.state.x - a.state.x;
     const dy = s.state.y - a.state.y;
     const d2 = dx * dx + dy * dy;
@@ -81,12 +90,7 @@ function stepAlly(w: RaidWorld, a: RaidAlly, dt: number, realDt: number): void {
   const side = wrapDeg180(raidDecoySide(w, null) - (toF + 180));
   if (a.orbitSign === 0 || Math.abs(side) > de.loiterArcDeg) a.orbitSign = side > 0 ? -1 : 1;
   let heading = d > al.holdRangeM + de.orbitBandM ? toF : toF + a.orbitSign * (90 - clamp((d - al.holdRangeM) / de.orbitBandM, -1, 1) * de.orbitCorrectDeg);
-  if (a.torpedoesLeft <= 0 && a.salvoLeft <= 0) {
-    // v0.10.1 IP2: 撃ち終えたら旗艦から真っ直ぐ全速で離脱（縁から exit_margin_m の内で海域を出る）
-    heading = toF + 180;
-    const m = su.rules.sea.exitMarginM;
-    if (a.state.x <= m || a.state.y <= m || a.state.x >= su.bounds.width - m || a.state.y >= su.bounds.height - m) a.gone = true;
-  } else if (a.salvoLeft > 0) {
+  if (a.salvoLeft > 0) {
     // 斉射の間は針路を保ち、salvo_interval_s おきに 1 本（発射管 2 基を交互に・舷側の発射点から見越し ± 扇）
     heading = a.state.headingDeg;
     a.salvoTimerS -= realDt;
@@ -98,7 +102,7 @@ function stepAlly(w: RaidWorld, a: RaidAlly, dt: number, realDt: number): void {
       a.torpedoesLeft--;
       a.salvoTimerS += su.salvoIntervalS;
     }
-  } else if (a.torpedoesLeft > 0 && d <= al.torpedoRangeM) {
+  } else if (a.torpedoesLeft > 0 && d <= (a.lit ? al.litTorpedoRangeM : al.torpedoRangeM)) {
     // 魚雷の距離の内: 見越しの方位が発射管の射界（舷側）にあれば針路はそのまま扇で 1 回。無ければ近い方の正横へ回す
     if (Number.isNaN(a.aimErrDeg)) a.aimErrDeg = (w.rng.torpedo.next() * 2 - 1) * al.aimErrorDeg;
     const aim = raidInterceptDeg(w, a.state.x, a.state.y, su.allyTorpedo.speedMps) + a.aimErrDeg;

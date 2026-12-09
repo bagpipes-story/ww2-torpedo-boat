@@ -1,14 +1,17 @@
-// 殴り込みモード（v0.10.0 S0・S0b で全体方針と面。data/raid.json）の Boot の検査 V-G1〜V-G7（壊れていれば Boot で止まる。例外は鍵を名指す日本語）。window を読まない（tests と scripts から読める）。
+// 殴り込みモード（v0.10.0 S0・S0b で全体方針と面。data/raid.json）の Boot の検査 V-G1〜V-G8（壊れていれば Boot で止まる。例外は鍵を名指す日本語）。window を読まない（tests と scripts から読める）。
 // V-G1 形（core/raid-data の raidRulesFromData: 鍵はちょうど表のとおり・数の範囲・方針の語は 5 つの順・面は手作りの 5 つ）
 // V-G2 名指した記録がある: 艇（運動・魚雷 1 本以上・煙幕・被害）・魚雷・味方の駆逐艦と、面ごとの旗艦と護衛（AI と反撃の記録・hull_hp）。旗艦は ship_class が battleship か heavy_cruiser
 //   （v0.10.1 IP2: 護衛の雷撃の魚雷と艦の記録・面の艦の主砲 ship_guns の形・ship_fire.priority_gun_ids は面の艦の guns にある・torpedo_attack.ship_ids は面の艦）
+//   （v0.10.3 IP3: 味方の駆逐艦の砲が撃つ allies.gun_target_ids は面の艦で、どの面の旗艦でもない）
 // V-G3 置き方: 出発点は隊の上限・味方の駆逐艦の上限の数だけあり海域の中・面ごとの艦隊の出発（揺らぎと東西の入れ替え込み）と護衛の位置は縁の向き直しの余白の内側・手持ちの隊は上限以下
-// V-G4 方針の距離の筋: 撃つ距離 ≤ 魚雷の射程（v0.10.1 IP2: 護衛の雷撃の fire_range_m も）・奇襲は fire_range_m < blown_fire_range_m < standoff_m < quiet_m・陽動の輪は flash_reveal_m の内で旗艦が逃げる turn_away_m の外・側面の円も turn_away_m の外
+// V-G4 方針の距離の筋: 撃つ距離 ≤ 魚雷の射程（v0.10.1 IP2: 護衛の雷撃の fire_range_m も）・奇襲は fire_range_m < blown_fire_range_m < standoff_m < quiet_m・陽動の輪は flash_reveal_m の内で旗艦が逃げる turn_away_m の外・側面の円も turn_away_m の外・
+// 筋は separation_m < lane_spacing_m ≤ 円 ÷ 4（v0.10.3 IP2）
 //   （v0.10.1 IP1: 着いた扱いの角 arrive_deg ≤ arrive_ahead_deg ≤ arc_step_deg・寄る時の転舵の許し run_in_turn_deg ≥ 90）
 // V-G5 1 面の奇襲の道: 静音の艇が standoff_m の円の上で護衛にも旗艦にも見つからない・正横は護衛の位置から静音で見つかる距離より遠い（空いている）・艦隊は静音の艇より遅い
 //   （2 面からは道を塞ぐ・レーダーで見つける・速い旗艦が面の難しさ＝検査しない）
 // V-G6 帯と面の狙い: 帯の編成は上限の内・id が重ならない。面の狙い（全戦力の一番良い方針の勝ち）は 2 面から先へ上限が下がり続ける
 // V-G7 魚雷への射撃（hit_rate_model.json の historical_mode.torpedo_defense＝core/torpedo-defense の V-TD1）と、6 面からの伸び（上限・下限が最後の手作りの面の値の外側）
+// V-G8 味方の駆逐艦は面の艦の主砲 1 門の命中 enemy.ship_fire.ally_main_hits 発（2〜3 発）で沈む（v0.10.3 IP3。補強の無い船体で見る＝validateRaidAllyHits。Boot と tests が base の data で 1 回）
 import type { RaidRules, RaidStageRule } from '../core/raid-data';
 import { raidRulesFromData } from '../core/raid-data';
 import { isBoatDamageDataRecord } from '../core/gunnery';
@@ -70,6 +73,28 @@ function checkStage(data: GameData, r: RaidRules, sg: RaidStageRule): void {
   if (!(ktToMps(sg.fleetSpeedKt) < ktToMps(flag.speed_max_kt))) bad('V-G3', `${at}.fleet_speed_kt は旗艦の最大速力（${flag.speed_max_kt} kt）より遅い`);
 }
 
+/**
+ * V-G8（v0.10.3 IP3。ユーザーの要望 2026-12-08「味方の駆逐艦が敵の主砲1発で沈むのが理不尽なので2,3発で沈むようにしてください」）: 面の艦の主砲（記録の ship_guns）の 1 門の命中で、
+ * 味方の駆逐艦（補強の無い記録の hull_hp）が沈むまでの発の数が enemy.ship_fire.ally_main_hits の内＝最少は主砲のほかの砲で下限（船体 × ally_floor_ratio）まで削れた船体から・
+ * 最多は満ちた船体から。補強「応急修理」は船体を延ばす（最多を超える＝買い足しで強くなる側）ので出撃の写しでは見ない＝Boot と tests が base の data で 1 回
+ */
+export function validateRaidAllyHits(data: GameData): void {
+  const r = getRaidRules(data);
+  const sf = r.enemy.shipFire;
+  const hull = raidHullHp(data, r.allies.enemyId);
+  const floor = hull * sf.allyFloorRatio;
+  const [fewest, most] = sf.allyMainHits;
+  const ids = new Set<string>();
+  for (const sg of r.stages) for (const id of [sg.flagship.enemyId, ...sg.escorts.map((e) => e.enemyId)]) ids.add(id);
+  for (const id of ids) {
+    for (const g of getEnemyShipGuns(data, id)) {
+      const fromFloor = Math.ceil(floor / g.damage);
+      const fromFull = Math.ceil(hull / g.damage);
+      if (!(fromFloor >= fewest && fromFull <= most)) bad('V-G8', `${id} の主砲 ${g.id}（命中 ${g.damage}）で味方の駆逐艦（船体 ${hull}・下限 ${floor}）が沈むまで ${fromFloor}〜${fromFull} 発（enemy.ship_fire.ally_main_hits は ${fewest}〜${most} 発）`);
+    }
+  }
+}
+
 /** Boot の検査（V-G1〜V-G7）。通れば値を返す */
 export function validateRaid(data: GameData): RaidRules {
   const r = getRaidRules(data);
@@ -109,6 +134,12 @@ export function validateRaid(data: GameData): RaidRules {
   const s = r.enemy.start;
   if (Math.abs(wrapDeg180(s.headingDeg - 90)) !== 0 && Math.abs(wrapDeg180(s.headingDeg - 270)) !== 0) bad('V-G3', 'enemy.start.heading_deg は 90 か 270（東西へ進む。東西の入れ替えで鏡に映す）');
   for (const sg of r.stages) checkStage(data, r, sg);
+  // V-G2（v0.10.3 IP3。面の旗艦の艦種の検査の後）: 味方の駆逐艦の砲が撃つ艦は面の艦で、どの面の旗艦でもない
+  const flagIds = new Set(r.stages.map((sg) => sg.flagship.enemyId));
+  for (const id of r.allies.gunTargetIds) {
+    if (!stageIds.has(id)) bad('V-G2', `allies.gun_target_ids の ${id} は面の艦に無い`);
+    if (flagIds.has(id)) bad('V-G2', `allies.gun_target_ids の ${id} は面の旗艦（味方の駆逐艦の砲は旗艦を撃たない。v0.10.3 IP3）`);
+  }
   // V-G4
   const po = r.doctrines;
   const torpRange = Math.max(...torp.settings.map((x) => x.range_m));
@@ -116,11 +147,14 @@ export function validateRaid(data: GameData): RaidRules {
   if (ta.fireRangeM > taTorp.settings[taTorp.default_setting]!.range_m) bad('V-G4', 'enemy.torpedo_attack.fire_range_m が魚雷の射程（既定の速さ）より遠い');
   const allyTorp = getTorpedoRecord(data, r.allies.torpedoId);
   if (r.allies.torpedoRangeM > allyTorp.settings[allyTorp.default_setting]!.range_m) bad('V-G4', 'allies.torpedo_range_m が味方の駆逐艦の魚雷の射程（既定の速さ）より遠い');
+  if (!(r.allies.litTorpedoRangeM >= r.allies.torpedoRangeM && r.allies.litTorpedoRangeM <= allyTorp.settings[allyTorp.default_setting]!.range_m)) bad('V-G4', 'allies.lit_torpedo_range_m は torpedo_range_m 以上で味方の駆逐艦の魚雷の射程（既定の速さ）の内（v0.10.3 IP1）');
   const st = po.stealth;
   if (!(st.fireRangeM < st.blownFireRangeM && st.blownFireRangeM < st.standoffM && st.standoffM < st.quietM)) bad('V-G4', 'doctrines.stealth は fire_range_m < blown_fire_range_m < standoff_m < quiet_m');
   // v0.10.1 IP1: 着いた扱い（正横の arrive_deg・艦首の側の arrive_ahead_deg）は円を回らずに側の点を狙う角（arc_step_deg）の内。並んで走る隊は艦隊の正横へ寄るので寄る時の転舵は 90° を超えうる
   if (!(st.arriveDeg <= st.arriveAheadDeg && st.arriveAheadDeg <= st.arcStepDeg)) bad('V-G4', 'doctrines.stealth は arrive_deg ≤ arrive_ahead_deg ≤ arc_step_deg');
   if (!(st.runInTurnDeg >= 90)) bad('V-G4', 'doctrines.stealth.run_in_turn_deg は 90 以上（艦隊と並んで走る隊が正横の旗艦へ寄れる）');
+  // v0.10.3 IP2: 筋の間は円の 1/4 以下（筋が正横から大きく外れない）で、離れる距離は筋の間より短い（隣の筋で待つ隊どうしを押し合わない）
+  if (!(st.laneSpacingM <= Math.min(st.standoffM, po.flank.standoffM) / 4 && st.separationM < st.laneSpacingM)) bad('V-G4', 'doctrines.stealth は separation_m < lane_spacing_m ≤ standoff_m ÷ 4（筋と離れる距離。v0.10.3 IP2）');
   if (!(po.decoy.orbitM + po.decoy.orbitBandM <= po.decoy.flashRevealM)) bad('V-G4', 'doctrines.decoy は orbit_m + orbit_band_m ≤ flash_reveal_m（輪の上の閃光が見える）');
   if (!(po.decoy.orbitM - po.decoy.orbitBandM > r.enemy.turnAwayM)) bad('V-G4', 'doctrines.decoy の輪（orbit_m − orbit_band_m）は enemy.turn_away_m の外（旗艦を逃がさずに目だけ引く）');
   if (!(po.flank.standoffM > r.enemy.turnAwayM && po.flank.fireRangeM < po.flank.standoffM)) bad('V-G4', 'doctrines.flank は fire_range_m < standoff_m で、standoff_m は enemy.turn_away_m の外');
