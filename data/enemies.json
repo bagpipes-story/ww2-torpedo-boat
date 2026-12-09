@@ -724,7 +724,7 @@
           "range_m": 29000,
           "effective_night_m": 5500,
           "rof_per_min": 2,
-          "damage": 80,
+          "damage": 100,
           "shell_speed_mps": 400,
           "dispersion_m": 260,
           "splash_radius_m": 12,
@@ -771,7 +771,7 @@
         "length_m・beam_m・speed_max_kt": "historical (最上の 1944 年の形（後部を飛行甲板にした航空巡洋艦）: 全長 200.6 m・幅 20.2 m・35 kt（navypedia の最上型・Wikipedia の最上の抜粋のみ・本文未読。medium）)",
         "ship_class": "design (v0.8.2 S0・spec-v0820 §4.3。艦種の新しい任意の鍵。読むのは列の艦ごとの記録（config/column-mission-data の V-C2・命中率の KPI の旗）と弾薬庫の検査（config/magazine-data の V-M3）だけ。無い記録は destroyer＝今の記録には足さない)",
         "torpedo_hits_to_sink": "design (v0.8.2 S0・spec-v0820 §4.3。3 本（重巡は 2〜4 本で沈んだ例が多い＝low）。弾薬庫の規則（magazine）は置かない（巡洋艦に広げるなら殴り込みの版でユーザーに聞く）)",
-        "ship_guns": "historical (1944 年の最上の主砲 20.3 cm 連装 3 基＝6 門（前部。後部は飛行甲板）・最大射程 約 29 km（navypedia・Wikipedia の抜粋のみ・本文未読。medium）) / design (v0.10.1 IP2・ユーザーの要望 2026-12-05「実際に敵艦と距離詰めると主砲、副砲、敵の駆逐艦の魚雷から集中砲火浴びると思うんだよね」。殴り込みモードだけが読み、買った味方の駆逐艦だけを撃つ（艇は撃たない。13 任務は読まない）。夜の有効射程 5,500 m・1 門 2 発/分・命中 80・散布 260 m は設計の値で、帯は raid-sim で合わせる)",
+        "ship_guns": "historical (1944 年の最上の主砲 20.3 cm 連装 3 基＝6 門（前部。後部は飛行甲板）・最大射程 約 29 km（navypedia・Wikipedia の抜粋のみ・本文未読。medium）) / design (v0.10.1 IP2・ユーザーの要望 2026-12-05「実際に敵艦と距離詰めると主砲、副砲、敵の駆逐艦の魚雷から集中砲火浴びると思うんだよね」。殴り込みモードだけが読み、買った味方の駆逐艦だけを撃つ（艇は撃たない。13 任務は読まない）。夜の有効射程 5,500 m・1 門 2 発/分・命中 80・散布 260 m は設計の値で、帯は raid-sim で合わせる。v0.10.3 IP3（ユーザーの要望 2026-12-08「味方の駆逐艦が敵の主砲1発で沈むのが理不尽なので2,3発で沈むようにしてください」）: 命中 80 → 100（味方の駆逐艦の船体 300 を満ちた時から 3 発で沈める＝80 では 4 発。raid.json の enemy.ship_fire.ally_main_hits と V-G8）)",
         "guns": "historical (1944 年の最上: 20.3 cm 連装砲 3 基（前部。6 門が普通の説で、4 門とも読める抜粋がある＝spec-v0820 §2.2 C9）・12.7 cm 連装高角砲 4 基・25 mm 機銃多数（抜粋のみ。medium）) / design (v0.8.2 S0・spec-v0820 §4.3。主砲は置かない（夜に PT へ向けた記録が無い）。sec_127mm 4 は高角砲のうち夜に PT へ向く数、aa_25mm 8（ijn_destroyer の aa_25mm の値で count 8）。v0.8.2 S3（spec-v0820 §4.3 の的・scripts/gunnery-sim の ENEMY）: 全砲の HP/秒を ijn_destroyer の 1.0〜1.3 倍に合わせた。S0 の初めの値（毎分 8・散布 170）は 0.99・0.53・0.79 倍 → 毎分 8 → 7・散布 170 → 125 m で 1.26・1.03・1.05 倍（6.2・1.6・0.7 HP/秒）。range_m はゲームが読まない記録の形)",
         "searchlight・starshell": "design (v0.8.2 S0・spec-v0820 §4.3。探照灯の射程 3,500 m と星弾（7,000・1,800 m・25 秒・冷却 60）は ijn_light_cruiser の値、角・掃引・点くまで 2.5 秒は ijn_destroyer と同じ)",
         "others": "design (v0.8.2 S0・spec-v0820 §4.3。巡航 18 kt＝列の速さ。旋回 1.2°/秒・加速 0.2（18 kt の旋回半径 約 440 m ＋ 縁の余白 201 m ＜ 端 800 m）。hull_hp 1,000 は未使用。hull_circles 8（当たり 401 m）。detection の base_detect_m 2,400 は記録の検査のためだけ・雷跡 2,000 m・毎秒 0.2・反応 0.8 秒。evasion は comb_tracks（1.5°/秒・−6 kt）。体当たりはしない。世界の配線は v0.8.2 S2・絵は S2b)"

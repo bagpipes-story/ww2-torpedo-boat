@@ -10,6 +10,8 @@
 // v0.10.3 IP1（ユーザーの答え 2026-12-08「今のまま、10本を打ち切り後、主砲で応戦するようにしてください」・要望「駆逐艦は魚雷撃っても逃げずに砲撃で戦う」）: 撃ち終えても離脱せず、
 //   輪の上に残って砲で戦い続ける（gone にならない。夜は艇と駆逐艦の魚雷が尽きて走る魚雷も無くなれば決着＝core/raid-world）。撃つ距離は照らされている時だけ allies.lit_torpedo_range_m
 //   （補強「遠距離雷撃」が延ばす。買っていない夜は torpedo_range_m と同じ）。照らされているかは前のステップの lit（core/raid-enemy が付ける）。
+// v0.10.3 IP3（ユーザーの要望 2026-12-08「味方駆逐艦は雷撃後は主砲で攻撃しますが、主砲での攻撃対象は敵駆逐艦（旗艦以外）としてください」）: 砲で撃つのは data の allies.gun_target_ids の艦
+//   （護衛の駆逐艦）だけ＝旗艦は撃たない（面の設定の allyGunTargets。雷撃の前も同じ・高角砲と機銃も同じ目標。撃てる艦がいなければ撃たない）。
 // Phaser 非依存・毎ステップ確保しない。
 import { clampToBounds } from './boat-motion';
 import { updateGuns, type ShellEvents } from './gunnery';
@@ -47,9 +49,13 @@ export class RaidAllyEvents implements ShellEvents {
   }
 }
 
-/** 砲で撃つ艦: 探照灯を点けているか flash_hold_s の内に撃った艦（gun_range_m の内）か、sight_m の内の艦のうち最も近い 1 隻（無ければ -1） */
+/**
+ * 砲で撃つ艦: 撃つ艦（面の設定の allyGunTargets＝護衛の駆逐艦。旗艦は撃たない＝v0.10.3 IP3）のうち、探照灯を点けているか flash_hold_s の内に撃った艦（gun_range_m の内）か、
+ * sight_m の内の艦の最も近い 1 隻（無ければ -1）
+ */
 function chooseGunTarget(w: RaidWorld, a: RaidAlly): number {
   const al = w.setup.rules.allies;
+  const targets = w.setup.stage.allyGunTargets;
   const flashS = w.setup.rules.doctrines.decoy.flashHoldS;
   const sight2 = al.sightM * al.sightM;
   const gun2 = al.gunRangeM * al.gunRangeM;
@@ -57,7 +63,7 @@ function chooseGunTarget(w: RaidWorld, a: RaidAlly): number {
   let best2 = Infinity;
   for (let i = 0; i < w.ships.length; i++) {
     const s = w.ships[i]!;
-    if (s.sinking) continue;
+    if (s.sinking || !targets[i]) continue;
     const dx = s.state.x - a.state.x;
     const dy = s.state.y - a.state.y;
     const d2 = dx * dx + dy * dy;

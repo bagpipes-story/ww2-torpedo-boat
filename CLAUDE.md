@@ -63,7 +63,7 @@ ww2-torpedo-boat/
     hit_rate_model.json       命中率KPI・時間圧縮・信頼性・魚雷への射撃 historical_mode.torpedo_defense（v0.10.0 S0b。殴り込みは常に・任務は史実モードだけ）
     risk_events.json          リスクイベントの重み（史実の損失比率）
     missions_seed.json        ミッションの種（史実アンカー付き）
-    raid.json                 殴り込みモード（v0.10.0 S0）: 海・隊の置き方・方針の距離・敵の陣形と目標の選び方・味方の駆逐艦・帯。S0b から全体方針 doctrines・敵に共通の enemy・面 stages 5 つ・6 面からの伸び endless（艇・魚雷・艦の値はほかの json の記録を読む）。v0.10.1 IP2: 味方の駆逐艦の発射管 allies.tube_arc_deg・tube_positions・味方の駆逐艦がいる夜の砲の組 enemy.ship_fire・護衛の雷撃 enemy.torpedo_attack（魚雷は torpedoes.json の us_mk15・jp_type93、扶桑型・最上の主砲は enemies.json の ship_guns）。v0.10.3: 帯を測る時の艇の装備 sim.gear（ユーザーの決め U-A10）。v0.10.3 IP1: 照らされている時の味方の駆逐艦の撃つ距離 allies.lit_torpedo_range_m（補強「遠距離雷撃」が延ばす）
+    raid.json                 殴り込みモード（v0.10.0 S0）: 海・隊の置き方・方針の距離・敵の陣形と目標の選び方・味方の駆逐艦・帯。S0b から全体方針 doctrines・敵に共通の enemy・面 stages 5 つ・6 面からの伸び endless（艇・魚雷・艦の値はほかの json の記録を読む）。v0.10.1 IP2: 味方の駆逐艦の発射管 allies.tube_arc_deg・tube_positions・味方の駆逐艦がいる夜の砲の組 enemy.ship_fire・護衛の雷撃 enemy.torpedo_attack（魚雷は torpedoes.json の us_mk15・jp_type93、扶桑型・最上の主砲は enemies.json の ship_guns）。v0.10.3: 帯を測る時の艇の装備 sim.gear（ユーザーの決め U-A10）。v0.10.3 IP1: 照らされている時の味方の駆逐艦の撃つ距離 allies.lit_torpedo_range_m（補強「遠距離雷撃」が延ばす）。v0.10.3 IP3: 主砲のほかの砲が味方の駆逐艦の船体を削れる下限 enemy.ship_fire.ally_floor_ratio・主砲で沈むまでの発の幅 ally_main_hits・味方の駆逐艦の砲が撃つ艦 allies.gun_target_ids
   src/
     main.ts                   Phaser.Game生成のみ
     config/                   Phaser設定・定数（画面サイズ、スケール）
@@ -80,7 +80,7 @@ ww2-torpedo-boat/
       raid-loadout.ts         殴り込みの出撃の data（ストアの艇の装備のうち殴り込みの艇に効く 3 品＝機関・煙幕・魚雷の型〔v0.10.3 IP1 で魚雷の本数を外した＝4 本固定〕と、駆逐艦の補強＝照らされている時の撃つ距離・船体を写しに当てる raidSortieData。艇の直しは任務と同じ custom-loadout の boatWithStoreEffect・無ければ base そのもの）と帯を測る装備の写し raidSimData（raid.json の sim.gear）。v0.10.3
       store-data.ts ほか      ストアの data の検査（store-data＝V-S1〜S4。効きの形は v0.9.1 で重い砲 boat_gun_heavy・機関 boat_engine を足した。V-S3 は足し算の形なら同じ鍵を重ねてよい）・カスタムの足し込み（custom-loadout＝sortieGameData。デフォルトは base そのもの）・ストアの画面の置き方と文（store-layout-config）・達成の表示の語と置き方（achieved-config。何も import しない）・`?debug&achieved`（debug-achieved）・金の杯の大きさと Briefing の置き方とご褒美の語（trophy-config。何も import しない）。v0.9.0
       transport-mg-data.ts ほか 輸送船の近くの機銃（close_guns の検査と読み出し）と中破の煙の絵の定数（damage-smoke-art-config。何も import しない）。v0.9.1 IP2
-      raid-data.ts            殴り込みの data の Boot の検査（V-G1〜V-G7。面ごと。形は core/raid-data）・hull_hp の読み出し・魚雷への射撃の値 getTorpedoDefenseParams と雷跡が見えるか torpedoWakeVisible。v0.10.0 S0・S0b
+      raid-data.ts            殴り込みの data の Boot の検査（V-G1〜V-G7。面ごと。形は core/raid-data）・味方の駆逐艦が面の艦の主砲 2〜3 発で沈むかの検査 validateRaidAllyHits（V-G8。v0.10.3 IP3。Boot と tests が補強の無い base の data で 1 回）・hull_hp の読み出し・魚雷への射撃の値 getTorpedoDefenseParams と雷跡が見えるか torpedoWakeVisible。v0.10.0 S0・S0b
       torpedo-defense-hud-config.ts ほか 魚雷への射撃（史実モード）の 2 行目と Result の文と秒（torpedo-defense-hud-config）・絵の定数（torpedo-defense-art-config＝曳光弾の枠・長さ・散らばり・水柱の間引き）。何も import しない。v0.10.0 S0b Part B
       raid-art-config.ts ほか 殴り込みの戦闘の絵とカメラ（raid-art-config）・HUD の置き方と字と秒（raid-hud-config）の見せ方の定数（何も import しない）と ?debug&raid=<面> の読み出し（debug-raid。game-config を import しない）。v0.10.1 S1a
       raid-menu-config.ts     殴り込みの編成の画面と Title の入口の置き方と語（何も import しない）。v0.10.1 S1b
@@ -106,7 +106,7 @@ ww2-torpedo-boat/
       damage-smoke.ts         中破の点と煙の揺れの hash（乱数なし）。v0.9.1 IP2
       raid-*.ts               殴り込みモードの規則（data の形と方針の番号 raid-data・型と乱数の系列 seed+51〜+58 raid-types・1 夜の確保と固定ステップ raid-world・敵の艦隊 raid-enemy・隊 raid-squads・全体方針が役を割り振る raid-doctrine（S0b）・役の動き raid-policy（強襲・奇襲・側面・離脱）・陽動の役 raid-decoy（S0b）・魚雷 raid-torpedoes・味方の駆逐艦 raid-ally・unit の読み書きと人の操縦の旗 raid-units・模擬 raid-sim・集計 raid-sim-cell）。後の段の Phaser の世界は模擬と同じ stepRaidWorld を呼ぶ。core/sortie の RaidParams（港内空襲）とは別物。模擬は scripts/raid-sim.ts（TABLE=2 で帯・PERF=1・SET で data の上書き）。v0.10.0 S0
       raid-manual.ts ほか     殴り込みの人の操縦（raid-manual＝手撃ちの扇・機銃＝陽動の閃光の規則・降りる・次の隊・隊長艇の読み。core/raid-squads が人の操縦の隊だけ斉射を進める＝模擬は 1 ビットも同じ）と戦闘の出来事の記録（raid-events）。v0.10.1 S1a
-      raid-station.ts         殴り込みの奇襲と側面の隊が円を回って正横で待つ動き（艦隊と速度を合わせて並んで走る・円の内から外へ戻らない・回る向きを保つ・奇襲の側の粘り・前から来た隊の待ち伏せ）。core/raid-policy が呼ぶ。v0.10.1 IP1。同じ側で待つ隊の筋（raidLaneDeg。寄り始めた隊は最後の筋のまま数える）と、筋へ向かう途中に近づいた隊どうしが離れる（v0.10.3 IP2）
+      raid-station.ts         殴り込みの奇襲と側面の隊が円を回って正横で待つ動き（艦隊と速度を合わせて並んで走る・円の内から外へ戻らない・回る向きを保つ・奇襲の側の粘り・前から来た隊の待ち伏せ）。core/raid-policy が呼ぶ。v0.10.1 IP1。同じ側で待つ隊の筋（raidLaneDeg。寄り始めた隊は最後の筋のまま数える）と、筋へ向かう途中に近づいた隊どうしが離れる（v0.10.3 IP2）・待ち伏せ（着いた点より前で止まって旗艦へ艇首）は旗艦の今の艦首から hold_keep_deg の内にいる間は続け、解けて hold_regrip_s の内なら戻る（v0.10.3 IP3。謎の U ターンの残り）
       raid-deadline.ts        殴り込みの夜明けの締め切り（待っている隊＝陽動の輪・奇襲の円と静音の寄り・側面の合図待ちが、夜明けまでに魚雷が届かなくなる前に突撃する。夜で初めての秒を w.dawnRushS へ）。core/raid-doctrine が役の割り振りの後に呼ぶ。v0.10.3 IP2
       raid-tubes.ts ほか      殴り込みの駆逐艦の発射管（raid-tubes＝射界・正横へ回す針路・舷側の発射点。味方の駆逐艦と護衛が同じ物）・味方の駆逐艦がいる夜の艦の砲の組（raid-enemy-guns＝主砲と副砲が照らされた駆逐艦を先に。seed+60）・護衛の九三式（raid-enemy-torpedoes＝雷撃の判断・艇の下を抜けて駆逐艦だけに当たる。seed+61）。v0.10.1 IP2
       raid-progress.ts        殴り込みの届いた面と編成の覚えの形・壊れた保存の読み・勝った夜の進み・手持ち（raidOwnedOf）・編成の画面の初めの選び（raidMenuInitial）。v0.10.1 S1b
@@ -317,3 +317,4 @@ optional/claude.yml                  任意: GitHubの@claude連携
 - 2026-12-07 v0.10.3 §2「殴り込みモード」にユーザーの決め U1 の殴り込みの側（効く装備 4 品と編成の画面の「装備」）と U-A9（駆逐艦 3 隻・補強 2 つ）と U-A10（帯は装備 4 品を持った艇で測り、敵を強くして戻す）と設計の既定（較正の値）、§2「ストア」の味方の品の数、§4 に `config/raid-loadout`
 - 2026-12-08 v0.10.3 IP1 §2「殴り込みモード」に実機 1 回目のユーザーの要望（遠距離雷撃は照らされた時だけ 3,800 m・駆逐艦は撃ち終えても残って砲で戦う・殴り込みの魚雷は 4 本固定・味方の隊は第 8 隊まで）と設計の既定（第 5〜8 隊の値段と出発点・ストアの札は種類ごとに次の品・面の狙いは 4 隊＋駆逐艦 2 で測る・陽動の最後の強襲・面の沈む本数）、§2「ストア」の味方の品の数、§4 の `data/raid.json`・`config/raid-loadout`・`core/raid-allies`・`systems/raid-calibration`
 - 2026-12-08 v0.10.3 IP2 §2「殴り込みモード」に IP1 の実機のユーザーの感想（固まりすぎ・撃たずに夜明け）の直し（筋・離れる・波の上限・波状攻撃の窓・夜明けの締め切り・端の印の並べ直し）と設計の既定（値・自動の強襲は残り 60 秒から・4 面の沈む本数 22）と敵艦隊の増強は v0.10.4、§4 に `core/raid-deadline`・`ui/edge-pack`
+- 2026-12-09 v0.10.3 IP3 §2「殴り込みモード」に IP2 の実機のユーザーの要望（味方の駆逐艦は敵の主砲 2〜3 発で沈む・駆逐艦の砲は護衛の駆逐艦だけを撃ち旗艦は撃たない）と設計の既定（下限は船体の 6 割・最上の 20.3 cm 100・面の沈む本数 13・8・24）、§4 の `data/raid.json`・`config/raid-data`（V-G8）

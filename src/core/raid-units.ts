@@ -97,6 +97,7 @@ export function raidSetManual(w: RaidWorld, i: number, on: boolean): void {
   sq.phase = raidSquadTorpedoes(sq) > 0 ? RAID_PH_APPROACH : RAID_PH_WITHDRAW;
   sq.blown = false;
   sq.ready = false;
+  sq.holdAtS = NaN;
   sq.released = false;
   // 奇襲の側は降りた所から選び直す（側面の役の正横は全体方針が割り振ったまま）。円を回る向きはどの役も選び直す
   if (sq.role !== RAID_ROLE_FLANK) sq.sideDeg = NaN;

@@ -93,7 +93,7 @@ export function createRaidWorld(setup: RaidSetup, force: RaidForce, seed: number
     }
     squads.push({
       index: i, boats: mine, smoke: createSmokeState(pl.smokePool), role: RAID_ROLE_ASSAULT, manual: false, manualInput: { headingDeg: NaN, speed01: 0 }, phase: RAID_PH_APPROACH, leader: 0,
-      sideDeg: NaN, sideTimerS: 0, circleSign: 0, laneDeg: NaN, ready: false, blown: false, decoyDone: false, flankSign: 0, released: false, detectedForS: 0, smokeLive: false, zigSign: 1, zigTimerS: 0, orbitSign: 1, attackLeftS: 0, detected: false, lit: false,
+      sideDeg: NaN, sideTimerS: 0, circleSign: 0, laneDeg: NaN, ready: false, holdAtS: NaN, blown: false, decoyDone: false, flankSign: 0, released: false, detectedForS: 0, smokeLive: false, zigSign: 1, zigTimerS: 0, orbitSign: 1, attackLeftS: 0, detected: false, lit: false,
       fired: 0, hits: 0, firstFireS: NaN, firstFireRangeM: NaN, detectedBeforeFire: false, sunk: 0,
     });
   }

@@ -4,7 +4,9 @@
 // 近ければ側の点そのもの（円の内にいれば今の距離のまま＝外へ戻らない）。速度は艦隊に合わせる: 旗艦の速度 ＋ 艦隊から見て T へ真っ直ぐ向かう速さ（hold_gain_per_s × 距離。旗艦の速度と足して
 // quiet_m の外は巡航・内は静音 × silent_speed_frac の内になるよう縮める）。遠くでは T へ向かい、点では艦隊と並んで走る（行き過ぎて戻らない・円の内へ切れ込まない）。
 // 正横より艦首の側（艦隊が近づいてくる側）は arrive_ahead_deg まで着いた扱いで、着いた隊が点より hold_ahead_m を超えて前にいれば止まって旗艦へ艇首を向けて待つ（待ち伏せ。後ろへ走ってから
-// 艦隊の向きへ回り直す U ターンをしない）。
+// 艦隊の向きへ回り直す U ターンをしない）。v0.10.3 IP3: 待ち始めた隊は旗艦の今の艦首から hold_keep_deg の内にいる間は待ち続ける（hold_ahead_m で離すと、まだ艦首の側にいるうちに艦隊と
+// 並んで走るため旗艦へ向けた艇首を 150° ほど返した＝IP1 から 1 面の全戦力の 30 夜に 3〜4 回あった謎の U ターン。走り出す時の向き直しはおよそ 180° − 艦首から見た角なので 60° なら 120° まで。
+// 哨戒の針路で測ると旗艦がこちらへ曲がった時に艦首の側のまま走り出し、旗艦の真横の線で測ると点を過ぎた隊が隣の筋へはみ出して待った）。
 // 奇襲の側（raidStealthSide）: 初めは探照灯（と目標を持つ艦の目）の向きの合計から遠い正横（何も見ていなければ今いる側に近い正横）。陽動の隊と味方の駆逐艦を照らす探照灯は数えない
 // （陽動は奇襲の反対の正横で目を引く役＝その光で奇襲が陽動の側へ回り込まない）。quiet_m の内では替えない。外では、探照灯が今の側へ side_flip_cos より寄って side_flip_hold_s 続いた時だけ
 // 反対の正横へ。
@@ -148,8 +150,13 @@ export function raidStationStep(w: RaidWorld, sq: RaidSquad, lead: RaidBoat, out
   if (sq.ready) {
     // 待ち伏せ: 着いた扱い（arrive_ahead_deg ≤ arc_step_deg＝V-G4 なので狙う点は側の点）で、側の点より艦隊の哨戒の針路の向きへ hold_ahead_m を超えて前なら、止まって旗艦へ艇首を向けて
     // 艦隊が来るのを待つ（寄る時は艇首の向きのまま）
+    // v0.10.3 IP3: hold_regrip_s の内に待っていた（holdAtS）なら、旗艦の今の艦首から hold_keep_deg の内にいる間は待ち続ける・待ち伏せへ戻る（走り出す時の向き直しは 180° − 艦首から見た角＝
+    // 内で走り出すと艇首を 150° ほど返す。之字や雷跡の回避で旗艦がこちらへ曲がった時も、哨戒の針路でなく今の針路で測る）
     const sr = degToRad(sideDeg);
-    if ((dx - Math.sin(sr) * r) * px + (dy + Math.cos(sr) * r) * py > st.holdAheadM) {
+    const ch = degToRad(f.headingDeg);
+    const holding = w.nowS - sq.holdAtS <= st.holdRegripS && dx * Math.sin(ch) - dy * Math.cos(ch) > d * Math.cos(degToRad(st.holdKeepDeg));
+    if ((dx - Math.sin(sr) * r) * px + (dy + Math.cos(sr) * r) * py > st.holdAheadM || holding) {
+      sq.holdAtS = w.nowS;
       out.headingDeg = bearingDeg(lx, ly, f.x, f.y);
       out.speed01 = 0;
       return;

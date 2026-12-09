@@ -58,7 +58,7 @@ describe('data/raid.json（殴り込みモード）', () => {
     expect(s.stage.kits.map((k) => k.torpedoTubes)).toEqual([0, 8, 8, 8, 8]);
     const flag = s.stage.kits[0]!;
     expect(flag.mainGunnery?.guns.map((g) => [g.id, g.count, g.effectiveM, g.roundsPerMinPerGun, g.damage])).toEqual([['main_356mm', 12, 6000, 1.5, 120]]);
-    expect(raidSetup(3).stage.kits[0]!.mainGunnery?.guns.map((g) => [g.id, g.count, g.effectiveM, g.roundsPerMinPerGun, g.damage])).toEqual([['main_203mm', 6, 5500, 2, 80]]);
+    expect(raidSetup(3).stage.kits[0]!.mainGunnery?.guns.map((g) => [g.id, g.count, g.effectiveM, g.roundsPerMinPerGun, g.damage])).toEqual([['main_203mm', 6, 5500, 2, 100]]);
     // 記録の guns（13 任務が読む）は主砲を持たないまま
     for (const id of ['ijn_battleship_fuso', 'ijn_cruiser_mogami']) expect(((gameData.enemies.enemies.find((e) => e.id === id) as unknown as { guns: { id: string }[] }).guns).some((g) => g.id.startsWith('main_'))).toBe(false);
   });

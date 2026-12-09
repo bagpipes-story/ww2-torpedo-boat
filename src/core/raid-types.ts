@@ -97,6 +97,8 @@ export interface RaidStageSetup {
   /** 魚雷への射撃（面の倍率を掛けた値）と、艦ごとの同時に撃てる口の数 */
   readonly defense: TorpedoDefenseParams;
   readonly engagements: readonly number[];
+  /** v0.10.3 IP3: 味方の駆逐艦の砲が撃つ艦（kits と同じ並び。data の allies.gun_target_ids の艦だけ真・旗艦はいつも偽＝core/raid-ally） */
+  readonly allyGunTargets: readonly boolean[];
 }
 
 /** 1 夜の設定（data と面から。夜ごとに変わるのは seed と編成だけ） */
@@ -183,6 +185,11 @@ export interface RaidSquad {
   laneDeg: number;
   /** 奇襲の円の上の着く点に着いている（ほかの奇襲の隊を待つ） */
   ready: boolean;
+  /**
+   * v0.10.3 IP3: 待ち伏せ（着いた点より前で止まって旗艦へ艇首を向ける）を最後にした世界の秒（NaN は待っていない）。doctrines.stealth.hold_regrip_s の内なら、旗艦の今の艦首から
+   * hold_keep_deg の内にいる間は待ち続ける（core/raid-station。hold_ahead_m で離すと、艦隊と並んで走るために艇首を 150° 返した＝謎の U ターン）
+   */
+  holdAtS: number;
   /** 奇襲が破れた（寄る途中で照らされた） */
   blown: boolean;
   /** 陽動を終えて強襲に変わった（方針はもう陽動に戻さない） */

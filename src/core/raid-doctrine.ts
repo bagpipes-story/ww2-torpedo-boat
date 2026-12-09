@@ -56,6 +56,7 @@ function setRole(sq: RaidSquad, role: number): void {
   sq.role = role;
   sq.phase = RAID_PH_APPROACH;
   sq.ready = false;
+  sq.holdAtS = NaN;
   sq.released = false;
   sq.blown = false;
   sq.sideDeg = NaN;

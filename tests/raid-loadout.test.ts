@@ -14,6 +14,8 @@ import { RAID_MENU_LOADOUT_DEFAULT_SUB_JA, RAID_MENU_LOADOUT_PX, RAID_MENU_LOADO
 import { BRIEF_LOADOUT_CUSTOM_JA, BRIEF_LOADOUT_DEFAULT_JA } from '../src/config/store-layout-config';
 import { getStoreCatalogue, storeItemById } from '../src/config/store-data';
 import { runRaidNight } from '../src/core/raid-sim';
+import { RAID_END_NONE, type RaidSetup } from '../src/core/raid-types';
+import { createRaidWorld, stepRaidWorld } from '../src/core/raid-world';
 import { buildRaidSetup, raidForceOf } from '../src/systems/raid-setup';
 import { loadoutSubJa } from '../src/ui/store-texts';
 import { textWidthPx } from './pt-ui-kit';
@@ -138,17 +140,21 @@ describe('駆逐艦の補強（v0.10.3 S2）', () => {
     const su = buildRaidSetup(d, 1);
     expect([su.rules.allies.litTorpedoRangeM, su.rules.allies.torpedoRangeM, su.ally.hullHp]).toEqual([3800, 3300, 450]);
   });
-  it('駆逐艦を出さない夜は補強があっても 1 ビットも同じ。出す夜は効く（全戦力の 1 面で駆逐艦が沈む数が減る）', () => {
+  it('駆逐艦を出さない夜は補強があっても 1 ビットも同じ。出す夜は効く（全戦力の 1 面で砲で沈む駆逐艦が減る）', () => {
     const base = buildRaidSetup(gameData, 1);
     const su = buildRaidSetup(applyRaidUpgrades(gameData, UPS), 1);
     for (const seed of [3, 11]) expect(JSON.stringify(runRaidNight(su, raidForceOf(2, 0, 'auto'), seed)), `${seed}`).toBe(JSON.stringify(runRaidNight(base, raidForceOf(2, 0, 'auto'), seed)));
-    let lostBase = 0;
-    let lostUp = 0;
-    for (let seed = 1; seed <= 12; seed++) {
-      lostBase += runRaidNight(base, raidForceOf(4, 3, 'auto'), seed).alliesSunk;
-      lostUp += runRaidNight(su, raidForceOf(4, 3, 'auto'), seed).alliesSunk;
-    }
-    expect(lostUp).toBeLessThan(lostBase);
+    // v0.10.3 IP3 から砲で沈むのは主砲 2〜3 発（応急修理で 3〜4 発）だけで、多くは九三式 1 本で沈む（応急修理は九三式に効かない）＝沈む数の全部ではなく、砲で沈んだ数を比べる
+    const gunLost = (setup: RaidSetup): number => {
+      let n = 0;
+      for (let seed = 1; seed <= 12; seed++) {
+        const w = createRaidWorld(setup, raidForceOf(4, 3, 'auto'), seed);
+        while (stepRaidWorld(w) === RAID_END_NONE);
+        for (const a of w.allies) if (!a.afloat && a.torpedoHitsTaken === 0) n++;
+      }
+      return n;
+    };
+    expect(gunLost(su)).toBeLessThan(gunLost(base));
   }, 60_000);
 });
 

@@ -129,6 +129,40 @@ describe('正横の点で待つ（速度合わせ）', () => {
     const p = degToRad(bow);
     expect(commanded(w, out, Math.sin(p), -Math.cos(p))).toBeGreaterThan(0);
   });
+
+  it('待ち始めた隊は、旗艦の今の艦首から hold_keep_deg の内にいる間は点を過ぎても待ち続け、外へ出れば並んで走る。hold_regrip_s の内なら待ち伏せへ戻る（v0.10.3 IP3）', () => {
+    const { w, sq } = holder(3);
+    const f = w.ships[RAID_FLAGSHIP]!;
+    const bow = f.aiState.patrolHeadingDeg;
+    const toBow = wrapDeg180(bow - sq.sideDeg) > 0 ? 1 : -1;
+    const out = { headingDeg: NaN, speed01: 0 };
+    // 点より前で待ち始める（上の検査と同じ）
+    placeSquad(w, sq, sq.sideDeg + toBow * 20, st.standoffM);
+    raidStationStep(w, sq, sq.boats[0]!, out, sq.sideDeg, st.standoffM);
+    expect(out.speed01).toBe(0);
+    expect(sq.holdAtS).toBe(w.nowS);
+    // 点まで来た（hold_ahead_m の内）が、旗艦が隊の方へ曲がって今の艦首から 30° の内: 待ち続ける（走り出すと艇首を 150° 返す）
+    placeSquad(w, sq, sq.sideDeg, st.standoffM);
+    const lb = sq.boats[0]!.state;
+    const brg = bearingDeg(f.state.x, f.state.y, lb.x, lb.y);
+    f.state.headingDeg = brg - toBow * 30;
+    raidStationStep(w, sq, sq.boats[0]!, out, sq.sideDeg, st.standoffM);
+    expect(sq.ready).toBe(true);
+    expect(out.speed01).toBe(0);
+    expect(out.headingDeg).toBeCloseTo(bearingDeg(lb.x, lb.y, f.state.x, f.state.y), 6);
+    // 艦首から hold_keep_deg より外（80°）: 並んで走る（向き直しは 180° − 80° ほど）
+    f.state.headingDeg = brg - toBow * 80;
+    raidStationStep(w, sq, sq.boats[0]!, out, sq.sideDeg, st.standoffM);
+    expect(out.speed01).toBeGreaterThan(0);
+    // hold_regrip_s の内に旗艦がまた艦首から 30° の内へ曲がれば待ち伏せへ戻る・過ぎれば戻らない
+    w.nowS += st.holdRegripS * 0.5;
+    f.state.headingDeg = brg - toBow * 30;
+    raidStationStep(w, sq, sq.boats[0]!, out, sq.sideDeg, st.standoffM);
+    expect(out.speed01).toBe(0);
+    w.nowS += st.holdRegripS * 1.5;
+    raidStationStep(w, sq, sq.boats[0]!, out, sq.sideDeg, st.standoffM);
+    expect(out.speed01).toBeGreaterThan(0);
+  });
 });
 
 describe('奇襲の側（raidStealthSide）', () => {
