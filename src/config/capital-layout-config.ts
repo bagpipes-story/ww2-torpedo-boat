@@ -13,7 +13,7 @@
  * cranes: [柱の位置, 柱の x, 先の位置, 先の x]。boats・boatSize: 短艇 [位置, x] と [幅, 長さ（単位）]（舷側寄りにダビット 2）。lockers: 甲板の小物 [位置, x]。yardHalfB: マストの桁の半分（B 倍）
  * v0.10.4 S1（殴り込みの新しい艦。config/raid-capital-art-config。扶桑型・最上には無い欄＝今の絵は同じ）: style 主砲の描き方（無ければ連装）・aftTower 後部の上部構造の段の表（無ければ fusoAft）・
  * sec 中心線の副砲塔（大和型の 15.5 cm 三連装: at [位置, 砲身の向き, 段]・size [幅（B 倍）, 長さ, 砲身（L の割合）, 太さ, 間隔（単位）]・ears）・wing 舷側の単装の主砲 [位置, x, 向き]（長良型の 3・4 番）・
- * funnel 'plain' は煙突を台なしの楕円に（探照灯の台を描かない）
+ * funnel 'plain' は煙突を台なしの楕円に（探照灯の台を描かない）・trunks 煙突ごとの傾いた太い形か（無ければ stack の 3 つ目。真の煙突は自分の大きさで、偽は stack の台つき）
  */
 export interface CapitalDetail {
   readonly turret: readonly [number, number, number, number];
@@ -43,6 +43,7 @@ export interface CapitalDetail {
   readonly sec?: { readonly at: readonly (readonly [number, 1 | -1, number])[]; readonly size: readonly [number, number, number, number, number]; readonly ears: number };
   readonly wing?: readonly (readonly [number, number, 1 | -1])[];
   readonly funnel?: 'plain';
+  readonly trunks?: readonly boolean[];
 }
 /** 塔の段の表の名（扶桑型・最上はここの CAPITAL_TOWER_ROWS、v0.10.4 S1 の殴り込みの艦は raid-capital-art-config の RAID_TOWER_ROWS） */
 export type CapitalTowerName = 'fuso' | 'fusoAft' | 'mogami' | 'kongo' | 'kongoAft' | 'yamato' | 'yamatoAft' | 'myoko' | 'nagara';

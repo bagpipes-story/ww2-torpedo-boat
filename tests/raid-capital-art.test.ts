@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { hullTexSize } from '../src/assets/art-dims';
-import { capitalPlan, isCapitalKind } from '../src/assets/capital-plan';
+import { capitalPlan, isCapitalKind, pagodaTier } from '../src/assets/capital-plan';
 import { destroyerPlan, type DestroyerPart } from '../src/assets/destroyer-plan';
 import { paintDestroyer, type PaintCtx } from '../src/assets/destroyer-paint';
 import { shipShape } from '../src/assets/ship-shape';
@@ -143,6 +143,156 @@ describe('source の pin（§7・§8）', () => {
   });
 });
 
-/** 中心線の砲（主砲塔・大和型の副砲塔・長良型の艦尾の高角砲） */
-export const centerGuns = (parts: readonly DestroyerPart[], B: number): Extract<DestroyerPart, { t: 'gun' }>[] =>
-  parts.filter((p): p is Extract<DestroyerPart, { t: 'gun' }> => p.t === 'gun' && Math.abs(p.cx - B / 2) < 1e-9);
+type Gun = Extract<DestroyerPart, { t: 'gun' }>;
+type Part<K extends DestroyerPart['t']> = Extract<DestroyerPart, { t: K }>;
+/** 中心線の砲塔（主砲塔・大和型の副砲塔。段 lift を持つ物＝高角砲は除く）を艦首から */
+const turrets = (parts: readonly DestroyerPart[], B: number): Gun[] =>
+  parts.filter((p): p is Gun => p.t === 'gun' && p.lift !== undefined && Math.abs(p.cx - B / 2) < 1e-9).sort((a, b) => a.cy - b.cy);
+const ofType = <K extends DestroyerPart['t']>(parts: readonly DestroyerPart[], t: K): Part<K>[] => parts.filter((p): p is Part<K> => p.t === t).sort((a, b) => a.cy - b.cy);
+const front = (p: { cy: number; len: number }): number => p.cy - p.len / 2;
+const back = (p: { cy: number; len: number }): number => p.cy + p.len / 2;
+const planOf = (kind: (typeof RAID_SHIPS)[number][0]): { L: number; B: number; parts: readonly DestroyerPart[] } => {
+  const id = RAID_SHIPS.find(([k]) => k === kind)![1];
+  const { L, B } = dims(id);
+  return { L, B, parts: capitalPlan(kind, L, B).parts };
+};
+const towerOf = (parts: readonly DestroyerPart[], style: string): Part<'pagoda'> => ofType(parts, 'pagoda').find((p) => p.style === style)!;
+/** 高角砲（中心線の外の連装・段なし） */
+const haOf = (parts: readonly DestroyerPart[]): Gun[] => parts.filter((p): p is Gun => p.t === 'gun' && p.lift === undefined && p.style === 'twin');
+
+describe('見分けの鍵（1944 年の並び。資料は CHANGELOG の v0.10.4 S1）', () => {
+  it('金剛型: 連装の主砲塔 4＝1・2（塔の前・前向き。2 は背負い式）・3（煙突と後檣と後ろの射撃指揮所の後ろ・後ろ向き・甲板の高さ）・4（後ろ向き）、煙突 2（台つき）、中心線のカタパルトは 3・4 番の間で零観の形 1 機、舷側の砲郭 片舷 4・高角砲 6', () => {
+    const { L, B, parts } = planOf('kongo');
+    const g = turrets(parts, B);
+    expect(g.map((p) => [p.style, p.dir, p.lift])).toEqual([['twin', 1, 0], ['twin', 1, 1], ['twin', -1, 0], ['twin', -1, 0]]);
+    const [tower, aft] = [towerOf(parts, 'kongo'), towerOf(parts, 'kongoAft')];
+    const stacks = ofType(parts, 'stack');
+    expect(stacks.map((p) => p.trunk)).toEqual([false, false]);
+    expect(stacks[0]!.fw).toBeGreaterThan(stacks[1]!.fw); // 前の煙突が太い（第一次改装で前の煙突を除き 2 番目を太くした）
+    expect(back(g[1]!)).toBeLessThan(front(tower));
+    expect(back(tower) <= front(stacks[0]!) && back(stacks[1]!) < front(aft)).toBe(true);
+    const mast = ofType(parts, 'mast');
+    expect(mast).toHaveLength(1);
+    expect(mast[0]!.cy > back(stacks[1]!) && mast[0]!.cy < front(aft)).toBe(true);
+    expect(front(g[2]!)).toBeGreaterThan(back(aft));
+    const [cat] = ofType(parts, 'catapult');
+    expect(ofType(parts, 'catapult')).toHaveLength(1);
+    expect([cat!.cx, cat!.ang]).toEqual([B / 2, 0]);
+    expect(front(cat!) > back(g[2]!) && back(cat!) < front(g[3]!)).toBe(true);
+    const planes = ofType(parts, 'plane');
+    expect(planes.map((p) => [p.bi, Math.abs(p.cy - cat!.cy) < 1e-9])).toEqual([[true, true]]);
+    expect(ofType(parts, 'casemate').map((p) => [p.side, p.n])).toEqual([[1, 4], [-1, 4]]);
+    expect(haOf(parts)).toHaveLength(6);
+    expect([3, 1].map((n) => parts.filter((p) => p.t === 'aa' && p.n === n).length)).toEqual([10, 10]);
+    expect(SHIP_ART_LAYOUTS.kongo.forecastle).toEqual([0.565, 'line']); // 長い船首楼は 3 番の前で一段下がる
+    expect(g[2]!.cy / L).toBeGreaterThan(0.565);
+  });
+  it('大和: 三連装の主砲塔 3＝1・2（前向き。2 は背負い式）・3（後ろ向き）と中心線の 15.5 cm 三連装 2（前は 2 番の上・後ろは 3 番の上）、塔の艦橋・台つきの煙突 1・後檣・後ろの射撃指揮所の並び、高角砲 片舷 6、艦尾の両舷のカタパルト 2 と水上機 2・艦尾のクレーン、甲板に短艇なし', () => {
+    const { L, B, parts } = planOf('yamato');
+    const g = turrets(parts, B);
+    expect(g.map((p) => [p.style, p.dir, p.lift])).toEqual([['triple', 1, 0], ['triple', 1, 1], ['triple', 1, 2], ['triple', -1, 1], ['triple', -1, 0]]);
+    const [m1, m2, s1, s2, m3] = g as [Gun, Gun, Gun, Gun, Gun];
+    for (const m of [m1, m2, m3]) expect(m.w).toBeGreaterThanOrEqual(0.45 * B);
+    for (const s of [s1, s2]) expect(s.w).toBeLessThan(0.3 * B);
+    const [tower, aft] = [towerOf(parts, 'yamato'), towerOf(parts, 'yamatoAft')];
+    const stacks = ofType(parts, 'stack');
+    expect(stacks.map((p) => p.trunk)).toEqual([false]);
+    const [mast] = ofType(parts, 'mast');
+    expect(back(s1) <= front(tower) + 1e-9 && back(tower) <= front(stacks[0]!) + 1e-9).toBe(true);
+    expect(back(stacks[0]!) < mast!.cy && mast!.cy < front(aft) && back(aft) < front(s2)).toBe(true);
+    expect([m1.cy / L, m3.cy / L]).toEqual([0.28, 0.72]); // 1 番から 3 番まで 0.44 L（約 116 m。138 m の集中防御の区画の内）
+    expect(haOf(parts).filter((p) => p.cx > B / 2)).toHaveLength(6);
+    expect(haOf(parts)).toHaveLength(12);
+    const cats = ofType(parts, 'catapult');
+    expect(cats.map((p) => [Math.sign(p.cx - B / 2), Math.sign(p.ang), p.cy > 0.85 * L])).toEqual([[1, 1, true], [-1, -1, true]]);
+    expect(ofType(parts, 'plane').map((p) => p.bi).sort()).toEqual([false, true]);
+    const [crane] = ofType(parts, 'crane');
+    expect(crane!.y0 / L).toBeGreaterThan(0.95);
+    expect([ofType(parts, 'boat').length, ofType(parts, 'casemate').length, ofType(parts, 'deck').length]).toEqual([0, 0, 0]);
+    expect(SHIP_ART_LAYOUTS.yamato.forecastle).toEqual([0.755, 'line']); // 3 番の後ろから一段低い航空機の甲板
+  });
+  it('妙高型: 連装の主砲塔 5＝1・2（前向き。2 は背負い式）・3（艦橋へ向く後ろ向き）・4（後ろ向き・背負い式）・5（後ろ向き）、太い前の煙突（二つの煙路）と台つきの後ろの煙突、航空機の甲板と両舷の四連装の発射管 片舷 2・カタパルト 2', () => {
+    const { L, B, parts } = planOf('myoko');
+    const g = turrets(parts, B);
+    expect(g.map((p) => [p.style, p.dir, p.lift])).toEqual([['twin', 1, 0], ['twin', 1, 1], ['twin', -1, 0], ['twin', -1, 1], ['twin', -1, 0]]);
+    const tower = towerOf(parts, 'myoko');
+    // 3 番の砲身は艦橋へ向く（砲塔の後ろから艦橋の前の縁へ）
+    expect(back(g[2]!)).toBeLessThan(front(tower));
+    expect(back(g[2]!) + g[2]!.barrel).toBeGreaterThan(front(tower));
+    expect(ofType(parts, 'stack').map((p) => p.trunk)).toEqual([true, false]);
+    const [deck] = ofType(parts, 'deck');
+    const stacks = ofType(parts, 'stack');
+    expect(front(deck!)).toBeGreaterThan(back(stacks[1]!) - 1e-9);
+    expect(back(deck!)).toBeLessThan(front(g[3]!));
+    const tubes = ofType(parts, 'tubes');
+    expect(tubes.map((p) => [Math.sign(p.cx - B / 2), p.n])).toEqual([[1, 4], [-1, 4], [1, 4], [-1, 4]]);
+    for (const t of tubes) expect(t.cy > front(deck!) && t.cy < back(deck!)).toBe(true);
+    const cats = ofType(parts, 'catapult');
+    expect(cats.map((p) => [Math.sign(p.cx - B / 2), Math.sign(p.ang)])).toEqual([[1, 1], [-1, -1]]);
+    expect(ofType(parts, 'plane').map((p) => [p.bi, Math.sign(p.cx - B / 2)])).toEqual([[true, 1]]);
+    expect(haOf(parts)).toHaveLength(4);
+    expect((g[3]!.cy - g[2]!.cy) / L).toBeGreaterThan(0.45); // 前後の砲塔の組の長い間（高雄型で 8.5 m 縮めた妙高型の見分け）
+  });
+  it('長良型（阿武隈）: 単装 14 cm の 1・2（前向き。2 は艦橋の前の高い台）・艦橋の両舷の 3・4 番・6 番（後ろ向き・高い台）、台なしの煙突 3、四連装の発射管 片舷 1、艦尾の連装の高角砲、5 番とカタパルトは無い（1943・1944 年に撤去）', () => {
+    const { B, parts } = planOf('nagara');
+    const g = turrets(parts, B);
+    expect(g.map((p) => [p.style, p.dir, p.lift])).toEqual([['single12', 1, 0], ['single12', 1, 1], ['single12', -1, 1]]);
+    const tower = towerOf(parts, 'nagara');
+    expect(back(g[1]!)).toBeLessThan(front(tower));
+    const wings = parts.filter((p): p is Gun => p.t === 'gun' && p.style === 'single12' && Math.abs(p.cx - B / 2) > 1e-9);
+    expect(wings.map((p) => [Math.sign(p.cx - B / 2), p.dir, p.lift])).toEqual([[1, 1, 0], [-1, 1, 0]]);
+    for (const w of wings) expect(w.cy > tower.cy && front(w) < back(tower) + w.len).toBe(true); // 艦橋の両舷（後ろ寄り）
+    expect([ofType(parts, 'funnel').length, ofType(parts, 'stack').length]).toEqual([3, 0]);
+    expect(ofType(parts, 'tubes').map((p) => [Math.sign(p.cx - B / 2), p.n])).toEqual([[1, 4], [-1, 4]]);
+    const ha = haOf(parts);
+    expect(ha.map((p) => [p.cx === B / 2, p.dir, p.cy > g[2]!.cy])).toEqual([[true, -1, true]]);
+    expect([ofType(parts, 'catapult').length, ofType(parts, 'plane').length, ofType(parts, 'deck').length]).toEqual([0, 0, 0]);
+    expect(SHIP_ART_LAYOUTS.nagara.forecastle).toEqual([0.27, 'notch']); // 前の発射管の跡の切れ込み
+  });
+  it.each(RAID_SHIPS.map(([k]) => k))('%s: 背負い式＝砲塔どうしは重ならず、砲身が別の砲塔に掛かるのは高い砲塔が後で描かれる時だけ。塔・煙突・マスト・クレーンは砲塔の後', (kind) => {
+    const { B, parts } = planOf(kind);
+    const g = turrets(parts, B);
+    const body = (p: Gun): [number, number] => [front(p), back(p)];
+    const barrel = (p: Gun): [number, number] => (p.dir === 1 ? [front(p) - p.barrel, front(p)] : [back(p), back(p) + p.barrel]);
+    const hit = (a: [number, number], b: [number, number]): boolean => a[0] < b[1] - 1e-9 && b[0] < a[1] - 1e-9;
+    const over: number[][] = [];
+    for (const a of g) {
+      for (const b of g) {
+        if (a === b) continue;
+        expect(hit(body(a), body(b))).toBe(false);
+        if (!hit(barrel(a), body(b))) continue;
+        expect(a.lift!).toBeGreaterThan(b.lift!);
+        expect(parts.indexOf(a)).toBeGreaterThan(parts.indexOf(b));
+        over.push([g.indexOf(a), g.indexOf(b)]);
+      }
+    }
+    const want: Record<string, number[][]> = { kongo: [[1, 0]], yamato: [[1, 0], [2, 1], [3, 4]], myoko: [[1, 0], [3, 4]], nagara: [[1, 0]] };
+    expect(over).toEqual(want[kind]);
+    const last = Math.max(...g.map((p) => parts.indexOf(p)));
+    for (const p of parts) if (p.t === 'pagoda' || p.t === 'stack' || p.t === 'funnel' || p.t === 'mast' || p.t === 'crane') expect(parts.indexOf(p), p.t).toBeGreaterThan(last);
+  });
+  it.each(RAID_SHIPS.map(([k]) => k))('%s: 塔の段はどれも部品の箱の内・2 単位以上・最上段がいちばん小さい', (kind) => {
+    const { parts } = planOf(kind);
+    for (const p of ofType(parts, 'pagoda')) {
+      const areas: number[] = [];
+      for (let k = 0; k < p.tiers; k++) {
+        const [x, y, w, h] = pagodaTier(p, k);
+        expect(x, `${p.style} ${k}`).toBeGreaterThanOrEqual(p.cx - p.w / 2 - 1e-9);
+        expect(x + w, `${p.style} ${k}`).toBeLessThanOrEqual(p.cx + p.w / 2 + 1e-9);
+        expect(y, `${p.style} ${k}`).toBeGreaterThanOrEqual(front(p) - 1e-9);
+        expect(y + h, `${p.style} ${k}`).toBeLessThanOrEqual(back(p) + 1e-9);
+        expect(Math.min(w, h), `${p.style} ${k}`).toBeGreaterThanOrEqual(2);
+        areas.push(w * h);
+      }
+      expect(Math.min(...areas)).toBe(areas[areas.length - 1]);
+    }
+  });
+  it('大きさでも見分く（記録の寸法）: 大和型は扶桑型より 1.2 倍長く・幅広い、金剛型は扶桑型より長く細い、妙高型は最上とほぼ同じ長さ、長良型は陽炎型の 1.37 倍の長さ', () => {
+    const [Y, K, F, M, Mo, N, D] = ['ijn_battleship_yamato', 'ijn_battleship_kongo', 'ijn_battleship_fuso', 'ijn_cruiser_myoko', 'ijn_cruiser_mogami', 'ijn_cruiser_nagara', 'ijn_destroyer'].map(dims) as { L: number; B: number }[];
+    expect(Y!.L / F!.L).toBeGreaterThan(1.2);
+    expect(Y!.B).toBeGreaterThan(F!.B);
+    expect(K!.L > F!.L && K!.B < F!.B).toBe(true);
+    expect(Math.abs(M!.L / Mo!.L - 1)).toBeLessThan(0.02);
+    expect(N!.L / D!.L).toBeGreaterThan(1.37);
+  });
+});

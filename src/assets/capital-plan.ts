@@ -102,10 +102,11 @@ export function capitalPlan(kind: CapitalKind, L: number, B: number): DestroyerP
     parts.push({ t: 'pagoda', style: aft, cx, cy: ((f0 + f1) / 2) * L, w: wf * B, len: (f1 - f0) * L, tiers: towerRowsOf(aft).length });
   }
   const [sw, sl, trunk] = d.stack;
-  for (const [f, wf, lf] of lay.funnels) {
+  lay.funnels.forEach(([f, wf, lf], i) => {
     if (d.funnel === 'plain') parts.push({ t: 'funnel', cx, cy: f * L, w: wf * B, len: lf * L }); // v0.10.4 S1: 台なしの楕円の煙突（駆逐艦と同じ描き方）
-    else parts.push({ t: 'stack', cx, cy: f * L, w: sw * B, len: sl * L, fw: wf * B, flen: lf * L, trunk });
-  }
+    else if (d.trunks?.[i]) parts.push({ t: 'stack', cx, cy: f * L, w: wf * B, len: lf * L, fw: wf * B, flen: lf * L, trunk: true }); // v0.10.4 S1: 煙突ごとの傾いた太い形（妙高型の前）
+    else parts.push({ t: 'stack', cx, cy: f * L, w: sw * B, len: sl * L, fw: wf * B, flen: lf * L, trunk: d.trunks ? false : trunk });
+  });
   {
     const [f0, f1, wf] = lay.bridge;
     parts.push({ t: 'pagoda', style: d.tower, cx, cy: ((f0 + f1) / 2) * L, w: wf * B, len: (f1 - f0) * L, tiers: towerRowsOf(d.tower).length });
