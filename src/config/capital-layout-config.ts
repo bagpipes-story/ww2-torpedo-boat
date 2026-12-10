@@ -73,7 +73,7 @@ export const CAPITAL_DETAILS: Readonly<Record<'fuso' | 'mogami', CapitalDetail>>
     turret: [0.036, 0.038, 1.5, 2.4], lifts: [0, 0, 1], tower: 'mogami', aftHouse: null, stack: [0.36, 0.08, true],
     casemates: null,
     ha: [[0.4, 0.32, 1], [0.4, -0.32, 1], [0.44, 0.32, -1], [0.44, -0.32, -1]], haSize: [0.17, 0.02, 0.011, 0.8, 1.3],
-    aa3: [...pair(0.29, 0.345), ...pair(0.33, 0.36), ...pair(0.5, 0.15), ...pair(0.545, 0.36), ...pair(0.95, 0.24)],
+    aa3: [...pair(0.29, 0.345), ...pair(0.33, 0.355), ...pair(0.5, 0.15), ...pair(0.545, 0.36), ...pair(0.95, 0.24)],
     aa1: [...pair(0.11, 0.18), ...pair(0.15, 0.24), ...pair(0.6, 0.385), ...pair(0.62, 0.385)],
     tubes: [...pair(0.475, 0.315), ...pair(0.52, 0.315)], tubeSize: [0.2, 0.045, 3],
     catapults: [[0.59, 0.27, 8], [0.59, -0.27, -8]], catapultSize: [0.097, 3.4],

@@ -64,7 +64,7 @@ export const RAID_CAPITAL_ART: Readonly<Record<RaidCapitalKind, RaidCapitalArt>>
       turret: [0.035, 0.037, 1.5, 2.4], lifts: [0, 1, 0, 1, 0], tower: 'myoko', aftHouse: null, stack: [0.36, 0.06, false],
       casemates: null,
       ha: [[0.37, 0.33, 1], [0.37, -0.33, 1], [0.5, 0.34, -1], [0.5, -0.34, -1]], haSize: [0.17, 0.02, 0.011, 0.8, 1.3],
-      aa3: [...pair(0.3, 0.345), ...pair(0.445, 0.36), ...pair(0.7, 0.33), ...pair(0.84, 0.28)],
+      aa3: [...pair(0.3, 0.34), ...pair(0.445, 0.36), ...pair(0.7, 0.33), ...pair(0.84, 0.28)],
       aa1: [...pair(0.12, 0.17), ...pair(0.145, 0.21), ...pair(0.6, 0.4), ...pair(0.86, 0.285)],
       tubes: [...pair(0.565, 0.33), ...pair(0.625, 0.33)], tubeSize: [0.2, 0.045, 4],
       catapults: [[0.665, 0.14, 6], [0.665, -0.14, -6]], catapultSize: [0.07, 3.4],
