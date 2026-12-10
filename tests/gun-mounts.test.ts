@@ -109,6 +109,8 @@ describe('data の砲の id は形の表に載っている（行き先の規則�
   const enemyKind: Readonly<Record<string, GunMountKind>> = {
     ijn_destroyer: 'kagero', us_destroyer: 'fletcher', ijn_destroyer_mutsuki: 'mutsuki', ijn_destroyer_mutsuki_enemy: 'mutsuki', ijn_subchaser: 'subchaser', ijn_transport: 'transport',
     ijn_battleship_fuso: 'fuso', ijn_cruiser_mogami: 'mogami', daihatsu_barge: 'barge', us_pt_enemy: 'elco80', de_sboat_enemy: 'sboat',
+    // 殴り込みだけの艦（v0.10.4 S1 の 4 艦と S2c の水上機母艦 日進）
+    ijn_battleship_kongo: 'kongo', ijn_battleship_yamato: 'yamato', ijn_cruiser_myoko: 'myoko', ijn_cruiser_nagara: 'nagara', ijn_seaplane_tender_nisshin: 'nisshin',
   };
   it.each(Object.entries(enemyKind))('敵 %s（%s）: guns と close_guns と ship_guns（v0.10.1 IP2 の主砲）', (id, kind) => {
     const r = enemyRec(id);

@@ -1,4 +1,4 @@
-// v0.10.4 S1（殴り込みの新しい艦の絵。S0 は扶桑型・最上・駆逐艦の絵で代用）: 戦艦 金剛型・大和型、重巡 妙高型、軽巡 長良型の絵（新しい形 'kongo'・'yamato'・'myoko'・'nagara'。
+// v0.10.4 S1（殴り込みの新しい艦の絵。S0 は扶桑型・最上・駆逐艦の絵で代用）: 戦艦 金剛型・大和型、重巡 妙高型、軽巡 長良型の絵（新しい形 'kongo'・'yamato'・'myoko'・'nagara'。S2c で水上機母艦 日進の 'nisshin'。
 // 細部は config/raid-capital-art-config、骨組みは ship-art-config の SHIP_ART_LAYOUTS、描き方は 13 任務の扶桑型・最上と同じ assets/capital-*）。ここは:
 // - 13 任務の艦の絵は 1 本の線も変わらない: 描く呼び出し（塗り・線・道・グラデーションの止めと値の全部）の指紋が v0.10.4 S0 と同じ（扶桑型・最上・駆逐艦 4 形・輸送船の形。扶桑型は IP1・最上は IP2 で平面形を実艦に寄せた値）。
 // - 絵の鍵と寸法: 殴り込みの戦闘の始め（assets/raid-ship-art の ensureRaidTextures）に、面の艦の記録から新しい鍵を 1 回ずつ（記録 × sprite_scale × 密度 2＝当たりと同じ大きさ）。
@@ -252,6 +252,26 @@ describe('見分けの鍵（1944 年の並び。資料は CHANGELOG の v0.10.4 
     expect([ofType(parts, 'catapult').length, ofType(parts, 'plane').length, ofType(parts, 'deck').length]).toEqual([0, 0, 0]);
     expect(SHIP_ART_LAYOUTS.nagara.forecastle).toEqual([0.27, 'notch']); // 前の発射管の跡の切れ込み
   });
+  it('v0.10.4 S2c 水上機母艦 日進（1942 年の竣工時）: 連装の 14 cm 3 基はみな艦橋より前（前向き。3 番は背負い式）・煙突なし（ディーゼル）・高角砲と発射管と砲郭なし・中央のガントリー（艦橋の後ろ）と 4 本のクレーン・後部の航空機の甲板に水上機 3 機・艦尾の両舷のカタパルト 2', () => {
+    const { L, B, parts } = planOf('nisshin');
+    const g = turrets(parts, B);
+    expect(g.map((p) => [p.style, p.dir, p.lift])).toEqual([['twin', 1, 0], ['twin', 1, 0], ['twin', 1, 1]]);
+    const [tower, gantry] = [towerOf(parts, 'nisshin'), towerOf(parts, 'nisshinGantry')];
+    expect(back(g[2]!)).toBeLessThan(front(tower));
+    expect(back(tower)).toBeLessThan(front(gantry));
+    expect([ofType(parts, 'funnel').length, ofType(parts, 'stack').length, haOf(parts).length, ofType(parts, 'tubes').length, ofType(parts, 'casemate').length]).toEqual([0, 0, 0, 0, 0]);
+    const cranes = ofType(parts, 'crane');
+    expect(cranes).toHaveLength(4);
+    for (const c of cranes) expect(Math.abs(c.cy - gantry.cy)).toBeLessThan(gantry.len); // ガントリーの四隅（瑞穂からの類推＝設計の既定）
+    const [deck] = ofType(parts, 'deck');
+    expect(front(deck!)).toBeGreaterThan(back(gantry));
+    expect(ofType(parts, 'plane').filter((p) => p.cy > front(deck!) && p.cy < back(deck!))).toHaveLength(3);
+    const cats = ofType(parts, 'catapult');
+    expect(cats.map((p) => Math.sign(p.cx - B / 2)).sort()).toEqual([-1, 1]);
+    for (const c of cats) expect(c.cy).toBeGreaterThan(back(deck!));
+    expect(ofType(parts, 'plane').filter((p) => p.cy > back(deck!))).toHaveLength(0); // カタパルトに機は載せない（艦尾の細りで翼が船体の外へ出る）
+    expect(L / B).toBeGreaterThan(9); // 192.5 × 19.7 m
+  });
   it.each(RAID_SHIPS.map(([k]) => k))('%s: 背負い式＝砲塔どうしは重ならず、砲身が別の砲塔に掛かるのは高い砲塔が後で描かれる時だけ。塔・煙突・マスト・クレーンは砲塔の後', (kind) => {
     const { B, parts } = planOf(kind);
     const g = turrets(parts, B);
@@ -269,7 +289,7 @@ describe('見分けの鍵（1944 年の並び。資料は CHANGELOG の v0.10.4 
         over.push([g.indexOf(a), g.indexOf(b)]);
       }
     }
-    const want: Record<string, number[][]> = { kongo: [[1, 0]], yamato: [[1, 0], [2, 1], [3, 4]], myoko: [[1, 0], [3, 4]], nagara: [[1, 0]], nisshin: [] }; // 日進（S2c）は最上と同じ間＝砲身は前の砲塔に掛からない
+    const want: Record<string, number[][]> = { kongo: [[1, 0]], yamato: [[1, 0], [2, 1], [3, 4]], myoko: [[1, 0], [3, 4]], nagara: [[1, 0]], nisshin: [] }; // 日進（S2c）は最上と同じ間（0.075）で、14 cm の砲塔と砲身が最上より短いので、砲身は前の砲塔に掛からない
     expect(over).toEqual(want[kind]);
     const last = Math.max(...g.map((p) => parts.indexOf(p)));
     for (const p of parts) if (p.t === 'pagoda' || p.t === 'stack' || p.t === 'funnel' || p.t === 'mast' || p.t === 'crane') expect(parts.indexOf(p), p.t).toBeGreaterThan(last);

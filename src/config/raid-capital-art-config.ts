@@ -1,7 +1,7 @@
 // v0.10.4 S1（殴り込みの新しい艦の絵。S0 は扶桑型・最上・駆逐艦の絵で代用）: 戦艦 金剛型（1944 年の金剛・榛名）・大和型（1944 年 10 月の大和）・重巡 妙高型（1944 年）・
 // 軽巡 長良型（1944 年の阿武隈）・水上機母艦 日進（1942 年の竣工時。v0.10.4 S2c）の細部の置き方と、木甲板・防波堤・主砲塔の耳。骨組み（船体の輪郭・主砲塔の位置と向き・塔の足元・煙突・マスト）は ship-art-config の SHIP_ART_LAYOUTS、
 // 描き方は 13 任務の扶桑型・最上と同じ（assets/capital-plan・capital-paint・capital-detail-paint。読み口は assets/capital-kinds）。13 任務は読まない（殴り込みの戦闘の始めに 1 回＝assets/raid-ship-art）。
-// 位置は 1944 年の並び（資料は CHANGELOG の v0.10.4 S1）。ゲームの強さの値ではないので data/*.json には置かない。型だけを import する（実行時は何も import しない）。乱数なし。
+// 位置は 1944 年の並び（資料は CHANGELOG の v0.10.4 S1。日進だけは 1942 年の竣工時の姿で、並びも位置も確度が低い推定＝CHANGELOG の v0.10.4 S2c）。ゲームの強さの値ではないので data/*.json には置かない。型だけを import する（実行時は何も import しない）。乱数なし。
 import type { CapitalDetail, TowerRow } from './capital-layout-config';
 
 export type RaidCapitalKind = 'kongo' | 'yamato' | 'myoko' | 'nagara' | 'nisshin';
@@ -98,7 +98,9 @@ export const RAID_CAPITAL_ART: Readonly<Record<RaidCapitalKind, RaidCapitalArt>>
   },
   // v0.10.4 S2c（ユーザーの決め U-A12・U-A14）: 水上機母艦 日進（1942 年の竣工時）: 14 cm 連装砲塔 1・2・3（3 が背負い式）・艦橋と三脚の前檣・25 mm 三連装 8（艦橋の両舷・ガントリーの両舷・
   // 航空機の甲板の前の両舷・艦尾）・短艇 2・中央のガントリー（屋根を張ったクレーンの柱の組。上に後檣）とその四隅のクレーン 4・後部の航空機の甲板（レール 3）に零観の形 2 と零式水偵の形 1・
-  // 艦尾の両舷のカタパルト 2（機は載せない＝艦尾の細りで翼が船体の外へ出る）。高角砲・発射管・煙突は無い（ディーゼル）。艦尾の甲標的の口は資料で確かめられないので描かない。位置は推定（設計の既定）
+  // 艦尾の両舷のカタパルト 2（機は載せない＝艦尾の細りで翼が船体の外へ出る）。煙突は無い（ディーゼル）。資料の兵装の表に高角砲と発射管は無い。確度: 前部の 3 基・煙突なし・カタパルト 2 は資料の多くが合う（medium）、
+  // クレーン 4 は low〜medium、ガントリーの屋根・三脚の前檣は模型の記述 1 つ（low）、クレーンをガントリーの四隅に・25 mm をガントリーの両舷に置くのは瑞穂からの類推、位置（長さの割合）はどれも推定（設計の既定）。
+  // 艦尾の甲標的の口は資料で確かめられないので描かない
   nisshin: {
     detail: {
       turret: [0.03, 0.031, 1.1, 2], lifts: [0, 0, 1], tower: 'nisshin', aftHouse: [0.42, 0.53, 0.6], aftTower: 'nisshinGantry', stack: [0.2, 0.04, false],
@@ -114,7 +116,7 @@ export const RAID_CAPITAL_ART: Readonly<Record<RaidCapitalKind, RaidCapitalArt>>
       lockers: [[0.075, 0.09], [0.075, -0.09], [0.975, 0.08]], yardHalfB: 0.3,
       funnel: 'plain',
     },
-    plank: [0.1, 0.52], breakwater: [0.095, 0.115, 0.66], ears: 0.04,
+    plank: [0.1, 0.52], breakwater: [0.08, 0.1, 0.62], ears: 0.04, // 防波堤は 1 番砲塔（前の面 0.11）より前
   },
 };
 

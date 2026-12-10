@@ -154,6 +154,11 @@ describe('護衛の知らせの艦種（v0.10.4 S0。駆逐艦は今までと同
     expect(raidEventJa(RAID_EV_ESCORT_SUNK, 7, 1)).toBe('弾薬庫が誘爆！ 護衛の戦艦を撃沈');
     expect(raidEventJa(RAID_EV_ESCORT_SUNK, 4, 3)).toBe('護衛の重巡を撃沈');
     expect(raidEventJa(RAID_EV_ESCORT_HIT, 1, 9)).toBe('護衛の駆逐艦に命中');
+    // v0.10.4 S2c: 水上機母艦（艦種の番号 4）。名詞の表は RAID_SHIP_CLASS_IDS の番号と同じ並び
+    expect(raidEventJa(RAID_EV_ESCORT_HIT, 10, 4)).toBe('護衛の水上機母艦に命中');
+    expect(raidEventJa(RAID_EV_ESCORT_SUNK, 4 * 2, 10)).toBe('護衛の水上機母艦を撃沈');
+    const nouns = RAID_SHIP_CLASS_IDS.map((_, c) => raidEventJa(RAID_EV_ESCORT_HIT, 0, c));
+    expect(new Set(nouns).size).toBe(RAID_SHIP_CLASS_IDS.length); // どの艦種の番号にも名詞がある（駆逐艦への落ちは知らない番号だけ）
   });
 
   it('出来事の口は艦の記録の艦種を積む（10 面: 1 番は金剛型・5 番は長良型・6 番は駆逐艦。旗艦は今までの値）', () => {
