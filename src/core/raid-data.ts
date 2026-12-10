@@ -1,7 +1,7 @@
 // 殴り込みモード（v0.10.0 S0・S0b で全体方針と面。data/raid.json。CLAUDE.md §2「殴り込みモード」）の data の形の検査（V-G1）と読み出し。Phaser 非依存・起動時に 1 回だけ。
 // 名前の注: core/sortie の RaidParams・RAID_* は「港内空襲」（v0.4.0）。殴り込みの型はこのファイルと core/raid-*.ts の Raid〜（RaidRules・RaidSetup・RaidWorld…）で、sortie の物は読まない。
 // ほかの記録（艇・魚雷・艦）との突き合わせ（V-G2〜V-G6）は config/raid-data。例外は鍵を名指す日本語（ほかの *-data と同じ作法）。
-import { raidAirRuleFromData, raidFloatplanesFromData, type RaidAirRule, type RaidDataReader, type RaidFloatplaneRule } from './raid-air-data';
+import { RAID_AIR_SORTIES_MAX, raidAirRuleFromData, raidFloatplanesFromData, raidFloatplanesGrow, type RaidAirRule, type RaidDataReader, type RaidFloatplaneGrowth, type RaidFloatplaneRule } from './raid-air-data';
 import { isMoonPhase, type MoonPhase } from './visibility';
 
 /**
@@ -98,6 +98,8 @@ export interface RaidRules {
   readonly endless: {
     readonly detectionMultiplierAdd: number; readonly detectionMultiplierMax: number; readonly fleetSpeedAddKt: number; readonly fleetSpeedMaxKt: number;
     readonly zigzagSFactor: number; readonly zigzagSMin: number; readonly defenseFactorAdd: number; readonly defenseFactorMax: number; readonly hitsAdd: number;
+    /** v0.10.4 S2b: 11 面からの水上機の伸び（core/raid-air-data の raidFloatplanesGrow） */
+    readonly floatplanes: RaidFloatplaneGrowth;
   };
   readonly allies: {
     readonly destroyersMax: number; readonly enemyId: string; readonly torpedoId: string; readonly torpedoes: number; readonly torpedoRangeM: number; readonly torpedoSpreadDeg: number;
@@ -136,7 +138,7 @@ const KEYS = {
   shipFire: ['priority_gun_ids', 'shell_pool', 'ally_floor_ratio', 'ally_main_hits', 'source'],
   torpedoAttack: ['ship_ids', 'torpedo_id', 'torpedoes', 'salvo', 'salvo_gap_s', 'fire_range_m', 'spread_deg', 'aim_error_deg', 'tube_arc_deg', 'tube_positions', 'hits_to_sink_ally', 'source'],
   stage: ['id', 'name_ja', 'flagship', 'escorts', 'fleet_speed_kt', 'zigzag_deg', 'zigzag_s', 'detection_multiplier', 'engaged_lookout_factor', 'radar_picket', 'duration_s', 'torpedo_defense_factor', 'target_win_pct', 'floatplanes', 'source'],
-  endless: ['detection_multiplier_add', 'detection_multiplier_max', 'fleet_speed_add_kt', 'fleet_speed_max_kt', 'zigzag_s_factor', 'zigzag_s_min', 'torpedo_defense_factor_add', 'torpedo_defense_factor_max', 'flagship_hits_add', 'source'],
+  endless: ['detection_multiplier_add', 'detection_multiplier_max', 'fleet_speed_add_kt', 'fleet_speed_max_kt', 'zigzag_s_factor', 'zigzag_s_min', 'torpedo_defense_factor_add', 'torpedo_defense_factor_max', 'flagship_hits_add', 'floatplane_sorties_add', 'floatplane_sorties_max', 'floatplane_airborne_every', 'floatplane_airborne_max', 'source'],
   allies: ['destroyers_max', 'enemy_id', 'torpedo_id', 'torpedoes', 'torpedo_range_m', 'lit_torpedo_range_m', 'torpedo_spread_deg', 'gun_range_m', 'sight_m', 'hold_range_m', 'detect_factor', 'start_x_m', 'start_y_m', 'shell_pool', 'aim_error_deg', 'tube_arc_deg', 'tube_positions', 'gun_target_ids', 'source'],
   sim: ['gear', 'bands', 'source'],
 } as const;
@@ -323,6 +325,10 @@ export function raidRulesFromData(raw: unknown): RaidRules {
     endless: {
       detectionMultiplierAdd: num(el, 'detection_multiplier_add', 'endless', 0), detectionMultiplierMax: pos(el, 'detection_multiplier_max', 'endless'), fleetSpeedAddKt: num(el, 'fleet_speed_add_kt', 'endless', 0), fleetSpeedMaxKt: pos(el, 'fleet_speed_max_kt', 'endless'),
       zigzagSFactor: num(el, 'zigzag_s_factor', 'endless', 0.1, 1), zigzagSMin: pos(el, 'zigzag_s_min', 'endless'), defenseFactorAdd: num(el, 'torpedo_defense_factor_add', 'endless', 0), defenseFactorMax: pos(el, 'torpedo_defense_factor_max', 'endless'), hitsAdd: num(el, 'flagship_hits_add', 'endless', 0, 99, true),
+      floatplanes: {
+        sortiesAdd: num(el, 'floatplane_sorties_add', 'endless', 0, RAID_AIR_SORTIES_MAX, true), sortiesMax: num(el, 'floatplane_sorties_max', 'endless', 1, RAID_AIR_SORTIES_MAX, true),
+        airborneEvery: num(el, 'floatplane_airborne_every', 'endless', 1, 99, true), airborneMax: num(el, 'floatplane_airborne_max', 'endless', 1, RAID_AIR_SORTIES_MAX, true),
+      },
     },
     allies: {
       destroyersMax: num(al, 'destroyers_max', 'allies', 0, 4, true), enemyId: str(al, 'enemy_id', 'allies'), torpedoId: str(al, 'torpedo_id', 'allies'), torpedoes: num(al, 'torpedoes', 'allies', 0, 16, true), torpedoRangeM: pos(al, 'torpedo_range_m', 'allies'), litTorpedoRangeM: pos(al, 'lit_torpedo_range_m', 'allies'), torpedoSpreadDeg: num(al, 'torpedo_spread_deg', 'allies', 0, 30),
@@ -343,7 +349,7 @@ export function raidDoctrineIndex(id: string): number {
 
 /**
  * n 面（1〜）の敵。手作りの面（1〜RAID_HANDMADE_STAGES）はそのまま、その先は最後の手作りの面に面ごとの伸び（endless）を掛ける: 見張りの倍率と艦隊の速さと魚雷への射撃の倍率は足し算（上限まで）・
- * 之字運動の間は掛け算（下限まで）・旗艦の沈む本数は面ごとに +hitsAdd（base は呼ぶ側が記録の値を渡す＝hitsToSink が null の面のため）
+ * 之字運動の間は掛け算（下限まで）・旗艦の沈む本数は面ごとに +hitsAdd（base は呼ぶ側が記録の値を渡す＝hitsToSink が null の面のため）・水上機は面ごとに増える（v0.10.4 S2b。raidFloatplanesGrow）
  */
 export function raidStageRule(rules: RaidRules, n: number, recordHits: number): RaidStageRule {
   if (!(Number.isInteger(n) && n >= 1)) throw new Error(`殴り込みの面（${n}）は 1 以上の整数`);
@@ -355,6 +361,6 @@ export function raidStageRule(rules: RaidRules, n: number, recordHits: number): 
     ...last, id: n, nameJa: `${last.nameJa} +${k}`, flagship: { enemyId: last.flagship.enemyId, hitsToSink: (last.flagship.hitsToSink ?? recordHits) + e.hitsAdd * k },
     fleetSpeedKt: Math.min(e.fleetSpeedMaxKt, last.fleetSpeedKt + e.fleetSpeedAddKt * k), zigzagS: Math.max(e.zigzagSMin, last.zigzagS * Math.pow(e.zigzagSFactor, k)),
     detectionMultiplier: Math.min(e.detectionMultiplierMax, last.detectionMultiplier + e.detectionMultiplierAdd * k), defenseFactor: Math.min(e.defenseFactorMax, last.defenseFactor + e.defenseFactorAdd * k),
-    winMinPct: null, winMaxPct: null,
+    winMinPct: null, winMaxPct: null, floatplanes: raidFloatplanesGrow(last.floatplanes, k, e.floatplanes),
   };
 }

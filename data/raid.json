@@ -866,7 +866,11 @@
     "torpedo_defense_factor_add": 2,
     "torpedo_defense_factor_max": 16,
     "flagship_hits_add": 2,
-    "source": "design (v0.10.0 S0b。ユーザーの決め U-A4（2026-12-02）「一面クリアしたら次の2面は少し敵が強くなって、また3面以降もっと強くなっていく」: 6 面からは最後の手作りの面（5 面）の敵に面ごとの伸びを掛ける（core/raid-data の raidStageRule。k＝面 − 5。v0.10.4 S0 で手作りの面を 10 にしたので 11 面から＝10 面「大和の艦隊」に掛ける・k＝面 − 10。艦の数と種類で伸ばす形は v0.10.4 S3）: 旗艦の沈む本数 +1（flagship_hits_add_every 面ごと）・魚雷への射撃の倍率 +torpedo_defense_factor_add（上限 torpedo_defense_factor_max）・見張りの倍率 +detection_multiplier_add（上限 detection_multiplier_max）・艦隊の速さ +fleet_speed_add_kt（上限 fleet_speed_max_kt＝静音の艇が追える内）・之字の間 × zigzag_s_factor（下限 zigzag_s_min）。護衛の数と陣形は 5 面のまま。前の値（沈む本数は 2 面ごとに +1・射撃 +0.15）では 6 面が 5 面より易しく出た（34% 対 28%・N 150）ので、沈む本数を毎面 +1 にした)"
+    "floatplane_sorties_add": 1,
+    "floatplane_sorties_max": 12,
+    "floatplane_airborne_every": 2,
+    "floatplane_airborne_max": 4,
+    "source": "design (v0.10.0 S0b。ユーザーの決め U-A4（2026-12-02）「一面クリアしたら次の2面は少し敵が強くなって、また3面以降もっと強くなっていく」: 6 面からは最後の手作りの面（5 面）の敵に面ごとの伸びを掛ける（core/raid-data の raidStageRule。k＝面 − 5。v0.10.4 S0 で手作りの面を 10 にしたので 11 面から＝10 面「大和の艦隊」に掛ける・k＝面 − 10。艦の数と種類で伸ばす形は v0.10.4 S3）: 旗艦の沈む本数 +1（flagship_hits_add_every 面ごと）・魚雷への射撃の倍率 +torpedo_defense_factor_add（上限 torpedo_defense_factor_max）・見張りの倍率 +detection_multiplier_add（上限 detection_multiplier_max）・艦隊の速さ +fleet_speed_add_kt（上限 fleet_speed_max_kt＝静音の艇が追える内）・之字の間 × zigzag_s_factor（下限 zigzag_s_min）。護衛の数と陣形は 5 面のまま。前の値（沈む本数は 2 面ごとに +1・射撃 +0.15）では 6 面が 5 面より易しく出た（34% 対 28%・N 150）ので、沈む本数を毎面 +1 にした。v0.10.4 S2b（ユーザーの答え 2026-12-10「とりあえず機は10面はそのままで面が進むにつれて機が増えていけばいいんじゃないかな」）: 11 面から夜の水上機の発進が面ごとに floatplane_sorties_add（積む艦へ 1 機ずつ順に）増えて floatplane_sorties_max まで、同時に飛ぶ数は floatplane_airborne_every 面ごとに 1 機ずつ floatplane_airborne_max まで（11 面 7 機・2 機、12 面 8 機・3 機、14 面 10 機・4 機、16 面から 12 機・4 機。core/raid-air-data の raidFloatplanesGrow）)"
   },
   "allies": {
     "destroyers_max": 3,

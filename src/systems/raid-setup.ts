@@ -3,6 +3,7 @@
 // Phaser 非依存・window を読まない（模擬と tests、後の段の世界が使う）。S0 は装備デフォルト・史実モードなし（ストアの装備と史実モードを殴り込みに通すのは後の段）。
 import { getBoatDamageParams, getBoatRecord, getBoatSmokeParams, getBoatTorpedoCount, getEnemyRecord, getEnemyShipGuns, getTorpedoRecord, getVisibilityParams, type GameData } from '../config/game-data';
 import { shipClassOf } from '../config/column-mission-data';
+import { getAntiAircraftParams, getBoatGunParams } from '../config/loadout-data';
 import { magazineRuleOf } from '../config/magazine-data';
 import { getRaidAirPlane, getTorpedoDefenseParams, raidHullHp, torpedoWakeVisible, validateRaid } from '../config/raid-data';
 import { FIXED_STEP_S } from '../config/step-config';
@@ -66,9 +67,12 @@ function raidAirSetup(data: GameData, rules: RaidRules, n: number, timeScale: nu
   const fp = raidStageRule(rules, n, getEnemyRecord(data, base.flagship.enemyId).torpedo_hits_to_sink).floatplanes;
   if (fp === null) return null;
   const a = rules.enemy.air;
+  const gun = getBoatGunParams(data, rules.player.boatId);
+  if (gun === null) throw new Error(`raid.json V-G9: player.boat_id ${rules.player.boatId} に gun_battery が無い（殴り込みの機銃の対空。v0.10.4 S2b）`);
   return {
     plane: { ...getRaidAirPlane(data, rules, timeScale, boat), flareRevealM: a.flareRevealM }, sortieShips: raidSortieShips(fp), airborneMax: fp.airborneMax, firstLaunchS: fp.firstLaunchS, launchGapS: fp.launchGapS,
     flareReveal2: a.flareRevealM * a.flareRevealM, dodgeChance: a.dodgeChance, dodgeReactS: a.dodgeReactS, dodgeTurnDeg: a.dodgeTurnDeg, dodgeHoldS: a.dodgeHoldS, dodgeSpeed01: a.dodgeSpeed01,
+    gun, aa: getAntiAircraftParams(data),
   };
 }
 

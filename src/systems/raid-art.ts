@@ -10,7 +10,7 @@
 import type Phaser from 'phaser';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
 import {
-  RAID_BOMB_BLAST_SIZE, RAID_MAIN_COLUMN_SLOTS, RAID_MAIN_MUZZLE_SCALE, RAID_MAIN_SHELL_ART, RAID_MAIN_SHELL_ART_FALLBACK, RAID_MUZZLE_POOL, RAID_SHAKE_NEAR_M, RAID_SPLASH_POOL,
+  RAID_BOMB_BLAST_SIZE, RAID_MAIN_COLUMN_SLOTS, RAID_PLANE_DOWN_SIZE, RAID_MAIN_MUZZLE_SCALE, RAID_MAIN_SHELL_ART, RAID_MAIN_SHELL_ART_FALLBACK, RAID_MUZZLE_POOL, RAID_SHAKE_NEAR_M, RAID_SPLASH_POOL,
 } from '../config/raid-art-config';
 import { HIT_SHAKE_INTENSITY, HIT_SHAKE_MS, MUZZLE_FLASH_LIFETIME_S, MUZZLE_FLASH_SCALE, MUZZLE_FLASH_TINT, SPLASH_SCALE_HIT, SPLASH_SCALE_MISS } from '../config/ui-config';
 import type { RaidWorld } from '../core/raid-types';
@@ -116,6 +116,11 @@ export class RaidArt implements RaidFxOut {
   bombBurst(x: number, y: number): void {
     this.explosions.play(x, y, false, false, RAID_BOMB_BLAST_SIZE);
     this.shakeNear(x, y);
+  }
+
+  /** v0.10.4 S2b: 機銃が水上機を撃墜した（空中の小さめの爆発。揺らさない） */
+  planeBurst(x: number, y: number): void {
+    this.explosions.play(x, y, false, false, RAID_PLANE_DOWN_SIZE);
   }
 
   torpedoHit(x: number, y: number, dud: boolean): void {

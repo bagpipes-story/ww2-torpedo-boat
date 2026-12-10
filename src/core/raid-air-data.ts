@@ -42,8 +42,19 @@ export interface RaidFloatplaneRule {
 
 export const RAID_AIR_KEYS = ['plane_id', 'event_id', 'flare_reveal_m', 'dodge_chance', 'dodge_react_s', 'dodge_turn_deg', 'dodge_hold_s', 'dodge_speed01', 'source'] as const;
 const FLOATPLANE_KEYS = ['sources', 'airborne_max', 'first_launch_s', 'launch_gap_s'] as const;
-/** 1 夜の発進の上限（V-G1。プールの長さ） */
-export const RAID_AIR_SORTIES_MAX = 8;
+/** 1 夜の発進の上限（V-G1。プールの長さ。v0.10.4 S2b で 8 → 16＝11 面からの伸び） */
+export const RAID_AIR_SORTIES_MAX = 16;
+
+/**
+ * v0.10.4 S2b（ユーザーの答え 2026-12-10「とりあえず機は10面はそのままで面が進むにつれて機が増えていけばいいんじゃないかな」）: 11 面からの水上機の伸び（data の endless）。
+ * 発進は面ごとに sortiesAdd（積む艦へ 1 機ずつ順に）で sortiesMax まで・同時に飛ぶ数は airborneEvery 面ごとに 1 機ずつ airborneMax まで（発進の数を超えない）
+ */
+export interface RaidFloatplaneGrowth {
+  readonly sortiesAdd: number;
+  readonly sortiesMax: number;
+  readonly airborneEvery: number;
+  readonly airborneMax: number;
+}
 
 /** enemy.air（V-G1） */
 export function raidAirRuleFromData(rd: RaidDataReader, en: Rec): RaidAirRule {
@@ -75,6 +86,19 @@ export function raidFloatplanesFromData(rd: RaidDataReader, st: Rec, path: strin
   });
   if (total > RAID_AIR_SORTIES_MAX) rd.bad(`${fp} の発進の数の和（${total}）は ${RAID_AIR_SORTIES_MAX} 以下`);
   return { sources, airborneMax: rd.num(f, 'airborne_max', fp, 1, total, true), firstLaunchS: rd.num(f, 'first_launch_s', fp, 0), launchGapS: rd.num(f, 'launch_gap_s', fp, 0) };
+}
+
+/** v0.10.4 S2b: 最後の手作りの面から k 面先の水上機（無い面は null のまま・k ≤ 0 はそのまま） */
+export function raidFloatplanesGrow(base: RaidFloatplaneRule | null, k: number, g: RaidFloatplaneGrowth): RaidFloatplaneRule | null {
+  if (base === null || k <= 0) return base;
+  const sorties = base.sources.map((s) => s.sorties);
+  let total = 0;
+  for (const n of sorties) total += n;
+  const extra = Math.max(0, Math.min(g.sortiesAdd * k, g.sortiesMax - total));
+  for (let i = 0; i < extra; i++) sorties[i % sorties.length]!++;
+  total += extra;
+  const airborne = Math.min(total, Math.max(base.airborneMax, Math.min(g.airborneMax, base.airborneMax + Math.floor(k / g.airborneEvery))));
+  return { ...base, sources: base.sources.map((s, i) => ({ escort: s.escort, sorties: sorties[i]! })), airborneMax: airborne };
 }
 
 /** 発進の順（積む艦の番号を 1 機ずつ交互に: 大和 2・金剛 1・妙高 1 なら 大和 → 金剛 → 妙高 → 大和） */

@@ -3,6 +3,7 @@
 // 絵の時計（実秒）で動かす。間隔・弾の速さ・消える距離は艇の gun_battery（boats.json）の速い組（発射速度の一番多い組）と range_m（弾は任務と同じく game 秒＝× time_scale で飛ぶ）。
 // 散らばりは発の通し番号の hash（core/damage-smoke の smokeHash01。乱数は引かない＝世界の系列に触らない）。§7: Image は作る時だけ（RAID_MG_TRACER_POOL）・毎フレームは位置だけ。
 // v0.10.1 IP1（ユーザーの実機の感想「射出元が艦の中心から全部出ているため不自然」）: 曳光弾は艇の絵の銃座から（速い組の銃座のうち敵の艦の側を向く物を艇ごとに順に。systems/mount-shells）。
+// v0.10.4 S2b（ユーザーの要望「機銃の優先順位は水上機にしてください」）: 乗っている隊の機銃が水上機を撃っている間（core/raid-air の raidAaAim）は、その機の方へ流す（いなければ今までどおり最寄りの艦）。
 import type Phaser from 'phaser';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
 import { getBoatRecord, type GameData } from '../config/game-data';
@@ -12,6 +13,7 @@ import type { BoatState } from '../core/boat-motion';
 import { smokeHash01 } from '../core/damage-smoke';
 import { gunBatteryParamsFromData, isGunBatteryDataRecord } from '../core/gun-battery';
 import type { GunMounts, MountPoint } from '../core/gun-mounts';
+import { raidAaAim } from '../core/raid-air-aa';
 import { RAID_END_NONE, type RaidWorld } from '../core/raid-types';
 import { raidBoatActive } from '../core/raid-units';
 import { bearingDeg } from '../core/ship-ai';
@@ -37,6 +39,8 @@ export class RaidMgView {
   private readonly mounts: GunMounts | null;
   private readonly fastGroup: number;
   private readonly pt: MountPoint = { x: 0, y: 0 };
+  /** v0.10.4 S2b: 撃っている水上機の位置（使い回し） */
+  private readonly aim = { x: 0, y: 0 };
 
   constructor(scene: Phaser.Scene, private readonly w: RaidWorld, data: GameData, hull: HullSprite | null = null) {
     const id = w.setup.rules.player.boatId;
@@ -108,9 +112,11 @@ export class RaidMgView {
     let y = st.y;
     const headingDeg = st.headingDeg;
     const ships = this.w.ships;
+    const air = this.w.air;
+    const plane = air !== null ? raidAaAim(air, u, this.aim) : null;
     let best = -1;
     let bd = Infinity;
-    for (let k = 0; k < ships.length; k++) {
+    for (let k = 0; plane === null && k < ships.length; k++) {
       const s = ships[k]!;
       if (s.sinking) continue;
       const dx = s.state.x - x;
@@ -121,7 +127,7 @@ export class RaidMgView {
         best = k;
       }
     }
-    const base = best >= 0 ? bearingDeg(x, y, ships[best]!.state.x, ships[best]!.state.y) : headingDeg;
+    const base = plane !== null ? bearingDeg(x, y, plane.x, plane.y) : best >= 0 ? bearingDeg(x, y, ships[best]!.state.x, ships[best]!.state.y) : headingDeg;
     const deg = base + (smokeHash01(this.shots++) - 0.5) * RAID_MG_SPREAD_DEG;
     const r = degToRad(deg);
     if (this.mounts) {

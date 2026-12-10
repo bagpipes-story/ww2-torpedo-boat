@@ -7,16 +7,19 @@ import type Phaser from 'phaser';
 import { paintMissionAircraft } from '../assets/aircraft-art';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
 import { RAID_FLARE_ALPHA_FACTOR } from '../config/raid-art-config';
+import { SFX_CUE } from '../config/sfx-config';
 import { BOMB_SCALE_FROM, BOMB_SCALE_TO, BOMB_TINT, SEAPLANE_FLARE_TINT, STARSHELL_ALPHA, STARSHELL_TEX_RADIUS_UNITS } from '../config/ui-config';
 import type { AircraftPose } from '../core/friendly';
 import type { RaidWorld } from '../core/raid-types';
 import { seaplaneActive, seaplanePose } from '../core/seaplane';
 import type { RaidAirOut } from './raid-fx-bridge';
+import { sfxAt } from './sfx-bus';
 
 /** 着弾の見た目の口（systems/raid-art） */
 export interface RaidAirArt {
   splash(x: number, y: number, hit: boolean): void;
   bombBurst(x: number, y: number): void;
+  planeBurst(x: number, y: number): void;
 }
 
 export class RaidAirView implements RaidAirOut {
@@ -51,6 +54,21 @@ export class RaidAirView implements RaidAirOut {
   bombImpact(x: number, y: number, hits: number): void {
     if (hits > 0) this.art.bombBurst(x, y);
     else this.art.splash(x, y, true);
+  }
+
+  /** v0.10.4 S2b（ユーザーの答え「照明弾と爆弾の音…お願いします」）: 照明弾の音（任務と同じ flare_pop。照明弾が開いた点で） */
+  flare(x: number, y: number): void {
+    sfxAt('flare_pop', x, y, 1, 1, SFX_CUE.flareCooldownS);
+  }
+
+  /** v0.10.4 S2b: 爆弾の落ちる音（任務と同じ bomb_fall。落とした点で） */
+  bombRelease(x: number, y: number): void {
+    sfxAt('bomb_fall', x, y, 1, 1, SFX_CUE.bombCooldownS);
+  }
+
+  /** v0.10.4 S2b: 撃墜（空中の小さめの爆発。機の絵は世界の段が終わりになって消える） */
+  planeDown(x: number, y: number): void {
+    this.art.planeBurst(x, y);
   }
 
   /** 毎フレーム（世界の後）: 機の位置・向き・濃さ、照明弾の薄れ、落ちる爆弾の位置と大きさ */

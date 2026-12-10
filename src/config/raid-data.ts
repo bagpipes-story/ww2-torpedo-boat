@@ -22,6 +22,7 @@ import { isBoatSmokeDataRecord, smokeParamsFromData } from '../core/smoke';
 import { torpedoDefenseParamsFromData, type TorpedoDefenseParams } from '../core/torpedo-defense';
 import { ktToMps, wrapDeg180 } from '../core/units';
 import { getBoatRecord, getBoatTorpedoCount, getEnemyRecord, getEnemyShipGuns, getTorpedoRecord, getVisibilityParams, type GameData } from './game-data';
+import { getBoatGunParams } from './loadout-data';
 
 type Rec = Record<string, unknown>;
 export const RAID_FLAGSHIP_CLASSES = ['battleship', 'heavy_cruiser'] as const;
@@ -101,6 +102,15 @@ function checkAir(data: GameData, r: RaidRules): void {
     const dur = sg.durationS ?? r.sea.durationS;
     if (!(fp.firstLaunchS + p.patrolFromS + 60 < dur)) bad('V-G9', `${at} の最初の発進 ＋ 哨戒点まで（${p.patrolFromS} 秒）＋ 60 秒は夜明け（${dur} 秒）より前`);
   }
+  // v0.10.4 S2b: 11 面からの伸びの上限は最後の手作りの面の値以上（面ごとに減らない）・殴り込みの艇に機銃（対空）がある
+  const last = r.stages[r.stages.length - 1]!.floatplanes;
+  const g = r.endless.floatplanes;
+  if (last !== null) {
+    let total = 0;
+    for (const s of last.sources) total += s.sorties;
+    if (!(g.sortiesMax >= total && g.airborneMax >= last.airborneMax)) bad('V-G9', `endless.floatplane_sorties_max（${g.sortiesMax}）と floatplane_airborne_max（${g.airborneMax}）は最後の手作りの面（発進 ${total}・同時 ${last.airborneMax}）以上`);
+  }
+  if (getBoatGunParams(data, r.player.boatId) === null) bad('V-G9', `player.boat_id ${r.player.boatId} に gun_battery が無い（機銃で水上機を撃つ。v0.10.4 S2b）`);
 }
 
 /** 面ごとの V-G2・V-G3 */

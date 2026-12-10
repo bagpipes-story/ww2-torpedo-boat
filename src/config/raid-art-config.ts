@@ -75,3 +75,6 @@ export const RAID_ENEMY_WAKE_DOT_POOL = 120;
  */
 export const RAID_FLARE_ALPHA_FACTOR = 0.7;
 export const RAID_BOMB_BLAST_SIZE = 0.5;
+
+/** v0.10.4 S2b: 撃墜した水上機の空中の爆発（大きい爆発の倍。小さめ） */
+export const RAID_PLANE_DOWN_SIZE = 0.35;

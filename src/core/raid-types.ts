@@ -29,6 +29,8 @@ export const RAID_SEED_ENEMY_TORPEDO = 61;
 /** v0.10.4 S2: 夜の水上機（水上機のいる面だけ引く＝core/raid-air）の爆弾の狙いの散布（凍結の aimBomb が 1 回 2 回）と艇の被害（火災・機関）・AI の隊の回避（爆撃進路ごとに 1 回） */
 export const RAID_SEED_AIR = 62;
 export const RAID_SEED_AIR_DODGE = 63;
+/** v0.10.4 S2b: 乗っている隊の機銃で水上機を撃つ（撃った 1 発に 1 回。core/raid-air の stepAa） */
+export const RAID_SEED_AIR_AA = 64;
 
 /** 隊の段 */
 export const RAID_PH_APPROACH = 0;

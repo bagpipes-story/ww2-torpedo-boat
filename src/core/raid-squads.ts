@@ -4,7 +4,7 @@
 // ファイルは触らない）。Phaser 非依存・毎ステップ確保しない。v0.10.1 S1a: 人の操縦の隊は隊長艇の指令の後に手撃ちの斉射を進める（core/raid-manual。模擬は通らない）。
 import { clampToBounds, nextSpeedBand, stepBoat, type BoatInput } from './boat-motion';
 import { stepDamage } from './gunnery';
-import { raidAirDodge } from './raid-air';
+import { raidAirDodge } from './raid-air-aa';
 import { raidStepManualSalvos } from './raid-manual';
 import { raidInterceptDeg, raidPolicyStep } from './raid-policy';
 import { raidLaunch, raidSalvoHeading } from './raid-torpedoes';

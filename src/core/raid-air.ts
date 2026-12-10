@@ -4,11 +4,19 @@
 // 凍結の段階のまま 接近（航跡が消えれば見失う）→ 照明弾 → 旋回 → 爆撃進路で爆弾を 1 発ずつ → 去る。凍結の 1 艇ぶんの結果（flare.lit・bomb.hit）は読まず、ここで全部の艇に当てる:
 // 照明弾の光の中の艇の表（lit。艦は core/raid-enemy で flare_reveal_m まで見つけ、探照灯なしで照らした扱い）と、着弾の点の全部の艇の走査（core/evac-hits の形）。
 // 狙っている隊の隊長艇が替われば機は新しい隊長艇に付き直す（相対の位置が列の間だけ跳ぶ＝既知の限り）・隊がいなくなれば中断して去る。積む艦が沈めば、まだ発進していない機と哨戒中の機は終わる。
-// AI の隊は爆撃進路に入られると確率で針路を振ってかわす（core/raid-squads が raidAirDodge で読む。人が乗った隊・撃つ段の隊はかわさない）。
+// AI の隊は爆撃進路に入られると確率で針路を振ってかわす（core/raid-squads が core/raid-air-aa の raidAirDodge で読む。人が乗った隊・撃つ段の隊はかわさない）。
 // 乱数: +62 爆弾の狙いの散布と艇の被害・+63 回避の判断（爆撃進路ごとに 1 回。人が乗っていても引く＝乗り換えで爆弾の狙いがずれない）。水上機のいない面は作らない＝1 ビットも同じ。Phaser 非依存・毎ステップ確保しない。
-import type { BoatInput, BoatState } from './boat-motion';
+// v0.10.4 S2b（ユーザーの要望 2026-12-10「機銃の優先順位は水上機にしてください。近くに水上機来ても無視して敵艦の方に射撃してしまっているので」「水上機を撃てるようにお願いします」）:
+// 人が乗った隊の［機銃］を押している間（aaSquad。core/raid-manual の raidManualGun が書き、systems/raid-battle が入力の消費ごとに離す）、隊の戦える艇がみな射程の内の最寄りの水上機へ撃つ
+// （任務の対空と同じ core/aa-fire の stepAaFire: 1 発 0.5% ÷ 速力帯の散布・射程 650 m・艇首と艇尾の死角・発の間隔は艇の砲の組。弾倉は殴り込みに無い）。撃墜は凍結の core/air-down の downSeaplane。
+// 乱数 +64（撃った 1 発に 1 回。押していなければ引かない＝模擬と AI の隊は引かない）。閃光で見つかる規則は今のまま（raidManualGun）。
+import { createAaState, createAaTargets, type AaState, type AaTargets, type AntiAircraftParams } from './aa-fire';
+import type { BoatState } from './boat-motion';
+import type { AircraftPose } from './friendly';
+import type { GunBatteryParams } from './gun-battery';
 import { applyShellHit, pointNearBoat } from './gunnery';
-import { RAID_FLAGSHIP, RAID_PH_ATTACK, RAID_SEED_AIR, RAID_SEED_AIR_DODGE, type RaidBoat, type RaidSquad, type RaidWorld } from './raid-types';
+import { stepAa } from './raid-air-aa';
+import { RAID_FLAGSHIP, RAID_PH_ATTACK, RAID_SEED_AIR, RAID_SEED_AIR_AA, RAID_SEED_AIR_DODGE, type RaidBoat, type RaidSquad, type RaidWorld } from './raid-types';
 import { raidBoatActive, raidSinkBoat } from './raid-units';
 import { SeededRng } from './rng';
 import {
@@ -34,6 +42,9 @@ export interface RaidAirSetup {
   readonly dodgeTurnDeg: number;
   readonly dodgeHoldS: number;
   readonly dodgeSpeed01: number;
+  /** v0.10.4 S2b: 対空（殴り込みの艇の砲＝boats.json の gun_battery と、任務と同じ hit_rate_model.json の anti_aircraft） */
+  readonly gun: GunBatteryParams;
+  readonly aa: AntiAircraftParams;
 }
 
 /** 見た目と出来事の口（Phaser の世界が w.air.fx に置く。模擬は null）。sortie は発進の番号 */
@@ -47,6 +58,10 @@ export interface RaidAirFx {
   onBombImpact(sortie: number, x: number, y: number, hits: number): void;
   /** 積む艦が沈み、まだ飛んでいない機 planes 機が終わった */
   onAirGrounded(ship: number, planes: number): void;
+  /** v0.10.4 S2b: 隊 squad が爆撃進路に入られた（狙いを決めた瞬間＝乗っている隊なら「爆撃進路！ 転舵でかわせ」） */
+  onAirRun(sortie: number, squad: number): void;
+  /** v0.10.4 S2b: 乗っている隊の機銃が水上機を撃墜した（x, y は機の位置） */
+  onAirDown(sortie: number, x: number, y: number): void;
 }
 
 /** 発進 1 つ（凍結の状態と材料を 1 夜に 1 回作る） */
@@ -75,6 +90,12 @@ export interface RaidAir {
   readonly shipGrounded: Uint8Array;
   fx: RaidAirFx | null;
   nextLaunchS: number;
+  /** v0.10.4 S2b: 対空。押している隊（-1 は押していない）・艇ごとの射撃の状態（target は targets の枠）・飛んでいる機の枠（idx は発進の番号）・乱数 +64 */
+  aaSquad: number;
+  readonly aaStates: readonly AaState[];
+  readonly targets: AaTargets;
+  readonly aaRng: SeededRng;
+  readonly pose: AircraftPose;
   /** 記録: 発進・照明弾・投下した爆弾・艇に当たった爆弾・当たった艇の延べ・爆弾で沈んだ艇・爆撃進路・回避した進路・飛べずに終わった機 */
   launched: number;
   flares: number;
@@ -85,6 +106,9 @@ export interface RaidAir {
   runs: number;
   dodges: number;
   grounded: number;
+  /** v0.10.4 S2b: 機へ撃った発・撃墜した機 */
+  aaRounds: number;
+  downed: number;
 }
 
 export function createRaidAir(setup: RaidAirSetup, units: number, squads: number, ships: number, seed: number): RaidAir {
@@ -95,12 +119,13 @@ export function createRaidAir(setup: RaidAirSetup, units: number, squads: number
   return {
     setup, sorties, lit: new Uint8Array(units), rng: new SeededRng((seed + RAID_SEED_AIR) >>> 0), dodgeRng: new SeededRng((seed + RAID_SEED_AIR_DODGE) >>> 0),
     dodgeDelayS: new Float64Array(squads), dodgeLeftS: new Float64Array(squads), dodgeHeadingDeg: new Float64Array(squads).fill(NaN), shipGrounded: new Uint8Array(ships), fx: null, nextLaunchS: setup.firstLaunchS,
-    launched: 0, flares: 0, bombsDropped: 0, bombsHitting: 0, boatHits: 0, boatsSunk: 0, runs: 0, dodges: 0, grounded: 0,
+    aaSquad: -1, aaStates: Array.from({ length: units }, () => createAaState(setup.gun)), targets: createAaTargets(), aaRng: new SeededRng((seed + RAID_SEED_AIR_AA) >>> 0), pose: { dx: 0, dy: 0, headingDeg: 0, alpha: 0 },
+    launched: 0, flares: 0, bombsDropped: 0, bombsHitting: 0, boatHits: 0, boatsSunk: 0, runs: 0, dodges: 0, grounded: 0, aaRounds: 0, downed: 0,
   };
 }
 
 /** 隊の戦える隊長艇（無ければ null） */
-function leaderOf(sq: RaidSquad): RaidBoat | null {
+export function leaderOf(sq: RaidSquad): RaidBoat | null {
   if (sq.leader < 0) return null;
   const b = sq.boats[sq.leader]!;
   return raidBoatActive(b) ? b : null;
@@ -216,10 +241,11 @@ function bombImpact(w: RaidWorld, air: RaidAir, sortie: number, x: number, y: nu
 }
 
 /** 爆撃進路に入られた: 回避の判断（1 回引く）。人が乗った隊と撃つ段の隊はかわさない */
-function onRun(w: RaidWorld, air: RaidAir, q: number): void {
+function onRun(w: RaidWorld, air: RaidAir, sortie: number, q: number): void {
   const roll = air.dodgeRng.next();
   air.runs++;
   if (q < 0) return;
+  air.fx?.onAirRun(sortie, q);
   const sq = w.squads[q]!;
   if (sq.manual || sq.phase === RAID_PH_ATTACK || roll >= air.setup.dodgeChance) return;
   air.dodgeDelayS[q] = air.setup.dodgeReactS;
@@ -257,7 +283,7 @@ function stepSortie(w: RaidWorld, air: RaidAir, i: number, realDt: number): void
   let mask = 0;
   for (let k = 0; k < bombs.length; k++) if (bombs[k]!.active) mask |= 1 << k;
   const ev = stepSeaplane(s, p, c, air.rng, realDt);
-  if (prev === SP_ORBIT && s.phase === SP_RUN) onRun(w, air, o.squad);
+  if (prev === SP_ORBIT && s.phase === SP_RUN) onRun(w, air, i, o.squad);
   if (ev & SP_EV_FOUND) air.fx?.onAirFound(i, o.squad);
   if (ev & SP_EV_LOST) air.fx?.onAirLost(i, o.squad);
   if (ev & SP_EV_FLARE) {
@@ -310,12 +336,6 @@ export function stepRaidAir(w: RaidWorld, realDt: number): void {
     }
   }
   for (let i = 0; i < air.sorties.length; i++) if (air.sorties[i]!.launched) stepSortie(w, air, i, realDt);
+  stepAa(w, air, realDt);
   refreshLit(w, air);
-}
-
-/** AI の隊の回避（core/raid-squads が方針の指令の後に呼ぶ。人が乗った隊と撃つ段は呼ばない）: 反応の後の振っている間は振った針路と速さの下限 */
-export function raidAirDodge(air: RaidAir, q: number, out: BoatInput): void {
-  if (!(air.dodgeLeftS[q]! > 0 && air.dodgeDelayS[q]! <= 0) || Number.isNaN(air.dodgeHeadingDeg[q]!)) return;
-  out.headingDeg = air.dodgeHeadingDeg[q]!;
-  if (out.speed01 < air.setup.dodgeSpeed01) out.speed01 = air.setup.dodgeSpeed01;
 }

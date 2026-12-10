@@ -24,6 +24,10 @@ export const RAID_EV_AIR_LAUNCH = 19; // 最初の発進（夜に 1 回）
 export const RAID_EV_AIR_FLARE = 20; // a＝照らされた隊（-1 は分からない）
 export const RAID_EV_AIR_BOMB_HIT = 21; // a＝狙われた隊・b＝当たった艇の数
 export const RAID_EV_AIR_GROUNDED = 22; // a＝飛べずに終わった機の数（積む艦が沈んだ）
+// v0.10.4 S2b（ユーザーの答え 2026-12-10「乗っている隊への警告は照明弾！と爆撃進路！転舵でかわせだけでいいです」「水上機を撃てるようにお願いします」）
+export const RAID_EV_AIR_DOWN = 23; // 乗っている隊の機銃が水上機を撃墜した
+export const RAID_EV_AIR_FLARE_ME = 24; // 乗っている隊が照明弾で照らされた（「照明弾！」）
+export const RAID_EV_AIR_RUN_ME = 25; // 乗っている隊が爆撃進路に入られた（「爆撃進路！ 転舵でかわせ」）
 
 /** v0.10.4 S0: 護衛の知らせの艦種（記録の ship_class。番号が出来事の値＝駆逐艦は 0 で今までの知らせと同じ。ほかの艦種の記録は駆逐艦の扱い） */
 export const RAID_SHIP_CLASS_IDS = ['destroyer', 'light_cruiser', 'heavy_cruiser', 'battleship'] as const;
