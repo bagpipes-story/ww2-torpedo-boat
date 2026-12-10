@@ -81,7 +81,7 @@ describe('艦の絵の形（v0.7.0 S2a）', () => {
     expect(layout.hull[layout.hull.length - 1]![0]).toBe(1);
     expect(hullHalfWidthAt(layout.hull, 1, B)).toBeGreaterThan(0); // 艦尾は丸いか角（尖らない）
     if (SHIP_TRUE_FORM_KINDS.includes(kind)) {
-      // 戦艦の例外: 中央部は船幅いっぱい（当たりのカプセルと同じ）・0.19〜0.86 は船幅の SHIP_TRUE_FORM_MIN_SHARE 以上・艦首から中央部までと中央部から艦尾まで細らない（凸の平面形）
+      // 大きい艦の例外（戦艦 3 形は v0.10.4 IP1・重巡 2 形と軽巡 1 形は IP2）: 中央部は船幅いっぱい（当たりのカプセルと同じ）・0.19〜0.86 は船幅の SHIP_TRUE_FORM_MIN_SHARE 以上・艦首から中央部までと中央部から艦尾まで細らない（凸の平面形）
       const [m0, m1] = SHIP_TRUE_FORM_MID;
       for (let f = m0; f <= m1 + 1e-9; f += 0.01) expect(hullHalfWidthAt(layout.hull, f, B), `${kind} ${f.toFixed(2)}`).toBeCloseTo(B / 2, 9);
       for (let f = SHIP_FULL_BEAM_FROM - 0.01; f <= SHIP_FULL_BEAM_TO + 0.01; f += 0.01) expect(hullHalfWidthAt(layout.hull, f, B), `${kind} ${f.toFixed(2)}`).toBeGreaterThanOrEqual((SHIP_TRUE_FORM_MIN_SHARE * B) / 2);
@@ -92,7 +92,7 @@ describe('艦の絵の形（v0.7.0 S2a）', () => {
       }
       return;
     }
-    expect(layout.deckEdge).toBeUndefined(); // 甲板の縁は戦艦の例外だけ
+    expect(layout.deckEdge).toBeUndefined(); // 甲板の縁は大きい艦の例外だけ
     for (let f = SHIP_FULL_BEAM_FROM - 0.01; f <= SHIP_FULL_BEAM_TO + 0.01; f += 0.01) expect(hullHalfWidthAt(layout.hull, f, B), `${kind} ${f.toFixed(2)}`).toBeGreaterThanOrEqual((SHIP_FULL_BEAM_SHARE * B) / 2);
     expect(hullHalfWidthAt(layout.hull, 0.19, B)).toBeCloseTo(B / 2, 9);
     expect(hullHalfWidthAt(layout.hull, 0.86, B)).toBeCloseTo(B / 2, 9);

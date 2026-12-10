@@ -1,6 +1,6 @@
 // v0.10.4 S1（殴り込みの新しい艦の絵。S0 は扶桑型・最上・駆逐艦の絵で代用）: 戦艦 金剛型・大和型、重巡 妙高型、軽巡 長良型の絵（新しい形 'kongo'・'yamato'・'myoko'・'nagara'。
 // 細部は config/raid-capital-art-config、骨組みは ship-art-config の SHIP_ART_LAYOUTS、描き方は 13 任務の扶桑型・最上と同じ assets/capital-*）。ここは:
-// - 13 任務の艦の絵は 1 本の線も変わらない: 描く呼び出し（塗り・線・道・グラデーションの止めと値の全部）の指紋が v0.10.4 S0 と同じ（扶桑型・最上・駆逐艦 4 形・輸送船の形）。
+// - 13 任務の艦の絵は 1 本の線も変わらない: 描く呼び出し（塗り・線・道・グラデーションの止めと値の全部）の指紋が v0.10.4 S0 と同じ（扶桑型・最上・駆逐艦 4 形・輸送船の形。扶桑型は IP1・最上は IP2 で平面形を実艦に寄せた値）。
 // - 絵の鍵と寸法: 殴り込みの戦闘の始め（assets/raid-ship-art の ensureRaidTextures）に、面の艦の記録から新しい鍵を 1 回ずつ（記録 × sprite_scale × 密度 2＝当たりと同じ大きさ）。
 //   Boot は作らない（generateColumnTextures は今の 2 枚だけ）。
 // - 見分けの鍵（1944 年の並び）・背負い式の決まり・source の pin。置き方の決まり（船体の内・≥ 2 単位・単系統の色）は tests/destroyer-art、砲座は tests/gun-mounts、R22 の輪郭は tests/ship-art。
@@ -45,7 +45,8 @@ const sha = (s: string): string => createHash('sha256').update(s).digest('hex').
 
 describe('13 任務の艦の絵は 1 本の線も変わらない（v0.10.4 S0 の描く呼び出しの指紋）', () => {
   // 指紋は v0.10.4 S0（d78e444）の描き方で取った値。新しい形のために描き方を広げても（三連装の砲身・台なしの煙突・塔の段の表の読み口・甲板の縁）、今の形の呼び出しは同じ。
-  // 扶桑型だけは v0.10.4 IP1 で平面形を実艦に寄せた（ユーザーの実機の感想「艦のフォルムが…デフォルメしすぎて見分けにくい」。us_05 の絵も変わる・世界は同じ）＝IP1 の指紋
+  // 扶桑型だけは v0.10.4 IP1 で平面形を実艦に寄せた（ユーザーの実機の感想「艦のフォルムが…デフォルメしすぎて見分けにくい」。us_05 の絵も変わる・世界は同じ）＝IP1 の指紋。
+  // 最上は v0.10.4 IP2 で同じく（ユーザーの要望「重巡（最上・妙高型）と軽巡も同じく実艦に近づけてください」。us_05 の絵も変わる・世界は同じ）＝IP2 の指紋
   it.each([
     ['kagero', 'ijn_destroyer', PALETTE_ENEMY.deck, 1062, '4e629f1c115f2315'],
     ['fletcher', 'us_destroyer', PALETTE_ENEMY.deck, 1086, 'dc196cadfb390d4f'],
@@ -53,7 +54,7 @@ describe('13 任務の艦の絵は 1 本の線も変わらない（v0.10.4 S0 �
     ['mutsuki', 'ijn_destroyer_mutsuki_enemy', PALETTE_ALLY.deck, 908, '2770b598f37421ba'],
     ['subchaser', 'ijn_subchaser', PALETTE_ENEMY.deck, 566, '87166efcafecbec0'],
     ['fuso', 'ijn_battleship_fuso', PALETTE_ENEMY.deck, 5344, '9a8f114a6aa91db0'], // v0.10.4 IP1（S0 は 5188・ddc124b65b576c49）
-    ['mogami', 'ijn_cruiser_mogami', PALETTE_ENEMY.deck, 3816, 'abc61e7e2a20f054'],
+    ['mogami', 'ijn_cruiser_mogami', PALETTE_ENEMY.deck, 4130, '149b9809d36cd753'], // v0.10.4 IP2（S0 は 3816・abc61e7e2a20f054）
     ['fletcher', 'us_destroyer', PALETTE_ALLY.deck, 1086, '912741c8776737f2'],
   ] as const)('%s（%s・地の色 %d）: 呼び出し %d 回・指紋 %s', (kind, id, base, n, hash) => {
     const { L, B } = dims(id);
@@ -311,6 +312,30 @@ describe('見分けの鍵（1944 年の並び。資料は CHANGELOG の v0.10.4 
     const slender = (k: 'fuso' | 'kongo' | 'yamato', id: string): number => { const { L, B } = dims(id); return L / (B * half(L_[k].deckEdge ?? L_[k].hull, 0.5)); };
     expect(slender('kongo', 'ijn_battleship_kongo')).toBeGreaterThan(slender('fuso', 'ijn_battleship_fuso'));
     expect(slender('fuso', 'ijn_battleship_fuso')).toBeGreaterThan(slender('yamato', 'ijn_battleship_yamato') * 1.08);
+  });
+  it('平面形（v0.10.4 IP2。ユーザーの要望「重巡（最上・妙高型）と軽巡も同じく実艦に近づけてください」）: 最上と妙高型は甲板の縁が張り出しの無い頃の船幅（張り出しの帯が中央部の外）・長良型は張り出しが無い。艦尾の端は最上が幅広く（新しい重巡）、妙高型と長良型は細い。上から見た細さは巡洋艦が戦艦より細い', () => {
+    const L_ = SHIP_ART_LAYOUTS;
+    const half = (h: readonly (readonly [number, number])[], f: number): number => hullHalfWidthAt(h, f, 2);
+    expect(L_.nagara.deckEdge).toBeUndefined();
+    for (const [k, id, share] of [['mogami', 'ijn_cruiser_mogami', 18.0 / 20.2], ['myoko', 'ijn_cruiser_myoko', 19.0 / 20.73]] as const) {
+      const deck = L_[k].deckEdge!;
+      expect(half(deck, 0.5)).toBeCloseTo(share, 2); // 最上は竣工時の 18.0 m（張り出しを含む 20.2 m）・妙高型は竣工時の 19.0 m（20.73 m）
+      expect(half(L_[k].hull, 0.5)).toBe(1);
+      for (let f = 0; f <= 1 + 1e-9; f += 0.01) expect(half(deck, f), `${k} ${f.toFixed(2)}`).toBeLessThanOrEqual(half(L_[k].hull, f) + 1e-9);
+      for (const f of [0.05, 0.15, 0.9, 0.97]) expect(half(deck, f), `${k} ${f}`).toBeCloseTo(half(L_[k].hull, f), 9); // 艦首と艦尾は張り出しが無い
+      const { L, B } = dims(id);
+      expect(capitalPlan(k, L, B).deckEdge).toBe(deck);
+    }
+    // 艦尾の端の幅: 最上（ONI の 1943 年の識別の資料「幅の広い艦尾は近年の日本の重巡の特徴」・後部の飛行甲板）は妙高型と長良型の 2 倍より広い
+    expect(half(L_.mogami.hull, 1)).toBeGreaterThan(2 * Math.max(half(L_.myoko.hull, 1), half(L_.nagara.hull, 1)));
+    // 艦首は細い: 長さの 0.1 で船幅の半分ほど（S1 の箱型は 0.66〜0.75）
+    for (const k of ['mogami', 'myoko', 'nagara'] as const) expect(half(L_[k].hull, 0.1), k).toBeLessThan(0.55);
+    // 上から見た細さ（甲板の縁の上の縦横比）: 巡洋艦は 10 より細く、戦艦（いちばん細い金剛型 7.9）より 1.3 倍以上細い
+    const slender = (k: 'kongo' | 'mogami' | 'myoko' | 'nagara', id: string): number => { const { L, B } = dims(id); return L / (B * half(L_[k].deckEdge ?? L_[k].hull, 0.5)); };
+    for (const [k, id] of [['mogami', 'ijn_cruiser_mogami'], ['myoko', 'ijn_cruiser_myoko'], ['nagara', 'ijn_cruiser_nagara']] as const) {
+      expect(slender(k, id), k).toBeGreaterThan(10);
+      expect(slender(k, id), k).toBeGreaterThan(1.3 * slender('kongo', 'ijn_battleship_kongo'));
+    }
   });
   it('大きさでも見分く（記録の寸法）: 大和型は扶桑型より 1.2 倍長く・幅広い、金剛型は扶桑型より長く細い、妙高型は最上とほぼ同じ長さ、長良型は陽炎型の 1.37 倍の長さ', () => {
     const [Y, K, F, M, Mo, N, D] = ['ijn_battleship_yamato', 'ijn_battleship_kongo', 'ijn_battleship_fuso', 'ijn_cruiser_myoko', 'ijn_cruiser_mogami', 'ijn_cruiser_nagara', 'ijn_destroyer'].map(dims) as { L: number; B: number }[];

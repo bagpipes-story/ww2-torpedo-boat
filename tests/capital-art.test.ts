@@ -197,13 +197,13 @@ describe('寸法（L30: 絵＝記録 × sprite_scale＝当たり）と Boot', ()
     }
     expect([FUSO.L, FUSO.B, MOGAMI.L, MOGAMI.B]).toEqual([425.5, 66.2, 401.2, 40.4]);
   });
-  it.each([['fuso', 'ijn_battleship_fuso'], ['mogami', 'ijn_cruiser_mogami']] as const)('%s: 描く船体の輪郭は [0, B] × [0, L] いっぱい・0.19〜0.86 は幅いっぱい（R22。扶桑型は v0.10.4 IP1 から実艦の平面形＝中央部だけ。tests/ship-art）。当たりの寸法（kits の寸法 × ship_hit_scale）と同じ', (kind, id) => {
+  it.each([['fuso', 'ijn_battleship_fuso'], ['mogami', 'ijn_cruiser_mogami']] as const)('%s: 描く船体の輪郭は [0, B] × [0, L] いっぱい・中央部は幅いっぱい（R22 の例外＝扶桑型は v0.10.4 IP1、最上は IP2 から実艦の平面形。tests/ship-art）。当たりの寸法（kits の寸法 × ship_hit_scale）と同じ', (kind, id) => {
     const { L, B } = dims(id);
     const plan = capitalPlan(kind, L, B);
     const xs = plan.outline.map((p) => p.x);
     const ys = plan.outline.map((p) => p.y);
     expect([Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]).toEqual([0, B, 0, L]);
-    for (const f of kind === 'fuso' ? [0.4, 0.5, 0.6] : [0.19, 0.5, 0.86]) expect(hullHalfWidthAt(SHIP_ART_LAYOUTS[kind].hull, f, B)).toBeCloseTo(B / 2, 9);
+    for (const f of [0.4, 0.5, 0.6]) expect(hullHalfWidthAt(SHIP_ART_LAYOUTS[kind].hull, f, B)).toBeCloseTo(B / 2, 9);
     expect(shipArtKind(shipArtKey(id))).toBe(kind);
     const kit = setupOf('us_05').transit!.column!.find((c) => c.enemyId === id)!;
     expect([kit.spec.lengthM * kit.spec.hitScale, kit.spec.beamM * kit.spec.hitScale]).toEqual([L, B]);
