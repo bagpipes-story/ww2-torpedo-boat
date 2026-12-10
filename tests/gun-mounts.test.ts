@@ -25,9 +25,10 @@ const SS = gameData.hitRateModel.world.sprite_scale;
 type Rec = Record<string, unknown>;
 const boatRec = (id: string): Rec => (gameData.boats.boats as readonly Rec[]).find((b) => b['id'] === id)!;
 /** 形 → 絵の大きさ（記録 × sprite_scale）の元の記録 */
-const SHIP_REC: Readonly<Record<'kagero' | 'fletcher' | 'mutsuki' | 'subchaser' | 'transport' | 'fuso' | 'mogami' | 'kongo' | 'yamato' | 'myoko' | 'nagara', string>> = {
+const SHIP_REC: Readonly<Record<'kagero' | 'fletcher' | 'mutsuki' | 'subchaser' | 'transport' | 'fuso' | 'mogami' | 'kongo' | 'yamato' | 'myoko' | 'nagara' | 'nisshin', string>> = {
   kagero: 'ijn_destroyer', fletcher: 'us_destroyer', mutsuki: 'ijn_destroyer_mutsuki', subchaser: 'ijn_subchaser', transport: 'ijn_transport', fuso: 'ijn_battleship_fuso', mogami: 'ijn_cruiser_mogami',
   kongo: 'ijn_battleship_kongo', yamato: 'ijn_battleship_yamato', myoko: 'ijn_cruiser_myoko', nagara: 'ijn_cruiser_nagara', // v0.10.4 S1（殴り込み）
+  nisshin: 'ijn_seaplane_tender_nisshin', // v0.10.4 S2c（殴り込みの水上機母艦）
 };
 const BOAT_REC: Readonly<Record<Exclude<BoatArtKind, 'sboat'>, string>> = { elco80: 'us_elco80', elco77: 'us_elco77', higgins78: 'us_higgins78', t38: 'jp_t38', t14: 'jp_t14', h38: 'jp_h38_hayabusa' };
 const enemyRec = (id: string): Rec => (gameData.enemies.enemies as readonly Rec[]).find((e) => e['id'] === id)!;
@@ -47,7 +48,7 @@ function drawnGunPoints(parts: readonly DestroyerPart[]): [number, number][] {
 }
 
 describe('砲座の表は絵の部品の上（config/gun-mount-art-config）', () => {
-  it.each(['kagero', 'fletcher', 'mutsuki', 'subchaser', 'fuso', 'mogami', 'kongo', 'yamato', 'myoko', 'nagara'] as const)('%s: どの砲座も描いた砲・砲郭・機銃の台の中心から 0.6 単位の内', (kind) => {
+  it.each(['kagero', 'fletcher', 'mutsuki', 'subchaser', 'fuso', 'mogami', 'kongo', 'yamato', 'myoko', 'nagara', 'nisshin'] as const)('%s: どの砲座も描いた砲・砲郭・機銃の台の中心から 0.6 単位の内', (kind) => {
     const { L, B } = dims(kind);
     const plan = isCapitalKind(kind) ? capitalPlan(kind, L, B) : destroyerPlan(kind, L, B);
     const drawn = drawnGunPoints(plan.parts);

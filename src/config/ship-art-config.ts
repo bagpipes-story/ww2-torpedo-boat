@@ -15,6 +15,7 @@ export const SHIP_ART_KEY_BY_ENEMY: Readonly<Record<string, string>> = {
   ijn_battleship_fuso: 'tex-battleship-fuso', ijn_cruiser_mogami: 'tex-cruiser-mogami',
   // v0.10.4 S1: 殴り込みの新しい艦＝新しい形 'kongo'・'yamato'・'myoko'・'nagara' を敵の色で（殴り込みの戦闘の始めに assets/raid-ship-art が 1 回ずつ。S0 は扶桑型・最上・駆逐艦の絵の代用）
   ijn_battleship_kongo: 'tex-battleship-kongo', ijn_battleship_yamato: 'tex-battleship-yamato', ijn_cruiser_myoko: 'tex-cruiser-myoko', ijn_cruiser_nagara: 'tex-cruiser-nagara',
+  ijn_seaplane_tender_nisshin: 'tex-tender-nisshin', // v0.10.4 S2c: 殴り込みの 10 面の水上機母艦＝新しい形 'nisshin'（1942 年の日進）を敵の色で（殴り込みの戦闘の始めに 1 回）
 };
 export function shipArtKey(enemyId: string): string {
   return SHIP_ART_KEY_BY_ENEMY[enemyId] ?? SHIP_ART_DEFAULT_KEY;
@@ -30,6 +31,7 @@ export const ART_TEX_DENSITY: Readonly<Record<string, number>> = {
   'tex-subchaser': 2, // v0.8.1 S2b（D-A2。ハードの駆潜艇）
   'tex-battleship-fuso': 2, 'tex-cruiser-mogami': 2, // v0.8.2 S2b（D-A1・D-A2。us_05 の戦艦・重巡）
   'tex-battleship-kongo': 2, 'tex-battleship-yamato': 2, 'tex-cruiser-myoko': 2, 'tex-cruiser-nagara': 2, // v0.10.4 S1（殴り込みの戦艦・重巡・軽巡）
+  'tex-tender-nisshin': 2, // v0.10.4 S2c（殴り込みの水上機母艦）
   // v0.7.0 IP3（実機 3 回目の U10「自機（魚雷艇）と大発も視覚的なクオリティを上げてください」）: 艇 5 枚・敵の米PT・大発 2 枚。表示は game-config の artImageScale
   'tex-boat-us_elco80': 2, 'tex-boat-us_elco77': 2, 'tex-boat-jp_t38': 2, 'tex-boat-jp_t14': 2, 'tex-boat-jp_h38_hayabusa': 2, 'tex-pt-boat': 2, 'tex-barge': 2, 'tex-barge-friendly': 2,
   // v0.8.5 S2（us_07）: 初期の Higgins・S ボート・味方のフレッチャー級（フィッチとコリー）
@@ -54,7 +56,7 @@ export const SHIP_STERN_MIN_SHARE = 0.98;
  * v0.10.4 IP2（ユーザーの要望 2026-12-09「重巡（最上・妙高型）と軽巡も同じく実艦に近づけてください」）: 重巡 2 形と軽巡 1 形も同じ例外（絵は艦首と艦尾の近くで当たりより細い）。
  * v0.10.4 IP3: 艦首の先の丸み（大和型 ＞ 妙高型 ＞ 最上。金剛型・扶桑型・長良型は尖ったまま＝ユーザーの感想「金剛型と扶桑は尖ってるように見える」）
  */
-export const SHIP_TRUE_FORM_KINDS: readonly ShipArtKind[] = ['fuso', 'kongo', 'yamato', 'mogami', 'myoko', 'nagara'];
+export const SHIP_TRUE_FORM_KINDS: readonly ShipArtKind[] = ['fuso', 'kongo', 'yamato', 'mogami', 'myoko', 'nagara', 'nisshin']; // 水上機母艦 日進は v0.10.4 S2c（はじめから実艦の平面形）
 export const SHIP_TRUE_FORM_MID: readonly [number, number] = [0.37, 0.62];
 export const SHIP_TRUE_FORM_MIN_SHARE = 0.65;
 /** 大発の艇首の道板の幅（船幅に対して。v0.4.2 の placeholder の輪郭＝平たい艇首が見分けの鍵） */
@@ -67,7 +69,7 @@ export const ART_SEED_SHIP = 7101;
  * 艦の絵の形の種類（S2a。spec §4.2）と、鍵 → 形の表。陽炎型（敵の駆逐艦）・フレッチャー級（jp_06 の米駆逐艦）・睦月型（卯月）・輸送船（敵と味方の 2 枚は同じ形で色だけ違う）・駆潜艇（v0.8.1 S2b）・
  * 戦艦の扶桑型と重巡の最上（v0.8.2 S2b。置き方は assets/capital-plan・細部は capital-art-config）・殴り込みの戦艦 金剛型・大和型・重巡 妙高型・軽巡 長良型（v0.10.4 S1。細部は raid-capital-art-config）
  */
-export type ShipArtKind = 'kagero' | 'fletcher' | 'mutsuki' | 'transport' | 'subchaser' | 'fuso' | 'mogami' | 'kongo' | 'yamato' | 'myoko' | 'nagara';
+export type ShipArtKind = 'kagero' | 'fletcher' | 'mutsuki' | 'transport' | 'subchaser' | 'fuso' | 'mogami' | 'kongo' | 'yamato' | 'myoko' | 'nagara' | 'nisshin';
 export const SHIP_ART_KIND_BY_KEY: Readonly<Record<string, ShipArtKind>> = {
   'tex-destroyer': 'kagero', 'tex-destroyer-us': 'fletcher', 'tex-destroyer-friendly': 'mutsuki', 'tex-transport': 'transport', 'tex-transport-friendly': 'transport',
   'tex-destroyer-mutsuki': 'mutsuki', // v0.8.1 S2（D-A1。敵の卯月）
@@ -75,6 +77,7 @@ export const SHIP_ART_KIND_BY_KEY: Readonly<Record<string, ShipArtKind>> = {
   'tex-battleship-fuso': 'fuso', 'tex-cruiser-mogami': 'mogami', // v0.8.2 S2b（D-A1・D-A2）
   'tex-destroyer-ally-us': 'fletcher', // v0.8.5 S2（us_07）: 味方のフィッチとコリー＝フレッチャー級の形を味方の色で（Gleaves 型の代わり。2 本煙突で似る＝spec §9 の 9）
   'tex-battleship-kongo': 'kongo', 'tex-battleship-yamato': 'yamato', 'tex-cruiser-myoko': 'myoko', 'tex-cruiser-nagara': 'nagara', // v0.10.4 S1（殴り込み）
+  'tex-tender-nisshin': 'nisshin', // v0.10.4 S2c（殴り込みの水上機母艦）
 };
 export const SHIP_ART_DEFAULT_KIND: ShipArtKind = 'kagero';
 export function shipArtKind(key: string): ShipArtKind {
@@ -199,6 +202,16 @@ export const SHIP_ART_LAYOUTS: Readonly<Record<ShipArtKind, ShipArtLayout>> = {
     forecastle: [0.27, 'notch'], bridge: [0.18, 0.228, 0.42], funnels: [[0.345, 0.3, 0.045], [0.42, 0.3, 0.045], [0.495, 0.3, 0.045]],
     mounts: [[0.115, 0.3, 1], [0.165, 0.3, 1], [0.74, 0.3, -1]], tubes: [], tubs: [],
     hatches: [], masts: [0.232, 0.64], derricks: [],
+  },
+  // v0.10.4 S2c（ユーザーの決め U-A12・U-A14）: 水上機母艦 日進（1942 年の竣工時。192.5 × 19.7 m＝385 × 39.4 単位）: 長い船首楼（52% で一段下がる）・14 cm 連装砲塔 1（12.5%）・2（20%）・
+  // 3（27.5%。背負い式＝最上の前部の 3 基と同じ並びと間）・艦橋 29.5〜35% と三脚の前檣・中央のガントリー（クレーンの柱を兼ねる・上に後檣）・ディーゼルで大きな煙突なし・後部の航空機の甲板と
+  // 艦尾の両舷のカタパルト 2。並び（前の 3 基・煙突なし・後部の甲板・カタパルト 2・クレーン 4）は資料、位置（長さの割合）は写真と模型の記述からの推定（CHANGELOG の v0.10.4 S2c）。
+  // 平面形は張り出しの無い船体（甲板の縁＝外の輪郭）・巡洋艦のような細い艦首（0.34 から甲板いっぱい・先にわずかな丸み q 0.85＝最上と同じ）・航空機の甲板の幅の広い艦尾（0.74 から・端 0.5）
+  nisshin: {
+    hull: [[0, 0], [0.0025, 0.029], [0.005, 0.052], [0.0075, 0.073], [0.01, 0.092], [0.0125, 0.111], [0.015, 0.13], [0.02, 0.164], [0.025, 0.197], [0.03, 0.229], [0.035, 0.259], [0.04, 0.288], [0.05, 0.343], [0.06, 0.395], [0.07, 0.443], [0.08, 0.489], [0.09, 0.532], [0.1, 0.572], [0.11, 0.611], [0.13, 0.681], [0.15, 0.743], [0.17, 0.798], [0.19, 0.845], [0.21, 0.886], [0.23, 0.92], [0.25, 0.948], [0.27, 0.969], [0.29, 0.985], [0.31, 0.995], [0.33, 0.999], [0.35, 1.0], [0.75, 1.0], [0.77, 0.999], [0.79, 0.996], [0.81, 0.99], [0.83, 0.979], [0.85, 0.962], [0.87, 0.938], [0.89, 0.904], [0.91, 0.86], [0.93, 0.805], [0.95, 0.737], [0.965, 0.676], [0.98, 0.607], [0.99, 0.556], [1.0, 0.5]],
+    forecastle: [0.52, 'line'], bridge: [0.295, 0.35, 0.46], funnels: [],
+    mounts: [[0.125, 0.33, 1], [0.2, 0.33, 1], [0.275, 0.33, 1]], tubes: [], tubs: [],
+    hatches: [], masts: [0.36, 0.475], derricks: [],
   },
   // 輸送船（敵は灰赤・味方は薄い青。味方の 1 枚は寸法を厳守＝名前と状態の行の y）: 丸い艦首と艦尾・船倉のハッチ 4（前 2・後ろ 2）・中央やや後ろの船橋 50〜62% と煙突 66%・マスト 2 と荷役の腕
   transport: {

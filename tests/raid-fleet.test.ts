@@ -21,6 +21,7 @@ const NAGARA = 'ijn_cruiser_nagara';
 const FUSO = 'ijn_battleship_fuso';
 const MOGAMI = 'ijn_cruiser_mogami';
 const DD = 'ijn_destroyer';
+const NISSHIN = 'ijn_seaplane_tender_nisshin';
 
 describe('新しい 4 記録（v0.10.4 S0。13 任務は使わない）', () => {
   it('艦種・速さ・護衛のときの沈む本数・弾薬庫（金剛型は扶桑型と同じ規則〔ユーザーの決め U1・U-Q1〕・大和型は無い〔U1 の例外〕）', () => {
@@ -58,7 +59,7 @@ describe('手作りの 6〜10 面（v0.10.4 S0）', () => {
   const count = (list: readonly string[], id: string): number => list.filter((x) => x === id).length;
 
   it('艦の数が増え、戦艦が複数の面がある。旗艦は面ごとに違う（金剛型・扶桑型・妙高型・金剛型・大和型。7・8 面はスリガオの夜の順＝西村艦隊 → 志摩艦隊）', () => {
-    expect(stages.map((s) => s.kits.length)).toEqual([9, 7, 7, 9, 10]);
+    expect(stages.map((s) => s.kits.length)).toEqual([9, 7, 7, 9, 11]); // 10 面は v0.10.4 S2c で水上機母艦 日進を足して 11 隻
     expect(ids.map((l) => l[0])).toEqual([KONGO, FUSO, MYOKO, KONGO, YAMATO]);
     expect(stages.map((s) => s.kits.filter((k) => k.classCode === 3).length)).toEqual([2, 2, 0, 2, 3]);
     expect(ids.map((l) => [count(l, KONGO), count(l, MYOKO), count(l, NAGARA), count(l, DD)])).toEqual([
@@ -69,13 +70,16 @@ describe('手作りの 6〜10 面（v0.10.4 S0）', () => {
       [2, 2, 1, 4],
     ]);
     expect([count(ids[1]!, FUSO), count(ids[1]!, MOGAMI), count(ids[4]!, YAMATO)]).toEqual([2, 1, 1]);
+    // v0.10.4 S2c: 水上機母艦 日進は 10 面だけ（護衛の最後＝前の護衛の番号は同じ）
+    expect(ids.map((l) => count(l, NISSHIN))).toEqual([0, 0, 0, 0, 1]);
+    expect(ids[4]![10]).toBe(NISSHIN);
     // 1〜5 面は今のまま（旗艦と駆逐艦だけ）
     for (const n of [1, 2, 3, 4, 5]) expect(raidSetup(n).stage.kits.slice(1).every((k) => k.enemyId === DD)).toBe(true);
   });
 
   it('艦種の番号（護衛の知らせの名詞）・護衛の沈む本数は記録の値（旗艦だけが面の本数）・味方の駆逐艦を先に撃つ組に大和型の 15.5 cm と長良型の 14 cm', () => {
-    expect(RAID_SHIP_CLASS_IDS).toEqual(['destroyer', 'light_cruiser', 'heavy_cruiser', 'battleship']);
-    expect(stages[4]!.kits.map((k) => k.classCode)).toEqual([3, 3, 3, 2, 2, 1, 0, 0, 0, 0]);
+    expect(RAID_SHIP_CLASS_IDS).toEqual(['destroyer', 'light_cruiser', 'heavy_cruiser', 'battleship', 'seaplane_tender']);
+    expect(stages[4]!.kits.map((k) => k.classCode)).toEqual([3, 3, 3, 2, 2, 1, 0, 0, 0, 0, 4]);
     for (const s of stages) {
       expect(s.kits[0]!.hitsToSink).toBe(RAID_RULES.stages[s.n - 1]!.flagship.hitsToSink);
       for (const k of s.kits.slice(1)) expect(k.hitsToSink).toBe(getEnemyRecord(gameData, k.enemyId).torpedo_hits_to_sink);
@@ -83,9 +87,10 @@ describe('手作りの 6〜10 面（v0.10.4 S0）', () => {
     const prio = (n: number, i: number): string[] => (raidSetup(n).stage.kits[i]!.priorityGunnery?.guns ?? []).map((g) => g.id);
     expect(prio(10, 0)).toEqual(['sec_155mm']);
     expect(prio(10, 5)).toEqual(['main_140mm']);
+    expect(prio(10, 10)).toEqual(['main_140mm']); // v0.10.4 S2c: 日進の 14 cm も長良型と同じ組
     expect(prio(6, 0)).toEqual(['sec_152mm']);
     // 味方の駆逐艦の砲は護衛の駆逐艦だけを撃つ（v0.10.3 IP3。重い護衛と旗艦は撃たない）
-    expect(stages[4]!.allyGunTargets).toEqual([false, false, false, false, false, false, true, true, true, true]);
+    expect(stages[4]!.allyGunTargets).toEqual([false, false, false, false, false, false, true, true, true, true, false]);
   });
 
   it('6 面から旗艦の沈む本数は面の値（伸びは 11 面から）・面の狙いは下がり続ける', () => {

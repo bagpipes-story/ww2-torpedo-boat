@@ -11,9 +11,9 @@ import { hullHalfWidthAt, hullOutline } from './boat-shape';
 import { capitalDetailOf, towerRowsOf, turretEarsOf } from './capital-kinds';
 import type { CapitalKind, DestroyerPart, DestroyerPlan } from './destroyer-plan';
 
-/** 戦艦・重巡の形か（鍵 → 形の表の値。ほかは駆逐艦の destroyerPlan）。v0.10.4 S1 から殴り込みの金剛型・大和型・妙高型・長良型も */
+/** 戦艦・重巡の形か（鍵 → 形の表の値。ほかは駆逐艦の destroyerPlan）。v0.10.4 S1 から殴り込みの金剛型・大和型・妙高型・長良型も・S2c から水上機母艦 日進も */
 export function isCapitalKind(kind: string): kind is CapitalKind {
-  return kind === 'fuso' || kind === 'mogami' || kind === 'kongo' || kind === 'yamato' || kind === 'myoko' || kind === 'nagara';
+  return kind === 'fuso' || kind === 'mogami' || kind === 'kongo' || kind === 'yamato' || kind === 'myoko' || kind === 'nagara' || kind === 'nisshin';
 }
 
 /** 斜めの矩形（幅 a × 長さ b を ang 度）の外の箱の [w, len] */

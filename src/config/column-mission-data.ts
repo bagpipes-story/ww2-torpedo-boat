@@ -20,8 +20,8 @@ export const COLUMN_KIT_KEYS = ['enemy_id', 'name_ja', 'group', 'gap_s', 'lane_d
 export const COLUMN_ROLES = ['line', 'screen'] as const;
 export const COLUMN_GROUPS = ['van', 'main'] as const;
 export const COLUMN_GAP_MIN_S = 5;
-/** V-C2: 艦種（記録の ship_class。無い記録は destroyer）。KPI の旗は destroyer だけ。light_cruiser は v0.10.4 S0（殴り込みの長良型。片道の列の任務には無い） */
-export const SHIP_CLASSES = ['destroyer', 'heavy_cruiser', 'battleship', 'light_cruiser'] as const;
+/** V-C2: 艦種（記録の ship_class。無い記録は destroyer）。KPI の旗は destroyer だけ。light_cruiser は v0.10.4 S0（殴り込みの長良型）・seaplane_tender は v0.10.4 S2c（殴り込みの日進）。どちらも片道の列の任務には無い */
+export const SHIP_CLASSES = ['destroyer', 'heavy_cruiser', 'battleship', 'light_cruiser', 'seaplane_tender'] as const;
 /** V-C3・V-C5・V-C6 の余白（V-T2・V-T3・V-T5 と同じ値）・出撃の後に見つからない秒（V-C6）・見張りが戻る秒の範囲（V-C4） */
 export const COLUMN_CHECK_LANE_MARGIN_M = 200;
 export const COLUMN_CHECK_DAWN_MARGIN_S = 20;

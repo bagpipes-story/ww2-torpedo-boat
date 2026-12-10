@@ -24,7 +24,7 @@ export interface MountGroup {
 
 /** 砲座の表の形（艦の絵の形 ship-art-config の ShipArtKind・艇の絵の形 boat-art-config の BoatArtKind・大発） */
 export type GunMountKind =
-  | 'kagero' | 'fletcher' | 'mutsuki' | 'subchaser' | 'transport' | 'fuso' | 'mogami' | 'kongo' | 'yamato' | 'myoko' | 'nagara'
+  | 'kagero' | 'fletcher' | 'mutsuki' | 'subchaser' | 'transport' | 'fuso' | 'mogami' | 'kongo' | 'yamato' | 'myoko' | 'nagara' | 'nisshin'
   | 'elco80' | 'elco77' | 'higgins78' | 't38' | 't14' | 'h38' | 'sboat' | 'barge';
 
 /** 両舷の 1 組（右舷・左舷の順） */
@@ -75,6 +75,10 @@ const MYOKO_AA: readonly (readonly [number, number])[] = [
 const NAGARA_AA: readonly (readonly [number, number])[] = [
   [0.3, 0.28], [0.3, -0.28], [0.6, 0.24], [0.6, -0.24], [0.68, 0.26], [0.68, -0.26],
   [0.265, 0.3], [0.265, -0.3], [0.515, 0.36], [0.515, -0.36], [0.8, 0.3], [0.8, -0.3], [0.84, 0.26], [0.84, -0.26],
+];
+/** v0.10.4 S2c: 水上機母艦 日進の 25 mm 三連装（raid-capital-art-config の RAID_CAPITAL_ART.nisshin.aa3 の並び） */
+const NISSHIN_AA: readonly (readonly [number, number])[] = [
+  [0.315, 0.36], [0.315, -0.36], [0.475, 0.4], [0.475, -0.4], [0.62, 0.41], [0.62, -0.41], [0.95, 0.2], [0.95, -0.2],
 ];
 
 /**
@@ -149,6 +153,11 @@ export const GUN_MOUNT_GROUPS: Readonly<Record<GunMountKind, readonly MountGroup
     { guns: ['main_140mm'], mounts: [[0.115, 0, 'bow', 15], [0.165, 0, 'bow', 15], [0.24, 0.255, 'stbd', 15], [0.24, -0.255, 'port', 15], [0.74, 0, 'stern', 15]] },
     { guns: ['aa_127mm'], mounts: [[0.89, 0, 'stern', 9]] },
     { guns: ['aa_25mm'], mounts: sideList(NAGARA_AA, 3) },
+  ],
+  // v0.10.4 S2c: 水上機母艦 日進: 14 cm 連装砲塔 3 基（前部＝艦首の射界。(0.03 / 2 + 0.031) × 385）・25 mm 三連装 8。高角砲は無い
+  nisshin: [
+    { guns: ['main_140mm'], mounts: [[0.125, 0, 'bow', 18], [0.2, 0, 'bow', 18], [0.275, 0, 'bow', 18]] },
+    { guns: ['aa_25mm'], mounts: sideList(NISSHIN_AA, 3) },
   ],
   // Elco 80（us_02・us_06 の自艇・敵の米PT・殴り込みの艇）: 艇尾の 40 mm（ストアの 37mm も）と、左右の連装 .50 の銃座・艇首の 20 mm
   elco80: [

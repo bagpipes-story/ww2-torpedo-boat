@@ -46,7 +46,7 @@ export interface CapitalDetail {
   readonly trunks?: readonly boolean[];
 }
 /** 塔の段の表の名（扶桑型・最上はここの CAPITAL_TOWER_ROWS、v0.10.4 S1 の殴り込みの艦は raid-capital-art-config の RAID_TOWER_ROWS） */
-export type CapitalTowerName = 'fuso' | 'fusoAft' | 'mogami' | 'kongo' | 'kongoAft' | 'yamato' | 'yamatoAft' | 'myoko' | 'nagara';
+export type CapitalTowerName = 'fuso' | 'fusoAft' | 'mogami' | 'kongo' | 'kongoAft' | 'yamato' | 'yamatoAft' | 'myoko' | 'nagara' | 'nisshin' | 'nisshinGantry';
 const pair = (f: number, x: number): [number, number][] => [[f, x], [f, -x]];
 export const CAPITAL_DETAILS: Readonly<Record<'fuso' | 'mogami', CapitalDetail>> = {
   // 山城（1944 年）: 主砲塔 1・2（2 が背負い式で 1 の上へ）・塔の艦橋・3（後ろ向き・高い台）・煙突と探照灯の台・4（後ろ向き）・後部の上部構造と後檣とデリック・5（背負い式）・6、

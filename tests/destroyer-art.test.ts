@@ -35,6 +35,7 @@ const SHIPS: { kind: DestroyerKind | CapitalKind; L: number; B: number; base: nu
   { kind: 'yamato', ...dims('ijn_battleship_yamato'), base: PALETTE_ENEMY.deck },
   { kind: 'myoko', ...dims('ijn_cruiser_myoko'), base: PALETTE_ENEMY.deck },
   { kind: 'nagara', ...dims('ijn_cruiser_nagara'), base: PALETTE_ENEMY.deck },
+  { kind: 'nisshin', ...dims('ijn_seaplane_tender_nisshin'), base: PALETTE_ENEMY.deck }, // v0.10.4 S2c: 殴り込みの水上機母艦 日進
 ];
 
 function hsv(r: number, g: number, b: number): { h: number; s: number } {

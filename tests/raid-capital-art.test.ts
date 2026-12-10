@@ -22,7 +22,7 @@ import { raidSetup } from './raid-kit';
 
 const SS = gameData.hitRateModel.world.sprite_scale as number;
 const dims = (id: string): { L: number; B: number } => { const r = getEnemyRecord(gameData, id); return { L: r.length_m * SS, B: r.beam_m * SS }; };
-const RAID_SHIPS = [['kongo', 'ijn_battleship_kongo'], ['yamato', 'ijn_battleship_yamato'], ['myoko', 'ijn_cruiser_myoko'], ['nagara', 'ijn_cruiser_nagara']] as const;
+const RAID_SHIPS = [['kongo', 'ijn_battleship_kongo'], ['yamato', 'ijn_battleship_yamato'], ['myoko', 'ijn_cruiser_myoko'], ['nagara', 'ijn_cruiser_nagara'], ['nisshin', 'ijn_seaplane_tender_nisshin']] as const; // 日進は v0.10.4 S2c
 
 /** 描く呼び出しを全部記録する ctx（メソッド名と引数・代入した値。数は 15 桁） */
 function recorder(): { ctx: PaintCtx; log: string[] } {
@@ -66,9 +66,9 @@ describe('13 任務の艦の絵は 1 本の線も変わらない（v0.10.4 S0 �
     const { L, B } = dims('ijn_transport');
     expect(sha(JSON.stringify(shipShape(SHIP_ART_LAYOUTS.transport, L, B)))).toBe('03dc1920a32de0e9');
   });
-  it('13 任務の細部の表は扶桑型・最上だけのまま（殴り込みの 4 艦は raid-capital-art-config）', () => {
+  it('13 任務の細部の表は扶桑型・最上だけのまま（殴り込みの 4 艦と S2c の日進は raid-capital-art-config）', () => {
     expect(Object.keys(CAPITAL_DETAILS).sort()).toEqual(['fuso', 'mogami']);
-    expect(Object.keys(RAID_CAPITAL_ART).sort()).toEqual(['kongo', 'myoko', 'nagara', 'yamato']);
+    expect(Object.keys(RAID_CAPITAL_ART).sort()).toEqual(['kongo', 'myoko', 'nagara', 'nisshin', 'yamato']);
     for (const [kind, id] of RAID_SHIPS) {
       expect(isCapitalKind(kind)).toBe(true);
       expect(shipArtKind(shipArtKey(id))).toBe(kind);
@@ -98,11 +98,11 @@ const { ensureRaidTextures } = (await import(/* @vite-ignore */ ['..', 'src', 'a
 const BOOT_KEYS = ['tex-boat-us_elco80', 'tex-battleship-fuso', 'tex-cruiser-mogami', 'tex-destroyer', 'tex-destroyer-ally-us'];
 
 describe('絵の鍵と寸法（殴り込みの戦闘の始めに 1 回）', () => {
-  it('10 面（大和型・金剛型 2・妙高型 2・長良型・駆逐艦 4）: 新しい鍵を 1 回ずつ（同じ形の 2 隻は 1 枚）。画素は hullTexSize(記録 × sprite_scale) × 密度 2', () => {
+  it('10 面（大和型・金剛型 2・妙高型 2・長良型・駆逐艦 4・S2c の水上機母艦 日進）: 新しい鍵を 1 回ずつ（同じ形の 2 隻は 1 枚）。画素は hullTexSize(記録 × sprite_scale) × 密度 2', () => {
     const made: { key: string; w: number; h: number; scale: number[]; calls: number }[] = [];
-    expect(ensureRaidTextures(fakeScene(made, BOOT_KEYS), gameData, raidSetup(10))).toBe(4);
-    expect(made.map((m) => m.key)).toEqual(['tex-battleship-yamato', 'tex-battleship-kongo', 'tex-cruiser-myoko', 'tex-cruiser-nagara']);
-    const ids: Record<string, string> = { 'tex-battleship-yamato': 'ijn_battleship_yamato', 'tex-battleship-kongo': 'ijn_battleship_kongo', 'tex-cruiser-myoko': 'ijn_cruiser_myoko', 'tex-cruiser-nagara': 'ijn_cruiser_nagara' };
+    expect(ensureRaidTextures(fakeScene(made, BOOT_KEYS), gameData, raidSetup(10))).toBe(5);
+    expect(made.map((m) => m.key)).toEqual(['tex-battleship-yamato', 'tex-battleship-kongo', 'tex-cruiser-myoko', 'tex-cruiser-nagara', 'tex-tender-nisshin']);
+    const ids: Record<string, string> = { 'tex-battleship-yamato': 'ijn_battleship_yamato', 'tex-battleship-kongo': 'ijn_battleship_kongo', 'tex-cruiser-myoko': 'ijn_cruiser_myoko', 'tex-cruiser-nagara': 'ijn_cruiser_nagara', 'tex-tender-nisshin': 'ijn_seaplane_tender_nisshin' };
     for (const m of made) {
       const S = artTexDensity(m.key);
       const k = m.scale[0]! / S; // node の RENDER_SCALE（window なし）
@@ -112,8 +112,8 @@ describe('絵の鍵と寸法（殴り込みの戦闘の始めに 1 回）', () =
       expect([m.w, m.h], m.key).toEqual([t.w * S, t.h * S]);
       expect(m.calls, m.key).toBeGreaterThan(1000); // 細部まで描いた（戦艦・巡洋艦の描き方）
     }
-    expect([dims('ijn_battleship_yamato'), dims('ijn_battleship_kongo'), dims('ijn_cruiser_myoko'), dims('ijn_cruiser_nagara')]).toEqual([
-      { L: 526, B: 77.8 }, { L: 444, B: 62 }, { L: 407.6, B: 41.4 }, { L: 324.2, B: 28.4 },
+    expect([dims('ijn_battleship_yamato'), dims('ijn_battleship_kongo'), dims('ijn_cruiser_myoko'), dims('ijn_cruiser_nagara'), dims('ijn_seaplane_tender_nisshin')]).toEqual([
+      { L: 526, B: 77.8 }, { L: 444, B: 62 }, { L: 407.6, B: 41.4 }, { L: 324.2, B: 28.4 }, { L: 385, B: 39.4 },
     ]);
   });
   it('1〜5 面と 7 面（扶桑型・最上・駆逐艦だけ）は新しい鍵を作らない（Boot の絵のまま）。6・8・9 面はその面の新しい艦だけ', () => {
@@ -129,7 +129,7 @@ describe('絵の鍵と寸法（殴り込みの戦闘の始めに 1 回）', () =
   });
   it('Boot は新しい鍵を作らない（generateColumnTextures は us_05 の列の 2 枚だけ・Boot の行は今のまま）', () => {
     const boot = readFileSync('src/scenes/boot-scene.ts', 'utf8');
-    for (const k of ['kongo', 'yamato', 'myoko', 'nagara']) expect(boot).not.toContain(k);
+    for (const k of ['kongo', 'yamato', 'myoko', 'nagara', 'nisshin']) expect(boot).not.toContain(k);
     expect(readFileSync('src/assets/raid-ship-art.ts', 'utf8')).toContain('generateDestroyerTexture(scene, { lengthUnits: r.length_m * k, beamUnits: r.beam_m * k }, key);');
   });
 });
@@ -269,7 +269,7 @@ describe('見分けの鍵（1944 年の並び。資料は CHANGELOG の v0.10.4 
         over.push([g.indexOf(a), g.indexOf(b)]);
       }
     }
-    const want: Record<string, number[][]> = { kongo: [[1, 0]], yamato: [[1, 0], [2, 1], [3, 4]], myoko: [[1, 0], [3, 4]], nagara: [[1, 0]] };
+    const want: Record<string, number[][]> = { kongo: [[1, 0]], yamato: [[1, 0], [2, 1], [3, 4]], myoko: [[1, 0], [3, 4]], nagara: [[1, 0]], nisshin: [] }; // 日進（S2c）は最上と同じ間＝砲身は前の砲塔に掛からない
     expect(over).toEqual(want[kind]);
     const last = Math.max(...g.map((p) => parts.indexOf(p)));
     for (const p of parts) if (p.t === 'pagoda' || p.t === 'stack' || p.t === 'funnel' || p.t === 'mast' || p.t === 'crane') expect(parts.indexOf(p), p.t).toBeGreaterThan(last);

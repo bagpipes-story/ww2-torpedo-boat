@@ -22,11 +22,11 @@ type Rec = Record<string, unknown>;
 const S10 = raidSetup(10);
 
 describe('殴り込みの夜の水上機の設定（V-G1・V-G9）', () => {
-  it('1〜9 面には無く、10 面と 11 面（10 面から伸びる＝S2b）にある。10 面は大和 2・金剛 1＋1・妙高 1＋1 を 1 機ずつ交互に発進', () => {
+  it('1〜9 面には無く、10 面と 11 面（10 面から伸びる＝S2b）にある。10 面は水上機母艦 日進 4・妙高 1＋1 を 1 機ずつ交互に発進（v0.10.4 S2c。S2a は大和 2・金剛 1＋1・妙高 1＋1）', () => {
     for (let n = 1; n < RAID_HANDMADE_STAGES; n++) expect(raidSetup(n).air).toBeNull();
     expect(S10.air).not.toBeNull();
-    expect(S10.air!.sortieShips).toEqual([0, 1, 2, 3, 4, 0]);
-    expect(raidSetup(11).air!.sortieShips).toEqual([0, 1, 2, 3, 4, 0, 0]);
+    expect(S10.air!.sortieShips).toEqual([10, 3, 4, 10, 10, 10]);
+    expect(raidSetup(11).air!.sortieShips).toEqual([10, 3, 4, 10, 10, 10, 10]);
     expect(raidSortieShips({ sources: [{ escort: 2, sorties: 1 }, { escort: 0, sorties: 3 }], airborneMax: 1, firstLaunchS: 0, launchGapS: 0 })).toEqual([2, 0, 0, 0]);
   });
   it('機は任務と同じ凍結の式で、照明弾で見つかる距離だけ殴り込みの値（奇襲の円より内）', () => {
@@ -113,16 +113,32 @@ describe('殴り込みの夜の水上機の世界（10 面）', () => {
   });
   it('積む艦が沈めば、まだ発進していない機は飛ばず、哨戒中の機は終わる', () => {
     const w = raidWorld(4, 2, 'auto', 7, S10);
-    const kongo = w.ships[1]!;
+    const myoko = w.ships[3]!;
     raidRun(w, 1);
-    raidSinkShip(w, kongo, false);
+    raidSinkShip(w, myoko, false);
     raidRun(w, 200);
-    const mine = w.air!.sorties.filter((o) => o.ship === 1);
+    const mine = w.air!.sorties.filter((o) => o.ship === 3);
     expect(mine.length).toBe(1);
     expect(mine[0]!.launched).toBe(false);
     expect(mine[0]!.grounded).toBe(true);
     expect(w.air!.grounded).toBeGreaterThanOrEqual(1);
-    for (const o of w.air!.sorties) if (o.ship === 1) expect([SP_IDLE, SP_DONE]).toContain(o.state.phase);
+    for (const o of w.air!.sorties) if (o.ship === 3) expect([SP_IDLE, SP_DONE]).toContain(o.state.phase);
+  });
+  it('v0.10.4 S2c: 水上機母艦 日進は主な母艦＝沈めれば発進していない機はみな飛べず、残りは妙高型の 2 機だけ', () => {
+    const w = raidWorld(4, 2, 'auto', 7, S10);
+    expect(w.ships[10]!.kit.enemyId).toBe('ijn_seaplane_tender_nisshin');
+    raidRun(w, 1);
+    const flown = w.air!.sorties.filter((o) => o.ship === 10 && o.launched).length;
+    raidSinkShip(w, w.ships[10]!, false);
+    raidRun(w, 420);
+    const tender = w.air!.sorties.filter((o) => o.ship === 10);
+    expect(tender.length).toBe(4);
+    expect(tender.filter((o) => o.grounded).length).toBe(4 - flown);
+    // 飛べない機の数は、発進していない機と、発進して哨戒していた機（攻撃中でなければ終わる）
+    expect(w.air!.grounded).toBeGreaterThanOrEqual(4 - flown);
+    expect(w.air!.grounded).toBeLessThanOrEqual(4);
+    expect(w.air!.launched).toBeLessThanOrEqual(flown + 2);
+    for (const o of tender) expect([SP_IDLE, SP_DONE]).toContain(o.state.phase);
   });
   it('回避: 反応の後の振っている間だけ針路と速さの下限を書く（反応の前・振り終えた後は触らない）', () => {
     const w = raidWorld(2, 0, 'auto', 1, S10);
@@ -153,7 +169,7 @@ describe('殴り込みの夜の水上機の世界（10 面）', () => {
       dropped += a.bombsDropped;
     }
     expect(dropped).toBeGreaterThan(0);
-  });
+  }, 60_000); // 6 夜で単独 4 秒ほど（v0.10.4 S2c で 10 面が 11 隻に。並べて走らせると 5 秒の既定を越えることがある）
   it('floatplanes を null にした 10 面は w.air が null', () => {
     const d = raidDataWith((r) => ((r['stages'] as Rec[])[9]!['floatplanes'] = null));
     expect(buildRaidSetup(d, 10).air).toBeNull();
@@ -178,7 +194,7 @@ describe('殴り込みの夜の水上機の出来事の行（上中央 3 行目�
     fx.w = w;
     w.air!.fx = fx;
     raidRun(w, 1);
-    raidSinkShip(w, w.ships[1]!, false);
+    raidSinkShip(w, w.ships[3]!, false);
     raidRun(w, 200);
     const kinds: number[] = [];
     const as: number[] = [];
@@ -201,8 +217,8 @@ describe('殴り込みの水上機の S2b（ユーザーの答え 2026-12-10: �
       return [n, a.sortieShips.length, a.airborneMax];
     });
     expect(rows).toEqual([[10, 6, 2], [11, 7, 2], [12, 8, 3], [13, 9, 3], [14, 10, 4], [15, 11, 4], [16, 12, 4], [20, 12, 4]]);
-    // 増えた発進は積む艦へ 1 機ずつ順に（11 面は大和 3 機）
-    expect(raidSetup(11).air!.sortieShips.filter((s) => s === 0).length).toBe(3);
+    // 増えた発進は積む艦へ 1 機ずつ順に（11 面は日進 5 機。v0.10.4 S2c）
+    expect(raidSetup(11).air!.sortieShips.filter((s) => s === 10).length).toBe(5);
   });
   it('V-G9: 伸びの上限が 10 面より少ないと止まる', () => {
     expect(() => validateRaid(raidDataWith((r) => ((r['endless'] as Rec)['floatplane_sorties_max'] = 5)))).toThrow(/V-G9.*floatplane_sorties_max/);

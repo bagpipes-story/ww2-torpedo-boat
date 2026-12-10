@@ -14,7 +14,7 @@ export type DestroyerKind = 'kagero' | 'fletcher' | 'mutsuki' | 'subchaser'; // 
  * 戦艦 扶桑型・重巡 最上（v0.8.2 S2b。us_05。置き方は assets/capital-plan。同じ DestroyerPlan の形で destroyer-paint が描く）と、
  * v0.10.4 S1 の殴り込みの戦艦 金剛型・大和型・重巡 妙高型・軽巡 長良型（細部は config/raid-capital-art-config。殴り込みの戦闘の始めに 1 回＝assets/raid-ship-art）
  */
-export type CapitalKind = 'fuso' | 'mogami' | 'kongo' | 'yamato' | 'myoko' | 'nagara';
+export type CapitalKind = 'fuso' | 'mogami' | 'kongo' | 'yamato' | 'myoko' | 'nagara' | 'nisshin';
 /** 塔の段の表の名（v0.8.2 S2c。config/capital-layout-config の CAPITAL_TOWER_ROWS: 山城の塔の艦橋・山城の後部の上部構造・最上の塔の艦橋。v0.10.4 S1 の殴り込みの艦は RAID_TOWER_ROWS） */
 export type CapitalTower = CapitalTowerName;
 

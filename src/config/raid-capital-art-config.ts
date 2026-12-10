@@ -1,10 +1,10 @@
 // v0.10.4 S1（殴り込みの新しい艦の絵。S0 は扶桑型・最上・駆逐艦の絵で代用）: 戦艦 金剛型（1944 年の金剛・榛名）・大和型（1944 年 10 月の大和）・重巡 妙高型（1944 年）・
-// 軽巡 長良型（1944 年の阿武隈）の細部の置き方と、木甲板・防波堤・主砲塔の耳。骨組み（船体の輪郭・主砲塔の位置と向き・塔の足元・煙突・マスト）は ship-art-config の SHIP_ART_LAYOUTS、
+// 軽巡 長良型（1944 年の阿武隈）・水上機母艦 日進（1942 年の竣工時。v0.10.4 S2c）の細部の置き方と、木甲板・防波堤・主砲塔の耳。骨組み（船体の輪郭・主砲塔の位置と向き・塔の足元・煙突・マスト）は ship-art-config の SHIP_ART_LAYOUTS、
 // 描き方は 13 任務の扶桑型・最上と同じ（assets/capital-plan・capital-paint・capital-detail-paint。読み口は assets/capital-kinds）。13 任務は読まない（殴り込みの戦闘の始めに 1 回＝assets/raid-ship-art）。
 // 位置は 1944 年の並び（資料は CHANGELOG の v0.10.4 S1）。ゲームの強さの値ではないので data/*.json には置かない。型だけを import する（実行時は何も import しない）。乱数なし。
 import type { CapitalDetail, TowerRow } from './capital-layout-config';
 
-export type RaidCapitalKind = 'kongo' | 'yamato' | 'myoko' | 'nagara';
+export type RaidCapitalKind = 'kongo' | 'yamato' | 'myoko' | 'nagara' | 'nisshin';
 /** 1 隻の絵の細部と、木甲板の範囲（長さの割合）・艦首の防波堤（艦首からの割合 2 つと幅の割合）・主砲塔の耳（砲塔の幅の割合） */
 export interface RaidCapitalArt {
   readonly detail: CapitalDetail;
@@ -96,10 +96,30 @@ export const RAID_CAPITAL_ART: Readonly<Record<RaidCapitalKind, RaidCapitalArt>>
     },
     plank: [0.1, 0.86], breakwater: [0.075, 0.1, 0.7], ears: 0,
   },
+  // v0.10.4 S2c（ユーザーの決め U-A12・U-A14）: 水上機母艦 日進（1942 年の竣工時）: 14 cm 連装砲塔 1・2・3（3 が背負い式）・艦橋と三脚の前檣・25 mm 三連装 8（艦橋の両舷・ガントリーの両舷・
+  // 航空機の甲板の前の両舷・艦尾）・短艇 2・中央のガントリー（屋根を張ったクレーンの柱の組。上に後檣）とその四隅のクレーン 4・後部の航空機の甲板（レール 3）に零観の形 2 と零式水偵の形 1・
+  // 艦尾の両舷のカタパルト 2（機は載せない＝艦尾の細りで翼が船体の外へ出る）。高角砲・発射管・煙突は無い（ディーゼル）。艦尾の甲標的の口は資料で確かめられないので描かない。位置は推定（設計の既定）
+  nisshin: {
+    detail: {
+      turret: [0.03, 0.031, 1.1, 2], lifts: [0, 0, 1], tower: 'nisshin', aftHouse: [0.42, 0.53, 0.6], aftTower: 'nisshinGantry', stack: [0.2, 0.04, false],
+      casemates: null,
+      ha: [], haSize: [0.12, 0.02, 0.016, 1, 1.5],
+      aa3: [...pair(0.315, 0.36), ...pair(0.475, 0.4), ...pair(0.62, 0.41), ...pair(0.95, 0.2)],
+      aa1: [],
+      tubes: [], tubeSize: [0, 0, 0],
+      catapults: [[0.885, 0.24, 6], [0.885, -0.24, -6]], catapultSize: [0.075, 3.4],
+      planes: [], deck: [0.545, 0.845, 0.84, 0.78, 3], deckPlanes: [1, 0, 1],
+      cranes: [[0.425, 0.27, 0.395, 0.42], [0.425, -0.27, 0.395, -0.42], [0.525, 0.27, 0.555, 0.42], [0.525, -0.27, 0.555, -0.42]],
+      boats: pair(0.385, 0.3), boatSize: [4, 11],
+      lockers: [[0.075, 0.09], [0.075, -0.09], [0.975, 0.08]], yardHalfB: 0.3,
+      funnel: 'plain',
+    },
+    plank: [0.1, 0.52], breakwater: [0.095, 0.115, 0.66], ears: 0.04,
+  },
 };
 
 /** 塔の段の表（capital-layout-config の CAPITAL_TOWER_ROWS と同じ形: [幅, 長さ, 中心のずれ, 形 0 箱・1 八角・2 測距儀の腕・3 丸い方位盤, 探照灯の数]。下の段から上へ・最上段がいちばん小さい） */
-export const RAID_TOWER_ROWS: Readonly<Record<'kongo' | 'kongoAft' | 'yamato' | 'yamatoAft' | 'myoko' | 'nagara', readonly TowerRow[]>> = {
+export const RAID_TOWER_ROWS: Readonly<Record<'kongo' | 'kongoAft' | 'yamato' | 'yamatoAft' | 'myoko' | 'nagara' | 'nisshin' | 'nisshinGantry', readonly TowerRow[]>> = {
   // 金剛型の塔の艦橋（扶桑型より低い・上ほど前）と後ろの射撃指揮所
   kongo: [
     [0.78, 1, 0, 0, 0], [1, 0.32, 0.06, 0, 2], [0.62, 0.62, -0.04, 1, 0], [0.86, 0.2, -0.07, 0, 2], [0.5, 0.46, -0.1, 1, 0],
@@ -115,4 +135,7 @@ export const RAID_TOWER_ROWS: Readonly<Record<'kongo' | 'kongoAft' | 'yamato' | 
   // 妙高型の大きな箱の艦橋と、長良型の小さな艦橋（探照灯 2）
   myoko: [[0.92, 1, 0, 0, 0], [1, 0.4, -0.04, 0, 2], [0.68, 0.6, -0.08, 1, 0], [0.54, 0.36, -0.14, 0, 0], [0.84, 0.1, -0.15, 2, 0], [0.26, 0.16, -0.16, 3, 0]],
   nagara: [[0.9, 1, 0, 0, 0], [0.74, 0.6, -0.08, 1, 2], [0.76, 0.14, -0.14, 2, 0], [0.3, 0.22, -0.14, 3, 0]],
+  // v0.10.4 S2c: 日進の艦橋（探照灯 2）と、中央のガントリー（屋根を張ったクレーンの柱の組・内の高い屋根・上に後檣の台）
+  nisshin: [[0.9, 1, 0, 0, 0], [0.8, 0.56, -0.08, 1, 2], [0.78, 0.12, -0.14, 2, 0], [0.28, 0.2, -0.14, 3, 0]],
+  nisshinGantry: [[1, 1, 0, 0, 0], [0.7, 0.84, 0, 0, 0], [0.22, 0.2, 0, 3, 0]],
 };

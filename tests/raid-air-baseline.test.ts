@@ -1,7 +1,7 @@
 // v0.10.4 S2（ユーザーの決め U-A12: 空母なし・10 面ほどから艦隊の水上機・水上機母艦は出してよい）の前に取った殴り込みの結果の指紋。
 // 水上機は data/raid.json の stages[].floatplanes のある面（10 面と、その艦隊を写す 11 面から）だけに作る＝1〜9 面の夜は S2 の前と 1 ビットも同じ、を固める。
 // 指紋は S2 の前（d22851f）の世界で取った値: 模擬の記録（RaidTrial）の決まった欄だけの写し（後で欄が増えても変わらない）と、1・9 面の 60 ステップおきの位置の跡。
-// 10 面は水上機を切った data の写し（floatplanes を null）で同じ指紋になる＝水上機の無い夜は S2 の前と同じ、を確かめる。
+// 10 面は水上機を切った data の写し（floatplanes を null・v0.10.4 S2c の水上機母艦 日進を除く）で同じ指紋になる＝水上機の無い夜は S2 の前と同じ、を確かめる。
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
@@ -48,10 +48,13 @@ describe('殴り込みの水上機（v0.10.4 S2）の前の指紋: 水上機の�
   it.each([1, 2, 3, 4, 5, 6, 7, 8, 9])('%i 面: 3 つの編成 × 2 つの seed の記録が S2 の前と同じ', (n) => {
     expect(stageHash(raidSetup(n))).toBe(BEFORE[n]);
   });
-  it('10 面: 水上機を切った data（floatplanes を null）では S2 の前と同じ', () => {
+  it('10 面: 水上機を切った data（floatplanes を null・S2c の水上機母艦 日進を除く）では S2 の前と同じ', () => {
     const data = raidDataWith((raid) => {
       const st = (raid['stages'] as Record<string, unknown>[])[9]!;
       if ('floatplanes' in st) st['floatplanes'] = null;
+      const escorts = st['escorts'] as Record<string, unknown>[];
+      const k = escorts.findIndex((e) => e['enemy_id'] === 'ijn_seaplane_tender_nisshin');
+      if (k >= 0) escorts.splice(k, 1);
     });
     expect(stageHash(buildRaidSetup(data, 10))).toBe(BEFORE[10]);
   });

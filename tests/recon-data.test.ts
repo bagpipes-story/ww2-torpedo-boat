@@ -57,7 +57,7 @@ describe('起動時の検査（V-N1〜V-N4）', () => {
     expect(build((d) => (reconOf(d)['track_s'] = 60))).not.toThrow();
     expect(build((d) => (reconOf(d)['radio_fail_chance'] = 1.01))).toThrow(/recon\.radio_fail_chance は 0〜1（1\.01）/);
     expect(build((d) => (reconOf(d)['radio_min_damage'] = 0))).toThrow(/recon\.radio_min_damage は正（0）/);
-    expect(build((d) => (reconOf(d)['identify_class'] = 'carrier'))).toThrow(/recon\.identify_class は destroyer・heavy_cruiser・battleship・light_cruiser のどれか（carrier）/);
+    expect(build((d) => (reconOf(d)['identify_class'] = 'carrier'))).toThrow(/recon\.identify_class は destroyer・heavy_cruiser・battleship・light_cruiser・seaplane_tender のどれか（carrier）/);
     expect(build((d) => (reconOf(d)['source'] = ''))).toThrow(/recon\.source は空でない文字列/);
     expect(build((d) => delete relayOf(d)['label_ja'])).toThrow(/recon\.relay の鍵はちょうど x_m・y_m・radius_m・label_ja（x_m・y_m・radius_m）（V-N1/);
     expect(build((d) => (relayOf(d)['radius_m'] = 0))).toThrow(/recon\.relay の x_m・y_m は数・radius_m は正（V-N1/);

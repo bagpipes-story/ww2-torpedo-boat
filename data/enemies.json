@@ -1687,6 +1687,94 @@
         "history": "historical (PT ボートとの交戦: 1944-10-25 3 時ごろのスリガオ海峡で、PT-137 が駆逐艦を狙った魚雷が深く走って下を抜け、後ろの阿武隈に当たった（30 名戦死・速力 10 kt に。スリガオの夜に PT が当てた唯一の魚雷）。1942-10-13〜14 のガダルカナルでは長良型の五十鈴が金剛・榛名の砲撃部隊にいた（combinedfleet・NHHC の H-Gram 038。medium）)"
       },
       "notes": "v0.10.4 S0。殴り込みの 6・8・9・10 面の軽巡（護衛。S1 で面の番号を直した＝S0 の初めの並びのまま書いていた）。13 任務は使わない。絵は v0.10.4 S1 から長良型の形（tex-cruiser-nagara。S0 は駆逐艦の代用）。"
+    },
+    {
+      "id": "ijn_seaplane_tender_nisshin",
+      "faction": "IJN",
+      "name_ja": "水上機母艦（日進）",
+      "ship_class": "seaplane_tender",
+      "length_m": 192.5,
+      "beam_m": 19.7,
+      "speed_max_kt": 28,
+      "speed_typical_kt": 18,
+      "turn_rate_deg_s": 1.2,
+      "accel_mps2": 0.2,
+      "hull_hp": 800,
+      "hull_circles": 8,
+      "torpedo_hits_to_sink": 3,
+      "guns": [
+        {
+          "id": "main_140mm",
+          "count": 6,
+          "range_m": 15000,
+          "effective_night_m": 4500,
+          "rof_per_min": 6,
+          "damage": 40,
+          "shell_speed_mps": 400,
+          "dispersion_m": 160,
+          "splash_radius_m": 8,
+          "fire_chance": 0.4,
+          "engine_damage_chance": 0.3
+        },
+        {
+          "id": "aa_25mm",
+          "count": 6,
+          "range_m": 2000,
+          "effective_night_m": 1200,
+          "rof_per_min": 120,
+          "damage": 4,
+          "shell_speed_mps": 500,
+          "dispersion_m": 70,
+          "splash_radius_m": 3,
+          "fire_chance": 0.05,
+          "engine_damage_chance": 0.05
+        }
+      ],
+      "searchlight": {
+        "range_m": 3500,
+        "cone_deg": 12,
+        "sweep_deg_s": 20,
+        "on_delay_s": 2.5
+      },
+      "starshell": {
+        "range_m": 7000,
+        "illum_radius_m": 1800,
+        "duration_s": 25,
+        "cooldown_s": 60
+      },
+      "detection": {
+        "base_detect_m": 2400,
+        "reaction_delay_s": 0.8,
+        "torpedo_wake_detect_m": 2000,
+        "wake_spot_rate_per_s": 0.2
+      },
+      "evasion": {
+        "mode": "comb_tracks",
+        "turn_toward_wakes": true,
+        "evade_turn_rate_deg_s": 1.5,
+        "speed_boost_kt": -6
+      },
+      "ram": {
+        "enabled": false,
+        "trigger_m": 0,
+        "give_up_m": 0,
+        "stall_s": 0,
+        "cooldown_s": 0,
+        "turn_rate_bonus_deg_s": 0
+      },
+      "patrol": {
+        "edge_turn_margin_m": 800
+      },
+      "source": {
+        "length_m・beam_m・speed_max_kt": "historical (日進: 全長 192.5 m・水線の幅 19.71 m・28 kt・ディーゼル 2 軸（大きな煙突が無い）。資料で違う値（幅 21.0 m・20 m、速力 24・26 kt）は少数（Wikipedia の日進・Navypedia・Pacific Wrecks の抜粋。medium）)",
+        "ship_class": "design (v0.10.4 S2c。新しい艦種 seaplane_tender（config/column-mission-data の SHIP_CLASSES に足した。旗艦にはなれない＝RAID_FLAGSHIP_CLASSES は戦艦と重巡・水上機を積める＝config/raid-data の RAID_FLOATPLANE_CLASSES）。ユーザーの決め U-A12「水上機母艦（千代田など）は出してもいい」と U-A14「千歳だと途中で航空母艦に改修されてしまうので、日進か瑞穂にしましょう」＝日進（ソロモンで 1942〜43 年に夜の高速輸送を務めた・空母に改装されていない。瑞穂は 1942-05 に沈みソロモンにいない）)",
+        "torpedo_hits_to_sink": "design (v0.10.4 S2c。3 本: 巡洋艦ほどの船体（基準 11,317 t）だが装甲が薄く航空燃料を積む。史実の日進は 1943-07-22 にブーゲンビル海峡で米機の爆弾 3〜6 発（資料で違う）を受け、航空燃料が誘爆して約 20 分で沈んだ（combinedfleet・Wikipedia・Pacific Wrecks。medium）。殴り込みの護衛のときの本数)",
+        "guns": "historical (竣工時の日進: 14 cm 50 口径連装砲塔 3 基 6 門を艦橋の前に（2 基が甲板の高さ・1 基が背負い式）・25 mm 三連装 8 基 24 門（資料で 18 門・12 門も）・高角砲は無い（Wikipedia・Navypedia・Naval Encyclopedia の抜粋。medium）) / design (v0.10.4 S2c。count は片舷に向く数: 14 cm 6（中心線の 3 基はどちらの舷へも向く）・25 mm 6。14 cm の値は長良型と同じ 14 cm 50 口径（1 発 40・夜の有効 4,500 m・6 発/分）で、味方の駆逐艦を先に撃つ組（raid.json の enemy.ship_fire.priority_gun_ids の main_140mm）。雷撃は置かない)",
+        "searchlight・starshell・detection": "design (v0.10.4 S2c。最上・妙高型と同じ値)",
+        "others": "design (v0.10.4 S2c。巡航 18 kt。旋回 1.2°/秒・加速 0.2・回避の転舵 1.5°/秒・−6 kt は重巡と同じ。体当たりはしない。hull_hp 800 は記録の検査のための値。hull_circles 8（最上・妙高型と同じ）。縁の余白 800 m は重巡と同じ)",
+        "history": "historical (ソロモンでの夜: 1942-10 にガダルカナルへの高速輸送（「東京急行」の最大の艦。10 月 3・8・11・14 日に 15 cm 榴弾砲と兵を夜のタサファロングへ）。10 月 11〜12 日は城島少将の増援の隊（千歳と駆逐艦 6）にいて、同じ夜にサボ島沖の海戦があった（米艦隊はこの隊と交戦していない）。輸送の上空の水上機は千歳と R 方面航空部隊の機で、日進の機が戦った記録・PT ボートを襲った記録は見つからない（NHHC・combinedfleet・Wikipedia の抜粋。medium）) / design (殴り込みの 10 面に置くのはゲームの想定: 日進は 1943-07 に沈み、10 面の大和の艦隊ももしもの設定)"
+      },
+      "notes": "v0.10.4 S2c。殴り込みの 10 面の水上機母艦（護衛・艦隊の後ろ 2,000 m・夜の水上機の主な母艦）。13 任務は使わない。絵は 1942 年の竣工時の日進の形（tex-tender-nisshin。殴り込みの戦闘の始めに 1 回）。"
     }
   ]
 }

@@ -29,8 +29,8 @@ export const RAID_EV_AIR_DOWN = 23; // 乗っている隊の機銃が水上機�
 export const RAID_EV_AIR_FLARE_ME = 24; // 乗っている隊が照明弾で照らされた（「照明弾！」）
 export const RAID_EV_AIR_RUN_ME = 25; // 乗っている隊が爆撃進路に入られた（「爆撃進路！ 転舵でかわせ」）
 
-/** v0.10.4 S0: 護衛の知らせの艦種（記録の ship_class。番号が出来事の値＝駆逐艦は 0 で今までの知らせと同じ。ほかの艦種の記録は駆逐艦の扱い） */
-export const RAID_SHIP_CLASS_IDS = ['destroyer', 'light_cruiser', 'heavy_cruiser', 'battleship'] as const;
+/** v0.10.4 S0: 護衛の知らせの艦種（記録の ship_class。番号が出来事の値＝駆逐艦は 0 で今までの知らせと同じ。ほかの艦種の記録は駆逐艦の扱い）。水上機母艦は v0.10.4 S2c（末尾＝前の番号は同じ） */
+export const RAID_SHIP_CLASS_IDS = ['destroyer', 'light_cruiser', 'heavy_cruiser', 'battleship', 'seaplane_tender'] as const;
 
 export interface RaidEventLog {
   /** 書いた数（通し番号。0 は何も無い） */
