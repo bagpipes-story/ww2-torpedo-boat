@@ -1,0 +1,73 @@
+// v0.10.4 S2（ユーザーの決め U-A12: 空母なし・10 面ほどから艦隊の水上機・水上機母艦は出してよい）の前に取った殴り込みの結果の指紋。
+// 水上機は data/raid.json の stages[].floatplanes のある面（10 面と、その艦隊を写す 11 面から）だけに作る＝1〜9 面の夜は S2 の前と 1 ビットも同じ、を固める。
+// 指紋は S2 の前（d22851f）の世界で取った値: 模擬の記録（RaidTrial）の決まった欄だけの写し（後で欄が増えても変わらない）と、1・9 面の 60 ステップおきの位置の跡。
+// 10 面は水上機を切った data の写し（floatplanes を null）で同じ指紋になる＝水上機の無い夜は S2 の前と同じ、を確かめる。
+import { createHash } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { gameData } from '../src/config/game-data';
+import { runRaidNight, type RaidTrial } from '../src/core/raid-sim';
+import type { RaidSetup } from '../src/core/raid-types';
+import { buildRaidSetup, raidForceOf } from '../src/systems/raid-setup';
+import { RAID_RULES, raidDataWith, raidRun, raidSetup, raidWorld } from './raid-kit';
+
+const sha = (s: string): string => createHash('sha256').update(s).digest('hex').slice(0, 16);
+const r6 = (v: number): number => Math.round(v * 1e6) / 1e6;
+
+/** 記録の決まった欄だけ（S2 の前の RaidTrial の欄。新しい欄は見ない） */
+function projection(t: RaidTrial): unknown[] {
+  return [
+    t.seed, t.end, t.win, r6(t.endS), t.steps, t.fired, t.hits, t.flagshipHits, t.escortsSunk, t.boatsSunk, t.boats, t.alliesSunk, t.allyGunHits, t.magazine, t.shotDown, t.autoPick,
+    t.squads.map((q) => [q.role, q.decoyed, q.fired, q.hits, q.sunk, r6(q.firstFireS), r6(q.firstFireRangeM), q.detectedBeforeFire]),
+  ];
+}
+
+const FORCES: readonly (readonly [number, number])[] = [[1, 0], [4, 2], [8, 3]];
+const SEEDS = [1, 2];
+
+function stageHash(setup: RaidSetup): string {
+  const rows: unknown[] = [];
+  for (const [sq, dd] of FORCES) for (const seed of SEEDS) rows.push(projection(runRaidNight(setup, raidForceOf(sq, dd, 'auto'), seed)));
+  return sha(JSON.stringify(rows));
+}
+
+/** S2 の前の指紋（面 → 3 つの編成 × 2 つの seed の記録の写し） */
+const BEFORE: Readonly<Record<number, string>> = {
+  1: 'a2d380f13c4f0649',
+  2: '4763aa7600b897ec',
+  3: '8e4ecaa1df07a759',
+  4: '9ebd4f43ce7d4998',
+  5: 'ac76de3f5c90017e',
+  6: 'c8b70bbba1d4e8ba',
+  7: '16c59882344dc1a3',
+  8: 'd24e04dba8772105',
+  9: '4bbfad5658009048',
+  10: 'f06dd2f47f0c8b7a',
+};
+
+describe('殴り込みの水上機（v0.10.4 S2）の前の指紋: 水上機の無い面は 1 ビットも変わらない', () => {
+  it.each([1, 2, 3, 4, 5, 6, 7, 8, 9])('%i 面: 3 つの編成 × 2 つの seed の記録が S2 の前と同じ', (n) => {
+    expect(stageHash(raidSetup(n))).toBe(BEFORE[n]);
+  });
+  it('10 面: 水上機を切った data（floatplanes を null）では S2 の前と同じ', () => {
+    const data = raidDataWith((raid) => {
+      const st = (raid['stages'] as Record<string, unknown>[])[9]!;
+      if ('floatplanes' in st) st['floatplanes'] = null;
+    });
+    expect(stageHash(buildRaidSetup(data, 10))).toBe(BEFORE[10]);
+  });
+  it.each([[1, '8a7417619b7df7ac'], [9, '33cbe322cf77bd54']] as const)('%i 面の 4 隊＋駆逐艦 2・seed 7 の 60 ステップおきの位置の跡が S2 の前と同じ', (n, want) => {
+    const w = raidWorld(4, 2, 'auto', 7, raidSetup(n));
+    const trace: number[] = [];
+    raidRun(w, 420, (x) => {
+      if (x.steps % 60 !== 0) return;
+      for (const b of x.boats) trace.push(r6(b.state.x), r6(b.state.y), b.afloat ? 1 : 0);
+      for (const s of x.ships) trace.push(r6(s.state.x), r6(s.state.y), s.hitsTaken);
+    });
+    trace.push(w.end, w.steps);
+    expect(sha(JSON.stringify(trace))).toBe(want);
+  });
+  it('data の検査はそのまま通る', () => {
+    expect(RAID_RULES.stages.length).toBeGreaterThanOrEqual(10);
+    expect(gameData.raid).toBeTruthy();
+  });
+});
