@@ -72,7 +72,7 @@ describe('殴り込みの夜の水上機の世界（10 面）', () => {
     expect(a.air).toEqual(b.air);
     expect(a.endS).toBe(b.endS);
   });
-  it('航跡の無い隊（止まった隊）には機が寄らない（PT-109 の夜の規則）', () => {
+  it('航跡の無い隊（止まった隊）には機が寄らない（史実の夜の PT が航跡を消してやり過ごした形）', () => {
     const w = raidWorld(4, 0, 'auto', 5, S10);
     for (let i = 0; i < w.squads.length; i++) {
       raidSetManual(w, i, true);
