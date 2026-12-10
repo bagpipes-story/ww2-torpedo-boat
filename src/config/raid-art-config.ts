@@ -68,3 +68,10 @@ export const RAID_MAIN_COLUMN_SLOTS = 18;
 export const RAID_ENEMY_TORPEDO_TINT = 0xffa080;
 export const RAID_ENEMY_WAKE_ALPHA_FACTOR = 0.5;
 export const RAID_ENEMY_WAKE_DOT_POOL = 120;
+
+/**
+ * v0.10.4 S2（ユーザーの決め U-A12）: 夜の水上機の絵（systems/raid-air-view。見た目だけ＝世界は読むだけ）。照明弾の光の濃さは任務の照明弾（STARSHELL_ALPHA）の 0.7 倍
+ * （殴り込みは照明弾が何発も重なる＝重ね塗りで画面が白くならないように）・艇に当たった爆弾の爆発は大きい爆発の 0.5 倍（沈めば沈みの大きい爆発が別に出る）
+ */
+export const RAID_FLARE_ALPHA_FACTOR = 0.7;
+export const RAID_BOMB_BLAST_SIZE = 0.5;

@@ -1,6 +1,7 @@
 // 殴り込みモード（v0.10.0 S0・S0b で全体方針と面。data/raid.json。CLAUDE.md §2「殴り込みモード」）の data の形の検査（V-G1）と読み出し。Phaser 非依存・起動時に 1 回だけ。
 // 名前の注: core/sortie の RaidParams・RAID_* は「港内空襲」（v0.4.0）。殴り込みの型はこのファイルと core/raid-*.ts の Raid〜（RaidRules・RaidSetup・RaidWorld…）で、sortie の物は読まない。
 // ほかの記録（艇・魚雷・艦）との突き合わせ（V-G2〜V-G6）は config/raid-data。例外は鍵を名指す日本語（ほかの *-data と同じ作法）。
+import { raidAirRuleFromData, raidFloatplanesFromData, type RaidAirRule, type RaidDataReader, type RaidFloatplaneRule } from './raid-air-data';
 import { isMoonPhase, type MoonPhase } from './visibility';
 
 /**
@@ -42,6 +43,8 @@ export interface RaidStageRule {
   readonly defenseFactor: number;
   readonly winMinPct: number | null;
   readonly winMaxPct: number | null;
+  /** v0.10.4 S2（ユーザーの決め U-A12）: 夜の水上機（積む艦と発進の数。無い面は null＝今の世界のまま。6 面からの伸びは最後の手作りの面の写し） */
+  readonly floatplanes: RaidFloatplaneRule | null;
 }
 
 /** data/raid.json の値（単位は data のまま: m・度・実秒・kt）。艇・魚雷・艦の値は入っていない（config/raid-data と systems/raid-setup が記録から足す） */
@@ -88,6 +91,8 @@ export interface RaidRules {
       readonly shipIds: readonly string[]; readonly torpedoId: string; readonly torpedoes: number; readonly salvo: number; readonly salvoGapS: number; readonly fireRangeM: number;
       readonly spreadDeg: number; readonly aimErrorDeg: number; readonly tubeArcDeg: readonly [number, number]; readonly tubePositions: readonly number[]; readonly hitsToSinkAlly: number;
     };
+    /** v0.10.4 S2: 夜の水上機の規則（全部の面で同じ。面ごとの発進は stages[].floatplanes。core/raid-air） */
+    readonly air: RaidAirRule;
   };
   readonly stages: readonly RaidStageRule[];
   readonly endless: {
@@ -127,10 +132,10 @@ const KEYS = {
   flank: ['standoff_m', 'fire_range_m', 'envelop_wait_max_s', 'wave_interval_s', 'wave_window_s', 'source'],
   deadline: ['approach_factor', 'margin_s', 'source'],
   auto: ['decoy_min_squads', 'assault_below_s', 'envelop_min_escorts', 'switch_detected_s', 'switch_to', 'source'],
-  enemy: ['start', 'jitter', 'station_gain_per_s', 'station_slack_m', 'retarget_ratio', 'turn_away_m', 'shell_pool', 'ship_fire', 'torpedo_attack', 'source'],
+  enemy: ['start', 'jitter', 'station_gain_per_s', 'station_slack_m', 'retarget_ratio', 'turn_away_m', 'shell_pool', 'ship_fire', 'torpedo_attack', 'air', 'source'],
   shipFire: ['priority_gun_ids', 'shell_pool', 'ally_floor_ratio', 'ally_main_hits', 'source'],
   torpedoAttack: ['ship_ids', 'torpedo_id', 'torpedoes', 'salvo', 'salvo_gap_s', 'fire_range_m', 'spread_deg', 'aim_error_deg', 'tube_arc_deg', 'tube_positions', 'hits_to_sink_ally', 'source'],
-  stage: ['id', 'name_ja', 'flagship', 'escorts', 'fleet_speed_kt', 'zigzag_deg', 'zigzag_s', 'detection_multiplier', 'engaged_lookout_factor', 'radar_picket', 'duration_s', 'torpedo_defense_factor', 'target_win_pct', 'source'],
+  stage: ['id', 'name_ja', 'flagship', 'escorts', 'fleet_speed_kt', 'zigzag_deg', 'zigzag_s', 'detection_multiplier', 'engaged_lookout_factor', 'radar_picket', 'duration_s', 'torpedo_defense_factor', 'target_win_pct', 'floatplanes', 'source'],
   endless: ['detection_multiplier_add', 'detection_multiplier_max', 'fleet_speed_add_kt', 'fleet_speed_max_kt', 'zigzag_s_factor', 'zigzag_s_min', 'torpedo_defense_factor_add', 'torpedo_defense_factor_max', 'flagship_hits_add', 'source'],
   allies: ['destroyers_max', 'enemy_id', 'torpedo_id', 'torpedoes', 'torpedo_range_m', 'lit_torpedo_range_m', 'torpedo_spread_deg', 'gun_range_m', 'sight_m', 'hold_range_m', 'detect_factor', 'start_x_m', 'start_y_m', 'shell_pool', 'aim_error_deg', 'tube_arc_deg', 'tube_positions', 'gun_target_ids', 'source'],
   sim: ['gear', 'bands', 'source'],
@@ -196,6 +201,9 @@ const hitsRange = (r: Rec, k: string, path: string): [number, number] => {
   return [v[0]!, v[1]!];
 };
 
+/** v0.10.4 S2: 水上機の data（core/raid-air-data）へ渡す読みの補助 */
+const READER: RaidDataReader = { block, num, pos, str, bad };
+
 /** 手作りの面の数（V-G1: stages はちょうどこの数・id は 1〜。v0.10.4 S0 で 5 → 10＝ユーザーの要望「敵艦数が増えたり、戦艦の数が増えたり」の 6〜10 面） */
 export const RAID_HANDMADE_STAGES = 10;
 
@@ -230,6 +238,7 @@ function stageFromData(raw: unknown, i: number): RaidStageRule {
     id, nameJa: str(r, 'name_ja', path), flagship: { enemyId: str(fl, 'enemy_id', `${path}.flagship`), hitsToSink: hits as number | null }, escorts,
     fleetSpeedKt: pos(r, 'fleet_speed_kt', path), zigzagDeg: num(r, 'zigzag_deg', path, 0, 60), zigzagS: pos(r, 'zigzag_s', path), detectionMultiplier: pos(r, 'detection_multiplier', path),
     engagedLookoutFactor: num(r, 'engaged_lookout_factor', path, 0, 1), radarPicket, durationS: r['duration_s'] === null ? null : pos(r, 'duration_s', path), defenseFactor: num(r, 'torpedo_defense_factor', path, 0), winMinPct, winMaxPct,
+    floatplanes: raidFloatplanesFromData(READER, r, path, escorts.length),
   };
 }
 
@@ -308,6 +317,7 @@ export function raidRulesFromData(raw: unknown): RaidRules {
         fireRangeM: pos(ta, 'fire_range_m', 'enemy.torpedo_attack'), spreadDeg: num(ta, 'spread_deg', 'enemy.torpedo_attack', 0, 30), aimErrorDeg: num(ta, 'aim_error_deg', 'enemy.torpedo_attack', 0, 45),
         tubeArcDeg: tubeArc(ta, 'tube_arc_deg', 'enemy.torpedo_attack'), tubePositions: tubePositions(ta, 'tube_positions', 'enemy.torpedo_attack'), hitsToSinkAlly: num(ta, 'hits_to_sink_ally', 'enemy.torpedo_attack', 1, 8, true),
       },
+      air: raidAirRuleFromData(READER, en),
     },
     stages,
     endless: {

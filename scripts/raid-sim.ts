@@ -8,12 +8,14 @@
 //   GEAR（v0.10.3 U-A10: 帯は raid.json の sim.gear の装備を持った艇で測る＝既定。GEAR=none で装備なし・GEAR=<品の id の , 区切り> でその装備）。
 //   SETJ（v0.10.3 IP1: 鍵=JSON を ; 区切り＝配列や object をまるごと替える探り用。例 SETJ=stages.1.escorts=[...]）。
 //   FORCES（v0.10.3 IP1: 編成の並び。例 FORCES=4+2,6+2,8+3＝買い足しの進みの表。DOCTRINES=auto などで方針を絞る）。UPS（補強の id の , 区切り。例 UPS=raid_dd_far,raid_dd_repair）。
+// AIR=1（v0.10.4 S2。ユーザーの決め U-A12）: 夜の水上機の効き（同じ seed の夜を水上機なし＝面の floatplanes を null・あり で回す。STAGES 既定 10,11・FORCES 既定 4+2,8+3・DOCTRINES 既定 auto）。
+//   列: 勝ち（なし → あり）・差・照明弾の夜 %・照明弾/夜・爆弾/夜・爆弾の命中 %（艇に当たった爆弾 ÷ 投下）・爆弾で沈んだ艇 %（÷ 艇の数）・回避 %（回避 ÷ 爆撃進路）・発進/夜
 // 列: 勝ち・夜明け・撃尽（撃ち尽くした）・全滅・誘爆（弾薬庫で勝った）・旗命（旗艦への命中の平均と p10-中-p90）・撃（撃った本数）・命中%・壊（魚雷への射撃で壊された本数と 壊÷(壊＋命中)%）・艇沈%・駆沈・護沈・終秒・替（自動が方針を替えた夜 %）
 // 実行: npx esbuild scripts/raid-sim.ts --bundle --platform=node --format=esm --outfile=<scratch>/raid-sim.mjs && TABLE=2 node <scratch>/raid-sim.mjs
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gameData, type GameData } from '../src/config/game-data';
-import { validateRaid } from '../src/config/raid-data';
+import { raidDataNoAir, validateRaid } from '../src/config/raid-data';
 import { applyRaidGear, applyRaidUpgrades, raidEffectiveGear, raidSimGear, raidUpgradeIds } from '../src/config/raid-loadout';
 import { runRaidNight, type RaidTrial } from '../src/core/raid-sim';
 import { raidCellOf, type RaidCell } from '../src/core/raid-sim-cell';
@@ -84,7 +86,59 @@ const pct = (x: number): string => (Number.isFinite(x) ? `${x.toFixed(1)}%` : '�
 const fx = (x: number, d: number): string => (Number.isFinite(x) ? x.toFixed(d) : '—');
 const [fullSq, fullDd] = raidStandardForce(rules);
 
-if (env('PERF') === '1') {
+if (env('AIR') === '1') {
+  const off = raidDataNoAir(data);
+  const offRules = validateRaid(off);
+  const offSetups = new Map<number, RaidSetup>();
+  const offOf = (stage: number): RaidSetup => {
+    let s = offSetups.get(stage);
+    if (!s) offSetups.set(stage, (s = buildRaidSetup(off, stage, offRules)));
+    return s;
+  };
+  const forces = (env('FORCES') ?? '4+2,8+3').split(',').map((f) => f.split('+').map(Number) as [number, number]);
+  console.log(`[夜の水上機の効き N ${n}（seed ${seed0}〜${seed0 + n - 1}）]`);
+  console.log(`${'行'.padEnd(20)}勝ち(なし→あり)     差      照明弾の夜 照明/夜 爆弾/夜 爆命%  爆沈%  回避%  発進/夜`);
+  for (const stage of (env('STAGES') ?? `${rules.stages.length},${rules.stages.length + 1}`).split(',').map(Number)) {
+    for (const doctrine of (env('DOCTRINES') ?? 'auto').split(',')) {
+      for (const [sq, dd] of forces) {
+        const force = raidForceOf(sq, dd, doctrine);
+        let winA = 0;
+        let winB = 0;
+        let flareNights = 0;
+        let flares = 0;
+        let bombs = 0;
+        let bombHits = 0;
+        let sunk = 0;
+        let boats = 0;
+        let runs = 0;
+        let dodges = 0;
+        let launched = 0;
+        for (let i = 0; i < n; i++) {
+          if (runRaidNight(offOf(stage), force, seed0 + i).win) winA++;
+          const t = runRaidNight(setupOf(stage), force, seed0 + i);
+          if (t.win) winB++;
+          const a = t.air;
+          if (a === null) throw new Error(`${stage} 面に水上機が無い`);
+          if (a.flares > 0) flareNights++;
+          flares += a.flares;
+          bombs += a.bombsDropped;
+          bombHits += a.bombsHitting;
+          sunk += a.boatsSunk;
+          boats += t.boats;
+          runs += a.runs;
+          dodges += a.dodges;
+          launched += a.launched;
+        }
+        const wa = (100 * winA) / n;
+        const wb = (100 * winB) / n;
+        console.log(
+          `S${stage}:${doctrine}×${sq}+DD${dd}`.padEnd(21) + `${pct(wa)} → ${pct(wb)}`.padEnd(20) + `${(wb - wa).toFixed(1)}`.padEnd(8) + pct((100 * flareNights) / n).padEnd(11) + fx(flares / n, 2).padEnd(8) + fx(bombs / n, 2).padEnd(8) +
+            pct((100 * bombHits) / Math.max(1, bombs)).padEnd(7) + pct((100 * sunk) / Math.max(1, boats)).padEnd(7) + pct((100 * dodges) / Math.max(1, runs)).padEnd(7) + fx(launched / n, 2),
+        );
+      }
+    }
+  }
+} else if (env('PERF') === '1') {
   const reps = Number(env('REPS') ?? 50);
   for (const [stage, sq, dd] of [[1, 1, 0], [rules.stages.length, fullSq, fullDd]] as const) {
     const t0 = performance.now();

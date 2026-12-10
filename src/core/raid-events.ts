@@ -19,6 +19,11 @@ export const RAID_EV_ENEMY_TORPEDO = 15; // a＝撃った艦の番号（v0.10.1 
 export const RAID_EV_ALLY_TORPEDOED = 16; // a＝味方の駆逐艦の番号・b＝1 なら不発（v0.10.1 IP2。敵の魚雷が味方の駆逐艦に命中）
 export const RAID_EV_DOCTRINE_SET = 17; // a＝一時停止の画面で替えた全体方針（RAID_DOCTRINE_*。v0.10.1 S1b・ユーザーの決め U-A2。寄る前の隊から替わる）
 export const RAID_EV_DAWN_RUSH = 18; // 夜明けの締め切りで待っていた隊が突撃した（v0.10.3 IP2。夜に 1 回。core/raid-deadline）
+// v0.10.4 S2（ユーザーの決め U-A12）: 夜の水上機（core/raid-air。systems/raid-fx-bridge が書く）。23 は S2d の撃墜の予約
+export const RAID_EV_AIR_LAUNCH = 19; // 最初の発進（夜に 1 回）
+export const RAID_EV_AIR_FLARE = 20; // a＝照らされた隊（-1 は分からない）
+export const RAID_EV_AIR_BOMB_HIT = 21; // a＝狙われた隊・b＝当たった艇の数
+export const RAID_EV_AIR_GROUNDED = 22; // a＝飛べずに終わった機の数（積む艦が沈んだ）
 
 /** v0.10.4 S0: 護衛の知らせの艦種（記録の ship_class。番号が出来事の値＝駆逐艦は 0 で今までの知らせと同じ。ほかの艦種の記録は駆逐艦の扱い） */
 export const RAID_SHIP_CLASS_IDS = ['destroyer', 'light_cruiser', 'heavy_cruiser', 'battleship'] as const;

@@ -61,6 +61,7 @@ export class RaidBattle {
     this.fx = new RaidFxBridge(this.events, force.squads);
     this.w = createRaidWorld(setup, force, seed, this.fx);
     this.fx.w = this.w;
+    if (this.w.air !== null) this.w.air.fx = this.fx; // v0.10.4 S2: 夜の水上機の出来事（水上機のいる面だけ）
     this.stepper = new FixedStepper(setup.stepS, MAX_STEPS_PER_FRAME);
     this.silentCap = engineCap01(setup.boat);
     this.board(raidNextSquad(this.w, -1));

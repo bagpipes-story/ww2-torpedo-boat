@@ -10,7 +10,7 @@
 import type Phaser from 'phaser';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
 import {
-  RAID_MAIN_COLUMN_SLOTS, RAID_MAIN_MUZZLE_SCALE, RAID_MAIN_SHELL_ART, RAID_MAIN_SHELL_ART_FALLBACK, RAID_MUZZLE_POOL, RAID_SHAKE_NEAR_M, RAID_SPLASH_POOL,
+  RAID_BOMB_BLAST_SIZE, RAID_MAIN_COLUMN_SLOTS, RAID_MAIN_MUZZLE_SCALE, RAID_MAIN_SHELL_ART, RAID_MAIN_SHELL_ART_FALLBACK, RAID_MUZZLE_POOL, RAID_SHAKE_NEAR_M, RAID_SPLASH_POOL,
 } from '../config/raid-art-config';
 import { HIT_SHAKE_INTENSITY, HIT_SHAKE_MS, MUZZLE_FLASH_LIFETIME_S, MUZZLE_FLASH_SCALE, MUZZLE_FLASH_TINT, SPLASH_SCALE_HIT, SPLASH_SCALE_MISS } from '../config/ui-config';
 import type { RaidWorld } from '../core/raid-types';
@@ -110,6 +110,12 @@ export class RaidArt implements RaidFxOut {
     }
     this.mainColumns.play(x, y, art.column);
     sfxAt('splash_l', x, y);
+  }
+
+  /** v0.10.4 S2: 水上機の爆弾が艇に当たった（小さめの爆発。近ければ揺らす）。外れは splash の大きい水柱（任務の爆弾と同じ） */
+  bombBurst(x: number, y: number): void {
+    this.explosions.play(x, y, false, false, RAID_BOMB_BLAST_SIZE);
+    this.shakeNear(x, y);
   }
 
   torpedoHit(x: number, y: number, dud: boolean): void {

@@ -5,6 +5,7 @@
 // 陽動の機銃の閃光は flash_reveal_m まで見える。乱数: 雷跡の見張りは seed+52・砲の散布は seed+53（1 発 2 回）・艇の被害（火災・機関）は seed+54。
 // v0.10.1 IP2: 味方の駆逐艦がいる夜（w.split）は、艦の light の組（gunnery＝今の目標を照らして撃つ）の後に、砲の組（core/raid-enemy-guns。priority・main）と護衛の雷撃
 // （core/raid-enemy-torpedoes）を進める。いない夜は今のまま（gunnery は記録の全部の砲＝s.gunParams が kit.gunnery）。
+// v0.10.4 S2（ユーザーの決め U-A12）: 水上機のいる面は、照明弾の光の中の艇（core/raid-air の lit）を enemy.air.flare_reveal_m まで見つけ（煙幕の内でも）、探照灯なしで照らした扱いで撃つ（煙幕で線が切れていれば撃てない）。
 // v0.10.3 IP3（ユーザーの要望 2026-12-08「味方の駆逐艦が敵の主砲1発で沈むのが理不尽なので2,3発で沈むようにしてください」）: 主砲（main の組）のほかの組の命中は、味方の駆逐艦の HP を
 // 船体 × enemy.ship_fire.ally_floor_ratio より下へ削れない（下限より下なら何も引かない）＝沈めるのは主砲と魚雷。主砲 1 門で 2〜3 発（config/raid-data の V-G8）。
 import { clampToBounds, type BoatState } from './boat-motion';
@@ -75,6 +76,7 @@ function lookAndChoose(w: RaidWorld, s: RaidShip, realDt: number): void {
   const en = w.setup.rules.enemy;
   const sg = w.setup.stage;
   const flashM = w.setup.rules.doctrines.decoy.flashRevealM;
+  const air = w.air;
   const base = s.kit.baseDetectM * vis.moonFactor * vis.detectionMultiplier * sg.detectionMultiplier;
   const engaged = s.target >= 0;
   let near = -1;
@@ -98,6 +100,8 @@ function lookAndChoose(w: RaidWorld, s: RaidShip, realDt: number): void {
     }
     // レーダーの見張り艦に映っている unit は速さ・月・煙幕に依らず全艦に見える（面の radar_picket。無い面の表は 0 のまま）
     if (!seen && w.radarSeen[u] === 1) seen = true;
+    // v0.10.4 S2: 水上機の照明弾の光の中の艇は flare_reveal_m まで速さ・月・煙幕に依らず見える（任務と同じ。撃つのは煙幕で線が切れていない時だけ）。水上機のいない面は w.air が null
+    if (!seen && air !== null && air.lit[u] === 1 && d2 <= air.setup.flareReveal2) seen = true;
     if (seen) s.seenLeftS[u] = vis.detectHoldS;
     else if (s.seenLeftS[u]! > 0) s.seenLeftS[u]! -= realDt;
     if (s.seenLeftS[u]! > 0) {
@@ -235,7 +239,9 @@ export function stepRaidEnemy(w: RaidWorld, dt: number, realDt: number): void {
       updateGuns(g, s.state, far, false, 0, 0, gp, w.rng.enemyGun, realDt, dt, s.events);
     } else {
       const isBoat = s.target < boats.length;
-      updateIllumination(g, s.state, tgt, true, gp, realDt, raidSmokeBlocked(w, s.state.x, s.state.y, tgt.x, tgt.y));
+      // v0.10.4 S2: 照明弾の光の中の艇は探照灯なしで照らした扱い（星弾も撃たない。任務の externalLit と同じ）。水上機のいない面は false＝今のまま
+      const flareLit = isBoat && w.air !== null && w.air.lit[s.target] === 1;
+      updateIllumination(g, s.state, tgt, true, gp, realDt, raidSmokeBlocked(w, s.state.x, s.state.y, tgt.x, tgt.y), flareLit);
       if (g.illuminated && isBoat) {
         const b = boats[s.target]!;
         b.lit = true;

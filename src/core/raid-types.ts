@@ -4,6 +4,7 @@
 import type { BoatInput, BoatParams, BoatState, SeaBounds, SpeedStep } from './boat-motion';
 import type { DamageParams, DamageState, GunneryParams, GunneryState, HitOutcome, ShellEvents } from './gunnery';
 import type { MagazineLog, MagazinePlan } from './magazine-detonation';
+import type { RaidAir, RaidAirSetup } from './raid-air';
 import type { RaidRules } from './raid-data';
 import type { TorpedoDefenseParams, TorpedoDefenseState } from './torpedo-defense';
 import type { SeededRng } from './rng';
@@ -25,6 +26,9 @@ export const RAID_SEED_MAGAZINE = 58;
 /** v0.10.1 IP2: 味方の駆逐艦がいる夜の艦の砲の組（priority・main）の散布（core/raid-enemy-guns）と、護衛の雷撃の狙いのずれと信頼性（core/raid-enemy-torpedoes） */
 export const RAID_SEED_SHIP_GUN = 60;
 export const RAID_SEED_ENEMY_TORPEDO = 61;
+/** v0.10.4 S2: 夜の水上機（水上機のいる面だけ引く＝core/raid-air）の爆弾の狙いの散布（凍結の aimBomb が 1 回 2 回）と艇の被害（火災・機関）・AI の隊の回避（爆撃進路ごとに 1 回） */
+export const RAID_SEED_AIR = 62;
+export const RAID_SEED_AIR_DODGE = 63;
 
 /** 隊の段 */
 export const RAID_PH_APPROACH = 0;
@@ -136,6 +140,8 @@ export interface RaidSetup {
   readonly enemyTorpedo: TorpedoParams;
   readonly enemyReliability: TorpedoReliability;
   readonly enemyErraticBiasDeg: number;
+  /** v0.10.4 S2（ユーザーの決め U-A12）: 夜の水上機（面の floatplanes。無い面は null＝今の世界のまま） */
+  readonly air: RaidAirSetup | null;
 }
 
 /** 艇 1 隻（隊 squad の slot 番目。unit 番号は squad × 隊の隻数 + slot） */
@@ -369,6 +375,8 @@ export interface RaidWorld {
   /** v0.10.1 IP2: 護衛が撃った魚雷の本数と、味方の駆逐艦に当たった本数（不発を除く） */
   enemyTorpedoesFired: number;
   allyTorpedoHits: number;
+  /** v0.10.4 S2: 夜の水上機（setup.air のある面だけ。無い面は null＝新しい乱数 +62・+63 を引かない） */
+  readonly air: RaidAir | null;
 }
 /** 旗艦（0 番） */
 export const RAID_FLAGSHIP = 0;

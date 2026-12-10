@@ -1,0 +1,107 @@
+// 殴り込みモードの夜の水上機の絵（v0.10.4 S2。ユーザーの決め U-A12。core/raid-air の状態を読むだけ＝世界は 1 ビットも変えない・乱数を引かない）。
+// 任務の水上機（systems/enemy-seaplane）と同じ部品: 機（TEXTURE_KEYS.enemyAircraft を水上機の形で 1 回描き直す＝assets/aircraft-art の paintMissionAircraft）・照明弾の光（星弾の絵を
+// 照明弾の色で。濃さは config/raid-art-config の RAID_FLARE_ALPHA_FACTOR 倍）・落ちる爆弾（爆発の輪の絵を灰色で）。発進ごとに 1 組を作る時だけ確保し、毎フレームは位置・向き・濃さと
+// 見える・見えないが変わった時だけ setVisible。機は凍結の seaplanePose（狙っている隊長艇からの相対）。着弾は systems/raid-fx-bridge の airOut の口で（当たれば小さめの爆発・外れは大きい水柱）。
+// 水上機のいない面は何も作らない。
+import type Phaser from 'phaser';
+import { paintMissionAircraft } from '../assets/aircraft-art';
+import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
+import { RAID_FLARE_ALPHA_FACTOR } from '../config/raid-art-config';
+import { BOMB_SCALE_FROM, BOMB_SCALE_TO, BOMB_TINT, SEAPLANE_FLARE_TINT, STARSHELL_ALPHA, STARSHELL_TEX_RADIUS_UNITS } from '../config/ui-config';
+import type { AircraftPose } from '../core/friendly';
+import type { RaidWorld } from '../core/raid-types';
+import { seaplaneActive, seaplanePose } from '../core/seaplane';
+import type { RaidAirOut } from './raid-fx-bridge';
+
+/** 着弾の見た目の口（systems/raid-art） */
+export interface RaidAirArt {
+  splash(x: number, y: number, hit: boolean): void;
+  bombBurst(x: number, y: number): void;
+}
+
+export class RaidAirView implements RaidAirOut {
+  private readonly planes: Phaser.GameObjects.Image[] = [];
+  private readonly flares: Phaser.GameObjects.Image[] = [];
+  /** 発進 × 爆弾の数 */
+  private readonly bombs: Phaser.GameObjects.Image[] = [];
+  private readonly planeShown: Uint8Array;
+  private readonly flareShown: Uint8Array;
+  private readonly bombShown: Uint8Array;
+  private readonly pose: AircraftPose = { dx: 0, dy: 0, headingDeg: 0, alpha: 0 };
+
+  constructor(scene: Phaser.Scene, private readonly w: RaidWorld, private readonly art: RaidAirArt) {
+    const air = w.air;
+    const n = air ? air.sorties.length : 0;
+    const per = air ? air.setup.plane.bombCount : 0;
+    this.planeShown = new Uint8Array(n);
+    this.flareShown = new Uint8Array(n);
+    this.bombShown = new Uint8Array(n * per);
+    if (air === null) return;
+    paintMissionAircraft(scene, w.setup.rules.enemy.air.planeId);
+    const p = air.setup.plane;
+    const flareScale = Math.sqrt(p.flareRadius2) / STARSHELL_TEX_RADIUS_UNITS / RENDER_SCALE;
+    for (let i = 0; i < n; i++) {
+      this.planes.push(scene.add.image(0, 0, TEXTURE_KEYS.enemyAircraft).setScale(1 / RENDER_SCALE).setDepth(DEPTH.aircraft).setVisible(false));
+      this.flares.push(scene.add.image(0, 0, TEXTURE_KEYS.starshell).setTint(SEAPLANE_FLARE_TINT).setAlpha(STARSHELL_ALPHA * RAID_FLARE_ALPHA_FACTOR).setDepth(DEPTH.light).setScale(flareScale).setVisible(false));
+      for (let k = 0; k < per; k++) this.bombs.push(scene.add.image(0, 0, TEXTURE_KEYS.explosionRing).setTint(BOMB_TINT).setDepth(DEPTH.shell).setVisible(false));
+    }
+  }
+
+  /** 着弾（systems/raid-fx-bridge から）: 艇に当たれば小さめの爆発・外れは大きい水柱 */
+  bombImpact(x: number, y: number, hits: number): void {
+    if (hits > 0) this.art.bombBurst(x, y);
+    else this.art.splash(x, y, true);
+  }
+
+  /** 毎フレーム（世界の後）: 機の位置・向き・濃さ、照明弾の薄れ、落ちる爆弾の位置と大きさ */
+  update(): void {
+    const air = this.w.air;
+    if (air === null) return;
+    const p = air.setup.plane;
+    for (let i = 0; i < air.sorties.length; i++) {
+      const o = air.sorties[i]!;
+      const s = o.state;
+      const show = o.launched && seaplaneActive(s);
+      const plane = this.planes[i]!;
+      if ((show ? 1 : 0) !== this.planeShown[i]) {
+        this.planeShown[i] = show ? 1 : 0;
+        plane.setVisible(show);
+      }
+      if (show) {
+        const q = seaplanePose(s, p, this.pose);
+        plane.setPosition(o.check.boat.x + q.dx, o.check.boat.y + q.dy).setAngle(q.headingDeg).setAlpha(q.alpha);
+      }
+      const f = s.ordnance.flare;
+      const lit = o.launched && f.leftS > 0;
+      const flare = this.flares[i]!;
+      if ((lit ? 1 : 0) !== this.flareShown[i]) {
+        this.flareShown[i] = lit ? 1 : 0;
+        flare.setVisible(lit);
+        if (lit) flare.setPosition(f.x, f.y);
+      }
+      if (lit) flare.setAlpha(STARSHELL_ALPHA * RAID_FLARE_ALPHA_FACTOR * Math.min(1, f.leftS / p.flareDurationS + 0.3));
+      const bombs = s.ordnance.bombs;
+      for (let k = 0; k < bombs.length; k++) {
+        const b = bombs[k]!;
+        const j = i * bombs.length + k;
+        const img = this.bombs[j]!;
+        if ((b.active ? 1 : 0) !== this.bombShown[j]) {
+          this.bombShown[j] = b.active ? 1 : 0;
+          img.setVisible(b.active);
+        }
+        if (!b.active) continue;
+        const t = 1 - Math.max(0, b.leftS) / p.bombFallFeelS;
+        img.setPosition(b.fromX + (b.aimX - b.fromX) * t, b.fromY + (b.aimY - b.fromY) * t).setScale((BOMB_SCALE_FROM + (BOMB_SCALE_TO - BOMB_SCALE_FROM) * t) / RENDER_SCALE);
+      }
+    }
+  }
+
+  destroy(): void {
+    for (const x of this.planes) x.destroy();
+    for (const x of this.flares) x.destroy();
+    for (const x of this.bombs) x.destroy();
+    this.planes.length = 0;
+    this.flares.length = 0;
+    this.bombs.length = 0;
+  }
+}

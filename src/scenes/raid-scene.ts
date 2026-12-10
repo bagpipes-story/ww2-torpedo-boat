@@ -11,9 +11,9 @@
 //   ?debug&raid の直行は &custom=<品の id>|all（任務の ?debug&custom と同じ語）で当てる。
 import Phaser from 'phaser';
 import { CAMERA_FOLLOW_LERP, DEBUG_CUSTOM_ALL, DEBUG_CUSTOM_ITEMS, REGISTRY_KEY_DATA, REGISTRY_KEY_INPUT, RENDER_SCALE, SCENE_KEYS, sortieSeed } from '../config/game-config';
-import { DEBUG_RAID_DOCTRINE, DEBUG_RAID_FORCE, DEBUG_RAID_SEED, DEBUG_RAID_STAGE } from '../config/debug-raid';
+import { DEBUG_RAID_AIRNOW, DEBUG_RAID_DOCTRINE, DEBUG_RAID_FORCE, DEBUG_RAID_NOAIR, DEBUG_RAID_SEED, DEBUG_RAID_STAGE } from '../config/debug-raid';
 import { getGameData, type GameData } from '../config/game-data';
-import { validateRaid } from '../config/raid-data';
+import { raidDataNoAir, validateRaid } from '../config/raid-data';
 import { raidEffectiveGear, raidSortieData, raidUpgradeIds } from '../config/raid-loadout';
 import { getRaidAllyCatalogue } from '../config/raid-store-data';
 import { getStoreCatalogue } from '../config/store-data';
@@ -28,6 +28,7 @@ import { clamp, degToRad } from '../core/units';
 import { drawSea } from '../entities/sea';
 import { ensureRaidTextures } from '../assets/raid-ship-art';
 import { RAID_REQ_MENU, RAID_REQ_NEXT, RAID_REQ_NONE, RAID_REQ_RETRY, RAID_REQ_TITLE, RaidBattle } from '../systems/raid-battle';
+import { RaidAirView } from '../systems/raid-air-view';
 import { RaidArt } from '../systems/raid-art';
 import { RaidBoatsView } from '../systems/raid-boats-view';
 import { RaidMgView } from '../systems/raid-mg-view';
@@ -58,6 +59,8 @@ export class RaidScene extends Phaser.Scene {
   private enemyTorps?: RaidTorpedoView;
   private mg?: RaidMgView;
   private art?: RaidArt;
+  /** v0.10.4 S2: 夜の水上機の絵（水上機のいない面は何も作らない） */
+  private air?: RaidAirView;
   private sea?: Phaser.GameObjects.Graphics;
   private readonly cam: RaidCamView = { headingDeg: 0, cameraZoom: 1, centerX: 0, centerY: 0 };
   /** カメラが追う点（戦闘の anchor を毎フレーム写す。startFollow の的） */
@@ -87,7 +90,8 @@ export class RaidScene extends Phaser.Scene {
     // 殴り込みで効く艇の装備と駆逐艦の補強だけを当てた写し（v0.10.3。?debug の all は品の表の全部）
     const gear = raidEffectiveGear(base, r0.gear.includes(DEBUG_CUSTOM_ALL) ? getStoreCatalogue(base).items.map((x) => x.id) : r0.gear);
     const upgrades = raidUpgradeIds(base, r0.upgrades.includes(DEBUG_CUSTOM_ALL) ? getRaidAllyCatalogue(base).allies.map((x) => x.id) : r0.upgrades);
-    const data = raidSortieData(base, gear, upgrades);
+    const sortie = raidSortieData(base, gear, upgrades);
+    const data = DEBUG_RAID_NOAIR ? raidDataNoAir(sortie) : sortie; // v0.10.4 S2: ?debug&raid の &noair は夜の水上機を切った写し
     const rules = validateRaid(data);
     const s = (this.raidStart = raidStartChecked(rules, r0.stage, r0.squads, r0.destroyers, r0.doctrine, r0.seed, r0.reseed, gear, upgrades));
     const setup = buildRaidSetup(data, s.stage, rules);
@@ -106,6 +110,9 @@ export class RaidScene extends Phaser.Scene {
     this.art = new RaidArt(this, w, { hulls: this.ships.hulls, allyHulls: this.ships.allyHulls, boatImgs: this.boats.imgs }, this.battle.anchor);
     this.battle.fx.out = this.art;
     this.battle.fx.aim = this.ships; // 砲口の閃光は艦の絵の砲座から（v0.10.1 IP1）
+    this.air = new RaidAirView(this, w, this.art); // v0.10.4 S2: 夜の水上機の絵（機・照明弾・落ちる爆弾）と着弾
+    this.battle.fx.airOut = this.air;
+    if (DEBUG_RAID_AIRNOW && w.air !== null) for (const o of w.air.sorties) o.check.forceTrigger = true; // ?debug&raid の &airnow: 哨戒点を待たずに航跡へ寄る
 
     const world = data.hitRateModel.world;
     this.zoomDefault = world.camera_zoom_default;
@@ -126,6 +133,7 @@ export class RaidScene extends Phaser.Scene {
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scene.stop(SCENE_KEYS.raidHud);
+      this.air?.destroy();
       this.art?.destroy();
       this.ships?.destroy();
       this.boats?.destroy();
@@ -133,6 +141,7 @@ export class RaidScene extends Phaser.Scene {
       this.enemyTorps?.destroy();
       this.mg?.destroy();
       this.sea?.destroy();
+      this.air = undefined;
       this.art = undefined;
       this.ships = undefined;
       this.boats = undefined;
@@ -163,6 +172,7 @@ export class RaidScene extends Phaser.Scene {
     this.enemyTorps!.update(realDt);
     this.mg!.update(realDt);
     this.art!.update(realDt);
+    this.air!.update();
     this.follow.set(b.anchor.x, b.anchor.y);
     this.updateZoom();
     this.updateLookAhead();

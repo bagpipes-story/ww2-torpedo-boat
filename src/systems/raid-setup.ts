@@ -4,9 +4,11 @@
 import { getBoatDamageParams, getBoatRecord, getBoatSmokeParams, getBoatTorpedoCount, getEnemyRecord, getEnemyShipGuns, getTorpedoRecord, getVisibilityParams, type GameData } from '../config/game-data';
 import { shipClassOf } from '../config/column-mission-data';
 import { magazineRuleOf } from '../config/magazine-data';
-import { getTorpedoDefenseParams, raidHullHp, torpedoWakeVisible, validateRaid } from '../config/raid-data';
+import { getRaidAirPlane, getTorpedoDefenseParams, raidHullHp, torpedoWakeVisible, validateRaid } from '../config/raid-data';
 import { FIXED_STEP_S } from '../config/step-config';
 import { boatParamsFromData } from '../core/boat-motion';
+import type { RaidAirSetup } from '../core/raid-air';
+import { raidSortieShips } from '../core/raid-air-data';
 import type { GunParams, GunneryParams } from '../core/gunnery';
 import { raidDoctrineIndex, raidStageRule, type RaidRules } from '../core/raid-data';
 import { RAID_SHIP_CLASS_IDS } from '../core/raid-events';
@@ -55,6 +57,21 @@ export function raidStageSetup(data: GameData, rules: RaidRules, n: number): Rai
   };
 }
 
+/**
+ * v0.10.4 S2（ユーザーの決め U-A12）: 面の夜の水上機（無い面は null）。機の値は任務と同じ凍結の式（seaplaneParamsFromData。航跡の閾値は殴り込みの艇の静音の上限・当たりは艇の半長・半幅）で、
+ * 照明弾で見つかる距離だけ enemy.air.flare_reveal_m に替える
+ */
+function raidAirSetup(data: GameData, rules: RaidRules, n: number, timeScale: number, boat: { silentMaxKt: number; halfLengthM: number; halfBeamM: number }): RaidAirSetup | null {
+  const base = rules.stages[Math.min(n, rules.stages.length) - 1]!;
+  const fp = raidStageRule(rules, n, getEnemyRecord(data, base.flagship.enemyId).torpedo_hits_to_sink).floatplanes;
+  if (fp === null) return null;
+  const a = rules.enemy.air;
+  return {
+    plane: { ...getRaidAirPlane(data, rules, timeScale, boat), flareRevealM: a.flareRevealM }, sortieShips: raidSortieShips(fp), airborneMax: fp.airborneMax, firstLaunchS: fp.firstLaunchS, launchGapS: fp.launchGapS,
+    flareReveal2: a.flareRevealM * a.flareRevealM, dodgeChance: a.dodgeChance, dodgeReactS: a.dodgeReactS, dodgeTurnDeg: a.dodgeTurnDeg, dodgeHoldS: a.dodgeHoldS, dodgeSpeed01: a.dodgeSpeed01,
+  };
+}
+
 /** data と面 → 1 夜の設定（夜ごとに変わらない。編成と seed は createRaidWorld へ）。rules を渡せば検査を繰り返さない */
 export function buildRaidSetup(data: GameData, stage = 1, checked?: RaidRules): RaidSetup {
   const rules = checked ?? validateRaid(data);
@@ -66,9 +83,11 @@ export function buildRaidSetup(data: GameData, stage = 1, checked?: RaidRules): 
   const enemyTorp = getTorpedoRecord(data, rules.enemy.torpedoAttack.torpedoId);
   const smoke = getBoatSmokeParams(data, rules.player.boatId);
   if (!smoke) throw new Error(`raid.json: ${rules.player.boatId} に煙幕が無い`);
+  const halfL = (boat.length_m * world.hit_scale) / 2;
+  const halfB = (boat.beam_m * world.hit_scale) / 2;
   return {
     rules, bounds: { width: rules.sea.widthM, height: rules.sea.heightM }, timeScale: world.time_scale, stepS: FIXED_STEP_S,
-    boat: boatParamsFromData(boat), boatHalfLengthM: (boat.length_m * world.hit_scale) / 2, boatHalfBeamM: (boat.beam_m * world.hit_scale) / 2, boatMarginM: (boat.length_m * world.sprite_scale) / 2,
+    boat: boatParamsFromData(boat), boatHalfLengthM: halfL, boatHalfBeamM: halfB, boatMarginM: (boat.length_m * world.sprite_scale) / 2,
     damage: getBoatDamageParams(data, rules.player.boatId), smoke, torpedoCount: getBoatTorpedoCount(data, rules.player.boatId),
     torpedo: torpedoParamsFromData(torp, launch.arming_distance_m, launch.erratic_period_s), reliability: torpedoReliabilityFromData(torp), erraticBiasDeg: torp.reliability.jitter_deg,
     torpedoWakeVisible: torpedoWakeVisible(data, rules.player.torpedoId), allyTorpedoWakeVisible: torpedoWakeVisible(data, rules.allies.torpedoId),
@@ -76,6 +95,7 @@ export function buildRaidSetup(data: GameData, stage = 1, checked?: RaidRules): 
     vis: getVisibilityParams(data, rules.sea.moon, false), stage: raidStageSetup(data, rules, stage),
     ally: shipKit(data, rules, rules.allies.enemyId, null, rules.allies.torpedoes, rules.allies.tubePositions), allyTorpedo: torpedoParamsFromData(allyTorp, launch.arming_distance_m, launch.erratic_period_s), allyReliability: torpedoReliabilityFromData(allyTorp), allyErraticBiasDeg: allyTorp.reliability.jitter_deg,
     enemyTorpedo: torpedoParamsFromData(enemyTorp, launch.arming_distance_m, launch.erratic_period_s), enemyReliability: torpedoReliabilityFromData(enemyTorp), enemyErraticBiasDeg: enemyTorp.reliability.jitter_deg,
+    air: raidAirSetup(data, rules, stage, world.time_scale, { silentMaxKt: boat.speed_bands_kt.silent_max, halfLengthM: halfL, halfBeamM: halfB }),
   };
 }
 
