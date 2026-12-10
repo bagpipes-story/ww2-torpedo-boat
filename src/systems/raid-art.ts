@@ -24,6 +24,7 @@ import type { RaidFxOut } from './raid-fx-bridge';
 import { buildRaidArtViews, type RaidArtViews } from './raid-art-views';
 import { SeaFx } from './sea-fx';
 import { registerSfxListener, sfxAt, sfxMusic, type SfxListenerPos } from './sfx-bus';
+import { SFX_CUE } from '../config/sfx-config';
 import { MUSIC_CTX_NONE } from '../config/sfx-music-config';
 import { SinkFx } from './sink-fx';
 import { SparkFx } from './spark-fx';
@@ -116,6 +117,15 @@ export class RaidArt implements RaidFxOut {
   bombBurst(x: number, y: number): void {
     this.explosions.play(x, y, false, false, RAID_BOMB_BLAST_SIZE);
     this.shakeNear(x, y);
+  }
+
+  /** v0.10.4 S2b: 照明弾が開いた音・爆弾の落ちる音（任務と同じ flare_pop・bomb_fall と冷却。systems/raid-air-view から） */
+  flareSound(x: number, y: number): void {
+    sfxAt('flare_pop', x, y, 1, 1, SFX_CUE.flareCooldownS);
+  }
+
+  bombFallSound(x: number, y: number): void {
+    sfxAt('bomb_fall', x, y, 1, 1, SFX_CUE.bombCooldownS);
   }
 
   /** v0.10.4 S2b: 機銃が水上機を撃墜した（空中の小さめの爆発。揺らさない） */
