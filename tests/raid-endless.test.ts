@@ -3,10 +3,10 @@
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
 import { getTorpedoDefenseParams, validateRaid } from '../src/config/raid-data';
-import { raidStageCorridorMargin, raidStageSpacing } from '../src/config/raid-endless-data';
+import { raidCorridorArcs, raidStageCorridorMargin, raidStageSpacing } from '../src/config/raid-endless-data';
 import { raidFloatplanesGrow } from '../src/core/raid-air-data';
 import { raidStageNameJa, raidStageRule } from '../src/core/raid-data';
-import { raidCorridorMargin, raidEndlessDefenseFactor, raidEndlessEscorts, raidEndlessNameJa, raidFlagshipHasTwin, raidStationClearance } from '../src/core/raid-endless';
+import { raidCorridorMargin, raidEndlessDefenseFactor, raidEndlessEscorts, raidEndlessNameJa, raidFlagLabelOn, raidStationClearance } from '../src/core/raid-endless';
 import type { RaidCell } from '../src/core/raid-sim-cell';
 import { RAID_END_NONE } from '../src/core/raid-types';
 import { createRaidWorld, stepRaidWorld } from '../src/core/raid-world';
@@ -121,14 +121,29 @@ describe('魚雷への射撃の艦隊の上限（v0.10.3 IP1 の画面写しの 
     expect(raidEndlessDefenseFactor(6, 6, 34, 0, 1.25)).toBe(6);
     expect(raidEndlessDefenseFactor(6, 6, 34, 34, 1.25)).toBe(6);
     expect(raidEndlessDefenseFactor(6, 6, 34, 68, 1.25)).toBeCloseTo(3.75, 12);
+    // 1 口あたりは最後の手作りの面の倍率を超えない（面の倍率が尾で伸びても・比が大きくても）
+    expect(raidEndlessDefenseFactor(8, 6, 34, 55, 2)).toBe(6);
   });
 });
 
 describe('位置の間隔と奇襲の道（V-G10 の幾何）', () => {
-  it('10 面の奇襲の道の余白は約 165 m・11 面からも狭くならない・どの面も位置が重ならない', () => {
+  it('待つ弧は一番前の筋の点の前 30° から一番後ろの筋まで（陽動のほかの 7 隊が同じ側の筋に並ぶ場合）', () => {
+    const arcs = raidCorridorArcs(RAID_RULES);
+    const st = RAID_RULES.doctrines.stealth;
+    const half = (((RAID_RULES.player.squadsMax - 2) / 2) * st.laneSpacingM * 180) / Math.PI / st.standoffM;
+    expect(arcs[0]!.radiusM).toBe(st.standoffM);
+    expect(arcs[0]!.fromDeg).toBeCloseTo(90 - st.arriveAheadDeg - half, 9);
+    expect(arcs[0]!.toDeg).toBeCloseTo(90 + half, 9);
+    expect(arcs[0]!.fromDeg).toBeLessThan(41); // 一番前の筋（約 20°）の分だけ正横より 50° ほど前まで
+  });
+  it('10 面の待ち伏せの道の余白は約 40 m・11 面からも狭くならない・どの面も位置が重ならない（初めの前の哨戒 335°・2,800 m の妙高型は道を塞いだ）', () => {
     const c10 = raidStageCorridorMargin(gameData, RAID_RULES, raidStageRule(RAID_RULES, 10, 6), 1.3);
-    expect(c10).toBeGreaterThan(164);
-    expect(c10).toBeLessThan(167);
+    expect(c10).toBeGreaterThan(39);
+    expect(c10).toBeLessThan(41);
+    const s16 = raidStageRule(RAID_RULES, 16, 6);
+    const old = { ...s16, escorts: s16.escorts.map((e, i) => (i === 11 ? { ...e, station: { bearingDeg: 335, rangeM: 2800 } } : e)) };
+    expect(old.escorts[11]!.enemyId).toBe('ijn_cruiser_myoko');
+    expect(raidStageCorridorMargin(gameData, RAID_RULES, old, 1.3)).toBeLessThan(0);
     for (let n = 10; n <= 10 + K; n++) {
       const s = raidStageRule(RAID_RULES, n, 6);
       expect(raidStageCorridorMargin(gameData, RAID_RULES, s, s.detectionMultiplier)).toBeGreaterThanOrEqual(c10 - 1e-6);
@@ -162,9 +177,11 @@ describe('1 夜（16 隻の艦隊）', () => {
       expect(fp(5)).toBe(fp(5));
     }
   }, 120_000);
-  it('旗艦の札は旗艦と同じ艦（武蔵）が護衛にいる面だけ（18 面から）', () => {
-    const need = (n: number): boolean => raidFlagshipHasTwin(createRaidWorld(buildRaidSetup(gameData, n), raidForceOf(1, 0, 'auto'), 1).ships.map((s) => s.kit.enemyId));
-    expect([1, 10, 11, 17].map(need)).toEqual([false, false, false, false]);
+  it('旗艦の札は 11 面からの面で旗艦と同じ艦（武蔵）が護衛にいる時だけ（18 面から）・手作りの 6〜9 面（旗艦と同じ型の護衛がいる）は出さない', () => {
+    const need = (n: number): boolean => raidFlagLabelOn(n, H, createRaidWorld(buildRaidSetup(gameData, n), raidForceOf(1, 0, 'auto'), 1).ships.map((s) => s.kit.enemyId));
+    // 6〜9 面は旗艦と同じ型の護衛がいる（金剛型・扶桑型・妙高型・金剛型）＝札を出さない（1〜10 面の絵は前と同じ）
+    for (const n of [6, 7, 8, 9]) expect(ids(n).slice(1)).toContain(ids(n)[0]);
+    expect([1, 6, 7, 8, 9, 10, 11, 17].map(need)).toEqual([false, false, false, false, false, false, false, false]);
     expect([18, 19, 30].map(need)).toEqual([true, true, true]);
   });
 });
@@ -185,7 +202,8 @@ describe('壊した 11 面からの data は Boot で止まる（V-G1・V-G10）
     ['class_max を超える', (d) => (((d['endless'] as Rec)['class_max'] as Rec)['ijn_battleship_fuso'] = 1), /V-G10.*steps\[2\].*class_max/],
     ['ships_max を超える', (d) => ((d['endless'] as Rec)['ships_max'] = 15), /V-G10.*steps\[4\].*ships_max/],
     ['位置が重なる', moveAdd(1, 0, 1200), /V-G10.*steps\[1\].*近すぎる/],
-    ['出発の余白の外', moveAdd(1, 180, 2600), /V-G3/],
+    ['出発の余白の外', moveAdd(1, 180, 2600), /V-G3.*endless\.steps\[1\] の 12 面/],
+    ['class_max の知らない id', (d) => (((d['endless'] as Rec)['class_max'] as Rec)['ijn_battleship_fusou'] = 2), /V-G10.*class_max の ijn_battleship_fusou/],
     ['奇襲の道を塞ぐ', moveAdd(1, 90, 2200), /V-G10.*steps\[1\].*奇襲の道/],
     ['艦隊の合計の比 0', (d) => ((d['endless'] as Rec)['torpedo_defense_fleet_max_ratio'] = 0), /V-G1.*torpedo_defense_fleet_max_ratio/],
     ['知らない補強', (d) => (((d['sim'] as Rec)['endless'] as Rec)['upgrades'] = ['raid_dd_nope']), /V-G10.*raid_dd_nope/],
@@ -221,6 +239,9 @@ describe('11 面からの曲線の検査（systems/raid-calibration の raidEndl
     expect(low.find((c) => c.id === `E2-${H + 1}`)!.ok).toBe(false);
     const shot = raidEndlessChecks(RAID_RULES, cellsOf([40, cell(35, 100, 12 + se.shotDownSlackPct + 2)]), [H, H + 1]);
     expect(shot.find((c) => c.id === `E3-${H + 1}`)!.ok).toBe(false);
+    // 測る行が無いまま「すべて ✓」にしない（10 面の行が無い・頼んだ面の行が無い）
+    expect(raidEndlessChecks(RAID_RULES, cellsOf([]), [H, H + 1]).map((c) => [c.id, c.ok])).toEqual([['E0', false]]);
+    expect(raidEndlessChecks(RAID_RULES, cellsOf([40]), [H, H + 1]).map((c) => [c.id, c.ok])).toEqual([[`E0-${H + 1}`, false]]);
     // 雑音の内の小さな上がりは同じ扱い
     expect(raidEndlessChecks(RAID_RULES, cellsOf([40, 34, 35]), [H, H + 1, H + 2]).find((c) => c.id === `E1-${H + 2}`)!.ok).toBe(true);
   });

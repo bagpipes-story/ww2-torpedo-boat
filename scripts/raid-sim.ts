@@ -172,7 +172,7 @@ if (env('AIR') === '1') {
       const c = raidCellOf(ts);
       cells.set(row.id, c);
       say(
-        `${row.id.padEnd(22)} 勝ち ${pct(c.winPct).padEnd(7)}旗命 ${fx(c.flagHitsMean, 2)}/${sg.kits[0]!.hitsToSink}`.padEnd(48) + ` 撃 ${fx(c.firedMean, 1)} 命中 ${pct(c.hitPct)} 壊 ${pct(c.firedMean > 0 ? (100 * c.shotDownMean) / c.firedMean : 0)}（撃ったうち） 艇沈 ${pct(c.boatsSunkPct)} 駆沈 ${fx(c.alliesSunkMean, 2)} 護沈 ${fx(c.escortsSunkMean, 2)}` +
+        `${row.id.padEnd(22)} N ${String(c.n).padEnd(4)} 勝ち ${pct(c.winPct).padEnd(7)}旗命 ${fx(c.flagHitsMean, 2)}/${sg.kits[0]!.hitsToSink}`.padEnd(48) + ` 撃 ${fx(c.firedMean, 1)} 命中 ${pct(c.hitPct)} 壊 ${pct(c.firedMean > 0 ? (100 * c.shotDownMean) / c.firedMean : 0)}（撃ったうち） 艇沈 ${pct(c.boatsSunkPct)} 駆沈 ${fx(c.alliesSunkMean, 2)} 護沈 ${fx(c.escortsSunkMean, 2)}` +
           ` | 艦 ${sg.kits.length}（戦艦 ${bb}）口 ${mouths} 率 ${fx(sg.defense.killRatePerS, 4)}`,
       );
     }
@@ -180,7 +180,8 @@ if (env('AIR') === '1') {
     if (out) writeFileSync(out, JSON.stringify({ lines, cells: [...cells.entries()] }));
   }
   if (env('TABLE') === '2') {
-    const have = [...new Set([...cells.keys()].map((id) => Number(id.slice(1, id.indexOf(':')))))].sort((x, y) => x - y);
+    // IN で合わせた時は表にある面、それ以外は頼んだ面（行が無ければ E0 の ✗）
+    const have = merged ? [...new Set([...cells.keys()].map((id) => Number(id.slice(1, id.indexOf(':')))))].sort((x, y) => x - y) : stages;
     const checks = raidEndlessChecks(rules, cells, have);
     say(`11 面からの曲線（${merged ? '行ごとの N は上の表' : `N ${n}`}）:\n  ${checks.map((x) => `${x.id} ${x.text} ${x.ok ? '✓' : '✗'}`).join('\n  ')}`);
     const bad = checks.filter((x) => !x.ok);

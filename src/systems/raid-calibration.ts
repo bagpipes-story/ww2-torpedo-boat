@@ -115,7 +115,7 @@ function seDiffPct(p1: number, n1: number, p2: number, n2: number): number {
 /**
  * v0.10.4 S3: 11 面からの曲線の ✓/✗（stages は表にある面の番号＝昇順。最後の手作りの面を入れる）。
  * E1 前の面より易しくない（差が 2 標準誤差の内なら同じ扱い）・E2 steps の面（10+1〜10+steps）は 勝ち(10) × decay_min^k − 2SE 〜 勝ち(10) × decay_max^k + 2SE・
- * E3 銃撃で壊れた魚雷 ÷ 撃った魚雷 は最後の手作りの面 ＋ shot_down_slack_pct 点の内
+ * E3 銃撃で壊れた魚雷 ÷ 撃った魚雷 は最後の手作りの面 ＋ shot_down_slack_pct 点の内。E0 測る行が無い（最後の手作りの面の行・stages の面の行）＝✗（行が無いまま「すべて ✓」にしない）
  */
 export function raidEndlessChecks(rules: RaidRules, cells: ReadonlyMap<string, RaidCell>, stages: readonly number[]): RaidCheck[] {
   const H = rules.stages.length;
@@ -123,7 +123,7 @@ export function raidEndlessChecks(rules: RaidRules, cells: ReadonlyMap<string, R
   const se = rules.simEndless;
   const base = cells.get(raidEndlessRow(rules, H).id);
   const out: RaidCheck[] = [];
-  if (!base) return out;
+  if (!base) return [{ id: 'E0', text: `${H} 面（曲線の基）の行が無い（${raidEndlessRow(rules, H).id}）`, ok: false }];
   const shotPct = (c: RaidCell): number => (c.firedMean > 0 ? (100 * c.shotDownMean) / c.firedMean : 0);
   const baseShot = shotPct(base);
   let prev: RaidCell = base;
@@ -131,7 +131,10 @@ export function raidEndlessChecks(rules: RaidRules, cells: ReadonlyMap<string, R
   for (const n of stages) {
     if (n <= H) continue;
     const c = cells.get(raidEndlessRow(rules, n).id);
-    if (!c) continue;
+    if (!c) {
+      out.push({ id: `E0-${n}`, text: `${n} 面の行が無い（${raidEndlessRow(rules, n).id}）`, ok: false });
+      continue;
+    }
     const d = 2 * seDiffPct(c.winPct, c.n, prev.winPct, prev.n);
     out.push({ id: `E1-${n}`, text: `${n} 面は ${prevN} 面より易しくない: ${f1(prev.winPct)} → ${f1(c.winPct)}%（許し ${f1(d)}）`, ok: c.winPct <= prev.winPct + d });
     const k = n - H;

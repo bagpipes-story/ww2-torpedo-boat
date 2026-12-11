@@ -1,6 +1,6 @@
 // 殴り込みの 11 面からの伸び（v0.10.4 S3。data/raid.json の endless.steps と sim.endless。形は core/raid-endless）の Boot の検査 V-G10。config/raid-data の validateRaid が呼ぶ。
 // V-G10: 艦の変化ごとに組んだ面（11〜10+steps）が (a) 手作りの面にいる艦だけ（絵・主砲の V-G8・砲の組がもう確かめてある） (b) 替える護衛は面の艦の内で、水上機を積む艦とレーダーの艦は替えない
-// (c) 同じ艦は class_max まで・艦の数は ships_max まで (d) 面の検査（V-G2・V-G3 の出発の余白と速さ）と、尾で速くなっても護衛が付いて来られる
+// (c) 同じ艦は class_max まで（class_max の id は記録にある）・艦の数は ships_max まで (d) 面の検査（V-G2・V-G3 の出発の余白と速さ）と、尾で速くなっても護衛が付いて来られる
 // (e) 位置の間隔: 2 倍の絵の船体が之字の ±z の姿で、位置を保つ遊びの 2 倍より離れる (f) 奇襲と側面の隊が待つ弧の、静音の艇が護衛に見つからない余白は最後の手作りの面以上
 // （最後の面は尾で見張りが伸びた後の倍率でも） (g) sim.endless の補強はストアの殴り込みの補強。Phaser 非依存・起動時に 1 回。
 import type { RaidRules, RaidStageRule } from '../core/raid-data';
@@ -18,12 +18,20 @@ function bad(msg: string): never {
   throw new Error(`raid.json V-G10: ${msg}（CLAUDE.md §2「殴り込みモード」）`);
 }
 
-/** 奇襲と側面の隊が待つ弧（standoff_m の円の、正横より艦首の側 arrive_ahead_deg から、筋の半分の幅だけ艦尾の側まで。両舷は raidCorridorMargin が見る） */
+/**
+ * 奇襲と側面の隊が待つ弧（standoff_m の円の上。両舷は raidCorridorMargin が見る）: 隊は自分の筋の点（正横 ＋ 筋のずれ。core/raid-station の raidLaneDeg）の
+ * 艦首の側 arrive_ahead_deg までで着いた扱いになり待つ＝一番前の筋の点から arrive_ahead_deg 前 〜 一番後ろの筋の点。筋の数は一番多い場合
+ * （陽動＋奇襲で陽動の 1 隊のほかがみな同じ側＝squads_max − 1。筋のずれは (k − (n − 1) / 2) × lane_spacing_m）
+ */
 export function raidCorridorArcs(r: RaidRules): RaidCorridorArc[] {
   const st = r.doctrines.stealth;
-  const laneHalfM = ((Math.ceil(r.player.squadsMax / 2) - 1) / 2) * st.laneSpacingM;
+  const lanes = Math.max(1, r.player.squadsMax - 1);
+  const laneHalfM = ((lanes - 1) / 2) * st.laneSpacingM;
   const radii = [...new Set([st.standoffM, r.doctrines.flank.standoffM])];
-  return radii.map((radiusM) => ({ radiusM, fromDeg: 90 - st.arriveAheadDeg, toDeg: 90 + ((laneHalfM / radiusM) * 180) / Math.PI }));
+  return radii.map((radiusM) => {
+    const halfDeg = ((laneHalfM / radiusM) * 180) / Math.PI;
+    return { radiusM, fromDeg: 90 - st.arriveAheadDeg - halfDeg, toDeg: 90 + halfDeg };
+  });
 }
 
 /** 面の護衛の奇襲の道の余白（m）: 見張りの倍率 detectionMultiplier の時に静音の艇を見つける距離で、どの弧でも一番狭い所 */
@@ -56,7 +64,7 @@ export function raidStageSpacing(data: GameData, r: RaidRules, sg: RaidStageRule
 }
 
 /** V-G10（validateRaid の最後。checkStage は config/raid-data の面の検査 V-G2・V-G3） */
-export function checkRaidEndless(data: GameData, r: RaidRules, checkStage: (sg: RaidStageRule) => void): void {
+export function checkRaidEndless(data: GameData, r: RaidRules, checkStage: (sg: RaidStageRule, at: string) => void): void {
   const H = r.stages.length;
   const last = r.stages[H - 1]!;
   const e = r.endless;
@@ -67,6 +75,8 @@ export function checkRaidEndless(data: GameData, r: RaidRules, checkStage: (sg: 
   if (last.radarPicket !== null) keep.add(last.radarPicket.escort);
   const recordHits = getEnemyRecord(data, last.flagship.enemyId).torpedo_hits_to_sink;
   const tailDet = e.detectionMultiplierAdd > 0 ? e.detectionMultiplierMax : last.detectionMultiplier;
+  const enemyIds = new Set((data.enemies.enemies as readonly Rec[]).map((e) => e['id']));
+  for (const cid of sh.classMax.keys()) if (!enemyIds.has(cid)) bad(`endless.class_max の ${cid} は enemies.json の記録の id`);
   if (1 + last.escorts.length > sh.shipsMax) bad(`最後の手作りの面の艦（${1 + last.escorts.length} 隻）は endless.ships_max（${sh.shipsMax}）以下`);
   const baseCorridor = raidStageCorridorMargin(data, r, last, last.detectionMultiplier);
   let escorts = last.escorts.length;
@@ -90,7 +100,7 @@ export function checkRaidEndless(data: GameData, r: RaidRules, checkStage: (sg: 
       if (n > max) bad(`${at} の面の ${cid}（${n} 隻）は endless.class_max（${max}）以下`);
     }
     // (d)
-    checkStage(sg);
+    checkStage(sg, at);
     for (const x of sg.escorts) {
       const kt = getEnemyRecord(data, x.enemyId).speed_max_kt;
       if (!(kt > e.fleetSpeedMaxKt)) bad(`${at} の ${x.enemyId}（最大 ${kt} kt）は endless.fleet_speed_max_kt（${e.fleetSpeedMaxKt}）より速い（尾で速くなる艦隊に付いて来る）`);

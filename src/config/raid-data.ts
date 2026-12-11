@@ -119,8 +119,7 @@ function checkAir(data: GameData, r: RaidRules): void {
 }
 
 /** 面ごとの V-G2・V-G3 */
-function checkStage(data: GameData, r: RaidRules, sg: RaidStageRule): void {
-  const at = `stages[${sg.id - 1}]`;
+function checkStage(data: GameData, r: RaidRules, sg: RaidStageRule, at = `stages[${sg.id - 1}]`): void {
   const flag = getEnemyRecord(data, sg.flagship.enemyId);
   const flagClass = (data.enemies.enemies as readonly Rec[]).find((e) => e['id'] === sg.flagship.enemyId)?.['ship_class'];
   if (!(RAID_FLAGSHIP_CLASSES as readonly unknown[]).includes(flagClass)) bad('V-G2', `${at}.flagship.enemy_id ${sg.flagship.enemyId} の ship_class（${String(flagClass)}）は ${RAID_FLAGSHIP_CLASSES.join(' / ')}`);
@@ -269,6 +268,6 @@ export function validateRaid(data: GameData): RaidRules {
   // V-G9
   checkAir(data, r);
   // V-G10（v0.10.4 S3）: 11 面からの艦の変化ごとの面
-  checkRaidEndless(data, r, (sg) => checkStage(data, r, sg));
+  checkRaidEndless(data, r, (sg, at) => checkStage(data, r, sg, `${at} の ${sg.id} 面`));
   return r;
 }

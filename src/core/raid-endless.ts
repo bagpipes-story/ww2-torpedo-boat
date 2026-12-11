@@ -1,6 +1,7 @@
 // 殴り込みモードの 11 面からの伸び（v0.10.4 S3。ユーザーの感想 2026-12-08「ステージをクリアしていっても敵旗艦の耐久力が増えるだけなので、敵艦数が増えたり、戦艦の数が増えたりして欲しいです」）。
 // data/raid.json の endless.steps（1 面に 1 つ: 艦を足すか、護衛の 1 隻を別の艦に替える）を最後の手作りの面に順に当てて 11 面からの艦隊を組む。steps の後（尾）は今までの伸び（旗艦の本数・速さ・之字）。
-// 読みの補助は core/raid-data の物を受け取る（循環の import をしない＝型だけ import）。ほかの記録との突き合わせ（V-G10: 位置の間隔・奇襲の道・魚雷への射撃の上限）は config/raid-endless-data。
+// 読みの補助は core/raid-data の物を受け取る（循環の import をしない＝型だけ import）。ほかの記録との突き合わせ（V-G10: 位置の間隔・待ち伏せの道・同じ艦の数）は config/raid-endless-data。
+// 魚雷への射撃の上限は systems/raid-setup が raidEndlessDefenseFactor で当てる（1 口あたり 10 面以下・艦隊の合計は 10 面の比の内＝tests/raid-endless）。
 // Phaser 非依存・起動時（1 夜の組み立て）にだけ呼ぶ（毎フレームは呼ばない＝配列を作ってよい）。
 import type { RaidDataReader } from './raid-air-data';
 import type { RaidEscortRule } from './raid-data';
@@ -140,12 +141,13 @@ export function raidEndlessNameJa(s: RaidEndlessShips, k: number): string {
 }
 
 /**
- * 魚雷への射撃の倍率の上限: 1 口あたりは baseFactor を超えず、艦隊の合計（口の数 × 倍率）は 最後の手作りの面の合計（baseMouths × lastFactor）× maxRatio まで
+ * 魚雷への射撃の倍率の上限: 1 口あたりは最後の手作りの面の倍率 lastFactor（と面の倍率 baseFactor）を超えず、艦隊の合計（口の数 × 倍率）は 最後の手作りの面の合計（baseMouths × lastFactor）× maxRatio まで
  * （艦が増えれば口も増えるので、倍率を下げて合計を抑える。v0.10.3 IP1 の画面写しの 100 本中 42 本の再発を防ぐ）
  */
 export function raidEndlessDefenseFactor(baseFactor: number, lastFactor: number, baseMouths: number, mouths: number, maxRatio: number): number {
-  if (!(mouths > 0)) return baseFactor;
-  return Math.min(baseFactor, (lastFactor * baseMouths * maxRatio) / mouths);
+  const perMouth = Math.min(baseFactor, lastFactor);
+  if (!(mouths > 0)) return perMouth;
+  return Math.min(perMouth, (lastFactor * baseMouths * maxRatio) / mouths);
 }
 
 /** 描いた船体（記録の長さ・幅 × 絵の倍率）と旗艦からの位置 */
@@ -212,10 +214,11 @@ export function raidCorridorMargin(stations: readonly { readonly bearingDeg: num
 }
 
 /**
- * 旗艦（並びの 0 番）と同じ記録の艦が護衛にいるか（v0.10.4 S3。ユーザーの決め U-A16: 18 面から大和型の武蔵が入る＝上から見ると大和と同じ形。
- * いる面だけ旗艦の上に「旗艦」の札を出す＝systems/raid-flag-label）
+ * 「旗艦」の札を出す面か（v0.10.4 S3。ユーザーの決め U-A16: 18 面から大和型の武蔵が入る＝上から見ると大和と同じ形。systems/raid-flag-label）:
+ * 手作りの面（1〜handmadeStages）の後の面で、旗艦（並びの 0 番）と同じ記録の艦が護衛にいる時だけ（手作りの 6〜9 面にも旗艦と同じ型の護衛はいるが、絵は前のまま）
  */
-export function raidFlagshipHasTwin(enemyIds: readonly string[]): boolean {
+export function raidFlagLabelOn(stage: number, handmadeStages: number, enemyIds: readonly string[]): boolean {
+  if (!(stage > handmadeStages)) return false;
   for (let i = 1; i < enemyIds.length; i++) if (enemyIds[i] === enemyIds[0]) return true;
   return false;
 }
