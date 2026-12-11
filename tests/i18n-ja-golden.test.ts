@@ -1,0 +1,69 @@
+// v0.11.0 S0（英語版の網 L2）: 画面の日本語の字を持つ module が書き出す値（起動時に組む STATUS_LABEL・DONE/FAIL・CONVOY_TARGET_LABEL なども）の
+// 日本語の字を集め、名前ごとの sha を基準（tests/fixtures/i18n/ja-exports.json＝2a7ce73）と比べる。字の保存（i18n-literals）は字の中身を、ここは組んだ後の値を見る。
+// module は動的な import（パスは文字列）で読む＝tsconfig.node の型検査は window を触る module を読まない。Phaser を import する module は Node で読めないので
+// 基準に「読めない」と書いておく（読めなくなった・読めるようになったも違い）。基準の作り直し（v0.11.0 の間はしない）: UPDATE_I18N=1 npx vitest run tests/i18n-ja-golden
+import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { join } from 'node:path';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { BASELINE_COMMIT, CJK, SRC, scan } from '../scripts/i18n/scan-ja.mjs';
+
+const GOLDEN_PATH = 'tests/fixtures/i18n/ja-exports.json';
+interface Golden { base: string; modules: Record<string, Record<string, string> | 'unimportable'> }
+
+/** 値の中の日本語の字を [道, 字] で集める（関数・class の実体は見ない。深さ 6 まで） */
+function jaStrings(v: unknown, path: string, out: [string, string][], seen: Set<object>, depth: number): void {
+  if (typeof v === 'string') { if (CJK.test(v)) out.push([path, v]); return; }
+  if (v === null || typeof v !== 'object' || depth > 6 || seen.has(v)) return;
+  seen.add(v);
+  const proto = Object.getPrototypeOf(v);
+  if (Array.isArray(v)) { v.forEach((x, i) => jaStrings(x, `${path}[${i}]`, out, seen, depth + 1)); return; }
+  if (proto !== Object.prototype && proto !== null) return;
+  for (const k of Object.keys(v).sort()) jaStrings((v as Record<string, unknown>)[k], `${path}.${k}`, out, seen, depth + 1);
+}
+
+const sha = (s: string): string => createHash('sha256').update(s).digest('hex').slice(0, 16);
+
+let modules: Golden['modules'] = {};
+beforeAll(async () => {
+  const files = [...new Set(scan().rows.filter((r) => r.cls === 'ui').map((r) => r.file))].sort();
+  const out: Golden['modules'] = {};
+  for (const f of files) {
+    let mod: Record<string, unknown>;
+    try {
+      mod = (await import(pathToFileURL(join(SRC, f)).href)) as Record<string, unknown>;
+    } catch {
+      out[f] = 'unimportable';
+      continue;
+    }
+    const ex: Record<string, string> = {};
+    for (const name of Object.keys(mod).sort()) {
+      const got: [string, string][] = [];
+      jaStrings(mod[name], name, got, new Set(), 0);
+      if (got.length > 0) ex[name] = sha(JSON.stringify(got));
+    }
+    out[f] = ex;
+  }
+  modules = out;
+  if (process.env.UPDATE_I18N === '1') writeFileSync(GOLDEN_PATH, JSON.stringify({ base: BASELINE_COMMIT, modules }, null, 1) + '\n');
+}, 120_000);
+
+describe('書き出した日本語の値（v0.11.0 S0・L2）', () => {
+  it('基準は 2a7ce73（v0.10.4）', () => {
+    const g = JSON.parse(readFileSync(GOLDEN_PATH, 'utf8')) as Golden;
+    expect(g.base).toBe(BASELINE_COMMIT);
+  });
+
+  it('画面の日本語の字を持つ module の書き出す値の日本語は基準と同じ（名前ごと）', () => {
+    const g = JSON.parse(readFileSync(GOLDEN_PATH, 'utf8')) as Golden;
+    expect(modules).toEqual(g.modules);
+  });
+
+  it('Node で読める module が大半で、起動時に組む値も見ている', () => {
+    const vals = Object.values(modules);
+    expect(vals.filter((v) => v !== 'unimportable').length).toBeGreaterThan(vals.length * 0.8);
+    const hud = modules['ui/hud-lines.ts'];
+    expect(hud !== 'unimportable' && hud !== undefined && Object.keys(hud).length > 0).toBe(true);
+  });
+});
