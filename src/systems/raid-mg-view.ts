@@ -4,7 +4,7 @@
 // 散らばりは発の通し番号の hash（core/damage-smoke の smokeHash01。乱数は引かない＝世界の系列に触らない）。§7: Image は作る時だけ（RAID_MG_TRACER_POOL）・毎フレームは位置だけ。
 // v0.10.1 IP1（ユーザーの実機の感想「射出元が艦の中心から全部出ているため不自然」）: 曳光弾は艇の絵の銃座から（速い組の銃座のうち敵の艦の側を向く物を艇ごとに順に。systems/mount-shells）。
 // v0.10.4 S2b（ユーザーの要望「機銃の優先順位は水上機にしてください」）: 乗っている隊の機銃が水上機を撃っている間（core/raid-air の raidAaAim）は、その機の方へ流す（いなければ今までどおり最寄りの艦）。
-// v0.10.4 IP4（ユーザーの決め U-A15「900mでお願いします」）: 機を撃つ弾は機銃が機を撃てる距離（data の enemy.air.aa_range_m）まで飛ぶ（艦の方へ流す弾は今までどおり range_m で消える）
+// v0.10.4 IP4（ユーザーの決め U-A15「900mでお願いします」→「やっぱり800mにしてください」）: 機を撃つ弾は機銃が機を撃てる距離（data の enemy.air.aa_range_m）まで飛ぶ（艦の方へ流す弾は今までどおり range_m で消える）
 import type Phaser from 'phaser';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
 import { getBoatRecord, type GameData } from '../config/game-data';

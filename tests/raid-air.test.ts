@@ -254,14 +254,14 @@ describe('殴り込みの水上機の S2b（ユーザーの答え 2026-12-10: �
     expect(raidEventJa(RAID_EV_AIR_DOWN, 0, 0)).toBe('水上機を撃墜！');
     expect(raidEventTone(RAID_EV_AIR_DOWN)).toBe(RAID_TONE_GOOD);
   });
-  it('v0.10.4 IP4（ユーザーの決め U-A15「900mでお願いします」）: 殴り込みの機銃が機を撃てる距離は 900 m（data の enemy.air.aa_range_m）。13 任務の対空は 650 m のまま・撃墜の確率と閃光は任務と同じ', () => {
+  it('v0.10.4 IP4（ユーザーの決め U-A15「900mでお願いします」→「やっぱり800mにしてください」）: 殴り込みの機銃が機を撃てる距離は 800 m（data の enemy.air.aa_range_m）。13 任務の対空は 650 m のまま・撃墜の確率と閃光は任務と同じ', () => {
     const mission = getAntiAircraftParams(gameData);
     expect(mission.rangeM).toBe(650);
-    expect(RAID_RULES.enemy.air.aaRangeM).toBe(900);
-    expect(S10.air!.aa).toEqual({ ...mission, rangeM: 900 });
+    expect(RAID_RULES.enemy.air.aaRangeM).toBe(800);
+    expect(S10.air!.aa).toEqual({ ...mission, rangeM: 800 });
     expect(() => validateRaid(raidDataWith((r) => ((((r['enemy'] as Rec)['air'] as Rec)['aa_range_m']) = 600)))).toThrow(/V-G9.*aa_range_m/);
   });
-  it('v0.10.4 IP4: 押していれば 650 m より遠く 900 m の内の機へも撃つ（900 m より遠い機へは撃たない）', () => {
+  it('v0.10.4 IP4: 押していれば 650 m より遠く 800 m の内の機へも撃つ（800 m より遠い機へは撃たない）', () => {
     let far = 0;
     let most = 0;
     for (const seed of [4, 5, 6]) {
@@ -284,7 +284,7 @@ describe('殴り込みの水上機の S2b（ユーザーの答え 2026-12-10: �
       });
     }
     expect(far).toBeGreaterThan(0);
-    expect(most).toBeLessThanOrEqual(900 + 1e-6);
+    expect(most).toBeLessThanOrEqual(800 + 1e-6);
   }, 60_000);
   it('撃っている間の曳光弾の向き: raidAaAim は撃っている機の位置（撃っていなければ null）', () => {
     const w = raidWorld(2, 0, 'auto', 1, S10);

@@ -24,7 +24,7 @@ export interface RaidAirRule {
   readonly dodgeTurnDeg: number;
   readonly dodgeHoldS: number;
   readonly dodgeSpeed01: number;
-  /** v0.10.4 IP4（ユーザーの決め U-A15「900mでお願いします」）: 乗っている隊の機銃が水上機を先に撃つ距離 m（任務の対空 hit_rate_model.json の anti_aircraft.range_m の代わり＝殴り込みだけ） */
+  /** v0.10.4 IP4（ユーザーの決め U-A15「900mでお願いします」→ 同じ日に「やっぱり800mにしてください」）: 乗っている隊の機銃が水上機を先に撃つ距離 m（任務の対空 hit_rate_model.json の anti_aircraft.range_m の代わり＝殴り込みだけ） */
   readonly aaRangeM: number;
 }
 
