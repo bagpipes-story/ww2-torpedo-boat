@@ -32,7 +32,7 @@ describe('11 面からの艦隊（endless.steps。ユーザーの決め U-A16＝
       expect(raidStageNameJa(RAID_RULES, n)).toBe(RAID_RULES.stages[n - 1]!.nameJa);
     }
   });
-  it('11〜18 面: 扶桑・駆逐艦・山城・駆逐艦・最上を足し、前の駆逐艦 2 隻を那智・足柄（妙高型）に、前の軽巡を武蔵（大和型）に替える', () => {
+  it('11〜18 面: 扶桑・駆逐艦・山城・駆逐艦・最上を足し、足した駆逐艦 2 隻を那智・足柄（妙高型）に、前の軽巡を武蔵（大和型）に替える', () => {
     const base = ids(10);
     const want: string[][] = [];
     let cur = base.slice();
@@ -66,7 +66,7 @@ describe('11 面からの艦隊（endless.steps。ユーザーの決め U-A16＝
     expect(() => raidEndlessEscorts(s10.escorts, [{ nameJa: 'x', add: null, replace: { escort: 99, enemyId: 'ijn_destroyer' }, hitsAdd: 0 }], 1)).toThrow(/護衛/);
   });
   it('面の名: 11 面「扶桑の合流」〜 18 面「武蔵の合流」、19 面から「大艦隊 +1」', () => {
-    expect([11, 12, 13, 14, 15, 16, 17, 18].map((n) => raidStageNameJa(RAID_RULES, n))).toEqual(['扶桑の合流', '前衛の駆逐艦', '山城の合流', '前衛の両翼', '最上の合流', '那智の合流', '足柄の合流', '武蔵の合流']);
+    expect([11, 12, 13, 14, 15, 16, 17, 18].map((n) => raidStageNameJa(RAID_RULES, n))).toEqual(['扶桑の合流', '前衛の駆逐艦', '山城の合流', '後衛の駆逐艦', '最上の合流', '那智の合流', '足柄の合流', '武蔵の合流']);
     expect(raidStageNameJa(RAID_RULES, 19)).toBe('大艦隊 +1');
     expect(raidStageNameJa(RAID_RULES, 25)).toBe('大艦隊 +7');
     expect(raidEndlessNameJa(E.ships, K + 3)).toBe('大艦隊 +3');
@@ -74,8 +74,8 @@ describe('11 面からの艦隊（endless.steps。ユーザーの決め U-A16＝
   });
   it('旗艦の本数は steps の hitsAdd の和（減らない）・steps の間は見張り・速さ・之字が 10 面のまま・尾で本数 +2・速さ・之字が伸びる', () => {
     const hits = (n: number): number => raidStageSetup(gameData, RAID_RULES, n).kits[0]!.hitsToSink;
-    expect([10, 11, 12, 13, 14, 15, 16, 17, 18].map(hits)).toEqual([36, 36, 36, 37, 37, 38, 39, 40, 41]);
-    expect([19, 20, 24].map(hits)).toEqual([43, 45, 53]);
+    expect([10, 11, 12, 13, 14, 15, 16, 17, 18].map(hits)).toEqual([36, 36, 36, 37, 38, 38, 38, 39, 39]);
+    expect([19, 20, 24].map(hits)).toEqual([41, 43, 51]);
     for (let n = 11; n <= 10 + K; n++) {
       const s = raidStageRule(RAID_RULES, n, 6);
       expect([s.fleetSpeedKt, s.zigzagS, s.detectionMultiplier]).toEqual([14, 8, 1.3]);

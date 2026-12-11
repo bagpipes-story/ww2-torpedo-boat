@@ -877,19 +877,19 @@
     "floatplane_airborne_every": 2,
     "floatplane_airborne_max": 4,
     "steps": [
-      {"name_ja": "扶桑の合流", "add": {"enemy_id": "ijn_battleship_fuso", "station": {"bearing_deg": 0, "range_m": 1000}}, "replace": null, "flagship_hits_add": 0, "source": "design (v0.10.4 S3。捷一号作戦〔1944-10〕の第一遊撃部隊 第三部隊〔西村艦隊〕の扶桑が大和の艦隊に合流＝ゲームの想定。大和の前 1,000 m の戦艦の列〔前の艦は旗艦への雷跡を受ける＝強い段〕。位置は 2 倍の絵の間隔・待ち伏せの弧・出発の余白を V-G10 が確かめる)"},
-      {"name_ja": "前衛の駆逐艦", "add": {"enemy_id": "ijn_destroyer", "station": {"bearing_deg": 335, "range_m": 2800}}, "replace": null, "flagship_hits_add": 0, "source": "design (v0.10.4 S3。左舷の前の哨戒。待ち伏せの弧〔正横より前 30°〕から離した)"},
-      {"name_ja": "山城の合流", "add": {"enemy_id": "ijn_battleship_fuso", "station": {"bearing_deg": 180, "range_m": 1000}}, "replace": null, "flagship_hits_add": 1, "source": "design (v0.10.4 S3。西村艦隊の山城＝扶桑型の 2 隻目。大和の後ろ 1,000 m〔後ろの艦は効きが小さい＝旗艦の本数 +1〕)"},
-      {"name_ja": "前衛の両翼", "add": {"enemy_id": "ijn_destroyer", "station": {"bearing_deg": 25, "range_m": 2800}}, "replace": null, "flagship_hits_add": 0, "source": "design (v0.10.4 S3。右舷の前の哨戒)"},
-      {"name_ja": "最上の合流", "add": {"enemy_id": "ijn_cruiser_mogami", "station": {"bearing_deg": 150, "range_m": 2000}}, "replace": null, "flagship_hits_add": 1, "source": "design (v0.10.4 S3。西村艦隊の最上〔絵は 1943 年の改装の後の最上＝正しい〕。右舷の後ろ 2,000 m。ここで 16 隻＝ships_max)"},
-      {"name_ja": "那智の合流", "add": null, "replace": {"escort": 12, "enemy_id": "ijn_cruiser_myoko"}, "flagship_hits_add": 1, "source": "design (v0.10.4 S3。第二遊撃部隊〔志摩艦隊〕の那智＝妙高型の 3 隻目。前の哨戒の駆逐艦〔12 番〕が那智に替わる)"},
-      {"name_ja": "足柄の合流", "add": null, "replace": {"escort": 14, "enemy_id": "ijn_cruiser_myoko"}, "flagship_hits_add": 1, "source": "design (v0.10.4 S3。志摩艦隊の足柄＝妙高型の 4 隻目。右舷の前の駆逐艦〔14 番〕が足柄に替わる)"},
-      {"name_ja": "武蔵の合流", "add": null, "replace": {"escort": 5, "enemy_id": "ijn_battleship_yamato"}, "flagship_hits_add": 1, "source": "design (v0.10.4 S3。栗田艦隊の武蔵＝大和型の 2 隻目〔1944-10-24 にシブヤン海で沈んだ＝夜の殴り込みに来るのはゲームの想定〕。前 2,000 m の軽巡〔5 番〕が武蔵に替わる。大和と同じ形なので旗艦に印を付ける)"}
+      {"name_ja": "扶桑の合流", "add": {"enemy_id": "ijn_battleship_fuso", "station": {"bearing_deg": 0, "range_m": 1000}}, "replace": null, "flagship_hits_add": 0, "source": "design (v0.10.4 S3。ユーザーの決め U-A16〔2026-12-11〕「捷一号の艦＋武蔵」: 捷一号作戦〔1944-10〕で西村艦隊〔扶桑・山城・最上・駆逐艦 4〕は書類の上で栗田艦隊〔第一遊撃部隊〕の第三部隊＝その扶桑が大和の艦隊と一緒に来る〔史実は別の道でスリガオへ＝ゲームの想定〕。大和の前 1,000 m の戦艦の列〔前の艦は旗艦への雷跡を受ける〕。位置は 2 倍の絵の間隔・待ち伏せの弧・出発の余白を V-G10 が確かめる)"},
+      {"name_ja": "前衛の駆逐艦", "add": {"enemy_id": "ijn_destroyer", "station": {"bearing_deg": 335, "range_m": 2800}}, "replace": null, "flagship_hits_add": 0, "source": "design (v0.10.4 S3。左舷の前 2,800 m の哨戒。待ち伏せの弧〔正横より前 30°〕から離した。模擬: 前の哨戒が 2 隻〔左右〕だと 2 隻目で勝ちが半分になった＝2 隻目は後ろへ)"},
+      {"name_ja": "山城の合流", "add": {"enemy_id": "ijn_battleship_fuso", "station": {"bearing_deg": 180, "range_m": 1000}}, "replace": null, "flagship_hits_add": 1, "source": "design (v0.10.4 S3。西村艦隊の山城＝扶桑型の 2 隻目。大和の後ろ 1,000 m。旗艦の本数 +1)"},
+      {"name_ja": "後衛の駆逐艦", "add": {"enemy_id": "ijn_destroyer", "station": {"bearing_deg": 200, "range_m": 2100}}, "replace": null, "flagship_hits_add": 1, "source": "design (v0.10.4 S3。左舷の後ろ 2,100 m の駆逐艦〔右舷の前 2,800 m の哨戒は勝ちが 25 → 12% と効きすぎた＝後ろへ〕。旗艦の本数 +1)"},
+      {"name_ja": "最上の合流", "add": {"enemy_id": "ijn_cruiser_mogami", "station": {"bearing_deg": 150, "range_m": 2000}}, "replace": null, "flagship_hits_add": 0, "source": "design (v0.10.4 S3。西村艦隊の最上〔絵は 1943 年の改装の後の最上＝1944-10 の姿〕。右舷の後ろ 2,000 m。ここで 16 隻＝ships_max)"},
+      {"name_ja": "那智の合流", "add": null, "replace": {"escort": 12, "enemy_id": "ijn_cruiser_myoko"}, "flagship_hits_add": 0, "source": "design (v0.10.4 S3。第二遊撃部隊〔志摩艦隊〕の那智＝妙高型の 3 隻目〔志摩艦隊も史実は別にスリガオへ＝ゲームの想定〕。前の哨戒の駆逐艦〔12 番〕が那智に替わる)"},
+      {"name_ja": "足柄の合流", "add": null, "replace": {"escort": 14, "enemy_id": "ijn_cruiser_myoko"}, "flagship_hits_add": 1, "source": "design (v0.10.4 S3。志摩艦隊の足柄＝妙高型の 4 隻目。後ろの駆逐艦〔14 番〕が足柄に替わる。旗艦の本数 +1)"},
+      {"name_ja": "武蔵の合流", "add": null, "replace": {"escort": 5, "enemy_id": "ijn_battleship_yamato"}, "flagship_hits_add": 0, "source": "design (v0.10.4 S3。栗田艦隊の武蔵＝大和型の 2 隻目〔1944-10-24 の昼にシブヤン海で米空母の機に沈められた＝夜の殴り込みに来るのはゲームの想定〕。前 2,000 m の軽巡〔5 番＝阿武隈の役〕が武蔵に替わる〔位置の余白と待ち伏せの道が許すのは前の席だけ〕。上から見ると大和と同じ形なので、旗艦の大和に「旗艦」の札を付ける)"}
     ],
     "ships_max": 16,
     "class_max": {"ijn_battleship_yamato": 2, "ijn_battleship_kongo": 2, "ijn_battleship_fuso": 2, "ijn_cruiser_myoko": 4, "ijn_cruiser_mogami": 1, "ijn_cruiser_nagara": 1, "ijn_seaplane_tender_nisshin": 1},
     "tail_name_ja": "大艦隊",
-    "torpedo_defense_fleet_max_ratio": 1.25,
+    "torpedo_defense_fleet_max_ratio": 1,
     "source": "design (v0.10.0 S0b。ユーザーの決め U-A4（2026-12-02）「一面クリアしたら次の2面は少し敵が強くなって、また3面以降もっと強くなっていく」: 6 面からは最後の手作りの面（5 面）の敵に面ごとの伸びを掛ける（core/raid-data の raidStageRule。k＝面 − 5。v0.10.4 S0 で手作りの面を 10 にしたので 11 面から＝10 面「大和の艦隊」に掛ける・k＝面 − 10。艦の数と種類で伸ばす形は v0.10.4 S3）: 旗艦の沈む本数 +1（flagship_hits_add_every 面ごと）・魚雷への射撃の倍率 +torpedo_defense_factor_add（上限 torpedo_defense_factor_max）・見張りの倍率 +detection_multiplier_add（上限 detection_multiplier_max）・艦隊の速さ +fleet_speed_add_kt（上限 fleet_speed_max_kt＝静音の艇が追える内）・之字の間 × zigzag_s_factor（下限 zigzag_s_min）。護衛の数と陣形は 5 面のまま。前の値（沈む本数は 2 面ごとに +1・射撃 +0.15）では 6 面が 5 面より易しく出た（34% 対 28%・N 150）ので、沈む本数を毎面 +1 にした。v0.10.4 S2b（ユーザーの答え 2026-12-10「とりあえず機は10面はそのままで面が進むにつれて機が増えていけばいいんじゃないかな」）: 11 面から夜の水上機の発進が面ごとに floatplane_sorties_add（積む艦へ 1 機ずつ順に）増えて floatplane_sorties_max まで、同時に飛ぶ数は floatplane_airborne_every 面ごとに 1 機ずつ floatplane_airborne_max まで（11 面 7 機・2 機、12 面 8 機・3 機、14 面 10 機・4 機、16 面から 12 機・4 機。core/raid-air-data の raidFloatplanesGrow）)"
   },
   "allies": {
