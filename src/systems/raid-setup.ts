@@ -2,12 +2,18 @@
 // systems/destroyer-setup・config/magazine-data）で、殴り込みだけの値は data/raid.json（config/raid-data の検査 V-G1〜V-G7 を通す）。面（1〜。6 面からは伸び）ごとに敵が替わる。
 // Phaser 非依存・window を読まない（模擬と tests、後の段の世界が使う）。S0 は装備デフォルト・史実モードなし（ストアの装備と史実モードを殴り込みに通すのは後の段）。
 import { getBoatDamageParams, getBoatRecord, getBoatSmokeParams, getBoatTorpedoCount, getEnemyRecord, getEnemyShipGuns, getTorpedoRecord, getVisibilityParams, type GameData } from '../config/game-data';
+import { shipClassOf } from '../config/column-mission-data';
+import { getAntiAircraftParams, getBoatGunParams } from '../config/loadout-data';
 import { magazineRuleOf } from '../config/magazine-data';
-import { getTorpedoDefenseParams, raidHullHp, torpedoWakeVisible, validateRaid } from '../config/raid-data';
+import { getRaidAirPlane, getTorpedoDefenseParams, raidHullHp, torpedoWakeVisible, validateRaid } from '../config/raid-data';
 import { FIXED_STEP_S } from '../config/step-config';
 import { boatParamsFromData } from '../core/boat-motion';
+import type { RaidAirSetup } from '../core/raid-air';
+import { raidSortieShips } from '../core/raid-air-data';
 import type { GunParams, GunneryParams } from '../core/gunnery';
 import { raidDoctrineIndex, raidStageRule, type RaidRules } from '../core/raid-data';
+import { raidEndlessDefenseFactor } from '../core/raid-endless';
+import { RAID_SHIP_CLASS_IDS } from '../core/raid-events';
 import { RAID_FLAGSHIP, type RaidForce, type RaidSetup, type RaidShipKit, type RaidStageSetup } from '../core/raid-types';
 import { torpedoParamsFromData, torpedoReliabilityFromData } from '../core/torpedo';
 import { torpedoDefenseEngagements } from '../core/torpedo-defense';
@@ -25,6 +31,7 @@ function shipKit(data: GameData, rules: RaidRules, enemyId: string, hitsOverride
   const hullM = d.spec.lengthM * d.spec.hitScale;
   return {
     enemyId, ...d.spec, ai: d.shipAi, gunnery: d.gunnery, passRadius2: d.passRadius2, baseDetectM: d.baseDetectM, hullHp: raidHullHp(data, enemyId), magazine: magazineRuleOf(data, enemyId),
+    classCode: Math.max(0, (RAID_SHIP_CLASS_IDS as readonly string[]).indexOf(shipClassOf(data, enemyId))),
     lightGunnery: { ...d.gunnery, guns: d.gunnery.guns.filter((g) => !prio.includes(g.id)) }, priorityGunnery: groupOf(d.gunnery.guns.filter((g) => prio.includes(g.id))), mainGunnery: groupOf(getEnemyShipGuns(data, enemyId)),
     torpedoTubes: tubes, tubeOffsetsM: tubePositions.map((f) => (0.5 - f) * hullM),
   };
@@ -42,13 +49,43 @@ export function raidStageSetup(data: GameData, rules: RaidRules, n: number): Rai
   if (!base) throw new Error(`殴り込みの面（${n}）は 1 以上の整数`);
   const sg = raidStageRule(rules, n, getEnemyRecord(data, base.flagship.enemyId).torpedo_hits_to_sink);
   const kits = [enemyKit(data, rules, sg.flagship.enemyId, sg.flagship.hitsToSink), ...sg.escorts.map((e) => enemyKit(data, rules, e.enemyId, null))];
-  const defense = getTorpedoDefenseParams(data, sg.defenseFactor);
+  let defense = getTorpedoDefenseParams(data, sg.defenseFactor);
+  const engagements = kits.map((k) => torpedoDefenseEngagements(defense, k.gunnery.guns.map((g) => ({ count: g.count, effectiveM: g.effectiveM }))));
+  const H = rules.stages.length;
+  if (n > H) {
+    // v0.10.4 S3: 艦が増えれば口も増える＝艦隊の合計（口 × 倍率）を最後の手作りの面の endless.ships.torpedo_defense_fleet_max_ratio 倍までに抑える（口の数は倍率に依らない）
+    const last = raidStageSetup(data, rules, H);
+    let baseMouths = 0;
+    for (const m of last.engagements) baseMouths += m;
+    let mouths = 0;
+    for (const m of engagements) mouths += m;
+    const f = raidEndlessDefenseFactor(sg.defenseFactor, rules.stages[H - 1]!.defenseFactor, baseMouths, mouths, rules.endless.ships.defenseFleetMaxRatio);
+    if (f !== sg.defenseFactor) defense = getTorpedoDefenseParams(data, f);
+  }
   return {
     n, durationS: sg.durationS ?? rules.sea.durationS, kits, stationBearingDeg: [0, ...sg.escorts.map((e) => e.station.bearingDeg)], stationRangeM: [0, ...sg.escorts.map((e) => e.station.rangeM)],
     fleetSpeedMps: ktToMps(sg.fleetSpeedKt), zigzagDeg: sg.zigzagDeg, zigzagS: sg.zigzagS, detectionMultiplier: sg.detectionMultiplier, engagedLookoutFactor: sg.engagedLookoutFactor,
     radarShip: sg.radarPicket ? sg.radarPicket.escort : -1, radarRangeM: sg.radarPicket ? sg.radarPicket.rangeM : 0,
-    defense, engagements: kits.map((k) => torpedoDefenseEngagements(defense, k.gunnery.guns.map((g) => ({ count: g.count, effectiveM: g.effectiveM })))),
+    defense, engagements,
     allyGunTargets: kits.map((k, i) => i !== RAID_FLAGSHIP && rules.allies.gunTargetIds.includes(k.enemyId)),
+  };
+}
+
+/**
+ * v0.10.4 S2（ユーザーの決め U-A12）: 面の夜の水上機（無い面は null）。機の値は任務と同じ凍結の式（seaplaneParamsFromData。航跡の閾値は殴り込みの艇の静音の上限・当たりは艇の半長・半幅）で、
+ * 照明弾で見つかる距離だけ enemy.air.flare_reveal_m に替える。対空は任務の値で、機を撃てる距離だけ enemy.air.aa_range_m（v0.10.4 IP4）
+ */
+function raidAirSetup(data: GameData, rules: RaidRules, n: number, timeScale: number, boat: { silentMaxKt: number; halfLengthM: number; halfBeamM: number }): RaidAirSetup | null {
+  const base = rules.stages[Math.min(n, rules.stages.length) - 1]!;
+  const fp = raidStageRule(rules, n, getEnemyRecord(data, base.flagship.enemyId).torpedo_hits_to_sink).floatplanes;
+  if (fp === null) return null;
+  const a = rules.enemy.air;
+  const gun = getBoatGunParams(data, rules.player.boatId);
+  if (gun === null) throw new Error(`raid.json V-G9: player.boat_id ${rules.player.boatId} に gun_battery が無い（殴り込みの機銃の対空。v0.10.4 S2b）`);
+  return {
+    plane: { ...getRaidAirPlane(data, rules, timeScale, boat), flareRevealM: a.flareRevealM }, sortieShips: raidSortieShips(fp), airborneMax: fp.airborneMax, firstLaunchS: fp.firstLaunchS, launchGapS: fp.launchGapS,
+    flareReveal2: a.flareRevealM * a.flareRevealM, dodgeChance: a.dodgeChance, dodgeReactS: a.dodgeReactS, dodgeTurnDeg: a.dodgeTurnDeg, dodgeHoldS: a.dodgeHoldS, dodgeSpeed01: a.dodgeSpeed01,
+    gun, aa: { ...getAntiAircraftParams(data), rangeM: a.aaRangeM }, // 撃墜の確率と閃光は任務と同じ・撃てる距離だけ殴り込みの値（v0.10.4 IP4。U-A15）
   };
 }
 
@@ -63,9 +100,11 @@ export function buildRaidSetup(data: GameData, stage = 1, checked?: RaidRules): 
   const enemyTorp = getTorpedoRecord(data, rules.enemy.torpedoAttack.torpedoId);
   const smoke = getBoatSmokeParams(data, rules.player.boatId);
   if (!smoke) throw new Error(`raid.json: ${rules.player.boatId} に煙幕が無い`);
+  const halfL = (boat.length_m * world.hit_scale) / 2;
+  const halfB = (boat.beam_m * world.hit_scale) / 2;
   return {
     rules, bounds: { width: rules.sea.widthM, height: rules.sea.heightM }, timeScale: world.time_scale, stepS: FIXED_STEP_S,
-    boat: boatParamsFromData(boat), boatHalfLengthM: (boat.length_m * world.hit_scale) / 2, boatHalfBeamM: (boat.beam_m * world.hit_scale) / 2, boatMarginM: (boat.length_m * world.sprite_scale) / 2,
+    boat: boatParamsFromData(boat), boatHalfLengthM: halfL, boatHalfBeamM: halfB, boatMarginM: (boat.length_m * world.sprite_scale) / 2,
     damage: getBoatDamageParams(data, rules.player.boatId), smoke, torpedoCount: getBoatTorpedoCount(data, rules.player.boatId),
     torpedo: torpedoParamsFromData(torp, launch.arming_distance_m, launch.erratic_period_s), reliability: torpedoReliabilityFromData(torp), erraticBiasDeg: torp.reliability.jitter_deg,
     torpedoWakeVisible: torpedoWakeVisible(data, rules.player.torpedoId), allyTorpedoWakeVisible: torpedoWakeVisible(data, rules.allies.torpedoId),
@@ -73,6 +112,7 @@ export function buildRaidSetup(data: GameData, stage = 1, checked?: RaidRules): 
     vis: getVisibilityParams(data, rules.sea.moon, false), stage: raidStageSetup(data, rules, stage),
     ally: shipKit(data, rules, rules.allies.enemyId, null, rules.allies.torpedoes, rules.allies.tubePositions), allyTorpedo: torpedoParamsFromData(allyTorp, launch.arming_distance_m, launch.erratic_period_s), allyReliability: torpedoReliabilityFromData(allyTorp), allyErraticBiasDeg: allyTorp.reliability.jitter_deg,
     enemyTorpedo: torpedoParamsFromData(enemyTorp, launch.arming_distance_m, launch.erratic_period_s), enemyReliability: torpedoReliabilityFromData(enemyTorp), enemyErraticBiasDeg: enemyTorp.reliability.jitter_deg,
+    air: raidAirSetup(data, rules, stage, world.time_scale, { silentMaxKt: boat.speed_bands_kt.silent_max, halfLengthM: halfL, halfBeamM: halfB }),
   };
 }
 

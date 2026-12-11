@@ -55,11 +55,13 @@ describe('data（raid.json・enemies.json）', () => {
     expect(RAID_RULES.enemy.shipFire.allyFloorRatio).toBe(0.6);
     expect(RAID_RULES.enemy.shipFire.allyMainHits).toEqual([2, 3]);
     expect(RAID_RULES.allies.gunTargetIds).toEqual(['ijn_destroyer']);
-    for (const n of [1, 2, 3, 4, 5, 6]) {
+    // v0.10.4 S0: 6 面から護衛に戦艦・重巡・軽巡がいる＝撃つのは護衛の駆逐艦だけ（1〜5 面の護衛はみな駆逐艦）
+    for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) {
       const sg = raidSetup(n).stage;
       expect(sg.allyGunTargets.length).toBe(sg.kits.length);
       expect(sg.allyGunTargets[RAID_FLAGSHIP]).toBe(false);
-      expect(sg.allyGunTargets.slice(1).every((x) => x)).toBe(true);
+      expect(sg.allyGunTargets.slice(1)).toEqual(sg.kits.slice(1).map((k) => k.enemyId === 'ijn_destroyer'));
+      if (n <= 5) expect(sg.allyGunTargets.slice(1).every((x) => x)).toBe(true);
     }
     // 最上の 20.3 cm は 100（80 では満ちた船体 300 から 4 発）・扶桑型の 35.6 cm は 120 のまま
     expect(raidSetup(3).stage.kits[0]!.mainGunnery!.guns.map((g) => [g.id, g.damage])).toEqual([['main_203mm', 100]]);

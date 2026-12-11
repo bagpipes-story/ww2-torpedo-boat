@@ -1,6 +1,7 @@
 // 殴り込みモード（v0.10.1 S1a）の艦と艇の絵の用意: 絵は任務の物をそのまま使う（扶桑型・最上は us_05 の列から、護衛の陽炎型は us_02 から、味方の青いフレッチャー級は us_07 から、
-// Elco 80 は us_02 の自艇から、どれも Boot が作る）。任務の表が変わってまだ無い鍵だけ、ここで同じ描き方・同じ寸法（記録 × sprite_scale）で 1 回だけ作る（今の data では何も作らない）。
-// 戦闘の始めに 1 回（scenes/raid-scene の create）。新しい絵の鍵は作らない（tests/art-inventory の鍵の表はそのまま）。
+// Elco 80 は us_02 の自艇から、どれも Boot が作る）。任務の表が変わってまだ無い鍵だけ、ここで同じ描き方・同じ寸法（記録 × sprite_scale）で 1 回だけ作る。
+// 戦闘の始めに 1 回（scenes/raid-scene の create）。v0.10.4 S1 から殴り込みだけの艦（金剛型・大和型・妙高型・長良型＝tex-battleship-kongo などの新しい鍵。ship-art-config の表）を
+// その面に出る時にここで作る（Boot は作らない＝13 任務の起動は同じ。S1 で 10 面の 4 枚が約 60 ms・1 回だけ）。v0.10.4 S2c の水上機母艦 日進（tex-tender-nisshin）も同じ（10 面は 5 枚）。
 import type Phaser from 'phaser';
 import { boatTextureKey } from '../config/game-config';
 import { getBoatRecord, getEnemyRecord, type GameData } from '../config/game-data';

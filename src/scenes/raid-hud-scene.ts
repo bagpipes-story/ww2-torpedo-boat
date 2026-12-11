@@ -10,6 +10,7 @@ import { RAID_END_PANEL_DELAY_MS, RAID_PAUSE_NOTE_JA, RAID_PAUSE_QUIT_JA, RAID_P
 import { HUD_CUSTOM_BADGE_JA } from '../config/store-layout-config';
 import { HOME_COLOR_TEXT, HUD_FONT_DEBUG_PX, HUD_HIST_BADGE_X, hudTextStyle } from '../config/ui-config';
 import type { InputState } from '../core/input-state';
+import { raidStageNameJa } from '../core/raid-data';
 import { RAID_END_NONE } from '../core/raid-types';
 import type { SpreadConfig } from '../core/salvo';
 import { ControlToggleButtons } from '../systems/control-toggle-buttons';
@@ -54,8 +55,7 @@ export class RaidHudScene extends Phaser.Scene {
     const b = (this.battle = this.registry.get(REGISTRY_KEY_RAID) as RaidBattle);
     const cam = this.registry.get(REGISTRY_KEY_RAID_CAM) as RaidMarkerCam;
     const sg = b.w.setup.stage;
-    const rule = b.w.setup.rules.stages[sg.n - 1];
-    this.stageNameJa = rule ? rule.nameJa : '';
+    this.stageNameJa = raidStageNameJa(b.w.setup.rules, sg.n); // v0.10.4 S3: 11 面からは endless.steps の名（「扶桑の合流」・「大艦隊 +1」）
     this.endSeenMs = NaN;
     this.debugHud = new DebugHud(this, {
       buildLabel: import.meta.env.VITE_BUILD_LABEL,

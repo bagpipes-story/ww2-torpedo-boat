@@ -4,6 +4,7 @@
 // - &raidforce=<隊>,<駆逐艦>（既定は data の上限＝全戦力。v0.10.3 から駆逐艦の上限は 3 で 4,3）・&doctrine=<assault|decoy_stealth|envelop|waves|auto>（既定 auto）・&seed=N（既定 1）。範囲と語は scenes/raid-scene が data で直す。
 // v0.10.1 S1b: &raidopen（13 任務の達成が無くても Title に「殴り込み」を出す）・&raidown=<隊>,<駆逐艦>（編成の画面の手持ちの写し。ストアの味方の品の前の試し）。
 //   殴り込みの上書きのどれかがあれば面の進みは写し（DEBUG_RAID_MEMORY → Boot が systems/raid-storage の enableRaidMemory。保存しない）。
+// v0.10.4 S2: &noair（直行の夜の水上機を切る＝面の floatplanes を null にした写し）・&airnow（直行の夜の水上機が哨戒点を待たず、航跡を見た最初の判定で寄る＝凍結の forceTrigger）。
 const QUERY = typeof window !== 'undefined' && window.location.search.includes('debug') ? new URLSearchParams(window.location.search) : null;
 
 function raidStage(): number {
@@ -37,6 +38,10 @@ export const DEBUG_RAID_SEED: number = (() => {
   const n = QUERY ? Number(QUERY.get('seed')) : NaN;
   return Number.isInteger(n) && n >= 1 ? n >>> 0 : 1;
 })();
+
+/** v0.10.4 S2: &noair（直行の夜の水上機を切る）・&airnow（最初の接近を待たない） */
+export const DEBUG_RAID_NOAIR: boolean = Number.isFinite(DEBUG_RAID_STAGE) && QUERY !== null && QUERY.has('noair');
+export const DEBUG_RAID_AIRNOW: boolean = Number.isFinite(DEBUG_RAID_STAGE) && QUERY !== null && QUERY.has('airnow');
 
 /** &raidopen（v0.10.1 S1b）: Title に「殴り込み」を出す（保存しない＝systems/raid-entry の raidIsOpen だけが読む） */
 export const DEBUG_RAID_OPEN: boolean = QUERY !== null && QUERY.has('raidopen');

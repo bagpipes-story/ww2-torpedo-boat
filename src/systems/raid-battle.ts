@@ -20,7 +20,7 @@ import { discardFireInput, type InputState } from '../core/input-state';
 import { RAID_DOCTRINE_AUTO } from '../core/raid-data';
 import { raidSetDoctrine } from '../core/raid-doctrine';
 import { RAID_EV_AUTO, RAID_EV_BOARD, RAID_EV_DAWN_RUSH, RAID_EV_DOCTRINE, RAID_EV_DOCTRINE_SET, RAID_EV_MANUAL, createRaidEventLog, pushRaidEvent, type RaidEventLog } from '../core/raid-events';
-import { raidLeaderOf, raidLeaveSquad, raidManualFire, raidManualGun, raidNextSquad, raidSquadBoardable } from '../core/raid-manual';
+import { raidLeaderOf, raidLeaveSquad, raidManualFire, raidManualGun, raidManualGunRelease, raidNextSquad, raidSquadBoardable } from '../core/raid-manual';
 import type { RaidEndNote } from '../core/raid-progress';
 import type { RaidStoreNote } from '../core/raid-allies';
 import { RAID_END_NONE, type RaidForce, type RaidSetup, type RaidWorld } from '../core/raid-types';
@@ -61,6 +61,7 @@ export class RaidBattle {
     this.fx = new RaidFxBridge(this.events, force.squads);
     this.w = createRaidWorld(setup, force, seed, this.fx);
     this.fx.w = this.w;
+    if (this.w.air !== null) this.w.air.fx = this.fx; // v0.10.4 S2: 夜の水上機の出来事（水上機のいる面だけ）
     this.stepper = new FixedStepper(setup.stepS, MAX_STEPS_PER_FRAME);
     this.silentCap = engineCap01(setup.boat);
     this.board(raidNextSquad(this.w, -1));
@@ -109,6 +110,7 @@ export class RaidBattle {
     const prev = this.boarded;
     if (prev >= 0 && prev !== next) raidLeaveSquad(this.w, prev);
     this.boarded = next;
+    this.fx.boarded = next; // v0.10.4 S2b: 乗っている隊への水上機の警告
     if (next >= 0) pushRaidEvent(this.events, RAID_EV_BOARD, next, 0, this.w.nowS);
   }
 
@@ -127,6 +129,7 @@ export class RaidBattle {
   private consumeInput(): void {
     const w = this.w;
     const input = this.input;
+    raidManualGunRelease(w); // v0.10.4 S2b: 対空は押している間だけ（下の raidManualGun が押していれば書き直す）
     if (w.end !== RAID_END_NONE) {
       discardFireInput(input);
       input.smokeTap = false;

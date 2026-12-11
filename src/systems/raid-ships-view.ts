@@ -1,4 +1,5 @@
-// 殴り込みモード（v0.10.1 S1a）の艦の絵: 敵の艦隊（旗艦は記録の id の絵＝扶桑型 tex-battleship-fuso・最上 tex-cruiser-mogami、護衛は tex-destroyer。ship-art-config の shipArtKey）と
+// 殴り込みモード（v0.10.1 S1a）の艦の絵: 敵の艦隊（旗艦は記録の id の絵＝扶桑型 tex-battleship-fuso・最上 tex-cruiser-mogami、護衛は tex-destroyer。ship-art-config の shipArtKey。
+// v0.10.4 S1 から金剛型・大和型・妙高型・長良型の絵 tex-battleship-kongo・tex-battleship-yamato・tex-cruiser-myoko・tex-cruiser-nagara、S2c から水上機母艦 日進の tex-tender-nisshin）と
 // 味方の駆逐艦（us_07 の青いフレッチャー級 tex-destroyer-ally-us）の船体・探照灯の扇（世界の light が点いている艦だけ。艦が多いので任務より薄く・煙幕で線が切れていれば更に薄く＝systems/enemy-fire と同じ）・星弾の光・
 // 飛んでいる砲弾（艦ごとの弾のプールの数だけ。主砲は点・ほかは曳光弾）。沈む絵は tween を使わず、絵が沈み始めを見てからの実秒で縮み・傾き・薄れ（sea.sink_s。決着の後は世界の時計が
 // 止まるので見た目の時計で）。敵の艦は殴り込みでは見張りの距離で隠さない（艦隊は分かっている相手＝設計の既定）。世界は読むだけ。§7: Image は作る時だけ・毎フレームは位置と見え方だけ。

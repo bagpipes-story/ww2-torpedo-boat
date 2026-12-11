@@ -23,7 +23,7 @@ import { raidEffectiveGear } from '../config/raid-loadout';
 import { BRIEF_LOADOUT_CUSTOM_JA, BRIEF_LOADOUT_DEFAULT_JA } from '../config/store-layout-config';
 import { getStoreCatalogue, storeItemById } from '../config/store-data';
 import { HUD_COLOR, HUD_COLOR_STRONG, hudTextStyle } from '../config/ui-config';
-import { RAID_DOCTRINE_IDS, type RaidRules } from '../core/raid-data';
+import { RAID_DOCTRINE_IDS, raidStageNameJa, type RaidRules } from '../core/raid-data';
 import { raidMenuInitial, type RaidLoadout, type RaidOwned } from '../core/raid-progress';
 import { raidUpgradesOwned } from '../core/raid-allies';
 import { getRaidAllyCatalogue } from '../config/raid-store-data';
@@ -39,7 +39,7 @@ import { equippedStoreItems, loadStoreState } from '../systems/store-storage';
 import { loadoutSubJa, walletJa } from '../ui/store-texts';
 import { MenuButton, addBuildLabel, menuWrapStyle } from '../ui/menu-ui';
 import { RAID_DOCTRINE_JA, raidStageJa } from '../ui/raid-lines';
-import { RAID_DOCTRINE_DESC_JA, raidDestroyersJa, raidEnemyNameJa, raidOwnedLabelJa, raidSquadsJa, raidStageStateJa, raidStageSubJa } from '../ui/raid-menu-texts';
+import { RAID_DOCTRINE_DESC_JA, raidDestroyersJa, raidEnemyNameJa, raidEscortBattleships, raidOwnedLabelJa, raidSquadsJa, raidStageStateJa, raidStageSubJa } from '../ui/raid-menu-texts';
 
 /** 値の札（枠と字。押せない） */
 interface ValueCard {
@@ -196,9 +196,8 @@ export class RaidMenuScene extends Phaser.Scene {
     this.stage = v;
     const sg = raidStageSetup(this.data0, this.rules, v);
     const flag = sg.kits[0]!;
-    const rule = this.rules.stages[v - 1];
-    RaidMenuScene.put(this.stageCard?.title, raidStageJa(v, rule ? rule.nameJa : ''));
-    RaidMenuScene.put(this.stageCard?.sub, raidStageSubJa(raidEnemyNameJa(this.data0, flag.enemyId), flag.hitsToSink, sg.kits.length - 1, mpsToKt(sg.fleetSpeedMps), sg.durationS));
+    RaidMenuScene.put(this.stageCard?.title, raidStageJa(v, raidStageNameJa(this.rules, v))); // v0.10.4 S3: 11 面からは endless.steps の名
+    RaidMenuScene.put(this.stageCard?.sub, raidStageSubJa(raidEnemyNameJa(this.data0, flag.enemyId), flag.hitsToSink, sg.kits.length - 1, mpsToKt(sg.fleetSpeedMps), sg.durationS, raidEscortBattleships(sg)));
     RaidMenuScene.put(this.stageCard?.right, raidStageStateJa(v, this.reached));
     this.stagePrev?.setEnabled(v > 1);
     this.stageNext?.setEnabled(v < this.reached);

@@ -3,9 +3,9 @@
 // 固定長の輪（作る時だけ確保）。文は ui/raid-lines。Phaser 非依存。
 export const RAID_EV_FLAG_HIT = 1; // a＝旗艦への命中の数・b＝沈む本数
 export const RAID_EV_FLAG_DUD = 2;
-export const RAID_EV_ESCORT_HIT = 3; // a＝艦の番号
+export const RAID_EV_ESCORT_HIT = 3; // a＝艦の番号・b＝艦種（RAID_SHIP_CLASS_IDS の番号。v0.10.4 S0）
 export const RAID_EV_ESCORT_DUD = 4;
-export const RAID_EV_ESCORT_SUNK = 5;
+export const RAID_EV_ESCORT_SUNK = 5; // a＝弾薬庫の誘爆 1 ＋ 艦種 × 2（v0.10.4 S0。駆逐艦は今までどおり 0）・b＝艦の番号
 export const RAID_EV_FLAG_SUNK = 6; // a＝1 なら弾薬庫の誘爆
 export const RAID_EV_BOAT_SUNK = 7; // a＝隊・b＝隊に残る艇
 export const RAID_EV_ALLY_SUNK = 8; // a＝味方の駆逐艦の番号
@@ -19,6 +19,18 @@ export const RAID_EV_ENEMY_TORPEDO = 15; // a＝撃った艦の番号（v0.10.1 
 export const RAID_EV_ALLY_TORPEDOED = 16; // a＝味方の駆逐艦の番号・b＝1 なら不発（v0.10.1 IP2。敵の魚雷が味方の駆逐艦に命中）
 export const RAID_EV_DOCTRINE_SET = 17; // a＝一時停止の画面で替えた全体方針（RAID_DOCTRINE_*。v0.10.1 S1b・ユーザーの決め U-A2。寄る前の隊から替わる）
 export const RAID_EV_DAWN_RUSH = 18; // 夜明けの締め切りで待っていた隊が突撃した（v0.10.3 IP2。夜に 1 回。core/raid-deadline）
+// v0.10.4 S2（ユーザーの決め U-A12）: 夜の水上機（core/raid-air。systems/raid-fx-bridge が書く）。23 は S2d の撃墜の予約
+export const RAID_EV_AIR_LAUNCH = 19; // 最初の発進（夜に 1 回）
+export const RAID_EV_AIR_FLARE = 20; // a＝照らされた隊（-1 は分からない）
+export const RAID_EV_AIR_BOMB_HIT = 21; // a＝狙われた隊・b＝当たった艇の数
+export const RAID_EV_AIR_GROUNDED = 22; // a＝飛べずに終わった機の数（積む艦が沈んだ）
+// v0.10.4 S2b（ユーザーの答え 2026-12-10「乗っている隊への警告は照明弾！と爆撃進路！転舵でかわせだけでいいです」「水上機を撃てるようにお願いします」）
+export const RAID_EV_AIR_DOWN = 23; // 乗っている隊の機銃が水上機を撃墜した
+export const RAID_EV_AIR_FLARE_ME = 24; // 乗っている隊が照明弾で照らされた（「照明弾！」）
+export const RAID_EV_AIR_RUN_ME = 25; // 乗っている隊が爆撃進路に入られた（「爆撃進路！ 転舵でかわせ」）
+
+/** v0.10.4 S0: 護衛の知らせの艦種（記録の ship_class。番号が出来事の値＝駆逐艦は 0 で今までの知らせと同じ。ほかの艦種の記録は駆逐艦の扱い）。水上機母艦は v0.10.4 S2c（末尾＝前の番号は同じ） */
+export const RAID_SHIP_CLASS_IDS = ['destroyer', 'light_cruiser', 'heavy_cruiser', 'battleship', 'seaplane_tender'] as const;
 
 export interface RaidEventLog {
   /** 書いた数（通し番号。0 は何も無い） */

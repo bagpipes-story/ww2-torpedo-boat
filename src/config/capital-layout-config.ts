@@ -11,11 +11,14 @@
  * aa3・aa1: 25 mm の三連装・単装 [位置, x]。tubes・tubeSize: 発射管 [位置, x] と [幅（B 倍）, 長さ（L の割合）, 連装の数]。catapults・catapultSize: [位置, x, 角度] と [長さ（L の割合）, 幅（単位）]。
  * planes: 置いた水上機 [位置, x, 角度, 複葉 1・単葉 0]。deck・deckPlanes: 後部の飛行甲板 [前, 後, 前の幅, 後ろの幅（B 倍）, レールの数] と、その上に艦首側から並べる水上機（複葉 1・単葉 0）。
  * cranes: [柱の位置, 柱の x, 先の位置, 先の x]。boats・boatSize: 短艇 [位置, x] と [幅, 長さ（単位）]（舷側寄りにダビット 2）。lockers: 甲板の小物 [位置, x]。yardHalfB: マストの桁の半分（B 倍）
+ * v0.10.4 S1（殴り込みの新しい艦。config/raid-capital-art-config。扶桑型・最上には無い欄＝今の絵は同じ）: style 主砲の描き方（無ければ連装）・aftTower 後部の上部構造の段の表（無ければ fusoAft）・
+ * sec 中心線の副砲塔（大和型の 15.5 cm 三連装: at [位置, 砲身の向き, 段]・size [幅（B 倍）, 長さ, 砲身（L の割合）, 太さ, 間隔（単位）]・ears）・wing 舷側の単装の主砲 [位置, x, 向き]（長良型の 3・4 番）・
+ * funnel 'plain' は煙突を台なしの楕円に（探照灯の台を描かない）・trunks 煙突ごとの傾いた太い形か（無ければ stack の 3 つ目。真の煙突は自分の大きさで、偽は stack の台つき）
  */
 export interface CapitalDetail {
   readonly turret: readonly [number, number, number, number];
   readonly lifts: readonly number[];
-  readonly tower: 'fuso' | 'mogami';
+  readonly tower: CapitalTowerName;
   readonly aftHouse: readonly [number, number, number] | null;
   readonly stack: readonly [number, number, boolean];
   readonly casemates: readonly [number, number, number] | null;
@@ -35,11 +38,20 @@ export interface CapitalDetail {
   readonly boatSize: readonly [number, number];
   readonly lockers: readonly (readonly [number, number])[];
   readonly yardHalfB: number;
+  readonly style?: 'triple' | 'single12';
+  readonly aftTower?: CapitalTowerName;
+  readonly sec?: { readonly at: readonly (readonly [number, 1 | -1, number])[]; readonly size: readonly [number, number, number, number, number]; readonly ears: number };
+  readonly wing?: readonly (readonly [number, number, 1 | -1])[];
+  readonly funnel?: 'plain';
+  readonly trunks?: readonly boolean[];
 }
+/** 塔の段の表の名（扶桑型・最上はここの CAPITAL_TOWER_ROWS、v0.10.4 S1 の殴り込みの艦は raid-capital-art-config の RAID_TOWER_ROWS） */
+export type CapitalTowerName = 'fuso' | 'fusoAft' | 'mogami' | 'kongo' | 'kongoAft' | 'yamato' | 'yamatoAft' | 'myoko' | 'nagara' | 'nisshin' | 'nisshinGantry';
 const pair = (f: number, x: number): [number, number][] => [[f, x], [f, -x]];
 export const CAPITAL_DETAILS: Readonly<Record<'fuso' | 'mogami', CapitalDetail>> = {
   // 山城（1944 年）: 主砲塔 1・2（2 が背負い式で 1 の上へ）・塔の艦橋・3（後ろ向き・高い台）・煙突と探照灯の台・4（後ろ向き）・後部の上部構造と後檣とデリック・5（背負い式）・6、
-  // 舷側の砲郭 片舷 7・連装の高角砲 4・25 mm 三連装 8 と単装 8・短艇 4・艦尾の右舷寄りに斜めのカタパルト（零観の形 1 機）と左舷に 1 機・クレーン
+  // 舷側の砲郭 片舷 7・連装の高角砲 4・25 mm 三連装 8 と単装 8・短艇 4・艦尾の右舷寄りに斜めのカタパルト（零観の形 1 機）・クレーン
+  // （v0.10.4 IP1: 艦尾を実艦の U 字に細らせたので、左舷の 2 機目の水上機を除き、カタパルトとクレーンを内へ寄せた）
   fuso: {
     turret: [0.042, 0.055, 2.2, 3.4], lifts: [0, 1, 1, 1, 1, 0], tower: 'fuso', aftHouse: [0.685, 0.742, 0.36], stack: [0.42, 0.055, false],
     casemates: [0.22, 0.6, 7],
@@ -47,26 +59,28 @@ export const CAPITAL_DETAILS: Readonly<Record<'fuso' | 'mogami', CapitalDetail>>
     aa3: [...pair(0.375, 0.36), ...pair(0.455, 0.37), ...pair(0.535, 0.36), ...pair(0.66, 0.36)],
     aa1: [...pair(0.25, 0.36), ...pair(0.62, 0.38), ...pair(0.72, 0.31), ...pair(0.79, 0.34)],
     tubes: [], tubeSize: [0, 0, 0],
-    catapults: [[0.92, 0.19, 6]], catapultSize: [0.09, 3.4],
-    planes: [[0.912, 0.195, 6, 1], [0.885, -0.25, 0, 1]], deck: null, deckPlanes: [],
-    cranes: [[0.712, 0, 0.66, -0.27], [0.955, -0.12, 0.905, -0.3]],
+    catapults: [[0.905, 0.15, 6]], catapultSize: [0.09, 3.4],
+    planes: [[0.905, 0.12, 6, 1]], deck: null, deckPlanes: [],
+    cranes: [[0.712, 0, 0.66, -0.27], [0.95, -0.1, 0.91, -0.22]],
     boats: [...pair(0.505, 0.3), ...pair(0.655, 0.3)], boatSize: [5, 14],
-    lockers: [[0.12, 0.3], [0.12, -0.3], [0.975, 0.1]], yardHalfB: 0.28,
+    lockers: [[0.12, 0.2], [0.12, -0.2], [0.975, 0.1]], yardHalfB: 0.28, // v0.10.4 IP1: 細った艦首の甲板の内へ（0.3 → 0.2）
   },
   // 最上（1944 年の航空巡洋艦）: 前部の連装 3（3 番が背負い式で 2 番の上へ）・塔の艦橋と前檣・傾いた太い煙突・連装の高角砲 4・三連装の発射管 片舷 2・主檣と腕・
   // 25 mm 三連装 10 と単装 8・短艇 2・後部の飛行甲板（レール 3・回転台）の前の両舷に斜めのカタパルト 2、甲板に水上機 5 機（零式水偵の形 3・零観の形 2）
+  // （v0.10.4 IP2: 平面形を実艦に寄せ、張り出しの分だけ甲板が狭く艦首が細くなったので、25 mm・発射管・短艇・艦首の小物を内へ寄せ、飛行甲板の前の幅を 0.86 → 0.84 B に。
+  // 25 mm 単装の 0.6・0.62 の 2 組は飛行甲板の縁の上＝甲板の外に置く幅が無い）
   mogami: {
     turret: [0.036, 0.038, 1.5, 2.4], lifts: [0, 0, 1], tower: 'mogami', aftHouse: null, stack: [0.36, 0.08, true],
     casemates: null,
     ha: [[0.4, 0.32, 1], [0.4, -0.32, 1], [0.44, 0.32, -1], [0.44, -0.32, -1]], haSize: [0.17, 0.02, 0.011, 0.8, 1.3],
-    aa3: [...pair(0.29, 0.36), ...pair(0.33, 0.39), ...pair(0.5, 0.15), ...pair(0.545, 0.41), ...pair(0.95, 0.24)],
-    aa1: [...pair(0.11, 0.22), ...pair(0.15, 0.36), ...pair(0.6, 0.44), ...pair(0.62, 0.44)],
-    tubes: [...pair(0.475, 0.34), ...pair(0.52, 0.34)], tubeSize: [0.2, 0.045, 3],
+    aa3: [...pair(0.29, 0.345), ...pair(0.33, 0.355), ...pair(0.5, 0.15), ...pair(0.545, 0.36), ...pair(0.95, 0.24)],
+    aa1: [...pair(0.11, 0.18), ...pair(0.15, 0.24), ...pair(0.6, 0.385), ...pair(0.62, 0.385)],
+    tubes: [...pair(0.475, 0.315), ...pair(0.52, 0.315)], tubeSize: [0.2, 0.045, 3],
     catapults: [[0.59, 0.27, 8], [0.59, -0.27, -8]], catapultSize: [0.097, 3.4],
-    planes: [], deck: [0.6, 0.955, 0.86, 0.66, 3], deckPlanes: [0, 0, 0, 1, 1],
+    planes: [], deck: [0.6, 0.955, 0.84, 0.66, 3], deckPlanes: [0, 0, 0, 1, 1],
     cranes: [[0.515, 0, 0.6, -0.28]],
-    boats: pair(0.36, 0.34), boatSize: [4, 11],
-    lockers: [[0.055, 0.12], [0.055, -0.12], [0.975, 0.1]], yardHalfB: 0.3,
+    boats: pair(0.36, 0.31), boatSize: [4, 11],
+    lockers: [[0.075, 0.1], [0.075, -0.1], [0.975, 0.1]], yardHalfB: 0.3,
   },
 };
 

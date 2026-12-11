@@ -4,8 +4,11 @@
 // 色は陣営のパレットの地の色 1 つから、明るさだけを変えて作る（暗くは RGB に掛ける・明るくは白へ混ぜる＝色相は変わらない。新しい色相は使わない）。
 // ゲームの強さの値ではないので data/*.json には置かない。何も import しない。
 
-/** 砲の描き方: 連装の砲塔（陽炎型 12.7 cm）・単装の密閉の砲塔（フレッチャー級 5 インチ）・単装の盾つきの砲（睦月型 12 cm） */
-export type DestroyerGunStyle = 'twin' | 'single5' | 'single12';
+/**
+ * 砲の描き方: 連装の砲塔（陽炎型 12.7 cm）・単装の密閉の砲塔（フレッチャー級 5 インチ）・単装の盾つきの砲（睦月型 12 cm）・
+ * 三連装の砲塔（v0.10.4 S1。殴り込みの大和型の 46 cm と 15.5 cm。形は連装と同じで砲身 3 本＝assets/destroyer-part-paint の barrelOffsets）
+ */
+export type DestroyerGunStyle = 'twin' | 'single5' | 'single12' | 'triple';
 /** 艦橋の描き方: 日本の段の艦橋（測距儀の腕）・米の丸い前面の艦橋（Mk37 の方位盤）・睦月型の小さな艦橋 */
 export type DestroyerBridgeStyle = 'ijn' | 'usn' | 'ijnSmall';
 

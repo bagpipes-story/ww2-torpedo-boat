@@ -70,6 +70,9 @@ const PLANNED_NEW: Readonly<Record<string, 'redraw-new' | 'fx'>> = {
   'tex-destroyer-mutsuki': 'redraw-new', // v0.8.1 S2（spec-v0810 D-A1。v0.7.0 の予定の外）: us_06 の敵の卯月（睦月型の形を敵の色で）。鍵は ship-art-config の表だけ（TEXTURE_KEYS には足さない）
   'tex-subchaser': 'redraw-new', // v0.8.1 S2b（D-A2）: us_06 のハードの駆潜艇（新しい形 'subchaser' を敵の色で）。鍵は ship-art-config の表だけ
   'tex-battleship-fuso': 'redraw-new', 'tex-cruiser-mogami': 'redraw-new', // v0.8.2 S2b（D-A1・D-A2）: us_05 の戦艦・重巡（Boot の generateColumnTextures）。鍵は ship-art-config の表だけ
+  // v0.10.4 S1: 殴り込みの戦艦 金剛型・大和型・重巡 妙高型・軽巡 長良型（assets/raid-ship-art が戦闘の始めに 1 回ずつ＝Boot は作らない）。鍵は ship-art-config の表だけ
+  'tex-battleship-kongo': 'redraw-new', 'tex-battleship-yamato': 'redraw-new', 'tex-cruiser-myoko': 'redraw-new', 'tex-cruiser-nagara': 'redraw-new',
+  'tex-tender-nisshin': 'redraw-new', // v0.10.4 S2c: 殴り込みの 10 面の水上機母艦 日進（新しい形 'nisshin'）。鍵は ship-art-config の表だけ
   'tex-splash': 'fx', 'tex-muzzle-flash': 'fx', 'tex-fireball': 'fx', 'tex-flame': 'fx', 'tex-wake-boat': 'fx', 'tex-wake-ship': 'fx', 'tex-wake-puff': 'fx',
   'tex-sea-tile': 'fx', 'tex-dawn-glow': 'fx', 'tex-glint': 'fx', 'tex-coast-strip': 'fx',
   'tex-oil-slick': 'fx', // S4（spec の D2 の外。沈没の油の輪が水柱の絵の流用で星形に見えた＝独立の見え方の検査の指摘）
@@ -198,10 +201,13 @@ describe('assets/art-dims の式（v0.6.11 の placeholder の式と同じ）', 
       'tex-barge', 'tex-barge-friendly', 'tex-battleship-fuso', 'tex-boat-jp_h38_hayabusa', 'tex-boat-jp_t14', 'tex-boat-jp_t38', 'tex-boat-us_elco77', 'tex-boat-us_elco80',
       'tex-cruiser-mogami', 'tex-destroyer', 'tex-destroyer-friendly', 'tex-destroyer-mutsuki', 'tex-destroyer-us', 'tex-pt-boat', 'tex-subchaser', 'tex-transport', 'tex-transport-friendly',
       'tex-boat-us_higgins78', 'tex-destroyer-ally-us', 'tex-sboat', // v0.8.5 S2: us_07 の Higgins・味方のフレッチャー級（フィッチとコリー）・S ボート
+      'tex-battleship-kongo', 'tex-battleship-yamato', 'tex-cruiser-myoko', 'tex-cruiser-nagara', // v0.10.4 S1: 殴り込みの戦艦・重巡・軽巡
+      'tex-tender-nisshin', // v0.10.4 S2c: 殴り込みの水上機母艦
     ].sort()); // v0.8.1 S2: 敵の卯月の tex-destroyer-mutsuki（D-A1）・S2b: ハードの駆潜艇の tex-subchaser（D-A2）・v0.8.2 S2b: us_05 の戦艦・重巡（D-A1・D-A2）
     for (const [key, S] of Object.entries(ART_TEX_DENSITY)) expect([1, 2, 4], key).toContain(S);
     expect([artTexDensity('tex-aircraft'), artTexDensity('tex-torpedo')]).toEqual([1, 1]);
-    const hulls: Record<string, [number, number]> = { ...s.hulls, 'tex-destroyer-us': [229.6, 24], 'tex-destroyer-mutsuki': [205.4, 18.32], 'tex-subchaser': [102, 13.4], 'tex-battleship-fuso': [425.5, 66.2], 'tex-cruiser-mogami': [401.2, 40.4], 'tex-destroyer-ally-us': [229.6, 24], 'tex-sboat': [69.8, 10.6], 'tex-boat-us_higgins78': [47.6, 12.2] }; // v0.8.5 S2: フィッチとコリー（us_destroyer の寸法）・S ボート（de_s100）・Higgins
+    const hulls: Record<string, [number, number]> = { ...s.hulls, 'tex-destroyer-us': [229.6, 24], 'tex-destroyer-mutsuki': [205.4, 18.32], 'tex-subchaser': [102, 13.4], 'tex-battleship-fuso': [425.5, 66.2], 'tex-cruiser-mogami': [401.2, 40.4], 'tex-destroyer-ally-us': [229.6, 24], 'tex-sboat': [69.8, 10.6], 'tex-boat-us_higgins78': [47.6, 12.2],
+      'tex-battleship-kongo': [444, 62], 'tex-battleship-yamato': [526, 77.8], 'tex-cruiser-myoko': [407.6, 41.4], 'tex-cruiser-nagara': [324.2, 28.4], 'tex-tender-nisshin': [385, 39.4] }; // v0.8.5 S2: フィッチとコリー（us_destroyer の寸法）・S ボート（de_s100）・Higgins。v0.10.4 S1: 殴り込みの 4 艦（記録 × sprite_scale）
     const SINK_SCALE_TO = Number(/export const SINK_SCALE_TO = ([0-9.]+);/.exec(readFileSync('src/config/ui-config.ts', 'utf8'))![1]); // ui-config は DOM の game-config を引くので字で読む
     const ks = [...KS];
     for (let i = 0; i <= 720; i++) ks.push(1 + i / 360); // k 1〜3 を 1/360 刻み（IP3: U9 で dpr の上限 3＝iPhone 15 の dpr 3 は k ≈ 1.64）

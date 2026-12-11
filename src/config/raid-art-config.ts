@@ -50,14 +50,17 @@ export interface RaidMainShellArt {
 export const RAID_MAIN_SHELL_ART: Readonly<Record<string, RaidMainShellArt>> = {
   main_356mm: { column: 0.6, blast: 0.5 },
   main_203mm: { column: 0.4, blast: 0.35 },
+  // v0.10.4 S0: 大和型の 46 cm（35.6 cm より一回り大きい＝口径の比 約 1.3 倍。魚雷の命中の柱よりは小さい）
+  main_460mm: { column: 0.75, blast: 0.65 },
 };
 /** 表に無い主砲の id（data に主砲を足した時。tests/raid-ip3 が今の記録の id はみな表にあると確かめる）は小さい方 */
 export const RAID_MAIN_SHELL_ART_FALLBACK: RaidMainShellArt = { column: 0.4, blast: 0.35 };
 /**
- * 主砲の水柱の枠（1 本は霧まで 6.2 秒。主砲を持つのは面ごとに旗艦 1 隻で、扶桑型は約 3.3 秒・最上は 5 秒に 1 発＝倍速の扶桑型で同時に約 4 本。尽きれば一番古い枠を使い直す。
+ * 主砲の水柱の枠（1 本は霧まで 6.2 秒。v0.10.3 までは主砲を持つのは面ごとに旗艦 1 隻で枠 6。v0.10.4 S0 から面に最大 5 隻＝10 面の大和型・金剛型 2・妙高型 2 で 1 分に 77.5 発・
+ * 倍速で同時に約 17 本＝枠 18。尽きれば一番古い枠を使い直す。
  * 落ちる水滴のプールは任務の柱と同じ COLUMN_RAIN_POOL）
  */
-export const RAID_MAIN_COLUMN_SLOTS = 6;
+export const RAID_MAIN_COLUMN_SLOTS = 18;
 /**
  * v0.10.1 IP2: 護衛の駆逐艦が味方の駆逐艦へ撃つ九三式の絵（systems/raid-torpedo-view の 2 つ目）: 魚雷の絵の色（味方の魚雷と見分ける赤み）・雷跡の点の濃さの倍（九三式は航跡がほぼ見えない＝薄く。
  * 0 にはしない＝上から見る殴り込みの画面で向かってくるのが分かる）・雷跡の点のプール（護衛 6 隻 × 8 本）
@@ -65,3 +68,21 @@ export const RAID_MAIN_COLUMN_SLOTS = 6;
 export const RAID_ENEMY_TORPEDO_TINT = 0xffa080;
 export const RAID_ENEMY_WAKE_ALPHA_FACTOR = 0.5;
 export const RAID_ENEMY_WAKE_DOT_POOL = 120;
+
+/**
+ * v0.10.4 S2（ユーザーの決め U-A12）: 夜の水上機の絵（systems/raid-air-view。見た目だけ＝世界は読むだけ）。照明弾の光の濃さは任務の照明弾（STARSHELL_ALPHA）の 0.7 倍
+ * （殴り込みは照明弾が何発も重なる＝重ね塗りで画面が白くならないように）・艇に当たった爆弾の爆発は大きい爆発の 0.5 倍（沈めば沈みの大きい爆発が別に出る）
+ */
+export const RAID_FLARE_ALPHA_FACTOR = 0.7;
+export const RAID_BOMB_BLAST_SIZE = 0.5;
+
+/** v0.10.4 S2b: 撃墜した水上機の空中の爆発（大きい爆発の倍。小さめ） */
+export const RAID_PLANE_DOWN_SIZE = 0.35;
+/**
+ * v0.10.4 S3（ユーザーの決め U-A16「捷一号の艦＋武蔵」）: 旗艦と同じ艦（大和型の武蔵）が護衛にいる面だけ、旗艦の上に出す札（勝ちは旗艦の撃沈だけ＝U-A11。上から見ると大和と武蔵は同じ形）。
+ * 画面の上の文字 px と、船体の端から上へ画面 px（ズームに依らず同じ。隊の番号と同じ置き方）・色（隊の番号の色と分ける金）
+ */
+export const RAID_FLAG_LABEL_JA = '旗艦';
+export const RAID_FLAG_LABEL_PX = 22;
+export const RAID_FLAG_LABEL_OFFSET_PX = 8;
+export const RAID_FLAG_LABEL_COLOR = '#ffcf5a';

@@ -5,12 +5,12 @@
 // §7: 物は作る時だけ・毎フレームは位置と濃さだけ。世界は読むだけ（RaidFxOut の口は世界の出来事の瞬間に呼ばれる）。
 // v0.10.1 IP2: 扶桑型・最上の主砲（味方の駆逐艦がいる夜の main の組）は閃光を config/raid-art-config の倍で大きく（閃光の大きさは置くたびに書く。水柱は IP3 で下の柱に）。
 // v0.10.1 IP3（ユーザーの要望 2026-12-06「戦艦の主砲の水柱はもっと大きく差別化してください。」）: 主砲の外れ弾は魚雷の命中と同じ高い水柱（systems/torpedo-column-fx の 2 つ目・
-//   枠 RAID_MAIN_COLUMN_SLOTS）を砲ごとの大きさで（35.6 cm は 0.6 倍・20.3 cm は 0.4 倍）立てて大きい水柱の音、直撃は爆発の大きい版を砲ごとの大きさで（近ければ揺らす）。
+//   枠 RAID_MAIN_COLUMN_SLOTS）を砲ごとの大きさで（35.6 cm は 0.6 倍・20.3 cm は 0.4 倍・v0.10.4 S0 の大和型の 46 cm は 0.75 倍）立てて大きい水柱の音、直撃は爆発の大きい版を砲ごとの大きさで（近ければ揺らす）。
 // v0.10.1 S1b: 殴り込みに曲は無い（S1a の設計の既定）＝作る時にメニューの曲を止める（Title → 編成の画面から来ると鳴っている。戻る編成の画面がまたメニューの曲を頼む）。
 import type Phaser from 'phaser';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
 import {
-  RAID_MAIN_COLUMN_SLOTS, RAID_MAIN_MUZZLE_SCALE, RAID_MAIN_SHELL_ART, RAID_MAIN_SHELL_ART_FALLBACK, RAID_MUZZLE_POOL, RAID_SHAKE_NEAR_M, RAID_SPLASH_POOL,
+  RAID_BOMB_BLAST_SIZE, RAID_MAIN_COLUMN_SLOTS, RAID_PLANE_DOWN_SIZE, RAID_MAIN_MUZZLE_SCALE, RAID_MAIN_SHELL_ART, RAID_MAIN_SHELL_ART_FALLBACK, RAID_MUZZLE_POOL, RAID_SHAKE_NEAR_M, RAID_SPLASH_POOL,
 } from '../config/raid-art-config';
 import { HIT_SHAKE_INTENSITY, HIT_SHAKE_MS, MUZZLE_FLASH_LIFETIME_S, MUZZLE_FLASH_SCALE, MUZZLE_FLASH_TINT, SPLASH_SCALE_HIT, SPLASH_SCALE_MISS } from '../config/ui-config';
 import type { RaidWorld } from '../core/raid-types';
@@ -24,6 +24,7 @@ import type { RaidFxOut } from './raid-fx-bridge';
 import { buildRaidArtViews, type RaidArtViews } from './raid-art-views';
 import { SeaFx } from './sea-fx';
 import { registerSfxListener, sfxAt, sfxMusic, type SfxListenerPos } from './sfx-bus';
+import { SFX_CUE } from '../config/sfx-config';
 import { MUSIC_CTX_NONE } from '../config/sfx-music-config';
 import { SinkFx } from './sink-fx';
 import { SparkFx } from './spark-fx';
@@ -110,6 +111,26 @@ export class RaidArt implements RaidFxOut {
     }
     this.mainColumns.play(x, y, art.column);
     sfxAt('splash_l', x, y);
+  }
+
+  /** v0.10.4 S2: 水上機の爆弾が艇に当たった（小さめの爆発。近ければ揺らす）。外れは splash の大きい水柱（任務の爆弾と同じ） */
+  bombBurst(x: number, y: number): void {
+    this.explosions.play(x, y, false, false, RAID_BOMB_BLAST_SIZE);
+    this.shakeNear(x, y);
+  }
+
+  /** v0.10.4 S2b: 照明弾が開いた音・爆弾の落ちる音（任務と同じ flare_pop・bomb_fall と冷却。systems/raid-air-view から） */
+  flareSound(x: number, y: number): void {
+    sfxAt('flare_pop', x, y, 1, 1, SFX_CUE.flareCooldownS);
+  }
+
+  bombFallSound(x: number, y: number): void {
+    sfxAt('bomb_fall', x, y, 1, 1, SFX_CUE.bombCooldownS);
+  }
+
+  /** v0.10.4 S2b: 機銃が水上機を撃墜した（空中の小さめの爆発。揺らさない） */
+  planeBurst(x: number, y: number): void {
+    this.explosions.play(x, y, false, false, RAID_PLANE_DOWN_SIZE);
   }
 
   torpedoHit(x: number, y: number, dud: boolean): void {

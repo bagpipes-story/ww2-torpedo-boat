@@ -4,9 +4,11 @@
 // 決着: 旗艦が沈み始めれば勝ち・夜明け（duration_s）・撃てる魚雷が無くなり走る魚雷も決着すれば負け（隊がみな沈んでいれば全滅）。Phaser 非依存。毎ステップは確保しない。
 // v0.10.1 IP2（ユーザーの要望 2026-12-05「実際に敵艦と距離詰めると主砲、副砲、敵の駆逐艦の魚雷から集中砲火浴びると思うんだよね」）: 味方の駆逐艦がいる夜（split）だけ、艦の砲を組に分け（core/raid-enemy-guns）、
 //   護衛が雷撃し（core/raid-enemy-torpedoes）、魚雷の後に護衛の魚雷を進める。いない夜は今の世界のまま（組も護衛の魚雷のプールも無く、新しい乱数 +60・+61 は引かない＝1 ビットも同じ）。
+// v0.10.4 S2（ユーザーの決め U-A12）: 水上機のいる面（setup.air）だけ、味方の駆逐艦の後・敵の艦隊の前に夜の水上機（core/raid-air）を進める。いない面は w.air が null で今の世界のまま（+62・+63 を引かない）。
 import type { BoatState } from './boat-motion';
 import { createDamageState, createGunneryState, type GunneryParams } from './gunnery';
 import { createMagazineLog } from './magazine-detonation';
+import { createRaidAir, stepRaidAir } from './raid-air';
 import { RaidAllyEvents, stepRaidAllies } from './raid-ally';
 import { RAID_ROLE_ASSAULT } from './raid-data';
 import { raidCheckDoctrine, raidSetDoctrine, stepRaidDoctrine } from './raid-doctrine';
@@ -126,7 +128,7 @@ export function createRaidWorld(setup: RaidSetup, force: RaidForce, seed: number
     split, enemyTorpedoes, enemyTorpedoOwner: new Int16Array(enemyTorpedoes.length).fill(-1),
     scratch: { input: { headingDeg: NaN, speed01: 0 }, vel: { x: 0, y: 0 }, hit: { destroyed: false, startedFire: false, engineHit: false }, far: { x: -1e9, y: -1e9, headingDeg: 0, speedMps: 0 }, pt: { x: 0, y: 0 } },
     units, zigSign, zigLeftS, doctrine: force.doctrine, autoPick: 0, flankReadyS: NaN, waveLastS: -Infinity, dawnRushS: NaN, nowS: 0, steps: 0, dawn: false, end: RAID_END_NONE, endS: NaN, torpedoesFired: 0, torpedoHits: 0, flagshipHits: 0, escortsSunk: 0, magazineBoom: false, torpedoesShotDown: 0,
-    enemyTorpedoesFired: 0, allyTorpedoHits: 0,
+    enemyTorpedoesFired: 0, allyTorpedoHits: 0, air: setup.air === null ? null : createRaidAir(setup.air, units, force.squads, ships.length, seed),
   };
   raidSetDoctrine(w, force.doctrine);
   for (const s of ships) {
@@ -163,6 +165,7 @@ export function stepRaidWorld(w: RaidWorld): number {
   stepRaidDoctrine(w, realDt);
   stepRaidSquads(w, dt, realDt);
   stepRaidAllies(w, dt, realDt);
+  if (w.air !== null) stepRaidAir(w, realDt); // v0.10.4 S2: 夜の水上機（水上機のいる面だけ。照明弾の表が同じステップの敵の見張りに効く）
   stepRaidEnemy(w, dt, realDt);
   stepRaidTorpedoes(w, dt, realDt);
   if (w.split) stepRaidEnemyTorpedoes(w, dt, realDt);

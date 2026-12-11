@@ -7,9 +7,9 @@ import {
   CASEMATE_BARREL_UNITS, CASEMATE_SPONSON_SHARE, DECK_EDGE_UNITS, DECK_PLANK_UNITS, DECK_RAIL_UNITS, DECK_TURNTABLE_UNITS, 
   PAGODA_LIGHT_UNITS, PAGODA_SHADOW_ALPHA, PAGODA_SHADOW_PER_TIER_UNITS, PAGODA_SHADOW_STEP_UNITS, PAGODA_SHADOW_X_SHARE, PAGODA_STEP_SHADOW_ALPHA, PAGODA_STEP_SHADOW_UNITS, PAGODA_WINDOW_UNITS,
 } from '../config/capital-art-config';
-import { CAPITAL_TOWER_ROWS } from '../config/capital-layout-config';
 import { DESTROYER_TONES as T } from '../config/destroyer-art-config';
 import { paintCapitalDetail } from './capital-detail-paint';
+import { towerRowsOf } from './capital-kinds';
 import { paintMainTurret } from './capital-turret-paint';
 import { pagodaTier } from './capital-plan';
 import type { DestroyerPart } from './destroyer-plan';
@@ -38,7 +38,7 @@ function tierPath(ctx: C, shape: number, x: number, y: number, w: number, h: num
 
 /** 塔: 上の段ほど遠くへ落ちる長い影（艦尾・右舷の甲板へ）→ 段ごとに下の段へ落ちる短い影・上ほど明るい段・前の窓の帯・探照灯・測距儀・方位盤 */
 function paintTower(ctx: C, base: number, p: Pagoda): void {
-  const rows = CAPITAL_TOWER_ROWS[p.style];
+  const rows = towerRowsOf(p.style);
   // 長い影: 段ごとの影の箱を、その段の足元（影 0）から高さの所まで少しずつずらして重ね、1 つの道で塗る（重なっても濃さは同じ＝つながった 1 つの影）
   ctx.fillStyle = toneCss(base, T.shadow, PAGODA_SHADOW_ALPHA);
   ctx.beginPath();

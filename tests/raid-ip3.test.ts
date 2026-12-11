@@ -17,7 +17,7 @@ import { RAID_END_NONE, type RaidWorld } from '../src/core/raid-types';
 import { createRaidWorld, stepRaidWorld } from '../src/core/raid-world';
 import { RaidFxBridge, type RaidFxOut } from '../src/systems/raid-fx-bridge';
 import { raidForceOf } from '../src/systems/raid-setup';
-import { RAID_SETUP, raidSetup, raidWorld } from './raid-kit';
+import { RAID_RULES, RAID_SETUP, raidSetup, raidWorld } from './raid-kit';
 
 const code = (f: string): string => readFileSync(f, 'utf8').replace(/\/\/[^\n]*/g, '');
 
@@ -40,18 +40,21 @@ function shipGuns(): { enemyId: string; id: string; intervalS: number }[] {
 }
 
 describe('主砲の着弾の絵の表（config/raid-art-config）', () => {
-  it('記録の主砲の id はみな表にある（扶桑型 main_356mm・最上 main_203mm）・表に無い id は小さい方', () => {
+  it('記録の主砲の id はみな表にある（扶桑型と金剛型 main_356mm・最上と妙高型 main_203mm・大和型 main_460mm〔v0.10.4 S0〕）・表に無い id は小さい方', () => {
     const guns = shipGuns();
-    expect(guns.map((g) => g.id).sort()).toEqual(['main_203mm', 'main_356mm']);
+    expect([...new Set(guns.map((g) => g.id))].sort()).toEqual(['main_203mm', 'main_356mm', 'main_460mm']);
     for (const g of guns) expect(RAID_MAIN_SHELL_ART[g.id], g.id).toBeDefined();
     expect(RAID_MAIN_SHELL_ART_FALLBACK).toEqual(RAID_MAIN_SHELL_ART['main_203mm']);
   });
-  it('35.6 cm ＞ 20.3 cm（水柱も直撃も）・魚雷の命中の柱（190 m）より小さい', () => {
+  it('46 cm ＞ 35.6 cm ＞ 20.3 cm（水柱も直撃も）・魚雷の命中の柱（190 m）より小さい', () => {
+    const huge = RAID_MAIN_SHELL_ART['main_460mm']!;
     const big = RAID_MAIN_SHELL_ART['main_356mm']!;
     const mid = RAID_MAIN_SHELL_ART['main_203mm']!;
+    expect(huge.column).toBeGreaterThan(big.column);
+    expect(huge.blast).toBeGreaterThan(big.blast);
     expect(big.column).toBeGreaterThan(mid.column);
     expect(big.blast).toBeGreaterThan(mid.blast);
-    for (const a of [big, mid]) {
+    for (const a of [huge, big, mid]) {
       expect(a.column).toBeLessThan(1);
       expect(a.blast).toBeLessThan(1);
       expect(a.column).toBeGreaterThan(0);
@@ -68,15 +71,20 @@ describe('主砲の着弾の絵の表（config/raid-art-config）', () => {
     expect(COLUMN_BLOB_R_TOP_M * mid).toBeGreaterThanOrEqual(2 * splashR);
     expect(COLUMN_FALL_END_S).toBeGreaterThanOrEqual(4 * SPLASH_LIFETIME_S);
   });
-  it('枠は倍速でも足りる: 一番速い主砲の間（実秒 ÷ 倍速）で 1 本の柱（霧まで）の間に立つ数 ≤ 枠（旗艦は面ごとに 1 隻）', () => {
-    const fastest = Math.min(...shipGuns().map((g) => g.intervalS));
-    expect(fastest).toBeCloseTo(60 / (1.5 * 12), 6);
-    expect(Math.ceil(COLUMN_SLOT_S / (fastest / TIME_BOOST_FACTOR))).toBeLessThanOrEqual(RAID_MAIN_COLUMN_SLOTS);
-    for (let stage = 1; stage <= 5; stage++) {
+  it('枠は倍速でも足りる: 面の主砲を持つ艦のみなの発の間（実秒 ÷ 倍速）で 1 本の柱（霧まで）の間に立つ数 ≤ 枠（1〜5 面は旗艦 1 隻・v0.10.4 S0 の 6〜10 面は 2〜5 隻）', () => {
+    const count: number[] = [];
+    let worst = 0;
+    for (let stage = 1; stage <= RAID_RULES.stages.length; stage++) {
       const kits = raidSetup(stage).stage.kits;
-      expect(kits.filter((k) => k.mainGunnery !== null).length, `${stage} 面`).toBe(1);
       expect(kits[0]!.mainGunnery, `${stage} 面の旗艦`).not.toBeNull();
+      count.push(kits.filter((k) => k.mainGunnery !== null).length);
+      let perMin = 0;
+      for (const k of kits) for (const g of k.mainGunnery?.guns ?? []) perMin += g.roundsPerMinPerGun * g.count;
+      worst = Math.max(worst, Math.ceil(COLUMN_SLOT_S / (60 / perMin / TIME_BOOST_FACTOR)));
     }
+    expect(count).toEqual([1, 1, 1, 1, 1, 2, 3, 2, 4, 5]);
+    expect(worst).toBe(17); // 10 面: 大和型 13.5・金剛型 12 × 2・妙高型 20 × 2＝1 分に 77.5 発
+    expect(worst).toBeLessThanOrEqual(RAID_MAIN_COLUMN_SLOTS);
   });
 });
 
@@ -228,7 +236,7 @@ describe('水柱の大きさの倍（systems/torpedo-column-fx）', () => {
     }
     expect(B.imgs).toEqual(A.imgs);
   });
-  it('枠が尽きれば一番古い枠を使い直す（枠 6 に 7 本: 1 本目の柱は消え、ほかの 6 本が立っている）', () => {
+  it('枠が尽きれば一番古い枠を使い直す（枠 18〔v0.10.4 S0。前は 6〕に 19 本: 1 本目の柱は消え、ほかの 18 本が立っている）', () => {
     const C = columnFx(RAID_MAIN_COLUMN_SLOTS);
     for (let k = 0; k <= RAID_MAIN_COLUMN_SLOTS; k++) C.fx.play(k * 1000, 0, 0.6);
     C.fx.update(0.3);
@@ -238,7 +246,7 @@ describe('水柱の大きさの倍（systems/torpedo-column-fx）', () => {
       expect(blob.visible).toBe(true);
       xs.add(blob.x);
     }
-    expect([...xs].sort((p, q) => p - q)).toEqual([1000, 2000, 3000, 4000, 5000, 6000]);
+    expect([...xs].sort((p, q) => p - q)).toEqual(Array.from({ length: RAID_MAIN_COLUMN_SLOTS }, (_, i) => (i + 1) * 1000));
   });
 });
 

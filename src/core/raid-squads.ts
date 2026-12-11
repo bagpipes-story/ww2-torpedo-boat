@@ -4,6 +4,7 @@
 // ファイルは触らない）。Phaser 非依存・毎ステップ確保しない。v0.10.1 S1a: 人の操縦の隊は隊長艇の指令の後に手撃ちの斉射を進める（core/raid-manual。模擬は通らない）。
 import { clampToBounds, nextSpeedBand, stepBoat, type BoatInput } from './boat-motion';
 import { stepDamage } from './gunnery';
+import { raidAirDodge } from './raid-air-aa';
 import { raidStepManualSalvos } from './raid-manual';
 import { raidInterceptDeg, raidPolicyStep } from './raid-policy';
 import { raidLaunch, raidSalvoHeading } from './raid-torpedoes';
@@ -117,6 +118,8 @@ function stepSquad(w: RaidWorld, sq: RaidSquad, dt: number, realDt: number): voi
     raidStepManualSalvos(w, sq, realDt); // 手撃ちの斉射（v0.10.1 S1a。core/raid-manual。模擬は manual を立てない＝通らない）
   } else {
     raidPolicyStep(w, sq, lead, realDt, out);
+    // v0.10.4 S2: 水上機の爆撃進路に入られた AI の隊は針路を振ってかわす（core/raid-air。撃つ段はかわさない。水上機のいない面は w.air が null）
+    if (w.air !== null && sq.phase !== RAID_PH_ATTACK) raidAirDodge(w.air, sq.index, out);
   }
   if (sq.phase === RAID_PH_ATTACK && !sq.manual) {
     // 撃つ段: 艇ごとに狙って撃つ。みな撃ち終えるか時間切れで離脱（煙幕）

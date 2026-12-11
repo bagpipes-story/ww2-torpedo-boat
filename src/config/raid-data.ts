@@ -1,5 +1,5 @@
 // 殴り込みモード（v0.10.0 S0・S0b で全体方針と面。data/raid.json）の Boot の検査 V-G1〜V-G8（壊れていれば Boot で止まる。例外は鍵を名指す日本語）。window を読まない（tests と scripts から読める）。
-// V-G1 形（core/raid-data の raidRulesFromData: 鍵はちょうど表のとおり・数の範囲・方針の語は 5 つの順・面は手作りの 5 つ）
+// V-G1 形（core/raid-data の raidRulesFromData: 鍵はちょうど表のとおり・数の範囲・方針の語は 5 つの順・面は手作りの 10（v0.10.4 S0 で 5 → 10））
 // V-G2 名指した記録がある: 艇（運動・魚雷 1 本以上・煙幕・被害）・魚雷・味方の駆逐艦と、面ごとの旗艦と護衛（AI と反撃の記録・hull_hp）。旗艦は ship_class が battleship か heavy_cruiser
 //   （v0.10.1 IP2: 護衛の雷撃の魚雷と艦の記録・面の艦の主砲 ship_guns の形・ship_fire.priority_gun_ids は面の艦の guns にある・torpedo_attack.ship_ids は面の艦）
 //   （v0.10.3 IP3: 味方の駆逐艦の砲が撃つ allies.gun_target_ids は面の艦で、どの面の旗艦でもない）
@@ -12,16 +12,24 @@
 // V-G6 帯と面の狙い: 帯の編成は上限の内・id が重ならない。面の狙い（全戦力の一番良い方針の勝ち）は 2 面から先へ上限が下がり続ける
 // V-G7 魚雷への射撃（hit_rate_model.json の historical_mode.torpedo_defense＝core/torpedo-defense の V-TD1）と、6 面からの伸び（上限・下限が最後の手作りの面の値の外側）
 // V-G8 味方の駆逐艦は面の艦の主砲 1 門の命中 enemy.ship_fire.ally_main_hits 発（2〜3 発）で沈む（v0.10.3 IP3。補強の無い船体で見る＝validateRaidAllyHits。Boot と tests が base の data で 1 回）
+// V-G10 11 面からの艦の変化ごとの面（v0.10.4 S3。config/raid-endless-data）
+// V-G9 夜の水上機（v0.10.4 S2。ユーザーの決め U-A12）: 1 面には無い・機（enemies.json）と段階（risk_events.json）の記録が任務と同じ式で組める・積む艦は戦艦・重巡・水上機母艦・
+//   照明弾で見つかる距離は光の半径以上で奇襲の円（standoff_m − arrive_band_m）より内・回避の反応 ＋ 振る秒は爆撃進路の始まりから着弾までを覆う・最初の発進 ＋ 哨戒点まで ＋ 60 秒が夜明けより前
 import type { RaidRules, RaidStageRule } from '../core/raid-data';
+import { isEnemyAircraftEventRecord, isSeaplaneDataRecord, seaplaneParamsFromData, type SeaplaneParams } from '../core/seaplane-data';
 import { raidRulesFromData } from '../core/raid-data';
 import { isBoatDamageDataRecord } from '../core/gunnery';
 import { isBoatSmokeDataRecord, smokeParamsFromData } from '../core/smoke';
 import { torpedoDefenseParamsFromData, type TorpedoDefenseParams } from '../core/torpedo-defense';
 import { ktToMps, wrapDeg180 } from '../core/units';
 import { getBoatRecord, getBoatTorpedoCount, getEnemyRecord, getEnemyShipGuns, getTorpedoRecord, getVisibilityParams, type GameData } from './game-data';
+import { getAntiAircraftParams, getBoatGunParams } from './loadout-data';
+import { checkRaidEndless } from './raid-endless-data';
 
 type Rec = Record<string, unknown>;
 export const RAID_FLAGSHIP_CLASSES = ['battleship', 'heavy_cruiser'] as const;
+/** v0.10.4 S2: 水上機を積める艦の ship_class（V-G9） */
+export const RAID_FLOATPLANE_CLASSES = ['battleship', 'heavy_cruiser', 'seaplane_tender'] as const;
 
 function bad(code: string, msg: string): never {
   throw new Error(`raid.json ${code}: ${msg}（CLAUDE.md §2「殴り込みモード」）`);
@@ -52,9 +60,66 @@ export function torpedoWakeVisible(data: GameData, torpedoId: string): boolean {
   return r['wake_visible'];
 }
 
+/**
+ * v0.10.4 S2: 殴り込みの夜の水上機の値（enemies.json の enemy.air.plane_id と risk_events.json の enemy.air.event_id の params。任務と同じ凍結の式 seaplaneParamsFromData＝V-G9 の検査込み）。
+ * boat は殴り込みの艇の静音の上限 kt（航跡の閾値）と当たりの半長・半幅
+ */
+export function getRaidAirPlane(data: GameData, r: RaidRules, timeScale: number, boat: { silentMaxKt: number; halfLengthM: number; halfBeamM: number }): SeaplaneParams {
+  const a = r.enemy.air;
+  const plane = (data.enemies.enemies as readonly unknown[]).find((e) => (e as Rec)['id'] === a.planeId);
+  if (!plane || !isSeaplaneDataRecord(plane)) return bad('V-G9', `enemy.air.plane_id ${a.planeId} は enemies.json の水上機の記録（speed_kt / altitude_m / flare / bomb / detection）`);
+  const ev = data.riskEvents.events.find((e) => e.id === a.eventId);
+  if (!ev || !isEnemyAircraftEventRecord(ev)) return bad('V-G9', `enemy.air.event_id ${a.eventId} は risk_events.json の params のある水上機の出来事`);
+  return seaplaneParamsFromData(plane, ev, timeScale, boat);
+}
+
+/** v0.10.4 S2: 夜の水上機を切った data の写し（どの面も floatplanes を null。?debug&raid の &noair と模擬の A/B。base は書き換えない） */
+export function raidDataNoAir(data: GameData): GameData {
+  const raid = JSON.parse(JSON.stringify(data.raid)) as Rec;
+  for (const st of raid['stages'] as Rec[]) st['floatplanes'] = null;
+  return { ...data, raid } as unknown as GameData;
+}
+
+/** V-G9（v0.10.4 S2）: 夜の水上機 */
+function checkAir(data: GameData, r: RaidRules): void {
+  const a = r.enemy.air;
+  if (r.stages[0]!.floatplanes !== null) bad('V-G9', '1 面に水上機は置かない（stages[0].floatplanes は null）');
+  const boat = getBoatRecord(data, r.player.boatId);
+  const world = data.hitRateModel.world;
+  const p = getRaidAirPlane(data, r, world.time_scale, { silentMaxKt: boat.speed_bands_kt.silent_max, halfLengthM: (boat.length_m * world.hit_scale) / 2, halfBeamM: (boat.beam_m * world.hit_scale) / 2 });
+  const st = r.doctrines.stealth;
+  const ring = Math.min(st.standoffM, r.doctrines.flank.standoffM) - st.arriveBandM;
+  if (!(a.flareRevealM >= Math.sqrt(p.flareRadius2) && a.flareRevealM < ring)) bad('V-G9', `enemy.air.flare_reveal_m（${a.flareRevealM}）は照明弾の光の半径（${Math.sqrt(p.flareRadius2)} m）以上で、奇襲と側面の円（${ring} m）より内`);
+  const toImpact = p.overpassS + p.bombFallFeelS;
+  if (!(a.dodgeReactS + a.dodgeHoldS >= toImpact)) bad('V-G9', `enemy.air の dodge_react_s ＋ dodge_hold_s は爆撃進路の始まりから着弾まで（${toImpact.toFixed(2)} 秒）を覆う`);
+  // v0.10.4 IP4（U-A15）: 殴り込みの機銃が水上機を撃つ距離は任務の対空の射程より短くしない
+  const missionAa = getAntiAircraftParams(data).rangeM;
+  if (!(a.aaRangeM >= missionAa)) bad('V-G9', `enemy.air.aa_range_m（${a.aaRangeM}）は任務の対空の射程 anti_aircraft.range_m（${missionAa} m）以上`);
+  for (const sg of r.stages) {
+    const fp = sg.floatplanes;
+    if (fp === null) continue;
+    const at = `stages[${sg.id - 1}].floatplanes`;
+    const ids = [sg.flagship.enemyId, ...sg.escorts.map((e) => e.enemyId)];
+    for (const s of fp.sources) {
+      const cls = (data.enemies.enemies as readonly Rec[]).find((e) => e['id'] === ids[s.escort])?.['ship_class'];
+      if (!(RAID_FLOATPLANE_CLASSES as readonly unknown[]).includes(cls)) bad('V-G9', `${at} の escort ${s.escort}（${ids[s.escort]}・${String(cls)}）は ${RAID_FLOATPLANE_CLASSES.join(' / ')}`);
+    }
+    const dur = sg.durationS ?? r.sea.durationS;
+    if (!(fp.firstLaunchS + p.patrolFromS + 60 < dur)) bad('V-G9', `${at} の最初の発進 ＋ 哨戒点まで（${p.patrolFromS} 秒）＋ 60 秒は夜明け（${dur} 秒）より前`);
+  }
+  // v0.10.4 S2b: 11 面からの伸びの上限は最後の手作りの面の値以上（面ごとに減らない）・殴り込みの艇に機銃（対空）がある
+  const last = r.stages[r.stages.length - 1]!.floatplanes;
+  const g = r.endless.floatplanes;
+  if (last !== null) {
+    let total = 0;
+    for (const s of last.sources) total += s.sorties;
+    if (!(g.sortiesMax >= total && g.airborneMax >= last.airborneMax)) bad('V-G9', `endless.floatplane_sorties_max（${g.sortiesMax}）と floatplane_airborne_max（${g.airborneMax}）は最後の手作りの面（発進 ${total}・同時 ${last.airborneMax}）以上`);
+  }
+  if (getBoatGunParams(data, r.player.boatId) === null) bad('V-G9', `player.boat_id ${r.player.boatId} に gun_battery が無い（機銃で水上機を撃つ。v0.10.4 S2b）`);
+}
+
 /** 面ごとの V-G2・V-G3 */
-function checkStage(data: GameData, r: RaidRules, sg: RaidStageRule): void {
-  const at = `stages[${sg.id - 1}]`;
+function checkStage(data: GameData, r: RaidRules, sg: RaidStageRule, at = `stages[${sg.id - 1}]`): void {
   const flag = getEnemyRecord(data, sg.flagship.enemyId);
   const flagClass = (data.enemies.enemies as readonly Rec[]).find((e) => e['id'] === sg.flagship.enemyId)?.['ship_class'];
   if (!(RAID_FLAGSHIP_CLASSES as readonly unknown[]).includes(flagClass)) bad('V-G2', `${at}.flagship.enemy_id ${sg.flagship.enemyId} の ship_class（${String(flagClass)}）は ${RAID_FLAGSHIP_CLASSES.join(' / ')}`);
@@ -95,7 +160,7 @@ export function validateRaidAllyHits(data: GameData): void {
   }
 }
 
-/** Boot の検査（V-G1〜V-G7）。通れば値を返す */
+/** Boot の検査（V-G1〜V-G7・V-G9・V-G10）。通れば値を返す */
 export function validateRaid(data: GameData): RaidRules {
   const r = getRaidRules(data);
   const pl = r.player;
@@ -200,5 +265,9 @@ export function validateRaid(data: GameData): RaidRules {
   const e = r.endless;
   if (!(e.detectionMultiplierMax >= last.detectionMultiplier && e.fleetSpeedMaxKt >= last.fleetSpeedKt && e.zigzagSMin <= last.zigzagS && e.defenseFactorMax >= last.defenseFactor)) bad('V-G7', 'endless の上限・下限は最後の手作りの面の値の外側（6 面から難しくなり続ける）');
   if (!(e.fleetSpeedMaxKt < getEnemyRecord(data, last.flagship.enemyId).speed_max_kt)) bad('V-G7', 'endless.fleet_speed_max_kt は最後の面の旗艦の最大速力より遅い');
+  // V-G9
+  checkAir(data, r);
+  // V-G10（v0.10.4 S3）: 11 面からの艦の変化ごとの面
+  checkRaidEndless(data, r, (sg, at) => checkStage(data, r, sg, `${at} の ${sg.id} 面`));
   return r;
 }

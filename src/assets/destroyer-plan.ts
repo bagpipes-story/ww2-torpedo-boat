@@ -6,13 +6,17 @@ import {
   DESTROYER_BARREL_LEN, DESTROYER_BOAT_LEN_UNITS, DESTROYER_SHORT_BARREL_SHARE, DESTROYER_BOAT_W_UNITS, DESTROYER_DETAILS, DESTROYER_LOCKER_UNITS, DESTROYER_TWIN_LEN, type DestroyerBridgeStyle, type DestroyerDetail,
   type DestroyerGunStyle,
 } from '../config/destroyer-art-config';
+import type { CapitalTowerName } from '../config/capital-layout-config';
 import { hullHalfWidthAt, hullOutline, type Pt } from './boat-shape';
 
 export type DestroyerKind = 'kagero' | 'fletcher' | 'mutsuki' | 'subchaser'; // 駆潜艇は v0.8.1 S2b（us_06 のハード）
-/** 戦艦 扶桑型・重巡 最上（v0.8.2 S2b。us_05。置き方は assets/capital-plan。同じ DestroyerPlan の形で destroyer-paint が描く） */
-export type CapitalKind = 'fuso' | 'mogami';
-/** 塔の段の表の名（v0.8.2 S2c。config/capital-layout-config の CAPITAL_TOWER_ROWS: 山城の塔の艦橋・山城の後部の上部構造・最上の塔の艦橋） */
-export type CapitalTower = 'fuso' | 'fusoAft' | 'mogami';
+/**
+ * 戦艦 扶桑型・重巡 最上（v0.8.2 S2b。us_05。置き方は assets/capital-plan。同じ DestroyerPlan の形で destroyer-paint が描く）と、
+ * v0.10.4 S1 の殴り込みの戦艦 金剛型・大和型・重巡 妙高型・軽巡 長良型（細部は config/raid-capital-art-config。殴り込みの戦闘の始めに 1 回＝assets/raid-ship-art）
+ */
+export type CapitalKind = 'fuso' | 'mogami' | 'kongo' | 'yamato' | 'myoko' | 'nagara' | 'nisshin';
+/** 塔の段の表の名（v0.8.2 S2c。config/capital-layout-config の CAPITAL_TOWER_ROWS: 山城の塔の艦橋・山城の後部の上部構造・最上の塔の艦橋。v0.10.4 S1 の殴り込みの艦は RAID_TOWER_ROWS） */
+export type CapitalTower = CapitalTowerName;
 
 /**
  * 置いた部品（世界単位。cx・cy は中心、w は横・len は縦の大きさ）。砲の dx・bw は連装の砲身の間隔（中心から）と太さ（v0.8.2 S2b の戦艦・重巡の砲塔だけ。無ければ destroyer-art-config の値）。
@@ -46,6 +50,8 @@ export interface DestroyerPlan {
   readonly B: number;
   readonly detail: DestroyerDetail;
   readonly hull: (typeof SHIP_ART_LAYOUTS)['kagero']['hull'];
+  /** 甲板の縁（v0.10.4 IP1。張り出しのある戦艦だけ hull より細い。ほかは hull と同じ配列＝今の絵のまま）。甲板・部品・甲板の模様はこの内 */
+  readonly deckEdge: (typeof SHIP_ART_LAYOUTS)['kagero']['hull'];
   /** 船体の輪郭（艦首の先から右舷→左舷） */
   readonly outline: readonly Pt[];
   /** 船首楼の段（長さの割合）と描き方（'line' 段・'notch' 切れ込み）。null は平甲板 */
@@ -54,9 +60,9 @@ export interface DestroyerPlan {
   readonly parts: readonly DestroyerPart[];
 }
 
-/** 長さの割合 f の半幅（世界単位） */
+/** 長さの割合 f の甲板の半幅（世界単位。v0.10.4 IP1 から甲板の縁＝張り出しのある戦艦は外の輪郭より細い） */
 export function planHalfAt(plan: DestroyerPlan, f: number): number {
-  return hullHalfWidthAt(plan.hull, f, plan.B);
+  return hullHalfWidthAt(plan.deckEdge, f, plan.B);
 }
 
 /** 置き方 → 描く部品の並び */
@@ -80,7 +86,7 @@ export function destroyerPlan(kind: DestroyerKind, L: number, B: number): Destro
   }
   for (const [f, wf, lf] of lay.funnels) parts.push({ t: 'funnel', cx, cy: f * L, w: wf * B, len: lf * L });
   for (const f of lay.masts) parts.push({ t: 'mast', cx, cy: f * L, w: d.yardHalfB * B * 2, len: 2 });
-  return { kind, L, B, detail: d, hull: lay.hull, outline: hullOutline(lay.hull, L, B), forecastle: lay.forecastle, parts };
+  return { kind, L, B, detail: d, hull: lay.hull, deckEdge: lay.hull, outline: hullOutline(lay.hull, L, B), forecastle: lay.forecastle, parts };
 }
 
 /** 部品の範囲（世界単位。砲は砲身まで）。tests が船体の内に収まるか・重ならないかを見る */

@@ -178,8 +178,11 @@ describe('配線（ソース）', () => {
     expect(g).toBeGreaterThan(0);
     const u = r.indexOf('    const upgrades = raidUpgradeIds(base, r0.upgrades.includes(DEBUG_CUSTOM_ALL) ? getRaidAllyCatalogue(base).allies.map((x) => x.id) : r0.upgrades);\n');
     expect(u).toBeGreaterThan(g);
-    const dd = r.indexOf('    const data = raidSortieData(base, gear, upgrades);\n');
-    expect(dd).toBeGreaterThan(u);
+    const sd = r.indexOf('    const sortie = raidSortieData(base, gear, upgrades);\n');
+    expect(sd).toBeGreaterThan(u);
+    // v0.10.4 S2a: ?debug&raid の &noair は夜の水上機を切った写し（ふだんは sortie そのもの）
+    const dd = r.indexOf('    const data = DEBUG_RAID_NOAIR ? raidDataNoAir(sortie) : sortie;');
+    expect(dd).toBeGreaterThan(sd);
     expect(r.indexOf('    const rules = validateRaid(data);\n')).toBeGreaterThan(dd);
     expect(r).toContain('raidStartChecked(rules, r0.stage, r0.squads, r0.destroyers, r0.doctrine, r0.seed, r0.reseed, gear, upgrades));');
     expect(src('scenes/raid-hud-scene.ts')).toContain('    if (isRaidStart(start) && start.gear.length > 0) this.add.text(HUD_HIST_BADGE_X, HUD_MARGIN, HUD_CUSTOM_BADGE_JA,');

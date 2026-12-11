@@ -34,6 +34,21 @@ export interface RaidTrial {
   readonly shotDown: number;
   readonly autoPick: number;
   readonly squads: readonly RaidSquadTrial[];
+  /** v0.10.4 S2: 夜の水上機の記録（水上機のいない面は null） */
+  readonly air: RaidAirTrial | null;
+}
+
+/** v0.10.4 S2: 夜の水上機の記録（core/raid-air の数のまま） */
+export interface RaidAirTrial {
+  readonly launched: number;
+  readonly flares: number;
+  readonly bombsDropped: number;
+  readonly bombsHitting: number;
+  readonly boatHits: number;
+  readonly boatsSunk: number;
+  readonly runs: number;
+  readonly dodges: number;
+  readonly grounded: number;
 }
 
 /** 世界の今の状態から記録を作る（決着の後に呼ぶ） */
@@ -50,6 +65,7 @@ export function raidTrialOf(w: RaidWorld, seed: number, decoyed: readonly boolea
     seed, end: w.end, win: w.end === RAID_END_WIN, endS: w.endS, steps: w.steps, fired: w.torpedoesFired, hits: w.torpedoHits, flagshipHits: w.ships[RAID_FLAGSHIP]!.hitsTaken, escortsSunk: w.escortsSunk,
     boatsSunk, boats: w.boats.length, alliesSunk, allyGunHits, magazine: w.magazineBoom, shotDown: w.torpedoesShotDown, autoPick: w.autoPick,
     squads: w.squads.map((sq, i) => ({ role: sq.role, decoyed: decoyed[i]!, fired: sq.fired, hits: sq.hits, sunk: sq.sunk, firstFireS: sq.firstFireS, firstFireRangeM: sq.firstFireRangeM, detectedBeforeFire: sq.detectedBeforeFire })),
+    air: w.air === null ? null : { launched: w.air.launched, flares: w.air.flares, bombsDropped: w.air.bombsDropped, bombsHitting: w.air.bombsHitting, boatHits: w.air.boatHits, boatsSunk: w.air.boatsSunk, runs: w.air.runs, dodges: w.air.dodges, grounded: w.air.grounded },
   };
 }
 

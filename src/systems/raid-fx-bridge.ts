@@ -8,9 +8,10 @@
 // v0.10.1 IP3（ユーザーの要望 2026-12-06「戦艦の主砲の水柱はもっと大きく差別化してください。」）: 主砲の着弾は撃った砲の id（組の params の guns[gunIndex]）を絵へ渡す（絵が砲で水柱と直撃の大きさを選ぶ）。
 import { RAID_LAUNCH_EVENT_GAP_S } from '../config/raid-hud-config';
 import {
-  RAID_EV_ALLY_SUNK, RAID_EV_ALLY_TORPEDOED, RAID_EV_BOAT_SUNK, RAID_EV_ENEMY_TORPEDO, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_HIT, RAID_EV_ESCORT_SUNK, RAID_EV_FLAG_DUD, RAID_EV_FLAG_HIT, RAID_EV_FLAG_SUNK,
+  RAID_EV_AIR_BOMB_HIT, RAID_EV_AIR_DOWN, RAID_EV_AIR_FLARE, RAID_EV_AIR_FLARE_ME, RAID_EV_AIR_GROUNDED, RAID_EV_AIR_LAUNCH, RAID_EV_AIR_RUN_ME, RAID_EV_ALLY_SUNK, RAID_EV_ALLY_TORPEDOED, RAID_EV_BOAT_SUNK, RAID_EV_ENEMY_TORPEDO, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_HIT, RAID_EV_ESCORT_SUNK, RAID_EV_FLAG_DUD, RAID_EV_FLAG_HIT, RAID_EV_FLAG_SUNK,
   RAID_EV_LAUNCH, RAID_EV_SHOT_DOWN, pushRaidEvent, type RaidEventLog,
 } from '../core/raid-events';
+import type { RaidAirFx } from '../core/raid-air';
 import { RAID_FLAGSHIP, type RaidFx, type RaidWorld } from '../core/raid-types';
 import { raidSquadActive } from '../core/raid-units';
 
@@ -31,6 +32,17 @@ export interface RaidFxOut {
   bigSplash(x: number, y: number, hit: boolean, gunId: string): void;
 }
 
+/**
+ * v0.10.4 S2: 水上機の絵の口（systems/raid-air-view が満たす。機・照明弾・落ちる爆弾は絵が状態を読む＝ここは出来事の瞬間だけ）。hits は当たった艇の数（0 なら水柱）。
+ * v0.10.4 S2b: 照明弾と投下の音・撃墜の見た目
+ */
+export interface RaidAirOut {
+  bombImpact(x: number, y: number, hits: number): void;
+  flare(x: number, y: number): void;
+  bombRelease(x: number, y: number): void;
+  planeDown(x: number, y: number): void;
+}
+
 /** 砲口の点の口（systems/raid-ships-view が満たす）: (x, y) にいる艦の出たばかりの弾の砲口を out へ（無ければ (x, y)） */
 export interface RaidMuzzleAim {
   muzzleOf(x: number, y: number, out: { x: number; y: number }): { x: number; y: number };
@@ -38,12 +50,16 @@ export interface RaidMuzzleAim {
   muzzleOfGroup(ship: number, group: number, x: number, y: number, out: { x: number; y: number }): { x: number; y: number };
 }
 
-export class RaidFxBridge implements RaidFx {
+export class RaidFxBridge implements RaidFx, RaidAirFx {
   /** 世界（createRaidWorld の後に書く） */
   w: RaidWorld | null = null;
   out: RaidFxOut | null = null;
   /** 砲口の点（v0.10.1 IP1。raid-scene が艦の絵の後に置く。無い間は艦の中心） */
   aim: RaidMuzzleAim | null = null;
+  /** v0.10.4 S2: 水上機の絵（水上機のいる面だけ raid-scene が置く） */
+  airOut: RaidAirOut | null = null;
+  /** v0.10.4 S2b: 乗っている隊（systems/raid-battle が乗るたびに書く。-1 は無い）＝水上機の警告「照明弾！」「爆撃進路！ 転舵でかわせ」はこの隊だけ */
+  boarded = -1;
   private readonly pt = { x: 0, y: 0 };
   /** 隊ごと（最後は味方の駆逐艦）の最後の「雷撃」の知らせの秒 */
   private readonly lastLaunchS: Float64Array;
@@ -70,13 +86,15 @@ export class RaidFxBridge implements RaidFx {
     if (w === null) return;
     const s = w.ships[shipIndex]!;
     if (shipIndex === RAID_FLAGSHIP) pushRaidEvent(this.events, dud ? RAID_EV_FLAG_DUD : RAID_EV_FLAG_HIT, s.hitsTaken + 1, s.kit.hitsToSink, w.nowS);
-    else pushRaidEvent(this.events, dud ? RAID_EV_ESCORT_DUD : RAID_EV_ESCORT_HIT, shipIndex, 0, w.nowS);
+    else pushRaidEvent(this.events, dud ? RAID_EV_ESCORT_DUD : RAID_EV_ESCORT_HIT, shipIndex, s.kit.classCode, w.nowS);
   }
 
   onShipSinking(shipIndex: number, magazine: boolean): void {
     const w = this.w;
     if (w === null) return;
-    pushRaidEvent(this.events, shipIndex === RAID_FLAGSHIP ? RAID_EV_FLAG_SUNK : RAID_EV_ESCORT_SUNK, magazine ? 1 : 0, shipIndex, w.nowS);
+    const mag = magazine ? 1 : 0;
+    // v0.10.4 S0: 護衛は艦種を a に重ねる（駆逐艦は 0＝今までと同じ値）
+    pushRaidEvent(this.events, shipIndex === RAID_FLAGSHIP ? RAID_EV_FLAG_SUNK : RAID_EV_ESCORT_SUNK, shipIndex === RAID_FLAGSHIP ? mag : mag + 2 * w.ships[shipIndex]!.kit.classCode, shipIndex, w.nowS);
   }
 
   onUnitSunk(unit: number): void {
@@ -136,5 +154,52 @@ export class RaidFxBridge implements RaidFx {
     this.out?.shotDown(x, y);
     const w = this.w;
     if (w !== null) pushRaidEvent(this.events, RAID_EV_SHOT_DOWN, ship, 0, w.nowS);
+  }
+
+  // v0.10.4 S2: 夜の水上機（core/raid-air の RaidAirFx。出来事の行へ: 最初の発進・照明弾・爆弾の命中・積む艦が沈んで飛べない機。機・照明弾・爆弾の絵は systems/raid-air-view が状態を読む）
+  onAirLaunch(_sortie: number, _ship: number): void {
+    const w = this.w;
+    if (w?.air && w.air.launched === 1) pushRaidEvent(this.events, RAID_EV_AIR_LAUNCH, 0, 0, w.nowS);
+  }
+
+  onAirFound(_sortie: number, _squad: number): void {}
+
+  onAirLost(_sortie: number, _squad: number): void {}
+
+  /** 照明弾: 乗っている隊なら「照明弾！」・ほかの隊は「照明弾！ 第 N 隊が照らされた」（v0.10.4 S2b）。音は絵の口 */
+  onFlare(sortie: number, x: number, y: number): void {
+    this.airOut?.flare(x, y);
+    const w = this.w;
+    if (!w?.air) return;
+    const q = w.air.sorties[sortie]!.squad;
+    pushRaidEvent(this.events, q >= 0 && q === this.boarded ? RAID_EV_AIR_FLARE_ME : RAID_EV_AIR_FLARE, q, 0, w.nowS);
+  }
+
+  onBombRelease(_sortie: number, _bomb: number, x: number, y: number): void {
+    this.airOut?.bombRelease(x, y);
+  }
+
+  /** v0.10.4 S2b: 乗っている隊が爆撃進路に入られた（ほかの隊は知らせない） */
+  onAirRun(_sortie: number, squad: number): void {
+    const w = this.w;
+    if (w && squad >= 0 && squad === this.boarded) pushRaidEvent(this.events, RAID_EV_AIR_RUN_ME, squad, 0, w.nowS);
+  }
+
+  /** v0.10.4 S2b: 乗っている隊の機銃が水上機を撃墜した */
+  onAirDown(_sortie: number, x: number, y: number): void {
+    this.airOut?.planeDown(x, y);
+    const w = this.w;
+    if (w) pushRaidEvent(this.events, RAID_EV_AIR_DOWN, 0, 0, w.nowS);
+  }
+
+  onBombImpact(sortie: number, x: number, y: number, hits: number): void {
+    this.airOut?.bombImpact(x, y, hits);
+    const w = this.w;
+    if (hits > 0 && w?.air) pushRaidEvent(this.events, RAID_EV_AIR_BOMB_HIT, w.air.sorties[sortie]!.squad, hits, w.nowS);
+  }
+
+  onAirGrounded(_ship: number, planes: number): void {
+    const w = this.w;
+    if (w) pushRaidEvent(this.events, RAID_EV_AIR_GROUNDED, planes, 0, w.nowS);
   }
 }

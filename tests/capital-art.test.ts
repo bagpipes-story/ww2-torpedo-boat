@@ -57,11 +57,11 @@ describe('見分けの鍵（L30・D-A1・D-A2）と 1944 年の並び（v0.8.2 S
     expect(plan.parts.filter((p) => p.t === 'gun' && Math.abs(p.cx - B / 2) > 1e-9)).toHaveLength(4); // 連装の高角砲 4
     expect([3, 1].map((n) => plan.parts.filter((p) => p.t === 'aa' && p.n === n).length)).toEqual([8, 8]);
     expect([plan.parts.filter((p) => p.t === 'boat').length, plan.parts.filter((p) => p.t === 'davit').length, plan.parts.filter((p) => p.t === 'crane').length]).toEqual([4, 8, 2]);
-    // 艦尾のカタパルト 1 と水上機 2（1 機はカタパルトの上）
+    // 艦尾のカタパルト 1 と水上機（カタパルトの上。v0.10.4 IP1 で艦尾を実艦の U 字に細らせ、左舷の 2 機目は除いた）
     const cat = one(plan.parts, 'catapult');
     expect(cat.cy).toBeGreaterThan(0.85 * L);
     const planes = plan.parts.filter((p): p is Extract<DestroyerPart, { t: 'plane' }> => p.t === 'plane');
-    expect(planes.map((p) => p.bi)).toEqual([true, true]);
+    expect(planes.map((p) => p.bi)).toEqual([true]);
     expect(planes.some((p) => Math.abs(p.cx - cat.cx) < cat.w / 2 && Math.abs(p.cy - cat.cy) < cat.len / 2)).toBe(true);
     for (const p of planes) for (const t of g) expect(p.cy - p.len / 2 > back(t) || p.cy + p.len / 2 < front(t), '水上機は砲塔に重ならない').toBe(true);
     expect(plan.parts.some((p) => p.t === 'deck' || p.t === 'bridge' || p.t === 'funnel')).toBe(false);
@@ -70,7 +70,7 @@ describe('見分けの鍵（L30・D-A1・D-A2）と 1944 年の並び（v0.8.2 S
     const towers = [...capitalPlan('fuso', FUSO.L, FUSO.B).parts, ...capitalPlan('mogami', MOGAMI.L, MOGAMI.B).parts].filter((p): p is Extract<DestroyerPart, { t: 'pagoda' }> => p.t === 'pagoda');
     expect(towers.map((p) => p.style).sort()).toEqual(['fuso', 'fusoAft', 'mogami']);
     for (const p of towers) {
-      expect(p.tiers).toBe(CAPITAL_TOWER_ROWS[p.style].length);
+      expect(p.tiers).toBe(CAPITAL_TOWER_ROWS[p.style as 'fuso' | 'fusoAft' | 'mogami'].length); // v0.10.4 S1: 塔の名の型が殴り込みの艦の名まで広がった（13 任務の 2 隻はこの表のまま）
       const areas: number[] = [];
       for (let k = 0; k < p.tiers; k++) {
         const [x, y, w, h] = pagodaTier(p, k);
@@ -197,13 +197,13 @@ describe('寸法（L30: 絵＝記録 × sprite_scale＝当たり）と Boot', ()
     }
     expect([FUSO.L, FUSO.B, MOGAMI.L, MOGAMI.B]).toEqual([425.5, 66.2, 401.2, 40.4]);
   });
-  it.each([['fuso', 'ijn_battleship_fuso'], ['mogami', 'ijn_cruiser_mogami']] as const)('%s: 描く船体の輪郭は [0, B] × [0, L] いっぱい・0.19〜0.86 は幅いっぱい（R22）。当たりの寸法（kits の寸法 × ship_hit_scale）と同じ', (kind, id) => {
+  it.each([['fuso', 'ijn_battleship_fuso'], ['mogami', 'ijn_cruiser_mogami']] as const)('%s: 描く船体の輪郭は [0, B] × [0, L] いっぱい・中央部は幅いっぱい（R22 の例外＝扶桑型は v0.10.4 IP1、最上は IP2 から実艦の平面形。tests/ship-art）。当たりの寸法（kits の寸法 × ship_hit_scale）と同じ', (kind, id) => {
     const { L, B } = dims(id);
     const plan = capitalPlan(kind, L, B);
     const xs = plan.outline.map((p) => p.x);
     const ys = plan.outline.map((p) => p.y);
     expect([Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]).toEqual([0, B, 0, L]);
-    for (const f of [0.19, 0.5, 0.86]) expect(hullHalfWidthAt(SHIP_ART_LAYOUTS[kind].hull, f, B)).toBeCloseTo(B / 2, 9);
+    for (const f of [0.4, 0.5, 0.6]) expect(hullHalfWidthAt(SHIP_ART_LAYOUTS[kind].hull, f, B)).toBeCloseTo(B / 2, 9);
     expect(shipArtKind(shipArtKey(id))).toBe(kind);
     const kit = setupOf('us_05').transit!.column!.find((c) => c.enemyId === id)!;
     expect([kit.spec.lengthM * kit.spec.hitScale, kit.spec.beamM * kit.spec.hitScale]).toEqual([L, B]);

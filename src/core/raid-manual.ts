@@ -63,6 +63,7 @@ export function raidManualFire(w: RaidWorld, i: number, count: number): number {
 export function raidManualGun(w: RaidWorld, i: number): number {
   const sq = w.squads[i];
   if (!sq || !sq.manual || w.end !== RAID_END_NONE) return 0;
+  if (w.air !== null) w.air.aaSquad = i; // v0.10.4 S2b: 押している間は水上機を先に撃つ（core/raid-air の stepAa。離すと raidManualGunRelease）
   const hold = w.setup.rules.doctrines.decoy.flashHoldS;
   let n = 0;
   for (let k = 0; k < sq.boats.length; k++) {
@@ -72,6 +73,11 @@ export function raidManualGun(w: RaidWorld, i: number): number {
     n++;
   }
   return n;
+}
+
+/** v0.10.4 S2b: ［機銃］を離した（入力の消費ごとに先に呼ぶ＝押していればすぐ raidManualGun が書き直す）。水上機のいない面は何もしない */
+export function raidManualGunRelease(w: RaidWorld): void {
+  if (w.air !== null) w.air.aaSquad = -1;
 }
 
 /** 人の操縦の隊の斉射を進める（core/raid-squads の stepSquad が隊長艇の指令の後・艇を動かす前に。realDt は実秒）。撃つ段の attackStep と同じ間隔・扇・舷 */

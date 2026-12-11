@@ -20,8 +20,10 @@ describe('既定の data（扶桑型。ユーザーの U1・spec §4.4 D-G3）',
   it('3 本目 3.5%・4 本目 7%（4 本全部当たった艦の轟沈 10.3%＝ユーザーの U-Q1「10回に一回くらい」）。沈む本数 6 未満・持つのは戦艦の記録だけ', () => {
     expect(magazineRuleOf(gameData, 'ijn_battleship_fuso')).toEqual({ onHits: [3, 4], chance: [0.035, 0.07] });
     expect(1 - (1 - 0.035) * (1 - 0.07)).toBeCloseTo(0.10255, 5);
-    expect(validateMagazineRecords(gameData)).toEqual(['ijn_battleship_fuso']);
-    for (const e of gameData.enemies.enemies as unknown as Rec[]) if (e['id'] !== 'ijn_battleship_fuso') expect(magazineRuleOf(gameData, String(e['id'])), String(e['id'])).toBeNull();
+    // v0.10.4 S0: 殴り込みの金剛型も同じ規則（ユーザーの U1「大和型などの弩級戦艦を除く通常の戦艦」。大和型には置かない）
+    expect(validateMagazineRecords(gameData)).toEqual(['ijn_battleship_fuso', 'ijn_battleship_kongo']);
+    expect(magazineRuleOf(gameData, 'ijn_battleship_kongo')).toEqual(magazineRuleOf(gameData, 'ijn_battleship_fuso'));
+    for (const e of gameData.enemies.enemies as unknown as Rec[]) if (e['id'] !== 'ijn_battleship_fuso' && e['id'] !== 'ijn_battleship_kongo') expect(magazineRuleOf(gameData, String(e['id'])), String(e['id'])).toBeNull();
     expect([MAGAZINE_KEYS, MAGAZINE_SHIP_CLASS]).toEqual([['on_hits', 'chance', 'source'], 'battleship']);
     expect(String(magOf(gameData)['source'])).toContain('ユーザーの決め U1');
     expect(String(magOf(gameData)['source'])).toContain('魚雷4本当てたときの轟沈率が10回に一回くらいになるように調整してください。');

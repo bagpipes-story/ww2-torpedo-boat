@@ -4,6 +4,8 @@
 // 色は駆逐艦と同じく陣営のパレットの地の色 1 つの明るさだけ（destroyer-art-config の DESTROYER_TONES）。乱数は使わない（ART_SEED_* は足さない＝今の絵の種を動かさない）。
 // ゲームの強さの値ではないので data/*.json には置かない（沈む長さの 0.5 倍も見た目の長さ。沈む本数・誘爆の確率は data の記録）。何も import しない。
 
+/** v0.10.4 IP1: 張り出し（バルジ）の帯の明るさ（舷の明るさに掛ける。甲板の縁と外の輪郭の間＝扶桑型・金剛型。ship-art-config の deckEdge） */
+export const BULGE_TONE = 0.68;
 /** 甲板の小物の大きさ（単位）・砲郭の列の幅（単位）と船体の縁からの余白（単位。甲板の輪郭の内に収める） */
 export const CAPITAL_LOCKER_UNITS: readonly [number, number] = [2.2, 2];
 export const CASEMATE_W_UNITS = 5;

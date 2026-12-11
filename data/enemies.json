@@ -1247,6 +1247,534 @@
         "history": "historical (S ボート（第5・第9戦隊）は 1944-06-06 の 05:00〜05:15 にシェルブールを出て最大射程で船団へ雷撃し、06:00 ごろには戻っていた。セーヌ湾への襲撃は 6 月 7〜9 日（medium。WebSearch の抜粋のみ・本文未読）。コリーの救助（06:33 以降の昼）の間にユタ沖へ来た記録は無い＝us_07 の襲撃はユーザーの決め（2026-11-24「両方で出す」）による史実に無い想定)"
       },
       "notes": "v0.8.5 S0。米PT の記録（core/pt-data の PtDataRecord）の形に書き直した（前は v0.6 の ai の形で、どこからも読まれていなかった）。us_07 の敵（ノーマル 2 隻・ハード 3 隻）。動き（長さ・幅・旋回・加速・最大速力）は boats.json の de_s100。今の米PT の AI（航過と追撃）で自艇を襲う。斉射は付けない"
+    },
+    {
+      "id": "ijn_battleship_kongo",
+      "faction": "IJN",
+      "name_ja": "戦艦（金剛型）",
+      "ship_class": "battleship",
+      "length_m": 222.0,
+      "beam_m": 31.0,
+      "speed_max_kt": 30,
+      "speed_typical_kt": 18,
+      "turn_rate_deg_s": 1.0,
+      "accel_mps2": 0.18,
+      "hull_hp": 1800,
+      "hull_circles": 9,
+      "torpedo_hits_to_sink": 5,
+      "magazine": {
+        "on_hits": [
+          3,
+          4
+        ],
+        "chance": [
+          0.035,
+          0.07
+        ],
+        "source": "design (v0.10.4 S0・ユーザーの決め U1（2026-11-17）「大和型などの弩級戦艦を除く通常の戦艦が魚雷4本で沈むこともあるので、3〜4本目の命中時には弾薬庫引火大爆発など確率持たせて稀に轟沈することもあるようにしてください。」を金剛型にも。値は扶桑型と同じ（ユーザーの決め U-Q1: 3 本目 3.5%・4 本目 7%）。史実の金剛は 1944-11-21 に潜水艦シーライオンの魚雷 2 本（日本側の記録。シーライオンは 3 本と主張）で傾き、約 2 時間後に前部の 35.6 cm の弾薬庫が誘爆して沈んだ（combinedfleet の金剛の行動記録＝調べのエージェントが本文を読んだ）)"
+      },
+      "guns": [
+        {
+          "id": "sec_152mm",
+          "count": 4,
+          "range_m": 15000,
+          "effective_night_m": 4500,
+          "rof_per_min": 5,
+          "damage": 40,
+          "shell_speed_mps": 400,
+          "dispersion_m": 185,
+          "splash_radius_m": 8,
+          "fire_chance": 0.4,
+          "engine_damage_chance": 0.3
+        },
+        {
+          "id": "aa_127mm",
+          "count": 4,
+          "range_m": 10000,
+          "effective_night_m": 3000,
+          "rof_per_min": 8,
+          "damage": 35,
+          "shell_speed_mps": 400,
+          "dispersion_m": 180,
+          "splash_radius_m": 8,
+          "fire_chance": 0.3,
+          "engine_damage_chance": 0.2
+        },
+        {
+          "id": "aa_25mm",
+          "count": 8,
+          "range_m": 2000,
+          "effective_night_m": 1200,
+          "rof_per_min": 120,
+          "damage": 4,
+          "shell_speed_mps": 500,
+          "dispersion_m": 70,
+          "splash_radius_m": 3,
+          "fire_chance": 0.05,
+          "engine_damage_chance": 0.05
+        }
+      ],
+      "ship_guns": [
+        {
+          "id": "main_356mm",
+          "count": 8,
+          "range_m": 35000,
+          "effective_night_m": 6000,
+          "rof_per_min": 1.5,
+          "damage": 120,
+          "shell_speed_mps": 400,
+          "dispersion_m": 320,
+          "splash_radius_m": 14,
+          "fire_chance": 0.5,
+          "engine_damage_chance": 0.4
+        }
+      ],
+      "searchlight": {
+        "range_m": 4000,
+        "cone_deg": 12,
+        "sweep_deg_s": 15,
+        "on_delay_s": 3.0
+      },
+      "starshell": null,
+      "detection": {
+        "base_detect_m": 2600,
+        "reaction_delay_s": 1.0,
+        "torpedo_wake_detect_m": 2000,
+        "wake_spot_rate_per_s": 0.2
+      },
+      "evasion": {
+        "mode": "comb_tracks",
+        "turn_toward_wakes": true,
+        "evade_turn_rate_deg_s": 1.2,
+        "speed_boost_kt": -4
+      },
+      "ram": {
+        "enabled": false,
+        "trigger_m": 0,
+        "give_up_m": 0,
+        "stall_s": 0,
+        "cooldown_s": 0,
+        "turn_rate_bonus_deg_s": 0
+      },
+      "patrol": {
+        "edge_turn_margin_m": 900
+      },
+      "source": {
+        "length_m・beam_m・speed_max_kt": "historical (金剛型の第二次改装の後: 全長 約 222 m・幅 約 31 m・30〜30.5 kt（資料で違う。Wikipedia の金剛と金剛型＝調べのエージェントが本文を読んだ。medium）)",
+        "ship_class": "design (v0.10.4 S0。戦艦＝殴り込みの旗艦になれる・弾薬庫の規則を置ける（config/magazine-data の V-M3）)",
+        "torpedo_hits_to_sink": "design (v0.10.4 S0。5 本: 扶桑型の 6 本より 1 本少ない（巡洋戦艦として生まれた薄い装甲）。殴り込みの護衛のときの本数で、旗艦のときは面の flagship.torpedo_hits_to_sink。史実の金剛は 2 本の命中の後の誘爆で沈んだ＝誘爆は magazine の確率で出す)",
+        "ship_guns": "historical (主砲 35.6 cm 45 口径 連装 4 基＝8 門（扶桑型と同じ四一式。Wikipedia・navweaps の抜粋。medium）) / design (v0.10.4 S0。1 門の値は扶桑型の main_356mm と同じ（殴り込みで味方の駆逐艦だけを撃つ・V-G8 の 2〜3 発）。count だけ 12 → 8)",
+        "guns": "historical (1944 年の金剛: 15.2 cm 単装砲 8 門・12.7 cm 連装高角砲（8 門＝Wikipedia。combinedfleet の行動記録は 12 門＝資料で食い違う。8 門を採った）・25 mm 機銃 100 門を超える（資料で 100〜122）) / design (v0.10.4 S0。count は片舷に向く数（扶桑型と同じ数え方）: 15.2 cm 4・12.7 cm 4。25 mm は扶桑型と同じ 8（多数の機銃をまとめた値）。1 門の値は扶桑型の guns と同じ)",
+        "searchlight・detection": "design (v0.10.4 S0。扶桑型と同じ値)",
+        "others": "design (v0.10.4 S0。巡航 18 kt。旋回 1.0°/秒・加速 0.18（扶桑型より速く身軽な高速戦艦）・回避の転舵 1.2°/秒・−4 kt。体当たりはしない。hull_hp 1,800 は味方の駆逐艦の砲への耐久の記録（味方の駆逐艦の砲は護衛の駆逐艦だけを撃つ＝使わない）。hull_circles 9（当たり 444 m）。縁の余白 900 m は扶桑型と同じ（18 kt・1.0°/秒の旋回半径 約 530 m ＋ 当たりの半分 222 m ＜ 900 m）)",
+        "history": "historical (PT ボートとの交戦: 1942-10-13〜14 の夜、ガダルカナルのヘンダーソン飛行場を砲撃した金剛・榛名・軽巡 五十鈴・駆逐艦 7 隻を、ツラギの PT 4 隻（PT-38・46・48・60）が襲った。PT-38 が 4 本を撃ち「巡洋艦に命中」と報じたが、命中は無く、駆逐艦 長波が追い払った（Bulkeley『At Close Quarters』の抜粋・combinedfleet の金剛の行動記録。medium）)"
+      },
+      "notes": "v0.10.4 S0。殴り込みの 6・9・10 面（飛行場砲撃の艦隊・高速戦艦の夜襲・大和の艦隊）の戦艦（旗艦か護衛）。13 任務は使わない。絵は v0.10.4 S1 から金剛型の形（tex-battleship-kongo。S0 は扶桑型の代用）。"
+    },
+    {
+      "id": "ijn_battleship_yamato",
+      "faction": "IJN",
+      "name_ja": "戦艦（大和型）",
+      "ship_class": "battleship",
+      "length_m": 263.0,
+      "beam_m": 38.9,
+      "speed_max_kt": 27,
+      "speed_typical_kt": 18,
+      "turn_rate_deg_s": 0.8,
+      "accel_mps2": 0.12,
+      "hull_hp": 3000,
+      "hull_circles": 11,
+      "torpedo_hits_to_sink": 10,
+      "guns": [
+        {
+          "id": "sec_155mm",
+          "count": 6,
+          "range_m": 27000,
+          "effective_night_m": 5000,
+          "rof_per_min": 5,
+          "damage": 45,
+          "shell_speed_mps": 400,
+          "dispersion_m": 185,
+          "splash_radius_m": 9,
+          "fire_chance": 0.4,
+          "engine_damage_chance": 0.3
+        },
+        {
+          "id": "aa_127mm",
+          "count": 12,
+          "range_m": 10000,
+          "effective_night_m": 3000,
+          "rof_per_min": 8,
+          "damage": 35,
+          "shell_speed_mps": 400,
+          "dispersion_m": 180,
+          "splash_radius_m": 8,
+          "fire_chance": 0.3,
+          "engine_damage_chance": 0.2
+        },
+        {
+          "id": "aa_25mm",
+          "count": 12,
+          "range_m": 2000,
+          "effective_night_m": 1200,
+          "rof_per_min": 120,
+          "damage": 4,
+          "shell_speed_mps": 500,
+          "dispersion_m": 70,
+          "splash_radius_m": 3,
+          "fire_chance": 0.05,
+          "engine_damage_chance": 0.05
+        }
+      ],
+      "ship_guns": [
+        {
+          "id": "main_460mm",
+          "count": 9,
+          "range_m": 42000,
+          "effective_night_m": 6500,
+          "rof_per_min": 1.5,
+          "damage": 160,
+          "shell_speed_mps": 400,
+          "dispersion_m": 340,
+          "splash_radius_m": 16,
+          "fire_chance": 0.55,
+          "engine_damage_chance": 0.45
+        }
+      ],
+      "searchlight": {
+        "range_m": 4500,
+        "cone_deg": 12,
+        "sweep_deg_s": 15,
+        "on_delay_s": 3.0
+      },
+      "starshell": null,
+      "detection": {
+        "base_detect_m": 2800,
+        "reaction_delay_s": 1.0,
+        "torpedo_wake_detect_m": 2200,
+        "wake_spot_rate_per_s": 0.2
+      },
+      "evasion": {
+        "mode": "comb_tracks",
+        "turn_toward_wakes": true,
+        "evade_turn_rate_deg_s": 0.9,
+        "speed_boost_kt": -3
+      },
+      "ram": {
+        "enabled": false,
+        "trigger_m": 0,
+        "give_up_m": 0,
+        "stall_s": 0,
+        "cooldown_s": 0,
+        "turn_rate_bonus_deg_s": 0
+      },
+      "patrol": {
+        "edge_turn_margin_m": 1000
+      },
+      "source": {
+        "length_m・beam_m・speed_max_kt": "historical (大和型: 全長 263 m・幅 38.9 m・27 kt（Wikipedia の大和型と大和・武蔵＝調べのエージェントが本文を読んだ。全長 263 m は別の抜粋とも合う。medium）)",
+        "ship_class": "design (v0.10.4 S0。戦艦。弾薬庫の規則 magazine は置かない＝ユーザーの決め U1 の「大和型などの弩級戦艦を除く」（config/magazine-data の V-M3 の例外）)",
+        "torpedo_hits_to_sink": "design (v0.10.4 S0。10 本: 史実の大和は 1945-04-07 に魚雷 10〜13 本と爆弾 5〜8 発、武蔵は 1944-10-24 に魚雷 11 本（自艦の被害の報告。米側と combinedfleet の数えでは 約 19 本）と爆弾 約 17 発で沈んだ（combinedfleet・Wikipedia・NHHC。数は資料で違う）。殴り込みの護衛のときの本数で、旗艦のときは面の flagship.torpedo_hits_to_sink)",
+        "ship_guns": "historical (主砲 46 cm 45 口径 三連装 3 基＝9 門・最大射程 約 42 km・1.5〜2 発/分（navweaps の抜粋。medium）) / design (v0.10.4 S0。殴り込みで味方の駆逐艦だけを撃つ（扶桑型の main_356mm と同じ扱い）。damage 160: 味方の駆逐艦（船体 300・下限 180）をどこからでも 2 発で沈める＝V-G8 の 2〜3 発の内。夜の有効 6,500 m・散布 340 m・水柱 16 m は 35.6 cm（6,000・320・14）より少し大きく)",
+        "guns": "historical (1944 年の大和: 15.5 cm 三連装 2 基＝6 門（中央の 2 基は 1944 年に外して高角砲に）・12.7 cm 連装高角砲 12 基＝24 門・25 mm 機銃 100 門を超える（navweaps の抜粋・combinedfleet・Wikipedia。武蔵の 12.7 cm は資料で 12 門と 24 門。medium）) / design (v0.10.4 S0。count は片舷に向く数: 15.5 cm 6（前後の 2 基は両舷に向く）・12.7 cm 12。25 mm は扶桑型の 8 の 1.5 倍の 12（多数の機銃をまとめた値）。15.5 cm の 1 発 45 は扶桑型の 15.2 cm の 40 より少し大きく、射程 27 km は史実の約 27 km（navweaps の抜粋）。12.7 cm と 25 mm の 1 門の値は扶桑型と同じ)",
+        "searchlight・detection": "design (v0.10.4 S0。150 cm の九六式探照灯（combinedfleet）＝扶桑型より遠い 4,500 m。見つける距離 2,800 m・雷跡 2,200 m は扶桑型（2,600・2,000）より少し遠い（高い艦橋）)",
+        "others": "design (v0.10.4 S0。巡航 18 kt。旋回 0.8°/秒・加速 0.12・回避の転舵 0.9°/秒・−3 kt（大きく重い）。体当たりはしない。hull_hp 3,000 は記録の検査のための値（味方の駆逐艦の砲は護衛の駆逐艦だけを撃つ）。hull_circles 11（当たり 526 m）。縁の余白 1,000 m（18 kt・0.8°/秒の旋回半径 約 660 m ＋ 当たりの半分 263 m ＜ 1,000 m）)",
+        "history": "historical (PT ボートが大和型と戦った記録は無い（大和型が夜に PT と出会った例は見つからなかった）。殴り込みの 10 面の旗艦は「もしも」の設定)"
+      },
+      "notes": "v0.10.4 S0。殴り込みの 10 面（大和の艦隊）の旗艦。弾薬庫の誘爆は無い（ユーザーの決め U1 の例外）。13 任務は使わない。絵は v0.10.4 S1 から大和型の形（tex-battleship-yamato。S0 は扶桑型の代用）。"
+    },
+    {
+      "id": "ijn_cruiser_myoko",
+      "faction": "IJN",
+      "name_ja": "重巡洋艦（妙高型）",
+      "ship_class": "heavy_cruiser",
+      "length_m": 203.8,
+      "beam_m": 20.7,
+      "speed_max_kt": 34,
+      "speed_typical_kt": 18,
+      "turn_rate_deg_s": 1.2,
+      "accel_mps2": 0.2,
+      "hull_hp": 1100,
+      "hull_circles": 8,
+      "torpedo_hits_to_sink": 4,
+      "guns": [
+        {
+          "id": "sec_127mm",
+          "count": 4,
+          "range_m": 10000,
+          "effective_night_m": 3500,
+          "rof_per_min": 7,
+          "damage": 35,
+          "shell_speed_mps": 400,
+          "dispersion_m": 125,
+          "splash_radius_m": 8,
+          "fire_chance": 0.3,
+          "engine_damage_chance": 0.25
+        },
+        {
+          "id": "aa_25mm",
+          "count": 8,
+          "range_m": 2000,
+          "effective_night_m": 1200,
+          "rof_per_min": 120,
+          "damage": 4,
+          "shell_speed_mps": 500,
+          "dispersion_m": 70,
+          "splash_radius_m": 3,
+          "fire_chance": 0.05,
+          "engine_damage_chance": 0.05
+        }
+      ],
+      "ship_guns": [
+        {
+          "id": "main_203mm",
+          "count": 10,
+          "range_m": 29000,
+          "effective_night_m": 5500,
+          "rof_per_min": 2,
+          "damage": 100,
+          "shell_speed_mps": 400,
+          "dispersion_m": 260,
+          "splash_radius_m": 12,
+          "fire_chance": 0.45,
+          "engine_damage_chance": 0.35
+        }
+      ],
+      "searchlight": {
+        "range_m": 3500,
+        "cone_deg": 12,
+        "sweep_deg_s": 20,
+        "on_delay_s": 2.5
+      },
+      "starshell": {
+        "range_m": 7000,
+        "illum_radius_m": 1800,
+        "duration_s": 25,
+        "cooldown_s": 60
+      },
+      "detection": {
+        "base_detect_m": 2400,
+        "reaction_delay_s": 0.8,
+        "torpedo_wake_detect_m": 2000,
+        "wake_spot_rate_per_s": 0.2
+      },
+      "evasion": {
+        "mode": "comb_tracks",
+        "turn_toward_wakes": true,
+        "evade_turn_rate_deg_s": 1.5,
+        "speed_boost_kt": -6
+      },
+      "ram": {
+        "enabled": false,
+        "trigger_m": 0,
+        "give_up_m": 0,
+        "stall_s": 0,
+        "cooldown_s": 0,
+        "turn_rate_bonus_deg_s": 0
+      },
+      "patrol": {
+        "edge_turn_margin_m": 800
+      },
+      "source": {
+        "length_m・beam_m・speed_max_kt": "historical (妙高型（那智・足柄）: 全長 203.76 m（資料で 201.7〜204 m）・幅 20.73 m（バルジ込み）・改装の後 約 34 kt（資料で 33.9〜36 kt。Wikipedia の妙高型と足柄＝調べのエージェントが本文を読んだ。medium）)",
+        "ship_class": "design (v0.10.4 S0。重巡＝殴り込みの旗艦になれる。弾薬庫の規則は置かない（V-M3 は戦艦だけ）)",
+        "torpedo_hits_to_sink": "design (v0.10.4 S0。4 本: 史実の高雄型の愛宕と摩耶は 1944-10-23 に潜水艦の魚雷 4 本で沈み、高雄は 2 本で航行不能のまま残った（combinedfleet）。最上の 3 本より 1 本多い（大きく古い重巡）。殴り込みの護衛のときの本数)",
+        "ship_guns": "historical (主砲 20.3 cm 連装 5 基＝10 門（Wikipedia・navweaps の抜粋。medium）) / design (v0.10.4 S0。1 門の値は最上の main_203mm と同じ（殴り込みで味方の駆逐艦だけを撃つ・V-G8 の 2〜3 発）。count だけ 6 → 10)",
+        "guns": "historical (1944 年の那智・足柄: 12.7 cm 連装高角砲 4 基＝8 門・25 mm 機銃 48 門（combinedfleet の行動記録＝調べのエージェントが本文を読んだ）。魚雷発射管は 1944 年に 16 門から 8 門へ減らしたとする説と 16 門のままの説がある（Wikipedia・combinedfleet で食い違う）) / design (v0.10.4 S0。最上の guns と同じ値（12.7 cm は片舷 4・25 mm 8）。雷撃は置かない（殴り込みの護衛の雷撃は enemy.torpedo_attack.ship_ids の駆逐艦だけ）)",
+        "searchlight・starshell・detection・evasion": "design (v0.10.4 S0。最上と同じ値)",
+        "others": "design (v0.10.4 S0。巡航 18 kt。旋回 1.2°/秒・加速 0.2 は最上と同じ。体当たりはしない。hull_hp 1,100 は記録の検査のための値。hull_circles 8（当たり 408 m）。縁の余白 800 m は最上と同じ)",
+        "history": "historical (PT ボートとの交戦: 1944-10-25 のスリガオ海峡で志摩艦隊（那智〔旗艦〕・足柄・軽巡 阿武隈・駆逐艦 曙・潮・霞・不知火）が PT の帯を抜けた。1944-12-26〜27 のミンドロでは足柄・軽巡 大淀・駆逐艦 6 隻の挺進部隊を PT 9 隻が迎え、PT-223 の魚雷が駆逐艦 清霜を沈めた（足柄には当たらなかった。NHHC の H-Gram 038・040・combinedfleet。medium）)"
+      },
+      "notes": "v0.10.4 S0。殴り込みの 8・9・10 面（第二遊撃部隊・高速戦艦の夜襲・大和の艦隊）の重巡（旗艦か護衛。S1 で面の番号を直した＝S0 の初めの並びの 7 面のまま書いていた）。13 任務は使わない。絵は v0.10.4 S1 から妙高型の形（tex-cruiser-myoko。S0 は最上の代用）。"
+    },
+    {
+      "id": "ijn_cruiser_nagara",
+      "faction": "IJN",
+      "name_ja": "軽巡洋艦（長良型）",
+      "ship_class": "light_cruiser",
+      "length_m": 162.1,
+      "beam_m": 14.2,
+      "speed_max_kt": 36,
+      "speed_typical_kt": 18,
+      "turn_rate_deg_s": 2.0,
+      "accel_mps2": 0.25,
+      "hull_hp": 600,
+      "hull_circles": 7,
+      "torpedo_hits_to_sink": 2,
+      "guns": [
+        {
+          "id": "main_140mm",
+          "count": 4,
+          "range_m": 15000,
+          "effective_night_m": 4500,
+          "rof_per_min": 6,
+          "damage": 40,
+          "shell_speed_mps": 400,
+          "dispersion_m": 160,
+          "splash_radius_m": 8,
+          "fire_chance": 0.4,
+          "engine_damage_chance": 0.3
+        },
+        {
+          "id": "aa_127mm",
+          "count": 2,
+          "range_m": 10000,
+          "effective_night_m": 3000,
+          "rof_per_min": 8,
+          "damage": 35,
+          "shell_speed_mps": 400,
+          "dispersion_m": 180,
+          "splash_radius_m": 8,
+          "fire_chance": 0.3,
+          "engine_damage_chance": 0.2
+        },
+        {
+          "id": "aa_25mm",
+          "count": 6,
+          "range_m": 2000,
+          "effective_night_m": 1200,
+          "rof_per_min": 120,
+          "damage": 4,
+          "shell_speed_mps": 500,
+          "dispersion_m": 70,
+          "splash_radius_m": 3,
+          "fire_chance": 0.05,
+          "engine_damage_chance": 0.05
+        }
+      ],
+      "searchlight": {
+        "range_m": 3500,
+        "cone_deg": 12,
+        "sweep_deg_s": 20,
+        "on_delay_s": 2.5
+      },
+      "starshell": {
+        "range_m": 7000,
+        "illum_radius_m": 1800,
+        "duration_s": 25,
+        "cooldown_s": 60
+      },
+      "detection": {
+        "base_detect_m": 2600,
+        "reaction_delay_s": 0.8,
+        "torpedo_wake_detect_m": 2000,
+        "wake_spot_rate_per_s": 0.2
+      },
+      "evasion": {
+        "mode": "comb_tracks",
+        "turn_toward_wakes": true,
+        "evade_turn_rate_deg_s": 2.0,
+        "speed_boost_kt": -6
+      },
+      "ram": {
+        "enabled": false,
+        "trigger_m": 0,
+        "give_up_m": 0,
+        "stall_s": 0,
+        "cooldown_s": 0,
+        "turn_rate_bonus_deg_s": 0
+      },
+      "patrol": {
+        "edge_turn_margin_m": 700
+      },
+      "source": {
+        "length_m・beam_m・speed_max_kt": "historical (長良型の阿武隈: 全長 162.1 m・幅 14.2 m・36 kt（Wikipedia の長良型＝調べのエージェントが本文を読んだ・ww2db の抜粋とも合う。medium）)",
+        "ship_class": "design (v0.10.4 S0。新しい艦種 light_cruiser（config/column-mission-data の SHIP_CLASSES に足した。旗艦にはなれない＝RAID_FLAGSHIP_CLASSES は戦艦と重巡）。今の ijn_light_cruiser（v0.1 の「阿武隈相当」の記録。どの任務も読まない・tests/enemy-capital が 1 字も変えないことを固定）とは別の記録)",
+        "torpedo_hits_to_sink": "design (v0.10.4 S0。2 本: 史実の長良は 1944-08-07 に潜水艦クローカーの魚雷 1 本で 18 分後に沈み、阿武隈は 1944-10-25 のスリガオで PT-137 の魚雷 1 本を受けて 10 kt に落ちたが沈まなかった（翌日の B-24 の爆撃で積んでいた九三式魚雷が誘爆して沈んだ。combinedfleet・NHHC の H-Gram 038。medium）。殴り込みの護衛のときの本数)",
+        "guns": "historical (1944 年の阿武隈: 14 cm 単装砲 5 門（新造時 7 門。1943 年に 2 門を外した）・12.7 cm 連装高角砲 1 基・25 mm 機銃 20〜40 門（資料で違う）・61 cm 4 連装発射管 2 基（予備 8 本）（combinedfleet・Wikipedia。medium）) / design (v0.10.4 S0。count は片舷に向く数: 14 cm 4・12.7 cm 2（中心線の連装は両舷に向く）・25 mm 6。14 cm の 1 発 40 は扶桑型の 15.2 cm と同じ（夜の有効 4,500 m・6 発/分）。14 cm は駆逐艦の 12.7 cm と同じく味方の駆逐艦を先に撃つ組（raid.json の enemy.ship_fire.priority_gun_ids）。雷撃は置かない（殴り込みの護衛の雷撃は駆逐艦だけ）)",
+        "searchlight・starshell": "design (v0.10.4 S0。最上と同じ値)",
+        "others": "design (v0.10.4 S0。巡航 18 kt。旋回 2.0°/秒・加速 0.25・回避の転舵 2.0°/秒・−6 kt。体当たりはしない。見つける距離 2,600 m・反応 0.8 秒。hull_hp 600 は記録の検査のための値。hull_circles 7（当たり 324 m）。縁の余白 700 m は駆逐艦と同じ)",
+        "history": "historical (PT ボートとの交戦: 1944-10-25 3 時ごろのスリガオ海峡で、PT-137 が駆逐艦を狙った魚雷が深く走って下を抜け、後ろの阿武隈に当たった（30 名戦死・速力 10 kt に。スリガオの夜に PT が当てた唯一の魚雷）。1942-10-13〜14 のガダルカナルでは長良型の五十鈴が金剛・榛名の砲撃部隊にいた（combinedfleet・NHHC の H-Gram 038。medium）)"
+      },
+      "notes": "v0.10.4 S0。殴り込みの 6・8・9・10 面の軽巡（護衛。S1 で面の番号を直した＝S0 の初めの並びのまま書いていた）。13 任務は使わない。絵は v0.10.4 S1 から長良型の形（tex-cruiser-nagara。S0 は駆逐艦の代用）。"
+    },
+    {
+      "id": "ijn_seaplane_tender_nisshin",
+      "faction": "IJN",
+      "name_ja": "水上機母艦（日進）",
+      "ship_class": "seaplane_tender",
+      "length_m": 192.5,
+      "beam_m": 19.7,
+      "speed_max_kt": 28,
+      "speed_typical_kt": 18,
+      "turn_rate_deg_s": 1.2,
+      "accel_mps2": 0.2,
+      "hull_hp": 800,
+      "hull_circles": 8,
+      "torpedo_hits_to_sink": 3,
+      "guns": [
+        {
+          "id": "main_140mm",
+          "count": 6,
+          "range_m": 15000,
+          "effective_night_m": 4500,
+          "rof_per_min": 6,
+          "damage": 40,
+          "shell_speed_mps": 400,
+          "dispersion_m": 160,
+          "splash_radius_m": 8,
+          "fire_chance": 0.4,
+          "engine_damage_chance": 0.3
+        },
+        {
+          "id": "aa_25mm",
+          "count": 6,
+          "range_m": 2000,
+          "effective_night_m": 1200,
+          "rof_per_min": 120,
+          "damage": 4,
+          "shell_speed_mps": 500,
+          "dispersion_m": 70,
+          "splash_radius_m": 3,
+          "fire_chance": 0.05,
+          "engine_damage_chance": 0.05
+        }
+      ],
+      "searchlight": {
+        "range_m": 3500,
+        "cone_deg": 12,
+        "sweep_deg_s": 20,
+        "on_delay_s": 2.5
+      },
+      "starshell": {
+        "range_m": 7000,
+        "illum_radius_m": 1800,
+        "duration_s": 25,
+        "cooldown_s": 60
+      },
+      "detection": {
+        "base_detect_m": 2400,
+        "reaction_delay_s": 0.8,
+        "torpedo_wake_detect_m": 2000,
+        "wake_spot_rate_per_s": 0.2
+      },
+      "evasion": {
+        "mode": "comb_tracks",
+        "turn_toward_wakes": true,
+        "evade_turn_rate_deg_s": 1.5,
+        "speed_boost_kt": -6
+      },
+      "ram": {
+        "enabled": false,
+        "trigger_m": 0,
+        "give_up_m": 0,
+        "stall_s": 0,
+        "cooldown_s": 0,
+        "turn_rate_bonus_deg_s": 0
+      },
+      "patrol": {
+        "edge_turn_margin_m": 800
+      },
+      "source": {
+        "length_m・beam_m・speed_max_kt": "historical (日進: 全長 192.5 m・水線の幅 19.71 m・28 kt・ディーゼル 2 軸（大きな煙突が無い）。食い違い: 幅は最大幅 21.0 m・20 m の資料も（測る所が違う）・速力 24・26 kt の資料も・機関をタービンとする抜粋も 1 つ（Wikipedia の日進・Navypedia・Pacific Wrecks の検索の抜粋。ページは開けていない。medium）)",
+        "ship_class": "design (v0.10.4 S2c。新しい艦種 seaplane_tender（config/column-mission-data の SHIP_CLASSES に足した。旗艦にはなれない＝RAID_FLAGSHIP_CLASSES は戦艦と重巡・水上機を積める＝config/raid-data の RAID_FLOATPLANE_CLASSES）。ユーザーの決め U-A12「水上機母艦（千代田など）は出してもいい」と U-A14「千歳だと途中で航空母艦に改修されてしまうので、日進か瑞穂にしましょう」＝日進（1942-10 にソロモンでガダルカナルへの夜の高速輸送を務めた・空母に改装されていない。瑞穂は 1942-05 に沈みソロモンにいない）)",
+        "torpedo_hits_to_sink": "design (v0.10.4 S2c。3 本: 巡洋艦ほどの船体（基準 11,317 t）だが装甲が薄く航空燃料を積む。史実の日進は 1943-07-22 の昼にブーゲンビル海峡で米機の爆弾 3〜6 発（資料で違う）を受け、航空燃料が誘爆して約 20 分で沈んだ（combinedfleet・Wikipedia・Pacific Wrecks。medium）。殴り込みの護衛のときの本数)",
+        "guns": "historical (竣工時の日進: 14 cm 50 口径連装砲塔 3 基 6 門を艦橋の前に（2 基が甲板の高さ・1 基が背負い式＝最上の前部と同じ並びという日本の資料の言い方からの読み）・25 mm 三連装 8 基 24 門（資料で 18 門・連装 6 基 12 門も）。資料の兵装の表に高角砲と発射管は載っていない（Wikipedia・Navypedia・Naval Encyclopedia の検索の抜粋。medium）) / design (v0.10.4 S2c。count は片舷に向く数: 14 cm 6（中心線の 3 基はどちらの舷へも向く）・25 mm 6。14 cm の値は長良型と同じ 14 cm 50 口径（1 発 40・夜の有効 4,500 m・6 発/分）で、味方の駆逐艦を先に撃つ組（raid.json の enemy.ship_fire.priority_gun_ids の main_140mm）。雷撃は置かない)",
+        "searchlight・starshell・detection": "design (v0.10.4 S2c。最上・妙高型と同じ値)",
+        "others": "design (v0.10.4 S2c。巡航 18 kt。旋回 1.2°/秒・加速 0.2・回避の転舵 1.5°/秒・−6 kt は重巡と同じ。体当たりはしない。hull_hp 800 は記録の検査のための値。hull_circles 8（最上・妙高型と同じ）。縁の余白 800 m は重巡と同じ)",
+        "history": "historical (ソロモンでの夜: 1942-10 にガダルカナルへの高速輸送（NHHC は「東京急行」の最大の艦と書く。少なくとも 10 月 3・8・11・14 日に 15 cm 榴弾砲と兵を夜のタサファロングへ）。10 月 11〜12 日の夜は城島少将の増援の隊（千歳と駆逐艦 6）として揚陸し、この夜に五藤少将の重巡の隊がサボ島沖で米艦隊と戦った（増援の隊は交戦していない。揚陸と戦いの時刻は資料で食い違う）。輸送の上空の水上機は千歳と R 方面航空部隊の機で、日進の機が戦った記録・PT ボートを襲った記録は見つからない（無いと確かめたのではない。NHHC・combinedfleet・Wikipedia の検索の抜粋。medium）) / design (殴り込みの 10 面に置くのはゲームの想定: 日進は 1943-07 に沈み、10 面の大和の艦隊ももしもの設定)"
+      },
+      "notes": "v0.10.4 S2c。殴り込みの 10 面の水上機母艦（護衛・艦隊の後ろ 2,000 m・夜の水上機の主な母艦）。13 任務は使わない。絵は 1942 年の竣工時の日進の形（tex-tender-nisshin。殴り込みの戦闘の始めに 1 回）。"
     }
   ]
 }
