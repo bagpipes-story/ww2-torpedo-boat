@@ -12,6 +12,7 @@
 // V-G6 帯と面の狙い: 帯の編成は上限の内・id が重ならない。面の狙い（全戦力の一番良い方針の勝ち）は 2 面から先へ上限が下がり続ける
 // V-G7 魚雷への射撃（hit_rate_model.json の historical_mode.torpedo_defense＝core/torpedo-defense の V-TD1）と、6 面からの伸び（上限・下限が最後の手作りの面の値の外側）
 // V-G8 味方の駆逐艦は面の艦の主砲 1 門の命中 enemy.ship_fire.ally_main_hits 発（2〜3 発）で沈む（v0.10.3 IP3。補強の無い船体で見る＝validateRaidAllyHits。Boot と tests が base の data で 1 回）
+// V-G10 11 面からの艦の変化ごとの面（v0.10.4 S3。config/raid-endless-data）
 // V-G9 夜の水上機（v0.10.4 S2。ユーザーの決め U-A12）: 1 面には無い・機（enemies.json）と段階（risk_events.json）の記録が任務と同じ式で組める・積む艦は戦艦・重巡・水上機母艦・
 //   照明弾で見つかる距離は光の半径以上で奇襲の円（standoff_m − arrive_band_m）より内・回避の反応 ＋ 振る秒は爆撃進路の始まりから着弾までを覆う・最初の発進 ＋ 哨戒点まで ＋ 60 秒が夜明けより前
 import type { RaidRules, RaidStageRule } from '../core/raid-data';
@@ -23,6 +24,7 @@ import { torpedoDefenseParamsFromData, type TorpedoDefenseParams } from '../core
 import { ktToMps, wrapDeg180 } from '../core/units';
 import { getBoatRecord, getBoatTorpedoCount, getEnemyRecord, getEnemyShipGuns, getTorpedoRecord, getVisibilityParams, type GameData } from './game-data';
 import { getAntiAircraftParams, getBoatGunParams } from './loadout-data';
+import { checkRaidEndless } from './raid-endless-data';
 
 type Rec = Record<string, unknown>;
 export const RAID_FLAGSHIP_CLASSES = ['battleship', 'heavy_cruiser'] as const;
@@ -159,7 +161,7 @@ export function validateRaidAllyHits(data: GameData): void {
   }
 }
 
-/** Boot の検査（V-G1〜V-G7・V-G9）。通れば値を返す */
+/** Boot の検査（V-G1〜V-G7・V-G9・V-G10）。通れば値を返す */
 export function validateRaid(data: GameData): RaidRules {
   const r = getRaidRules(data);
   const pl = r.player;
@@ -266,5 +268,7 @@ export function validateRaid(data: GameData): RaidRules {
   if (!(e.fleetSpeedMaxKt < getEnemyRecord(data, last.flagship.enemyId).speed_max_kt)) bad('V-G7', 'endless.fleet_speed_max_kt は最後の面の旗艦の最大速力より遅い');
   // V-G9
   checkAir(data, r);
+  // V-G10（v0.10.4 S3）: 11 面からの艦の変化ごとの面
+  checkRaidEndless(data, r, (sg) => checkStage(data, r, sg));
   return r;
 }

@@ -99,7 +99,8 @@ describe('手作りの 6〜10 面（v0.10.4 S0）', () => {
       expect(r[i]!.winMaxPct!).toBeLessThan(r[i - 1]!.winMaxPct!);
       expect(r[i]!.winMinPct!).toBeLessThan(r[i - 1]!.winMinPct!);
     }
-    expect(raidSetup(11).stage.kits.map((k) => k.enemyId)).toEqual(raidSetup(10).stage.kits.map((k) => k.enemyId));
+    // v0.10.4 S3: 11 面は 10 面の艦隊に endless.steps の最初の変化（扶桑の合流）を足した物
+    expect(raidSetup(11).stage.kits.map((k) => k.enemyId)).toEqual([...raidSetup(10).stage.kits.map((k) => k.enemyId), 'ijn_battleship_fuso']);
   });
 });
 

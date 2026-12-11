@@ -863,19 +863,33 @@
     }
   ],
   "endless": {
-    "detection_multiplier_add": 0.05,
+    "detection_multiplier_add": 0,
     "detection_multiplier_max": 2,
     "fleet_speed_add_kt": 0.5,
     "fleet_speed_max_kt": 16,
     "zigzag_s_factor": 0.95,
     "zigzag_s_min": 6,
-    "torpedo_defense_factor_add": 2,
+    "torpedo_defense_factor_add": 0,
     "torpedo_defense_factor_max": 16,
     "flagship_hits_add": 2,
     "floatplane_sorties_add": 1,
     "floatplane_sorties_max": 12,
     "floatplane_airborne_every": 2,
     "floatplane_airborne_max": 4,
+    "steps": [
+      {"name_ja": "扶桑の合流", "add": {"enemy_id": "ijn_battleship_fuso", "station": {"bearing_deg": 0, "range_m": 1000}}, "replace": null, "flagship_hits_add": 0, "source": "design (v0.10.4 S3。捷一号作戦〔1944-10〕の第一遊撃部隊 第三部隊〔西村艦隊〕の扶桑が大和の艦隊に合流＝ゲームの想定。大和の前 1,000 m の戦艦の列〔前の艦は旗艦への雷跡を受ける＝強い段〕。位置は 2 倍の絵の間隔・待ち伏せの弧・出発の余白を V-G10 が確かめる)"},
+      {"name_ja": "前衛の駆逐艦", "add": {"enemy_id": "ijn_destroyer", "station": {"bearing_deg": 335, "range_m": 2800}}, "replace": null, "flagship_hits_add": 0, "source": "design (v0.10.4 S3。左舷の前の哨戒。待ち伏せの弧〔正横より前 30°〕から離した)"},
+      {"name_ja": "山城の合流", "add": {"enemy_id": "ijn_battleship_fuso", "station": {"bearing_deg": 180, "range_m": 1000}}, "replace": null, "flagship_hits_add": 1, "source": "design (v0.10.4 S3。西村艦隊の山城＝扶桑型の 2 隻目。大和の後ろ 1,000 m〔後ろの艦は効きが小さい＝旗艦の本数 +1〕)"},
+      {"name_ja": "前衛の両翼", "add": {"enemy_id": "ijn_destroyer", "station": {"bearing_deg": 25, "range_m": 2800}}, "replace": null, "flagship_hits_add": 0, "source": "design (v0.10.4 S3。右舷の前の哨戒)"},
+      {"name_ja": "最上の合流", "add": {"enemy_id": "ijn_cruiser_mogami", "station": {"bearing_deg": 150, "range_m": 2000}}, "replace": null, "flagship_hits_add": 1, "source": "design (v0.10.4 S3。西村艦隊の最上〔絵は 1943 年の改装の後の最上＝正しい〕。右舷の後ろ 2,000 m。ここで 16 隻＝ships_max)"},
+      {"name_ja": "那智の合流", "add": null, "replace": {"escort": 12, "enemy_id": "ijn_cruiser_myoko"}, "flagship_hits_add": 1, "source": "design (v0.10.4 S3。第二遊撃部隊〔志摩艦隊〕の那智＝妙高型の 3 隻目。前の哨戒の駆逐艦〔12 番〕が那智に替わる)"},
+      {"name_ja": "足柄の合流", "add": null, "replace": {"escort": 14, "enemy_id": "ijn_cruiser_myoko"}, "flagship_hits_add": 1, "source": "design (v0.10.4 S3。志摩艦隊の足柄＝妙高型の 4 隻目。右舷の前の駆逐艦〔14 番〕が足柄に替わる)"},
+      {"name_ja": "武蔵の合流", "add": null, "replace": {"escort": 5, "enemy_id": "ijn_battleship_yamato"}, "flagship_hits_add": 1, "source": "design (v0.10.4 S3。栗田艦隊の武蔵＝大和型の 2 隻目〔1944-10-24 にシブヤン海で沈んだ＝夜の殴り込みに来るのはゲームの想定〕。前 2,000 m の軽巡〔5 番〕が武蔵に替わる。大和と同じ形なので旗艦に印を付ける)"}
+    ],
+    "ships_max": 16,
+    "class_max": {"ijn_battleship_yamato": 2, "ijn_battleship_kongo": 2, "ijn_battleship_fuso": 2, "ijn_cruiser_myoko": 4, "ijn_cruiser_mogami": 1, "ijn_cruiser_nagara": 1, "ijn_seaplane_tender_nisshin": 1},
+    "tail_name_ja": "大艦隊",
+    "torpedo_defense_fleet_max_ratio": 1.25,
     "source": "design (v0.10.0 S0b。ユーザーの決め U-A4（2026-12-02）「一面クリアしたら次の2面は少し敵が強くなって、また3面以降もっと強くなっていく」: 6 面からは最後の手作りの面（5 面）の敵に面ごとの伸びを掛ける（core/raid-data の raidStageRule。k＝面 − 5。v0.10.4 S0 で手作りの面を 10 にしたので 11 面から＝10 面「大和の艦隊」に掛ける・k＝面 − 10。艦の数と種類で伸ばす形は v0.10.4 S3）: 旗艦の沈む本数 +1（flagship_hits_add_every 面ごと）・魚雷への射撃の倍率 +torpedo_defense_factor_add（上限 torpedo_defense_factor_max）・見張りの倍率 +detection_multiplier_add（上限 detection_multiplier_max）・艦隊の速さ +fleet_speed_add_kt（上限 fleet_speed_max_kt＝静音の艇が追える内）・之字の間 × zigzag_s_factor（下限 zigzag_s_min）。護衛の数と陣形は 5 面のまま。前の値（沈む本数は 2 面ごとに +1・射撃 +0.15）では 6 面が 5 面より易しく出た（34% 対 28%・N 150）ので、沈む本数を毎面 +1 にした。v0.10.4 S2b（ユーザーの答え 2026-12-10「とりあえず機は10面はそのままで面が進むにつれて機が増えていけばいいんじゃないかな」）: 11 面から夜の水上機の発進が面ごとに floatplane_sorties_add（積む艦へ 1 機ずつ順に）増えて floatplane_sorties_max まで、同時に飛ぶ数は floatplane_airborne_every 面ごとに 1 機ずつ floatplane_airborne_max まで（11 面 7 機・2 機、12 面 8 機・3 機、14 面 10 機・4 機、16 面から 12 機・4 機。core/raid-air-data の raidFloatplanesGrow）)"
   },
   "allies": {
@@ -945,6 +959,7 @@
         "win_max_pct": 85
       }
     ],
+    "endless": {"squads": 8, "destroyers": 3, "upgrades": ["raid_dd_far", "raid_dd_repair"], "doctrine": "auto", "decay_per_stage": {"min": 0.78, "max": 0.93}, "shot_down_slack_pct": 4, "source": "design (v0.10.4 S3。11 面からの曲線は全部買った戦力〔8 隊＋駆逐艦 3＋補強 2 つ＋sim.gear の装備〕・自動で測る〔標準の戦力 4 隊＋駆逐艦 2 は 10 面から 0%〕。勝ち（10+k 面）÷ 勝ち（10 面・同じ回）が decay_per_stage の min^k〜max^k の間〔± 2 標準誤差〕・前の面より易しくない〔雑音の内〕・銃撃で壊れた魚雷 ÷ 撃った魚雷は 10 面 ＋ shot_down_slack_pct 点の内＝systems/raid-calibration の raidEndlessChecks)"},
     "source": "design (v0.10.0 S0・S0b。ユーザーの要望（2026-11-15）「初期は絶対に勝てないようにして、ストアで味方の魚雷艇や駆逐艦などを追加してようやくクリアできる」の 1 面の帯: 手持ち（1 隊）は 3% 以下・2 隊 10〜25%・3 隊 30〜50%・4 隊＋駆逐艦 2 隻 65〜85%。全体方針『自動』の夜で測る（scripts/raid-sim.ts の TABLE=2・N 400）。2 面からの狙いは stages の target_win_pct（全戦力の一番良い方針の勝ち）。v0.10.1 IP1: ユーザーの決め U-A5（2026-12-04。問い「全戦力で 1 面が楽に勝てるが、難しさを変えるか」への答え「このまま（推奨）」）＝帯と面の狙いはこのまま（全戦力なら 1 面は楽に勝てる入門のまま・厳しさは買い足しの途中と 2 面から先で出す）。隊の U ターンの直しで動いた帯は値で戻した（stealth.fire_range_m・decoy.attack_when_alone・1〜4 面）。v0.10.3: ユーザーの決め U-A10（2026-12-07。問い「殴り込みで効かせる艇の装備をどうしますか？…装備 4 品…を効かせると、模擬の 1 面の勝率が手持ち 1 隊 2.5%→28.8%、2 隊 14.5%→74.5% になり、決め U-A5 の帯…が崩れます。…」への答え「4 品効く＋敵を強く」）＝帯と面の狙いは gear の装備（殴り込みで効く 4 品の全部＝機関の整備・魚雷架台 6 基・大型煙幕・Mk 13。計 22,000 点で殴り込みが開く頃に揃っている見込み）を持った艇で測る（config/raid-loadout の raidSimData・tests/raid-kit の raidLightCells。scripts/raid-sim の GEAR=none で装備なし）。装備デフォルトの夜は帯より厳しい（面の値は stages の source）。v0.10.3 IP1（ユーザーの要望 2026-12-08「魚雷艇のカスタム装備での魚雷6本は多すぎて面白く無くなってしまうので殴り込みでは使えないようして4本固定にしましょう」）: 魚雷架台 6 基は殴り込みで効かない＝gear は 3 品（機関の整備・大型煙幕・Mk 13。計 14,000 点）)"
   }
 }

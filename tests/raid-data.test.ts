@@ -97,26 +97,35 @@ describe('面（ユーザーの決め U-A4）', () => {
     for (const k of [1, 2, 3]) expect(st[4]!.defense.killRatePerS).toBeGreaterThan(st[k]!.defense.killRatePerS);
   });
 
-  it('11 面からは最後の手作りの面（10 面。v0.10.3 までは 6 面から 5 面）に面ごとの伸びを掛け、難しくなり続ける（上限・下限まで）', () => {
+  it('11 面からは最後の手作りの面（10 面）に艦の変化（endless.steps）を 1 面に 1 つ当て、その後（尾）は旗艦の本数・速さ・之字が伸び続ける（v0.10.4 S3）', () => {
     const e = RAID_RULES.endless;
+    const K = e.ships.steps.length;
     const s10 = raidStageRule(RAID_RULES, 10, 6);
     let prev = s10;
-    for (const n of [11, 12, 13, 17, 45]) {
+    for (let n = 11; n <= 10 + K + 30; n++) {
       const s = raidStageRule(RAID_RULES, n, 6);
       expect(s.id).toBe(n);
-      expect(s.flagship.hitsToSink!).toBeGreaterThan(prev.flagship.hitsToSink!);
+      expect(s.flagship.hitsToSink!).toBeGreaterThanOrEqual(prev.flagship.hitsToSink!);
+      expect(s.escorts.length).toBeGreaterThanOrEqual(prev.escorts.length);
       expect(s.detectionMultiplier).toBeGreaterThanOrEqual(prev.detectionMultiplier);
       expect(s.defenseFactor).toBeGreaterThanOrEqual(prev.defenseFactor);
       expect(s.zigzagS).toBeLessThanOrEqual(prev.zigzagS);
       expect(s.fleetSpeedKt).toBeGreaterThanOrEqual(prev.fleetSpeedKt);
-      expect(s.escorts).toEqual(s10.escorts);
+      expect(1 + s.escorts.length).toBeLessThanOrEqual(e.ships.shipsMax);
+      // 10 面の護衛の位置は替わらない（替えるのは艦の種類だけ）・足した艦は後ろへ並ぶ
+      s10.escorts.forEach((x, i) => expect(s.escorts[i]!.station).toEqual(x.station));
+      if (n <= 10 + K) {
+        // steps の間は艦隊が 1 つずつ変わる（足すか替える）・見張りと速さと之字は 10 面のまま
+        expect(s.escorts.map((x) => x.enemyId)).not.toEqual(prev.escorts.map((x) => x.enemyId));
+        expect([s.fleetSpeedKt, s.zigzagS, s.detectionMultiplier]).toEqual([s10.fleetSpeedKt, s10.zigzagS, s10.detectionMultiplier]);
+      } else {
+        expect(s.escorts).toEqual(raidStageRule(RAID_RULES, 10 + K, 6).escorts);
+        expect(s.flagship.hitsToSink!).toBe(prev.flagship.hitsToSink! + e.hitsAdd);
+      }
       prev = s;
     }
-    expect(prev.detectionMultiplier).toBe(e.detectionMultiplierMax);
     expect(prev.fleetSpeedKt).toBe(e.fleetSpeedMaxKt);
     expect(prev.zigzagS).toBe(e.zigzagSMin);
-    expect(prev.defenseFactor).toBe(e.defenseFactorMax);
-    expect(raidStageRule(RAID_RULES, 11, 6).flagship.hitsToSink).toBe(s10.flagship.hitsToSink! + e.hitsAdd);
     expect(() => raidStageRule(RAID_RULES, 0, 6)).toThrow(/面/);
     expect(raidSetup(12).stage.n).toBe(12);
   });

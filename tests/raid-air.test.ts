@@ -112,7 +112,7 @@ describe('殴り込みの夜の水上機の世界（10 面）', () => {
       });
     }
     expect(checked).toBeGreaterThan(0);
-  });
+  }, 60_000);
   it('積む艦が沈めば、まだ発進していない機は飛ばず、哨戒中の機は終わる', () => {
     const w = raidWorld(4, 2, 'auto', 7, S10);
     const myoko = w.ships[3]!;

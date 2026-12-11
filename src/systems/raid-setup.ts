@@ -12,6 +12,7 @@ import type { RaidAirSetup } from '../core/raid-air';
 import { raidSortieShips } from '../core/raid-air-data';
 import type { GunParams, GunneryParams } from '../core/gunnery';
 import { raidDoctrineIndex, raidStageRule, type RaidRules } from '../core/raid-data';
+import { raidEndlessDefenseFactor } from '../core/raid-endless';
 import { RAID_SHIP_CLASS_IDS } from '../core/raid-events';
 import { RAID_FLAGSHIP, type RaidForce, type RaidSetup, type RaidShipKit, type RaidStageSetup } from '../core/raid-types';
 import { torpedoParamsFromData, torpedoReliabilityFromData } from '../core/torpedo';
@@ -48,12 +49,24 @@ export function raidStageSetup(data: GameData, rules: RaidRules, n: number): Rai
   if (!base) throw new Error(`殴り込みの面（${n}）は 1 以上の整数`);
   const sg = raidStageRule(rules, n, getEnemyRecord(data, base.flagship.enemyId).torpedo_hits_to_sink);
   const kits = [enemyKit(data, rules, sg.flagship.enemyId, sg.flagship.hitsToSink), ...sg.escorts.map((e) => enemyKit(data, rules, e.enemyId, null))];
-  const defense = getTorpedoDefenseParams(data, sg.defenseFactor);
+  let defense = getTorpedoDefenseParams(data, sg.defenseFactor);
+  const engagements = kits.map((k) => torpedoDefenseEngagements(defense, k.gunnery.guns.map((g) => ({ count: g.count, effectiveM: g.effectiveM }))));
+  const H = rules.stages.length;
+  if (n > H) {
+    // v0.10.4 S3: 艦が増えれば口も増える＝艦隊の合計（口 × 倍率）を最後の手作りの面の endless.ships.torpedo_defense_fleet_max_ratio 倍までに抑える（口の数は倍率に依らない）
+    const last = raidStageSetup(data, rules, H);
+    let baseMouths = 0;
+    for (const m of last.engagements) baseMouths += m;
+    let mouths = 0;
+    for (const m of engagements) mouths += m;
+    const f = raidEndlessDefenseFactor(sg.defenseFactor, rules.stages[H - 1]!.defenseFactor, baseMouths, mouths, rules.endless.ships.defenseFleetMaxRatio);
+    if (f !== sg.defenseFactor) defense = getTorpedoDefenseParams(data, f);
+  }
   return {
     n, durationS: sg.durationS ?? rules.sea.durationS, kits, stationBearingDeg: [0, ...sg.escorts.map((e) => e.station.bearingDeg)], stationRangeM: [0, ...sg.escorts.map((e) => e.station.rangeM)],
     fleetSpeedMps: ktToMps(sg.fleetSpeedKt), zigzagDeg: sg.zigzagDeg, zigzagS: sg.zigzagS, detectionMultiplier: sg.detectionMultiplier, engagedLookoutFactor: sg.engagedLookoutFactor,
     radarShip: sg.radarPicket ? sg.radarPicket.escort : -1, radarRangeM: sg.radarPicket ? sg.radarPicket.rangeM : 0,
-    defense, engagements: kits.map((k) => torpedoDefenseEngagements(defense, k.gunnery.guns.map((g) => ({ count: g.count, effectiveM: g.effectiveM })))),
+    defense, engagements,
     allyGunTargets: kits.map((k, i) => i !== RAID_FLAGSHIP && rules.allies.gunTargetIds.includes(k.enemyId)),
   };
 }

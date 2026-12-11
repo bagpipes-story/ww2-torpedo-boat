@@ -78,3 +78,11 @@ export const RAID_BOMB_BLAST_SIZE = 0.5;
 
 /** v0.10.4 S2b: 撃墜した水上機の空中の爆発（大きい爆発の倍。小さめ） */
 export const RAID_PLANE_DOWN_SIZE = 0.35;
+/**
+ * v0.10.4 S3（ユーザーの決め U-A16「捷一号の艦＋武蔵」）: 旗艦と同じ艦（大和型の武蔵）が護衛にいる面だけ、旗艦の上に出す札（勝ちは旗艦の撃沈だけ＝U-A11。上から見ると大和と武蔵は同じ形）。
+ * 画面の上の文字 px と、船体の端から上へ画面 px（ズームに依らず同じ。隊の番号と同じ置き方）・色（隊の番号の色と分ける金）
+ */
+export const RAID_FLAG_LABEL_JA = '旗艦';
+export const RAID_FLAG_LABEL_PX = 22;
+export const RAID_FLAG_LABEL_OFFSET_PX = 6;
+export const RAID_FLAG_LABEL_COLOR = '#ffcf5a';
