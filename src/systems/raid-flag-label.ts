@@ -10,12 +10,14 @@ import { RAID_FLAGSHIP, type RaidWorld } from '../core/raid-types';
 
 export class RaidFlagLabel {
   private readonly text: Phaser.GameObjects.Text | null;
-  /** 旗艦の船体の絵の長い方の半分（世界の単位。どの向きでも札が船体に重ならない） */
-  private readonly halfHull: number;
+  /** 旗艦の船体の絵の長さと幅の半分（世界の単位。向きに合わせて船体の上端のすぐ上へ置く） */
+  private readonly halfLen: number;
+  private readonly halfBeam: number;
   private lastZoom = NaN;
 
   constructor(scene: Phaser.Scene, private readonly w: RaidWorld, flagHull: Phaser.GameObjects.Image | undefined) {
-    this.halfHull = flagHull ? Math.max(flagHull.displayWidth, flagHull.displayHeight) / 2 : 0;
+    this.halfLen = flagHull ? Math.max(flagHull.displayWidth, flagHull.displayHeight) / 2 : 0;
+    this.halfBeam = flagHull ? Math.min(flagHull.displayWidth, flagHull.displayHeight) / 2 : 0;
     this.text = raidFlagLabelOn(w.setup.stage.n, w.setup.rules.stages.length, w.ships.map((x) => x.kit.enemyId)) ? scene.add.text(0, 0, RAID_FLAG_LABEL_JA, hudTextStyle(RAID_FLAG_LABEL_PX, RAID_FLAG_LABEL_COLOR)).setOrigin(0.5, 1).setDepth(DEPTH.effects).setFontStyle('bold') : null;
   }
 
@@ -32,7 +34,10 @@ export class RaidFlagLabel {
       this.lastZoom = zoom;
       t.setScale(1 / zoom);
     }
-    t.setPosition(f.state.x, f.state.y - this.halfHull - RAID_FLAG_LABEL_OFFSET_PX / zoom);
+    // 船体（長さの軸は艦首の向き）の画面の上下の半分＝|半長 × cos(向き)| ＋ |半幅 × sin(向き)|。その上に札の下端
+    const h = (f.state.headingDeg * Math.PI) / 180;
+    const up = Math.abs(this.halfLen * Math.cos(h)) + Math.abs(this.halfBeam * Math.sin(h));
+    t.setPosition(f.state.x, f.state.y - up - RAID_FLAG_LABEL_OFFSET_PX / zoom);
   }
 
   destroy(): void {

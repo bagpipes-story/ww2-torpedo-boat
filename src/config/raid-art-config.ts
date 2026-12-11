@@ -84,5 +84,5 @@ export const RAID_PLANE_DOWN_SIZE = 0.35;
  */
 export const RAID_FLAG_LABEL_JA = '旗艦';
 export const RAID_FLAG_LABEL_PX = 22;
-export const RAID_FLAG_LABEL_OFFSET_PX = 6;
+export const RAID_FLAG_LABEL_OFFSET_PX = 8;
 export const RAID_FLAG_LABEL_COLOR = '#ffcf5a';
