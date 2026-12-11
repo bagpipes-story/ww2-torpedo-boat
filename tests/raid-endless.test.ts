@@ -6,11 +6,10 @@ import { getTorpedoDefenseParams, validateRaid } from '../src/config/raid-data';
 import { raidStageCorridorMargin, raidStageSpacing } from '../src/config/raid-endless-data';
 import { raidFloatplanesGrow } from '../src/core/raid-air-data';
 import { raidStageNameJa, raidStageRule } from '../src/core/raid-data';
-import { raidCorridorMargin, raidEndlessDefenseFactor, raidEndlessEscorts, raidEndlessNameJa, raidStationClearance } from '../src/core/raid-endless';
+import { raidCorridorMargin, raidEndlessDefenseFactor, raidEndlessEscorts, raidEndlessNameJa, raidFlagshipHasTwin, raidStationClearance } from '../src/core/raid-endless';
 import { RAID_END_NONE } from '../src/core/raid-types';
 import { createRaidWorld, stepRaidWorld } from '../src/core/raid-world';
 import { buildRaidSetup, raidForceOf, raidStageSetup } from '../src/systems/raid-setup';
-import { raidFlagLabelNeeded } from '../src/systems/raid-flag-label';
 import { RAID_RULES, raidDataWith } from './raid-kit';
 
 type Rec = Record<string, unknown>;
@@ -162,7 +161,7 @@ describe('1 夜（16 隻の艦隊）', () => {
     }
   }, 120_000);
   it('旗艦の札は旗艦と同じ艦（武蔵）が護衛にいる面だけ（18 面から）', () => {
-    const need = (n: number): boolean => raidFlagLabelNeeded(createRaidWorld(buildRaidSetup(gameData, n), raidForceOf(1, 0, 'auto'), 1));
+    const need = (n: number): boolean => raidFlagshipHasTwin(createRaidWorld(buildRaidSetup(gameData, n), raidForceOf(1, 0, 'auto'), 1).ships.map((s) => s.kit.enemyId));
     expect([1, 10, 11, 17].map(need)).toEqual([false, false, false, false]);
     expect([18, 19, 30].map(need)).toEqual([true, true, true]);
   });

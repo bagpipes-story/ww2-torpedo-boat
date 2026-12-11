@@ -210,3 +210,12 @@ export function raidCorridorMargin(stations: readonly { readonly bearingDeg: num
   }
   return worst;
 }
+
+/**
+ * 旗艦（並びの 0 番）と同じ記録の艦が護衛にいるか（v0.10.4 S3。ユーザーの決め U-A16: 18 面から大和型の武蔵が入る＝上から見ると大和と同じ形。
+ * いる面だけ旗艦の上に「旗艦」の札を出す＝systems/raid-flag-label）
+ */
+export function raidFlagshipHasTwin(enemyIds: readonly string[]): boolean {
+  for (let i = 1; i < enemyIds.length; i++) if (enemyIds[i] === enemyIds[0]) return true;
+  return false;
+}

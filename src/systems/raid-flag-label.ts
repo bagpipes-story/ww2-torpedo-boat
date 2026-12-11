@@ -5,14 +5,8 @@ import type Phaser from 'phaser';
 import { DEPTH } from '../config/game-config';
 import { RAID_FLAG_LABEL_COLOR, RAID_FLAG_LABEL_JA, RAID_FLAG_LABEL_OFFSET_PX, RAID_FLAG_LABEL_PX } from '../config/raid-art-config';
 import { hudTextStyle } from '../config/ui-config';
+import { raidFlagshipHasTwin } from '../core/raid-endless';
 import { RAID_FLAGSHIP, type RaidWorld } from '../core/raid-types';
-
-/** 旗艦と同じ記録の艦が護衛にいる（札が要る面） */
-export function raidFlagLabelNeeded(w: Pick<RaidWorld, 'ships'>): boolean {
-  const id = w.ships[RAID_FLAGSHIP]?.kit.enemyId;
-  for (let i = 0; i < w.ships.length; i++) if (i !== RAID_FLAGSHIP && w.ships[i]!.kit.enemyId === id) return true;
-  return false;
-}
 
 export class RaidFlagLabel {
   private readonly text: Phaser.GameObjects.Text | null;
@@ -22,7 +16,7 @@ export class RaidFlagLabel {
 
   constructor(scene: Phaser.Scene, private readonly w: RaidWorld, flagHull: Phaser.GameObjects.Image | undefined) {
     this.halfHull = flagHull ? Math.max(flagHull.displayWidth, flagHull.displayHeight) / 2 : 0;
-    this.text = raidFlagLabelNeeded(w) ? scene.add.text(0, 0, RAID_FLAG_LABEL_JA, hudTextStyle(RAID_FLAG_LABEL_PX, RAID_FLAG_LABEL_COLOR)).setOrigin(0.5, 1).setDepth(DEPTH.effects).setFontStyle('bold') : null;
+    this.text = raidFlagshipHasTwin(w.ships.map((x) => x.kit.enemyId)) ? scene.add.text(0, 0, RAID_FLAG_LABEL_JA, hudTextStyle(RAID_FLAG_LABEL_PX, RAID_FLAG_LABEL_COLOR)).setOrigin(0.5, 1).setDepth(DEPTH.effects).setFontStyle('bold') : null;
   }
 
   /** 毎フレーム（艦の絵の後）。zoom はカメラの論理ズーム */
