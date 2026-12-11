@@ -4,6 +4,7 @@
 // 散らばりは発の通し番号の hash（core/damage-smoke の smokeHash01。乱数は引かない＝世界の系列に触らない）。§7: Image は作る時だけ（RAID_MG_TRACER_POOL）・毎フレームは位置だけ。
 // v0.10.1 IP1（ユーザーの実機の感想「射出元が艦の中心から全部出ているため不自然」）: 曳光弾は艇の絵の銃座から（速い組の銃座のうち敵の艦の側を向く物を艇ごとに順に。systems/mount-shells）。
 // v0.10.4 S2b（ユーザーの要望「機銃の優先順位は水上機にしてください」）: 乗っている隊の機銃が水上機を撃っている間（core/raid-air の raidAaAim）は、その機の方へ流す（いなければ今までどおり最寄りの艦）。
+// v0.10.4 IP4（ユーザーの決め U-A15「900mでお願いします」）: 機を撃つ弾は機銃が機を撃てる距離（data の enemy.air.aa_range_m）まで飛ぶ（艦の方へ流す弾は今までどおり range_m で消える）
 import type Phaser from 'phaser';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
 import { getBoatRecord, type GameData } from '../config/game-data';
@@ -24,6 +25,8 @@ export class RaidMgView {
   private readonly imgs: Phaser.GameObjects.Image[] = [];
   /** 玉ごと: 出てからの実秒（Infinity は空き）・位置・速さ（実秒あたりの m） */
   private readonly age: Float32Array;
+  /** 玉ごと: 消えるまでの実秒（艦の方は lifeS・機の方は airLifeS。v0.10.4 IP4） */
+  private readonly life: Float32Array;
   private readonly px: Float32Array;
   private readonly py: Float32Array;
   private readonly vx: Float32Array;
@@ -35,6 +38,8 @@ export class RaidMgView {
   private readonly gapS: number;
   private readonly tracerMps: number;
   private readonly lifeS: number;
+  /** 機を撃つ弾が消えるまでの実秒（機銃が機を撃てる距離まで。水上機のいない面は lifeS） */
+  private readonly airLifeS: number;
   /** 艇の絵の銃座（v0.10.1 IP1。艇ごとに回す番。無ければ艇の中心から）・速い組の番号・砲口の点 */
   private readonly mounts: GunMounts | null;
   private readonly fastGroup: number;
@@ -62,9 +67,11 @@ export class RaidMgView {
     this.gapS = 60 / rpm;
     this.tracerMps = speed * w.setup.timeScale;
     this.lifeS = gun.rangeM / this.tracerMps;
+    this.airLifeS = Math.max(this.lifeS, w.air !== null ? w.air.setup.aa.rangeM / this.tracerMps : 0);
     const n = RAID_MG_TRACER_POOL;
     for (let i = 0; i < n; i++) this.imgs.push(scene.add.image(0, 0, TEXTURE_KEYS.gunTracer).setScale(1 / RENDER_SCALE).setTint(GUN_TRACER_TINT).setDepth(DEPTH.shell).setVisible(false));
     this.age = new Float32Array(n).fill(Infinity);
+    this.life = new Float32Array(n).fill(this.lifeS);
     this.px = new Float32Array(n);
     this.py = new Float32Array(n);
     this.vx = new Float32Array(n);
@@ -94,7 +101,7 @@ export class RaidMgView {
       if (a === Infinity) continue;
       const img = this.imgs[i]!;
       const next = a + realDt;
-      if (next >= this.lifeS) {
+      if (next >= this.life[i]!) {
         this.age[i] = Infinity;
         img.setVisible(false);
         continue;
@@ -138,6 +145,7 @@ export class RaidMgView {
     const i = this.nextImg;
     this.nextImg = (i + 1) % this.imgs.length;
     this.age[i] = 0;
+    this.life[i] = plane !== null ? this.airLifeS : this.lifeS;
     this.px[i] = x;
     this.py[i] = y;
     this.vx[i] = Math.sin(r) * this.tracerMps;

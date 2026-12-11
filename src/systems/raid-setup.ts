@@ -60,7 +60,7 @@ export function raidStageSetup(data: GameData, rules: RaidRules, n: number): Rai
 
 /**
  * v0.10.4 S2（ユーザーの決め U-A12）: 面の夜の水上機（無い面は null）。機の値は任務と同じ凍結の式（seaplaneParamsFromData。航跡の閾値は殴り込みの艇の静音の上限・当たりは艇の半長・半幅）で、
- * 照明弾で見つかる距離だけ enemy.air.flare_reveal_m に替える
+ * 照明弾で見つかる距離だけ enemy.air.flare_reveal_m に替える。対空は任務の値で、機を撃てる距離だけ enemy.air.aa_range_m（v0.10.4 IP4）
  */
 function raidAirSetup(data: GameData, rules: RaidRules, n: number, timeScale: number, boat: { silentMaxKt: number; halfLengthM: number; halfBeamM: number }): RaidAirSetup | null {
   const base = rules.stages[Math.min(n, rules.stages.length) - 1]!;
@@ -72,7 +72,7 @@ function raidAirSetup(data: GameData, rules: RaidRules, n: number, timeScale: nu
   return {
     plane: { ...getRaidAirPlane(data, rules, timeScale, boat), flareRevealM: a.flareRevealM }, sortieShips: raidSortieShips(fp), airborneMax: fp.airborneMax, firstLaunchS: fp.firstLaunchS, launchGapS: fp.launchGapS,
     flareReveal2: a.flareRevealM * a.flareRevealM, dodgeChance: a.dodgeChance, dodgeReactS: a.dodgeReactS, dodgeTurnDeg: a.dodgeTurnDeg, dodgeHoldS: a.dodgeHoldS, dodgeSpeed01: a.dodgeSpeed01,
-    gun, aa: getAntiAircraftParams(data),
+    gun, aa: { ...getAntiAircraftParams(data), rangeM: a.aaRangeM }, // 撃墜の確率と閃光は任務と同じ・撃てる距離だけ殴り込みの値（v0.10.4 IP4。U-A15）
   };
 }
 

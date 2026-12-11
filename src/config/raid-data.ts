@@ -22,7 +22,7 @@ import { isBoatSmokeDataRecord, smokeParamsFromData } from '../core/smoke';
 import { torpedoDefenseParamsFromData, type TorpedoDefenseParams } from '../core/torpedo-defense';
 import { ktToMps, wrapDeg180 } from '../core/units';
 import { getBoatRecord, getBoatTorpedoCount, getEnemyRecord, getEnemyShipGuns, getTorpedoRecord, getVisibilityParams, type GameData } from './game-data';
-import { getBoatGunParams } from './loadout-data';
+import { getAntiAircraftParams, getBoatGunParams } from './loadout-data';
 
 type Rec = Record<string, unknown>;
 export const RAID_FLAGSHIP_CLASSES = ['battleship', 'heavy_cruiser'] as const;
@@ -90,6 +90,9 @@ function checkAir(data: GameData, r: RaidRules): void {
   if (!(a.flareRevealM >= Math.sqrt(p.flareRadius2) && a.flareRevealM < ring)) bad('V-G9', `enemy.air.flare_reveal_m（${a.flareRevealM}）は照明弾の光の半径（${Math.sqrt(p.flareRadius2)} m）以上で、奇襲と側面の円（${ring} m）より内`);
   const toImpact = p.overpassS + p.bombFallFeelS;
   if (!(a.dodgeReactS + a.dodgeHoldS >= toImpact)) bad('V-G9', `enemy.air の dodge_react_s ＋ dodge_hold_s は爆撃進路の始まりから着弾まで（${toImpact.toFixed(2)} 秒）を覆う`);
+  // v0.10.4 IP4（U-A15）: 殴り込みの機銃が水上機を撃つ距離は任務の対空の射程より短くしない
+  const missionAa = getAntiAircraftParams(data).rangeM;
+  if (!(a.aaRangeM >= missionAa)) bad('V-G9', `enemy.air.aa_range_m（${a.aaRangeM}）は任務の対空の射程 anti_aircraft.range_m（${missionAa} m）以上`);
   for (const sg of r.stages) {
     const fp = sg.floatplanes;
     if (fp === null) continue;
