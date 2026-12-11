@@ -182,7 +182,7 @@ if (env('AIR') === '1') {
   if (env('TABLE') === '2') {
     const have = [...new Set([...cells.keys()].map((id) => Number(id.slice(1, id.indexOf(':')))))].sort((x, y) => x - y);
     const checks = raidEndlessChecks(rules, cells, have);
-    say(`11 面からの曲線（N ${n}）:\n  ${checks.map((x) => `${x.id} ${x.text} ${x.ok ? '✓' : '✗'}`).join('\n  ')}`);
+    say(`11 面からの曲線（${merged ? '行ごとの N は上の表' : `N ${n}`}）:\n  ${checks.map((x) => `${x.id} ${x.text} ${x.ok ? '✓' : '✗'}`).join('\n  ')}`);
     const bad = checks.filter((x) => !x.ok);
     say(bad.length === 0 ? '11 面からの曲線: すべて ✓' : `11 面からの曲線: ✗ ${bad.length} 件（${bad.map((x) => x.id).join('・')}）`);
     console.log(`md5 ${createHash('md5').update(lines.join('\n')).digest('hex')}`);
