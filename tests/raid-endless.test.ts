@@ -7,8 +7,10 @@ import { raidStageCorridorMargin, raidStageSpacing } from '../src/config/raid-en
 import { raidFloatplanesGrow } from '../src/core/raid-air-data';
 import { raidStageNameJa, raidStageRule } from '../src/core/raid-data';
 import { raidCorridorMargin, raidEndlessDefenseFactor, raidEndlessEscorts, raidEndlessNameJa, raidFlagshipHasTwin, raidStationClearance } from '../src/core/raid-endless';
+import type { RaidCell } from '../src/core/raid-sim-cell';
 import { RAID_END_NONE } from '../src/core/raid-types';
 import { createRaidWorld, stepRaidWorld } from '../src/core/raid-world';
+import { raidEndlessChecks, raidEndlessRow } from '../src/systems/raid-calibration';
 import { buildRaidSetup, raidForceOf, raidStageSetup } from '../src/systems/raid-setup';
 import { RAID_RULES, raidDataWith } from './raid-kit';
 
@@ -194,5 +196,32 @@ describe('壊した 11 面からの data は Boot で止まる（V-G1・V-G10）
   });
   it('今の data は通る', () => {
     expect(() => validateRaid(gameData)).not.toThrow();
+  });
+});
+
+describe('11 面からの曲線の検査（systems/raid-calibration の raidEndlessChecks）', () => {
+  const cell = (winPct: number, firedMean = 100, shotDownMean = 12, n = 400): RaidCell => ({ n, winPct, firedMean, shotDownMean }) as unknown as RaidCell;
+  const cellsOf = (wins: readonly (number | RaidCell)[]): Map<string, RaidCell> => {
+    const m = new Map<string, RaidCell>();
+    wins.forEach((w, i) => m.set(raidEndlessRow(RAID_RULES, H + i).id, typeof w === 'number' ? cell(w) : w));
+    return m;
+  };
+  const se = RAID_RULES.simEndless;
+  it('曲線が帯の中で下がり続ければみな ✓', () => {
+    const mid = Math.sqrt(se.decayMin * se.decayMax);
+    const wins = Array.from({ length: K + 1 }, (_, k) => 40 * Math.pow(mid, k));
+    const checks = raidEndlessChecks(RAID_RULES, cellsOf(wins), Array.from({ length: K + 1 }, (_, k) => H + k));
+    expect(checks.filter((c) => !c.ok)).toEqual([]);
+    expect(checks.filter((c) => c.id.startsWith('E2')).length).toBe(K);
+  });
+  it('前の面より明らかに易しい・帯の下・銃撃で壊れる魚雷が多すぎる面は ✗', () => {
+    const rise = raidEndlessChecks(RAID_RULES, cellsOf([40, 30, 40]), [H, H + 1, H + 2]);
+    expect(rise.find((c) => c.id === `E1-${H + 2}`)!.ok).toBe(false);
+    const low = raidEndlessChecks(RAID_RULES, cellsOf([40, 5]), [H, H + 1]);
+    expect(low.find((c) => c.id === `E2-${H + 1}`)!.ok).toBe(false);
+    const shot = raidEndlessChecks(RAID_RULES, cellsOf([40, cell(35, 100, 12 + se.shotDownSlackPct + 2)]), [H, H + 1]);
+    expect(shot.find((c) => c.id === `E3-${H + 1}`)!.ok).toBe(false);
+    // 雑音の内の小さな上がりは同じ扱い
+    expect(raidEndlessChecks(RAID_RULES, cellsOf([40, 34, 35]), [H, H + 1, H + 2]).find((c) => c.id === `E1-${H + 2}`)!.ok).toBe(true);
   });
 });

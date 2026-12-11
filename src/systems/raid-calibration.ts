@@ -92,3 +92,59 @@ export function raidStageChecks(rules: RaidRules, cells: ReadonlyMap<string, Rai
   }
   return out;
 }
+
+/** v0.10.4 S3: 11 面からの曲線を測る編成（data の sim.endless＝全部買った戦力。標準の戦力は 10 面から 0%） */
+export function raidEndlessForce(rules: RaidRules): readonly [number, number] {
+  return [rules.simEndless.squads, rules.simEndless.destroyers];
+}
+
+/** v0.10.4 S3: 11 面からの曲線の行（sim.endless の編成と方針。stage は 10 面も入れる＝曲線の基） */
+export function raidEndlessRow(rules: RaidRules, stage: number): RaidRow {
+  const [squads, destroyers] = raidEndlessForce(rules);
+  const d = rules.simEndless.doctrine;
+  return { id: raidRowId(stage, d, squads, destroyers), stage, squads, destroyers, doctrine: d };
+}
+
+/** 2 つの勝ち %（夜の数 n1・n2）の差の標準誤差（% の点） */
+function seDiffPct(p1: number, n1: number, p2: number, n2: number): number {
+  const a = p1 / 100;
+  const b = p2 / 100;
+  return 100 * Math.sqrt((a * (1 - a)) / Math.max(1, n1) + (b * (1 - b)) / Math.max(1, n2));
+}
+
+/**
+ * v0.10.4 S3: 11 面からの曲線の ✓/✗（stages は表にある面の番号＝昇順。最後の手作りの面を入れる）。
+ * E1 前の面より易しくない（差が 2 標準誤差の内なら同じ扱い）・E2 steps の面（10+1〜10+steps）は 勝ち(10) × decay_min^k − 2SE 〜 勝ち(10) × decay_max^k + 2SE・
+ * E3 銃撃で壊れた魚雷 ÷ 撃った魚雷 は最後の手作りの面 ＋ shot_down_slack_pct 点の内
+ */
+export function raidEndlessChecks(rules: RaidRules, cells: ReadonlyMap<string, RaidCell>, stages: readonly number[]): RaidCheck[] {
+  const H = rules.stages.length;
+  const K = rules.endless.ships.steps.length;
+  const se = rules.simEndless;
+  const base = cells.get(raidEndlessRow(rules, H).id);
+  const out: RaidCheck[] = [];
+  if (!base) return out;
+  const shotPct = (c: RaidCell): number => (c.firedMean > 0 ? (100 * c.shotDownMean) / c.firedMean : 0);
+  const baseShot = shotPct(base);
+  let prev: RaidCell = base;
+  let prevN = H;
+  for (const n of stages) {
+    if (n <= H) continue;
+    const c = cells.get(raidEndlessRow(rules, n).id);
+    if (!c) continue;
+    const d = 2 * seDiffPct(c.winPct, c.n, prev.winPct, prev.n);
+    out.push({ id: `E1-${n}`, text: `${n} 面は ${prevN} 面より易しくない: ${f1(prev.winPct)} → ${f1(c.winPct)}%（許し ${f1(d)}）`, ok: c.winPct <= prev.winPct + d });
+    const k = n - H;
+    if (k <= K) {
+      const s2 = 2 * seDiffPct(c.winPct, c.n, base.winPct, base.n);
+      const lo = base.winPct * Math.pow(se.decayMin, k) - s2;
+      const hi = base.winPct * Math.pow(se.decayMax, k) + s2;
+      out.push({ id: `E2-${n}`, text: `${n} 面の勝ち ${f1(c.winPct)}%（${H} 面 ${f1(base.winPct)}% × ${se.decayMin}〜${se.decayMax} の ${k} 乗 ± 2SE＝${f1(lo)}〜${f1(hi)}%）`, ok: c.winPct >= lo && c.winPct <= hi });
+    }
+    const sp = shotPct(c);
+    out.push({ id: `E3-${n}`, text: `${n} 面の銃撃で壊れた魚雷 ${f1(sp)}%（撃った魚雷のうち。${H} 面 ${f1(baseShot)}% ＋ ${se.shotDownSlackPct} 点まで）`, ok: sp <= baseShot + se.shotDownSlackPct });
+    prev = c;
+    prevN = n;
+  }
+  return out;
+}

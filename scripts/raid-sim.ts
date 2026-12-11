@@ -8,6 +8,7 @@
 //   GEAR（v0.10.3 U-A10: 帯は raid.json の sim.gear の装備を持った艇で測る＝既定。GEAR=none で装備なし・GEAR=<品の id の , 区切り> でその装備）。
 //   SETJ（v0.10.3 IP1: 鍵=JSON を ; 区切り＝配列や object をまるごと替える探り用。例 SETJ=stages.1.escorts=[...]）。
 //   FORCES（v0.10.3 IP1: 編成の並び。例 FORCES=4+2,6+2,8+3＝買い足しの進みの表。DOCTRINES=auto などで方針を絞る）。UPS（補強の id の , 区切り。例 UPS=raid_dd_far,raid_dd_repair）。
+// ENDLESS=1（v0.10.4 S3）: 11 面からの曲線（sim.endless の編成・方針・補強。STAGES 既定 10〜18・TABLE=2 で E1〜E3・UPS=none で補強なし）。
 // AIR=1（v0.10.4 S2。ユーザーの決め U-A12）: 夜の水上機の効き（同じ seed の夜を水上機なし＝面の floatplanes を null・あり で回す。STAGES 既定 10,11・FORCES 既定 4+2,8+3・DOCTRINES 既定 auto）。
 //   列: 勝ち（なし → あり）・差・照明弾の夜 %・照明弾/夜・爆弾/夜・爆弾の命中 %（艇に当たった爆弾 ÷ 投下）・爆弾で沈んだ艇 %（÷ 艇の数）・回避 %（回避 ÷ 爆撃進路）・発進/夜
 // 列: 勝ち・夜明け・撃尽（撃ち尽くした）・全滅・誘爆（弾薬庫で勝った）・旗命（旗艦への命中の平均と p10-中-p90）・撃（撃った本数）・命中%・壊（魚雷への射撃で壊された本数と 壊÷(壊＋命中)%）・艇沈%・駆沈・護沈・終秒・替（自動が方針を替えた夜 %）
@@ -20,7 +21,7 @@ import { applyRaidGear, applyRaidUpgrades, raidEffectiveGear, raidSimGear, raidU
 import { runRaidNight, type RaidTrial } from '../src/core/raid-sim';
 import { raidCellOf, type RaidCell } from '../src/core/raid-sim-cell';
 import type { RaidSetup } from '../src/core/raid-types';
-import { raidBandChecks, raidRowId, raidRows, raidStageChecks, raidStandardForce, type RaidRow } from '../src/systems/raid-calibration';
+import { raidBandChecks, raidEndlessChecks, raidEndlessRow, raidRowId, raidRows, raidStageChecks, raidStandardForce, type RaidRow } from '../src/systems/raid-calibration';
 import { buildRaidSetup, raidForceOf } from '../src/systems/raid-setup';
 
 const env = (k: string): string | undefined => (process.env[k] !== undefined && process.env[k] !== '' ? process.env[k] : undefined);
@@ -72,7 +73,9 @@ function withJsonSets(data: GameData, sets: string | undefined): GameData {
 const base = withJsonSets(withSets(gameData, env('SET')), env('SETJ'));
 const gearEnv = env('GEAR');
 const gear = gearEnv === 'none' ? [] : gearEnv ? raidEffectiveGear(base, gearEnv.split(',')) : raidSimGear(base);
-const ups = raidUpgradeIds(base, (env('UPS') ?? '').split(','));
+// v0.10.4 S3: ENDLESS=1 は既定で sim.endless の補強（UPS=none で補強なし）
+const upsEnv = env('UPS') ?? (env('ENDLESS') === '1' ? validateRaid(base).simEndless.upgrades.join(',') : '');
+const ups = upsEnv === 'none' ? [] : raidUpgradeIds(base, upsEnv.split(','));
 const data = applyRaidUpgrades(applyRaidGear(base, gear), ups);
 const rules = validateRaid(data);
 const setups = new Map<number, RaidSetup>();
@@ -137,6 +140,53 @@ if (env('AIR') === '1') {
         );
       }
     }
+  }
+} else if (env('ENDLESS') === '1') {
+  // v0.10.4 S3: 11 面からの曲線（sim.endless の編成と方針。STAGES 既定 10〜18。TABLE=2 で E1〜E3 の ✓/✗ と md5。OUT/IN は下の表と同じ）
+  const stages = (env('STAGES') ?? Array.from({ length: rules.endless.ships.steps.length + 1 }, (_, i) => rules.stages.length + i).join(',')).split(',').map(Number);
+  const lines: string[] = [];
+  const say = (x: string): void => {
+    lines.push(x);
+    console.log(x);
+  };
+  const cells = new Map<string, RaidCell>();
+  const merged = env('IN')?.split(',');
+  if (merged) {
+    for (const file of merged) {
+      const part = JSON.parse(readFileSync(file, 'utf8')) as { lines: string[]; cells: [string, RaidCell][] };
+      part.lines.forEach((l, i) => (i === 0 && lines.length > 0 ? undefined : say(l)));
+      for (const [id, c] of part.cells) cells.set(id, c);
+    }
+  } else {
+    say(`[殴り込み 11 面からの曲線 N ${n}（seed ${seed0}〜${seed0 + n - 1}）・装備 ${gear.length > 0 ? gear.join('・') : 'なし'}・補強 ${ups.length > 0 ? ups.join('・') : 'なし'}${env('SET') ? ` SET ${env('SET')}` : ''}${env('SETJ') ? ' SETJ あり' : ''}]`);
+    for (const stage of stages) {
+      const setup = setupOf(stage);
+      const sg = setup.stage;
+      let mouths = 0;
+      for (const m of sg.engagements) mouths += m;
+      const bb = sg.kits.slice(1).filter((k) => k.enemyId.startsWith('ijn_battleship_')).length;
+      const row = raidEndlessRow(rules, stage);
+      const force = raidForceOf(row.squads, row.destroyers, row.doctrine);
+      const ts: RaidTrial[] = [];
+      for (let i = 0; i < n; i++) ts.push(runRaidNight(setup, force, seed0 + i));
+      const c = raidCellOf(ts);
+      cells.set(row.id, c);
+      say(
+        `${row.id.padEnd(22)} 勝ち ${pct(c.winPct).padEnd(7)}旗命 ${fx(c.flagHitsMean, 2)}/${sg.kits[0]!.hitsToSink}`.padEnd(48) + ` 撃 ${fx(c.firedMean, 1)} 命中 ${pct(c.hitPct)} 壊 ${pct(c.firedMean > 0 ? (100 * c.shotDownMean) / c.firedMean : 0)}（撃ったうち） 艇沈 ${pct(c.boatsSunkPct)} 駆沈 ${fx(c.alliesSunkMean, 2)} 護沈 ${fx(c.escortsSunkMean, 2)}` +
+          ` | 艦 ${sg.kits.length}（戦艦 ${bb}）口 ${mouths} 率 ${fx(sg.defense.killRatePerS, 4)}`,
+      );
+    }
+    const out = env('OUT');
+    if (out) writeFileSync(out, JSON.stringify({ lines, cells: [...cells.entries()] }));
+  }
+  if (env('TABLE') === '2') {
+    const have = [...new Set([...cells.keys()].map((id) => Number(id.slice(1, id.indexOf(':')))))].sort((x, y) => x - y);
+    const checks = raidEndlessChecks(rules, cells, have);
+    say(`11 面からの曲線（N ${n}）:\n  ${checks.map((x) => `${x.id} ${x.text} ${x.ok ? '✓' : '✗'}`).join('\n  ')}`);
+    const bad = checks.filter((x) => !x.ok);
+    say(bad.length === 0 ? '11 面からの曲線: すべて ✓' : `11 面からの曲線: ✗ ${bad.length} 件（${bad.map((x) => x.id).join('・')}）`);
+    console.log(`md5 ${createHash('md5').update(lines.join('\n')).digest('hex')}`);
+    if (bad.length > 0) process.exitCode = 1;
   }
 } else if (env('PERF') === '1') {
   const reps = Number(env('REPS') ?? 50);
