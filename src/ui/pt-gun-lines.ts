@@ -20,6 +20,7 @@ import { CONVOY_WAIT_JA, CONVOY_WAIT_SHORT_JA, convoyWaiting } from './convoy-li
 import { K_GUNBOAT_EVENT, gunboatEventHeadJa } from './gunboat-lines';
 import type { HudLine } from './hud-lines';
 import { LANDING_WAIT_JA, landingWaiting } from './landing-lines';
+import { GUN_BUTTON_EN, gunReloadLabelEn } from '../i18n/en/hud';
 
 /** キーの詰め方（射撃）: 状態 3 ビット | 速くて散る | 遠い | 距離の刻み 6 ビット | 命中 6 ビット | 交換の残り秒 3 ビット */
 const K_FAST = 1 << 3;
@@ -133,4 +134,9 @@ export function gunButtonReloadN(t: BoatTelemetry): number {
 /** 機銃ボタンの文字: 弾倉の交換中は「弾倉交換 N」（2 行目と同じ切り上げ）、ほかはいつもの「機銃 押し続け」 */
 export function gunButtonLabel(reloadN: number): string {
   return reloadN > 0 ? `弾倉交換\n${reloadN}` : GUN_BUTTON_LABEL;
+}
+
+/** gunButtonLabel の英語（v0.11.0 S3a） */
+export function gunButtonLabelEn(reloadN: number): string {
+  return reloadN > 0 ? gunReloadLabelEn(reloadN) : GUN_BUTTON_EN;
 }

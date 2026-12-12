@@ -27,6 +27,8 @@ import type { DamageState } from '../core/gunnery';
 import { SeededRng } from '../core/rng';
 import { STORM_NONE, createStormState, stepStorm, stormTurnRate, updateStormStatus, type StormParams, type StormState, type StormStatus } from '../core/storm';
 import { degToRad, radToDeg } from '../core/units';
+import { STORM_LABEL_EN } from '../i18n/en/hud';
+import { isEn } from '../i18n/lang';
 
 export class StormFront {
   readonly state: StormState;
@@ -63,7 +65,7 @@ export class StormFront {
     updateStormStatus(this.status, this.state, p, boat.y, boat.headingDeg, boat.speedMps);
     this.band = scene.add.image(0, this.state.southY, TEXTURE_KEYS.hpBarFill).setOrigin(0, 1).setDisplaySize(p.boundsWidth, p.depthM).setTint(STORM_BAND_COLOR).setAlpha(STORM_BAND_ALPHA).setDepth(DEPTH.storm);
     this.front = scene.add.image(0, this.state.southY, TEXTURE_KEYS.hpBarFill).setOrigin(0, 0.5).setDisplaySize(p.boundsWidth, STORM_FRONT_WIDTH_M).setTint(STORM_FRONT_COLOR).setAlpha(STORM_FRONT_ALPHA).setDepth(DEPTH.storm);
-    this.label = scene.add.text(0, this.state.southY - STORM_LABEL_OFFSET_M, '暴風', hudTextStyle(STORM_LABEL_FONT_PX, STORM_TEXT_COLOR)).setOrigin(0.5, 1).setAlpha(STORM_FRONT_ALPHA).setDepth(DEPTH.storm);
+    this.label = scene.add.text(0, this.state.southY - STORM_LABEL_OFFSET_M, isEn() ? STORM_LABEL_EN : '暴風', hudTextStyle(STORM_LABEL_FONT_PX, STORM_TEXT_COLOR)).setOrigin(0.5, 1).setAlpha(STORM_FRONT_ALPHA).setDepth(DEPTH.storm);
     const angle = radToDeg(Math.atan2(-STORM_RAIN_VX_MPS, STORM_RAIN_VY_MPS));
     for (let i = 0; i < STORM_RAIN_POOL_SIZE; i++) {
       // 決定的な初期位置（黄金比の小数部を画面の比率として最初のフレームで置く）。乱数は使わない

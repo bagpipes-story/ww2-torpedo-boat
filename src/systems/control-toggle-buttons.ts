@@ -7,6 +7,8 @@ import { TORPEDO_BUTTON_ARM_MS } from '../config/ui-config';
 import { CONTROL_TOGGLES, CONTROL_TOGGLE_FONT_PX, CONTROL_TOGGLE_HIT_R, CONTROL_TOGGLE_ON_ALPHA, CONTROL_TOGGLE_SCALE, controlToggleRing, type ControlToggleDef } from '../config/control-toggle-config';
 import type { InputState } from '../core/input-state';
 import { HoldButton } from './hold-button';
+import { CONTROL_TOGGLE_LABELS_EN } from '../i18n/en/hud';
+import { isEn } from '../i18n/lang';
 
 /** 静音の間の印を受けるスティック（systems/virtual-stick） */
 export interface SilentMarkable {
@@ -31,7 +33,7 @@ export class ControlToggleButtons {
     const opts = { armMs: TORPEDO_BUTTON_ARM_MS, fontPx: CONTROL_TOGGLE_FONT_PX, hitR: CONTROL_TOGGLE_HIT_R, name: CONTROL_TOGGLE_NAME };
     CONTROL_TOGGLES.forEach((d, i) => {
       const p = spots[i]!;
-      this.buttons.push(new HoldButton(scene, p.x, p.y, d.labels.off, { onUp: () => { input[d.flag] = !input[d.flag]; } }, TEXTURE_KEYS.roundButton, CONTROL_TOGGLE_SCALE, opts));
+      this.buttons.push(new HoldButton(scene, p.x, p.y, labelsOf(d).off, { onUp: () => { input[d.flag] = !input[d.flag]; } }, TEXTURE_KEYS.roundButton, CONTROL_TOGGLE_SCALE, opts));
       this.shown.push(!input[d.flag]);
     });
     this.refresh();
@@ -59,8 +61,14 @@ export class ControlToggleButtons {
   }
 }
 
+/** 丸の文字（英語は v0.11.0 S3a。日本語は CONTROL_TOGGLES の labels のまま） */
+function labelsOf(d: ControlToggleDef): { readonly off: string; readonly on: string } {
+  return isEn() ? CONTROL_TOGGLE_LABELS_EN[d.kind] : d.labels;
+}
+
 function apply(b: HoldButton, on: boolean, d: ControlToggleDef): void {
-  b.setLabel(on ? d.labels.on : d.labels.off);
+  const l = labelsOf(d);
+  b.setLabel(on ? l.on : l.off);
   b.setTint(on ? d.tint : null);
   b.setAlphaOverride(on ? CONTROL_TOGGLE_ON_ALPHA : NaN);
 }

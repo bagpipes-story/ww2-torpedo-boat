@@ -22,7 +22,9 @@ import { HoldButton } from '../systems/hold-button';
 import type { Cancelable } from '../systems/pause-control';
 import { SpreadButton } from '../systems/spread-button';
 import { TorpedoButton } from '../systems/torpedo-button';
-import { gunButtonLabel, gunButtonReloadN } from './pt-gun-lines';
+import { gunButtonLabel, gunButtonLabelEn, gunButtonReloadN } from './pt-gun-lines';
+import { GUN_BUTTON_EN, SKILL_LABELS_EN, SMOKE_ACTIVE_EN, douseEn, identifyEn, smokeCooldownEn } from '../i18n/en/hud';
+import { isEn, pick } from '../i18n/lang';
 import { WeaponCue } from './weapon-cue';
 
 /** 技能のボタンの倍率（R44 / 丸の絵の R48。当たりも絵といっしょに縮む） */
@@ -70,7 +72,7 @@ export class WeaponPanel {
         scene,
         L.gun.x,
         L.gun.y,
-        GUN_BUTTON_LABEL,
+        pick(GUN_BUTTON_LABEL, GUN_BUTTON_EN),
         { onDown: () => (input.gunHeld = true), onUp: () => (input.gunHeld = false) },
         TEXTURE_KEYS.gunButton,
         GUN_BUTTON_SCALE,
@@ -80,12 +82,13 @@ export class WeaponPanel {
     // 技能: 「煙幕」は離すと展開。「消火」は火災中に押し続けると消火（押している時間は Mission が数える。v0.3.1 実機の要望で煙幕と別ボタンに）。「見張り」は押している間ズームアウト。
     // 「識別」は常に薄く出し、味方機が識別を求めている間だけ青く点滅して残り秒を出す（押下＝識別信号。離しは見ない）。4 つとも丸の絵を SKILL_BUTTON_SCALE に縮め、文字は SKILL_FONT_PX
     for (const s of L.skills) {
-      if (s.kind === 'smoke') this.smokeButton = new HoldButton(scene, s.x, s.y, s.label, { onUp: () => (input.smokeTap = true) }, TEXTURE_KEYS.roundButton, SKILL_BUTTON_SCALE, { fontPx: SKILL_FONT_PX });
-      else if (s.kind === 'extinguish') this.extinguishButton = new HoldButton(scene, s.x, s.y, s.label, { onDown: () => (input.extinguishHeld = true), onUp: () => (input.extinguishHeld = false) }, TEXTURE_KEYS.roundButton, SKILL_BUTTON_SCALE, { fontPx: SKILL_FONT_PX });
-      else if (s.kind === 'lookout') this.lookoutButton = new HoldButton(scene, s.x, s.y, s.label, { onDown: () => (input.lookout = true), onUp: () => (input.lookout = false) }, TEXTURE_KEYS.roundButton, SKILL_BUTTON_SCALE, { fontPx: SKILL_FONT_PX });
-      else if (s.kind === 'switch') this.switchButton = new HoldButton(scene, s.x, s.y, s.label, { onDown: () => (input.switchTap = true) }, TEXTURE_KEYS.roundButton, SKILL_BUTTON_SCALE, { fontPx: SKILL_FONT_PX });
+      const label = isEn() ? SKILL_LABELS_EN[s.kind] : s.label; // 英語（v0.11.0 S3a。config/hud-layout-config は何も import しないので使う所で選ぶ）
+      if (s.kind === 'smoke') this.smokeButton = new HoldButton(scene, s.x, s.y, label, { onUp: () => (input.smokeTap = true) }, TEXTURE_KEYS.roundButton, SKILL_BUTTON_SCALE, { fontPx: SKILL_FONT_PX });
+      else if (s.kind === 'extinguish') this.extinguishButton = new HoldButton(scene, s.x, s.y, label, { onDown: () => (input.extinguishHeld = true), onUp: () => (input.extinguishHeld = false) }, TEXTURE_KEYS.roundButton, SKILL_BUTTON_SCALE, { fontPx: SKILL_FONT_PX });
+      else if (s.kind === 'lookout') this.lookoutButton = new HoldButton(scene, s.x, s.y, label, { onDown: () => (input.lookout = true), onUp: () => (input.lookout = false) }, TEXTURE_KEYS.roundButton, SKILL_BUTTON_SCALE, { fontPx: SKILL_FONT_PX });
+      else if (s.kind === 'switch') this.switchButton = new HoldButton(scene, s.x, s.y, label, { onDown: () => (input.switchTap = true) }, TEXTURE_KEYS.roundButton, SKILL_BUTTON_SCALE, { fontPx: SKILL_FONT_PX });
       else {
-        this.identifyButton = new HoldButton(scene, s.x, s.y, s.label, { onDown: () => (input.identifyTap = true) }, TEXTURE_KEYS.roundButton, SKILL_BUTTON_SCALE, { fontPx: SKILL_FONT_PX });
+        this.identifyButton = new HoldButton(scene, s.x, s.y, label, { onDown: () => (input.identifyTap = true) }, TEXTURE_KEYS.roundButton, SKILL_BUTTON_SCALE, { fontPx: SKILL_FONT_PX });
         this.identifyButton.setEnabled(false);
       }
     }
@@ -117,7 +120,7 @@ export class WeaponPanel {
       const reloadN = Math.max(gunButtonReloadN(t), a.reloadN);
       if (reloadN !== this.lastReloadN) {
         this.lastReloadN = reloadN;
-        this.gunButton.setLabel(gunButtonLabel(reloadN));
+        this.gunButton.setLabel(isEn() ? gunButtonLabelEn(reloadN) : gunButtonLabel(reloadN));
         this.gunButton.setEnabled(reloadN === 0); // 薄く（押したままでよい。交換が済めば撃ち続ける）
       }
       this.gunButton.setAlphaOverride(a.gunFiring ? GUN_FIRING_ALPHA : NaN); // どれかの砲が標的を持って撃っている間だけ濃く明るく（変わったときだけ書く。弾倉交換の間は撃っていないので薄いまま）
@@ -125,7 +128,11 @@ export class WeaponPanel {
     this.cue.update(a, nowMs, this.torpedoHeld);
     if (this.smokeButton) {
       // 展開中 / 冷却の残り秒 / 使える。整数が変わったときだけ文字が変わる
-      this.smokeButton.setLabel(t.smokeLeftS > 0 ? '煙幕\n展開中' : t.smokeCooldownS > 0 ? `煙幕\n${Math.ceil(t.smokeCooldownS)}` : '煙幕');
+      this.smokeButton.setLabel(
+        isEn()
+          ? t.smokeLeftS > 0 ? SMOKE_ACTIVE_EN : t.smokeCooldownS > 0 ? smokeCooldownEn(Math.ceil(t.smokeCooldownS)) : SKILL_LABELS_EN.smoke
+          : t.smokeLeftS > 0 ? '煙幕\n展開中' : t.smokeCooldownS > 0 ? `煙幕\n${Math.ceil(t.smokeCooldownS)}` : '煙幕',
+      );
       this.smokeButton.setEnabled(t.smokeLeftS <= 0 && t.smokeCooldownS <= 0);
     }
     // 消火は火災中だけ使える（押せるが Mission が無視する。薄く表示）。火災中は要する長押し秒を出す（乗員が減ると伸びる。v0.3.5）
@@ -134,7 +141,7 @@ export class WeaponPanel {
       const tenths = t.onFire ? Math.round(t.extinguishHoldS * 10) : 0;
       if (tenths !== this.lastHoldTenths) {
         this.lastHoldTenths = tenths;
-        this.extinguishButton.setLabel(tenths > 0 ? `消火\n${(tenths / 10).toFixed(1)}s` : '消火');
+        this.extinguishButton.setLabel(isEn() ? (tenths > 0 ? douseEn((tenths / 10).toFixed(1)) : SKILL_LABELS_EN.extinguish) : tenths > 0 ? `消火\n${(tenths / 10).toFixed(1)}s` : '消火');
       }
     }
     if (this.switchButton && t.evac.nextSwitch !== this.lastSwitch) {
@@ -149,7 +156,7 @@ export class WeaponPanel {
       const n = t.friendlyPhase === FF_CHALLENGE ? Math.max(1, Math.ceil(t.friendlyLeftS)) : 0;
       if (n !== this.lastIdentifyN) {
         this.lastIdentifyN = n;
-        this.identifyButton.setLabel(n > 0 ? `識別\n${n}` : '識別');
+        this.identifyButton.setLabel(isEn() ? (n > 0 ? identifyEn(n) : SKILL_LABELS_EN.identify) : n > 0 ? `識別\n${n}` : '識別');
       }
       this.identifyButton.setEnabled(live);
       this.identifyButton.setTint(live ? HOME_COLOR : null);

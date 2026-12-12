@@ -27,6 +27,7 @@ import {
 } from '../core/arms-cue';
 import type { ArmsResult } from './result-types';
 import { ARMS_BARGE_EN, ARMS_SHIP_EN, ARMS_TRANSPORT_EN } from '../i18n/en/briefing';
+import { CUE_EN, cuePlaneDownEn, cueReloadEn } from '../i18n/en/hud';
 
 /** 1 行の文と色（毎回作らない: 呼ぶ側は番号・数が変わったときだけ呼ぶ） */
 export interface ArmsCueLine {
@@ -56,6 +57,33 @@ export function armsCueJa(code: number, n: number): ArmsCueLine {
       return { text: '煙幕で見えない', color: HUD_COLOR_STRONG };
     case ST_RELOAD:
       return { text: `弾倉交換 ・ あと ${n} 秒`, color: HUD_COLOR_STRONG };
+    default:
+      return { text: '', color: HUD_COLOR_STRONG };
+  }
+}
+
+/** armsCueJa の英語（v0.11.0 S3a。同じ番号・同じ色。22 px で幅 264 px の帯に収まる長さ＝tests/i18n-hud） */
+export function armsCueEn(code: number, n: number): ArmsCueLine {
+  switch (code) {
+    case EV_TORP_NOSHIP:
+      return { text: CUE_EN.noShip, color: HUD_COLOR_STRONG };
+    case EV_DOWN_STRIKE:
+    case EV_DOWN_EVAC:
+      return { text: cuePlaneDownEn(n), color: CUE_DOWN_COLOR };
+    case EV_DOWN_SEAPLANE:
+      return { text: CUE_EN.floatplaneDown, color: CUE_DOWN_COLOR };
+    case EV_DOWN_SORTIE:
+      return { text: CUE_EN.patrolDown, color: CUE_DOWN_COLOR };
+    case EV_TORP_EMPTY:
+      return { text: CUE_EN.noTorpedoes, color: HUD_COLOR_STRONG };
+    case ST_ARC:
+      return { text: CUE_EN.arc, color: HUD_COLOR_STRONG };
+    case ST_NONE:
+      return { text: CUE_EN.noTarget, color: HUD_COLOR_STRONG };
+    case ST_SMOKE:
+      return { text: CUE_EN.smoke, color: HUD_COLOR_STRONG };
+    case ST_RELOAD:
+      return { text: cueReloadEn(n), color: HUD_COLOR_STRONG };
     default:
       return { text: '', color: HUD_COLOR_STRONG };
   }

@@ -18,6 +18,8 @@ import {
 } from '../config/ui-config';
 import type { InputState } from '../core/input-state';
 import { salvoCountForHold, salvoSpreadDeg, type SpreadConfig } from '../core/salvo';
+import { salvoEn, torpedoLabelEn } from '../i18n/en/hud';
+import { isEn } from '../i18n/lang';
 
 export class TorpedoButton {
   private readonly button: Phaser.GameObjects.Image;
@@ -144,7 +146,7 @@ export class TorpedoButton {
   setRemaining(n: number): void {
     if (n === this.lastRemaining) return;
     this.lastRemaining = n;
-    this.label.setText(`魚雷\n${n}`);
+    this.label.setText(isEn() ? torpedoLabelEn(n) : `魚雷\n${n}`);
     this.applyAlpha();
   }
 
@@ -169,7 +171,7 @@ export class TorpedoButton {
     const n = salvoCountForHold((this.scene.time.now - this.pressedAt) / 1000, this.spread, this.lastRemaining);
     if (n < 2 || n === this.lastCountShown) return;
     this.lastCountShown = n;
-    this.spreadText.setText(`一斉 ${n} 本`);
+    this.spreadText.setText(isEn() ? salvoEn(n) : `一斉 ${n} 本`);
   }
 
   destroy(): void {

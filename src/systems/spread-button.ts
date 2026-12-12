@@ -19,6 +19,8 @@ import {
   hudTextStyle,
 } from '../config/ui-config';
 import { nextSpacing, spacingChoices, type SpreadConfig } from '../core/salvo';
+import { SPREAD_LABELS_EN, spreadLabelEn } from '../i18n/en/hud';
+import { isEn } from '../i18n/lang';
 
 /** 覚える場所（Registry の鍵と localStorage の鍵） */
 export const REGISTRY_KEY_SPREAD_DEG = 'salvoSpacingDeg';
@@ -104,7 +106,7 @@ export class SpreadButton {
 
   private refreshLabel(): void {
     const i = this.choices.indexOf(this.spread.spacingDeg);
-    const label = `扇 ${SPREAD_BUTTON_LABELS[i] ?? ''} ${this.spread.spacingDeg}°`;
+    const label = isEn() ? spreadLabelEn(SPREAD_LABELS_EN[i] ?? '', this.spread.spacingDeg) : `扇 ${SPREAD_BUTTON_LABELS[i] ?? ''} ${this.spread.spacingDeg}°`;
     if (this.text.text !== label) this.text.setText(label);
   }
 

@@ -128,7 +128,7 @@ export function moonEn(m: string): string {
 
 /** 見える距離と見つかる距離（月の行・救助の時の行） */
 export function sightEn(visM: number, cruiseM: number, silentM: number): string {
-  return `Sight ${Math.round(visM)}${NBSP}m${SEP}Spotted at ${Math.round(cruiseM)}${NBSP}m cruising / ${Math.round(silentM)}${NBSP}m silent`;
+  return `Sight ${Math.round(visM)}${NBSP}m${SEP}Spotted at ${Math.round(cruiseM)}${NBSP}m cruising / ${Math.round(silentM)}${NBSP}m quiet`;
 }
 
 /** 夜の哨戒機の任務（jp_02）の空からの見え方 */

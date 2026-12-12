@@ -9,7 +9,7 @@ import { SP_APPROACH, SP_FLARE_PASS, SP_LEAVING, SP_ORBIT, SP_OUT_BOMBED, SP_OUT
 import { GUN_BLOCKED, GUN_FIRING, GUN_OUT_OF_ARC, GUN_OUT_OF_RANGE } from '../core/gun-battery';
 import { PT_GUN_RELOAD } from '../core/pt-gun';
 import { SHALLOW_APPROACHING, SHALLOW_GROUNDED, SHALLOW_INSIDE } from '../core/shallows';
-import { STORM_NEAR } from '../core/storm';
+import { STORM_AHEAD, STORM_NEAR } from '../core/storm';
 
 export const STEP_LABEL: Record<SpeedStep, string> = {
   stop: '停止',
@@ -34,6 +34,10 @@ export const STATUS_SUNK = 32;
 export const STATUS_GONE = 33;
 /** 発見距離の表示刻み m（速力段ごとの段階値なので、変わるのは段が変わったときだけ） */
 export const DETECT_RANGE_STEP_M = 50;
+/** 3 行目の文（v0.11.0 S3a で ui/boat-hud から移した。英語は i18n/en/hud の statusLineEn）: 状態・見つかる距離・雨（艦と艇を結ぶ線が暴風の帯にかかる） */
+export function statusLineJa(status: number, detectM: number, rain: boolean): string {
+  return `${STATUS_LABEL[status]!} ・ 見つかる距離 ${detectM} m${rain ? '（雨）' : ''}`;
+}
 /** 2 行目「帰投せよ」の理由（core/mission-flow のビット → 文言） */
 export const CALL_LABEL: Record<number, string> = {
   [CALL_FUEL]: '燃料少 ',
@@ -149,6 +153,19 @@ export function shallowsLine(t: BoatTelemetry, shallowStep: number): HudLine | n
   if (t.shallowState === SHALLOW_INSIDE) return { text: `浅瀬 ・ ${t.shallowSafeKt} kt 以下で進め`, color: HUD_COLOR_STRONG };
   if (t.shallowState === SHALLOW_GROUNDED) return { text: '座礁！', color: HUD_COLOR_WARN };
   return null;
+}
+
+/**
+ * 平常の 2 行目（v0.11.0 S3a で ui/mission-line から移した。字は 1 字も変えていない。英語は ui/hud-lines-en の normalLineEn）: 頭（夜明けの後の「空襲下 ・ 」＝ui/dawn-lines の airRaidTagJa）・
+ * 命中と撃沈（駆逐艦が 2 隻以上なら「撃沈 N/M」・輸送船）・大発の任務は撃破の数か狩り場の手引き・暴風の予報（forecastM は 100 m 刻みの距離）
+ */
+export function normalLineJa(t: BoatTelemetry, forecastM: number, airTag: string): string {
+  const forecast = t.stormState === STORM_AHEAD ? ` ・ ${t.stormNorth ? '北' : '南'}に暴風 ${forecastM} m` : '';
+  const hint = t.gunMission && !t.enemySighted && t.bargesSunk + t.bargesBeached < t.bargesTotal ? ` ・ ${t.bargeHint}` : '';
+  const ships = (t.shipsTotal > 1 ? ` ・ 撃沈 ${t.shipsSunk}/${t.shipsTotal}` : '') + (t.transportEnabled ? ` ・ 輸送船 ${t.transportSunk ? '撃沈' : '健在'}` : '');
+  // v0.8.5 IP7: 大発の撃破と僚艇の HP は 4 行目の任務の行（ui/objective-specs）がいつも出すので平常からは抜いた（狩り場の手引きが無い時だけ撃破の数のまま）
+  const score = t.gunMission ? (hint ? t.bargeHint : `大発 撃破 ${t.bargesSunk}/${t.bargesQuota}`) : `命中 ${t.hits}${ships}`;
+  return `${airTag}${score}${forecast}`;
 }
 
 /** 帰投の輪の中で魚雷の決着を待つ間・燃料切れの漂流（文が変わらないので 1 個だけ） */
