@@ -1,5 +1,6 @@
 // 遊びの進み（v0.5.2。docs/02 §6.3「見越し角ガイド」）: 任務を終えた回数と、それで解放される見越し点マーカーの段階（hit_rate_model.aim_assist.levels）。
 // 回数は Result まで行った任務だけ（一時停止でやめた任務は数えない）。保存は systems/progress-storage.ts。Phaser 非依存。
+import { AIM_LEVELS_EN, aimHistoricalEn, aimOffEn, aimOnEn, aimUnlockEn } from '../i18n/en/briefing';
 export interface AimAssistLevel {
   id: string;
   nameJa: string;
@@ -52,6 +53,17 @@ export function aimAssistStatusJa(levels: readonly AimAssistLevel[], sortiesDone
 }
 
 /** 保存した回数の読み取り: 0 以上の整数の文字列だけ。それ以外（無い・壊れた）は 0 */
+/** aimAssistStatusJa の英語（v0.11.0 S2。段の名は id ごとの英語＝i18n/en/briefing の AIM_LEVELS_EN。無い id は日本語の名） */
+export function aimAssistStatusEn(levels: readonly AimAssistLevel[], sortiesDone: number, historical: boolean, enabled: boolean = true): string {
+  const nm = (l: AimAssistLevel | undefined): string => (l ? (AIM_LEVELS_EN[l.id] ?? l.nameJa) : AIM_LEVELS_EN['lead_marker']!);
+  if (historical) return aimHistoricalEn(nm(levels[1]));
+  const cur = aimAssistLevelFor(levels, sortiesDone, false);
+  const next = nextAimAssistUnlock(levels, sortiesDone);
+  if (cur.id === AIM_ASSIST_NONE) return next ? aimUnlockEn(nm(next), next.unlockSorties - sortiesDone, sortiesDone) : '';
+  if (!enabled) return aimOffEn(nm(cur));
+  return aimOnEn(nm(cur), next ? nm(next) : '', next ? next.unlockSorties - sortiesDone : 0);
+}
+
 export function parseSortieCount(text: string | null | undefined): number {
   if (text === null || text === undefined) return 0;
   const n = Number(text);

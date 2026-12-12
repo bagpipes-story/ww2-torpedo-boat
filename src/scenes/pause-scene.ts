@@ -44,6 +44,9 @@ import { HoldConfirmButton } from '../ui/hold-confirm-button';
 import { MenuButton, addBuildLabel } from '../ui/menu-ui';
 import type { PauseTarget } from '../systems/pause-control';
 import { RaidPauseDoctrine } from '../ui/raid-pause-doctrine';
+import { pick } from '../i18n/lang';
+import { PAUSE_EN } from '../i18n/en/pause';
+import { EN_TITLE } from '../i18n/en/title';
 
 export class PauseScene extends Phaser.Scene {
   private resume?: MenuButton;
@@ -78,22 +81,23 @@ export class PauseScene extends Phaser.Scene {
     this.back(RESULT_LIST_X, RESULT_BUTTON_Y, MENU_PRIMARY_W, RESULT_BUTTON_H);
     this.back(PAUSE_SOUND_X, RESULT_BUTTON_Y, PAUSE_SOUND_W, RESULT_BUTTON_H);
     this.back(PAUSE_SOUND_X, PAUSE_MUSIC_Y, PAUSE_SOUND_W, RESULT_BUTTON_H);
-    this.add.text(GAME_WIDTH / 2, PAUSE_TITLE_Y, PAUSE_TITLE_JA, hudTextStyle(PAUSE_TITLE_PX, HUD_COLOR_STRONG)).setOrigin(0.5).setDepth(DEPTH.hud);
-    this.add.text(GAME_WIDTH / 2, PAUSE_NOTE_Y, this.target.noteJa ?? PAUSE_NOTE_JA, hudTextStyle(PAUSE_NOTE_PX, HUD_COLOR)).setOrigin(0.5).setDepth(DEPTH.hud);
-    this.resume = new MenuButton(this, { x: MENU_PRIMARY_X, y: RESULT_BUTTON_Y, w: MENU_PRIMARY_W, h: RESULT_BUTTON_H, title: PAUSE_RESUME_JA, titlePx: RESULT_BUTTON_PX, align: 'center' }, () => this.leave(false));
+    // 英語（v0.11.0 S2）: 題・一言・ボタン。殴り込みの一言とやめるの文は呼ぶ側（raid-hud-scene）が今の言語で渡す
+    this.add.text(GAME_WIDTH / 2, PAUSE_TITLE_Y, pick(PAUSE_TITLE_JA, PAUSE_EN.title), hudTextStyle(PAUSE_TITLE_PX, HUD_COLOR_STRONG)).setOrigin(0.5).setDepth(DEPTH.hud);
+    this.add.text(GAME_WIDTH / 2, PAUSE_NOTE_Y, this.target.noteJa ?? pick(PAUSE_NOTE_JA, PAUSE_EN.note), hudTextStyle(PAUSE_NOTE_PX, HUD_COLOR)).setOrigin(0.5).setDepth(DEPTH.hud);
+    this.resume = new MenuButton(this, { x: MENU_PRIMARY_X, y: RESULT_BUTTON_Y, w: MENU_PRIMARY_W, h: RESULT_BUTTON_H, title: pick(PAUSE_RESUME_JA, PAUSE_EN.resume), titlePx: RESULT_BUTTON_PX, align: 'center' }, () => this.leave(false));
     this.quit = new HoldConfirmButton(
       this,
-      { x: RESULT_LIST_X, y: RESULT_BUTTON_Y, w: MENU_PRIMARY_W, h: RESULT_BUTTON_H, title: this.target.quitJa ?? PAUSE_QUIT_JA, titlePx: RESULT_BUTTON_PX, sub: this.target.quitSubJa ?? PAUSE_QUIT_SUB_JA, holdMs: PAUSE_QUIT_HOLD_MS, barColor: PAUSE_QUIT_BAR_COLOR, barH: PAUSE_QUIT_BAR_H },
+      { x: RESULT_LIST_X, y: RESULT_BUTTON_Y, w: MENU_PRIMARY_W, h: RESULT_BUTTON_H, title: this.target.quitJa ?? pick(PAUSE_QUIT_JA, PAUSE_EN.quit), titlePx: RESULT_BUTTON_PX, sub: this.target.quitSubJa ?? pick(PAUSE_QUIT_SUB_JA, PAUSE_EN.quitSub), holdMs: PAUSE_QUIT_HOLD_MS, barColor: PAUSE_QUIT_BAR_COLOR, barH: PAUSE_QUIT_BAR_H },
       () => this.leave(true),
     );
     // 「音」ボタン（v0.7.1 S3）: 押すたびに切り替えて覚える（オンにした時はボタンの音が鳴る）。一時停止を開いた合図は低いボタンの音（消音なら鳴らない）
-    const soundTitle = (): string => (soundEnabled() ? TITLE_SOUND_ON_JA : TITLE_SOUND_OFF_JA);
+    const soundTitle = (): string => (soundEnabled() ? pick(TITLE_SOUND_ON_JA, EN_TITLE.soundOn) : pick(TITLE_SOUND_OFF_JA, EN_TITLE.soundOff));
     this.soundBtn = new MenuButton(this, { x: PAUSE_SOUND_X, y: RESULT_BUTTON_Y, w: PAUSE_SOUND_W, h: RESULT_BUTTON_H, title: soundTitle(), titlePx: RESULT_BUTTON_PX, align: 'center' }, () => {
       setSoundEnabled(!soundEnabled());
       this.soundBtn?.setTitle(soundTitle());
     });
     // 「曲」ボタン（v0.7.2 S1）: 「音」のすぐ上。押すたびに切り替えて覚える（Title の「曲」と同じ値）
-    const musicTitle = (): string => (musicEnabled() ? TITLE_MUSIC_ON_JA : TITLE_MUSIC_OFF_JA);
+    const musicTitle = (): string => (musicEnabled() ? pick(TITLE_MUSIC_ON_JA, EN_TITLE.musicOn) : pick(TITLE_MUSIC_OFF_JA, EN_TITLE.musicOff));
     this.musicBtn = new MenuButton(this, { x: PAUSE_SOUND_X, y: PAUSE_MUSIC_Y, w: PAUSE_SOUND_W, h: RESULT_BUTTON_H, title: musicTitle(), titlePx: RESULT_BUTTON_PX, align: 'center' }, () => {
       setMusicEnabled(!musicEnabled());
       this.musicBtn?.setTitle(musicTitle());

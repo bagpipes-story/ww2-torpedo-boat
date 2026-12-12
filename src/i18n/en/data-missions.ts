@@ -3,10 +3,24 @@
 // 場所の短い形は Title の格子の行（日付 · 短い場所。列 597 px に状態「Briefing →」と並べて 18〜20 px で収める。沖は Off X・北岸は North X）。値の import は ./format だけ（R8）。
 import { SEP, dateEn } from './format';
 
+/** ハードの文（missions_seed の v0_1_prototype.hard の objective_ja・success_ja・note_ja がある任務だけ） */
+export interface MissionTextEn {
+  objective: string;
+  success: string;
+  note: string;
+}
+
 export interface MissionEn {
   title: string;
   place: string;
   placeShort: string;
+  /** Briefing の目的・成功・史実メモ（S2。missions_seed の objective・success・briefing_note_ja の英語。Result の「達成の条件」も success） */
+  objective?: string;
+  success?: string;
+  note?: string;
+  /** 月の行の頭の言い換え（missions_seed の moon_label_ja がある任務だけ） */
+  moonLabel?: string;
+  hard?: MissionTextEn;
 }
 
 export const MISSIONS_EN: Readonly<Record<string, MissionEn>> = {

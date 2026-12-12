@@ -20,6 +20,8 @@ export const TROPHY_TEXT_COLOR = '#f0cd63';
  */
 export const BRIEF_TROPHY_PX = 40;
 export const BRIEF_TROPHY_LABEL_PX = 22;
+/** 英語の字の大きさ（v0.11.0 S2。英語の題は長いので 1 段小さく。一番長い英語の題「Night in Blackett Strait」の右端と杯の間は 37 px＝tests/i18n-briefing） */
+export const BRIEF_TROPHY_LABEL_PX_EN = 20;
 export const BRIEF_TROPHY_GAP_X = 8;
 export const BRIEF_TROPHY_RIGHT_GAP = 24;
 export const BRIEF_TROPHY_JA = '史実・装備デフォルトで達成';
@@ -40,9 +42,9 @@ function estimatePx(str: string, px: number): number {
 /**
  * Briefing のトロフィーの置き場（論理 px）: backX は「← 任務一覧」の左端、titleY・titlePx は任務名の行。杯の左上 (iconX, iconY)・字の左端 labelX と中央の y・全体の左端 left
  */
-export function briefTrophyLayout(backX: number, titleY: number, titlePx: number, hard: boolean): { left: number; right: number; top: number; bottom: number; iconX: number; iconY: number; labelX: number; cy: number } {
+export function briefTrophyLayout(backX: number, titleY: number, titlePx: number, hard: boolean, label: string = briefTrophyJa(hard), labelPx: number = BRIEF_TROPHY_LABEL_PX): { left: number; right: number; top: number; bottom: number; iconX: number; iconY: number; labelX: number; cy: number } {
   const right = backX - BRIEF_TROPHY_RIGHT_GAP;
-  const labelW = estimatePx(briefTrophyJa(hard), BRIEF_TROPHY_LABEL_PX);
+  const labelW = estimatePx(label, labelPx);
   const labelX = right - labelW;
   const iconX = labelX - BRIEF_TROPHY_GAP_X - BRIEF_TROPHY_PX;
   const cy = titleY + titlePx / 2;

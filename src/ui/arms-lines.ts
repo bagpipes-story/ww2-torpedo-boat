@@ -26,6 +26,7 @@ import {
   type BlindKind,
 } from '../core/arms-cue';
 import type { ArmsResult } from './result-types';
+import { ARMS_BARGE_EN, ARMS_SHIP_EN, ARMS_TRANSPORT_EN } from '../i18n/en/briefing';
 
 /** 1 行の文と色（毎回作らない: 呼ぶ側は番号・数が変わったときだけ呼ぶ） */
 export interface ArmsCueLine {
@@ -159,6 +160,13 @@ export interface ArmsBriefingSource {
 export function armsBriefingJa(s: ArmsBriefingSource): string {
   if (s.mainWeapon === 'torpedo' && !s.ptBoats && !s.patrolAir) return s.transport ? ARMS_BRIEFING_TRANSPORT_JA : ARMS_BRIEFING_SHIP_JA;
   if (s.barges) return ARMS_BRIEFING_BARGE_JA;
+  return '';
+}
+
+/** armsBriefingJa の英語（v0.11.0 S2。同じ分かれ方） */
+export function armsBriefingEn(s: ArmsBriefingSource): string {
+  if (s.mainWeapon === 'torpedo' && !s.ptBoats && !s.patrolAir) return s.transport ? ARMS_TRANSPORT_EN : ARMS_SHIP_EN;
+  if (s.barges) return ARMS_BARGE_EN;
   return '';
 }
 

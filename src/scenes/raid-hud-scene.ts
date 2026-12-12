@@ -25,6 +25,8 @@ import { RaidEndPanel } from '../ui/raid-end-panel';
 import { RaidHud } from '../ui/raid-hud';
 import { RaidMarkers, type RaidMarkerCam } from '../ui/raid-markers';
 import { RaidPanel } from '../ui/raid-panel';
+import { pick } from '../i18n/lang';
+import { PAUSE_EN } from '../i18n/en/pause';
 
 export class RaidHudScene extends Phaser.Scene {
   private battle!: RaidBattle;
@@ -70,7 +72,7 @@ export class RaidHudScene extends Phaser.Scene {
     this.keyboard = new KeyboardInput(this, input, true); // Tab で［切替］
     this.pinch = new PinchZoom(this, input, cam, RAID_ZOOM_MIN, data.hitRateModel.world.camera_zoom_max);
     this.toggles = new ControlToggleButtons(this, input, this.stick); // 一時停止の前に作る（一時停止の取り消しの的に入れる）
-    this.pause = new PauseControl(this, input, () => [this.stick, ...(this.panel ? this.panel.controls() : []), this.pinch, this.toggles], SCENE_KEYS.raid, { ja: RAID_PAUSE_QUIT_JA, subJa: RAID_PAUSE_QUIT_SUB_JA, noteJa: RAID_PAUSE_NOTE_JA, scene: SCENE_KEYS.raidMenu });
+    this.pause = new PauseControl(this, input, () => [this.stick, ...(this.panel ? this.panel.controls() : []), this.pinch, this.toggles], SCENE_KEYS.raid, { ja: pick(RAID_PAUSE_QUIT_JA, PAUSE_EN.raidQuit), subJa: pick(RAID_PAUSE_QUIT_SUB_JA, PAUSE_EN.raidQuitSub), noteJa: pick(RAID_PAUSE_NOTE_JA, PAUSE_EN.raidNote), scene: SCENE_KEYS.raidMenu });
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.endPanel?.destroy();

@@ -92,6 +92,8 @@ export { RESULT_CAMPAIGN_KPI_JA, RESULT_HISTORICAL_KPI_JA } from './result-text-
 export const BRIEF_X = 64;
 export const BRIEF_SUB_Y = 56;
 export const BRIEF_SUB_PX = 20;
+/** 副題の右端と「← 任務一覧」の間（v0.11.0 S2。英語の副題は場所が長いので、ここまで英語だけ縮める） */
+export const BRIEF_SUB_BACK_GAP = 16;
 export const BRIEF_TITLE_Y = 84;
 export const BRIEF_TITLE_PX = 40;
 export const BRIEF_BACK_W = 240;
@@ -109,6 +111,9 @@ export const BRIEF_VALUE_WRAP = 1056;
 export const BRIEF_NOTE_LABEL_JA = '史実';
 export const BRIEF_NOTE_GAP = 8;
 export const BRIEF_NOTE_PX = 20;
+/** 英語の行と史実の字の大きさ（v0.11.0 S2。英語は同じ中身が日本語より横に長いので、同じ高さ（出撃のボタンの上）に収めるため 1 段小さく。字の下限 16 px の上） */
+export const BRIEF_ROW_PX_EN = 20;
+export const BRIEF_NOTE_PX_EN = 18;
 /** 出撃前の港内空襲: 見出し（空襲なしの 1 行も同じ位置）、2 択、選んだ後の 1 行 */
 export const BRIEF_RAID_Y = 456;
 export const BRIEF_RAID_PX = 24;

@@ -12,6 +12,9 @@ import { RAID_DOCTRINE_IDS } from '../core/raid-data';
 import type { RaidBattle } from '../systems/raid-battle';
 import { MenuButton } from './menu-ui';
 import { RAID_DOCTRINE_JA } from './raid-lines';
+import { pick } from '../i18n/lang';
+import { PAUSE_EN } from '../i18n/en/pause';
+import { RAID_DOCTRINE_EN } from '../i18n/en/raid';
 
 export class RaidPauseDoctrine {
   private readonly buttons: MenuButton[] = [];
@@ -39,9 +42,10 @@ export class RaidPauseDoctrine {
       .rectangle(first.x - pad, RAID_PAUSE_DOCTRINE_LABEL_Y - pad, last.x + last.w - first.x + 2 * pad, first.y + first.h - RAID_PAUSE_DOCTRINE_LABEL_Y + 2 * pad, 0x000000, PAUSE_BACKING_ALPHA)
       .setOrigin(0, 0)
       .setDepth(DEPTH.hud - 0.5);
-    scene.add.text(GAME_WIDTH / 2, RAID_PAUSE_DOCTRINE_LABEL_Y, RAID_PAUSE_DOCTRINE_LABEL_JA, hudTextStyle(RAID_PAUSE_DOCTRINE_LABEL_PX, HUD_COLOR)).setOrigin(0.5, 0).setDepth(DEPTH.hud);
+    scene.add.text(GAME_WIDTH / 2, RAID_PAUSE_DOCTRINE_LABEL_Y, pick(RAID_PAUSE_DOCTRINE_LABEL_JA, PAUSE_EN.doctrineLabel), hudTextStyle(RAID_PAUSE_DOCTRINE_LABEL_PX, HUD_COLOR)).setOrigin(0.5, 0).setDepth(DEPTH.hud);
+    const names = pick(RAID_DOCTRINE_JA, RAID_DOCTRINE_EN); // 英語（v0.11.0 S2）
     this.ids.forEach((d, i) => {
-      this.buttons.push(new MenuButton(scene, { ...raidPauseDoctrineRect(i, n, GAME_WIDTH), title: RAID_DOCTRINE_JA[d] ?? '', titlePx: RAID_PAUSE_DOCTRINE_PX, align: 'center' }, () => this.pick(d)));
+      this.buttons.push(new MenuButton(scene, { ...raidPauseDoctrineRect(i, n, GAME_WIDTH), title: names[d] ?? '', titlePx: RAID_PAUSE_DOCTRINE_PX, align: 'center' }, () => this.pick(d)));
     });
     this.refresh();
   }

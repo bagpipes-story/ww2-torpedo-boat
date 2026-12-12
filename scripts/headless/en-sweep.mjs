@@ -2,7 +2,8 @@
 // Text に漢字・かなが無い（言語のボタンの「日本語」だけは良い）・画面の左右の内・ボタンの四角に中心のある字は四角の内・縮めた字は 16 px 以上を見る。
 // ?debug の時に Boot が出す window.__langEarly（Boot が言語を決める前に isEn・pick を呼んだ数）が 0 かも見る（Node で読めない Phaser の module の import の時の呼び出し）。
 // 切り替えの道: 日本語で開いて言語のボタンを押す → 英語の Title（同じ網）→ もう一度押す → 日本語の Title が初めの日本語の Title と同じ（言語を替えても日本語に英語が残らない・
-// 日本語の間に覚えた物に英語が混ざらない）。段ごとに件を足す（S1 は Title）。
+// 日本語の間に覚えた物に英語が混ざらない）。段ごとに件を足す（S1 は Title。S2 は Briefing の 13 任務 × 難易度 × 史実モード・金の杯・装備の切り替えと一時停止）。
+// S2: Briefing は史実メモの下端（値の列の字の下端の一番下）が出撃のボタンの上 8 px（576）より上かも見る（英語は 20 px の行・18 px の史実メモ）。
 // 選び（環境変数）: SITE=<site>・W=1280,1560・JOBS=3・ONLY=<件の名の一部>・SHOTS=<dir>（件ごとに画面写し）。終了コード 1 は違反・ページのエラーのどれか。
 // 実行: SITE=<site> [W=1280,1560] [JOBS=3] [ONLY=title] [SHOTS=<dir>] node scripts/headless/en-sweep.mjs
 import { mkdirSync } from 'node:fs';
@@ -30,7 +31,8 @@ function auditPage(o) {
   for (const key of o.scenes) {
     const s = g.scene.getScene(key);
     if (!s || !g.scene.isActive(key)) continue;
-    const rects = s.children.list.filter((x) => x.type === 'Rectangle' && x.visible && x.input);
+    // ボタンの四角（入力を持つ Rectangle）。画面いっぱいの入力止め（一時停止の暗幕）はボタンではない
+    const rects = s.children.list.filter((x) => x.type === 'Rectangle' && x.visible && x.input && x.width < gw * 0.9);
     for (const t of s.children.list) {
       if (t.type !== 'Text' || !t.visible || t.alpha === 0 || t.text === '') continue;
       texts++;
@@ -52,6 +54,14 @@ function auditPage(o) {
     }
   }
   if (typeof window.__langEarly === 'number' && window.__langEarly !== 0) out.push(`Boot が言語を決める前に isEn・pick を ${window.__langEarly} 回呼んだ`);
+  // Briefing の値の列（x = BRIEF_VALUE_X）の字の下端の一番下（史実メモ）
+  const b = g.scene.getScene('Briefing');
+  if (b && g.scene.isActive('Briefing')) {
+    let bottom = 0;
+    for (const t of b.children.list) if (t.type === 'Text' && t.visible && t.text !== '' && Math.abs(t.x - o.briefValueX) < 0.5) bottom = Math.max(bottom, t.y + t.height * t.scaleY);
+    if (bottom > o.briefBodyMaxY + 0.01) out.push(`Briefing の史実メモの下端 ${bottom.toFixed(1)} > ${o.briefBodyMaxY}`);
+    out.push(`#bottom ${bottom.toFixed(1)}`);
+  }
   return { out, texts };
 }
 
@@ -73,7 +83,17 @@ function titleSnap() {
 
 const run = (page, n) => page.evaluate(({ n, f }) => { for (let i = 0; i < n; i++) window.__hl.frame(f); }, { n, f: FRAME });
 
-/** 件: name・query・steps（'audit'・'tap:<名>'・'run:<n>'・'snap:<名>'・'same:<名>,<名>'） */
+/** Briefing の値の列の x と史実メモの下端の上限（menu-config の BRIEF_VALUE_X・出撃のボタンの上端 584 − 8） */
+const BRIEF_VALUE_X = 160;
+const BRIEF_BODY_MAX_Y = 576;
+const MISSIONS = ['us_01', 'us_02', 'us_03', 'us_04', 'us_05', 'us_06', 'us_07', 'jp_01', 'jp_02', 'jp_03', 'jp_04', 'jp_05', 'jp_06'];
+/** ハードの違いの無い任務（Briefing の副題は「Hard (no change)」） */
+const SAME_HARD = ['jp_02', 'jp_05'];
+const brief = (id, seed, hard, hist) => `goto:Briefing:${JSON.stringify({ missionId: id, seed, hard, historical: hist })}`;
+/** ストアの持ち物（米の艇の 8 品を交換して装着・選びはカスタム）＝Briefing の「装備: カスタム」が出る端末 */
+const GEAR_STORE = { 'night-hunters.store': JSON.stringify({ v: 1, points: 0, owned: ['fuel_tank', 'smoke_large', 'torp_mk13', 'torp_rack6', 'gun_37mm', 'gun_40mm', 'engine_tuned', 'radar_so'], off: [], mode: 'custom', granted: true }) };
+
+/** 件: name・query・steps（'audit'・'tap:<名>'・'run:<n>'・'snap:<名>'・'same:<名>,<名>'・'goto:<シーン>:<JSON>'・'call:<シーン>:<関数の道>'・'tapf:<シーン>:<物の道>'） */
 const CASES = [
   { name: 'title/us', query: 'title&lang=en&seed=1', steps: ['run:30', 'audit'] },
   { name: 'title/jp', query: 'title&lang=en&unlock&seed=1', steps: ['run:30', 'tap-field:tabs.1', 'run:30', 'audit'] },
@@ -82,7 +102,41 @@ const CASES = [
   { name: 'title/locked', query: 'title&lang=en&seed=1', steps: ['run:30', 'tap-field:tabs.1', 'run:30', 'audit'] },
   // 切り替えの道（日本語で開く → 英語 → 日本語）
   { name: 'title/switch', query: 'title&seed=1', steps: ['run:30', 'snap:ja0', 'tap:lang-toggle', 'run:30', 'audit', 'tap:lang-toggle', 'run:30', 'snap:ja1', 'same:ja0,ja1'] },
+  // S2: Briefing（13 任務 × ノーマル・ハード × 史実モードのオフ・オン。seed 1 と 2）
+  ...MISSIONS.map((id) => ({
+    name: `brief/${id}`,
+    query: 'title&lang=en&seed=1',
+    steps: ['run:30', ...[[1, false, false], [1, true, false], [1, false, true], [1, true, true], [2, false, false], [2, true, true]].flatMap(([seed, hard, hist]) => (hard && SAME_HARD.includes(id) && seed === 2 ? [] : [brief(id, seed, hard, hist), 'run:20', 'audit']))],
+  })),
+  // 金の杯（ハード × 史実 × デフォルトで達成）
+  { name: 'brief-ach', query: 'title&lang=en&unlock&achieved=all:hardhist&seed=1', steps: ['run:30', ...MISSIONS.flatMap((id) => [brief(id, 1, true, true), 'run:20', 'audit'])] },
+  // 装備: カスタム ⇄ デフォルト（米の艇の任務だけ出る）
+  { name: 'brief-gear', query: 'title&lang=en&store=1&points=100000&seed=1', storage: GEAR_STORE, steps: ['run:30', ...['us_01', 'us_02', 'us_03', 'us_04', 'us_05', 'us_06', 'us_07'].flatMap((id) => [brief(id, 1, false, false), 'run:20', 'audit', 'tapf:Briefing:loadoutBtn', 'run:20', 'audit', 'tapf:Briefing:loadoutBtn', 'run:20', 'audit'])] },
+  // 一時停止（任務の 3 つ・殴り込み＝全体方針の段）
+  ...['us_01', 'jp_03', 'us_07'].map((id) => ({ name: `pause/${id}`, query: `mission=${id}&lang=en&seed=1`, steps: ['run:120', 'call:Hud:pause.open', 'run:10', 'audit', 'tapf:Pause:soundBtn', 'tapf:Pause:musicBtn', 'run:2', 'audit'] })),
+  { name: 'pause/raid1', query: 'raid=1&lang=en&seed=1', steps: ['run:120', 'call:RaidHud:pause.open', 'run:10', 'audit', 'tapf:Pause:doctrine.buttons.1', 'run:2', 'audit'] },
 ];
+
+/** シーンの関数を呼ぶ（'pause.open' のような道） */
+function callPath(o) {
+  const s = window.__game.scene.getScene(o.key);
+  const parts = o.path.split('.');
+  let owner = s;
+  for (const p of parts.slice(0, -1)) owner = owner ? owner[p] : undefined;
+  const fn = owner && owner[parts[parts.length - 1]];
+  if (typeof fn !== 'function') return false;
+  fn.call(owner);
+  return true;
+}
+
+/** 画面を替える（今動いている最初のシーンの ScenePlugin.start＝本当の遷移と同じ） */
+function gotoScene(o) {
+  const g = window.__game;
+  const from = g.scene.getScenes(true)[0];
+  if (from) from.scene.start(o.key, o.data);
+  else g.scene.start(o.key, o.data);
+  return true;
+}
 
 function tapField(o) {
   const s = window.__game.scene.getScene(o.key);
@@ -98,21 +152,26 @@ function tapField(o) {
 
 async function runCase(browser, base, c, width) {
   const init = c.storage ? `(() => { try { const s = ${JSON.stringify(c.storage)}; for (const k of Object.keys(s)) localStorage.setItem(k, s[k]); } catch {} })();` : undefined;
-  const { page, ctx, errors } = await openGame(browser, base, c.query, { width, title: true, ...(init ? { init } : {}) });
+  // 開いて待つ画面: Title（&title）・殴り込み（raid=）・任務（mission=）
+  const { page, ctx, errors } = await openGame(browser, base, c.query, { width, title: c.query.startsWith('title'), raid: c.query.startsWith('raid='), ...(init ? { init } : {}) });
   const bad = [];
   const snaps = {};
+  const bottoms = [];
   let texts = 0;
   try {
     for (const st of c.steps) {
       const [op, arg] = st.split(':');
       if (op === 'run') await run(page, Number(arg));
       else if (op === 'audit') {
-        const r = await page.evaluate(auditPage, { scenes: SCENES, allowed: ALLOWED_JA });
-        bad.push(...r.out);
+        const r = await page.evaluate(auditPage, { scenes: SCENES, allowed: ALLOWED_JA, briefValueX: BRIEF_VALUE_X, briefBodyMaxY: BRIEF_BODY_MAX_Y });
+        for (const x of r.out) if (x.startsWith('#bottom ')) bottoms.push(Number(x.slice(8))); else bad.push(x);
         texts += r.texts;
         if (r.texts === 0) bad.push('Text が 1 つも無い（画面に届いていない）');
       } else if (op === 'tap') { if (!(await page.evaluate(tapNamed, { key: 'Title', name: arg }))) bad.push(`押せない ${arg}`); }
       else if (op === 'tap-field') { if (!(await page.evaluate(tapField, { key: 'Title', field: arg }))) bad.push(`押せない ${arg}`); }
+      else if (op === 'tapf') { const [key, field] = [arg, st.split(':')[2]]; if (!(await page.evaluate(tapField, { key, field }))) bad.push(`押せない ${key}.${field}`); }
+      else if (op === 'call') { const [key, path] = [arg, st.split(':')[2]]; if (!(await page.evaluate(callPath, { key, path }))) bad.push(`呼べない ${key}.${path}`); }
+      else if (op === 'goto') { const json = st.slice(st.indexOf(':', 5) + 1); await page.evaluate(gotoScene, { key: arg, data: JSON.parse(json) }); }
       else if (op === 'snap') snaps[arg] = await page.evaluate(titleSnap);
       else if (op === 'same') { const [a, b] = arg.split(','); if (snaps[a] !== snaps[b]) bad.push(`往復で Title が変わった（${a} と ${b}）`); }
     }
@@ -122,7 +181,7 @@ async function runCase(browser, base, c, width) {
   } finally {
     await ctx.close();
   }
-  return { name: `${c.name}/w${width}`, bad: [...new Set(bad)], errors, texts };
+  return { name: `${c.name}/w${width}`, bad: [...new Set(bad)], errors, texts, bottom: bottoms.length ? Math.max(...bottoms) : null };
 }
 
 const sv = await serve(SITE);
@@ -135,7 +194,7 @@ let fail = 0;
 for (const r of res) {
   const ok = r.bad.length === 0 && r.errors.length === 0;
   if (!ok) fail++;
-  console.log(`${ok ? 'ok  ' : 'FAIL'} ${r.name}（字 ${r.texts}）${ok ? '' : `\n  ${[...r.bad, ...r.errors.map((e) => `page error ${e}`)].join('\n  ')}`}`);
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${r.name}（字 ${r.texts}${r.bottom !== null ? `・史実メモの下端の最大 ${r.bottom.toFixed(1)}` : ''}）${ok ? '' : `\n  ${[...r.bad, ...r.errors.map((e) => `page error ${e}`)].join('\n  ')}`}`);
 }
 console.log(`cases ${res.length} ok ${res.length - fail} fail ${fail}（${((Date.now() - t0) / 1000).toFixed(1)} 秒）`);
 await browser.close();

@@ -3,6 +3,7 @@
 // 乱数の系列: 魚雷 seed、砲撃 +1、掃射 +2、暴風 +3、空襲 +4。空襲は別系列なので、どちらを選んでも任務中の乱数は変わらない。
 import { createDamageState, type DamageParams, type DamageState } from './gunnery';
 import { SeededRng } from './rng';
+import { RAID_EN } from '../i18n/en/briefing';
 
 export const RAID_EVENT_ID = 'harbor_fire_explosion';
 export const RAID_SEED_OFFSET = 4;
@@ -180,6 +181,21 @@ export function raidOutcomeText(s: Sortie, p: RaidParams): string {
   if (s.choice !== RAID_STAY) return '';
   if (!s.stayHit) return '被弾なし。燃料 100% で出撃';
   return p.stayHitFire ? `至近弾！ ${hpLoss(p)}・火災のまま出撃 — 出たらすぐ「消火」を長押し` : `至近弾！ ${hpLoss(p)} で出撃`;
+}
+
+/** raidChoiceText の英語（v0.11.0 S2） */
+export function raidChoiceTextEn(p: RaidParams, choice: number): { title: string; detail: string } {
+  if (choice === RAID_DISPERSE) return { title: RAID_EN.disperseTitle, detail: RAID_EN.disperseDetail(pct(p.disperseFuelFactor)) };
+  return { title: RAID_EN.stayTitle, detail: RAID_EN.stayDetail(pct(p.stayHitChance), p.stayHitDamage, p.stayHitFire) };
+}
+
+/** raidOutcomeText の英語（v0.11.0 S2） */
+export function raidOutcomeTextEn(s: Sortie, p: RaidParams): string {
+  if (!s.raid) return '';
+  if (s.choice === RAID_DISPERSE) return RAID_EN.dispersed(pct(p.disperseFuelFactor));
+  if (s.choice !== RAID_STAY) return '';
+  if (!s.stayHit) return RAID_EN.stayNoHit;
+  return p.stayHitFire ? RAID_EN.stayHitFire(p.stayHitDamage) : RAID_EN.stayHit(p.stayHitDamage);
 }
 
 /**
