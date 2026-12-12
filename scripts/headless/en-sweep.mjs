@@ -4,6 +4,7 @@
 // 切り替えの道: 日本語で開いて言語のボタンを押す → 英語の Title（同じ網）→ もう一度押す → 日本語の Title が初めの日本語の Title と同じ（言語を替えても日本語に英語が残らない・
 // 日本語の間に覚えた物に英語が混ざらない）。段ごとに件を足す（S1 は Title。S2 は Briefing の 13 任務 × 難易度 × 史実モード・金の杯・装備の切り替えと一時停止）。
 // S2: Briefing は史実メモの下端（値の列の字の下端の一番下）が出撃のボタンの上 8 px（576）より上かも見る（英語は 20 px の行・18 px の史実メモ）。
+// S3a: 任務の共通の HUD（us_02 の夜と夜明けの帯・jp_06 の夜明けの空襲）。任務の固有の文（僚艇・大発・レーダー・救助・揚陸など）は S4・S5 で件を足す。
 // 選び（環境変数）: SITE=<site>・W=1280,1560・JOBS=3・ONLY=<件の名の一部>・SHOTS=<dir>（件ごとに画面写し）。終了コード 1 は違反・ページのエラーのどれか。
 // 実行: SITE=<site> [W=1280,1560] [JOBS=3] [ONLY=title] [SHOTS=<dir>] node scripts/headless/en-sweep.mjs
 import { mkdirSync } from 'node:fs';
@@ -20,6 +21,8 @@ const FRAME = 1000 / 60;
 /** 英語の画面に出てよい日本語の字（言語のボタンの題） */
 const ALLOWED_JA = ['日本語'];
 const SCENES = ['Title', 'Briefing', 'Store', 'RaidMenu', 'Pause', 'Result', 'Mission', 'Hud', 'Raid', 'RaidHud'];
+/** カメラで世界を映すシーン（字の中身だけ見る。画面の左右とボタンは見ない） */
+const WORLD_SCENES = ['Mission', 'Raid'];
 
 /** ページの中で: 動いている全部のシーンの Text と Rectangle を読み、違反を返す */
 function auditPage(o) {
@@ -38,6 +41,7 @@ function auditPage(o) {
       texts++;
       const label = `${key}: ${JSON.stringify(t.text.slice(0, 60))}`;
       if (CJK.test(t.text) && !o.allowed.includes(t.text)) out.push(`漢字・かな ${label}`);
+      if (o.world.includes(key)) continue; // 世界の札（帰投の輪・浅瀬・暴風など。S3a）は世界の座標＝字だけ見る
       const w = t.width * t.scaleX;
       const h = t.height * t.scaleY;
       const left = t.x - t.originX * w;
@@ -118,6 +122,9 @@ const CASES = [
   // 一時停止（任務の 3 つ・殴り込み＝全体方針の段）。ボタンは開いて 300 ms で押せる（MENU_INPUT_DELAY_MS）＝30 フレーム待ってから押す
   ...['us_01', 'jp_03', 'us_07'].map((id) => ({ name: `pause/${id}`, query: `mission=${id}&lang=en&seed=1`, steps: ['run:120', 'call:Hud:pause.open', 'run:30', 'audit', 'tapf:Pause:soundBtn', 'tapf:Pause:musicBtn', 'run:2', 'audit'] })),
   { name: 'pause/raid1', query: 'raid=1&lang=en&seed=1', steps: ['run:120', 'call:RaidHud:pause.open', 'run:30', 'audit', 'tapf:Pause:doctrine.buttons.1', 'run:2', 'audit'] },
+  // S3a: 任務の共通の HUD（夜明けを ?debug&dawn で早めた: us_02 は 20 秒＝味方の制空下の夜明けの帯と東京急行の退く行、jp_06 は 10 秒＝敵の制空下の空襲の帯・接近・落下）
+  { name: 'hud/us_02', query: 'mission=us_02&lang=en&seed=1&dawn=20', steps: ['run:120', 'audit', 'run:1100', 'audit', 'run:300', 'audit'] },
+  { name: 'hud/jp_06', query: 'mission=jp_06&lang=en&seed=1&dawn=10', steps: ['run:120', 'audit', 'run:580', 'audit', 'run:300', 'audit', 'run:400', 'audit'] },
 ];
 
 /** シーンの関数を呼ぶ（'pause.open' のような道） */
@@ -167,7 +174,7 @@ async function runCase(browser, base, c, width) {
       const [op, arg] = st.split(':');
       if (op === 'run') await run(page, Number(arg));
       else if (op === 'audit') {
-        const r = await page.evaluate(auditPage, { scenes: SCENES, allowed: ALLOWED_JA, briefValueX: BRIEF_VALUE_X, briefBodyMaxY: BRIEF_BODY_MAX_Y });
+        const r = await page.evaluate(auditPage, { scenes: SCENES, world: WORLD_SCENES, allowed: ALLOWED_JA, briefValueX: BRIEF_VALUE_X, briefBodyMaxY: BRIEF_BODY_MAX_Y });
         for (const x of r.out) if (x.startsWith('#bottom ')) bottoms.push(Number(x.slice(8))); else bad.push(x);
         texts += r.texts;
         if (r.texts === 0) bad.push('Text が 1 つも無い（画面に届いていない）');

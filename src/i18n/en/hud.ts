@@ -17,7 +17,7 @@ const sec = (n: number): string => `${n}${NBSP}s`;
 export const STEP_LABEL_EN: Readonly<Record<SpeedStep, string>> = { stop: 'Stop', silent: 'Quiet', cruise: 'Cruise', full: 'Full' };
 
 /** 敵影×発見の 4 つ（日本語の STATUS_BASE と同じ並び: bit0 敵影・bit1 発見） */
-const STATUS_BASE_EN = ['No contact · Unseen', 'Contact · Unseen', 'No contact · Spotted!', 'Contact · Spotted!'] as const;
+const STATUS_BASE_EN = ['No contact · Unseen', 'Contact · Unseen', 'No contact · Seen!', 'Contact · Seen!'] as const;
 const STATUS_LIT_EN: readonly string[] = [
   ...STATUS_BASE_EN,
   ...STATUS_BASE_EN.map((s) => `${s} · Searchlight!`),
@@ -25,9 +25,9 @@ const STATUS_LIT_EN: readonly string[] = [
   ...STATUS_BASE_EN.map((s) => `${s} · Flare!`),
 ];
 /** 3 行目の 32 状態（日本語の STATUS_LABEL と同じ番号: bit2 探照灯・bit3 照明弾・bit4 煙幕に隠れている） */
-export const STATUS_LABEL_EN: readonly string[] = [...STATUS_LIT_EN, ...STATUS_LIT_EN.map((_, i) => `${STATUS_BASE_EN[i & 3]!} · Hidden in smoke`)];
-/** 3 行目の文（日本語の statusLineJa）: 状態・見つかる距離・雨 */
-export const statusLineEn = (status: number, detectM: number, rain: boolean): string => `${STATUS_LABEL_EN[status] ?? ''}${SEP}Detect range ${m(detectM)}${rain ? ' (rain)' : ''}`;
+export const STATUS_LABEL_EN: readonly string[] = [...STATUS_LIT_EN, ...STATUS_LIT_EN.map((_, i) => `${STATUS_BASE_EN[i & 3]!} · In smoke`)];
+/** 3 行目の文（日本語の statusLineJa）: 状態・見つかる距離（Briefing の「Spotted at N m」と同じ語）・雨 */
+export const statusLineEn = (status: number, detectM: number, rain: boolean): string => `${STATUS_LABEL_EN[status] ?? ''}${SEP}Spotted at ${m(detectM)}${rain ? ' (rain)' : ''}`;
 /** 撃沈の後の 3 行目 */
 export const STATUS_SUNK_EN = 'Destroyer sunk';
 /** 針路（右下の速力の上） */
@@ -105,18 +105,25 @@ export const PLANE_EN = {
 
 // ---------- 夜明けの空襲・時計・帯（ui/dawn-lines） ----------
 
-/** 自艇を狙う爆撃の避け方（日本語の STRIKE_DODGE_RULE_JA） */
+/** 自艇を狙う爆撃の避け方（日本語の STRIKE_DODGE_RULE_JA。夜明けの帯） */
 export const STRIKE_DODGE_RULE_EN = 'Turn at the drop (reverse if turning)';
+/**
+ * 爆撃進路の行の避け方（設計の既定: 英語は「投下で転舵」だけ。旋回中は逆へは落下の行「Turn the other way!」と夜明けの帯が言う。
+ * 僚艇の HP と浅瀬の警告が重なった行が W 1280 で 16 px より縮まないように＝tests/i18n-hud）
+ */
+const STRIKE_RUN_RULE_EN = 'Turn at the drop';
+/** 方角の短い字（空襲の接近の行。日本語の 8 方位ごと） */
+const DIR_SHORT_EN: Readonly<Record<string, string>> = { 北: 'N', 北東: 'NE', 東: 'E', 南東: 'SE', 南: 'S', 南西: 'SW', 西: 'W', 北西: 'NW' };
 /** 旋回・爆撃進路・落下（plane は 0 始まり） */
-export const strikeOrbitEn = (plane: number, left: number): string => `Planes circling · Next: plane ${plane + 1} · Bombs left ${left}`;
-export const strikeRunEn = (plane: number): string => `Bomb run · Plane ${plane + 1} · ${STRIKE_DODGE_RULE_EN}`;
+export const strikeOrbitEn = (plane: number, left: number): string => `Circling · Plane ${plane + 1} next · ${left} bombs left`;
+export const strikeRunEn = (plane: number): string => `Bomb run · Plane ${plane + 1} · ${STRIKE_RUN_RULE_EN}`;
 export const strikeFallEn = (arc: boolean): string => (arc ? 'Bomb away! Turn the other way!' : 'Bomb away! Turn!');
-export const STRIKE_ESCORT_FALL_EN = 'Bomb away at the escort! Turn and lead it clear';
-export const strikeEscortRunEn = (plane: number): string => `Bomb run at the escort · Plane ${plane + 1} · Turn at the drop`;
-/** 接近（fromJa は日本語の 8 方位。昼の任務は隠れ場所へ） */
+export const STRIKE_ESCORT_FALL_EN = 'Bomb at the escort! Turn, lead it clear';
+export const strikeEscortRunEn = (plane: number): string => `Bomb run on escort · Plane ${plane + 1} · Turn at drop`;
+/** 接近（fromJa は日本語の 8 方位＝短い字。昼の任務は隠れ場所へ） */
 export const strikeInboundEn = (count: number, fromJa: string, meters: number, day: boolean): string =>
-  day ? `Pursuit! ${count} planes from the ${dirEn(fromJa)} ${m(meters)} · Get to a cave or cover` : `Air raid! ${count} planes from the ${dirEn(fromJa)} ${m(meters)} · Hurry home`;
-export const strikeRestEn = (s: number): string => `Planes leaving · Next raid in ${sec(s)} · Hurry home`;
+  day ? `Pursuit! ${count} planes from ${DIR_SHORT_EN[fromJa] ?? ''} ${m(meters)} · Get to a cave or cover` : `Air raid! ${count} planes from ${DIR_SHORT_EN[fromJa] ?? ''} ${m(meters)} · Go home`;
+export const strikeRestEn = (s: number): string => `Planes leaving · Next raid in ${sec(s)} · Go home`;
 export const strikeEscortTagEn = (hit: boolean, hp: number): string => (hit ? `${SEP}Escort hit! HP ${hp}` : `${SEP}Escort HP ${hp}`);
 export const bargesToShoreEn = (n: number): string => `${SEP}Barges to shore ${n}`;
 export const bargesLandedEn = (n: number): string => `${SEP}Barges landed ${n}`;
@@ -230,7 +237,7 @@ export const MARKER_EN = { enemy: 'Enemy', home: 'Home', plane: 'Plane', barge: 
 export const HOME_LABEL_EN = 'Home';
 export const STORM_LABEL_EN = 'Storm';
 /** 浅瀬の札（missions_seed の shallows[].label_ja の値と既定の「浅瀬」） */
-const SHOAL_LABEL_EN: Readonly<Record<string, string>> = { 浅瀬: 'Shoal', サンゴ礁: 'Reef' };
+const SHOAL_LABEL_EN: Readonly<Record<string, string>> = { 浅瀬: 'Shoal', サンゴ礁: 'Reef', 礁: 'Reef', '浅瀬（岸沿い）': 'Shoal (inshore)', '浅瀬（干潟）': 'Shoal (tidal flat)' };
 export const shoalLabelEn = (ja: string): string => SHOAL_LABEL_EN[ja] ?? 'Shoal';
 export const SHOAL_LABEL_KEYS: readonly string[] = Object.keys(SHOAL_LABEL_EN);
 /** 見越し点の秒 */
