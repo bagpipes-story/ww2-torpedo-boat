@@ -35,6 +35,11 @@ import { ADRIFT_LINE, STATUS_LABEL, WAITING_LINE, friendlyLine, friendlyResultLi
 import { ADRIFT_LINE_EN, WAITING_LINE_EN, airRaidTagEn, friendlyLineEn, friendlyResultLineEn, normalLineEn, seaplaneLineEn, shallowsLineEn, stormLineEn } from '../src/ui/hud-lines-en';
 import { airRaidTagJa } from '../src/ui/dawn-lines';
 import { gunButtonLabel, gunButtonLabelEn } from '../src/ui/pt-gun-lines';
+import { gunfireLine, gunfireLineEn } from '../src/ui/gunfire-lines';
+import { TG_BLAST, TG_BURNT, TG_FIRE } from '../src/core/transport-gunfire';
+import { bearingJa } from '../src/core/briefing';
+import { retireDirJa } from '../src/core/dawn-withdraw';
+import { dirEn } from '../src/i18n/en/briefing';
 import { textWidthPx } from './pt-ui-kit';
 
 const src = (f: string): string => readFileSync(join(__dirname, '..', 'src', f), 'utf8');
@@ -216,6 +221,19 @@ describe('2 行目の英語は日本語と同じ分かれ・同じ色・同じ�
     gone.forceJa = '東京急行';
     gone.retireJa = '北';
     sameText(shipsGoneStatusJa(gone), shipsGoneStatusEn(gone), 'gone');
+  });
+  it('輸送船を砲で沈める出来事（us_02 の既定の Elco 80 の 40mm で出る）', () => {
+    for (const k of [TG_FIRE, TG_BLAST, TG_BURNT]) samePair(gunfireLine(k), gunfireLineEn(k), `gunfire ${k}`);
+  });
+  it('爆弾の残りは単数・複数（1 bomb left）', () => {
+    expect(HUD.strikeOrbitEn(0, 1)).toContain('1 bomb left');
+    expect(HUD.strikeOrbitEn(0, 3)).toContain('3 bombs left');
+  });
+  it('方角の英語: bearingJa（全周）と retireDirJa（4 方向 × 左右反転）の出す語は全部英語の表にある（日本語に戻らない）', () => {
+    const words = new Set<string>();
+    for (let d = 0; d < 360; d++) words.add(bearingJa(d));
+    for (const e of ['north', 'south', 'east', 'west'] as const) for (const m of [false, true]) words.add(retireDirJa(e, m));
+    for (const w of words) expect(dirEn(w), w).toMatch(/^[a-z]+$/);
   });
   it('兵装の上の合図（番号ごと・同じ色）と機銃のボタン', () => {
     for (const code of [EV_TORP_NOSHIP, EV_DOWN_STRIKE, EV_DOWN_EVAC, EV_DOWN_SEAPLANE, EV_DOWN_SORTIE, EV_TORP_EMPTY, ST_ARC, ST_NONE, ST_SMOKE, ST_RELOAD, 999]) samePair(armsCueJa(code, 3), armsCueEn(code, 3), `cue ${code}`);

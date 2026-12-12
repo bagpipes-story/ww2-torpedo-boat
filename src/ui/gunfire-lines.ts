@@ -9,6 +9,7 @@ import type { BoatTelemetry } from '../core/boat-telemetry';
 import { TG_BLAST, TG_FIRE } from '../core/transport-gunfire';
 import type { HudLine } from './hud-lines';
 import { MISSION_GUNFIRE_EVENT, MODE_FLAG_GUNFIRE_EVENT } from './mission-mode';
+import { GUNFIRE_EN } from '../i18n/en/hud';
 
 const FIRE_LINE: HudLine = { text: GUNFIRE_FIRE_JA, color: HUD_COLOR_STRONG };
 const BLAST_LINE: HudLine = { text: GUNFIRE_BLAST_JA, color: HUD_COLOR_STRONG };
@@ -17,6 +18,14 @@ const BURNT_LINE: HudLine = { text: GUNFIRE_BURNT_JA, color: HUD_COLOR_STRONG };
 /** 出来事の種類 → 2 行目の文 */
 export function gunfireLine(kind: number): HudLine {
   return kind === TG_FIRE ? FIRE_LINE : kind === TG_BLAST ? BLAST_LINE : BURNT_LINE;
+}
+
+/** gunfireLine の英語（v0.11.0 S3a。us_02 の既定の Elco 80 の 40mm で出る＝共通の HUD） */
+const FIRE_LINE_EN: HudLine = { text: GUNFIRE_EN.fire, color: HUD_COLOR_STRONG };
+const BLAST_LINE_EN: HudLine = { text: GUNFIRE_EN.blast, color: HUD_COLOR_STRONG };
+const BURNT_LINE_EN: HudLine = { text: GUNFIRE_EN.burnt, color: HUD_COLOR_STRONG };
+export function gunfireLineEn(kind: number): HudLine {
+  return kind === TG_FIRE ? FIRE_LINE_EN : kind === TG_BLAST ? BLAST_LINE_EN : BURNT_LINE_EN;
 }
 
 export class GunfireLineClock {

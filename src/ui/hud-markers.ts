@@ -56,16 +56,15 @@ import { RescueEdgeMarkers } from './rescue-markers';
 import { clearOfPauseCluster, pauseCluster, type PauseCluster } from './pause-cluster';
 import { RELAY_MARKER_LABEL_JA, RELAY_MARKER_STEP_M, RELAY_RING_TEXT } from '../config/recon-hud-config';
 import { RECON_PENDING } from '../core/recon-report';
-import { ptNameEn } from '../i18n/en/briefing';
-import { MARKER_EN } from '../i18n/en/hud';
+import { MARKER_EN, ptMarkerNameEn } from '../i18n/en/hud';
 import { isEn, pick } from '../i18n/lang';
 
 /** 英語の端の印のラベルを収める画面の枠の内側 px（v0.11.0 S3a。画面の縁そのもの） */
 const EN_MARKER_LABEL_INSET_PX = 0;
 
-/** 敵の印の名の英語（v0.11.0 S3a）: 米PT の隊は「PT」・名のある隊（us_07 の S ボート）は Briefing と同じ名・大発・ほかは Enemy */
+/** 敵の印の名の英語（v0.11.0 S3a）: 米PT の隊は「PT」・名のある隊（us_07 の S ボート）は単数の名（1 隻を指す）・大発・ほかは Enemy */
 function targetPrefixEn(mission: PrototypeMission, telemetry: BoatTelemetry, guns: boolean): string {
-  if (mission.ptBoats) return telemetry.ptNames ? ptNameEn(mission.enemyId) : PT_MARKER_LABEL;
+  if (mission.ptBoats) return telemetry.ptNames ? ptMarkerNameEn(mission.enemyId) : PT_MARKER_LABEL;
   return guns ? MARKER_EN.barge : MARKER_EN.enemy;
 }
 

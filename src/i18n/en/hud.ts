@@ -5,7 +5,7 @@
 // 任務の固有の文（大発・僚艇・米PT・輸送隊・揚陸・退避・救助・報告など）は S4・S5（呼ぶ側はそれまで日本語の関数のまま）。
 import type { SpeedStep } from '../../core/boat-motion';
 import { dirEn } from './briefing';
-import { NBSP, SEP } from './format';
+import { NBSP, SEP, count } from './format';
 
 const m = (n: number): string => `${n}${NBSP}m`;
 const kt = (n: number): string => `${n}${NBSP}kt`;
@@ -67,7 +67,7 @@ export const FRIENDLY_EN = {
   strafed: 'Friendly fire! · Show ID',
 } as const;
 export const friendlyAgainEn = (n: number): string => `Friendly plane back · Show ID ${n}`;
-export const friendlyNearEn = (n: number): string => `Friendly plane · Show ID ${n}`;
+export const friendlyNearEn = (n: number): string => `Friendly plane inbound · Show ID ${n}`;
 export const friendlyGoneEn = (n: number): string => `Friendly plane gone · Friendly fire ${n}×`;
 
 /** 攻撃中・識別中の行の後ろの警告 */
@@ -115,7 +115,7 @@ const STRIKE_RUN_RULE_EN = 'Turn at the drop';
 /** 方角の短い字（空襲の接近の行。日本語の 8 方位ごと） */
 const DIR_SHORT_EN: Readonly<Record<string, string>> = { 北: 'N', 北東: 'NE', 東: 'E', 南東: 'SE', 南: 'S', 南西: 'SW', 西: 'W', 北西: 'NW' };
 /** 旋回・爆撃進路・落下（plane は 0 始まり） */
-export const strikeOrbitEn = (plane: number, left: number): string => `Circling · Plane ${plane + 1} next · ${left} bombs left`;
+export const strikeOrbitEn = (plane: number, left: number): string => `Circling · Plane ${plane + 1} next · ${count(left, 'bomb')} left`;
 export const strikeRunEn = (plane: number): string => `Bomb run · Plane ${plane + 1} · ${STRIKE_RUN_RULE_EN}`;
 export const strikeFallEn = (arc: boolean): string => (arc ? 'Bomb away! Turn the other way!' : 'Bomb away! Turn!');
 export const STRIKE_ESCORT_FALL_EN = 'Bomb at the escort! Turn, lead it clear';
@@ -176,7 +176,7 @@ const PLANE_NAME_EN: Readonly<Record<string, string>> = {
   '米飛行艇（PB2Y 相当）': 'US flying boat',
   '米陸上機（F4U 相当）': 'US land-based aircraft',
 };
-/** 表に無い値は日本語を出さずに一般の語（tests/i18n-hud が data の値を全部持つかを見る） */
+/** 表に無い値は日本語を出さずに一般の語（tests/i18n-hud が data の値を全部持つかを見る）。方角（dirEn）は bearingJa・retireDirJa の出す 8 方位だけ＝tests/i18n-hud が全部を確かめる */
 export const dawnLabelEn = (ja: string): string => DAWN_LABEL_EN[ja] ?? 'Daylight';
 export const forceEn = (ja: string): string => FORCE_EN[ja] ?? 'The enemy';
 export const planeNameEn = (ja: string): string => PLANE_NAME_EN[ja] ?? 'Enemy aircraft';
@@ -233,6 +233,9 @@ export const CONTROL_TOGGLE_LABELS_EN = { silent: { off: 'Quiet', on: 'Quiet' },
 // ---------- 端の印と世界の札 ----------
 
 export const MARKER_EN = { enemy: 'Enemy', home: 'Home', plane: 'Plane', barge: 'Barge', coast: 'Shore' } as const;
+/** 名のある PT の隊の印（1 隻を指すので単数。Briefing の ptNameEn は複数形。enemies.json の id ごと＝us_07 の S ボート） */
+const PT_MARKER_NAME_EN: Readonly<Record<string, string>> = { de_sboat_enemy: 'S-boat' };
+export const ptMarkerNameEn = (enemyId: string): string => PT_MARKER_NAME_EN[enemyId] ?? 'PT';
 /** 帰投の輪の札・暴風の帯の札 */
 export const HOME_LABEL_EN = 'Home';
 export const STORM_LABEL_EN = 'Storm';
@@ -247,4 +250,8 @@ export const leadTimeEn = (s: number): string => sec(s);
 
 export const HUD_BADGE_EN = { hist: '[Hist.]', custom: '[Custom]', histCustom: '[Hist. · Custom]' } as const;
 export const debugSummaryEn = (version: string | number, timeScale: number, gal: number, dawnS: number, hitScale: number): string =>
-  `data v${version}${SEP}x${timeScale}${SEP}${gal} gal${SEP}${dawnS} s${Number.isFinite(hitScale) ? `${SEP}hitbox x${hitScale}` : ''}`;
+  `data v${version}${SEP}x${timeScale}${SEP}${gal}${NBSP}gal${SEP}${sec(dawnS)}${Number.isFinite(hitScale) ? `${SEP}hitbox x${hitScale}` : ''}`;
+
+// ---------- 輸送船を砲で沈める出来事（ui/gunfire-lines。重い組の砲＝us_02・us_06 の Elco 80 と us_01 のストアの砲） ----------
+
+export const GUNFIRE_EN = { fire: 'Transport on fire! Keep firing', blast: 'Transport fuel exploded! Sunk', burnt: 'Transport engulfed in flames! Sunk' } as const;

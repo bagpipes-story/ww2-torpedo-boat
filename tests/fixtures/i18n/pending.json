@@ -1,13 +1,12 @@
 {
  "note": "v0.11.0: file ごとの英語で選ばれていない画面の日本語の字の数（scripts/i18n/scan-ja.mjs）。英語を足すたびに減らす。S7 で空",
- "total": 1072,
+ "total": 1069,
  "files": {
   "config/achieved-config.ts": 3,
   "config/control-toggle-config.ts": 4,
   "config/convoy-config.ts": 4,
   "config/custom-loadout.ts": 1,
   "config/gunboat-config.ts": 2,
-  "config/gunfire-hud-config.ts": 3,
   "config/hud-layout-config.ts": 5,
   "config/hunt-config.ts": 2,
   "config/landing-config.ts": 3,
