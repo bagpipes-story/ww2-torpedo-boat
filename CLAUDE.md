@@ -67,6 +67,7 @@ ww2-torpedo-boat/
     raid.json                 殴り込みモード（v0.10.0 S0）: 海・隊の置き方・方針の距離・敵の陣形と目標の選び方・味方の駆逐艦・帯。S0b から全体方針 doctrines・敵に共通の enemy・面 stages 5 つ・6 面からの伸び endless（艇・魚雷・艦の値はほかの json の記録を読む）。v0.10.1 IP2: 味方の駆逐艦の発射管 allies.tube_arc_deg・tube_positions・味方の駆逐艦がいる夜の砲の組 enemy.ship_fire・護衛の雷撃 enemy.torpedo_attack（魚雷は torpedoes.json の us_mk15・jp_type93、扶桑型・最上の主砲は enemies.json の ship_guns）。v0.10.3: 帯を測る時の艇の装備 sim.gear（ユーザーの決め U-A10）。v0.10.3 IP1: 照らされている時の味方の駆逐艦の撃つ距離 allies.lit_torpedo_range_m（補強「遠距離雷撃」が延ばす）。v0.10.3 IP3: 主砲のほかの砲が味方の駆逐艦の船体を削れる下限 enemy.ship_fire.ally_floor_ratio・主砲で沈むまでの発の幅 ally_main_hits・味方の駆逐艦の砲が撃つ艦 allies.gun_target_ids。v0.10.4 S0: 手作りの面を 10 に（6〜10 面＝戦艦が複数・金剛型・大和型・妙高型・長良型の艦隊）・味方の駆逐艦を先に撃つ組 enemy.ship_fire.priority_gun_ids に 15.5 cm と 14 cm。v0.10.4 S2a: 夜の水上機 enemy.air（機と段階の記録・照明弾で見つかる距離・AI の隊の回避）と面ごとの stages[].floatplanes（積む艦と発進の数。1〜9 面は null）。v0.10.4 S2c: 10 面の護衛の最後に水上機母艦 日進（水上機の主な母艦）。v0.10.4 IP4: 乗っている隊の機銃が水上機を撃てる距離 enemy.air.aa_range_m（ユーザーの決め U-A15）。v0.10.4 S3: 11 面からの艦の変化 endless.steps と上限 ships_max・class_max・尾の名 tail_name_ja・魚雷への射撃の艦隊の合計の比 torpedo_defense_fleet_max_ratio（ユーザーの決め U-A16）と、曲線を測る編成 sim.endless
   src/
     main.ts                   Phaser.Game生成のみ
+    i18n/                     英語版（v0.11.0）。lang.ts＝言語の口（isEn・pick・setLang・resolveLang・呼んだ数。何も import しない）・en/＝英語の表（format＝数え方・日付・点・区切り／title＝Title／data-missions＝任務とキャンペーンの id ごとの英語。値の import は src/i18n の中だけ＝R8）。日本語の文と data は変えず、使う所で isEn() ? 英語 : 日本語 か pick(日本語, 英語)
     config/                   Phaser設定・定数（画面サイズ、スケール）
       sfx-config.ts           音の見せ方の定数（v0.7.1。何も import しない）
       sfx-music-config.ts     曲の見せ方の定数（鍵・音量・段の間・下げ・命中スロー・作る予算・種。v0.7.2。何も import しない）
@@ -86,6 +87,7 @@ ww2-torpedo-boat/
       torpedo-defense-hud-config.ts ほか 魚雷への射撃（史実モード）の 2 行目と Result の文と秒（torpedo-defense-hud-config）・絵の定数（torpedo-defense-art-config＝曳光弾の枠・長さ・散らばり・水柱の間引き）。何も import しない。v0.10.0 S0b Part B
       raid-art-config.ts ほか 殴り込みの戦闘の絵とカメラ（raid-art-config）・HUD の置き方と字と秒（raid-hud-config）の見せ方の定数（何も import しない）と ?debug&raid=<面> の読み出し（debug-raid。game-config を import しない）。v0.10.1 S1a
       raid-menu-config.ts     殴り込みの編成の画面と Title の入口の置き方と語（何も import しない）。v0.10.1 S1b
+      lang-config.ts          言語の保存の鍵・初めての起動の決め方（U-L1＝端末の言語）・Title の言語のボタンの置き方・英語だけの縮めの下限 0.8。v0.11.0 S1
       gun-mount-art-config.ts 艦艇の絵の砲座の表（形ごと＝陽炎型・フレッチャー級・睦月型・駆潜艇・輸送船・扶桑型・最上・Elco 80/77・Higgins・T-38・T-14・隼艇・S ボート・大発の、砲の id の組・位置〔絵の割合〕・射界・砲口までの長さ）。何も import しない。v0.10.1 IP1。v0.10.4 S1 で殴り込みの金剛型・大和型・妙高型・長良型
       raid-capital-art-config.ts 殴り込みの戦艦 金剛型・大和型・重巡 妙高型・軽巡 長良型の絵の細部の置き方（1944 年の並び）・塔の段の表・木甲板・防波堤・主砲塔の耳。型だけを import する。v0.10.4 S1。S2c で水上機母艦 日進（1942 年の竣工時・ガントリーの段の表）
       rescue-mission-data.ts ほか 救助（V-Q・V-U1・V-D）・機雷原（minefield-mission-data＝V-X）・任務の沿岸砲（shore-guns-mission-data＝V-U2）の検査と setup、救助の見せ方の定数（rescue-art-config・rescue-hud-config。何も import しない）・S ボートの見た目の鍵（pt-look-data）。v0.8.5
@@ -144,6 +146,7 @@ ww2-torpedo-boat/
       raid-air-view.ts        殴り込みの夜の水上機の絵（機・照明弾の光・落ちる爆弾。core/raid-air の状態を読むだけ・発進ごとに作る時だけ確保）と着弾の見た目。v0.10.4 S2a
       raid-flag-label.ts      殴り込みの旗艦の札「旗艦」（旗艦と同じ艦＝武蔵が護衛にいる面だけ作る・ズームに依らず同じ大きさ・沈み始めたら隠す。見た目だけ）。v0.10.4 S3（ユーザーの決め U-A16）
       raid-storage.ts ほか    殴り込みの面の進みの保存（raid-storage＝night-hunters.raid・出撃と勝った夜だけ書く・?debug の上書きは写し）と入口・手持ちの読み口（raid-entry）。v0.10.1 S1b
+      lang-storage.ts         言語の保存と起動の時の決め（initLang＝Boot の create の最初・chooseLang＝言語のボタン。night-hunters.lang・?debug&lang は保存しない・?debug の時は Boot の前に isEn・pick を呼んだ数を window.__langEarly に）。v0.11.0 S1
       mount-shells.ts         絵の鍵と大きさから砲座の表を作る口（gunMountsForSprite）と弾の絵を世界の弾に合わせる口（syncShellSprites）。敵の艦・卯月・フィッチ・米PT と S ボート・艇の砲と対空・大発・魚雷への射撃・殴り込みの艦と艇の絵が通す。v0.10.1 IP1
       torpedo-defense.ts ほか 魚雷への射撃の 13 任務の世界の側（torpedo-defense＝ShipTorpedoDefense。史実モードで艦の隊のいる世界だけ world-enemies が作り隊の torpedoDefense に付ける・destroyer-step が魚雷を進める直前に呼ぶ・seed+59・口は記録の guns から＝輸送船の近くの機銃は数えない・?debug&nodefense で切る）と見た目（torpedo-defense-fx＝曳光弾・水柱・水中爆発。world-art が作る）。v0.10.0 S0b Part B
       control-toggle-buttons.ts 「静音」「倍速」の丸（CONTROL_TOGGLES の数だけ HoldButton。IP1 から当たりは直径 81 の円。離して入り切り・色と「2×」は変わった時だけ・静音はスティックの台座にも色）。v0.8.3
@@ -163,6 +166,7 @@ ww2-torpedo-boat/
       raid-*.ts               殴り込みの戦闘の HUD（raid-lines＝文・raid-hud＝上中央の 2〜4 行目と右下の速さ・raid-panel＝魚雷・機銃・煙幕・見張り・［切替］・raid-markers＝端の印・raid-end-panel＝夜の終わりの板）。v0.10.1 S1a
       edge-pack.ts            画面の端の印を縁に沿って並べ直す（周の順・隣どうしをラベルの幅＋隙間・元の点からのずれが最小・右下の角と角の両脇と左上の一時停止の塊を避ける。動かさない印は重みを大きく）。ui/raid-markers が使い、置き直しは EdgeMarker.moveTo。v0.10.3 IP2
       raid-menu-texts.ts ほか 殴り込みの編成の画面の文（raid-menu-texts）・一時停止の全体方針の段（raid-pause-doctrine）・Title の左上の入口（title-corner＝ストアと殴り込み）。v0.10.1 S1b。面の札の護衛の戦艦の数 raidEscortBattleships（v0.10.4 S0）
+      title-lang-button.ts ほか Title の言語のボタン（title-lang-button。名 lang-toggle）と Title の英語の助け（title-en＝タブの名・ストアの点）。任務の行の英語は core/briefing の menuEntries が作る。v0.11.0 S1
       recon-*.ts              報告の任務の 2 行目の出来事と常の文（recon-lines＝時計・recon-texts＝文: 戦艦を確認・報告を送った・無線が壊れた・中継した・戦艦に命中・弾薬庫が誘爆。時計は strait-line-clock が持つ）と Result の 2 行（recon-result）。中継の端の印は hud-markers。v0.8.2
     assets/                   プレースホルダー生成（Graphics.generateTexture）
       sfx-*.ts                音の合成（v0.7.1。Phaser・DOM に依らない。起動時に 1 回）
@@ -229,6 +233,7 @@ iOS固有の注意: `touch-action: none` と `user-scalable=no` でピンチ・�
 - 艇・魚雷・敵・命中率・リスク・ミッションの数値は `data/*.json` のみ。シーンやエンティティに数値を直書きしない。
 - JSONの各レコードには `source` フィールドがあり、`"historical"`（史実値）か `"design"`（設計上の提案値）かを明示する。設計値を変えるときはCHANGELOGに理由を書く。
 - 単位は実寸（m、m/s、kt、秒）で持ち、`src/core/units.ts` で変換する。時間圧縮は `hit_rate_model.json` の `time_scale` だけで制御する。
+- 画面の文は日本語と英語を同じ commit で足す（v0.11.0。設計の既定）: 日本語の字・`*_JA`・`*Ja()` と data/*.json は変えず、使う所で `isEn() ? 英語 : 日本語` か `pick(日本語の定数, 英語の定数)`。英語は `src/i18n/en` の表（data の文は id ごと）。規則は `scripts/i18n/scan-ja.mjs`（R2〜R11）と `tests/i18n-*`、日本語の画面のビット同一は `scripts/i18n/gate.sh`（v0.10.4＝2a7ce73 の site と比べる）、英語の画面は `scripts/headless/en-sweep.mjs`。
 
 ## 9. テスト
 
@@ -257,6 +262,10 @@ scripts/install_pkgs.sh              クラウドでのみ npm ci
 docs/04_iPhone完結ワークフロー.md     運用の正
 docs/snippets/vite.config.ts         base とビルド番号の雛形
 optional/claude.yml                  任意: GitHubの@claude連携
+scripts/i18n/scan-ja.mjs             日本語の文の走査と規則（v0.11.0。tests/i18n-literals・i18n-scan-rules・i18n-ja-golden が使う）
+scripts/i18n/gate.sh                 日本語の画面の門（screens-ab・hud-ab・ab-replay・brief-result・g2・en-sweep）
+scripts/headless/screens-ab.mjs      全画面の A/B（Title・Briefing・一時停止・ストア・編成・殴り込み・Result・世界の札）
+scripts/headless/en-sweep.mjs        英語の画面の網（漢字・かな・はみ出し・16 px・切り替えの往復）
 ```
 
 ## 変更履歴（CLAUDE.md自体）
@@ -337,3 +346,4 @@ optional/claude.yml                  任意: GitHubの@claude連携
 - 2026-12-11 v0.10.4 IP4 §2「殴り込みモード」にユーザーの決め U-A15（機銃が水上機を撃つ距離 800 m・殴り込みだけ。900 m の答えの後に「やっぱり800m」）、§4 の raid.json
 - 2026-12-11 v0.10.4 S3 §2「殴り込みモード」にユーザーの決め U-A16（11〜18 面は捷一号作戦の艦＋武蔵・旗艦の札）と 11 面からの伸びの設計の既定（位置・面の名・本数・見張りの伸び 0・魚雷への射撃の艦隊の合計は 10 面と同じ・V-G10・曲線の帯と表）、§4 に `core/raid-endless`・`config/raid-endless-data`・`systems/raid-flag-label`、raid.json の endless.steps・sim.endless
 - 2026-12-11 v0.11.0 §2 に「言語（英語版）」（ユーザーの決め U-L1: 最初の言語は端末の言語。表の置き方・切り替え・保存・字・単位などは設計の既定）
+- 2026-12-12 v0.11.0 S1 §4 に src/i18n・config/lang-config・systems/lang-storage・ui/title-lang-button ほか、§8 に「画面の文は日本語と英語を同じ commit で」、§12 に i18n の道具
