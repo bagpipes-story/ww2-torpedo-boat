@@ -1,5 +1,6 @@
 // 画面の A/B（v0.11.0 S0。英語版の前の網）: 同じ URL・同じ状態を 2 つのビルド A（基準）と B（今の木）で開き、同じ台本で動かして、写す点ごとに「動いている全部のシーン」
-// （running と、止まっていて見えている＝一時停止の下の Mission・Hud・Raid・RaidHud）の lib.mjs の objects(key)（文・大きさ・色・位置・原点・α・見えるか・倍率・深さ、絵は鍵・色・角度）を比べる。
+// （running と、止まっていて見えている＝一時停止の下の Mission・Hud・Raid・RaidHud）の lib.mjs の objects(key, { paused, shapes })（文・大きさ・色・位置・原点・α・見えるか・倍率・深さ、絵は鍵・色・角度、
+// 四角は大きさ・塗り・枠＝ボタンの選んだ印、Graphics は描いた命令の指紋）を比べる。
 // 日本語の画面は英語版の後も 1 ビットも同じでなければならない（ブラウザの言語は lib.mjs の既定 ja-JP）。ab-replay・hud-ab（Mission と Hud と一部の Result）・brief-result（Briefing の折り返し・Result の本文）が
 // 見ていない Title・Briefing（13 任務 × ノーマル・ハード × 史実のオフ・オン）・一時停止・ストア・編成の画面・殴り込みの戦闘（世界の札と端の印・HUD・夜の終わりの板）・13 任務の Result・任務の始まりの世界の札を見る。
 // 台本は node が 1 歩ずつ両方のページへ同時に送る（page 側の道具 window.__sx。下の sxInit）。写す歩は指紋（FNV-1a）を比べ、違えば両方の写しの文字列を取り出して最初に違った物の番号と欄を出し、その件を終える。
@@ -23,16 +24,22 @@
 //                「味方を足す」→ ストアで機関の整備を交換 →「装備: カスタム／デフォルト」→「← タイトルへ」。
 //   raid/<s1|s10|s18>  殴り込みの戦闘（&raid=1・&raid=10&raidforce=8,3・&raid=18&raidforce=8,3&custom=all）: Raid（世界の札＝旗艦の札など）と RaidHud（端の印・上の行・パネル）を
 //                1 秒ごとに 60 秒、続けて夜明け（w.nowS を面の durationS の直前へ＝poke raidDawn）で夜を終え、夜の終わりの板（決着から 2.5 秒）を比べる。
-//   result/<任務>  Result: 13 任務を ?debug&mission=<任務>&seed=1&dawn=25 で開き、台本（ab-replay の abRun と同じ寄り方と撃ち方）で 30 秒 → MissionScene の endMission（帰投の理由。us_02 は
-//                cleared）→ Result を写し、材料（s.result）の符号化（NaN・Infinity・undefined・型付き配列・Map を残す）も A と B で比べる → Result から Mission（seed 1・ハード（ある任務）・史実）
-//                を出し 40 秒 → HP 1 → endMission（任務ごとの沈んだ理由。14 の理由の文を一回り）→ 写す → 材料を達成の形（returned・objectiveDone）にして Result を作り直す（杯）。
-//                us_01・us_05・jp_01・jp_04 は &store=1&points=1000（「ストア +M（計 T 点）」の行）。RESULT_FEED=1 は B の Result を A の材料で作り直してからも写す（材料が違っても画面を比べる）。
+//   raid/<win|winmag|spent|wiped>  夜明けのほかの決着の板（2 秒の後に決着の歩: 旗艦を沈み始めに＝勝利と次の面が開いた行・ストアの行／同じに弾薬庫の誘爆の題（18 面）／
+//                艇と味方の駆逐艦の魚雷の残りを 0＝撃ち尽くし（10 面・水上機の行）／それに艇の船体 0＝本当の raidSinkBoat で沈み隊がみな全滅）。決着は core/raid-world の本当の道。
+//   result/<任務>  Result: 13 任務を ?debug&mission=<任務>&seed=1&dawn=25 で開き、台本（ab-replay の abRun と同じ寄り方と撃ち方）で 30 秒（jp_02 は自分から沈む前の 10 秒）→ MissionScene の
+//                endMission（帰投の理由。us_02 は cleared）→ Result を写し、材料（s.result）の符号化（NaN・Infinity・undefined・型付き配列・Map を残す）も A と B で比べる → Result から
+//                Mission（seed 1・ハード（ある任務）・史実）を出し 40 秒（jp_02 は 10 秒）→ HP 1 → endMission（任務ごとの沈んだ理由）→ 写す → 同じ材料の理由だけ替えた言い換え（EXTRA）→
+//                材料を達成の形（returned・objectiveDone）にして Result を作り直す（杯）。us_01・us_05・jp_01・jp_04 は &store=1&points=1000（「ストア +M（計 T 点）」の行）。
+//                RESULT_FEED=1 は B の Result を A の材料で作り直してからも写す（材料が違っても画面を比べる）。台本の途中で任務が自分から終われば（endMission が呼べない）歩の失敗。
+// 網: 全部の result/* と raid/* を走らせた時（ONLY で絞らない）、見出しの理由の文（core/mission-flow の MissionEndReason の全部・退避と止まった艦の言い換え・救助の 3 つ）と
+//   夜の終わりの題 5 つを、どれかの写しが少なくとも 1 回写したかを見る（A の写しの印から。欠けていれば終了コード 1）。
 //   world/<任務>  任務の始まり（2 秒）の Mission と Hud（帰投地点・浅瀬・岸・艦の名などの世界の札）: ノーマルと、ハード（ある任務）か史実。world/custom は &custom=all（［カスタム］・［史実・カスタム］）。
 // 選び（環境変数）: A=<基準の site> B=<今の site>（どちらも VITE_BASE=/ww2-torpedo-boat/ でビルド）・W=1280,1560・JOBS=3・ONLY=<件の名の一部（, で区切れば どれか）>・
 //   NAME_DROP=a,b（objects() が .name の一致する物を除く＝lib.mjs の hl.nameDrop。例 lang-toggle は B にだけある言語のボタン）・
 //   MUTATE=1（自己試験: B のページだけ、写す前に写すシーンごとに最初の見えている Text の文の末尾に 'X' を足す＝どの件も違いを出さなければならない。終了コードは全部の件が違えば 0）・
-//   RESULT_FEED=1（上）・DUMP=<dir>（A の写しの見えている文を件ごとに <dir>/<件>.json へ＝台本が狙った画面に届いているかを目で確かめる）。行は件ごとに 1 行・最後に「cases N same S diff D」と経過秒。終了コード 1 は違い・ページのエラー・歩の失敗のどれか（MUTATE=1 は違わない件があれば 1）。
-// 実行: A=<site A> B=<site B> [W=1280,1560] [JOBS=3] [ONLY=title,raid/] [MUTATE=1] [NAME_DROP=lang-toggle] [RESULT_FEED=1] node scripts/headless/screens-ab.mjs
+//   MUTATE=last（同じ自己試験を件の最後の写しだけで＝途中の写しがみな同じと比べられ、台本が最後まで届いて最後の写しも比べていることを見る。違いが最後の写しで出なければ失敗）・
+//   RESULT_FEED=1（上）・DUMP=<dir>（A の写しの見えている文を件ごとに <dir>/<件>.json へ＝台本が狙った画面に届いているかを目で確かめる）。行は件ごとに 1 行・最後に「cases N same S diff D」と経過秒。終了コード 1 は違い・ページのエラー・歩の失敗のどれか（MUTATE は逆: 決めた写しで違わない件・歩の失敗・ページのエラーがあれば 1）。
+// 実行: A=<site A> B=<site B> [W=1280,1560] [JOBS=3] [ONLY=title,raid/] [MUTATE=1|last] [NAME_DROP=lang-toggle] [RESULT_FEED=1] [DUMP=<dir>] node scripts/headless/screens-ab.mjs
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -44,7 +51,8 @@ const MISSIONS = JSON.parse(readFileSync(join(HERE, '../../data/missions_seed.js
   .missions.filter((m) => m.v0_1_prototype && m.playable_from)
   .map((m) => ({ id: m.id, hard: m.v0_1_prototype.hard !== undefined }));
 const WIDTHS = (process.env.W ?? '1280,1560').split(',').map(Number);
-const MUTATE = process.env.MUTATE === '1';
+/** MUTATE: '1' は毎回の写し・'last' は件の最後の写しだけ（B のページだけ） */
+const MUTATE = process.env.MUTATE === '1' || process.env.MUTATE === 'last' ? process.env.MUTATE : '';
 const FEED = process.env.RESULT_FEED === '1';
 const NAME_DROP = (process.env.NAME_DROP ?? '').split(',').filter((s) => s !== '');
 const ONLY = (process.env.ONLY ?? '').split(',').filter((s) => s !== '');
@@ -54,7 +62,7 @@ const raidReached = (n) => ({ 'night-hunters.raid': JSON.stringify({ v: 1, reach
 
 // ---------- ページの中の道具（addInitScript の文字列。lib.mjs の pageInit の後に入る） ----------
 
-/** cfg: { mutate, nameDrop, storage } */
+/** cfg: { mutate（写しの番号 → 足すか: -1 は毎回・-2 はしない・0 以上はその番号の写しだけ）, nameDrop, storage } */
 function sxInit(cfg) {
   try {
     for (const k of Object.keys(cfg.storage)) window.localStorage.setItem(k, cfg.storage[k]);
@@ -71,6 +79,7 @@ function sxInit(cfg) {
   const PAGE_SCENES = ['Result', 'Briefing', 'Store', 'RaidMenu', 'Title', 'Pause', 'Mission', 'Raid'];
   const sx = {
     last: null,
+    caps: 0,
     payloadStr: '',
     sc(key) {
       return window.__game.scene.getScene(key);
@@ -96,15 +105,31 @@ function sxInit(cfg) {
         const k = s.sys.settings.key;
         if (g.scene.isActive(k) || (g.scene.isPaused(k) && g.scene.isVisible(k))) keys.push(k);
       }
-      if (cfg.mutate) {
+      const nth = sx.caps++;
+      if (cfg.mutate === -1 || cfg.mutate === nth) {
         for (const k of keys) {
           const t = sx.sc(k).children.list.find((o) => o.type === 'Text' && o.visible);
           if (t) t.setText(`${t.text}X`);
         }
       }
-      const parts = keys.map((k) => JSON.stringify(window.__hl.objects(k, { paused: true })));
+      const parts = keys.map((k) => JSON.stringify(window.__hl.objects(k, { paused: true, shapes: true })));
       sx.last = { point, keys, parts };
-      return { point, keys, h: parts.map((p) => window.__hl.fnv(p)) };
+      return { point, keys, h: parts.map((p) => window.__hl.fnv(p)), cover: sx.cover(keys) };
+    },
+    /**
+     * 網の印（node が A の写しから集め、見出しの理由の文と夜の終わりの題を全部写したかを見る）: Result は scenes/result-scene の見出しの枝と同じ見分け
+     * （救助 r.rescue・退避 r.evac・止まった艦 r.anchor か r.recon）と理由と目的、殴り込みは夜の終わりの板がある時の決着と弾薬庫の誘爆。どちらでもなければ ''
+     */
+    cover(keys) {
+      if (keys.includes('Result')) {
+        const r = sx.sc('Result').result;
+        const fl = r.rescue ? 'rescue' : r.evac !== undefined ? 'evac' : r.anchor !== undefined || r.recon !== undefined ? 'anchor' : 'plain';
+        return `result:${fl}:${r.reason}:${r.objectiveDone ? 1 : 0}`;
+      }
+      const h = keys.includes('RaidHud') ? sx.sc('RaidHud') : null;
+      const b = window.__hl.battle();
+      if (h && h.endPanel && b) return `raid:${b.w.end}:${b.w.magazineBoom ? 1 : 0}`;
+      return '';
     },
     /** ボタンを押す（MenuButton の四角に pointerdown・pointerup）。spec.field はシーンの MenuButton への道（例 'diff'・'tabs.1'・'doctrine.buttons.0'）、spec.text は題の字（prefix で頭だけ） */
     tap(key, spec) {
@@ -217,6 +242,26 @@ function sxInit(cfg) {
         b.w.nowS = b.w.setup.stage.durationS - 1e-6;
         return 'ok';
       }
+      if (name === 'raidWin') {
+        // 旗艦を沈み始めにする（次の固定ステップで core/raid-world の RAID_END_WIN。arg が真なら弾薬庫の誘爆の題）
+        const b = window.__hl.battle();
+        if (!b || b.w.end !== 0) return 'not-running';
+        b.w.ships[0].sinking = true;
+        if (arg) b.w.magazineBoom = true;
+        return 'ok';
+      }
+      if (name === 'raidSpent' || name === 'raidWiped') {
+        // 撃てる魚雷を無くす（艇と味方の駆逐艦の残りを 0）＝走る魚雷が無くなった固定ステップで RAID_END_SPENT。raidWiped は艇の船体も 0 にする
+        // （次の固定ステップの tickBoat が本当の道 raidSinkBoat で沈め、raidRefreshLeader が隊をみな RAID_PH_LOST にする＝RAID_END_WIPED）
+        const b = window.__hl.battle();
+        if (!b || b.w.end !== 0) return 'not-running';
+        for (const x of b.w.boats) {
+          x.torpedoesLeft = 0;
+          if (name === 'raidWiped') x.damage.hp = 0;
+        }
+        for (const a of b.w.allies) a.torpedoesLeft = 0;
+        return `boats ${b.w.boats.length} allies ${b.w.allies.length}`;
+      }
       if (name === 'resultMod') {
         // 今の Result の材料を写して書き換え、作り直す（brief-result の worstResult と同じ作法）
         const s = sx.sc('Result');
@@ -325,10 +370,63 @@ const until = (cond, max, dt0 = false) => ['until', cond, max, dt0];
 const SETTLE = 30;
 const sortie = (missionId, seed, hard, historical) => ({ missionId, seed, raid: false, choice: 0, stayHit: false, hard, historical });
 
-/** 各任務の沈んだ側の理由（14 の理由の文を一回りする）と帰投の側の理由 */
+/** 各任務の沈んだ側の理由（本当に endMission で終える）と帰投の側の理由 */
 const LOST = { us_01: 'grounded', us_02: 'rammed', us_03: 'barge_fire', us_04: 'friendly_fire', us_05: 'destroyed', us_06: 'bombed', us_07: 'mine', jp_01: 'pt_fire', jp_02: 'storm', jp_03: 'air_strike', jp_04: 'adrift', jp_05: 'shore_battery', jp_06: 'destroyed' };
+/**
+ * 沈んだ側の写しの後に、同じ材料の理由だけを替えて作り直す（poke resultMod）見出しの言い換え: us_06（止まった艦）の rammed＝「敵艦と衝突した」・jp_03（退避）の destroyed＝「火災で沈没」・
+ * jp_06 の air_strike＝ふつうの「夜明けの空襲で沈没」（jp_03 は退避の言い換え）・us_07（救助）の pt_fire＝S ボートの掃射。LOST と合わせて下の網（COVER_*）を満たす
+ */
+const EXTRA = { us_06: ['rammed'], jp_03: ['destroyed'], jp_06: ['air_strike'], us_07: ['pt_fire'] };
 const RETURNED = { us_02: 'cleared' };
 const RESULT_STORE = new Set(['us_01', 'us_05', 'jp_01', 'jp_04']);
+/** 台本の秒（帰投の側・沈んだ側）。jp_02 は荒波・空襲で 24 秒ほどで自分から沈む（seed 1）ので短く＝狙った帰投と荒波の理由で終える */
+const POLICY_S = { jp_02: [10, 10] };
+
+// ---------- 網（見出しの理由の文と夜の終わりの題を全部写したか） ----------
+
+/** 終わりの理由（core/mission-flow の MissionEndReason。文でなく鍵＝英語版で文が動いても読める） */
+const REASONS = (() => {
+  const m = readFileSync(join(HERE, '../../src/core/mission-flow.ts'), 'utf8').match(/export type MissionEndReason\s*=\s*([^;]+);/);
+  if (!m) throw new Error('core/mission-flow の MissionEndReason が読めない（網の鍵）');
+  return [...m[1].matchAll(/'(\w+)'/g)].map((x) => x[1]);
+})();
+/** 言い換えの鍵: 源（ui/result-heading の EVAC_REASON_LABEL・ui/anchor-result の ANCHOR_REASON_LABEL）から読めればそれ、読めなければ（文が別の所へ動いた）下の既定 */
+function srcKeys(file, name, fallback) {
+  try {
+    const m = readFileSync(join(HERE, '../../src', file), 'utf8').match(new RegExp(`${name}[^=]*=\\s*\\{([^}]*)\\}`));
+    const keys = m ? [...m[1].matchAll(/(?:^|[\s,{])(\w+):/g)].map((x) => x[1]) : [];
+    return keys.length > 0 ? keys : fallback;
+  } catch {
+    return fallback;
+  }
+}
+const EVAC_KEYS = srcKeys('ui/result-heading.ts', 'EVAC_REASON_LABEL', ['returned', 'air_strike', 'destroyed']);
+const ANCHOR_KEYS = srcKeys('ui/anchor-result.ts', 'ANCHOR_REASON_LABEL', ['rammed']);
+/** Result の網の印（sx.cover の 'result:<枝>:<理由>:<目的>'）→ どの文を出したか（ui/result-heading の resultHeadingJa・ui/rescue-result の rescueReasonJa と同じ選び） */
+function resultLabelOf(c) {
+  const [, fl, reason, done] = c.split(':');
+  if (fl === 'rescue') {
+    if (reason === 'returned' || reason === 'cleared') return done === '1' ? 'rescue:success' : 'rescue:short';
+    if (reason === 'pt_fire') return 'rescue:pt_fire';
+  }
+  if (fl === 'evac' && EVAC_KEYS.includes(reason)) return `evac:${reason}`;
+  if (fl === 'anchor' && ANCHOR_KEYS.includes(reason)) return `anchor:${reason}`;
+  return `plain:${reason}`;
+}
+const COVER_RESULT = [...REASONS.map((r) => `plain:${r}`), ...EVAC_KEYS.map((r) => `evac:${r}`), ...ANCHOR_KEYS.map((r) => `anchor:${r}`), 'rescue:success', 'rescue:short', 'rescue:pt_fire'];
+/** 殴り込みの夜の終わりの題（ui/raid-lines の raidEndTitleJa: 勝利・弾薬庫の誘爆の勝利・夜明け・撃ち尽くし・全滅＝core/raid-types の RAID_END_*） */
+const raidLabelOf = (c) => {
+  const [, end, mag] = c.split(':');
+  return end === '1' && mag === '1' ? 'raid:win-magazine' : `raid:${end}`;
+};
+const COVER_RAID = ['raid:1', 'raid:win-magazine', 'raid:2', 'raid:3', 'raid:4'];
+/** 夜の終わりを作る件（raid/<tag>）: 夜明けは 60 秒の件（s1・s10・s18）、ほかは決着の歩（poke）で */
+const RAID_END_CASES = [
+  ['win', 'raid=1&seed=1', 'raidWin', false],
+  ['winmag', 'raid=18&raidforce=8,3&seed=1', 'raidWin', true],
+  ['spent', 'raid=10&raidforce=8,3&seed=1', 'raidSpent', null],
+  ['wiped', 'raid=1&seed=1', 'raidWiped', null],
+];
 
 function buildCases() {
   const cases = [];
@@ -385,10 +483,10 @@ function buildCases() {
         goto('Briefing', { missionId: m.id, seed: 1, hard: false, historical: false }),
         run(SETTLE),
         cap(`${m.id}-loadout0`),
-        tap('Briefing', { field: 'loadoutBtn' }),
+        tap('Briefing', { field: 'loadoutBtn', optional: true }), // 「装備」の段は効く品のある任務（米の艇）だけ
         run(SETTLE),
         cap(`${m.id}-loadout1`),
-        tap('Briefing', { field: 'loadoutBtn' }),
+        tap('Briefing', { field: 'loadoutBtn', optional: true }),
         run(SETTLE),
         cap(`${m.id}-loadout2`),
       ]),
@@ -581,12 +679,17 @@ function buildCases() {
       steps.push(['poke', 'raidDawn'], until('raidEnd', 600), run(10), cap('end-panel'));
       add(`raid/${tag}`, w, q, 'raid', steps);
     }
+    // 夜明けのほかの決着（勝利・弾薬庫の誘爆の勝利＝次の面が開いた行とストアの行・撃ち尽くし・全滅）: 2 秒の後に決着の歩 → 板（走る魚雷が終わるまで待つ）
+    for (const [tag, q, poke, arg] of RAID_END_CASES) {
+      add(`raid/${tag}`, w, q, 'raid', [run(120), cap('t2'), ['poke', poke, arg], until('raidEnd', 3600), run(10), cap('end-panel')]);
+    }
 
     // 7. Result（帰投・沈んだ側・達成の形）
     for (const m of MISSIONS) {
       const fed = (tag) => (FEED ? [['feed'], run(SETTLE), cap(`${tag}-fed`)] : []);
+      const [polRet, polLost] = POLICY_S[m.id] ?? [30, 40];
       add(`result/${m.id}`, w, `mission=${m.id}&seed=1&dawn=25${RESULT_STORE.has(m.id) ? '&store=1&points=1000' : ''}`, 'mission', [
-        ['policy', 30],
+        ['policy', polRet],
         ['end', RETURNED[m.id] ?? 'returned'],
         until('result', 600),
         run(SETTLE),
@@ -595,7 +698,7 @@ function buildCases() {
         ...fed('returned'),
         goto('Mission', sortie(m.id, 1, m.hard, true)),
         until('world', 60, true),
-        ['policy', 40],
+        ['policy', polLost],
         ['poke', 'hp', 1],
         ['end', LOST[m.id] ?? 'destroyed'],
         until('result', 600),
@@ -603,6 +706,7 @@ function buildCases() {
         cap('lost'),
         ['payload'],
         ...fed('lost'),
+        ...(EXTRA[m.id] ?? []).flatMap((r) => [['poke', 'resultMod', { reason: r }], run(SETTLE), cap(`lost-${r}`)]),
         ['poke', 'resultMod', { reason: 'returned', returned: true, objectiveDone: true, ringDistM: 0 }],
         run(SETTLE),
         cap('achieved'),
@@ -648,7 +752,8 @@ function firstObjDiff(sa, sb) {
     const y = b[i];
     if (JSON.stringify(x) === JSON.stringify(y)) continue;
     if (x === undefined || y === undefined) return { index: i, field: '(物の数)', a: a.length, b: b.length, objA: x ?? null, objB: y ?? null };
-    for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) {
+    // 文が違えば文を先に出す（見出しは幅に合わせて縮めるので、文が延びると倍率 sx も違う＝sx だけでは何が違うか読めない）
+    for (const k of new Set(['text', ...Object.keys(x), ...Object.keys(y)])) {
       if (JSON.stringify(x[k]) !== JSON.stringify(y[k])) return { index: i, field: k, a: x[k], b: y[k], objA: x, objB: y };
     }
   }
@@ -675,14 +780,34 @@ const clip = (v) => {
 
 const stepFn = (s) => window.__sx.step(s);
 
+/**
+ * 歩が狙いに届かなかったか（until の負・押せるボタンが無い（optional を除く）・シーンや関数が無い・poke の no-* と not-running・台本の秒の途中で任務が自分から終わった・
+ * endMission が呼べなかった＝任務が先に終わっていた）。どれも狙った画面に居ないまま写しが同じに見える（v0.11.0 S0 の見直し: jp_02 が 24 秒で沈み、帰投と荒波の Result を作らずに same だった）
+ */
+function unreached(st, v) {
+  if (st[0] === 'until') return typeof v !== 'number' || v < 0;
+  if (st[0] === 'tap') return v !== 'ok' && st[2].optional !== true;
+  if (st[0] === 'call') return v === 'no-scene' || v === 'no-fn';
+  if (st[0] === 'poke') return typeof v === 'string' && (v.startsWith('no-') || v === 'not-running');
+  if (st[0] === 'policy') return !(v && v.active === true);
+  if (st[0] === 'end') return v !== 'ended';
+  return false;
+}
+
 async function runCase(browser, baseA, baseB, c) {
   const t0 = Date.now();
-  const out = { name: c.name, same: false, caps: 0, ms: 0, detail: '', errors: [] };
-  const opts = (side) => ({ width: c.w, title: c.wait === 'title', raid: c.wait === 'raid', init: initFor({ mutate: MUTATE && side === 'B', nameDrop: NAME_DROP, storage: c.storage }) });
+  const out = { name: c.name, same: false, caps: 0, ms: 0, detail: '', errors: [], covers: [] };
+  const lastCap = c.steps.filter((x) => x[0] === 'cap').length - 1;
+  const mutate = (side) => (side !== 'B' || MUTATE === '' ? -2 : MUTATE === '1' ? -1 : lastCap);
+  const opts = (side) => ({ width: c.w, title: c.wait === 'title', raid: c.wait === 'raid', init: initFor({ mutate: mutate(side), nameDrop: NAME_DROP, storage: c.storage }) });
   let pa = null;
   let pb = null;
   try {
-    [pa, pb] = await Promise.all([openGame(browser, baseA, c.query, opts('A')), openGame(browser, baseB, c.query, opts('B'))]);
+    const opened = await Promise.allSettled([openGame(browser, baseA, c.query, opts('A')), openGame(browser, baseB, c.query, opts('B'))]);
+    pa = opened[0].status === 'fulfilled' ? opened[0].value : null;
+    pb = opened[1].status === 'fulfilled' ? opened[1].value : null;
+    const bad = opened.map((o, k) => (o.status === 'rejected' ? `${k === 0 ? 'A' : 'B'}: ${String(o.reason && o.reason.message ? o.reason.message : o.reason).split('\n')[0]}` : '')).filter((x) => x !== '');
+    if (bad.length > 0) throw new Error(bad.join(' | '));
     let payloadA = '';
     const dump = [];
     for (let i = 0; i < c.steps.length; i++) {
@@ -703,6 +828,7 @@ async function runCase(browser, baseA, baseB, c) {
         out.caps++;
         const a = ra.v;
         const b = rb.v;
+        if (a.cover) out.covers.push(a.cover); // 網の印は A（基準・MUTATE しない）から
         if (DUMP) {
           const la = await pa.page.evaluate(() => window.__sx.last);
           const sc = {};
@@ -710,6 +836,7 @@ async function runCase(browser, baseA, baseB, c) {
           dump.push({ point: st[1], scenes: sc });
         }
         if (JSON.stringify(a) === JSON.stringify(b)) continue;
+        out.diffCap = out.caps - 1;
         const [la, lb] = await Promise.all([pa, pb].map((p) => p.page.evaluate(() => window.__sx.last)));
         if (JSON.stringify(la.keys) !== JSON.stringify(lb.keys)) {
           out.detail = `point ${st[1]}: シーンが違う A [${la.keys.join(',')}] B [${lb.keys.join(',')}]`;
@@ -739,6 +866,12 @@ async function runCase(browser, baseA, baseB, c) {
         out.detail = `歩 ${i} ${JSON.stringify(st).slice(0, 80)} の戻りが違う: A ${clip(ra.v)} | B ${clip(rb.v)}`;
         return out;
       }
+      if (unreached(st, ra.v)) {
+        // 両方で同じに届かない歩（ボタンが無い・条件に届かない）は台本が狙った画面に居ない＝比べても意味が無いので失敗にする
+        out.detail = `歩 ${i} ${JSON.stringify(st).slice(0, 80)} が届かない（両方 ${clip(ra.v)}）`;
+        out.stepError = true;
+        return out;
+      }
     }
     out.same = true;
     if (NAME_DROP.length > 0) out.dropped = await Promise.all([pa, pb].map((p) => p.page.evaluate(() => window.__hl.nameDropped)));
@@ -760,6 +893,25 @@ async function runCase(browser, baseA, baseB, c) {
   }
 }
 
+/**
+ * 網: Result の見出しの理由の文（REASON_LABEL の全部の鍵・退避と止まった艦の言い換え・救助の 3 つ）と殴り込みの夜の終わりの題（5 つ）を、どれかの件の写しが
+ * 少なくとも 1 回写したか（A の写しの sx.cover から）。その組の件が全部走った時だけ見る（ONLY で絞れば省く）。戻りは [{ what, n, miss }]
+ */
+function coverage(cases, res) {
+  const names = new Set(cases.map((c) => c.name.replace(/\/w\d+$/, '')));
+  const got = res.flatMap((r) => r.covers);
+  const out = [];
+  if (MISSIONS.every((m) => names.has(`result/${m.id}`))) {
+    const seen = new Set(got.filter((c) => c.startsWith('result:')).map(resultLabelOf));
+    out.push({ what: 'Result の見出しの理由', n: COVER_RESULT.length, miss: COVER_RESULT.filter((k) => !seen.has(k)) });
+  }
+  if (RAID_END_CASES.every(([t]) => names.has(`raid/${t}`)) && ['s1', 's10', 's18'].some((t) => names.has(`raid/${t}`))) {
+    const seen = new Set(got.filter((c) => c.startsWith('raid:')).map(raidLabelOf));
+    out.push({ what: '殴り込みの夜の終わりの題', n: COVER_RAID.length, miss: COVER_RAID.filter((k) => !seen.has(k)) });
+  }
+  return out;
+}
+
 async function main() {
   if (!process.env.A || !process.env.B) throw new Error('A=<基準の site> B=<今の site> が要る');
   const cases = buildCases();
@@ -771,6 +923,7 @@ async function main() {
   let done = 0;
   const res = await pool(cases, envNum('JOBS', 3), async (c) => {
     const r = await runCase(browser, sa.base, sb.base, c);
+    r.lastCap = c.steps.filter((x) => x[0] === 'cap').length - 1;
     done++;
     const tag = r.same ? 'same' : r.stepError ? 'ERROR' : 'DIFF';
     console.log(`[${String(done).padStart(3)}/${cases.length}] ${tag.padEnd(5)} ${r.name} caps ${r.caps} ${(r.ms / 1000).toFixed(1)} s${r.dropped ? ` dropped A ${r.dropped[0]} B ${r.dropped[1]}` : ''}${r.detail ? ` | ${r.detail}` : ''}${r.errors.length ? ` | page errors ${r.errors.length}: ${clip(r.errors[0])}` : ''}`);
@@ -784,12 +937,16 @@ async function main() {
   const caps = res.reduce((n, r) => n + r.caps, 0);
   const secs = ((Date.now() - t0) / 1000).toFixed(1);
   console.log(`cases ${res.length} same ${res.length - diff} diff ${diff}（写し ${caps}・page errors ${errs}・歩の失敗 ${res.filter((r) => r.stepError).length}・${secs} 秒・JOBS ${envNum('JOBS', 3)}・W ${WIDTHS.join(',')}${NAME_DROP.length ? `・NAME_DROP ${NAME_DROP.join(',')}` : ''}${FEED ? '・RESULT_FEED' : ''}）`);
+  // 網（MUTATE=1 は件が最初の写しで止まるので見ない）
+  const cov = MUTATE === '1' ? [] : coverage(cases, res);
+  for (const c of cov) console.log(c.miss.length === 0 ? `網: ${c.what} ${c.n}/${c.n} を写した ✓` : `網: ${c.what} ✗ 写していない ${c.miss.length}/${c.n}: ${c.miss.join(' ')}`);
+  const covBad = cov.some((c) => c.miss.length > 0);
   if (MUTATE) {
     // 自己試験: どの件も違いを出し（写しが文を見ている）、歩の失敗とページのエラーが無いこと
-    const missed = res.filter((r) => r.same || r.stepError).map((r) => r.name);
-    console.log(missed.length === 0 && errs === 0 ? `MUTATE: ${res.length} 件すべてが違いを出した ✓` : `MUTATE: ✗ 違いを出さない・失敗した件 ${missed.length}: ${missed.slice(0, 10).join(' ')}`);
-    process.exitCode = missed.length === 0 && errs === 0 ? 0 : 1;
-  } else process.exitCode = diff === 0 ? 0 : 1;
+    const missed = res.filter((r) => r.same || r.stepError || r.diffCap !== (MUTATE === '1' ? 0 : r.lastCap)).map((r) => r.name);
+    console.log(missed.length === 0 && errs === 0 ? `MUTATE=${MUTATE}: ${res.length} 件すべてが${MUTATE === '1' ? '最初' : '最後'}の写しで違いを出した ✓` : `MUTATE=${MUTATE}: ✗ そこで違いを出さない・失敗した件 ${missed.length}: ${missed.slice(0, 10).join(' ')}`);
+    process.exitCode = missed.length === 0 && errs === 0 && !covBad ? 0 : 1;
+  } else process.exitCode = diff === 0 && !covBad ? 0 : 1;
 }
 
 await main();

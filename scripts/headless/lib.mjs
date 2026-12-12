@@ -8,6 +8,7 @@
 // v0.7.1 S0: 音の 3 つの状態（どの道具にも効く環境変数）。既定＝今までどおり（context は suspended のまま）・AUDIO=1＝context が running・NOAUDIO=1＝AudioContext なし。
 // v0.11.0 S0（screens-ab）: newContext の locale は opts.locale ?? 'ja-JP'（Node・Chromium の既定は en-US。英語版は端末の言語を読むので、今までの道具は日本語の端末として開く）。
 //   objects(key, opt) は opt.paused で止まっている（PAUSED）シーンも写し、hl.nameDrop（名前の配列）にある .name の物を除く（除いた数は nameDropped。既定は空＝今までどおり）。
+//   opt.shapes は四角（大きさ・塗り・枠＝ボタンの選んだ印）と Graphics（描いた命令の数と指紋）も写す（opt を渡さない今までの道具の写しは同じ。TileSprite の絵の鍵は Phaser が毎回 UUID で作るので写さない）。
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
@@ -87,6 +88,10 @@ function pageInit() {
         const r = { type: o.type, x: o.x, y: o.y, ox: o.originX, oy: o.originY, a: o.alpha, v: o.visible, sx: o.scaleX, sy: o.scaleY, d: o.depth };
         if (o.type === 'Text') { r.text = o.text; r.size = o.style.fontSize; r.color = o.style.color; r.w = o.width; r.h = o.height; }
         else if (o.type === 'Image' || o.type === 'Sprite') { r.tex = o.texture ? o.texture.key : ''; r.tint = o.tintTopLeft; r.ang = o.angle; }
+        if (opt && opt.shapes) {
+          if (o.type === 'Rectangle') { r.w = o.width; r.h = o.height; r.fc = o.fillColor; r.fa = o.fillAlpha; r.f = o.isFilled; r.sc = o.strokeColor; r.sa = o.strokeAlpha; r.lw = o.lineWidth; r.st = o.isStroked; }
+          else if (o.type === 'Graphics') { r.cbn = o.commandBuffer.length; r.cbh = hl.fnv(o.commandBuffer.join(',')); }
+        }
         out.push(r);
       }
       return out;
