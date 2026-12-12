@@ -189,7 +189,7 @@ async function mainEvac(siteB) {
     const note = b.rows[b.rows.length - 1];
     let v = '';
     if (JSON.stringify(lines.slice(0, 6)) !== JSON.stringify(JP03_LINES)) v += ' 行の数が違う';
-    if (note.lines !== 3) v += ' 史実が 3 行でない';
+    if (note.lines !== (c.hard ? 4 : 3)) v += ` 史実が ${c.hard ? 4 : 3} 行でない`; // v0.11.0 S0: ハードは 4 行（v0.10.4＝2a7ce73 で測った。v0.6.11 の「3 行」はハードの文が伸びた後も直していなかった＝基準でも違反だった）
     if (note.bottom > BRIEF_BODY_MAX_Y) v += ` 史実の下端 ${note.bottom.toFixed(1)} > ${BRIEF_BODY_MAX_Y}`;
     if (b.rows.some((r) => r.text.includes('夜明け') || r.text.includes('（西）'))) v += ' 「夜明け」か「（西）」がある';
     if (v) bad++;

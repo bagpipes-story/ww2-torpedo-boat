@@ -192,7 +192,7 @@ describe('title-scene の配線（ソース）', () => {
   it('行の矩形は titleRowRect から、副題は格子のときだけ titleGridSubJa（v0.8.0 S5 まで shortLabelJa）。行の固定の x・y・w は使わない', () => {
     const code = src('scenes/title-scene.ts');
     expect(code).toContain('const r = titleRowRect(i, n, GAME_WIDTH);');
-    expect(code).toContain('sub: grid ? titleGridSubJa(e.sub) : e.sub,');
+    expect(code).toContain('sub: grid ? (isEn() ? e.sub : titleGridSubJa(e.sub)) : e.sub,'); // v0.11.0 S1: 英語の行の 2 行目は core/briefing が短い形で作る
     expect(code.includes('shortLabelJa'), 'shortLabelJa').toBe(false);
     for (const k of ['TITLE_ROW_X', 'TITLE_ROW_W', 'TITLE_ROW_TOP', 'TITLE_ROW_GAP']) expect(code.includes(k), k).toBe(false);
   });

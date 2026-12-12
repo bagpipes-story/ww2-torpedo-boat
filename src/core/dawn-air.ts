@@ -3,6 +3,7 @@
 // 夜明けの判定 dawnReached は scene の timeLeftS <= 0（mission-scene）と同じ不等式。世界は固定ステップの中でラッチする（systems/world-dawn.ts）。
 // missions_seed.json の dawn_air（13 任務すべて）の検査と読み出し、テレメトリと Result の型もここ。
 import { retireDirJa, type RetireEdge } from './dawn-withdraw';
+import { DAWN_HIDE_EN, DAWN_SKY_ENEMY_EN, DAWN_SKY_MOSTLY_EN, DAWN_SKY_OWN_EN, dawnRetireEn, dawnTailEn, dirEn } from '../i18n/en/briefing';
 
 /** 夜明けの空を握っている側（史実の control と、遊び方の play_as） */
 export type AirSide = 'enemy' | 'own' | 'contested';
@@ -78,6 +79,14 @@ export function dawnConditionJa(air: Pick<DawnAir, 'control' | 'playAs' | 'ships
   const sky = air.playAs === 'enemy' ? '以後は空襲' : air.playAs === 'own' ? own : '';
   const ships = air.shipsAtDawn === 'retire' && air.retireEdge ? `敵は${retireDirJa(air.retireEdge, mirrored)}へ退く` : air.shipsAtDawn === 'hide' ? '大発は岸へ隠れる' : '';
   return sky && ships ? `（${sky}・${ships}）` : sky || ships ? `（${sky}${ships}）` : '';
+}
+
+/** dawnConditionJa の英語（v0.11.0 S2。Briefing の英語の時だけ systems/briefing-numbers が呼ぶ） */
+export function dawnConditionEn(air: Pick<DawnAir, 'control' | 'playAs' | 'shipsAtDawn' | 'retireEdge'>, mirrored = false): string {
+  const own = air.control === 'contested' ? DAWN_SKY_MOSTLY_EN : DAWN_SKY_OWN_EN;
+  const sky = air.playAs === 'enemy' ? DAWN_SKY_ENEMY_EN : air.playAs === 'own' ? own : '';
+  const ships = air.shipsAtDawn === 'retire' && air.retireEdge ? dawnRetireEn(dirEn(retireDirJa(air.retireEdge, mirrored))) : air.shipsAtDawn === 'hide' ? DAWN_HIDE_EN : '';
+  return dawnTailEn(sky, ships);
 }
 
 // ---------- テレメトリと Result ----------

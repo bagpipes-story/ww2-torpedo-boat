@@ -22,8 +22,11 @@ import {
   hudTextStyle,
 } from '../config/ui-config';
 import type { BoatTelemetry, SpeedStep } from '../core/boat-motion';
-import { DETECT_RANGE_STEP_M, STATUS_GONE, STATUS_LABEL, STATUS_SUNK, STEP_LABEL } from './hud-lines';
+import { DETECT_RANGE_STEP_M, STATUS_GONE, STATUS_SUNK, STEP_LABEL, statusLineJa } from './hud-lines';
 import { shipsGoneStatusJa } from './dawn-lines';
+import { shipsGoneStatusEn } from './dawn-lines-en';
+import { STATUS_SUNK_EN, STEP_LABEL_EN, headingEn, statusLineEn } from '../i18n/en/hud';
+import { isEn, pick } from '../i18n/lang';
 import { DawnClock } from './dawn-clock';
 import { evacStatusKey, evacStatusLine } from './evac-lines';
 import { EVAC_STATUS_MAX_PX } from './evac-text';
@@ -117,12 +120,12 @@ export class BoatHud {
     }
     if (t.targetStep !== this.lastStep) {
       this.lastStep = t.targetStep;
-      this.stepText.setText(STEP_LABEL[t.targetStep]);
+      this.stepText.setText(pick(STEP_LABEL, STEP_LABEL_EN)[t.targetStep]);
     }
     const hdg = Math.round(t.headingDeg) % 360;
     if (hdg !== this.lastHeading) {
       this.lastHeading = hdg;
-      this.headingText.setText(`針路 ${String(hdg).padStart(3, '0')}°`);
+      this.headingText.setText(isEn() ? headingEn(String(hdg).padStart(3, '0')) : `針路 ${String(hdg).padStart(3, '0')}°`);
     }
     const x = this.barCenterX + t.rudder * RUDDER_BAR_HALF_WIDTH;
     if (x !== this.lastRudderX) {
@@ -151,12 +154,12 @@ export class BoatHud {
         const l = patrolStatusLine(t.patrol, pst);
         this.statusText.setText(l.text).setColor(l.warn ? HUD_COLOR_WARN : HUD_COLOR);
       } else if (status === STATUS_SUNK) {
-        this.statusText.setText('駆逐艦を撃沈').setColor(HUD_COLOR_STRONG);
+        this.statusText.setText(isEn() ? STATUS_SUNK_EN : '駆逐艦を撃沈').setColor(HUD_COLOR_STRONG);
       } else if (status === STATUS_GONE) {
-        this.statusText.setText(shipsGoneStatusJa(t.dawn)).setColor(HUD_COLOR_STRONG);
+        this.statusText.setText(isEn() ? shipsGoneStatusEn(t.dawn) : shipsGoneStatusJa(t.dawn)).setColor(HUD_COLOR_STRONG);
       } else {
         this.statusText
-          .setText(`${STATUS_LABEL[status]!} ・ 見つかる距離 ${detectStep * DETECT_RANGE_STEP_M} m${rain ? '（雨）' : ''}`)
+          .setText(isEn() ? statusLineEn(status, detectStep * DETECT_RANGE_STEP_M, rain) : statusLineJa(status, detectStep * DETECT_RANGE_STEP_M, rain))
           .setColor(t.playerDetected ? HUD_COLOR_WARN : HUD_COLOR);
       }
       // 救助の任務（v0.8.5 S4。us_07）: 「煙幕に隠れている」の行は 612〜637 px＞596 px（W 1280 で左上の HP の箱にかかる）→ 組み直した時だけ 596 px に縮める。ほかの任務は今のまま

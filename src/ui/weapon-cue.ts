@@ -9,7 +9,8 @@ import { DEPTH } from '../config/game-config';
 import { cueAnchorX, type PanelLayout } from '../config/hud-layout-config';
 import { hudTextStyle } from '../config/ui-config';
 import { CUE_NONE, type ArmsTelemetry } from '../core/arms-cue';
-import { ArmsCuePicker, armsCueIsDown, armsCueJa, armsCueOverTorpedo } from './arms-lines';
+import { ArmsCuePicker, armsCueEn, armsCueIsDown, armsCueJa, armsCueOverTorpedo } from './arms-lines';
+import { isEn } from '../i18n/lang';
 
 export class WeaponCue {
   private readonly text: Phaser.GameObjects.Text;
@@ -51,7 +52,7 @@ export class WeaponCue {
       this.text.setVisible(false);
       return;
     }
-    const line = armsCueJa(code, n);
+    const line = isEn() ? armsCueEn(code, n) : armsCueJa(code, n);
     this.text.setText(line.text);
     this.setTextCount++;
     if (line.color !== this.shownColor) {

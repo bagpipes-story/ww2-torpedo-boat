@@ -7,10 +7,13 @@ import { HUD_COLOR_WARN } from '../config/hud-text-config';
 import type { BoatTelemetry } from '../core/boat-telemetry';
 import type { HudLine } from './hud-lines';
 import { MISSION_UNDER_EVENT, MODE_FLAG_UNDER_EVENT } from './mission-mode';
+import { UNDER_EN } from '../i18n/en/hud';
 
 /** 2 行目の文（ユーザーの言葉そのまま） */
 export const UNDER_LINE_JA = '近すぎて船体の下を通過';
 export const UNDER_LINE: HudLine = { text: UNDER_LINE_JA, color: HUD_COLOR_WARN };
+/** 英語（v0.11.0 S3a。ui/special-line が pick で選ぶ） */
+export const UNDER_LINE_EN: HudLine = { text: UNDER_EN, color: HUD_COLOR_WARN };
 
 export class UnderLineClock {
   /** 見た数・出している・始めた通し番号・出ていた ms の和・前のフレームに出ていた */

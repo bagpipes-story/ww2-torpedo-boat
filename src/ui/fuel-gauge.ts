@@ -21,6 +21,8 @@ import {
 } from '../config/ui-config';
 import type { BoatTelemetry } from '../core/boat-motion';
 import { CALL_FUEL } from '../core/mission-flow';
+import { FUEL_FLAGS_EN, fuelEn } from '../i18n/en/hud';
+import { isEn, pick } from '../i18n/lang';
 
 /** 注意表示の種類（変わったときだけ setText） */
 const FLAG_NONE = 0;
@@ -65,14 +67,14 @@ export class FuelGauge {
     const pct = Math.max(0, Math.min(100, Math.ceil(t.fuel01 * 100)));
     if (pct !== this.lastPct) {
       this.lastPct = pct;
-      this.label.setText(`燃料 ${pct}%`);
+      this.label.setText(isEn() ? fuelEn(pct) : `燃料 ${pct}%`);
       this.fill.setScale(Math.max(0, Math.min(1, t.fuel01)) / RENDER_SCALE, 1 / RENDER_SCALE);
     }
     // 帰れるか: 空 > 目盛りより左（全速では届かない。減速すれば届くことがある）> 帰投の呼びかけ（目盛りのすぐ手前で出る）
     const flag = t.fuelEmpty ? FLAG_EMPTY : t.fuel01 < t.fuelNeed01 ? FLAG_SLOW_DOWN : t.callFlags & CALL_FUEL ? FLAG_TIGHT : FLAG_NONE;
     if (flag !== this.lastFlag) {
       this.lastFlag = flag;
-      this.flags.setText(FLAG_LABEL[flag]!);
+      this.flags.setText(pick(FLAG_LABEL, FUEL_FLAGS_EN)[flag]!);
     }
     const warn = flag !== FLAG_NONE;
     if (warn !== this.lastWarn) {

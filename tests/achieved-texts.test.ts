@@ -203,8 +203,9 @@ describe('配線（ソース）', () => {
     expect([HUD_HIST_CUSTOM_BADGE_JA, HUD_CUSTOM_BADGE_JA]).toEqual(['［史実・カスタム］', '［カスタム］']);
     expect(src('config/ui-config.ts')).toContain("export const HUD_HIST_BADGE_JA = '［史実］';");
     const hs = src('scenes/hud-scene.ts');
-    expect(hs).toContain('if (this.historical) this.add.text(HUD_HIST_BADGE_X, HUD_MARGIN, this.sortie?.custom ? HUD_HIST_CUSTOM_BADGE_JA : HUD_HIST_BADGE_JA, hudTextStyle(HUD_FONT_DEBUG_PX, HUD_COLOR_KPI))');
-    expect(hs).toContain('else if (this.sortie?.custom) this.add.text(HUD_HIST_BADGE_X, HUD_MARGIN, HUD_CUSTOM_BADGE_JA, hudTextStyle(HUD_FONT_DEBUG_PX, HOME_COLOR_TEXT))');
+    // v0.11.0 S3a: 英語は pick で i18n/en/hud の HUD_BADGE_EN（日本語の側は同じ定数）
+    expect(hs).toContain('if (this.historical) this.add.text(HUD_HIST_BADGE_X, HUD_MARGIN, this.sortie?.custom ? pick(HUD_HIST_CUSTOM_BADGE_JA, HUD_BADGE_EN.histCustom) : pick(HUD_HIST_BADGE_JA, HUD_BADGE_EN.hist), hudTextStyle(HUD_FONT_DEBUG_PX, HUD_COLOR_KPI))');
+    expect(hs).toContain('else if (this.sortie?.custom) this.add.text(HUD_HIST_BADGE_X, HUD_MARGIN, pick(HUD_CUSTOM_BADGE_JA, HUD_BADGE_EN.custom), hudTextStyle(HUD_FONT_DEBUG_PX, HOME_COLOR_TEXT))');
   });
   it('史実モードはデフォルトに固定、の規則は無い（IP1）', () => {
     const cl = src('config/custom-loadout.ts');

@@ -51,7 +51,8 @@ describe('置き方（config/hud-layout-config）', () => {
 describe('ボタン・キー・HUD の配線（ソース）', () => {
   it('ui/weapon-panel: 識別の段の種類 switch だけ［切替］を作り、押下で switchTap。字は移る先が変わったときだけ「切替」「第N隊」／灰色の「切替」。一時停止の取り消しと破棄にも入る', () => {
     const p = src('src/ui/weapon-panel.ts');
-    expect(p).toContain("else if (s.kind === 'switch') this.switchButton = new HoldButton(scene, s.x, s.y, s.label, { onDown: () => (input.switchTap = true) }");
+    expect(p).toContain("else if (s.kind === 'switch') this.switchButton = new HoldButton(scene, s.x, s.y, label, { onDown: () => (input.switchTap = true) }"); // v0.11.0 S3a: label は英語なら SKILL_LABELS_EN・日本語は s.label
+    expect(p).toContain('const label = isEn() ? SKILL_LABELS_EN[s.kind] : s.label;');
     expect(p).toContain('if (this.switchButton && t.evac.nextSwitch !== this.lastSwitch) {');
     expect(p).toContain("this.switchButton.setLabel(t.evac.nextSwitch >= 0 ? `切替\\n${t.evac.groupLabels[t.evac.nextSwitch]}` : '切替');");
     expect(p).toContain('this.switchButton.setEnabled(t.evac.nextSwitch >= 0);');
@@ -68,7 +69,7 @@ describe('ボタン・キー・HUD の配線（ソース）', () => {
   it('ui/hud-markers: evac の任務は帰投の印を作らず端の矢印（ui/evac-markers）。scenes/mission-scene: 帰投地点の輪と「帰投地点」の字も作らない（隠れ場所の輪が代わり。r2 L8）', () => {
     const h = src('src/ui/hud-markers.ts');
     expect(h).toContain('if (telemetry.evac.enabled) this.evacMarkers = new EvacEdgeMarkers(scene, SPEED_HUD_KEEP_LEFT, SPEED_HUD_KEEP_TOP);');
-    expect(h).toContain("else this.homeMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: '帰投',");
+    expect(h).toContain("else this.homeMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: isEn() ? MARKER_EN.home : '帰投',"); // v0.11.0 S3a: 英語の名
     expect(h).toContain('this.evacMarkers?.refresh(telemetry);');
     expect(src('src/scenes/mission-scene.ts')).toContain('this.returnView = w.evac ? undefined : new ReturnPointView(this, w.returnPoint);');
     const f = src('src/systems/evac-flights.ts');
@@ -96,7 +97,7 @@ describe('ボタン・キー・HUD の配線（ソース）', () => {
     expect(b).toContain('const est = t.evac.enabled ? evacStatusKey(t.evac) : -1;');
     expect(b).toContain('this.statusText.setText(evacStatusLine(t.evac)).setColor(HUD_COLOR);');
     expect(b.split('.text(').length - 1).toBe(4); // 速力・段・針路・3 行目（v0.6.10 と同じ 4 つ）
-    expect(readFileSync('src/ui/mission-line.ts', 'utf8').split('\n').length - 1).toBe(297);
+    expect(readFileSync('src/ui/mission-line.ts', 'utf8').split('\n').length - 1).toBe(298); // v0.11.0 S3a: 英語の行の import 3 行と平常の行を hud-lines へ（+1）
     expect(src('src/ui/mission-line.ts')).toContain('specialLine(t, mode, this.ptClock)');
   });
 });

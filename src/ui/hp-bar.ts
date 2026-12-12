@@ -3,6 +3,8 @@ import Phaser from 'phaser';
 import { DEPTH, HUD_MARGIN, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
 import { CREW_LOSS_FLASH_MS, CREW_TEXT_NUDGE_Y, CREW_TEXT_OFFSET_X, HP_BAR_HEIGHT, HP_BAR_OFFSET_Y, HP_COLOR_LOW, HP_COLOR_OK, HP_FONT_PX, HP_LOW_RATIO, HUD_COLOR, HUD_COLOR_WARN, HUD_TEXT_GAP, hudTextStyle } from '../config/ui-config';
 import type { BoatTelemetry } from '../core/boat-motion';
+import { HP_FLAGS_EN, crewEn, hpEn } from '../i18n/en/hud';
+import { isEn } from '../i18n/lang';
 
 /** ラベル「艇 HP 100」の右に出す被害表示の x オフセット（論理 px） */
 const FLAGS_OFFSET_X = 120;
@@ -42,7 +44,7 @@ export class HpBar {
     const hp = Math.ceil(t.hp);
     if (hp !== this.lastHp) {
       this.lastHp = hp;
-      this.label.setText(`艇 HP ${hp}`);
+      this.label.setText(isEn() ? hpEn(hp) : `艇 HP ${hp}`);
       const ratio = t.hpMax > 0 ? Math.max(0, Math.min(1, t.hp / t.hpMax)) : 0;
       this.fill.setScale(ratio / RENDER_SCALE, 1 / RENDER_SCALE);
       const low = ratio < HP_LOW_RATIO;
@@ -54,7 +56,7 @@ export class HpBar {
     const flags = (t.onFire ? 1 : 0) | (t.engineDamaged ? 2 : 0);
     if (flags !== this.lastFlags) {
       this.lastFlags = flags;
-      this.flags.setText(flags === 0 ? '' : flags === 1 ? '火災！' : flags === 2 ? '機関損傷' : '火災！ 機関損傷');
+      this.flags.setText(isEn() ? HP_FLAGS_EN[flags]! : flags === 0 ? '' : flags === 1 ? '火災！' : flags === 2 ? '機関損傷' : '火災！ 機関損傷');
     }
     // 乗員: 減った瞬間から CREW_LOSS_FLASH_MS は「-N」を付ける（表示中にさらに減れば足す）。別の隊長艇を座席へ入れたフレームは減りでない（v0.6.11 S5）
     if (t.evac.seatSeq !== this.lastSeatSeq) {
@@ -73,7 +75,7 @@ export class HpBar {
       this.lastCrewShown = t.crewAlive;
       this.lastCrewTotal = t.crewTotal;
       this.lastFlashShown = flashLost;
-      this.crew.setText(`乗員 ${t.crewAlive}/${t.crewTotal}${flashLost > 0 ? ` -${flashLost}` : ''}`);
+      this.crew.setText(isEn() ? crewEn(t.crewAlive, t.crewTotal, flashLost) : `乗員 ${t.crewAlive}/${t.crewTotal}${flashLost > 0 ? ` -${flashLost}` : ''}`);
     }
     const crewWarn = t.crewAlive < t.crewTotal;
     if (crewWarn !== this.lastCrewWarn) {

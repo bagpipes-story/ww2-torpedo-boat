@@ -36,7 +36,7 @@ describe('一時停止の「音」ボタン（v0.7.1 S3）', () => {
     const scene = src('scenes/pause-scene.ts');
     expect(scene).toContain("    this.soundBtn = new MenuButton(this, { x: PAUSE_SOUND_X, y: RESULT_BUTTON_Y, w: PAUSE_SOUND_W, h: RESULT_BUTTON_H, title: soundTitle(), titlePx: RESULT_BUTTON_PX, align: 'center' }, () => {\n");
     expect(scene).toContain('    this.back(PAUSE_SOUND_X, RESULT_BUTTON_Y, PAUSE_SOUND_W, RESULT_BUTTON_H);\n'); // 下の Hud が透けないように黒を敷く
-    expect(scene).toContain('    const soundTitle = (): string => (soundEnabled() ? TITLE_SOUND_ON_JA : TITLE_SOUND_OFF_JA);\n');
+    expect(scene).toContain('    const soundTitle = (): string => (soundEnabled() ? pick(TITLE_SOUND_ON_JA, EN_TITLE.soundOn) : pick(TITLE_SOUND_OFF_JA, EN_TITLE.soundOff));\n'); // v0.11.0 S2: 英語は Title と同じ語
     expect(scene).toContain('      this.soundBtn?.destroy();\n');
     expect(scene.split('\n').length).toBeLessThanOrEqual(301);
   });

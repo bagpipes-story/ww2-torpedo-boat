@@ -73,7 +73,7 @@ describe('Title の右上の「曲」「音」ボタン（v0.7.1 S1・v0.7.2 S1�
     expect(cfg).toContain('export const TITLE_SOUND_X = GAME_WIDTH - HUD_MARGIN - TITLE_SOUND_W;');
     expect(cfg).toContain('export const TITLE_MUSIC_X = TITLE_SOUND_X - TITLE_MUSIC_GAP - TITLE_SOUND_W;');
     const code = src('scenes/title-scene.ts');
-    expect(code).toContain("const soundSpec = { x: TITLE_SOUND_X, y: TITLE_SOUND_Y, w: TITLE_SOUND_W, h: TITLE_SOUND_H, title: soundTitle(), titlePx: TITLE_SOUND_PX, sub: TITLE_SOUND_SUB_JA, subPx: TITLE_SOUND_SUB_PX, align: 'center' as const };");
+    expect(code).toContain("const soundSpec = { x: TITLE_SOUND_X, y: TITLE_SOUND_Y, w: TITLE_SOUND_W, h: TITLE_SOUND_H, title: soundTitle(), titlePx: TITLE_SOUND_PX, sub: pick(TITLE_SOUND_SUB_JA, EN_TITLE.soundSub), subPx: TITLE_SOUND_SUB_PX, align: 'center' as const };"); // v0.11.0 S1: 英語は pick
     expect(code).toContain("this.musicBtn = new MenuButton(this, { x: TITLE_MUSIC_X, y: TITLE_SOUND_Y, w: TITLE_SOUND_W, h: TITLE_SOUND_H, title: musicTitle(), titlePx: TITLE_SOUND_PX, align: 'center' }, () => {");
     expect(code).toContain('      setSoundEnabled(!soundEnabled());\n      this.soundBtn?.setTitle(soundTitle());\n');
     expect(code).toContain('      setMusicEnabled(!musicEnabled());\n      this.musicBtn?.setTitle(musicTitle());\n');

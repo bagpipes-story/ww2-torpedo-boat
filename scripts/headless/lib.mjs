@@ -6,6 +6,10 @@
 // - 起動の直後は delta 0 のフレームで Mission の world ができるまで進める（固定ステップを 1 つも回さない＝記録の前にステップが走らない）。
 // 実行: 各道具の頭の注を見る（node scripts/headless/<tool>.mjs）。Playwright は入っている require('playwright') を使う。
 // v0.7.1 S0: 音の 3 つの状態（どの道具にも効く環境変数）。既定＝今までどおり（context は suspended のまま）・AUDIO=1＝context が running・NOAUDIO=1＝AudioContext なし。
+// v0.11.0 S0（screens-ab）: newContext の locale は opts.locale ?? 'ja-JP'（Node・Chromium の既定は en-US。英語版は端末の言語を読むので、今までの道具は日本語の端末として開く）。
+//   objects(key, opt) は opt.paused で止まっている（PAUSED）シーンも写し、hl.nameDrop（名前の配列）にある .name の物を除く（除いた数は nameDropped。既定は空＝今までどおり）。
+//   opt.shapes は四角（大きさ・塗り・枠＝ボタンの選んだ印）と Graphics（描いた命令の数と指紋）も写す（opt を渡さない今までの道具の写しは同じ。TileSprite の絵の鍵は Phaser が毎回 UUID で作るので写さない）。
+//   ページの Date.now は既定で偽の時計（fakeDate。REALDATE=1 で壁の時計）。
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
@@ -55,6 +59,17 @@ export async function serve(dir, opts = {}) {
   return { base: `http://127.0.0.1:${port}${BASE_PATH}`, close: () => new Promise((r) => server.close(r)) };
 }
 
+/**
+ * v0.11.0 S0: ページの Date.now を偽の時計から作る（pageInit の後に入れる init script。起点は screens-ab の sxInit と同じ）。Phaser の TweenManager は Date.now で進む（自艇の沈む絵・
+ * 帰投の輪の脈など）ので、壁の時計のままだと機の負荷で任務の終わりのフレームが A と B で ±1 ずれた（v0.11.0 S0 の門の ab-replay us04・us05・result。ビルドはバイトで同じ）。
+ * seed の無い sortieSeed も両方の側で同じ値。REALDATE=1 で今までどおり壁の時計
+ */
+function fakeDate() {
+  const T0 = 1767225600000;
+  Date.now = () => T0 + Math.floor(window.__hl ? window.__hl.t : 0);
+}
+const REAL_DATE = process.env.REALDATE === '1';
+
 /** ページの中の道具（addInitScript で入れる）: rAF を止め、__hl に 1 フレーム進める口・描く口・世界と入力の読み口を置く */
 function pageInit() {
   window.requestAnimationFrame = () => 0;
@@ -74,16 +89,21 @@ function pageInit() {
     steer(headingDeg, speed01) { const w = hl.world(); const i = w.input; i.stickActive = true; i.headingDeg = headingDeg; i.speed01 = speed01; },
     bearing(x0, y0, x1, y1) { return ((Math.atan2(x1 - x0, -(y1 - y0)) * 180) / Math.PI + 360) % 360; },
     /** HUD（と Result）の物: 文・大きさ・色・位置・原点・α・見えるか（type ごと） */
-    objects(key) {
+    objects(key, opt) {
       const g = window.__game;
       const s = g.scene.getScene(key);
-      if (!s || !g.scene.isActive(key)) return [];
+      if (!s || !(g.scene.isActive(key) || (opt && opt.paused && g.scene.isPaused(key)))) return [];
       const out = [];
       for (const o of s.children.list) {
         if (hl.ctrlDrop && hl.isCtrl(o)) { hl.ctrlDropped++; continue; }
+        if (hl.nameDrop.length > 0 && hl.nameDrop.includes(o.name)) { hl.nameDropped++; continue; }
         const r = { type: o.type, x: o.x, y: o.y, ox: o.originX, oy: o.originY, a: o.alpha, v: o.visible, sx: o.scaleX, sy: o.scaleY, d: o.depth };
         if (o.type === 'Text') { r.text = o.text; r.size = o.style.fontSize; r.color = o.style.color; r.w = o.width; r.h = o.height; }
         else if (o.type === 'Image' || o.type === 'Sprite') { r.tex = o.texture ? o.texture.key : ''; r.tint = o.tintTopLeft; r.ang = o.angle; }
+        if (opt && opt.shapes) {
+          if (o.type === 'Rectangle') { r.w = o.width; r.h = o.height; r.fc = o.fillColor; r.fa = o.fillAlpha; r.f = o.isFilled; r.sc = o.strokeColor; r.sa = o.strokeAlpha; r.lw = o.lineWidth; r.st = o.isStroked; }
+          else if (o.type === 'Graphics') { r.cbn = o.commandBuffer.length; r.cbh = hl.fnv(o.commandBuffer.join(',')); }
+        }
         out.push(r);
       }
       return out;
@@ -95,6 +115,9 @@ function pageInit() {
      */
     ctrlDrop: false,
     ctrlDropped: 0,
+    /** v0.11.0 S0: objects() が除く物の .name（screens-ab の NAME_DROP。例 'lang-toggle'＝B にだけある言語のボタン）と除いた数。既定は空＝今までどおり */
+    nameDrop: [],
+    nameDropped: 0,
     isCtrl(o) { return o.name === 'ctrl-toggle' || (o.y === 270 && (o.x === 156 || o.x === 252) && ((o.type === 'Image' && o.texture && o.texture.key === 'tex-round-button') || (o.type === 'Text' && /^(静音|倍速)/.test(o.text)))); },
     fnv(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0; return h; },
   };
@@ -106,16 +129,18 @@ function pageInit() {
  * v0.7.0 S0（tex-ab）: opts.viewport（CSS px の { width, height }。VIEWPORTS の代わり。例 1560×720 dpr 2＝RENDER_SCALE 2）・opts.init（pageInit の後に入れる init script の関数）
  * v0.10.1 S1a: opts.raid（true なら Mission ではなく殴り込みの Raid と RaidHud ができるまで待つ。query は raid=<面> を含める）
  * v0.10.1 S1b: opts.title（true なら Title ができるまで待つ。query は &title か &raidopen を含める）
+ * v0.11.0 S0: opts.locale（ブラウザの言語。既定 'ja-JP'）。opts.init は関数か、script の文字列（addInitScript にそのまま渡す）
  */
 export async function openGame(browser, base, query, opts = {}) {
   const vp = opts.viewport ?? VIEWPORTS[opts.width ?? 1560];
-  const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: opts.dpr ?? 1, hasTouch: true, isMobile: false });
+  const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: opts.dpr ?? 1, hasTouch: true, isMobile: false, locale: opts.locale ?? 'ja-JP' });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e && e.message ? e.message : e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
   if (NO_AUDIO) await page.addInitScript(() => { delete window.AudioContext; delete window.webkitAudioContext; });
   await page.addInitScript(pageInit);
+  if (!REAL_DATE) await page.addInitScript(fakeDate);
   if (opts.init) await page.addInitScript(opts.init);
   await page.goto(`${base}?debug&nosw${query ? `&${query}` : ''}`);
   await page.waitForFunction(() => window.__game && window.__game.isBooted, null, { timeout: 60000 });

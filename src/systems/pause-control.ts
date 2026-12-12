@@ -11,6 +11,8 @@ import { PAUSE_RESUME_GUARD_MS } from '../config/menu-config';
 import { PAUSE_BUTTON_LABEL, PAUSE_BUTTON_SIZE_SCALE, PAUSE_BUTTON_X, PAUSE_BUTTON_Y } from '../config/ui-config';
 import { resetInput, type InputState } from '../core/input-state';
 import { HoldButton } from './hold-button';
+import { PAUSE_BUTTON_EN } from '../i18n/en/hud';
+import { pick } from '../i18n/lang';
 
 /** 一時停止の画面へ渡す物（止めた世界のシーンと Hud のシーンの鍵・左下の「やめる」の文。scenes/pause-scene が読む） */
 export interface PauseTarget {
@@ -43,7 +45,7 @@ export class PauseControl {
     private readonly worldKey: string = SCENE_KEYS.mission,
     private readonly quit: { readonly ja: string; readonly subJa: string; readonly noteJa: string; readonly scene?: string } | null = null,
   ) {
-    this.button = new HoldButton(scene, PAUSE_BUTTON_X, PAUSE_BUTTON_Y, PAUSE_BUTTON_LABEL, { onUp: () => this.open() }, TEXTURE_KEYS.roundButton, PAUSE_BUTTON_SIZE_SCALE, { hitR: PAUSE_HIT_R }); // 当たりは円 R37.8（v0.8.3 IP1。右の衛星の当たりと重ならない）
+    this.button = new HoldButton(scene, PAUSE_BUTTON_X, PAUSE_BUTTON_Y, pick(PAUSE_BUTTON_LABEL, PAUSE_BUTTON_EN), { onUp: () => this.open() }, TEXTURE_KEYS.roundButton, PAUSE_BUTTON_SIZE_SCALE, { hitR: PAUSE_HIT_R }); // 当たりは円 R37.8（v0.8.3 IP1。右の衛星の当たりと重ならない）
     scene.game.events.on(Phaser.Core.Events.HIDDEN, this.open, this);
     scene.events.on(Phaser.Scenes.Events.RESUME, this.onResume, this);
   }
