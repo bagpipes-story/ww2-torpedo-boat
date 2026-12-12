@@ -1,5 +1,5 @@
 // v0.11.0 S0（英語版の網 L1）: src の日本語の字は、英語を足しても 1 字も変わらない（動かすのは良い）。走査は scripts/i18n/scan-ja.mjs（構文木・型検査器）。
-// - 保存: src/i18n の外の日本語の字の多重集合が基準（tests/fixtures/i18n/ja-literals.json＝2a7ce73）と同じ。足してよいのは Title の言語のボタンの字だけ。
+// - 保存: src/i18n の外の日本語の字の多重集合（分け方 ui・dev・sim・lab ごと）が基準（tests/fixtures/i18n/ja-literals.json＝2a7ce73）と同じ。足してよいのは Title の言語のボタンの字だけ。
 // - 規則: R2 pick() の引数は参照か字だけ・R5 isEn()・pick() を import の時に走る所で呼ばない・R6 英語の側に日本語の字なし・R7 src/i18n の日本語の字は表の鍵だけ・
 //   R8 src/i18n/en は src/i18n の外を値で import・export … from しない・R9 src の module を import * as と値の import() で読まない（規則ごとの形は tests/i18n-scan-rules）。
 // - ratchet: file ごとの英語で選ばれていない画面の字の数は増えない（増えたら英語の選びが外れたか dev の字が ui になった）・減ったら pending.json を
@@ -8,7 +8,7 @@
 // 後の版で日本語の文そのものを変える時は --write-baseline で基準を作り直し、CHANGELOG に書く（v0.11.0 の間は作り直さない）。
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ALLOWED_ADDITIONS, BASELINE_COMMIT, BASELINE_PATH, CJK, PENDING_PATH, UNUSED_OWNERS, literalMultiset, multisetDiff, pendingByFile, scan, type JaRow } from '../scripts/i18n/scan-ja.mjs';
+import { ALLOWED_ADDITIONS, BASELINE_COMMIT, BASELINE_PATH, CJK, PENDING_PATH, UNUSED_OWNERS, keyOfBaseline, literalMultiset, multisetDiff, pendingByFile, scan, type JaRow } from '../scripts/i18n/scan-ja.mjs';
 
 interface Baseline { base: string; total: number; literals: Record<string, number> }
 interface Pending { total: number; files: Record<string, number> }
@@ -31,10 +31,10 @@ describe('日本語の字の保存（v0.11.0 S0・L1）', () => {
     const b = JSON.parse(readFileSync(BASELINE_PATH, 'utf8')) as Baseline;
     const d = multisetDiff(b.literals, literalMultiset(rows));
     expect(d.missing, '基準にあって今は無い字（書き換えか消し）').toEqual([]);
-    expect(d.extra.filter((e) => !ALLOWED_ADDITIONS.includes(e.key)), '基準に無い字（足すのは言語のボタンの字だけ）').toEqual([]);
+    expect(d.extra.filter((e) => !ALLOWED_ADDITIONS.includes(keyOfBaseline(e.key))), '基準に無い字（足すのは言語のボタンの字だけ）').toEqual([]);
   });
 
-  it('規則 R2・R5・R6・R7・R8・R9 の違反なし', () => {
+  it('規則 R2・R5・R6・R7・R8・R9・R10・R11 の違反なし', () => {
     expect(rules).toEqual([]);
   });
 

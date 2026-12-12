@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { scan, type JaRow } from '../scripts/i18n/scan-ja.mjs';
+import { keyOfBaseline, literalMultiset, multisetDiff, scan, type JaRow } from '../scripts/i18n/scan-ja.mjs';
 
 const LANG = `export type Lang = 'ja' | 'en';
 let cur: Lang = 'ja';
@@ -44,14 +44,34 @@ const TREE: Record<string, string> = {
   'i18n/en/bad-import.ts': `import { A_JA } from '../../ui/texts';\nexport const X = A_JA.length;\n`,
   'i18n/en/bad-export.ts': `export { C_JA } from '../../ui/texts';\n`,
   'i18n/en/bad-star.ts': `export * from '../../ui/texts';\n`,
-  'i18n/en/ok.ts': `import type { Lang } from '../lang';\nimport { isEn } from '../lang';\nexport const E: Record<string, string> = { 'キー': 'value' };\nexport function e(l: Lang): boolean { return l === 'en' && isEn(); }\n`,
+  'i18n/en/ok.ts': `import type { Lang } from '../lang';\nimport { isEn } from '../lang';\nexport const E: Record<string, string> = { 'キー': 'value' };\nexport function e(l: Lang): boolean { if (isEn()) { return l === 'en'; } return false; }\n`,
   'i18n/en/r7.ts': `export const V = '値';\n`,
   // 宣言の参照: 全部が選ばれている／一部だけ／参照なし
   'ui/owners.ts': `import { pick } from '../i18n/lang';\nimport { A_EN } from './texts';\nexport const OWN_JA = '持';\nexport function u1(): string { return pick(OWN_JA, A_EN); }\nexport const MIX_JA = '混';\nexport function u2(): string { return pick(MIX_JA, A_EN); }\nexport function u3(): string { return MIX_JA; }\nexport const NONE_JA = '無';\n`,
-  // 模擬の名の file: main.ts から読まれる物は画面の側
-  'main.ts': `import { simText } from './core/x-sim-y';\nexport const M = simText;\n`,
+  // 模擬の名の file: main.ts から読まれる物は画面の側（'.js' の指定でも）
+  'main.ts': `import { simText } from './core/x-sim-y';\nimport { qText } from './core/q-sim-r.js';\nexport const M = [simText, qText];\n`,
   'core/x-sim-y.ts': `export const simText = '模擬字';\n`,
+  'core/q-sim-r.ts': `export const qText = '模擬字二';\n`,
   'core/z-sim-w.ts': `export const zt = '遠字';\n`,
+  // 二度目の攻め（v0.11.0 S0）: 名前空間の export・import.meta・.ts でない file
+  'ui/ns-export.ts': `export * as TXT from './texts';\n`,
+  'ui/glob.ts': `const mods = (import.meta as unknown as { glob(p: string): unknown }).glob('./texts.ts');\nexport const G = mods;\n`,
+  'ui/leak.js': `export const leak = 1;\n`,
+  // R5: 名前の [ ] と .call（関数の本体の外・その場で呼ぶ）
+  'ui/r5-computed.ts': `${IMP}export const KEYS = { [isEn() ? 'Hull' : '船体'](): number { return 1; } };\n`,
+  'ui/r5-call.ts': `${IMP}export const A = (function (): string { return isEn() ? 'T' : '魚雷'; }).call(undefined);\n`,
+  // R10: isEn・pick を呼び出しの外で使う
+  'ui/r10.ts': `import { isEn, pick } from '../i18n/lang';\nconst en = isEn;\nexport function f(): string { return en() ? 'a' : 'b'; }\nexport const L = { pick };\n`,
+  // R11: isEn() は三項か if の条件の全体だけ（if の then は英語・else は日本語）
+  'ui/r11.ts': `import { isEn } from '../i18n/lang';\nexport function g(): string { return !isEn() ? '否定' : 'x'; }\nexport function h(): string { if (isEn()) { return 'E'; } else { return '場合'; } }\n`,
+  // R6b: 英語の側に日本語の字を持つ宣言の参照（pick の取り違え）
+  'ui/texts6.ts': `export const MIX6_JA = '取違';\nexport const MIX6_EN = 'Swap';\n`,
+  'ui/r6b.ts': `import { pick } from '../i18n/lang';\nimport { MIX6_EN, MIX6_JA } from './texts6';\nexport function sw(): string { return pick(MIX6_EN, MIX6_JA); }\n`,
+  // R7b: 表の鍵は知っている日本語だけ・R8: src/i18n のどこでも外を値で読まない
+  'i18n/en/keys.ts': `export const K: Record<string, string> = { '既知': 'known', '未知の鍵': 'unknown' };\n`,
+  'i18n/bridge.ts': `export { A_JA } from '../ui/texts';\n`,
+  // F6: import の時に呼ぶ関数へ渡した字は、宣言の参照が選ばれていても選ばれていない
+  'ui/f6.ts': `import { pick } from '../i18n/lang';\nfunction register(s: string): string { return s; }\nexport const ROW = register('静音');\nexport function u(): string { return pick(ROW, 'Quiet'); }\n`,
 };
 
 let dir = '';
@@ -63,7 +83,7 @@ beforeAll(() => {
     mkdirSync(dirname(join(dir, f)), { recursive: true });
     writeFileSync(join(dir, f), body);
   }
-  ({ rows, rules } = scan({ src: dir }));
+  ({ rows, rules } = scan({ src: dir, knownJa: new Set(['キー', '既知']) }));
 }, 120_000);
 afterAll(() => {
   if (dir) rmSync(dir, { recursive: true, force: true });
@@ -73,7 +93,7 @@ const ruled = (code: string, file: string): boolean => rules.some((r) => r.start
 const row = (key: string): JaRow | undefined => rows.find((r) => r.key === key);
 
 describe('R5: import の時に走る所で isEn()・pick() を呼ばない', () => {
-  it.each(['ui/r5-direct.ts', 'ui/r5-map.ts', 'ui/r5-iife.ts', 'ui/r5-static-block.ts', 'ui/r5-static-prop.ts', 'ui/r5-default.ts', 'ui/alias.ts', 'ui/ns-lang.ts'])('%s は R5', (f) => {
+  it.each(['ui/r5-direct.ts', 'ui/r5-map.ts', 'ui/r5-iife.ts', 'ui/r5-static-block.ts', 'ui/r5-static-prop.ts', 'ui/r5-default.ts', 'ui/alias.ts', 'ui/ns-lang.ts', 'ui/r5-computed.ts', 'ui/r5-call.ts'])('%s は R5', (f) => {
     expect(ruled('R5', f), rules.join('\n')).toBe(true);
   });
 
@@ -88,7 +108,7 @@ describe('別名と名前空間の import・値の import()', () => {
     expect(row('乙')?.state).toBe('picked');
   });
 
-  it.each(['ui/ns-lang.ts', 'ui/ns-texts.ts', 'ui/dyn.ts'])('%s は R9', (f) => {
+  it.each(['ui/ns-lang.ts', 'ui/ns-texts.ts', 'ui/dyn.ts', 'ui/ns-export.ts', 'ui/glob.ts', 'ui/leak.js'])('%s は R9', (f) => {
     expect(ruled('R9', f), rules.join('\n')).toBe(true);
   });
 
@@ -118,6 +138,35 @@ describe('R2・R7・R8', () => {
   });
 });
 
+describe('二度目の攻めの形（R10・R11・R6b・R7b・R8 の範囲・F6）', () => {
+  it('isEn を値の別名に・pick を object の欄に入れると R10（2 つ）', () => {
+    expect(rules.filter((r) => r.startsWith('R10 ui/r10.ts')).length, rules.join('\n')).toBe(2);
+  });
+
+  it('!isEn() は R11・if (isEn()) の else は選ばれている', () => {
+    expect(ruled('R11', 'ui/r11.ts')).toBe(true);
+    expect(rules.filter((r) => r.startsWith('R11 ui/r11.ts')).length).toBe(1);
+    expect(row('場合')?.state).toBe('picked');
+  });
+
+  it('pick(EN, JA) の取り違えは R6（英語の側に日本語の字を持つ宣言）', () => {
+    expect(ruled('R6', 'ui/r6b.ts'), rules.join('\n')).toBe(true);
+  });
+
+  it('表の鍵の知らない日本語は R7b・知っている日本語は良い', () => {
+    expect(rules.filter((r) => r.startsWith('R7b i18n/en/keys.ts')).length, rules.join('\n')).toBe(1);
+    expect(rules.some((r) => r.startsWith('R7b i18n/en/ok.ts'))).toBe(false);
+  });
+
+  it('src/i18n のどこでも src/i18n の外を値で export … from すると R8', () => {
+    expect(ruled('R8', 'i18n/bridge.ts')).toBe(true);
+  });
+
+  it('import の時に関数へ渡した字は選ばれていない（F6）', () => {
+    expect(row('静音')?.state).toBe('unpicked');
+  });
+});
+
 describe('宣言の参照と分け方', () => {
   it('どの参照も選ばれている宣言は picked・一部だけなら unpicked・参照なしは unpicked', () => {
     expect(row('持')?.state).toBe('picked');
@@ -130,8 +179,18 @@ describe('宣言の参照と分け方', () => {
     expect(ruled('R5', 'ui/r5-map.ts')).toBe(true);
   });
 
-  it('模擬の名の file でも main.ts から読まれる物は ui・読まれない物は sim', () => {
+  it('模擬の名の file でも main.ts から読まれる物は ui（.js の指定でも）・読まれない物は sim', () => {
     expect(row('模擬字')?.cls).toBe('ui');
+    expect(row('模擬字二')?.cls).toBe('ui');
     expect(row('遠字')?.cls).toBe('sim');
+  });
+
+  it('基準の多重集合は分け方ごと（ui の字を dev の file へ動かすと消えた＋増えた）', () => {
+    const a = literalMultiset([{ file: 'ui/a.ts', line: 1, kind: 'str', key: '字', cls: 'ui', state: 'unpicked' }]);
+    const b = literalMultiset([{ file: 'config/a-data.ts', line: 1, kind: 'str', key: '字', cls: 'dev', state: 'unpicked' }]);
+    const d = multisetDiff(a, b);
+    expect(d.missing.length).toBe(1);
+    expect(d.extra.length).toBe(1);
+    expect(keyOfBaseline(d.missing[0]!.key)).toBe('字');
   });
 });

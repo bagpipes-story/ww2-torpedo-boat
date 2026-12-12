@@ -51,14 +51,31 @@ const I18N_DIR = 'i18n/';
 /** src に参照の無い（tests だけが使う）画面の字の宣言（file:名前）。'unused'＝ratchet に数えない（字は保存の基準に残る）。tests/i18n-literals が参照 0 のままかを見る */
 export const UNUSED_OWNERS = ['core/briefing.ts:PT_GUN_BRIEFING_JA'];
 
-function walk(d, out) {
+function walk(d, out, other = []) {
   for (const name of readdirSync(d).sort()) {
     const p = join(d, name);
-    if (statSync(p).isDirectory()) walk(p, out);
+    if (statSync(p).isDirectory()) walk(p, out, other);
     else if (p.endsWith('.ts') && !p.endsWith('.d.ts')) out.push(p);
+    else if (/\.(m?js|cjs|jsx|tsx)$/.test(p)) other.push(p);
   }
   return out;
 }
+
+/** 字の日本語（全角を含む文字列）を data/*.json から全部（src/i18n の表の鍵に使ってよい字＝R7b） */
+function dataJaStrings() {
+  const out = new Set();
+  const visit = (v) => {
+    if (typeof v === 'string') { if (CJK.test(v)) out.add(v); return; }
+    if (Array.isArray(v)) { for (const x of v) visit(x); return; }
+    if (v && typeof v === 'object') for (const x of Object.values(v)) visit(x);
+  };
+  const dataDir = join(REPO, 'data');
+  for (const f of readdirSync(dataDir).sort()) if (f.endsWith('.json')) visit(JSON.parse(readFileSync(join(dataDir, f), 'utf8')));
+  return out;
+}
+
+/** 基準の多重集合の鍵（分け方 \0 字）から字だけ */
+export const keyOfBaseline = (k) => k.slice(k.indexOf('\u0000') + 1);
 
 /** 型つきの program（tsconfig.json の設定。別の src の木では vite/client の型を読まない） */
 function makeProgram(files, own) {
@@ -106,7 +123,7 @@ function valueImport(st) {
 /** 相対の module の指定を file へ（.ts か /index.ts。無ければ null） */
 function resolveRel(fromFile, spec, have) {
   if (!spec.startsWith('.')) return null;
-  const base = join(dirname(fromFile), spec);
+  const base = join(dirname(fromFile), spec.replace(/\.m?js$/, ''));
   for (const c of [base, `${base}.ts`, join(base, 'index.ts')]) if (have.has(c)) return c;
   return null;
 }
@@ -148,6 +165,10 @@ function pickedPosition(n, lc) {
       if (p.whenFalse === a) return 'ja';
       if (p.whenTrue === a) return 'en';
     }
+    if (ts.isIfStatement(p) && isIsEnCall(p.expression)) {
+      if (p.elseStatement === a) return 'ja';
+      if (p.thenStatement === a) return 'en';
+    }
     if (isPickCall(p)) {
       if (p.arguments[0] === a) return 'ja';
       if (p.arguments[1] === a) return 'en';
@@ -175,7 +196,16 @@ function invokedAtOnce(fn) {
   let a = fn;
   while (a.parent && ts.isParenthesizedExpression(a.parent)) a = a.parent;
   const p = a.parent;
-  return !!p && (ts.isCallExpression(p) || ts.isNewExpression(p)) && (p.expression === a || (p.arguments ?? []).includes(a));
+  if (!p) return false;
+  if ((ts.isCallExpression(p) || ts.isNewExpression(p)) && (p.expression === a || (p.arguments ?? []).includes(a))) return true;
+  if (ts.isTaggedTemplateExpression(p) && p.tag === a) return true;
+  // (function () {…}).call(…)・.apply(…)・.bind(…)()
+  if (ts.isPropertyAccessExpression(p) && p.expression === a && p.parent && ts.isCallExpression(p.parent) && p.parent.expression === p) {
+    const m = p.name.text;
+    if (m === 'call' || m === 'apply') return true;
+    if (m === 'bind') { const c = p.parent; return !!c.parent && ts.isCallExpression(c.parent) && c.parent.expression === c; }
+  }
+  return false;
 }
 
 /** static の印があるか */
@@ -186,13 +216,26 @@ const isStatic = (n) => !!(ts.getCombinedModifierFlags(n) & ts.ModifierFlags.Sta
  * constructor・instance の欄の初期値（作る時に走る）は境
  */
 function atModuleTop(n) {
-  for (let a = n.parent; a; a = a.parent) {
+  let prev = n;
+  for (let a = n.parent; a; prev = a, a = a.parent) {
     if (ts.isSourceFile(a)) return true;
+    // 名前の [ ] の中と decorator は、その member を定義する時に走る（関数の本体の外）
+    const fromHead = a.name === prev || ts.isDecorator(prev);
     if (ts.isClassStaticBlockDeclaration(a)) continue;
-    if (ts.isPropertyDeclaration(a) && a.parent && ts.isClassLike(a.parent)) { if (isStatic(a)) continue; return false; }
-    if (ts.isFunctionLike(a)) { if (invokedAtOnce(a)) continue; return false; }
+    if (ts.isPropertyDeclaration(a) && a.parent && ts.isClassLike(a.parent)) { if (isStatic(a) || fromHead) continue; return false; }
+    if (ts.isFunctionLike(a)) { if (fromHead || invokedAtOnce(a)) continue; return false; }
   }
   return true;
+}
+
+/** import の時に走る call・new の引数の中の字か（file の頭の宣言の初期値の中で、関数の境を越えずに。R5 の後の owner の数え＝F6） */
+function importTimeCallArg(n) {
+  let prev = n;
+  for (let a = n.parent; a && !ts.isSourceFile(a); prev = a, a = a.parent) {
+    if (ts.isFunctionLike(a) && !invokedAtOnce(a)) return false;
+    if ((ts.isCallExpression(a) || ts.isNewExpression(a)) && (a.arguments ?? []).includes(prev)) return true;
+  }
+  return false;
 }
 
 /** pick() に渡してよい参照の鎖か（識別子か this から . と [字・数・識別子] だけ。呼び出しを含まない） */
@@ -218,7 +261,7 @@ function isDev(n, checker) {
     if (ts.isNewExpression(a) && /Error$/.test(a.expression.getText())) return true;
     if (ts.isCallExpression(a)) {
       const t = a.expression.getText();
-      if (/^console\./.test(t) || /Error$/.test(t)) return true;
+      if (/^console\./.test(t)) return true;
       const sig = checker.getResolvedSignature(a);
       if (sig) {
         const rt = checker.getReturnTypeOfSignature(sig);
@@ -256,7 +299,14 @@ function inTypePosition(id) {
 export function scan(opts = {}) {
   const srcDir = opts.src ?? SRC;
   const own = srcDir === SRC;
-  const files = walk(srcDir, []);
+  const otherFiles = [];
+  const files = walk(srcDir, [], otherFiles);
+  // R7b: src/i18n の表の日本語の鍵は、基準の日本語の字か data の日本語の字のどれか（本当の src では基準と data・一時の木では opts.knownJa があれば）
+  let knownJa = opts.knownJa ?? null;
+  if (!knownJa && own) {
+    knownJa = dataJaStrings();
+    try { for (const k of Object.keys(JSON.parse(readFileSync(BASELINE_PATH, 'utf8')).literals)) knownJa.add(keyOfBaseline(k)); } catch { /* 基準が無い時（--write-baseline の前） */ }
+  }
   const program = makeProgram(files, own);
   const relOf = (f) => relative(srcDir, f).split(sep).join('/');
   const checker = program.getTypeChecker();
@@ -264,6 +314,9 @@ export function scan(opts = {}) {
   const { isIsEnCall, isPickCall } = lc;
   const sources = files.map((f) => program.getSourceFile(f)).filter(Boolean);
   const reached = reachableFromMain(srcDir, sources);
+  /** isEn・pick の記号か（lang.ts で宣言した物。別名は元へ） */
+  const isLangFn = (s) => !!s && (s.name === 'isEn' || s.name === 'pick') && !!s.declarations && s.declarations.length > 0 && relOf(s.declarations[0].getSourceFile().fileName) === LANG_MODULE;
+  const langIds = [];
   // 宣言の記号 → 参照の node（file を跨いで。import の別名は元へ）
   const refs = new Map();
   const symOf = (id) => {
@@ -282,6 +335,7 @@ export function scan(opts = {}) {
         if (!isDeclName && !isSpec && !isMember && !inTypePosition(n)) {
           const s = symOf(n);
           if (s) { const l = refs.get(s); if (l) l.push(n); else refs.set(s, [n]); }
+          if (isLangFn(s)) langIds.push(n);
         }
       }
       ts.forEachChild(n, visit);
@@ -320,6 +374,18 @@ export function scan(opts = {}) {
   };
   const rows = [];
   const rules = [];
+  for (const f of otherFiles) rules.push(`R9 ${relOf(f)}: src に .ts でない module（参照を数えられない。.ts にする）`);
+  // R10: isEn・pick は呼び出しの callee としてだけ使う（値の別名・object の欄・callback・.call などにしない＝見分けられない呼び出しを作らない）
+  for (const id of langIds) {
+    let e = id;
+    while (e.parent && (ts.isParenthesizedExpression(e.parent) || ts.isNonNullExpression(e.parent) || ts.isAsExpression(e.parent) || (ts.isSatisfiesExpression && ts.isSatisfiesExpression(e.parent)))) e = e.parent;
+    const p = e.parent;
+    const direct = p && ts.isCallExpression(p) && p.expression === e && e === id;
+    if (!direct) rules.push(`R10 ${relOf(id.getSourceFile().fileName)}:${id.getSourceFile().getLineAndCharacterOfPosition(id.getStart()).line + 1}: ${id.text} を呼び出しの外で使っている（${p ? p.getText().slice(0, 40) : ''}）。isEn()・pick(…) と直に呼ぶ`);
+  }
+  // 画面の日本語の字を持つ宣言の記号（R6b: 英語の側にその参照を置かない）。字の行を作る時に集める
+  const jaOwners = new Set();
+  const enRefs = [];
   for (const sf of sources) {
     const rel = relOf(sf.fileName);
     const inI18n = rel.startsWith(I18N_DIR);
@@ -337,8 +403,18 @@ export function scan(opts = {}) {
           }
         }
       }
-      // R8: src/i18n/en の値の import と export … from
-      if (rel.startsWith('i18n/en/') && (ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) && n.moduleSpecifier && valueImport(n)) {
+      // R11: isEn() は三項の条件か if の条件の全体だけ（!isEn()・=== ・&& ・引数にしない＝日本語と英語の側を取り違えない）
+      if (ts.isCallExpression(n) && isIsEnCall(n)) {
+        let e = n;
+        while (e.parent && ts.isParenthesizedExpression(e.parent)) e = e.parent;
+        const p = e.parent;
+        const ok = p && ((ts.isConditionalExpression(p) && p.condition === e) || (ts.isIfStatement(p) && p.expression === e));
+        if (!ok) rules.push(`R11 ${rel}:${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1}: isEn() は三項か if の条件の全体だけ（${p ? p.getText().slice(0, 40) : ''}）`);
+      }
+      // R6b の材料: 英語の側（isEn() ? の whenTrue・if の then・pick の 2 つ目）の識別子
+      if (ts.isIdentifier(n) && !inI18n && !(ts.isPropertyAccessExpression(n.parent) && n.parent.name === n) && pickedPosition(n, lc) === 'en') enRefs.push(n);
+      // R8: src/i18n の値の import と export … from（src/i18n の中だけ）
+      if (inI18n && (ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) && n.moduleSpecifier && valueImport(n)) {
         const spec = n.moduleSpecifier.text;
         const tRel = relative(srcDir, join(dirname(sf.fileName), spec)).split(sep).join('/');
         if (!spec.startsWith('.') || !tRel.startsWith(I18N_DIR)) rules.push(`R8 ${rel}: '${spec}' を値で ${ts.isImportDeclaration(n) ? 'import' : 'export … from'} している（src/i18n の外は import type だけ）`);
@@ -349,6 +425,14 @@ export function scan(opts = {}) {
       }
       if (ts.isCallExpression(n) && n.expression.kind === ts.SyntaxKind.ImportKeyword) {
         rules.push(`R9 ${rel}:${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1}: 値の import() で読んでいる（静的な import にする）`);
+      }
+      if (ts.isExportDeclaration(n) && n.moduleSpecifier && n.moduleSpecifier.text.startsWith('.') && n.exportClause && ts.isNamespaceExport(n.exportClause)) {
+        rules.push(`R9 ${rel}:${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1}: '${n.moduleSpecifier.text}' を export * as で出している（名前を並べる）`);
+      }
+      if (ts.isCallExpression(n) && n.expression !== undefined) {
+        let r = n.expression;
+        while (ts.isPropertyAccessExpression(r) || ts.isElementAccessExpression(r) || ts.isParenthesizedExpression(r) || ts.isAsExpression(r) || ts.isNonNullExpression(r)) r = r.expression;
+        if (ts.isMetaProperty(r) && r.keywordToken === ts.SyntaxKind.ImportKeyword) rules.push(`R9 ${rel}:${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1}: import.meta の関数（${n.expression.getText().slice(0, 40)}）で module を読んでいる（静的な import にする）`);
       }
       const key = literalKey(n);
       if (key !== null && CJK.test(key)) {
@@ -361,6 +445,7 @@ export function scan(opts = {}) {
           const p = n.parent;
           const isKey = (ts.isPropertyAssignment(p) && p.name === n) || ts.isComputedPropertyName(p);
           if (!isKey && !ALLOWED_ADDITIONS.includes(key)) rules.push(`R7 ${rel}:${line}: src/i18n の日本語の字は表の鍵だけ（${key.slice(0, 30)}）`);
+          else if (isKey && knownJa && !knownJa.has(key)) rules.push(`R7b ${rel}:${line}: 表の鍵の日本語が画面の日本語の字にも data にも無い（${key.slice(0, 30)}）`);
         } else {
           cls = classOf(rel, n, checker, reached.has(sf.fileName));
           const pos = pickedPosition(n, lc);
@@ -372,8 +457,9 @@ export function scan(opts = {}) {
             if (o && UNUSED_OWNERS.includes(uKey)) {
               state = 'unused';
               if (!unusedSeen.has(uKey)) unusedSeen.set(uKey, outsideRefs(o));
-            } else state = o && ownerPicked(o) ? 'picked' : 'unpicked';
+            } else state = o && !importTimeCallArg(n) && ownerPicked(o) ? 'picked' : 'unpicked';
           }
+          if (cls === 'ui') { const o = ownerNameOf(n); const s = o ? symOf(o) : null; if (s) jaOwners.add(s); }
         }
         rows.push({ file: rel, line, kind, key, cls, state });
         if (ts.isTemplateExpression(n)) { for (const s of n.templateSpans) visit(s.expression); return; }
@@ -383,14 +469,19 @@ export function scan(opts = {}) {
     };
     visit(sf);
   }
+  // R6b: 英語の側に、画面の日本語の字を持つ宣言の参照（pick(EN, JA) の取り違え・英語の側で日本語の関数を呼ぶ）
+  for (const id of enRefs) {
+    const s = symOf(id);
+    if (s && jaOwners.has(s)) rules.push(`R6 ${relOf(id.getSourceFile().fileName)}:${id.getSourceFile().getLineAndCharacterOfPosition(id.getStart()).line + 1}: 英語の側に日本語の字を持つ ${id.text} の参照`);
+  }
   const unusedRefs = own ? UNUSED_OWNERS.filter((k) => unusedSeen.get(k) !== 0) : [];
   return { rows, rules, unusedRefs };
 }
 
-/** 保存の基準の多重集合（src/i18n の外の日本語の字の中身 → 数） */
+/** 保存の基準の多重集合（src/i18n の外の日本語の字の「分け方 \0 中身」→ 数。分け方も固める＝ui の字を名前で dev・sim・lab の file へ動かすと消えた＋増えたになる） */
 export function literalMultiset(rows) {
   const m = {};
-  for (const r of rows) if (r.cls !== 'i18n' && r.state !== 'en') m[r.key] = (m[r.key] ?? 0) + 1;
+  for (const r of rows) if (r.cls !== 'i18n' && r.state !== 'en') { const k = `${r.cls}\u0000${r.key}`; m[k] = (m[k] ?? 0) + 1; }
   return m;
 }
 

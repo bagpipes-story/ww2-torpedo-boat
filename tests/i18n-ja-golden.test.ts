@@ -27,8 +27,12 @@ function jaStrings(v: unknown, path: string, out: [string, string][], seen: Set<
 const sha = (s: string): string => createHash('sha256').update(s).digest('hex').slice(0, 16);
 
 let modules: Golden['modules'] = {};
+/** 全部の module を読む間に isEn・pick を呼んだ数（v0.11.0 S1。import の時に言語を選ぶと Boot が言語を決める前に固まる＝R5 の構文で見えない形も） */
+let importCalls = -1;
 beforeAll(async () => {
   const files = [...new Set(scan().rows.filter((r) => r.cls === 'ui').map((r) => r.file))].sort();
+  const lang = (await import(pathToFileURL(join(SRC, 'i18n/lang.ts')).href)) as { langCallCount(): number };
+  const c0 = lang.langCallCount();
   const out: Golden['modules'] = {};
   for (const f of files) {
     let mod: Record<string, unknown>;
@@ -47,6 +51,7 @@ beforeAll(async () => {
     out[f] = ex;
   }
   modules = out;
+  importCalls = lang.langCallCount() - c0;
   if (process.env.UPDATE_I18N === '1') writeFileSync(GOLDEN_PATH, JSON.stringify({ base: BASELINE_COMMIT, modules }, null, 1) + '\n');
 }, 120_000);
 
@@ -62,6 +67,10 @@ describe('書き出した日本語の値（v0.11.0 S0・L2）', () => {
     const unimportable = (m: Golden['modules']): string[] => Object.keys(m).filter((k) => m[k] === 'unimportable').sort();
     expect(pairs(modules), '書き出した日本語の値が変わった（名前 sha）').toEqual(pairs(g.modules));
     expect(unimportable(modules)).toEqual(unimportable(g.modules));
+  });
+
+  it('どの module も import の間に isEn()・pick() を呼ばない（Boot が言語を決める前に文が固まらない）', () => {
+    expect(importCalls).toBe(0);
   });
 
   it('Node で読める module が大半で、起動時に組む値も見ている', () => {
