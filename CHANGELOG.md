@@ -43,6 +43,15 @@
   - 門（A＝2a7ce73・B＝S1 の木）: screens-ab 138/138 同じ（言語のボタンを除く）・en-sweep 12/12・hud-ab 85/85・ab-replay 137/137・brief-result 違反 0・g2 17/17。npm test 全部 pass。
   - 実機テスト結果（S1）: 2026-12-12（ビルド aea7775）「OKです。次へ進めてください」→ **S2**（Briefing・史実メモ・一時停止）。
   - 既知の制約: 英語は Title だけ（Briefing・任務・Result・ストア・殴り込みは日本語のまま＝S2〜S6）。英語の文は Claude が書いた（ネイティブの校正は v1.0 の前）。何も選んでいない時の言語は端末の言語の 1 つ目（ホーム画面のアプリで端末と違う値を返す報告が iOS 18 に 1 件＝実機で確かめる。違えば Title のボタンで切り替えれば覚える。Safari とホーム画面のアプリは保存が別）。
+- **S2（Briefing・史実メモ・一時停止。2026-12-12）**: 日本語の画面は v0.10.4 と同じ（門で確かめた）。英語は Title・Briefing・一時停止（任務の HUD・Result・ストア・殴り込みの画面は日本語のまま＝S3〜S6）。
+  - Briefing の英語: 6 行（Goal・Success・Moon|Time・Enemy・Hazards・Terms）と History。行は `core/briefing-en.ts` の briefingRowsEn（日本語の briefingRows と同じ分かれ・同じ鍵）、句は `src/i18n/en/briefing.ts`（方角・敵と危険の名は id ごと・砲の名・見越し点の段・夜明け・兵装・揚陸・卯月・退避・救助・レーダー・空からの見え方）。英語の時は `systems/briefing-numbers` が BriefingNumbers の *Ja の鍵に英語の句を入れる（`isEn() ? 英語 : 日本語`。数と鍵の有る無しは同じ）。副題は長い日付 · 場所 · Hard · Historical mode（「← Missions」の手前まで縮める）・ボタン Sortie・← Missions・装備 Gear: Default／Custom（Stock gear · Tap to switch・品の短い名）・金の杯 Hard · Hist. · Default。出撃前の港内空襲の 2 択も英語（今の遊べる任務には出ない）。
+  - 任務の英語の文（`src/i18n/en/data-missions.ts`）: 13 任務の目的・成功・史実メモとハードの文 4 つ・月の言い換え 6 つ。下書き 4 組と照合 4 組（事実と数・人物名・字・長さ）を通した文。日本語の事実と数を保った要約（史実メモは約 90〜390 字）。
+  - 置き方（設計の既定）: 英語は同じ中身が日本語より横に長いので、行 20 px・史実メモ 18 px（日本語は 24・20 px のまま）。値の列（x 160・幅 1,056）は日本語と同じ。史実メモの下端は出撃のボタンの上 8 px（576）まで＝英語の一番下は 544 px（実測）。
+  - 一時停止の英語（`src/i18n/en/pause.ts`）: Paused・Mission paused (…)・Resume・Quit mission・Hold 1 s → missions・Sound／Music（Title と同じ語）・殴り込みは Quit sortie・Hold 1 s → setup・Raid paused (…)・全体方針の段 Doctrine (applies to squads not yet on their attack run) と Assault・Decoy + Stealth・Envelop・Waves・Auto（`src/i18n/en/raid.ts`）。
+  - 試験: `tests/i18n-briefing`（`tests/briefing-en-kit` の全部の夜＝13 任務 × 難易度 × 史実モード × 4 夜 × 見越し点の句の 4 つの状態＝768: 英語の字だけ・行の数が日本語と同じ〔言い換え「22時半」「06:33」「第二」を揃え、0 と 1 は数えない〕・表に全部の任務の文がある・人物名と艇の番号なし・史実メモの下端 ≤ 576〔1 字狭い幅でも〕・ラベル・副題・杯・ボタン・装備・一時停止の幅）。英語の画面の網 `en-sweep` に Briefing（13 任務 × 難易度 × 史実モード・杯・装備の切り替え・見越し点 3 回）と一時停止（任務 3 つ・殴り込み）＝52 件。
+  - 見直し（日本語の画面・英語の文・試験と規則の 3 つの目と反証）: 本物と確かめた 13 件を直した＝英語の字の決まりに ← と −（日本語の画面と同じ字）・数と単位を NBSP（「4⏎torpedoes」と割れた）・jp_06 の「anchored」（止まった）→「at the anchorage」（泊地の。敵は 18 kt で横切る）・jp_03 の波を機の数が先の形に（「2-plane flights ×3 at once → 3-plane ×3 …」）・卯月の句の区切り・試験が見越し点の英語の一番長い形（3 任務で入）を測っていなかった・網の一時停止のボタンの押しが効いていなかった（開いて 300 ms の前に押していた）など。日本語の画面を変える指摘は 0。
+  - 門（A＝2a7ce73・B＝S2 の木）: screens-ab 138/138 同じ・hud-ab 85/85・ab-replay 137/137・brief-result 違反 0・g2 同じ・en-sweep 52/52。npm test 全部 pass（5,364）。
+  - 既知の制約: 任務の HUD（上中央の文・ボタン・端の印）・Result・ストア・殴り込みの戦闘と編成の画面は日本語のまま（S3〜S6。一時停止の後ろに見える HUD も日本語）。英語の文は Claude が書いた（ネイティブの校正は v1.0 の前）。英語の Briefing の字は日本語より 1 段小さい（行 20 px・史実メモ 18 px＝iPhone の横持ちで約 13・12 pt）。
 
 ## v0.10.4 — 2026-12-09〜11（敵艦隊の増強・S0: 金剛型・大和型・妙高型・長良型と手作りの 6〜10 面・S1: 4 艦の絵・IP1: 戦艦 3 艦の平面形・IP2: 重巡と軽巡の平面形・IP3: 艦首の先の丸み・S2a: 夜の水上機・S2b: 警告・音・機銃で水上機を撃つ・11 面から機が増える・S2c: 水上機母艦 日進・IP4: 機銃が水上機を撃つ距離 800 m・S3: 11 面から艦の数と種類で伸びる＝捷一号の艦＋武蔵）
 
