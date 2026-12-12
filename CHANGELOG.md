@@ -41,6 +41,7 @@
   - 試験: tests/i18n-lang（決めの順・既定は日本語・部品）・tests/i18n-title（英語の字だけ・幅・縮めて 0.8 倍以上・16 px 以上・13 任務とキャンペーンが表にある・英語でも日付の検査）・title-grid と title-sound の配線の行を新しい形に。ヘッドレスの英語の網 `scripts/headless/en-sweep.mjs`（Title 6 件 × 幅 2: 漢字・かな・画面の外・ボタンの外・16 px・切り替えの往復で日本語の Title が同じ・Boot の前の isEn 0 回。v0.10.4 のビルドで回すと日本語を全部見つけて落ちる＝確かめた）を門 gate.sh に足した。
   - 見直し（3 つの目＋反証）: 日本語の画面の差 0（MenuButton の titleRight は width × scaleX＝日本語は今の width のまま。Text の resolution が RENDER_SCALE なので displayWidth は使わない）。直したのは英語の文 4 つ（未解放の条件 Survive → Return from＝帰投で数える・状態 Sortie → Briefing →＝押すと Briefing・stick steers → drives＝向きと速さ・短い場所の揃え）と、任務の行の日付の書式の検査を英語でも（formatDateJa を分かれの前に）。
   - 門（A＝2a7ce73・B＝S1 の木）: screens-ab 138/138 同じ（言語のボタンを除く）・en-sweep 12/12・hud-ab 85/85・ab-replay 137/137・brief-result 違反 0・g2 17/17。npm test 全部 pass。
+  - 実機テスト結果（S1）: 2026-12-12（ビルド aea7775）「OKです。次へ進めてください」→ **S2**（Briefing・史実メモ・一時停止）。
   - 既知の制約: 英語は Title だけ（Briefing・任務・Result・ストア・殴り込みは日本語のまま＝S2〜S6）。英語の文は Claude が書いた（ネイティブの校正は v1.0 の前）。何も選んでいない時の言語は端末の言語の 1 つ目（ホーム画面のアプリで端末と違う値を返す報告が iOS 18 に 1 件＝実機で確かめる。違えば Title のボタンで切り替えれば覚える。Safari とホーム画面のアプリは保存が別）。
 
 ## v0.10.4 — 2026-12-09〜11（敵艦隊の増強・S0: 金剛型・大和型・妙高型・長良型と手作りの 6〜10 面・S1: 4 艦の絵・IP1: 戦艦 3 艦の平面形・IP2: 重巡と軽巡の平面形・IP3: 艦首の先の丸み・S2a: 夜の水上機・S2b: 警告・音・機銃で水上機を撃つ・11 面から機が増える・S2c: 水上機母艦 日進・IP4: 機銃が水上機を撃つ距離 800 m・S3: 11 面から艦の数と種類で伸びる＝捷一号の艦＋武蔵）
