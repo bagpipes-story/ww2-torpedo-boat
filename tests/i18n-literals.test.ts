@@ -1,20 +1,23 @@
 // v0.11.0 S0（英語版の網 L1）: src の日本語の字は、英語を足しても 1 字も変わらない（動かすのは良い）。走査は scripts/i18n/scan-ja.mjs（構文木・型検査器）。
 // - 保存: src/i18n の外の日本語の字の多重集合が基準（tests/fixtures/i18n/ja-literals.json＝2a7ce73）と同じ。足してよいのは Title の言語のボタンの字だけ。
-// - 規則: R2 pick() の引数は参照か字だけ・R5 isEn()・pick() を file の頭で呼ばない・R6 英語の側に日本語の字なし・R7 src/i18n の日本語の字は表の鍵だけ・
-//   R8 src/i18n/en は src/i18n の外を値で import しない。
-// - ratchet: file ごとの英語で選ばれていない画面の字の数が tests/fixtures/i18n/pending.json と同じ（英語を足したら node scripts/i18n/scan-ja.mjs --write-pending で減らす）。
+// - 規則: R2 pick() の引数は参照か字だけ・R5 isEn()・pick() を import の時に走る所で呼ばない・R6 英語の側に日本語の字なし・R7 src/i18n の日本語の字は表の鍵だけ・
+//   R8 src/i18n/en は src/i18n の外を値で import・export … from しない・R9 src の module を import * as と値の import() で読まない（規則ごとの形は tests/i18n-scan-rules）。
+// - ratchet: file ごとの英語で選ばれていない画面の字の数は増えない（増えたら英語の選びが外れたか dev の字が ui になった）・減ったら pending.json を
+//   node scripts/i18n/scan-ja.mjs --write-pending で書き直す。tests だけが使う宣言（UNUSED_OWNERS）は数えず、src の参照が 0 のままかを見る。
+// - この網が見ない物: 関数の中の字の位置の入れ替え・`${}` の式の変更・data/*.json の字＝画面の A/B（scripts/headless/screens-ab ほか）と単体の試験が見る。
 // 後の版で日本語の文そのものを変える時は --write-baseline で基準を作り直し、CHANGELOG に書く（v0.11.0 の間は作り直さない）。
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ALLOWED_ADDITIONS, BASELINE_COMMIT, BASELINE_PATH, CJK, PENDING_PATH, literalMultiset, multisetDiff, pendingByFile, scan, type JaRow } from '../scripts/i18n/scan-ja.mjs';
+import { ALLOWED_ADDITIONS, BASELINE_COMMIT, BASELINE_PATH, CJK, PENDING_PATH, UNUSED_OWNERS, literalMultiset, multisetDiff, pendingByFile, scan, type JaRow } from '../scripts/i18n/scan-ja.mjs';
 
 interface Baseline { base: string; total: number; literals: Record<string, number> }
 interface Pending { total: number; files: Record<string, number> }
 
 let rows: JaRow[] = [];
 let rules: string[] = [];
+let unusedRefs: string[] = [];
 beforeAll(() => {
-  ({ rows, rules } = scan());
+  ({ rows, rules, unusedRefs } = scan());
 }, 120_000);
 
 describe('日本語の字の保存（v0.11.0 S0・L1）', () => {
@@ -31,15 +34,27 @@ describe('日本語の字の保存（v0.11.0 S0・L1）', () => {
     expect(d.extra.filter((e) => !ALLOWED_ADDITIONS.includes(e.key)), '基準に無い字（足すのは言語のボタンの字だけ）').toEqual([]);
   });
 
-  it('規則 R2・R5・R6・R7・R8 の違反なし', () => {
+  it('規則 R2・R5・R6・R7・R8・R9 の違反なし', () => {
     expect(rules).toEqual([]);
   });
 
-  it('ratchet: file ごとの英語で選ばれていない画面の字の数が pending.json と同じ', () => {
+  it('ratchet: file ごとの英語で選ばれていない画面の字の数は増えない', () => {
+    const p = JSON.parse(readFileSync(PENDING_PATH, 'utf8')) as Pending;
+    const now = pendingByFile(rows);
+    const up = Object.entries(now).filter(([f, n]) => n > (p.files[f] ?? 0)).map(([f, n]) => `${f} ${p.files[f] ?? 0}→${n}`);
+    expect(up, 'pending が増えた（英語の選びが外れたか、dev の字が ui になった）。直す。書き直すのはわけを CHANGELOG に書いて --write-pending --allow-increase').toEqual([]);
+  });
+
+  it('ratchet: 減ったら pending.json を書き直してある（同じ）', () => {
     const p = JSON.parse(readFileSync(PENDING_PATH, 'utf8')) as Pending;
     const now = pendingByFile(rows);
     expect(now, '英語を足したら node scripts/i18n/scan-ja.mjs --write-pending').toEqual(p.files);
     expect(Object.values(now).reduce((a, n) => a + n, 0)).toBe(p.total);
+  });
+
+  it('tests だけが使う画面の字の宣言（UNUSED_OWNERS）は src の参照が 0 のまま', () => {
+    expect(unusedRefs, 'src から使うようになったら UNUSED_OWNERS から外す（英語を選ぶ）').toEqual([]);
+    for (const k of UNUSED_OWNERS) expect(rows.some((r) => `${r.file}:` === k.slice(0, k.indexOf(':') + 1) && r.state === 'unused'), k).toBe(true);
   });
 });
 
@@ -65,8 +80,7 @@ describe('走査の分け方（v0.11.0 S0）', () => {
     expect(rows.every((r) => CJK.test(r.key))).toBe(true);
   });
 
-  it('同じ名前のほかの関数（音楽の pick・殴り込みの pick）は英語の選びに数えない', () => {
-    // src/i18n/lang.ts が無い間は何も選ばれていない
-    expect(rows.filter((r) => r.state === 'picked')).toEqual([]);
+  it('模擬の名の file でも main.ts から読まれる物は画面の側（今の 3 つは日本語の字なし）', () => {
+    for (const f of ['core/convoy-sim-gunboat.ts', 'core/evac-sim-aa.ts', 'core/pt-sim-policy.ts']) expect(rows.filter((r) => r.file === f && r.cls === 'sim'), f).toEqual([]);
   });
 });

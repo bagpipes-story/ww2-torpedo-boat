@@ -1,6 +1,6 @@
 {
  "note": "v0.11.0: file ごとの英語で選ばれていない画面の日本語の字の数（scripts/i18n/scan-ja.mjs）。英語を足すたびに減らす。S7 で空",
- "total": 1284,
+ "total": 1283,
  "files": {
   "config/achieved-config.ts": 5,
   "config/control-toggle-config.ts": 4,
@@ -28,7 +28,7 @@
   "config/torpedo-defense-hud-config.ts": 2,
   "config/trophy-config.ts": 7,
   "config/ui-config.ts": 6,
-  "core/briefing.ts": 67,
+  "core/briefing.ts": 66,
   "core/dawn-air.ts": 8,
   "core/dawn-withdraw.ts": 5,
   "core/evac-briefing.ts": 11,

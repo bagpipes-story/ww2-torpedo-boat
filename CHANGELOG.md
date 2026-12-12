@@ -19,6 +19,16 @@
   - `scripts/headless/lib.mjs`: ブラウザの言語を既定で ja-JP に（Node と Chromium の既定は en-US＝英語版は端末の言語を読むので、今までの道具は日本語の端末として開く）・一時停止の下のシーンも写す・名前で物を除く（言語のボタン `lang-toggle`）・四角と Graphics も写す（opt を渡さない今までの道具の写しは同じ＝hud-ab 16/16 同じ）。
   - 門の台本 `scripts/i18n/gate.sh`（screens-ab・hud-ab 9 組・ab-replay 11 組・brief-result 5 つ・g2 の模擬の表。`QUICK=1` は短い組）。
   - 基準: site A は 2a7ce73（v0.10.4 のマージ）を git worktree で出してビルドした物。
+  - 網の見直し（読む役と、一時の worktree で 13 の書き換えを試す役の 2 つ＋それぞれの反証役）: 走査の抜け 11（反証で 2 つは問題でないと退けた）を直した。
+    ① import の時に走る所の isEn()（頭の `.map` の関数・IIFE・class の static ブロックと static の欄・`export default (() => …)()`）が R5 をすり抜け、その日本語が「選ばれている」と数えられた（hud-lines の STATUS_LABEL の形）→ その場で呼ぶ関数の式と static は頭と同じに見る（instance の欄と method は境）。
+    ② `import { isEn as en }`・`import * as L` の L.isEn() を見分けなかった → 書いた名前でなく宣言の記号で見分ける。③ 名前空間の import と値の import() は参照を数えられない → R9 で禁じる（今の src に無い）。
+    ④ R2 が `pick(fnJa(x).length, …)` を通した → 呼び出しを含む . の鎖は不可。⑤ R8 が `export … from` を見なかった。⑥ tests だけが使う `PT_GUN_BRIEFING_JA` は ratchet が 0 にならない → UNUSED_OWNERS（'unused'・src の参照が 0 のままかを試験）。
+    ⑦ 模擬の名の file でもゲームが読む 3 つ（core/convoy-sim-gunboat・evac-sim-aa・pt-sim-policy。今は日本語の字なし）→ main.ts から届く file は ui。⑧ ratchet は増えた時と減った時を分ける（増えたら止める・`--write-pending` も増えたら書かない）。
+    ⑨ 書き出しの日本語の試験は名前と値の多重集合で比べる（動かすのは良い）。⑩ 「何も選ばれていない」の試験は最初の英語で落ちるだけだった → 一時の木で同じ名前のほかの pick を試す形に。⑪ 網が見ない物（字の位置・式・data の字）を試験の頭に書いた。
+    規則ごとの形は新しい試験 `tests/i18n-scan-rules`（一時の小さな src の木で R2・R5・R6・R7・R8・R9・別名・名前空間・宣言の参照・模擬の届き）。ratchet は 1,284 → 1,283（UNUSED_OWNERS の 1 つ）。
+  - 見直しが S1 からに残した物（構文では見えない）: 頭の宣言から呼ぶ別の関数の中の isEn() は、lang.ts が import の間の呼び出しを数え、tests/i18n-ja-golden（全部の module を読む）が 0 を見る。data/*.json の画面の字（任務の名・場所・ストアの品・面の名など約 285）は id ごとの英語の表と、表が全部の id を持つかの試験。英語の画面の網は英語で画面を開いて Text に漢字・かなが入れば落とす台本（screens-ab を英語で）。
+  - ヘッドレスの道具の直し: 門の ab-replay（us04・us05・result）がバイトで同じビルドでも任務の終わりのフレームで ±1 ずれた（Phaser の TweenManager が壁の時計 Date.now で進む＝機の負荷で沈む絵の終わりがずれる。見直しを並べて回した時に出た）→ `lib.mjs` がページの Date.now を偽の時計から作る（REALDATE=1 で壁の時計）。brief-result の EVAC の「史実が 3 行でない」はハードが 4 行になった後も直していなかった（基準 2a7ce73 でも違反）→ ハードは 4 行。
+  - 門の全部（A＝2a7ce73 の site・B＝今の木。ビルドの中身は sw.js のほかバイトで同じ）: screens-ab 138/138 同じ（網 21/21・5/5）・hud-ab 9 組 85/85・ab-replay 11 組 137/137・brief-result 5 つ違反 0・g2 17/17。見直しの 4 役を並べて回しても同じ。
 
 ## v0.10.4 — 2026-12-09〜11（敵艦隊の増強・S0: 金剛型・大和型・妙高型・長良型と手作りの 6〜10 面・S1: 4 艦の絵・IP1: 戦艦 3 艦の平面形・IP2: 重巡と軽巡の平面形・IP3: 艦首の先の丸み・S2a: 夜の水上機・S2b: 警告・音・機銃で水上機を撃つ・11 面から機が増える・S2c: 水上機母艦 日進・IP4: 機銃が水上機を撃つ距離 800 m・S3: 11 面から艦の数と種類で伸びる＝捷一号の艦＋武蔵）
 

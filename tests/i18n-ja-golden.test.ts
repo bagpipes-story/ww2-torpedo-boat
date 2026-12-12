@@ -1,7 +1,8 @@
 // v0.11.0 S0（英語版の網 L2）: 画面の日本語の字を持つ module が書き出す値（起動時に組む STATUS_LABEL・DONE/FAIL・CONVOY_TARGET_LABEL なども）の
 // 日本語の字を集め、名前ごとの sha を基準（tests/fixtures/i18n/ja-exports.json＝2a7ce73）と比べる。字の保存（i18n-literals）は字の中身を、ここは組んだ後の値を見る。
 // module は動的な import（パスは文字列）で読む＝tsconfig.node の型検査は window を触る module を読まない。Phaser を import する module は Node で読めないので
-// 基準に「読めない」と書いておく（読めなくなった・読めるようになったも違い）。基準の作り直し（v0.11.0 の間はしない）: UPDATE_I18N=1 npx vitest run tests/i18n-ja-golden
+// 基準に「読めない」と書いておく（読めなくなった・読めるようになったも違い）。値は名前と sha の多重集合で比べる（同じ名前・同じ値の書き出しを別の file へ動かすのは良い）。
+// 基準の作り直し（v0.11.0 の間はしない）: UPDATE_I18N=1 npx vitest run tests/i18n-ja-golden
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -55,9 +56,12 @@ describe('書き出した日本語の値（v0.11.0 S0・L2）', () => {
     expect(g.base).toBe(BASELINE_COMMIT);
   });
 
-  it('画面の日本語の字を持つ module の書き出す値の日本語は基準と同じ（名前ごと）', () => {
+  it('画面の日本語の字を持つ module の書き出す値の日本語は基準と同じ（名前と値の多重集合・読めない module の組）', () => {
     const g = JSON.parse(readFileSync(GOLDEN_PATH, 'utf8')) as Golden;
-    expect(modules).toEqual(g.modules);
+    const pairs = (m: Golden['modules']): string[] => Object.values(m).flatMap((v) => (v === 'unimportable' ? [] : Object.entries(v).map(([n, h]) => `${n} ${h}`))).sort();
+    const unimportable = (m: Golden['modules']): string[] => Object.keys(m).filter((k) => m[k] === 'unimportable').sort();
+    expect(pairs(modules), '書き出した日本語の値が変わった（名前 sha）').toEqual(pairs(g.modules));
+    expect(unimportable(modules)).toEqual(unimportable(g.modules));
   });
 
   it('Node で読める module が大半で、起動時に組む値も見ている', () => {

@@ -5,7 +5,7 @@ export interface JaRow {
   kind: 'str' | 'tpl' | 'regex';
   key: string;
   cls: 'ui' | 'dev' | 'sim' | 'lab' | 'i18n';
-  state: 'picked' | 'unpicked' | 'en' | 'i18n';
+  state: 'picked' | 'unpicked' | 'unused' | 'en' | 'i18n';
 }
 export const REPO: string;
 export const SRC: string;
@@ -14,7 +14,8 @@ export const PENDING_PATH: string;
 export const BASELINE_COMMIT: string;
 export const CJK: RegExp;
 export const ALLOWED_ADDITIONS: readonly string[];
-export function scan(): { rows: JaRow[]; rules: string[] };
+export const UNUSED_OWNERS: readonly string[];
+export function scan(opts?: { src?: string }): { rows: JaRow[]; rules: string[]; unusedRefs: string[] };
 export function literalMultiset(rows: readonly JaRow[]): Record<string, number>;
 export function pendingByFile(rows: readonly JaRow[]): Record<string, number>;
 export function multisetDiff(base: Record<string, number>, now: Record<string, number>): { missing: { key: string; n: number }[]; extra: { key: string; n: number }[] };
