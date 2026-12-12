@@ -83,6 +83,7 @@ import { validateRaid, validateRaidAllyHits } from '../config/raid-data';
 import { US_PT_BOAT_REF } from '../config/pt-config';
 import { COAST_MARKER_COLOR } from '../config/hunt-config';
 import { HOME_COLOR, STICK_DEAD_ZONE, TARGET_MARKER_COLOR, TARGET_MARKER_SIZE } from '../config/ui-config';
+import { initLang } from '../systems/lang-storage';
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -90,6 +91,7 @@ export class BootScene extends Phaser.Scene {
   }
 
   create(): void {
+    initLang(); // v0.11.0 S1: 言語を決める（全部の import の後・どの文を作るより先。systems/lang-storage）
     this.registry.set(REGISTRY_KEY_DATA, gameData);
     // v0.5.2 までの端末のキャンペーンの解放の移し替え（v0.6.0）: どの任務より先に 1 回（?debug 直行でも）
     migrateLegacyUnlocks(gameData);

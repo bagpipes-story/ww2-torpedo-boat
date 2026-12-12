@@ -66,7 +66,7 @@ describe('書き出した日本語の値（v0.11.0 S0・L2）', () => {
     const pairs = (m: Golden['modules']): string[] => Object.values(m).flatMap((v) => (v === 'unimportable' ? [] : Object.entries(v).map(([n, h]) => `${n} ${h}`))).sort();
     const unimportable = (m: Golden['modules']): string[] => Object.keys(m).filter((k) => m[k] === 'unimportable').sort();
     expect(pairs(modules), '書き出した日本語の値が変わった（名前 sha）').toEqual(pairs(g.modules));
-    expect(unimportable(modules)).toEqual(unimportable(g.modules));
+    expect(unimportable(modules).filter((k) => k in g.modules), '基準の module が読めなくなった・読めるようになった（新しい module は数えない）').toEqual(unimportable(g.modules));
   });
 
   it('どの module も import の間に isEn()・pick() を呼ばない（Boot が言語を決める前に文が固まらない）', () => {
