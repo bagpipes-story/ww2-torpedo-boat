@@ -6,10 +6,10 @@ export const PAUSE_EN = {
   note: 'Mission paused (dawn clock, enemies, air raids and fuel all stop)',
   resume: 'Resume',
   quit: 'Quit mission',
-  quitSub: 'Hold 1 s · back to missions',
+  quitSub: 'Hold 1 s → missions',
   /** 殴り込み（行き先は編成の画面） */
   raidQuit: 'Quit sortie',
-  raidQuitSub: 'Hold 1 s · back to setup',
+  raidQuitSub: 'Hold 1 s → setup',
   raidNote: 'Raid paused (dawn clock and enemies stop)',
   doctrineLabel: 'Doctrine (squads not yet attacking switch first)',
 } as const;

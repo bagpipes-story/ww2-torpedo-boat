@@ -58,11 +58,17 @@ const lineH = (px: number): number => Math.ceil(px * 1.2);
 const ALLOWED = /^[\x20-\x7e·×—→✓° ]*$/;
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-/** 文の中の数（3 桁ごとの , を落とした値。英語は月の名も数に） */
+/**
+ * 文の中の数（3 桁ごとの , を落とした値）。言い換えを同じ数にそろえる: 英語の月の名は月の数・時刻「06:33」「22:30」は時と分（:00 は時だけ）、日本語の「22時半」は 22 と 30・
+ * 「第二」「第三」は 2・3。0 と 1 は数えない（英語は「one」「a single」「a」と言う）
+ */
 function numbers(s: string, en: boolean): number[] {
-  const out = [...s.matchAll(/\d+(?:[.,]\d+)*/g)].map((m) => Number(m[0].replace(/,/g, '')));
+  let t = s;
+  if (en) t = t.replace(/\b(\d{1,2}):(\d{2})\b/g, (_, h: string, m: string) => (m === '00' ? h : `${h} ${m}`));
+  else t = t.replace(/(\d+)時半/g, '$1 30').replace(/第二/g, ' 2 ').replace(/第三/g, ' 3 ');
+  const out = [...t.matchAll(/\d+(?:[.,]\d+)*/g)].map((m) => Number(m[0].replace(/,/g, '')));
   if (en) MONTHS.forEach((name, i) => { if (s.includes(name)) out.push(i + 1); });
-  return out.sort((a, b) => a - b);
+  return out.filter((n) => n > 1).sort((a, b) => a - b);
 }
 const uniq = (a: number[]): number[] => [...new Set(a)];
 

@@ -177,14 +177,14 @@ export const ARMS_BARGE_EN = 'Torpedoes pass under barges';
 export const ARMS_TRANSPORT_EN = 'Gun can sink transports';
 
 /** 米PT の任務の武器の句 */
-export const ptGunEn = (labelJa: string): string => `One ${gunLabelEn(labelJa)} (firing gives you away; torpedoes pass under PT boats)`;
+export const ptGunEn = (labelJa: string): string => `One ${gunLabelEn(labelJa)} (firing reveals you; torpedoes pass under PTs)`;
 export const NO_WEAPON_EN = 'Torpedoes pass under PT boats (do not fire)';
 export const patrolWeaponEn = (quietKt: number): string => `Gun rarely hits aircraft (stop and hide; turn at the drop)${SEP}Wake above ${Math.round(quietKt)} kt`;
 
 /** 停泊して揚陸する輸送船の任務（jp_04） */
 export const landingEn = (unloadS: number, hits: number): string =>
-  `You may wait in the home ring${SEP}Unloading ${Math.round(unloadS)} s (sinks after ${count(hits, 'hit')}; fight away from the transport; US PT torpedoes pass under you too)`;
-export const allyEn = (labelJa: string, dir: string): string => `Friendly ${ALLY_EN[labelJa] ?? labelJa} ${dir} of the transport lights up and fires on moving PTs`;
+  `You can wait in the home ring${SEP}Unloading ${Math.round(unloadS)} s (sinks after ${count(hits, 'hit')}; fight away from it; PT torpedoes pass under you too)`;
+export const allyEn = (labelJa: string, dir: string): string => `Friendly ${ALLY_EN[labelJa] ?? labelJa} ${dir} of the transport lights and shoots moving PTs`;
 
 /** 岸の陰の手がかり（ui/anchor-texts の ANCHOR_BRIEF_HINT_JA の英語） */
 export const ANCHOR_BRIEF_HINT_EN = 'approach from the shore shadow south of the anchored ships';
@@ -196,28 +196,28 @@ export const aimOffEn = (name: string): string => `${name} off (switch it on the
 export const aimOnEn = (name: string, next: string, left: number): string => `${name} available${next ? ` (${next.toLowerCase()} in ${count(left, 'more mission')})` : ''}`;
 
 /** 空襲下の退避（jp_03。core/evac-briefing の英語） */
-export const EVAC_SUCCESS_TAIL_EN = ' (when the raid ends, put your active squad in a cave or cover)';
+export const EVAC_SUCCESS_TAIL_EN = ' (raid ends: active squad in a cave or cover)';
 export const EVAC_FUEL_NOTE_EN = ' (not used during the raid)';
 export const EVAC_WEAPON_EN = 'Wingmen fire too (guns rarely hit aircraft)';
 export const EVAC_REPASS_EN = 'A formation comes back if there is time before the next wave';
-export const EVAC_RAID_HAZARD_EN = 'Harbor air raid (after a warning, formations target different squads)';
-export const evacAfterRaidEn = (planes: number): string => `Pursuit after the raid (${count(planes, 'aircraft', 'aircraft')})`;
+export const EVAC_RAID_HAZARD_EN = 'Harbor raid (warned; flights hit separate squads)';
+export const evacAfterRaidEn = (planes: number): string => `Post-raid pursuit (${count(planes, 'aircraft', 'aircraft')})`;
 export const evacClockEn = (durationS: number): string => `Raid ends in ${Math.round(durationS)} s`;
 export function evacDayRowEn(caves: number, covers: number): string {
   return covers > 0
-    ? `Exposed outside ${count(caves, 'cave')} and ${count(covers, 'cover', 'covers')}${SEP}cover can be spotted`
-    : `Exposed outside ${count(caves, 'cave')}`;
+    ? `Only ${count(caves, 'cave')} and ${count(covers, 'cover', 'covers')} hide you${SEP}cover can be spotted`
+    : `Only ${count(caves, 'cave')} hide you`;
 }
-/** 波と編隊（'4 waves (3 flights of 2 at once → 3×3 → 3×3 → 4×3)'） */
+/** 波と編隊（'4 waves (3 flights of 2 → 3×3 → 3×3 → 4×3)'。最初の波の編隊は同時） */
 export function evacEnemyRowEn(planes: readonly number[], flights: number): string {
   let rest = '';
   for (let i = 1; i < planes.length; i++) rest += ` → ${planes[i]}×${flights}`;
-  return `${count(planes.length, 'wave')} (${flights} ${plural(flights, 'flight')} of ${planes[0] ?? 0} at once${rest})`;
+  return `${count(planes.length, 'wave')} (${flights} ${plural(flights, 'flight')} of ${planes[0] ?? 0}${rest})`;
 }
 
 /** 救助の任務（us_07。ui/rescue-texts の英語） */
 export const rescueClockEn = (durationS: number, tail: string): string => `Rescue time ${Math.round(durationS)} s${tail}`;
-export const rescueWeaponEn = (labelJa: string, ptName: string): string => `Guns ${gunLabelEn(labelJa)} (firing gives you away; torpedoes pass under ${ptName})`;
+export const rescueWeaponEn = (labelJa: string, ptName: string): string => `Guns ${gunLabelEn(labelJa)} (firing reveals you; torpedoes pass under ${ptName})`;
 
 /** Briefing の金の杯の語（ハード × 史実 × 装備デフォルトで達成。ハードの違いの無い任務は史実 × デフォルト） */
 export const BRIEF_TROPHY_EN = { hard: 'Hard · Hist. · Default', plain: 'Hist. · Default' } as const;

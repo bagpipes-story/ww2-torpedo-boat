@@ -18,7 +18,7 @@ export const STORE_SHORT_EN: Readonly<Record<string, string>> = {
 export const LOADOUT_EN = {
   defaultTitle: 'Gear: Default',
   customTitle: 'Gear: Custom',
-  defaultSub: 'Historical loadout · Tap to switch',
+  defaultSub: 'Stock gear · Tap to switch',
   /** 入らない時の「ほか n」 */
   more: (n: number): string => `+${n} more`,
 } as const;
