@@ -6,10 +6,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
+import { hasHardVariant } from '../src/config/mission-data';
 import { BRIEF_TROPHY_LABEL_PX_EN, BRIEF_TROPHY_PX, briefTrophyLayout } from '../src/config/trophy-config';
 import { EN_FIT_MIN_SCALE } from '../src/config/lang-config';
 import { setLang } from '../src/i18n/lang';
-import { BRIEF_EN, BRIEF_TROPHY_EN, ENEMIES_EN, RISKS_EN } from '../src/i18n/en/briefing';
+import { AIM_LEVELS_EN, BRIEF_EN, BRIEF_LABELS_EN, BRIEF_TROPHY_EN, ENEMIES_EN, RAID_EN, RISKS_EN } from '../src/i18n/en/briefing';
 import { MISSIONS_EN } from '../src/i18n/en/data-missions';
 import { PAUSE_EN } from '../src/i18n/en/pause';
 import { RAID_DOCTRINE_EN } from '../src/i18n/en/raid';
@@ -54,8 +55,8 @@ const BRIEF_BACK_X = GAME_W - HUD_MARGIN - BRIEF_BACK_W;
 const BODY_MAX_Y = GAME_H - HUD_MARGIN - BRIEF_SORTIE_H - 8;
 /** Phaser の Menlo の行の高さ（24 px で 29・20 px で 24 の実測＝1.2 倍の切り上げ） */
 const lineH = (px: number): number => Math.ceil(px * 1.2);
-/** 英語の字（ASCII と · × — → ✓ ° NBSP） */
-const ALLOWED = /^[\x20-\x7e·×—→✓° ]*$/;
+/** 英語の字（ASCII と · × — → ← − ✓ ° NBSP。← − は日本語の画面と同じ「← 任務一覧」「HP −20」の字） */
+const ALLOWED = /^[\x20-\x7e·×—→←−✓°\u00a0]*$/;
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 /**
@@ -76,9 +77,9 @@ const cases = briefingCasesEn();
 afterEach(() => setLang('ja'));
 
 describe('英語の Briefing の文（v0.11.0 S2）', () => {
-  it('全部の夜を組んだ（13 任務 × 難易度 × 史実モード × 4 夜）', () => {
+  it('全部の夜を組んだ（13 任務 × 難易度 × 史実モード × 4 夜 × 見越し点の 4 つの状態）', () => {
     expect(new Set(cases.map((c) => c.id)).size).toBe(13);
-    expect(cases.length).toBe(192);
+    expect(cases.length).toBe(192 * 4);
   });
 
   it('英語の字だけ（漢字・かなが残らない＝表に無い文が日本語に戻っていない）', () => {
@@ -102,9 +103,16 @@ describe('英語の Briefing の文（v0.11.0 S2）', () => {
     for (const id of Object.keys(RISKS_EN)) expect(RISKS_EN[id], id).toMatch(ALLOWED);
   });
 
+  it('英語の表の文は全部が英語の字だけ（Briefing の副題とボタン・杯・装備・品の短い名・見越し点の段・方針の名・港内空襲の 2 択）', () => {
+    const all: string[] = [...Object.values(BRIEF_EN), ...Object.values(BRIEF_TROPHY_EN), LOADOUT_EN.defaultTitle, LOADOUT_EN.customTitle, LOADOUT_EN.defaultSub, LOADOUT_EN.more(3)];
+    all.push(...Object.values(STORE_SHORT_EN), ...Object.values(AIM_LEVELS_EN), ...RAID_DOCTRINE_EN, ...Object.values(BRIEF_LABELS_EN));
+    all.push(RAID_EN.alert, RAID_EN.calm, RAID_EN.disperseTitle, RAID_EN.stayTitle, RAID_EN.disperseDetail(60), RAID_EN.stayDetail(30, 20, true), RAID_EN.dispersed(60), RAID_EN.stayNoHit, RAID_EN.stayHitFire(20), RAID_EN.stayHit(20));
+    for (const t of all) expect(t, t).toMatch(ALLOWED);
+  });
+
   it('数が日本語と同じ（月・敵・危険・条件の行は数の並びまで、目的・成功・史実メモは数の集まり）', () => {
     for (const c of cases) {
-      const tag = `${c.id} ${c.hard} ${c.historical} ${c.seed}`;
+      const tag = `${c.id} ${c.hard} ${c.historical} ${c.seed} aim ${c.sorties}${c.enabled ? "" : " off"}`;
       for (let i = 2; i < 6; i++) expect(numbers(c.rows[i]!.text, true), `${tag} row ${i}`).toEqual(numbers(c.ja.rows[i]!.text, false));
       // 成功の尾（帰投地点の方角）・目的は表の文
       for (let i = 0; i < 2; i++) expect(uniq(numbers(c.rows[i]!.text, true)), `${tag} row ${i}`).toEqual(uniq(numbers(c.ja.rows[i]!.text, false)));
@@ -129,7 +137,7 @@ describe('英語の Briefing の置き方（v0.11.0 S2。20 px の行・18 px �
         let y = BRIEF_ROW_TOP;
         for (const r of c.rows) y += phaserWrap(r.text, ROW_PX, W).length * lineH(ROW_PX) + BRIEF_ROW_GAP;
         y += BRIEF_NOTE_GAP + phaserWrap(c.note, NOTE_PX, W).length * lineH(NOTE_PX);
-        expect(y, `${c.id} hard ${c.hard} hist ${c.historical} seed ${c.seed} W ${W}`).toBeLessThanOrEqual(BODY_MAX_Y);
+        expect(y, `${c.id} hard ${c.hard} hist ${c.historical} seed ${c.seed} aim ${c.sorties}/${c.enabled} W ${W}`).toBeLessThanOrEqual(BODY_MAX_Y);
       }
     }
   });
@@ -138,10 +146,10 @@ describe('英語の Briefing の置き方（v0.11.0 S2。20 px の行・18 px �
     for (const c of cases) for (const r of c.rows) expect(BRIEF_X + textWidthPx(r.label, ROW_PX) + 8, r.label).toBeLessThanOrEqual(BRIEF_VALUE_X);
   });
 
-  it('副題は 0.8 倍までの縮めで「← Missions」の手前に入る（日付は長い形・ハード・史実モードの一番長い形）', () => {
+  it('副題は 0.8 倍までの縮めで「← Missions」の手前に入る（日付は長い形・ハード・史実モード。ハードの違いの無い任務は Hard (same as Normal)）', () => {
     for (const id of Object.keys(MISSIONS_EN)) {
       const m = (gameData.missionsSeed.missions as readonly Record<string, unknown>[]).find((x) => x['id'] === id)!;
-      const sub = `${dateEn(m['date'] as string, 'long')} · ${MISSIONS_EN[id]!.place}${BRIEF_EN.hardSame}${BRIEF_EN.historical}`;
+      const sub = `${dateEn(m['date'] as string, 'long')} · ${MISSIONS_EN[id]!.place}${hasHardVariant(gameData, id) ? BRIEF_EN.hard : BRIEF_EN.hardSame}${BRIEF_EN.historical}`;
       expect(textWidthPx(sub, BRIEF_SUB_PX) * EN_FIT_MIN_SCALE, id).toBeLessThanOrEqual(BRIEF_BACK_X - BRIEF_SUB_BACK_GAP - BRIEF_X);
     }
   });
@@ -182,9 +190,9 @@ describe('英語の一時停止（v0.11.0 S2）', () => {
   it('題の下の一言は画面の幅に入り、ボタンの文は 0.8 倍までの縮めで入る（字は 16 px 以上）', () => {
     for (const t of [PAUSE_EN.note, PAUSE_EN.raidNote]) expect(textWidthPx(t, PAUSE_NOTE_PX), t).toBeLessThanOrEqual(GAME_W - 2 * HUD_MARGIN);
     const inner = MENU_PRIMARY_W - 2 * MENU_PAD_X;
-    for (const t of [PAUSE_EN.resume, PAUSE_EN.quit, PAUSE_EN.raidQuit, EN_TITLE.soundOn, EN_TITLE.soundOff, EN_TITLE.musicOn, EN_TITLE.musicOff]) {
-      expect(textWidthPx(t, RESULT_BUTTON_PX) * EN_FIT_MIN_SCALE, t).toBeLessThanOrEqual(inner);
-    }
+    // MenuButton（再開・音・曲）は英語だけ 0.8 倍まで縮める。長押しのボタン（やめる）は縮めない＝そのままの幅で入る
+    for (const t of [PAUSE_EN.resume, EN_TITLE.soundOn, EN_TITLE.soundOff, EN_TITLE.musicOn, EN_TITLE.musicOff]) expect(textWidthPx(t, RESULT_BUTTON_PX) * EN_FIT_MIN_SCALE, t).toBeLessThanOrEqual(inner);
+    for (const t of [PAUSE_EN.quit, PAUSE_EN.raidQuit]) expect(textWidthPx(t, RESULT_BUTTON_PX), t).toBeLessThanOrEqual(inner);
     for (const t of [PAUSE_EN.quitSub, PAUSE_EN.raidQuitSub]) expect(textWidthPx(t, MENU_SUB_PX), t).toBeLessThanOrEqual(inner);
     for (const t of Object.values(PAUSE_EN)) expect(t).toMatch(ALLOWED);
   });

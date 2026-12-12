@@ -60,6 +60,7 @@ function auditPage(o) {
     let bottom = 0;
     for (const t of b.children.list) if (t.type === 'Text' && t.visible && t.text !== '' && Math.abs(t.x - o.briefValueX) < 0.5) bottom = Math.max(bottom, t.y + t.height * t.scaleY);
     if (bottom > o.briefBodyMaxY + 0.01) out.push(`Briefing の史実メモの下端 ${bottom.toFixed(1)} > ${o.briefBodyMaxY}`);
+    if (bottom < 148) out.push(`Briefing の値の列（x ${o.briefValueX}）の字が見つからない（下端 ${bottom.toFixed(1)}）`); // 列を動かしたら台本の値も直す
     out.push(`#bottom ${bottom.toFixed(1)}`);
   }
   return { out, texts };
@@ -112,9 +113,11 @@ const CASES = [
   { name: 'brief-ach', query: 'title&lang=en&unlock&achieved=all:hardhist&seed=1', steps: ['run:30', ...MISSIONS.flatMap((id) => [brief(id, 1, true, true), 'run:20', 'audit'])] },
   // 装備: カスタム ⇄ デフォルト（米の艇の任務だけ出る）
   { name: 'brief-gear', query: 'title&lang=en&store=1&points=100000&seed=1', storage: GEAR_STORE, steps: ['run:30', ...['us_01', 'us_02', 'us_03', 'us_04', 'us_05', 'us_06', 'us_07'].flatMap((id) => [brief(id, 1, false, false), 'run:20', 'audit', 'tapf:Briefing:loadoutBtn', 'run:20', 'audit', 'tapf:Briefing:loadoutBtn', 'run:20', 'audit'])] },
-  // 一時停止（任務の 3 つ・殴り込み＝全体方針の段）
-  ...['us_01', 'jp_03', 'us_07'].map((id) => ({ name: `pause/${id}`, query: `mission=${id}&lang=en&seed=1`, steps: ['run:120', 'call:Hud:pause.open', 'run:10', 'audit', 'tapf:Pause:soundBtn', 'tapf:Pause:musicBtn', 'run:2', 'audit'] })),
-  { name: 'pause/raid1', query: 'raid=1&lang=en&seed=1', steps: ['run:120', 'call:RaidHud:pause.open', 'run:10', 'audit', 'tapf:Pause:doctrine.buttons.1', 'run:2', 'audit'] },
+  // 見越し点の一番長い英語（3 任務を終えてマーカーが入＝「Lead marker available (lead marker + time in 3 more missions)」）で条件の行が一番長い任務
+  { name: 'brief-aim3', query: 'title&lang=en&sorties=3&seed=1', steps: ['run:30', ...['us_04', 'us_05', 'us_06', 'jp_04'].flatMap((id) => [brief(id, 1, false, false), 'run:20', 'audit', brief(id, 12345, true, false), 'run:20', 'audit'])] },
+  // 一時停止（任務の 3 つ・殴り込み＝全体方針の段）。ボタンは開いて 300 ms で押せる（MENU_INPUT_DELAY_MS）＝30 フレーム待ってから押す
+  ...['us_01', 'jp_03', 'us_07'].map((id) => ({ name: `pause/${id}`, query: `mission=${id}&lang=en&seed=1`, steps: ['run:120', 'call:Hud:pause.open', 'run:30', 'audit', 'tapf:Pause:soundBtn', 'tapf:Pause:musicBtn', 'run:2', 'audit'] })),
+  { name: 'pause/raid1', query: 'raid=1&lang=en&seed=1', steps: ['run:120', 'call:RaidHud:pause.open', 'run:30', 'audit', 'tapf:Pause:doctrine.buttons.1', 'run:2', 'audit'] },
 ];
 
 /** シーンの関数を呼ぶ（'pause.open' のような道） */
@@ -144,6 +147,7 @@ function tapField(o) {
   for (const p of o.field.split('.')) b = b ? b[/^\d+$/.test(p) ? Number(p) : p] : undefined;
   const rect = b && b.rect;
   if (!rect) return false;
+  if (b.armed === false) return false; // MenuButton はまだ押せない（開いて MENU_INPUT_DELAY_MS の前）＝押しても何も起きない
   const ptr = { id: 94, wasCanceled: false };
   rect.emit('pointerdown', ptr);
   rect.emit('pointerup', ptr);

@@ -1,7 +1,7 @@
 // Briefing の英語の部品（v0.11.0 S2）。日本語の句（core/briefing・core/dawn-air・core/evac-briefing・core/progress・ui/arms-lines・ui/rescue-texts・ui/anchor-texts）は 1 字も変えず、
 // 英語の時だけ systems/briefing-numbers と core/briefing-en がここの句を使う（BriefingNumbers の *Ja の鍵には英語の時は英語が入る）。
 // data の名（敵・危険・砲・味方・見越し点の段）は id か data の日本語の値をキーに英語を引く（無ければ日本語のまま＝英語の画面の台本が漢字・かなで落とす）。
-// 句の中の数と単位の間は NBSP（Phaser の折り返しは ASCII の空白だけで切る＝「4000⏎m」と割れない）。値の import は ./format だけ（R8）。
+// 句の中の数と単位（m・s・gal・kt・本数・回）の間は NBSP（Phaser の折り返しは ASCII の空白だけで切る＝「4000⏎m」「4⏎torpedoes」と割れない）。値の import は ./format だけ（R8）。
 import { NBSP, SEP, count, listEn, plural } from './format';
 
 /** 8 方位と中央（core/briefing の compassJa・bearingJa・core/dawn-withdraw の retireDirJa の語をキーに） */
@@ -128,12 +128,12 @@ export function moonEn(m: string): string {
 
 /** 見える距離と見つかる距離（月の行・救助の時の行） */
 export function sightEn(visM: number, cruiseM: number, silentM: number): string {
-  return `Sight ${Math.round(visM)} m${SEP}Spotted at ${Math.round(cruiseM)} m cruising / ${Math.round(silentM)} m silent`;
+  return `Sight ${Math.round(visM)}${NBSP}m${SEP}Spotted at ${Math.round(cruiseM)}${NBSP}m cruising / ${Math.round(silentM)}${NBSP}m silent`;
 }
 
 /** 夜の哨戒機の任務（jp_02）の空からの見え方 */
 export function airDetectEn(wakeM: number, nearM: number): string {
-  return `From the air: wake ${Math.round(wakeM)} m / moving hull ${Math.round(nearM)} m / stopped: unseen`;
+  return `From the air: wake ${Math.round(wakeM)}${NBSP}m / moving hull ${Math.round(nearM)}${NBSP}m / stopped: unseen`;
 }
 
 /** レーダーの尾（us_04〜06） */
@@ -156,7 +156,7 @@ export function absentEn(labels: readonly string[]): string {
 }
 
 /** 条件の時計と夜明けの句（core/dawn-air の dawnConditionEn が括弧の中身を作る） */
-export const dawnClockEn = (durationS: number, tail: string): string => `Dawn in ${Math.round(durationS)} s${tail}`;
+export const dawnClockEn = (durationS: number, tail: string): string => `Dawn in ${Math.round(durationS)}${NBSP}s${tail}`;
 export const DAWN_SKY_ENEMY_EN = 'then air raids';
 export const DAWN_SKY_OWN_EN = 'daytime sky is friendly';
 export const DAWN_SKY_MOSTLY_EN = 'daytime sky mostly friendly';
@@ -167,8 +167,8 @@ export function dawnTailEn(sky: string, ships: string): string {
   return sky && ships ? ` (${sky}; ${ships})` : sky || ships ? ` (${sky}${ships})` : '';
 }
 
-export const fuelEn = (gal: string): string => `Fuel ${gal} gal`;
-export const torpedoesEn = (n: number): string => count(n, 'torpedo', 'torpedoes');
+export const fuelEn = (gal: string): string => `Fuel ${gal}${NBSP}gal`;
+export const torpedoesEn = (n: number): string => `${n}${NBSP}${plural(n, 'torpedo', 'torpedoes')}`;
 export const gunsEn = (labelJa: string): string => `Guns${NBSP}${gunLabelEn(labelJa)}`;
 
 /** もう一つの兵装の一言（ui/arms-lines の ARMS_BRIEFING_*_JA の英語） */
@@ -179,19 +179,19 @@ export const ARMS_TRANSPORT_EN = 'Gun can sink transports';
 /** 米PT の任務の武器の句 */
 export const ptGunEn = (labelJa: string): string => `One ${gunLabelEn(labelJa)} (firing reveals you; torpedoes pass under PTs)`;
 export const NO_WEAPON_EN = 'Torpedoes pass under PT boats (do not fire)';
-export const patrolWeaponEn = (quietKt: number): string => `Gun rarely hits aircraft (stop and hide; turn at the drop)${SEP}Wake above ${Math.round(quietKt)} kt`;
+export const patrolWeaponEn = (quietKt: number): string => `Gun rarely hits aircraft (stop and hide; turn at the drop)${SEP}Wake above ${Math.round(quietKt)}${NBSP}kt`;
 
 /** 停泊して揚陸する輸送船の任務（jp_04） */
 export const landingEn = (unloadS: number, hits: number): string =>
-  `You can wait in the home ring${SEP}Unloading ${Math.round(unloadS)} s (sinks after ${count(hits, 'hit')}; fight away from it; PT torpedoes pass under you too)`;
-export const allyEn = (labelJa: string, dir: string): string => `Friendly ${ALLY_EN[labelJa] ?? labelJa} ${dir} of the transport lights and shoots moving PTs`;
+  `You can wait in the home ring${SEP}Unloading ${Math.round(unloadS)}${NBSP}s (sinks after ${hits}${NBSP}${plural(hits, 'hit')}; fight away from it; PT torpedoes pass under you too)`;
+export const allyEn = (labelJa: string, dir: string): string => `Friendly ${ALLY_EN[labelJa] ?? labelJa} (${dir} of the transport) lights up and shoots moving PTs`;
 
 /** 岸の陰の手がかり（ui/anchor-texts の ANCHOR_BRIEF_HINT_JA の英語） */
 export const ANCHOR_BRIEF_HINT_EN = 'approach from the shore shadow south of the anchored ships';
 
 /** 見越し点の段の状態（core/progress の aimAssistStatusJa の英語。名は AIM_LEVELS_EN） */
 export const aimHistoricalEn = (name: string): string => `Historical mode: no ${name.toLowerCase()}`;
-export const aimUnlockEn = (name: string, left: number, done: number): string => `${name}: unlocks after ${count(left, 'more mission')} (${done} done)`;
+export const aimUnlockEn = (name: string, left: number, done: number): string => `${name}: unlocks after ${count(left, 'more mission')} (${done}${NBSP}done)`;
 export const aimOffEn = (name: string): string => `${name} off (switch it on the mission list)`;
 export const aimOnEn = (name: string, next: string, left: number): string => `${name} available${next ? ` (${next.toLowerCase()} in ${count(left, 'more mission')})` : ''}`;
 
@@ -202,21 +202,21 @@ export const EVAC_WEAPON_EN = 'Wingmen fire too (guns rarely hit aircraft)';
 export const EVAC_REPASS_EN = 'A formation comes back if there is time before the next wave';
 export const EVAC_RAID_HAZARD_EN = 'Harbor raid (warned; flights hit separate squads)';
 export const evacAfterRaidEn = (planes: number): string => `Post-raid pursuit (${count(planes, 'aircraft', 'aircraft')})`;
-export const evacClockEn = (durationS: number): string => `Raid ends in ${Math.round(durationS)} s`;
+export const evacClockEn = (durationS: number): string => `Raid ends in ${Math.round(durationS)}${NBSP}s`;
 export function evacDayRowEn(caves: number, covers: number): string {
   return covers > 0
     ? `Only ${count(caves, 'cave')} and ${count(covers, 'cover', 'covers')} hide you${SEP}cover can be spotted`
     : `Only ${count(caves, 'cave')} hide you`;
 }
-/** 波と編隊（'4 waves (3 flights of 2 → 3×3 → 3×3 → 4×3)'。最初の波の編隊は同時） */
+/** 波と編隊（'4 waves (2-plane flights ×3 at once → 3-plane ×3 → 3-plane ×3 → 4-plane ×3)'。日本語と同じく機の数が先・× は同時の編隊の数） */
 export function evacEnemyRowEn(planes: readonly number[], flights: number): string {
   let rest = '';
-  for (let i = 1; i < planes.length; i++) rest += ` → ${planes[i]}×${flights}`;
-  return `${count(planes.length, 'wave')} (${flights} ${plural(flights, 'flight')} of ${planes[0] ?? 0}${rest})`;
+  for (let i = 1; i < planes.length; i++) rest += ` → ${planes[i]}-plane ×${flights}`;
+  return `${count(planes.length, 'wave')} (${planes[0] ?? 0}-plane ${plural(flights, 'flight')} ×${flights} at once${rest})`;
 }
 
 /** 救助の任務（us_07。ui/rescue-texts の英語） */
-export const rescueClockEn = (durationS: number, tail: string): string => `Rescue time ${Math.round(durationS)} s${tail}`;
+export const rescueClockEn = (durationS: number, tail: string): string => `Rescue time ${Math.round(durationS)}${NBSP}s${tail}`;
 export const rescueWeaponEn = (labelJa: string, ptName: string): string => `Guns ${gunLabelEn(labelJa)} (firing reveals you; torpedoes pass under ${ptName})`;
 
 /** Briefing の金の杯の語（ハード × 史実 × 装備デフォルトで達成。ハードの違いの無い任務は史実 × デフォルト） */
@@ -225,7 +225,7 @@ export const BRIEF_TROPHY_EN = { hard: 'Hard · Hist. · Default', plain: 'Hist.
 /** Briefing の副題（日付 · 場所 · 難易度 · 史実モード）とボタン */
 export const BRIEF_EN = {
   hard: `${SEP}Hard`,
-  hardSame: `${SEP}Hard (no change)`,
+  hardSame: `${SEP}Hard (same as Normal)`,
   historical: `${SEP}Historical mode`,
   sortie: 'Sortie',
   sortieWait: 'Choose one first',
@@ -235,7 +235,7 @@ export const BRIEF_EN = {
 } as const;
 
 /** 見える距離だけ（夜の哨戒機の任務の月の行の頭。空からの見え方が続く） */
-export const sightOnlyEn = (visM: number): string => `Sight ${Math.round(visM)} m`;
+export const sightOnlyEn = (visM: number): string => `Sight ${Math.round(visM)}${NBSP}m`;
 
 /** 出撃前の港内空襲の 2 択（core/sortie の英語。今の遊べる任務には出ない＝危険に harbor_fire_explosion を持つ任務が無い） */
 export const RAID_EN = {

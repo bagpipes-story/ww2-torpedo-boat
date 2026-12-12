@@ -11,5 +11,5 @@ export const PAUSE_EN = {
   raidQuit: 'Quit sortie',
   raidQuitSub: 'Hold 1 s → setup',
   raidNote: 'Raid paused (dawn clock and enemies stop)',
-  doctrineLabel: 'Doctrine (squads not yet attacking switch first)',
+  doctrineLabel: 'Doctrine (applies to squads not yet on their attack run)',
 } as const;

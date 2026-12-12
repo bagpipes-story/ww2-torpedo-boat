@@ -28,7 +28,7 @@ const TITLE_STORE_SUB_PX = numConst('config/store-layout-config.ts', 'TITLE_STOR
 const TITLE_RAID_PX = numConst('config/raid-menu-config.ts', 'TITLE_RAID_PX');
 const TITLE_RAID_SUB_PX = numConst('config/raid-menu-config.ts', 'TITLE_RAID_SUB_PX');
 /** 英語の字: ASCII と · × — → ✓ ° NBSP だけ */
-const EN_CHARS = /^[\x20-\x7e·×—→✓° ]*$/;
+const EN_CHARS = /^[\x20-\x7e·×—→←−✓° ]*$/;
 const FLOOR_PX = 16;
 
 /** 文が w px の中に収まるか（縮める倍率が下限以上で、縮めた字が 16 px 以上） */
