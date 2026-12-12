@@ -111,6 +111,15 @@ describe('英語の Title の文が収まる（v0.11.0 S1）', () => {
   });
 });
 
+describe('任務の行の日付の検査はどちらの言語でも（v0.11.0 S1 の見直し）', () => {
+  it('英語でも日付の書式違いは例外', () => {
+    const bad = structuredClone(gameData);
+    const m = (bad.missionsSeed.missions as Record<string, unknown>[]).find((x) => x['id'] === 'us_01')!;
+    m['date'] = '1942/03/11';
+    expect(() => getMenuEntries(bad, 'us_pt')).toThrow();
+  });
+});
+
 describe('日本語の Title の行は今のまま（v0.11.0 S1）', () => {
   it('日本語では core/briefing の行は今の文（英語の表を読まない）', () => {
     setLang('ja');

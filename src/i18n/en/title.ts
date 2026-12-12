@@ -9,17 +9,17 @@ export const EN_TITLE = {
   tabSelected: 'Selected',
   /** 開いているタブの「選択中 ・ 達成 3/7」 */
   tabAchieved: (sub: string, done: number, total: number): string => `${sub}${SEP}Cleared ${done}/${total}`,
-  /** 未解放のタブ（解放の条件＝米PT の 3 任務を帰投で） */
-  campaignLockedSub: (prereq: string, done: number, total: number): string => `Locked${SEP}Survive ${total} ${prereq} missions (${done}/${total})`,
-  /** 任務の行の右の状態（出撃できる・準備中の版） */
-  statusPlayable: 'Sortie →',
+  /** 未解放のタブ（解放の条件＝米PT の 3 任務を帰投で。漂流・座礁で終えた任務は数えない＝Return。missions は 18 px で 16 px を割るので runs） */
+  campaignLockedSub: (prereq: string, done: number, total: number): string => `Locked${SEP}Return from ${total} ${prereq} runs (${done}/${total})`,
+  /** 任務の行の右の状態（出撃できる＝押すと Briefing・準備中の版） */
+  statusPlayable: 'Briefing →',
   statusLater: (version: string): string => `Coming in ${version}`,
   /** 行の右上の印 */
   achieved: '✓ Cleared',
   /** 操作の一言（キャンペーンごと。無いキャンペーンは hint） */
-  hint: 'Controls: stick (bottom left) steers · torpedo: bottom-right corner · gun: left of it · smoke: top right',
+  hint: 'Controls: stick (bottom left) drives · torpedo: bottom-right corner · gun: left of it · smoke: top right',
   hintByCampaign: {
-    jp_hard: 'Controls: stick steers · torpedo: bottom-right (destroyers only) · gun: left of it · no smoke, stay dark and quiet',
+    jp_hard: 'Controls: stick drives · torpedo: bottom-right (destroyers only) · gun: left of it · no smoke, stay dark and quiet',
   } as Readonly<Record<string, string>>,
   /** 下の 3 つの切り替え */
   diffNormal: 'Difficulty: Normal',

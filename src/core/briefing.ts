@@ -110,7 +110,8 @@ export function menuEntries(missions: readonly unknown[], campaignId: string): M
     seen.add(order);
     const proto = r['v0_1_prototype'];
     const playable = typeof proto === 'object' && proto !== null && !Array.isArray(proto);
-    rows.push({ order, e: { id, title: isEn() ? (MISSIONS_EN[id]?.title ?? title) : title, sub: isEn() ? missionRowSubEn(id, date, place) : `${formatDateJa(date)} ・ ${place}`, playable, status: playable ? pick(MENU_STATUS_PLAYABLE, EN_TITLE.statusPlayable) : isEn() ? EN_TITLE.statusLater(from) : `準備中 ・ ${from}` } });
+    const dateJa = formatDateJa(date); // 日付の書式の検査（例外）はどちらの言語でも（v0.11.0 S1）
+    rows.push({ order, e: { id, title: isEn() ? (MISSIONS_EN[id]?.title ?? title) : title, sub: isEn() ? missionRowSubEn(id, date, place) : `${dateJa} ・ ${place}`, playable, status: playable ? pick(MENU_STATUS_PLAYABLE, EN_TITLE.statusPlayable) : isEn() ? EN_TITLE.statusLater(from) : `準備中 ・ ${from}` } });
   }
   rows.sort((a, b) => a.order - b.order);
   const out = rows.map((x) => x.e);
