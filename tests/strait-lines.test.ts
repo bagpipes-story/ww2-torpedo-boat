@@ -155,7 +155,7 @@ describe('列が去った後の 3 行目（brief L30: S2 の夜明けの形の�
     const s = shipsGoneStatusJa(d);
     expect(s).toBe('東京急行は西へ去った ・ 狙う艦なし');
     expect(Math.round(textWidthPx(s, 20) * 10) / 10).toBe(344.1);
-    expect(code('src/ui/boat-hud.ts')).toContain("this.statusText.setText(shipsGoneStatusJa(t.dawn)).setColor(HUD_COLOR_STRONG);");
+    expect(code('src/ui/boat-hud.ts')).toContain("this.statusText.setText(isEn() ? shipsGoneStatusEn(t.dawn) : shipsGoneStatusJa(t.dawn)).setColor(HUD_COLOR_STRONG);"); // v0.11.0 S3a: 英語は ui/dawn-lines-en（日本語の側は同じ）
   });
 });
 
