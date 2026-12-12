@@ -53,6 +53,15 @@
   - 門（A＝2a7ce73・B＝S2 の木）: screens-ab 138/138 同じ・hud-ab 85/85・ab-replay 137/137・brief-result 違反 0・g2 同じ・en-sweep 52/52。npm test 全部 pass（5,365）。
   - 実機テスト結果（S2）: 2026-12-12（ビルド 4f85f31）「OKです。次へ進めてください」→ **S3**（任務の共通の HUD・操作・Result）。
   - 既知の制約: 任務の HUD（上中央の文・ボタン・端の印）・Result・ストア・殴り込みの戦闘と編成の画面は日本語のまま（S3〜S6。一時停止の後ろに見える HUD も日本語）。英語の文は Claude が書いた（ネイティブの校正は v1.0 の前）。英語の Briefing の字は日本語より 1 段小さい（行 20 px・史実メモ 18 px＝iPhone の横持ちで約 13・12 pt）。
+- **S3a（任務の共通の HUD と操作。2026-12-12）**: S3 を S3a（任務の画面）と S3b（Result）に分けた。日本語の画面は v0.10.4 と同じ（門で確かめた）。英語は Title・Briefing・一時停止と任務の共通の HUD（任務の固有の文・Result・ストア・殴り込みは日本語のまま＝S3b〜S6）。
+  - 英語の表 `src/i18n/en/hud.ts`: 上中央の 2 行目（平常・呼びかけ・味方機・夜の水上機・暴風・浅瀬・魚雷の決着待ち・漂流・夜明けの空襲）・3 行目（敵影と発見・見つかる距離）・左上の時計・HP・乗員・燃料・速力段と針路・兵装の上の合図・夜明けの帯・ボタン（Torpedo・Salvo・Tight／Mid／Wide・Gun Hold・Reload・Smoke・Douse・Lookout・ID・Switch・Pause・Quiet・Fast）・端の印（Enemy・Home・Plane・Barge・Shore）・世界の札（Home・Storm・Shoal・Reef）・左上の印（[Hist.]・[Custom]）・?debug の行。夜明けの空の文 13・退く敵の呼び名 3・空襲の機の名 6・浅瀬の札 5 は id の無い data の値ごとの表（表に無い値は日本語でなく一般の語）。
+  - 英語の組み立て `ui/hud-lines-en.ts`・`ui/dawn-lines-en.ts`（日本語の行と同じ分かれ・同じ色・同じキー）と `ui/arms-lines` の armsCueEn・`ui/pt-gun-lines` の gunButtonLabelEn。呼ぶ所（mission-line・mission-line-air・boat-hud・dawn-clock・dawn-banner・hp-bar・fuel-gauge・weapon-cue・weapon-panel・special-line・hud-markers・torpedo-button・spread-button・control-toggle-buttons・pause-control・return-point・storm-front・entities/shallows・mission-effects・hud-scene）が `isEn() ? 英語 : 日本語` か `pick`。日本語の字は動かしただけ（3 行目の文と平常の行を hud-lines の statusLineJa・normalLineJa へ）。任務の固有の枝（救助・輸送隊・揚陸・報告・昼の退避・止まった艦）は英語の組み立てから日本語の関数へ渡す（S4・S5 で英語に）。
+  - 設計の既定（ユーザー未確認）: 静音は Quiet（Briefing の「m silent」も「m quiet」に揃えた）・3 行目は Seen!／In smoke・「Spotted at N m」（Briefing と同じ語。日本語の一番長い文より短く）・爆撃進路の行は「Turn at the drop」だけ（旋回中は逆へは落下の行と夜明けの帯）・空襲の接近は短い方角（from E）・英語の端の印は画面の枠の内へ（「Home 1900 m」が左の縁で 4 px 出た＝日本語は今のまま）。英語は同じ中身が長いので、僚艇の HP と浅瀬の警告が重なった空襲の行でも W 1280 で 16 px より縮まない長さにした（試験）。
+  - 試験 `tests/i18n-hud`（17）: 英語と日本語が同じ状態で同じ色・同じ数（味方機・水上機 320 通り・暴風・浅瀬・平常・呼びかけ・空襲 320 通り・帯・時計・合図・3 行目 32 状態）・英語の字だけ・置き場（時計 184 px・左上の箱・兵装の上の帯 264 px・丸ボタンの弦・3 行目・2 行目の縮みの下限 16 px＝任務で重なりうる一番長い行）・data の値が表に全部ある。配線の行を固める試験 7 つの写しを英語を選ぶ形に（日本語の側は同じ）。
+  - 英語の画面の網 `scripts/headless/en-sweep.mjs` に任務の件（us_02 の夜と夜明けの帯・jp_06 の空襲。?debug&dawn で夜明けを早めた）。世界の札（Mission・Raid のシーン）は字だけ見る（世界の座標なので画面の左右は見ない）。
+  - ratchet（まだ英語の無い画面の文）: 1,168 → 1,072。
+  - 門: （この後に書く）
+  - 既知の制約: 任務の固有の文は日本語のまま（僚艇の札と［任務］の行 us_01・大発と沿岸砲と陸の名 us_03・レーダーと海峡 us_04・報告 us_05・止まった艦とレーダー us_06・救助 us_07・日本の 6 任務の固有の行と札・米PT の行・機関・哨戒機＝S4・S5）。Result は S3b。英語の文は Claude が書いた（ネイティブの校正は v1.0 の前）。
 
 ## v0.10.4 — 2026-12-09〜11（敵艦隊の増強・S0: 金剛型・大和型・妙高型・長良型と手作りの 6〜10 面・S1: 4 艦の絵・IP1: 戦艦 3 艦の平面形・IP2: 重巡と軽巡の平面形・IP3: 艦首の先の丸み・S2a: 夜の水上機・S2b: 警告・音・機銃で水上機を撃つ・11 面から機が増える・S2c: 水上機母艦 日進・IP4: 機銃が水上機を撃つ距離 800 m・S3: 11 面から艦の数と種類で伸びる＝捷一号の艦＋武蔵）
 
