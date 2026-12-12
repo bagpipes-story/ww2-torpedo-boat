@@ -9,6 +9,7 @@
 // v0.11.0 S0（screens-ab）: newContext の locale は opts.locale ?? 'ja-JP'（Node・Chromium の既定は en-US。英語版は端末の言語を読むので、今までの道具は日本語の端末として開く）。
 //   objects(key, opt) は opt.paused で止まっている（PAUSED）シーンも写し、hl.nameDrop（名前の配列）にある .name の物を除く（除いた数は nameDropped。既定は空＝今までどおり）。
 //   opt.shapes は四角（大きさ・塗り・枠＝ボタンの選んだ印）と Graphics（描いた命令の数と指紋）も写す（opt を渡さない今までの道具の写しは同じ。TileSprite の絵の鍵は Phaser が毎回 UUID で作るので写さない）。
+//   ページの Date.now は既定で偽の時計（fakeDate。REALDATE=1 で壁の時計）。
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
@@ -57,6 +58,17 @@ export async function serve(dir, opts = {}) {
   const { port } = server.address();
   return { base: `http://127.0.0.1:${port}${BASE_PATH}`, close: () => new Promise((r) => server.close(r)) };
 }
+
+/**
+ * v0.11.0 S0: ページの Date.now を偽の時計から作る（pageInit の後に入れる init script。起点は screens-ab の sxInit と同じ）。Phaser の TweenManager は Date.now で進む（自艇の沈む絵・
+ * 帰投の輪の脈など）ので、壁の時計のままだと機の負荷で任務の終わりのフレームが A と B で ±1 ずれた（v0.11.0 S0 の門の ab-replay us04・us05・result。ビルドはバイトで同じ）。
+ * seed の無い sortieSeed も両方の側で同じ値。REALDATE=1 で今までどおり壁の時計
+ */
+function fakeDate() {
+  const T0 = 1767225600000;
+  Date.now = () => T0 + Math.floor(window.__hl ? window.__hl.t : 0);
+}
+const REAL_DATE = process.env.REALDATE === '1';
 
 /** ページの中の道具（addInitScript で入れる）: rAF を止め、__hl に 1 フレーム進める口・描く口・世界と入力の読み口を置く */
 function pageInit() {
@@ -128,6 +140,7 @@ export async function openGame(browser, base, query, opts = {}) {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
   if (NO_AUDIO) await page.addInitScript(() => { delete window.AudioContext; delete window.webkitAudioContext; });
   await page.addInitScript(pageInit);
+  if (!REAL_DATE) await page.addInitScript(fakeDate);
   if (opts.init) await page.addInitScript(opts.init);
   await page.goto(`${base}?debug&nosw${query ? `&${query}` : ''}`);
   await page.waitForFunction(() => window.__game && window.__game.isBooted, null, { timeout: 60000 });
