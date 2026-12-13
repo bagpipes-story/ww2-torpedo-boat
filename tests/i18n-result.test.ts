@@ -32,6 +32,9 @@ import { resultFriendlyLineEn, resultHeadLineEn, resultPointsLineEn, resultScore
 import type { ArmsResult } from '../src/ui/result-types';
 import { rewardResultEn, storeResultPartEn, storeResultPartJa } from '../src/ui/store-texts';
 import { missionScoreInput } from '../src/systems/mission-score';
+import { recordKpi } from '../src/systems/kpi-storage';
+import { setLang } from '../src/i18n/lang';
+import { LD_DONE } from '../src/core/landing';
 import { missionAchieveEn } from '../src/config/briefing-data';
 import { textWidthPx } from './pt-ui-kit';
 
@@ -57,7 +60,7 @@ const dawn0 = (o: Partial<DawnResult> = {}): DawnResult => ({ ...createDawnResul
 /** 魚雷の任務の中立の材料（us_02 の形。任務の固有の鍵なし） */
 function mr(o: Partial<MissionResult> = {}): MissionResult {
   return {
-    reason: 'returned', missionType: 'torpedo_attack', shots: [], bands: [], kpi: null, hits: 0, duds: 0, misses: 0, capacity: 4, destroyerSunk: false, shipsSunk: 0, shipsTotal: 1,
+    reason: 'returned', missionType: 'intercept_destroyer', shots: [], bands: [], kpi: null, hits: 0, duds: 0, misses: 0, capacity: 4, destroyerSunk: false, shipsSunk: 0, shipsTotal: 1,
     transportEnabled: false, transportSunk: false, returned: true, elapsedS: 612.4, seed: 1, hpLeft: 100, hpMax: 100, fuelLeftPct: 64, fuelAtFirstLaunchPct: 88, ringDistM: 0,
     friendlyEnabled: false, friendlyPhase: FF_IDLE, friendlyOutcome: 0, friendlyPasses: 0, friendlyReactS: NaN, friendlyPeriodS: 6,
     crewAlive: 12, crewTotal: 12, crewTurnFactor: 1, crewAccelFactor: 1, extinguishHoldS: 1,
@@ -82,6 +85,17 @@ describe('見出し（44 px）と未達の条件の行', () => {
         expect(digits(en), en).toEqual(digits(ja));
       }
     }
+  });
+  it('言い換え: 退避（jp_03）と止まった艦（us_06）は日本語と同じ理由だけ替え、ほかは REASON の文のまま', () => {
+    const en = (reason: MissionEndReason, evac: boolean, anchor: boolean): string => sp(resultHeadingEn(false, reason, NaN, false, false, evac, anchor));
+    expect(en('returned', true, false)).toBe('Mission incomplete — Took cover');
+    expect(en('air_strike', true, false)).toBe('Mission incomplete — Sunk in the air raid');
+    expect(en('destroyed', true, false)).toBe('Mission incomplete — Sunk by fire');
+    expect(en('storm', true, false)).toBe('Mission incomplete — Sunk by heavy seas (hull broken)');
+    expect(en('rammed', false, true)).toBe('Mission incomplete — Collided with an enemy ship');
+    expect(en('destroyed', false, true)).toBe('Mission incomplete — Sunk by gunfire');
+    expect(sp(resultHeadingEn(true, 'air_strike', 12.4, false, false, true))).toBe('Mission complete — Sunk in the air raid (raid +12 s)');
+    expect(sp(resultHeadingEn(true, 'returned', 12.6, true, true))).toBe('Mission complete — Returned home (dawn +13 s) (Hard) (Hist.)');
   });
   it('救助の任務（us_07）の言い換え（救助成功・届かず・S ボートの掃射）も英語', () => {
     const rescue = { delivered: 37, objective: 40 } as never;
@@ -122,24 +136,36 @@ describe('スコア（44 px）と得点の内訳（20 px）', () => {
     expect(digits(storeResultPartEn(store))).toEqual(digits(storeResultPartJa(store)));
   });
   it('得点の内訳: 魚雷の任務・輸送船・報告・僚艇・大発・米PT（上陸・揚陸・救助・撃沈）・哨戒機・夜明けの後（×0.9・回避 0）で同じ数', () => {
+    // 任務の種類は scoring.json の本当の型（回避の点のある escort_vip・patrol_and_evade を含む）・撃沈と上陸と揚陸と救助の数は本当の欄
+    const pt = (gunEnabled: boolean, sunk: number, enemyId = 'us_pt_enemy'): never => ({ gunEnabled, sunk, enemyId }) as never;
     const shapes: Partial<MissionResult>[] = [
-      {}, { transportEnabled: true }, { recon: {} as never }, { escort: {} as never, missionType: 'escort_vip' },
-      { hunt: {} as never, missionType: 'barge_hunt' }, { pt: { gunEnabled: true } as never, missionType: 'pt_patrol' },
-      { pt: { gunEnabled: false } as never, convoy: {} as never, missionType: 'convoy_escort' }, { pt: { gunEnabled: true } as never, landing: {} as never, missionType: 'landing_escort' },
-      { pt: { gunEnabled: false } as never, rescue: {} as never, missionType: 'rescue' }, { patrol: {} as never, missionType: 'patrol_evasion' },
+      {}, { transportEnabled: true, transportSunk: true }, { missionType: 'recon_and_attack', recon: { shipKills: [{ enemyId: 'ijn_battleship_fuso', count: 1 }] } as never },
+      { missionType: 'escort_vip', escort: {} as never }, { missionType: 'escort_vip', escort: {} as never, detections: 2 },
+      { missionType: 'barge_hunt', hunt: { sunk: 4, enemyId: 'daihatsu_barge' } as never },
+      { missionType: 'patrol_and_evade', pt: pt(true, 1) }, { missionType: 'patrol_and_evade', pt: pt(false, 0), detections: 3 },
+      { missionType: 'escort_convoy', pt: pt(false, 0), convoy: { arrived: 2 } as never }, { missionType: 'escort_convoy', pt: pt(true, 1), landing: { phase: LD_DONE } as never },
+      { missionType: 'rescue', pt: pt(true, 1, 'de_sboat_enemy'), rescue: { delivered: 37 } as never }, { missionType: 'patrol_and_evade', patrol: {} as never },
+      { missionType: 'attack_and_survive' },
     ];
     for (const s of shapes) for (const caught of [false, true]) {
       const r = mr({ ...s, dawn: dawn0({ reached: caught, caughtOutside: caught, daylightS: 30 }) });
       const sc = score(r);
       const en = resultPointsLineEn(r, sc, SP);
+      const ja = resultPointsLineJa(r, sc, SP);
       expectEn(en, HUD_FONT_HEADING_PX);
-      expect(digits(en), en).toEqual(digits(resultPointsLineJa(r, sc, SP)));
+      expect(en + ja, en).not.toContain('NaN');
+      expect(digits(en), en).toEqual(digits(ja));
       expect(en.startsWith('Home ')).toBe(true);
+      expect(en.includes('Evasion'), en).toBe(ja.includes('回避'));
     }
+    // 回避の点が夜明けだけで 0（帰投・達成・見つからず・夜明けに輪の外）＝「Evasion 0 (after dawn)」
+    const lost = mr({ missionType: 'escort_vip', escort: {} as never, dawn: dawn0({ reached: true, caughtOutside: true, daylightS: 30 }) });
+    expect(sp(resultPointsLineEn(lost, score(lost), SP))).toContain('Evasion 0 (after dawn)');
+    expect(resultPointsLineJa(lost, score(lost), SP)).toContain('回避 0（夜明け後）');
   });
   it('ご褒美の行（store.json の品の名は全部が表に）', () => {
     for (const it of gameData.store.items) expect(STORE_NAME_EN[it.id], it.id).toMatch(/^[\x20-\x7e]+$/);
-    expect(rewardResultEn(['crew_veteran'])).toBe('Reward: Veteran crew received');
+    expect(rewardResultEn(['crew_veteran'])).toBe('Reward received: Veteran crew');
   });
 });
 
@@ -180,8 +206,28 @@ describe('得点の後の節の行（20 px）', () => {
     expect(resultShipsEn({ ...base, dawn: dawn0({ shipsWithdrawn: 1, transportWithdrawn: true }) })).toBe('Destroyer: withdrew · Transport: withdrew');
     expect(resultShipsEn({ ...base, shipsTotal: 7, shipsSunk: 2, transportEnabled: false, recon: {} as never })).toBe('Fleet: 2/7 sunk');
   });
-  it('味方機の行（識別の秒と猶予）', () => {
-    expect(sp(resultFriendlyLineEn({ friendlyPhase: FF_DONE, friendlyOutcome: FF_OUT_IDENTIFIED, friendlyPasses: 2, friendlyReactS: 3.45, friendlyPeriodS: 6 }))).toBe('Friendly plane: friendly fire 2× → ID 3.5 s (window 6 s)');
+  it('味方機の行: 枝ごとの文（数の同じ枝の取り違えも見る）', () => {
+    const f = (phase: number, out: number, n: number): string => sp(resultFriendlyLineEn({ friendlyPhase: phase, friendlyOutcome: out, friendlyPasses: n, friendlyReactS: 3.45, friendlyPeriodS: 6 }));
+    expect(f(FF_IDLE, 0, 0)).toBe('Friendly plane: never came');
+    expect(f(FF_DONE, FF_OUT_IDENTIFIED, 2)).toBe('Friendly plane: friendly fire 2× → ID 3.5 s (window 6 s)');
+    expect(f(FF_DONE, FF_OUT_IDENTIFIED, 0)).toBe('Friendly plane: ID 3.5 s (window 6 s)');
+    expect(f(FF_DONE, FF_OUT_GAVE_UP, 3)).toBe('Friendly plane: friendly fire 3× (no ID)');
+    expect(f(FF_CHALLENGE, FF_OUT_CANCELLED, 3)).toBe('Friendly plane: ended mid-ID (friendly fire 3×)');
+  });
+  it('暴風・乗員・帰投地点まで: 枝ごとの文', () => {
+    // 状況の行（頭 Destroyer）と夜明けの行（帰投なら Back home …）を除いた行
+    const tail = (o: Partial<MissionResult>): string[] => { const r = mr(o); return resultTailLinesEn(r, score(r), SP).map(sp).filter((l) => !/^(Destroyer|Back home)/.test(l)); };
+    expect(tail({ stormEnabled: true, stormInsideS: 0 })).toEqual(['Storm: never entered']);
+    expect(tail({ stormEnabled: true, stormInsideS: 123.4, stormOverS: 45.6, stormMeanKt: 21.4, stormSlams: 12, stormSlamDamage: 34.2 })).toEqual(['Storm: inside 123.4 s (over 18 kt for 45.6 s) · mean 21 kt · 12 slams (HP −34)']);
+    expect(tail({ stormEnabled: true, stormInsideS: 3.2, stormOverS: 0, stormMeanKt: 9, stormSlams: 0, stormSlamDamage: 0 })).toEqual(['Storm: inside 3.2 s (over 18 kt for 0.0 s) · mean 9 kt · 0 slams']);
+    expect(tail({ crewAlive: 7, crewTurnFactor: 0.8, crewAccelFactor: 0.7, extinguishHoldS: 1.42, hpLeft: 41 })).toEqual(['Crew 5 casualties: turn −20% · accel −30% · douse 1.4 s']);
+    expect(tail({ crewAlive: 1, crewTotal: 12, crewTurnFactor: 0.75, crewAccelFactor: 0.75, extinguishHoldS: 1.5, hpLeft: 5 })).toEqual(['Crew 11 casualties: turn & accel −25% · douse 1.5 s · home pts ×0.5 (half crew or fewer)']);
+    expect(tail({ reason: 'destroyed', returned: false, objectiveDone: false, ringDistM: 1234, hpLeft: 0 })).toEqual(['1300 m short of the home point']);
+    expect(tail({ reason: 'rammed', returned: false, objectiveDone: false, ringDistM: 0, hpLeft: 0 })).toEqual(['Sank inside the home ring (awaiting torpedoes)']);
+    const r = mr({ shipsTotal: 2, shipsSunk: 1, transportEnabled: true, dawn: dawn0({ transportWithdrawn: true }), elapsedS: 1234, fuelLeftPct: 100, fuelAtFirstLaunchPct: 100 });
+    expect(sp(resultTailLinesEn(r, score(r), SP)[0]!)).toBe('Destroyers: 1/2 sunk · Transport: withdrew   Home: yes   HP 100/100   Crew 12/12   Fuel 100% (100% at first launch)   1234 s');
+    const ev = mr({ evac: {} as never, reason: 'returned' });
+    expect(resultTailLinesEn({ ...ev, evac: undefined }, score(ev), SP)[0]!.startsWith('Destroyer: afloat   Home: yes')).toBe(true);
   });
 });
 
@@ -206,11 +252,35 @@ describe('敵の水上機の行（20 px）', () => {
       expect(digits(en), en).toEqual(digits(seaplaneResultLine(r)));
     }
   });
+  it('枝ごとの文（来ず・接近だけ・撃墜・途中で終了・攻撃の回数）', () => {
+    const en = (s: Partial<MissionResult>): string => seaplaneResultLineEn(sp(s)).replace(/\u00a0/g, ' ');
+    expect(en(shapes[0]!)).toBe('Plane: never came');
+    expect(en(shapes[1]!)).toBe('Plane: 2 approaches · evaded 2× (3.2 s to slow)');
+    expect(en(shapes[2]!)).toBe('Plane: 1 approach · evaded 1× (already quiet)');
+    expect(en(shapes[3]!)).toBe('Plane: 3 approaches · evaded 0×');
+    expect(en(shapes[4]!)).toBe('Plane: evaded 1× (2.5 s to slow) → flare 12.3 s · 14 shells · 2 bombs, 1 hit · turns 1.2/— s');
+    expect(en(shapes[5]!)).toBe('Plane: evaded 2× (3.2 s to slow) → 2 attacks +1 partial · flare 23.4 s · 24 shells · 4 bombs, 1 hit · turns 1.2/—/0.8/2.1 s');
+    expect(en(shapes[6]!)).toBe('Plane: ended mid-attack (1 bomb, 0 hits)');
+    expect(en(shapes[7]!)).toBe('Plane: evaded 1× (4.4 s to slow) → shot down (0 bombs, 0 hits)');
+  });
 });
 
 describe('夜明けの行（20 px）', () => {
   const strike = (o: Record<string, unknown> = {}) => ({ waves: 4, bombs: 16, bombsAtEscort: 0, hitsPlayer: 3, hitsEscort: 0, vip: false, dodgeS: [1.2, NaN, 0.8, 2.0, 1.1, NaN, 0.9, 1.4, 3.3], ...o }) as never;
-  const labels = gameData.missionsSeed.missions.map((m) => (m as unknown as { v0_1_prototype: { dawn_air?: { label_ja?: string } } }).v0_1_prototype.dawn_air?.label_ja).filter((x): x is string => typeof x === 'string');
+  const labels = gameData.missionsSeed.missions.map((m) => (m as unknown as { dawn_air?: { label_ja?: string } }).dawn_air?.label_ja).filter((x): x is string => typeof x === 'string');
+  it('13 任務の空の文を読めている（dawn_air は任務の頭）', () => {
+    expect(labels).toHaveLength(13);
+  });
+  it('枝ごとの文（前に帰投・前に敵艦隊なし・敵機は来ない・空襲・要人の内訳・退いた敵）', () => {
+    const en = (d: DawnResult, ret: boolean, cleared = false): string => (dawnResultLineEn(d, ret, cleared) ?? '').replace(/\u00a0/g, ' ');
+    expect(en(dawn0({ timeLeftAtEndS: 41.2 }), true)).toBe('Back home 42 s before dawn');
+    expect(en(dawn0({ timeLeftAtEndS: 41.2 }), true, true)).toBe('Enemy fleet gone 42 s before dawn');
+    expect(en(dawn0({ timeLeftAtEndS: 41.2, shipsWithdrawn: 2, transportWithdrawn: true, retireJa: '北西', bargesHidden: 3 }), true)).toBe('Back home 42 s before dawn · 2 destroyers + transport withdrew northwest · 3 barges hid ashore');
+    expect(en(dawn0({ timeLeftAtEndS: 1, transportWithdrawn: true, retireJa: '北' }), true)).toBe('Back home 1 s before dawn · transport withdrew north');
+    expect(en(dawn0({ reached: true, caughtOutside: true, daylightS: 123.4, air: DAWN_AIR_OWN, labelJa: '昼の空は味方（ヘンダーソン基地）' }), true)).toBe('Dawn +123 s · Friendly skies by day (Henderson Field) (no enemy planes)');
+    expect(en(dawn0({ reached: true, caughtOutside: true, daylightS: 123.4, air: DAWN_AIR_ENEMY, strike: strike({ dodgeS: [1.2, NaN] }) }), true)).toBe('Dawn +123 s · Raid: 4 waves · 16 bombs · 3 hits · turns 1.2/— s');
+    expect(en(dawn0({ reached: true, caughtOutside: true, daylightS: 9.6, air: DAWN_AIR_ENEMY, strike: strike({ vip: true, bombsAtEscort: 4, hitsEscort: 2, dodgeS: [] }) }), false)).toBe('Dawn +10 s · Raid: 4 waves · 16 bombs (you 12, companion 4) · hits: you 3, companion 2');
+  });
   it('夜明け前の帰投・敵機の来ない夜明け（13 任務の空の文）・空襲（要人の任務の内訳）・退いた敵の尾: 同じ数・16 px 以上', () => {
     const shapes: [DawnResult, boolean, boolean][] = [
       [dawn0({ timeLeftAtEndS: 41.2 }), true, false],
@@ -289,6 +359,31 @@ describe('本文（魚雷の枝・通算・兵装）', () => {
       });
     }
   });
+  it('任務の固有の枝（大発の例）は日本語と同じ行のまま（S4・S5 まで）で、兵装の 1 行だけ英語', () => {
+    const hunt = { enemyId: 'daihatsu_barge', total: 6, sunk: 4, beached: 1, quota: 3, shots: 120, hits: 30, firstShotM: 812, firstShotBand: 'cruise', firstDetectM: 640, flashFirst: false, killMinM: 120, killMaxM: 540, mgHits: 3, mgDamage: 12, batteryEnabled: true, batteryInArcS: 34, batteryShots: 6, batteryHits: 1, batteryDamage: 20 };
+    const arms = { shipRounds: 0, shipHits: 0, aaRounds: 99, downs: 1, downsSeaplane: 0, downsSortie: 0, blindTorpedoes: 1, blindKind: 'barge' } as unknown as ArmsResult;
+    const r = mr({ missionType: 'barge_hunt', hunt: hunt as never, arms });
+    const ja = resultBodyLines(r, false);
+    const en = resultBodyLinesEn(r, false);
+    expect(en.slice(0, -1)).toEqual(ja.slice(0, -1));
+    expect(sp(en[en.length - 1]!.text)).toBe('AA 99 rounds, 1 down · 1 torpedo');
+    expect(en[en.length - 1]!.px).toBe(ja[ja.length - 1]!.px);
+  });
+  it('通算の命中率の文は任務の終わりの言語で作る（systems/kpi-storage の recordKpi。英語は Total・凡例の数の順）', () => {
+    try {
+      setLang('en');
+      const k = recordKpi(gameData, []);
+      const m = gameData.hitRateModel.kpi_measurement;
+      expect(k.byBand.every((s) => s === KPI_EN.none)).toBe(true);
+      expect(sp(k.legend)).toBe(`Total = all well-aimed shots (lead within ${m.aimed_lead_error_deg_max}°) · 0 in all (+0 tonight) · judged at ${m.min_shots_per_band_before_tuning} per band`);
+      setLang('ja');
+      const j = recordKpi(gameData, []);
+      expect(j.byBand.every((s) => s === '通算 0 本')).toBe(true);
+      expect(j.legend.startsWith('通算 = 正しく狙った 1 本')).toBe(true);
+    } finally {
+      setLang('ja');
+    }
+  });
   it('兵装の 1 行: 艦へ（効かない／輸送船・砲で撃沈）・対空（水上機・哨戒機の内訳）・狙う艦の無い魚雷で同じ数', () => {
     const base: ArmsResult = { shipRounds: 0, shipHits: 0, aaRounds: 0, downs: 0, downsSeaplane: 0, downsSortie: 0, blindTorpedoes: 0, blindKind: 'noship' } as ArmsResult;
     const shapes: Partial<ArmsResult>[] = [
@@ -315,7 +410,8 @@ describe('置き場（ボタン・杯・ソース）', () => {
   });
   it('scene は文を持たない（日本語は ui/result-lines・英語は ui/result-lines-en・ui/result-body-en を isEn() で選ぶ）', () => {
     const rs = src('scenes/result-scene.ts');
-    expect(rs).not.toMatch(/[぀-ヿ一-鿿]['`]/);
+    const code = rs.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    expect(code).not.toMatch(/[　-〿぀-ヿ㐀-䶿一-鿿＀-￯]/);
     for (const pair of [
       'isEn() ? resultHeadLineEn(r, achieved, hardV) : resultHeadLineJa(r, achieved, hardV)',
       'isEn() ? resultBodyLinesEn(r, hardV) : resultBodyLines(r, hardV)',

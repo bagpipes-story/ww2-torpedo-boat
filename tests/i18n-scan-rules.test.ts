@@ -74,6 +74,8 @@ const TREE: Record<string, string> = {
   'ui/f6.ts': `import { pick } from '../i18n/lang';\nfunction register(s: string): string { return s; }\nexport const ROW = register('静音');\nexport function u(): string { return pick(ROW, 'Quiet'); }\n`,
   // F6 の外（v0.11.0 S3b）: 関数の中で呼ぶ関数へ渡した字は import の時ではない＝宣言が選ばれていれば選ばれている
   'ui/f6b.ts': `import { isEn } from '../i18n/lang';\nfunction rows(): string[] { const out: string[] = []; out.push('関数の中'); return out; }\nexport function w(): string[] { return isEn() ? ['In a function'] : rows(); }\n`,
+  // F6 の 1 段の間接（v0.11.0 S3b の見直し）: file の頭で呼ぶ名のある関数の中で関数へ渡した字は import の時（function の宣言と const の関数の式）
+  'ui/f6c.ts': `import { pick } from '../i18n/lang';\nfunction keep(s: string): string { return s; }\nfunction build(): string { return keep('間接'); }\nconst build2 = (): string => keep('矢の間接');\nexport const ROW2 = build();\nexport const ROW3 = build2();\nexport function u2(): string { return pick(ROW2, 'Indirect'); }\nexport function u3(): string { return pick(ROW3, 'Arrow'); }\n`,
 };
 
 let dir = '';
@@ -170,6 +172,11 @@ describe('二度目の攻めの形（R10・R11・R6b・R7b・R8 の範囲・F6�
 
   it('関数の中で呼ぶ関数へ渡した字は import の時ではない（v0.11.0 S3b。宣言が選ばれていれば選ばれている）', () => {
     expect(row('関数の中')?.state).toBe('picked');
+  });
+
+  it('file の頭で呼ぶ名のある関数の中で関数へ渡した字は import の時（F6 の 1 段の間接。function の宣言と const の関数の式）', () => {
+    expect(row('間接')?.state).toBe('unpicked');
+    expect(row('矢の間接')?.state).toBe('unpicked');
   });
 });
 

@@ -231,13 +231,14 @@ function atModuleTop(n) {
 /**
  * import の時に走る call・new の引数の中の字か（file の頭の宣言の初期値の中で、関数の境を越えずに。R5 の後の owner の数え＝F6）。
  * v0.11.0 S3b: 引数を見つけても file の頭まで関数の境（その場で呼ぶ関数でない物）を越えないことを確かめる（前は関数の中の `line('…')` も import の時と数えた＝
- * 選ばれている宣言の中の字が選ばれていない扱いになった。F6 の頭の `register('…')` は今も選ばれていない）
+ * 選ばれている宣言の中の字が選ばれていない扱いになった。F6 の頭の `register('…')` は今も選ばれていない）。境の関数が名のある関数で file の頭で呼ばれていれば
+ * （calledAtImport＝`export const ROW = build();` の build の中の `register('…')`）import の時と数える（見直しの指摘。1 段だけ＝その関数から呼ぶ別の関数の中は見ない）
  */
-function importTimeCallArg(n) {
+function importTimeCallArg(n, calledAtImport) {
   let prev = n;
   let inCallArg = false;
   for (let a = n.parent; a && !ts.isSourceFile(a); prev = a, a = a.parent) {
-    if (ts.isFunctionLike(a) && !invokedAtOnce(a)) return false;
+    if (ts.isFunctionLike(a) && !invokedAtOnce(a)) return inCallArg && calledAtImport(a);
     if ((ts.isCallExpression(a) || ts.isNewExpression(a)) && (a.arguments ?? []).includes(prev)) inCallArg = true;
   }
   return inCallArg;
@@ -354,6 +355,25 @@ export function scan(opts = {}) {
     return (s && refs.get(s) ? refs.get(s) : []).filter((r) => !(r.pos >= decl.pos && r.end <= decl.end && r.getSourceFile() === decl.getSourceFile())).length;
   };
   const unusedSeen = new Map();
+  // 名のある関数（function の宣言か const の関数の式）が import の時に呼ばれるか（file の頭で callee になる参照がある。importTimeCallArg が読む）
+  const calledMemo = new Map();
+  const calledAtImport = (fn) => {
+    let nameNode = null;
+    if (ts.isFunctionDeclaration(fn) && fn.name) nameNode = fn.name;
+    else if ((ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) && fn.parent && ts.isVariableDeclaration(fn.parent) && ts.isIdentifier(fn.parent.name)) nameNode = fn.parent.name;
+    if (!nameNode) return false;
+    const s = symOf(nameNode);
+    if (!s) return false;
+    if (calledMemo.has(s)) return calledMemo.get(s);
+    const hit = (refs.get(s) ?? []).some((r) => {
+      let e = r;
+      while (e.parent && ts.isParenthesizedExpression(e.parent)) e = e.parent;
+      const p = e.parent;
+      return !!p && (ts.isCallExpression(p) || ts.isNewExpression(p)) && p.expression === e && atModuleTop(p);
+    });
+    calledMemo.set(s, hit);
+    return hit;
+  };
   // 宣言が選ばれているか（参照が 1 つ以上あり、どの参照も選ばれている位置か選ばれている宣言の中）。循環と参照の無い宣言は選ばれていない扱い
   const memo = new Map();
   const ownerPicked = (nameNode) => {
@@ -462,7 +482,7 @@ export function scan(opts = {}) {
             if (o && UNUSED_OWNERS.includes(uKey)) {
               state = 'unused';
               if (!unusedSeen.has(uKey)) unusedSeen.set(uKey, outsideRefs(o));
-            } else state = o && !importTimeCallArg(n) && ownerPicked(o) ? 'picked' : 'unpicked';
+            } else state = o && !importTimeCallArg(n, calledAtImport) && ownerPicked(o) ? 'picked' : 'unpicked';
           }
           if (cls === 'ui') { const o = ownerNameOf(n); const s = o ? symOf(o) : null; if (s) jaOwners.add(s); }
         }

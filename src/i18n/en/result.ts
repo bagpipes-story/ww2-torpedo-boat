@@ -74,6 +74,8 @@ export function storePartEn(credited: string, granted: string | null, total: str
 export const POINTS_EN = {
   return: 'Home',
   cover: 'Cover',
+  /** 空襲下の退避（jp_03）の状況の行の頭（得点の項は Cover） */
+  coverStatus: 'Took cover',
   objective: 'Objective',
   report: 'Report',
   sunk: 'Sunk',
@@ -92,7 +94,7 @@ export const afterFactorEn = (kind: 'dawn' | 'raid' | 'rescue', factor: number):
 export const EVADE_AFTER_DAWN_EN = ' (after dawn)';
 
 /** ご褒美（v0.9.0 IP3） */
-export const rewardEn = (names: readonly string[]): string => `Reward: ${listEn(names)} received`;
+export const rewardEn = (names: readonly string[]): string => `Reward received: ${listEn(names)}`;
 
 // ---------- 状況の行（20 px） ----------
 
@@ -134,7 +136,7 @@ export const FRIENDLY_RESULT_EN = {
 export const STORM_RESULT_EN = {
   none: 'Storm: never entered',
   inside: (insideS: string, safeKt: number, overS: string, meanKt: number, slams: number, damage: number): string =>
-    `Storm: inside ${sec(insideS)} (over ${safeKt}${NBSP}kt ${sec(overS)})${SEP}mean ${meanKt}${NBSP}kt${SEP}${count(slams, 'slam')}${slams > 0 ? ` (HP −${damage})` : ''}`,
+    `Storm: inside ${sec(insideS)} (over ${safeKt}${NBSP}kt for ${sec(overS)})${SEP}mean ${meanKt}${NBSP}kt${SEP}${count(slams, 'slam')}${slams > 0 ? ` (HP −${damage})` : ''}`,
 } as const;
 
 export function crewResultEn(lost: number, turnPct: number, accelPct: number, douseS: string, halfFactor: number | null): string {
@@ -152,9 +154,9 @@ export const RING_EN = {
 
 export const PLANE_RESULT_EN = {
   none: 'Plane: never came',
-  /** 見失わせた回数（減速までの秒。NaN は帯に隠れた＝もう静か） */
-  lost: (n: number, slowS: string | null): string => `lost it ${n}× (${slowS === null ? 'already quiet' : `slowed ${sec(slowS)}`})`,
-  notLost: 'lost it 0×',
+  /** 見失わせた回数（減速までの秒。NaN は帯に隠れた＝もう静か）。「lost it」は「こちらが見失った」と読めるので evaded（v0.11.0 S3b の見直し） */
+  lost: (n: number, slowS: string | null): string => `evaded ${n}× (${slowS === null ? 'already quiet' : `${sec(slowS)} to slow`})`,
+  notLost: 'evaded 0×',
   head: (lost: string): string => `Plane: ${lost === '' ? '' : `${lost} → `}`,
   downed: (bombs: number, hits: number): string => `shot down (${count(bombs, 'bomb')}, ${count(hits, 'hit')})`,
   attacks: (n: number, partial: boolean): string => `${count(n, 'attack')}${partial ? ' +1 partial' : ''}${SEP}`,
@@ -167,7 +169,7 @@ export const PLANE_RESULT_EN = {
 // ---------- 夜明け（20 px。ui/dawn-lines の dawnResultLine） ----------
 
 export const DAWN_RESULT_EN = {
-  before: (cleared: boolean, leftS: number): string => `Dawn: ${cleared ? 'fleet gone' : 'back home'} ${sec(leftS)} before it`,
+  before: (cleared: boolean, leftS: number): string => `${cleared ? 'Enemy fleet gone' : 'Back home'} ${sec(leftS)} before dawn`,
   after: (s: number): string => `Dawn +${sec(s)}`,
   noPlanes: (label: string): string => `${label} (no enemy planes)`,
   raid: (waves: number): string => `Raid: ${count(waves, 'wave')}`,
@@ -208,7 +210,7 @@ export const KPI_EN = {
   none: 'Total 0',
   entry: (hits: number, shots: number, pct: number, min: number, max: number): string => `Total ${hits}/${shots} = ${pct}% (target ${min}-${max}%)`,
   legend: (maxDeg: number, total: number, added: number, perBand: number, saved: boolean): string =>
-    `Total = all well-aimed shots (lead within ${maxDeg}°)${SEP}${total} in all (+${added} tonight)${SEP}${perBand} per band to judge${saved ? '' : `${SEP}not saved`}`,
+    `Total = all well-aimed shots (lead within ${maxDeg}°)${SEP}${total} in all (+${added} tonight)${SEP}judged at ${perBand} per band${saved ? '' : `${SEP}not saved`}`,
   historical: 'Historical mode: not counted in the all-time hit rate (that tunes Normal)',
   campaign: "This mission's torpedoes aren't counted in the all-time hit rate (it tunes the US PT campaign)",
   custom: 'Custom gear: not counted in the all-time hit rate (that tunes default gear)',
@@ -221,10 +223,10 @@ export const ARMS_RESULT_EN = {
     `Gun at ships ${count(rounds, 'round')} (${count(hits, 'hit')}, ${onTransport} on transport${sunk ? ', sunk' : ''})`,
   aa: (rounds: number, downs: number, suffix: string): string => `AA ${count(rounds, 'round')}, ${downs} down${suffix}`,
   allSeaplanes: (n: number): string => ` (${n === 1 ? 'seaplane' : 'seaplanes'})`,
-  someSeaplanes: (n: number): string => ` (${count(n, 'seaplane')})`,
+  someSeaplanes: (n: number): string => ` (incl. ${count(n, 'seaplane')})`,
   allPatrol: (n: number): string => ` (${n === 1 ? 'patrol plane' : 'patrol planes'})`,
-  somePatrol: (n: number): string => ` (${count(n, 'patrol plane')})`,
-  torpedoes: (n: number, noShip: boolean): string => `Torpedoes ${n}${noShip ? ' (no target)' : ''}`,
+  somePatrol: (n: number): string => ` (incl. ${count(n, 'patrol plane')})`,
+  torpedoes: (n: number, noShip: boolean): string => `${count(n, 'torpedo', 'torpedoes')}${noShip ? ' (no target)' : ''}`,
 } as const;
 
 // ---------- ボタン（config/menu-config の RESULT_*） ----------

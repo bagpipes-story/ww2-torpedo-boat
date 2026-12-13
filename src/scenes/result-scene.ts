@@ -94,8 +94,8 @@ export class ResultScene extends Phaser.Scene {
     const cond = achieved ? '' : isEn() ? resultConditionEn(missionAchieveEn(base, r.sortie.missionId, hardV)) : resultConditionJa(missionAchieveJa(base, r.sortie.missionId, hardV));
     if (cond) line(cond, HUD_FONT_HEADING_PX);
     const hasHard = hasHardVariant(base, r.sortie.missionId);
-    const trophyJa = isEn() ? resultTrophyEn(achieved, r.sortie, hasHard) : resultTrophyJa(achieved, r.sortie, hasHard); // 頑張った証の形で達成した出撃だけ杯と 1 行（v0.9.0 IP5。ui/result-trophy）
-    const trophyText = trophyJa ? line(trophyJa, RESULT_TROPHY_LABEL_PX, TROPHY_TEXT_COLOR) : null;
+    const trophyLabel = isEn() ? resultTrophyEn(achieved, r.sortie, hasHard) : resultTrophyJa(achieved, r.sortie, hasHard); // 頑張った証の形で達成した出撃だけ杯と 1 行（v0.9.0 IP5。ui/result-trophy）
+    const trophyText = trophyLabel ? line(trophyLabel, RESULT_TROPHY_LABEL_PX, TROPHY_TEXT_COLOR) : null;
     // 本文（大発掃討 v0.4.2／米PT v0.6.3（輸送隊・隼艇・機関）／魚雷 v0.5.0）: 文・大きさ・色・節の間は ui/result-body（v0.6.7 S0 で移した）。y の足し方と縮めはここの line()
     for (const b of isEn() ? resultBodyLinesEn(r, hardV) : resultBodyLines(r, hardV)) {
       line(b.text, b.px, b.color);
