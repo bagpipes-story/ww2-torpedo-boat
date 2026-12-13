@@ -3,7 +3,9 @@
 // iOS の注意: Safari とホーム画面のアプリ（v0.5.1 の PWA）は保存場所が別。ホーム画面から遊び始めると記録は 0 から。
 import type { GameData } from '../config/game-data';
 import type { ShotRecord } from '../core/hit-rate';
-import { addAimedShots, parseTally, serializeTally, tallyEntriesJa, type KpiTally } from '../core/kpi-record';
+import { addAimedShots, parseTally, serializeTally, tallyEntriesEn, tallyEntriesJa, type KpiTally } from '../core/kpi-record';
+import { isEn } from '../i18n/lang';
+import { KPI_EN } from '../i18n/en/result';
 
 /** Result に出す通算: 帯ごとの「通算 h/n = p%（目標）」（kpi_by_range の順）と、凡例の 1 行 */
 export interface KpiResultLines {
@@ -50,8 +52,11 @@ export function recordKpi(data: GameData, shots: readonly ShotRecord[]): KpiResu
   const added = addAimedShots(t, shots, data.hitRateModel.kpi_by_range, m.aimed_lead_error_deg_max);
   const saved = added === 0 || saveKpiTally(data, t);
   const total = t.shots.reduce((a, b) => a + b, 0);
+  // 文は任務の終わりの言語で 1 回だけ作る（言語は Title でしか替わらない＝Result も同じ言語。v0.11.0 S3b）
   return {
-    byBand: tallyEntriesJa(t, data.hitRateModel.kpi_by_range),
-    legend: `通算 = 正しく狙った 1 本（ずれ ±${m.aimed_lead_error_deg_max}° 以内）の累計 ・ 計 ${total} 本（今回 +${added}）・ 各帯 ${m.min_shots_per_band_before_tuning} 本で判定${saved ? '' : ' ・ 保存できず'}`,
+    byBand: isEn() ? tallyEntriesEn(t, data.hitRateModel.kpi_by_range) : tallyEntriesJa(t, data.hitRateModel.kpi_by_range),
+    legend: isEn()
+      ? KPI_EN.legend(m.aimed_lead_error_deg_max, total, added, m.min_shots_per_band_before_tuning, saved)
+      : `通算 = 正しく狙った 1 本（ずれ ±${m.aimed_lead_error_deg_max}° 以内）の累計 ・ 計 ${total} 本（今回 +${added}）・ 各帯 ${m.min_shots_per_band_before_tuning} 本で判定${saved ? '' : ' ・ 保存できず'}`,
   };
 }

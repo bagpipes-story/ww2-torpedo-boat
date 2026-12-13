@@ -228,14 +228,19 @@ function atModuleTop(n) {
   return true;
 }
 
-/** import の時に走る call・new の引数の中の字か（file の頭の宣言の初期値の中で、関数の境を越えずに。R5 の後の owner の数え＝F6） */
+/**
+ * import の時に走る call・new の引数の中の字か（file の頭の宣言の初期値の中で、関数の境を越えずに。R5 の後の owner の数え＝F6）。
+ * v0.11.0 S3b: 引数を見つけても file の頭まで関数の境（その場で呼ぶ関数でない物）を越えないことを確かめる（前は関数の中の `line('…')` も import の時と数えた＝
+ * 選ばれている宣言の中の字が選ばれていない扱いになった。F6 の頭の `register('…')` は今も選ばれていない）
+ */
 function importTimeCallArg(n) {
   let prev = n;
+  let inCallArg = false;
   for (let a = n.parent; a && !ts.isSourceFile(a); prev = a, a = a.parent) {
     if (ts.isFunctionLike(a) && !invokedAtOnce(a)) return false;
-    if ((ts.isCallExpression(a) || ts.isNewExpression(a)) && (a.arguments ?? []).includes(prev)) return true;
+    if ((ts.isCallExpression(a) || ts.isNewExpression(a)) && (a.arguments ?? []).includes(prev)) inCallArg = true;
   }
-  return false;
+  return inCallArg;
 }
 
 /** pick() に渡してよい参照の鎖か（識別子か this から . と [字・数・識別子] だけ。呼び出しを含まない） */

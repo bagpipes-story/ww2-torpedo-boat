@@ -10,7 +10,9 @@
 // （「任務未達 — 触雷で沈没」＝spec の「触雷 — 沈没」。頭の「任務未達 — 」が線を持つので 2 本にしない。頭の語は v0.9.0 IP2 から成否で分ける）。後ろの秒は「（救助の後 N 秒）」。Phaser・DOM を読まない。
 import { PT_NAME_DEFAULT_JA } from '../config/pt-config';
 import { RESCUE_SBOAT_ASSUMPTION_JA } from '../config/rescue-hud-config';
-import { resultDawnSuffixS, resultHeadingJa } from './result-heading';
+import { resultDawnSuffixS, resultHeadingEn, resultHeadingJa } from './result-heading';
+import { RESCUE_HEAD_EN } from '../i18n/en/result';
+import { ptNameEn } from '../i18n/en/briefing';
 import { sortieAchieved } from '../core/store';
 import type { DawnResult } from '../core/dawn-air';
 import type { MissionEndReason } from '../core/mission-flow';
@@ -32,6 +34,22 @@ export function rescueHeadingJa(
   hard: boolean,
 ): string {
   return resultHeadingJa(sortieAchieved(m), m.reason, resultDawnSuffixS(m.returned, m.dawn), hard, m.sortie.historical, false, false, rescueReasonJa(m.reason, r, m.objectiveDone, m.pt));
+}
+
+/** rescueReasonJa の英語（v0.11.0 S3b。同じ分かれ・同じ数） */
+export function rescueReasonEn(reason: MissionEndReason, r: RescueResult, objectiveDone: boolean, pt: PtResult | null): string {
+  if (reason === 'returned' || reason === 'cleared') return objectiveDone ? RESCUE_HEAD_EN.success : RESCUE_HEAD_EN.short(r.delivered, r.objective);
+  if (reason === 'pt_fire') return RESCUE_HEAD_EN.strafed(pt ? ptNameEn(pt.enemyId) : ptNameEn(''));
+  return '';
+}
+
+/** rescueHeadingJa の英語（v0.11.0 S3b。救助の任務の本文・頭・時の行は S5） */
+export function rescueHeadingEn(
+  m: { readonly reason: MissionEndReason; readonly returned: boolean; readonly objectiveDone: boolean; readonly pt: PtResult | null; readonly dawn: DawnResult; readonly sortie: { readonly historical: boolean } },
+  r: RescueResult,
+  hard: boolean,
+): string {
+  return resultHeadingEn(sortieAchieved(m), m.reason, resultDawnSuffixS(m.returned, m.dawn), hard, m.sortie.historical, false, false, rescueReasonEn(m.reason, r, m.objectiveDone, m.pt));
 }
 
 /** 1 行目（生存者の行方）。returned は帰投と同じに数える終わり（救助の時間の前に帰れば、海に残った人は他艦に任せた＝史実でも他の駆逐艦が拾った） */

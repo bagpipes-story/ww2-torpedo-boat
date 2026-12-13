@@ -56,7 +56,8 @@ describe('見出しの言い換え（L62）', () => {
       if (r !== 'rammed') expect(resultHeadingJa(false, r, NaN, true, false, false, true), r).toBe(resultHeadingJa(false, r, NaN, true, false));
     }
     expect(REASON_LABEL.rammed).toBe('駆逐艦に体当たりされた');
-    expect(code('src/scenes/result-scene.ts')).toContain('r.evac !== undefined, r.anchor !== undefined || r.recon !== undefined)) + resultCustomTagJa(r.sortie), HUD_FONT_SPEED_PX, achieved ? HOME_COLOR_TEXT : HUD_COLOR_WARN);'); // v0.9.0 IP2: 見出しの色は達成（青）・未達（警告の色） // v0.8.2 S4: 報告の任務（us_05）も（列の艦はどれも船体に当たれば同じ理由）。v0.9.0 S1: 後ろにカスタムの印（デフォルトは ''）
+    expect(code('src/ui/result-lines.ts')).toContain('r.evac !== undefined, r.anchor !== undefined || r.recon !== undefined)) + resultCustomTagJa(r.sortie);'); // v0.11.0 S3b: 見出しの文は ui/result-lines（scene は大きさと色だけ）
+    expect(code('src/scenes/result-scene.ts')).toContain('line(isEn() ? resultHeadLineEn(r, achieved, hardV) : resultHeadLineJa(r, achieved, hardV), HUD_FONT_SPEED_PX, achieved ? HOME_COLOR_TEXT : HUD_COLOR_WARN);'); // v0.9.0 IP2: 見出しの色は達成（青）・未達（警告の色） // v0.8.2 S4: 報告の任務（us_05）も（列の艦はどれも船体に当たれば同じ理由）。v0.9.0 S1: 後ろにカスタムの印（デフォルトは ''）
   });
 });
 

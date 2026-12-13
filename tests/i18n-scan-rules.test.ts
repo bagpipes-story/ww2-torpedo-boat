@@ -72,6 +72,8 @@ const TREE: Record<string, string> = {
   'i18n/bridge.ts': `export { A_JA } from '../ui/texts';\n`,
   // F6: import の時に呼ぶ関数へ渡した字は、宣言の参照が選ばれていても選ばれていない
   'ui/f6.ts': `import { pick } from '../i18n/lang';\nfunction register(s: string): string { return s; }\nexport const ROW = register('静音');\nexport function u(): string { return pick(ROW, 'Quiet'); }\n`,
+  // F6 の外（v0.11.0 S3b）: 関数の中で呼ぶ関数へ渡した字は import の時ではない＝宣言が選ばれていれば選ばれている
+  'ui/f6b.ts': `import { isEn } from '../i18n/lang';\nfunction rows(): string[] { const out: string[] = []; out.push('関数の中'); return out; }\nexport function w(): string[] { return isEn() ? ['In a function'] : rows(); }\n`,
 };
 
 let dir = '';
@@ -164,6 +166,10 @@ describe('二度目の攻めの形（R10・R11・R6b・R7b・R8 の範囲・F6�
 
   it('import の時に関数へ渡した字は選ばれていない（F6）', () => {
     expect(row('静音')?.state).toBe('unpicked');
+  });
+
+  it('関数の中で呼ぶ関数へ渡した字は import の時ではない（v0.11.0 S3b。宣言が選ばれていれば選ばれている）', () => {
+    expect(row('関数の中')?.state).toBe('picked');
   });
 });
 

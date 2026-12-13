@@ -5,6 +5,7 @@
 // 日本語の間に覚えた物に英語が混ざらない）。段ごとに件を足す（S1 は Title。S2 は Briefing の 13 任務 × 難易度 × 史実モード・金の杯・装備の切り替えと一時停止）。
 // S2: Briefing は史実メモの下端（値の列の字の下端の一番下）が出撃のボタンの上 8 px（576）より上かも見る（英語は 20 px の行・18 px の史実メモ）。
 // S3a: 任務の共通の HUD（us_02 の夜と夜明けの帯・jp_06 の夜明けの空襲）。任務の固有の文（僚艇・大発・レーダー・救助・揚陸など）は S4・S5 で件を足す。
+// S3b: Result（us_02 と jp_06 を本当の endMission で終える＋材料を書き換えて作り直す＝沈没と帰投地点まで・達成と杯・ストアの点とご褒美・乗員・暴風・味方機・水上機・夜明けの行）。
 // 選び（環境変数）: SITE=<site>・W=1280,1560・JOBS=3・ONLY=<件の名の一部>・SHOTS=<dir>（件ごとに画面写し）。終了コード 1 は違反・ページのエラーのどれか。
 // 実行: SITE=<site> [W=1280,1560] [JOBS=3] [ONLY=title] [SHOTS=<dir>] node scripts/headless/en-sweep.mjs
 import { mkdirSync } from 'node:fs';
@@ -98,6 +99,22 @@ const brief = (id, seed, hard, hist) => `goto:Briefing:${JSON.stringify({ missio
 /** ストアの持ち物（米の艇の 8 品を交換して装着・選びはカスタム）＝Briefing の「装備: カスタム」が出る端末 */
 const GEAR_STORE = { 'night-hunters.store': JSON.stringify({ v: 1, points: 0, owned: ['fuel_tank', 'smoke_large', 'torp_mk13', 'torp_rack6', 'gun_37mm', 'gun_40mm', 'engine_tuned', 'radar_so'], off: [], mode: 'custom', granted: true }) };
 
+/** Result の材料の書き換え（今の材料に 1 段の深さで重ねて作り直す。任務の共通の行の長い形） */
+const RESULT_MODS = [
+  // 沈没（帰投地点まで）・乗員の死傷・暴風の帯の中・味方機の誤射の後の識別・水上機の爆撃
+  { reason: 'destroyed', returned: false, objectiveDone: false, ringDistM: 1234, crewAlive: 0, hpLeft: 0 },
+  {
+    reason: 'returned', returned: true, objectiveDone: true, ringDistM: 0, crewAlive: 7, hpLeft: 41, fuelAtFirstLaunchPct: 87,
+    stormEnabled: true, stormSafeKt: 18, stormInsideS: 123.4, stormOverS: 45.6, stormMeanKt: 21, stormSlams: 12, stormSlamDamage: 34,
+    friendlyEnabled: true, friendlyPhase: 3, friendlyOutcome: 1, friendlyPasses: 2, friendlyReactS: 3.4, friendlyPeriodS: 6,
+    seaplaneEnabled: true, seaplaneSorties: 2, seaplaneLost: 1, seaplaneSlowReactS: 2.5, seaplaneOutcome: 2, seaplaneAttacked: false, seaplaneFlareLitS: 12.3, seaplaneShellsUnderFlare: 14, seaplaneBombs: 2, seaplaneBombHits: 1, seaplaneDodgeS: [1.2, NaN],
+    sortie: { hard: true, historical: true },
+    store: { credited: 12345, granted: 3000, total: 1234567, saved: false, rewards: ['crew_veteran'] },
+  },
+  // 達成せず帰投（達成の条件の行）・夜明けに輪の外だった帰投（×0.9）
+  { reason: 'returned', returned: true, objectiveDone: false, ringDistM: 0, dawn: { reached: true, caughtOutside: true, daylightS: 123 } },
+];
+
 /** 件: name・query・steps（'audit'・'tap:<名>'・'run:<n>'・'snap:<名>'・'same:<名>,<名>'・'goto:<シーン>:<JSON>'・'call:<シーン>:<関数の道>'・'tapf:<シーン>:<物の道>'） */
 const CASES = [
   { name: 'title/us', query: 'title&lang=en&seed=1', steps: ['run:30', 'audit'] },
@@ -125,7 +142,32 @@ const CASES = [
   // S3a: 任務の共通の HUD（夜明けを ?debug&dawn で早めた: us_02 は 20 秒＝味方の制空下の夜明けの帯と東京急行の退く行、jp_06 は 10 秒＝敵の制空下の空襲の帯・接近・落下）
   { name: 'hud/us_02', query: 'mission=us_02&lang=en&seed=1&dawn=20', steps: ['run:120', 'audit', 'run:1100', 'audit', 'run:300', 'audit'] },
   { name: 'hud/jp_06', query: 'mission=jp_06&lang=en&seed=1&dawn=10', steps: ['run:120', 'audit', 'run:580', 'audit', 'run:300', 'audit', 'run:400', 'audit'] },
+  // S3b: Result（us_02＝味方の制空下の夜明け・東京急行の退く行・通算の命中率の凡例・暴風・味方機・水上機。jp_06＝敵の制空下の空襲の集計・キャンペーンの注）
+  { name: 'result/us_02', query: 'mission=us_02&lang=en&seed=1&dawn=25', steps: ['run:1800', 'end:cleared', 'run:30', 'audit', ...RESULT_MODS.flatMap((m) => [`result:${JSON.stringify(m)}`, 'run:10', 'audit'])] },
+  { name: 'result/jp_06', query: 'mission=jp_06&lang=en&seed=1&dawn=25', steps: ['run:1800', 'end:returned', 'run:30', 'audit', ...RESULT_MODS.flatMap((m) => [`result:${JSON.stringify(m)}`, 'run:10', 'audit'])] },
 ];
+
+/** 任務を終える（MissionScene の endMission＝本当の終わりの道） */
+function endMissionNow(o) {
+  const m = window.__game.scene.getScene('Mission');
+  if (!m || !window.__game.scene.isActive('Mission')) return false;
+  m.endMission(o.reason);
+  return true;
+}
+
+/** 今の Result の材料に 1 段の深さで重ねて作り直す（screens-ab の resultMod と同じ作法。NaN は JSON に無いので null を NaN に） */
+function resultMod(o) {
+  const s = window.__game.scene.getScene('Result');
+  if (!s || !window.__game.scene.isActive('Result')) return false;
+  const r = structuredClone(s.result);
+  const fix = (v) => (v === null ? NaN : Array.isArray(v) ? v.map(fix) : v);
+  for (const [k, v] of Object.entries(o.mod)) {
+    if (v && typeof v === 'object' && !Array.isArray(v) && r[k] && typeof r[k] === 'object') Object.assign(r[k], v);
+    else r[k] = fix(v);
+  }
+  s.scene.restart(r);
+  return true;
+}
 
 /** シーンの関数を呼ぶ（'pause.open' のような道） */
 function callPath(o) {
@@ -183,6 +225,8 @@ async function runCase(browser, base, c, width) {
       else if (op === 'tapf') { const [key, field] = [arg, st.split(':')[2]]; if (!(await page.evaluate(tapField, { key, field }))) bad.push(`押せない ${key}.${field}`); }
       else if (op === 'call') { const [key, path] = [arg, st.split(':')[2]]; if (!(await page.evaluate(callPath, { key, path }))) bad.push(`呼べない ${key}.${path}`); }
       else if (op === 'goto') { const json = st.slice(st.indexOf(':', 5) + 1); await page.evaluate(gotoScene, { key: arg, data: JSON.parse(json) }); }
+      else if (op === 'end') { if (!(await page.evaluate(endMissionNow, { reason: arg }))) bad.push(`終えられない ${arg}`); }
+      else if (op === 'result') { if (!(await page.evaluate(resultMod, { mod: JSON.parse(st.slice(7)) }))) bad.push('Result が無い'); }
       else if (op === 'snap') snaps[arg] = await page.evaluate(titleSnap);
       else if (op === 'same') { const [a, b] = arg.split(','); if (snaps[a] !== snaps[b]) bad.push(`往復で Title が変わった（${a} と ${b}）`); }
     }

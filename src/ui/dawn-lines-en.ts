@@ -1,17 +1,21 @@
 // 夜明けの HUD の英語（v0.11.0 S3a）: ui/dawn-lines の clockJa・dawnCallLabel・callLineText・strikeLine・dawnBannerLines・shipsGoneStatusJa と同じ分かれ・同じ色で、
 // 句は i18n/en/hud。呼ぶ側（ui/dawn-clock・ui/mission-line・ui/mission-line-air・ui/dawn-banner・ui/boat-hud）が isEn() ? 英語 : 日本語 で選ぶ。キーは日本語と同じ（clockKey・strikeKey）。
 // 任務の固有の枝（救助 us_07・輸送隊 jp_01・揚陸 jp_04・報告 us_05・昼の退避 jp_03 の帯・止まった艦 us_06 の帯）は S4・S5 まで日本語の関数へ渡す（英語の画面にまだ日本語が出る所）。
-// Result の夜明けの行は S3b。Phaser・DOM を読まない。
+// Result の夜明けの行（dawnResultLine の英語）は v0.11.0 S3b。Phaser・DOM を読まない。
 import { HOME_MARKER_DISTANCE_STEP_M, HUD_COLOR_STRONG, HUD_COLOR_WARN, PLANE_DISTANCE_STEP_M } from '../config/hud-text-config';
 import { AS_T_FALLING, AS_T_INBOUND, AS_T_ORBIT, AS_T_RUN } from '../core/air-strike';
 import type { BoatTelemetry } from '../core/boat-motion';
-import { DAWN_AIR_ENEMY, DAWN_AIR_NONE, DAWN_AIR_OWN, type DawnTelemetry } from '../core/dawn-air';
+import { DAWN_AIR_ENEMY, DAWN_AIR_NONE, DAWN_AIR_OWN, type DawnResult, type DawnTelemetry } from '../core/dawn-air';
 import { CALL_DAWN } from '../core/mission-flow';
 import {
   CALL_EN, DAWN_BANNER_EN, STRIKE_ESCORT_FALL_EN, bargesLandedEn, bargesToShoreEn, dawnClockAfterEn, dawnClockBeforeEn, dawnNoPlanesEn, dawnRaidSubEn, dawnRetireEn, raidClockAfterEn,
   raidClockLeftEn, returnHomeEn, shipsGoneEn, strikeEscortRunEn, strikeEscortTagEn, strikeFallEn, strikeInboundEn, strikeOrbitEn, strikeRestEn, strikeRunEn,
+  dawnLabelEn,
 } from '../i18n/en/hud';
-import { callLineText, clockJa, dawnBannerLines } from './dawn-lines';
+import { dirEn } from '../i18n/en/briefing';
+import { SEP } from '../i18n/en/format';
+import { DAWN_RESULT_EN } from '../i18n/en/result';
+import { RESULT_DODGE_SHOWN, callLineText, clockJa, dawnBannerLines } from './dawn-lines';
 import { mssJa } from './evac-text';
 import type { HudLine } from './hud-lines';
 import { callLabelEn, withWarningsEn } from './hud-lines-en';
@@ -86,4 +90,27 @@ export function dawnBannerLinesEn(t: BoatTelemetry): readonly string[] {
 /** 夜明けに退いて狙う艦がいなくなった後の 3 行目（shipsGoneStatusJa の英語） */
 export function shipsGoneStatusEn(d: DawnTelemetry): string {
   return shipsGoneEn(d.forceJa, d.retireJa);
+}
+
+/** 夜明けに退いた敵の尾（withdrawResultJa の英語。方角は i18n/en/briefing の dirEn） */
+function withdrawResultEn(d: DawnResult): string {
+  let s = '';
+  if (d.shipsWithdrawn > 0) s += `${SEP}${DAWN_RESULT_EN.shipsWithdrew(dirEn(d.retireJa), d.shipsWithdrawn, d.transportWithdrawn)}`;
+  else if (d.transportWithdrawn) s += `${SEP}${DAWN_RESULT_EN.transportWithdrew(dirEn(d.retireJa))}`;
+  if (d.bargesHidden > 0) s += `${SEP}${DAWN_RESULT_EN.bargesHid(d.bargesHidden)}`;
+  return s;
+}
+
+/** Result の夜明けの行（dawnResultLine の英語。同じ分かれ・同じ数。無ければ null） */
+export function dawnResultLineEn(d: DawnResult, returned: boolean, cleared = false): string | null {
+  const w = withdrawResultEn(d);
+  if (!d.reached || !d.caughtOutside) return returned ? `${DAWN_RESULT_EN.before(cleared, Math.ceil(d.timeLeftAtEndS))}${w}` : null;
+  const s = Math.round(d.daylightS);
+  const k = d.strike;
+  if (d.air !== DAWN_AIR_ENEMY || !k) return `${DAWN_RESULT_EN.after(s)}${SEP}${DAWN_RESULT_EN.noPlanes(dawnLabelEn(d.labelJa))}${w}`;
+  const shown = k.dodgeS.slice(0, RESULT_DODGE_SHOWN);
+  const dodge = shown.length > 0 ? `${SEP}${DAWN_RESULT_EN.dodge(shown.map((x) => (Number.isNaN(x) ? '—' : x.toFixed(1))).join('/'))}` : '';
+  const head = `${DAWN_RESULT_EN.after(s)}${SEP}${DAWN_RESULT_EN.raid(k.waves)}${SEP}`;
+  if (k.vip) return `${head}${DAWN_RESULT_EN.bombsVip(k.bombs, k.bombs - k.bombsAtEscort, k.bombsAtEscort)}${SEP}${DAWN_RESULT_EN.hitsVip(k.hitsPlayer, k.hitsEscort)}${dodge}${w}`;
+  return `${head}${DAWN_RESULT_EN.bombs(k.bombs)}${SEP}${DAWN_RESULT_EN.hits(k.hitsPlayer)}${dodge}${w}`;
 }

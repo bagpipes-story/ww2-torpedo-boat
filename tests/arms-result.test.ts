@@ -96,10 +96,10 @@ describe('配線（ソース）', () => {
     expect(src).toContain('...(w.arms?.seaplaneDowned ? { seaplaneDowned: true } : {}),');
     expect(src).toContain('objectiveDone: objectiveDoneOf(reason, w),');
     const body = readFileSync(new URL('../src/ui/result-body.ts', import.meta.url), 'utf8');
-    expect(body).toContain('if (r.arms) line(armsResultLineJa(r.arms), HUD_FONT_STATUS_PX, HUD_COLOR_KPI);');
+    expect(body).toContain('if (r.arms) out.push({ text: armsResultLineJa(r.arms), px: HUD_FONT_STATUS_PX, color: HUD_COLOR_KPI, sectionAfter: false });'); // v0.11.0 S3b: 本文を任務の枝と魚雷の枝に分けた（英語は ui/result-body-en）
     expect(body).toContain('const unfired = r.capacity - fired - (r.arms?.blindTorpedoes ?? 0);');
-    const scene = readFileSync(new URL('../src/scenes/result-scene.ts', import.meta.url), 'utf8');
-    expect(scene).toContain('if (r.seaplaneEnabled) line(seaplaneResultLine(r), HUD_FONT_HEADING_PX);');
+    const lines = readFileSync(new URL('../src/ui/result-lines.ts', import.meta.url), 'utf8'); // v0.11.0 S3b: 得点の後の節の行の文は ui/result-lines
+    expect(lines).toContain('if (r.seaplaneEnabled) line(seaplaneResultLine(r));');
   });
 });
 
@@ -128,7 +128,9 @@ describe('Result の本文を角のボタンの上に収める（resultFitLiftPx
     expect(scene).toContain('texts.push(tx);');
     const fit = 'for (let i = 1; i < texts.length; i++) texts[i]!.y -= resultFitLiftPx(i, texts.length, lastBottom, RESULT_BODY_MAX_Y);';
     expect(scene).toContain('const lastBottom = last.y + last.displayHeight;');
-    expect(scene.indexOf(fit)).toBeGreaterThan(scene.indexOf("line('帰投地点の輪の中で沈没（魚雷の決着待ち）', HUD_FONT_HEADING_PX);"));
+    expect(scene.indexOf(fit)).toBeGreaterThan(scene.indexOf('resultTailLinesJa(r, score, scoringParams)) line(l, HUD_FONT_HEADING_PX);')); // v0.11.0 S3b: 最後の節の行（帰投地点まで）は ui/result-lines の最後
+    const lines = readFileSync(new URL('../src/ui/result-lines.ts', import.meta.url), 'utf8');
+    expect(lines.indexOf("line('帰投地点の輪の中で沈没（魚雷の決着待ち）');")).toBeGreaterThan(lines.indexOf('if (r.stormEnabled) {'));
     expect(scene.indexOf(fit)).toBeLessThan(scene.indexOf('`seed ${r.seed}`'));
     expect(scene.match(/resultFitLiftPx\(/g)?.length).toBe(1);
     const menu = readFileSync(new URL('../src/config/menu-config.ts', import.meta.url), 'utf8');

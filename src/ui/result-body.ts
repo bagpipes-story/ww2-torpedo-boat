@@ -59,6 +59,16 @@ export interface ResultBodySource {
 
 /** 見出しの下の本文。hardV はハードの違いのある任務のハード（輸送隊の 1 行目にノルマの達成／未達。見出しの「（ハード）」と同じ条件。v0.6.6 レビュー ux:ux-7） */
 export function resultBodyLines(r: ResultBodySource, hardV: boolean): ResultBodyLine[] {
+  const out = resultMissionBodyLines(r, hardV) ?? resultTorpedoBodyLinesJa(r);
+  if (r.arms) out.push({ text: armsResultLineJa(r.arms), px: HUD_FONT_STATUS_PX, color: HUD_COLOR_KPI, sectionAfter: false }); // 兵装の新しい道（v0.6.8）: どの枝の後ろにも。使わなかった夜は無い
+  return out;
+}
+
+/**
+ * 任務の固有の枝（大発掃討・救助・米PT・夜の哨戒機・空襲下の退避）。魚雷の枝の任務は null（v0.11.0 S3b で resultBodyLines から分けた。行は 1 字も変えていない）。
+ * 英語の本文（ui/result-body-en）も S4・S5 まで同じ物を出す
+ */
+export function resultMissionBodyLines(r: ResultBodySource, hardV: boolean): ResultBodyLine[] | null {
   const out: ResultBodyLine[] = [];
   const line = (text: string, px: number, color?: string): void => void out.push({ text, px, color, sectionAfter: false });
   const section = (): void => void (out[out.length - 1]!.sectionAfter = true);
@@ -115,7 +125,16 @@ export function resultBodyLines(r: ResultBodySource, hardV: boolean): ResultBody
     line(b, HUD_FONT_HEADING_PX);
     line(c, HUD_FONT_HEADING_PX);
     line(d, HUD_FONT_STATUS_PX, HUD_COLOR_KPI);
-  } else {
+  } else return null;
+  return out;
+}
+
+/** 魚雷の枝（命中と発射・敵の銃撃で爆発した魚雷・距離帯と通算・海峡と止まった艦と報告の行）。英語は ui/result-body-en の resultTorpedoBodyLinesEn */
+function resultTorpedoBodyLinesJa(r: ResultBodySource): ResultBodyLine[] {
+  const out: ResultBodyLine[] = [];
+  const line = (text: string, px: number, color?: string): void => void out.push({ text, px, color, sectionAfter: false });
+  const section = (): void => void (out[out.length - 1]!.sectionAfter = true);
+  {
     const shotDown = r.torpedoDefense ? r.torpedoDefense.destroyed : 0; // 敵の銃撃で爆発した魚雷（v0.10.0 S0b Part B。命中でも外れでもない＝記録 shots に入らない。撃った魚雷に数える）
     const fired = r.shots.length + shotDown;
     const unfired = r.capacity - fired - (r.arms?.blindTorpedoes ?? 0); // 狙う艦の無い魚雷（v0.6.8。駆逐艦がみな出た後）は撃った魚雷で、下の兵装の行が数える
@@ -138,7 +157,6 @@ export function resultBodyLines(r: ResultBodySource, hardV: boolean): ResultBody
     if (r.anchor) line(anchorResultLineJa(r.anchor), HUD_FONT_STATUS_PX, HUD_COLOR_KPI); // 止まった艦の任務（v0.8.1 S4。us_06）: 卯月の撃沈と動き出し・止まった艦への魚雷・背に岸の秒
     if (r.recon) for (const l of [reconReportLineJa(r.recon), reconFleetLineJa(r.recon)]) line(l, HUD_FONT_STATUS_PX, HUD_COLOR_KPI); // 報告の任務（v0.8.2 S4。us_05）: 報告と艦隊の 2 行
   }
-  if (r.arms) line(armsResultLineJa(r.arms), HUD_FONT_STATUS_PX, HUD_COLOR_KPI); // 兵装の新しい道（v0.6.8）: どの枝の後ろにも。使わなかった夜は無い
   return out;
 }
 

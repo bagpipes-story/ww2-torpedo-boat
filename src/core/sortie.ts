@@ -4,6 +4,7 @@
 import { createDamageState, type DamageParams, type DamageState } from './gunnery';
 import { SeededRng } from './rng';
 import { RAID_EN } from '../i18n/en/briefing';
+import { RAID_RESULT_EN } from '../i18n/en/result';
 
 export const RAID_EVENT_ID = 'harbor_fire_explosion';
 export const RAID_SEED_OFFSET = 4;
@@ -211,6 +212,18 @@ export function raidResultLine(s: Sortie, p: RaidParams | null, startFireS: numb
   const head = `出撃前: 港内空襲 → ${STAY_TITLE_JA} → 至近弾 ${hpLoss(p)}`;
   if (!p.stayHitFire) return head;
   return startFireS >= 0 ? `${head}・火災 ${startFireS.toFixed(1)} 秒` : `${head}・火災`;
+}
+
+/** raidResultLine の英語（v0.11.0 S3b。同じ分かれ・同じ数。任務の終わりの言語で systems/mission-telemetry が選ぶ） */
+export function raidResultLineEn(s: Sortie, p: RaidParams | null, startFireS: number): string {
+  if (p === null) return '';
+  if (!s.raid) return RAID_RESULT_EN.none;
+  if (s.choice === RAID_DISPERSE) return `${RAID_RESULT_EN.head}${RAID_RESULT_EN.dispersed(RAID_EN.disperseTitle, pct(p.disperseFuelFactor))}`;
+  if (s.choice !== RAID_STAY) return '';
+  if (!s.stayHit) return `${RAID_RESULT_EN.head}${RAID_RESULT_EN.stayNoHit(RAID_EN.stayTitle)}`;
+  const head = `${RAID_RESULT_EN.head}${RAID_RESULT_EN.stayHit(RAID_EN.stayTitle, p.stayHitDamage)}`;
+  if (!p.stayHitFire) return head;
+  return `${head}${RAID_RESULT_EN.fire(startFireS >= 0 ? startFireS.toFixed(1) : null)}`;
 }
 
 // ---------- data の読み出し ----------

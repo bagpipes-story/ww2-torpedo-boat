@@ -66,7 +66,10 @@ describe('書き出した日本語の値（v0.11.0 S0・L2）', () => {
     const pairs = (m: Golden['modules']): string[] => Object.values(m).flatMap((v) => (v === 'unimportable' ? [] : Object.entries(v).map(([n, h]) => `${n} ${h}`))).sort();
     const unimportable = (m: Golden['modules']): string[] => Object.keys(m).filter((k) => m[k] === 'unimportable').sort();
     expect(pairs(modules), '書き出した日本語の値が変わった（名前 sha）').toEqual(pairs(g.modules));
-    expect(unimportable(modules).filter((k) => k in g.modules), '基準の module が読めなくなった・読めるようになった（新しい module は数えない）').toEqual(unimportable(g.modules));
+    // 画面の日本語の字が無くなって走査から外れた module（v0.11.0 S3b の scenes/result-scene＝文を ui/result-lines へ移した）は比べない（字の中身は i18n-literals の多重集合が見る）
+    expect(unimportable(modules).filter((k) => k in g.modules), '基準の module が読めなくなった・読めるようになった（新しい module は数えない）').toEqual(unimportable(g.modules).filter((k) => k in modules));
+    // 文を移した module（v0.11.0 S3a の ui/mission-line＝normalLineJa を ui/hud-lines へ・S3b の scenes/result-scene＝ui/result-lines へ）
+    expect(Object.keys(g.modules).filter((k) => !(k in modules)).sort(), '走査から外れた module は文を移した物だけ').toEqual(['scenes/result-scene.ts', 'ui/mission-line.ts']);
   });
 
   it('どの module も import の間に isEn()・pick() を呼ばない（Boot が言語を決める前に文が固まらない）', () => {

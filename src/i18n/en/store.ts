@@ -14,6 +14,19 @@ export const STORE_SHORT_EN: Readonly<Record<string, string>> = {
   crew_veteran: 'Veterans',
 };
 
+/** 品の名（store.json の items の id ごと。日本語の name_ja の英語。v0.11.0 S3b は Result のご褒美の行だけが読む＝ストアの画面は S6） */
+export const STORE_NAME_EN: Readonly<Record<string, string>> = {
+  fuel_tank: 'Extra fuel tank',
+  smoke_large: 'Large smoke generator',
+  torp_mk13: 'Mk 13 torpedoes (racks)',
+  torp_rack6: '6 torpedo racks',
+  gun_37mm: '37mm M4 cannon',
+  gun_40mm: '40mm Bofors',
+  engine_tuned: 'Engine overhaul (high-octane)',
+  radar_so: 'SO radar',
+  crew_veteran: 'Veteran crew',
+};
+
 /** Briefing の「装備: デフォルト／カスタム」のボタン */
 export const LOADOUT_EN = {
   defaultTitle: 'Gear: Default',

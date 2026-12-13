@@ -222,7 +222,7 @@ describe('本文（ui/result-body の evac の枝）と「夜明け」なし', (
         texts.push(...evacTimeLinesJa({ ...E0, settlePlace: place }, dawn({ caughtOutside: place === EVR_OUTSIDE, strike }), reason, ret));
       }
     }
-    const rs = readFileSync(join(__dirname, '..', 'src', 'scenes', 'result-scene.ts'), 'utf8');
+    const rs = readFileSync(join(__dirname, '..', 'src', 'ui', 'result-lines.ts'), 'utf8'); // v0.11.0 S3b: 文は scenes/result-scene から ui/result-lines へ
     expect(rs).toContain("`（${r.evac ? '空襲後' : r.rescue ? RESCUE_AFTER_JA : '夜明け後'} ×${scoringParams.afterDawnFactor}）`"); // v0.8.5 S4: 救助の任務（us_07）は「救助の後」
     for (const t of texts) expect(t, t).not.toContain('夜明け');
   });
@@ -244,7 +244,7 @@ describe('本文（ui/result-body の evac の枝）と「夜明け」なし', (
     expect(bottom).toBeLessThanOrEqual(BODY_MAX_Y);
     expect(bottom).toBe(547);
     // 配線: 時の行は夜明けの行の代わり・帰投地点までの行は出さない・見出しは evac の印
-    const rs = readFileSync(join(__dirname, '..', 'src', 'scenes', 'result-scene.ts'), 'utf8');
+    const rs = readFileSync(join(__dirname, '..', 'src', 'ui', 'result-lines.ts'), 'utf8'); // v0.11.0 S3b: 文は ui/result-lines
     expect(rs).toContain('...(r.evac ? evacTimeLinesJa(r.evac, r.dawn, r.reason, r.returned) : [r.rescue ? rescueTimeLineJa(r.dawn, r.returned) : dawnResultLine(r.dawn, r.returned, r.reason === \'cleared\')])'); // v0.8.5 S4: 救助の任務（us_07）は救助の時間の行
     expect(rs).toContain('if (!r.returned && !r.evac) {');
     expect(rs).toContain('resultHeadingJa(achieved, r.reason, resultDawnSuffixS(r.returned, r.dawn), hardV, r.sortie.historical, r.evac !== undefined, r.anchor !== undefined || r.recon !== undefined)'); // v0.8.1 S4: 止まった艦の任務の旗（体当たり →「敵艦と衝突した」＝ui/anchor-result）。v0.8.2 S4: 報告の任務（us_05）も

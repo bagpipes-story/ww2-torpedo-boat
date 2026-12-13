@@ -10,6 +10,7 @@ import type { MissionEndReason } from '../core/mission-flow';
 import { ANCHOR_REASON_LABEL } from './anchor-result';
 import { RESCUE_AFTER_JA } from '../config/rescue-hud-config';
 import { RESULT_ACHIEVED_JA, RESULT_CONDITION_PREFIX_JA, RESULT_NOT_ACHIEVED_JA } from '../config/achieved-config';
+import { ANCHOR_REASON_EN, EVAC_REASON_EN, HEAD_TAIL_EN, REASON_EN, RESCUE_HEAD_EN, RESULT_CONDITION_EN, RESULT_HEAD_EN } from '../i18n/en/result';
 
 /** 史実モードの見出しの印（v0.6.1 で config/menu-config から移した。文は同じ） */
 export const RESULT_HISTORICAL_TAG_JA = '（史実）';
@@ -67,6 +68,19 @@ export function resultHeadingJa(achieved: boolean, reason: MissionEndReason, daw
   return `${achieved ? RESULT_ACHIEVED_JA : RESULT_NOT_ACHIEVED_JA} — ${label}${dawn}${hard ? '（ハード）' : ''}${historical ? RESULT_HISTORICAL_TAG_JA : ''}`;
 }
 
+/** resultHeadingJa の英語（v0.11.0 S3b。同じ分かれ・尾の順も同じ＝夜明け・ハード・史実）。rescueLabel は ui/rescue-result の rescueReasonEn（'' は言い換えなし） */
+export function resultHeadingEn(achieved: boolean, reason: MissionEndReason, dawnSuffixS: number, hard: boolean, historical: boolean, evac = false, anchor = false, rescueLabel: string | null = null): string {
+  const s = Math.round(dawnSuffixS);
+  const dawn = Number.isNaN(dawnSuffixS) ? '' : evac ? HEAD_TAIL_EN.raid(s) : rescueLabel !== null ? RESCUE_HEAD_EN.tail(s) : HEAD_TAIL_EN.dawn(s);
+  const label = (rescueLabel ? rescueLabel : evac ? EVAC_REASON_EN[reason] : anchor ? ANCHOR_REASON_EN[reason] : undefined) ?? REASON_EN[reason];
+  return `${achieved ? RESULT_HEAD_EN.achieved : RESULT_HEAD_EN.notAchieved} — ${label}${dawn}${hard ? HEAD_TAIL_EN.hard : ''}${historical ? HEAD_TAIL_EN.historical : ''}`;
+}
+
+/** resultConditionJa の英語（v0.11.0 S3b。cond は config/briefing-data の missionAchieveEn＝Briefing の「Success」の文） */
+export function resultConditionEn(cond: string): string {
+  return cond === '' ? '' : `${RESULT_CONDITION_EN}${cond}`;
+}
+
 /**
  * 得点の行の「 ・ 回避 N」（回避に点がある任務＝要人脱出だけ。evadePoints は scoring の evadeByType[type]、無ければ空）。
  * 夜明けだけが理由で 0（帰投・達成・駆逐艦に見つからず、でも夜明けに輪の外）なら「回避 0（夜明け後）」（v0.6.1 レビュー: 「駆逐艦に見つからず」の隣で理由の無い 0 に見えた）
@@ -77,8 +91,13 @@ export function resultEvadePartJa(
   r: { readonly returned: boolean; readonly objectiveDone: boolean; readonly detections: number; readonly dawn: { readonly caughtOutside: boolean } },
 ): string {
   if (evadePoints === undefined) return '';
-  const lostAtDawn = evade === 0 && r.returned && r.objectiveDone && r.detections === 0 && r.dawn.caughtOutside;
+  const lostAtDawn = resultEvadeLostAtDawn(evade, r);
   return ` ・ 回避 ${evade}${lostAtDawn ? '（夜明け後）' : ''}`;
+}
+
+/** 回避が夜明けだけを理由に 0 か（帰投・達成・駆逐艦に見つからず、でも夜明けに輪の外。英語の行 ui/result-lines-en も同じ条件。v0.11.0 S3b で取り出した） */
+export function resultEvadeLostAtDawn(evade: number, r: { readonly returned: boolean; readonly objectiveDone: boolean; readonly detections: number; readonly dawn: { readonly caughtOutside: boolean } }): boolean {
+  return evade === 0 && r.returned && r.objectiveDone && r.detections === 0 && r.dawn.caughtOutside;
 }
 
 /**

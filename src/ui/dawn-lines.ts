@@ -23,7 +23,7 @@ import { reconCallJa } from './recon-texts';
 import { rescueBannerLines, rescueCallHeadJa, rescueClockJa } from './rescue-texts';
 
 /** Result の「転舵 … 秒」に出す自艇を狙った爆弾の数（最初の N 発） */
-const RESULT_DODGE_SHOWN = 8;
+export const RESULT_DODGE_SHOWN = 8;
 
 /**
  * 自艇を狙う爆撃の避け方（爆撃進路の行と夜明けの帯で同じ文）: 狙いは投下の瞬間の動きの先（直進なら直線、旋回中なら弧）。

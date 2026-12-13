@@ -28,6 +28,8 @@ import {
 import type { ArmsResult } from './result-types';
 import { ARMS_BARGE_EN, ARMS_SHIP_EN, ARMS_TRANSPORT_EN } from '../i18n/en/briefing';
 import { CUE_EN, cuePlaneDownEn, cueReloadEn } from '../i18n/en/hud';
+import { SEP } from '../i18n/en/format';
+import { ARMS_RESULT_EN } from '../i18n/en/result';
 
 /** 1 行の文と色（毎回作らない: 呼ぶ側は番号・数が変わったときだけ呼ぶ） */
 export interface ArmsCueLine {
@@ -226,4 +228,21 @@ export function armsResultLineJa(a: ArmsResult): string {
     parts.push(k === '' ? `魚雷 ${a.blindTorpedoes} 本` : `魚雷 ${a.blindTorpedoes} 本（${k}）`);
   }
   return parts.join(' ・ ');
+}
+
+/** 撃墜の内訳（downsSuffixJa の英語） */
+function downsSuffixEn(a: ArmsResult): string {
+  if (a.downsSeaplane > 0) return a.downsSeaplane === a.downs ? ARMS_RESULT_EN.allSeaplanes(a.downs) : ARMS_RESULT_EN.someSeaplanes(a.downsSeaplane);
+  if (a.downsSortie > 0) return a.downsSortie === a.downs ? ARMS_RESULT_EN.allPatrol(a.downs) : ARMS_RESULT_EN.somePatrol(a.downsSortie);
+  return '';
+}
+
+/** Result の兵装の 1 行（armsResultLineJa の英語。v0.11.0 S3b。同じ分かれ・同じ順・0 の部分は出さない） */
+export function armsResultLineEn(a: ArmsResult): string {
+  const parts: string[] = [];
+  const tg = a.transportGunHits ?? 0;
+  if (a.shipRounds > 0) parts.push(tg > 0 ? ARMS_RESULT_EN.shipTransport(a.shipRounds, a.shipHits, tg, a.transportGunSunk === true) : ARMS_RESULT_EN.ship(a.shipRounds, a.shipHits));
+  if (a.aaRounds > 0) parts.push(ARMS_RESULT_EN.aa(a.aaRounds, a.downs, downsSuffixEn(a)));
+  if (a.blindTorpedoes > 0) parts.push(ARMS_RESULT_EN.torpedoes(a.blindTorpedoes, a.blindKind === 'noship'));
+  return parts.join(SEP);
 }

@@ -10,7 +10,8 @@ import { GUN_FIRING } from '../core/gun-battery';
 import type { InputState } from '../core/input-state';
 import { endCountsAsReturn, type MissionEndReason } from '../core/mission-flow';
 import type { AircraftPose } from '../core/friendly';
-import { raidResultLine } from '../core/sortie';
+import { raidResultLine, raidResultLineEn } from '../core/sortie';
+import { isEn } from '../i18n/lang';
 import type { MissionResult } from '../scenes/result-scene';
 import { bargeResult, engineResult, escortResult, gunboatResult, seaplaneResultFields, stormResultFields } from './mission-result-extras';
 import { anchorResultPart } from './anchor-result-part';
@@ -219,7 +220,7 @@ export function buildMissionResult(reason: MissionEndReason, w: MissionWorld, da
     ...seaplaneResultFields(w),
     ...(w.arms?.seaplaneDowned ? { seaplaneDowned: true } : {}), // 水上機を撃墜した（v0.6.8）。落とさなかった夜は鍵ごと無い
     sortie: w.sortie,
-    raidLine: raidResultLine(w.sortie, w.setup.raid, startFireS),
+    raidLine: isEn() ? raidResultLineEn(w.sortie, w.setup.raid, startFireS) : raidResultLine(w.sortie, w.setup.raid, startFireS), // 任務の終わりの言語で 1 回（v0.11.0 S3b）
     dawn: dawnResult(w),
     patrol: patrolResult(w), // 夜の哨戒機（v0.6.7。jp_02）の記録。無い任務は null
     ...armsResultPart(w), // 兵装の新しい道（v0.6.8）: 使った夜だけ arms の鍵（本文の後ろに 1 行）

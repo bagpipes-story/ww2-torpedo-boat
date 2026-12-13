@@ -171,7 +171,7 @@ describe('配線（ソース）', () => {
     const rs = src('scenes/result-scene.ts');
     expect(rs).toContain('const achieved = sortieAchieved(r);');
     expect(rs).toContain('HUD_FONT_SPEED_PX, achieved ? HOME_COLOR_TEXT : HUD_COLOR_WARN);');
-    expect(rs).toContain("const cond = achieved ? '' : resultConditionJa(missionAchieveJa(base, r.sortie.missionId, hardV));");
+    expect(rs).toContain("const cond = achieved ? '' : isEn() ? resultConditionEn(missionAchieveEn(base, r.sortie.missionId, hardV)) : resultConditionJa(missionAchieveJa(base, r.sortie.missionId, hardV));"); // v0.11.0 S3b: 英語は Briefing の Success の文
     expect(rs).toContain('if (cond) line(cond, HUD_FONT_HEADING_PX);');
     expect(src('ui/rescue-result.ts')).toContain('return resultHeadingJa(sortieAchieved(m), m.reason,');
     expect(rs.split('\n').length).toBeLessThanOrEqual(301);
