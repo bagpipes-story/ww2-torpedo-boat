@@ -245,6 +245,17 @@ export const STORM_LABEL_EN = 'Storm';
 const SHOAL_LABEL_EN: Readonly<Record<string, string>> = { 浅瀬: 'Shoal', サンゴ礁: 'Reef', 礁: 'Reef', '浅瀬（岸沿い）': 'Shoal (inshore)', '浅瀬（干潟）': 'Shoal (tidal flat)' };
 export const shoalLabelEn = (ja: string): string => SHOAL_LABEL_EN[ja] ?? 'Shoal';
 export const SHOAL_LABEL_KEYS: readonly string[] = Object.keys(SHOAL_LABEL_EN);
+/** 岸の陸の名（missions_seed の v0_1_prototype.coast.label_ja の値。v0.11.0 S4a。表に無ければ一般の語） */
+const COAST_LABEL_EN: Readonly<Record<string, string>> = {
+  フォン半島: 'Huon Peninsula',
+  'レイテ島（パロンポン）': 'Leyte (Palompon)',
+  'コタンタン半島（サン＝マルクフ〜ユタ・ビーチ）': 'Cotentin (St-Marcouf to Utah Beach)',
+  'ガダルカナル島（カミンボ）': 'Guadalcanal (Kamimbo)',
+  ウェーク島: 'Wake Island',
+  '本部半島（運天）': 'Motobu Peninsula (Unten)',
+};
+export const coastLabelEn = (ja: string): string => COAST_LABEL_EN[ja] ?? 'Coast';
+export const COAST_LABEL_KEYS: readonly string[] = Object.keys(COAST_LABEL_EN);
 /** 見越し点の秒 */
 export const leadTimeEn = (s: number): string => sec(s);
 

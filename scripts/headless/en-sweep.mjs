@@ -147,9 +147,10 @@ const CASES = [
   { name: 'result/us_02', query: 'mission=us_02&lang=en&seed=1&dawn=25', steps: ['run:1800', 'end:cleared', 'run:30', 'audit', ...RESULT_MODS.flatMap((m) => [`result:${JSON.stringify(m)}`, 'run:10', 'audit'])] },
   { name: 'result/jp_06', query: 'mission=jp_06&lang=en&seed=1&dawn=25', steps: ['run:1800', 'end:returned', 'run:30', 'audit', ...RESULT_MODS.flatMap((m) => [`result:${JSON.stringify(m)}`, 'run:10', 'audit'])] },
   // S4a: 日本の任務の固有の文（jp_01 の輸送隊と米PT・ハードの隼艇、jp_02 の夜の哨戒機、jp_05 の米PT と機関）。夜明けを早めて呼びかけと夜明けの行も出す。Result は帰投と沈没
+  // （jp_02 は止まった艇が夜明けの空襲で沈むので 10 秒で終える）
   ...[['jp_01', ''], ['jp_01', '&hard'], ['jp_02', ''], ['jp_05', '']].flatMap(([id, hard]) => [
     { name: `hud/${id}${hard ? 'h' : ''}`, query: `mission=${id}&lang=en&seed=1${hard}&dawn=60`, steps: ['run:120', 'audit', 'run:900', 'audit', 'run:900', 'audit', 'run:900', 'audit', 'run:900', 'audit'] },
-    { name: `result/${id}${hard ? 'h' : ''}`, query: `mission=${id}&lang=en&seed=1${hard}&dawn=25`, steps: ['run:1800', 'end:returned', 'run:30', 'audit', 'result:{"reason":"destroyed","returned":false,"objectiveDone":false,"ringDistM":1234,"hpLeft":0}', 'run:10', 'audit'] },
+    { name: `result/${id}${hard ? 'h' : ''}`, query: `mission=${id}&lang=en&seed=1${hard}&dawn=25`, steps: [`run:${id === 'jp_02' ? 600 : 1800}`, 'end:returned', 'run:30', 'audit', 'result:{"reason":"destroyed","returned":false,"objectiveDone":false,"ringDistM":1234,"hpLeft":0}', 'run:10', 'audit'] },
   ]),
 ];
 

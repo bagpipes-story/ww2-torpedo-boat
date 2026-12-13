@@ -23,6 +23,7 @@ import { PT_GUN_EV_CREW, PT_GUN_EV_SUNK, PT_GUN_EV_SUPPRESS } from '../src/core/
 import { PT_EN_KEYS, gunboatLabelEn } from '../src/i18n/en/pt';
 import { CONVOY_LABEL_EN } from '../src/i18n/en/pt';
 import { statusLineEn } from '../src/i18n/en/result';
+import { COAST_LABEL_KEYS, coastLabelEn } from '../src/i18n/en/hud';
 import { setLang } from '../src/i18n/lang';
 import { CONVOY_EV_ARRIVED, CONVOY_EV_GB_BEACH, CONVOY_EV_GB_SUNK, CONVOY_EV_SUNK, convoyHeadJa, convoyResultLine } from '../src/ui/convoy-lines';
 import { convoyEventLineGbEn, convoyHeadEn, convoyResultLineEn, gunboatResultRowEn } from '../src/ui/convoy-lines-en';
@@ -346,6 +347,18 @@ describe('data の値の表と世界の札・呼ぶ側', () => {
       if (!g || typeof g['label_ja'] !== 'string') continue;
       const label = g['label_ja'].replace('機銃', '');
       if (!/^[\x20-\x7e]*$/.test(label)) expect(PT_EN_KEYS.guns, label).toContain(label);
+    }
+  });
+  it('岸の陸の名（全任務の coast.label_ja）は表に全部あって英語の字だけで、一番長い日本語の名の幅の内', () => {
+    const labels = (gameData.missionsSeed.missions as readonly Record<string, unknown>[]).flatMap((m) => {
+      const c = (m['v0_1_prototype'] as Record<string, unknown> | undefined)?.['coast'] as Record<string, unknown> | undefined;
+      return c && typeof c['label_ja'] === 'string' ? [c['label_ja']] : [];
+    });
+    expect(labels.length).toBeGreaterThanOrEqual(6);
+    for (const l of labels) {
+      expect(COAST_LABEL_KEYS, l).toContain(l);
+      expect(coastLabelEn(l)).toMatch(ALLOWED);
+      expect(textWidthPx(coastLabelEn(l), 22), l).toBeLessThanOrEqual(textWidthPx('コタンタン半島（サン＝マルクフ〜ユタ・ビーチ）', 22)); // 陸の帯は海域の幅いっぱい＝一番長い日本語の名の幅の内
     }
   });
   it('世界の札（大発・狙われている・上陸・上陸地点・隼艇）は英語の字だけで、大発の札の 1 行は日本語の「狙われている」の幅の内', () => {
