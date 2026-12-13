@@ -16,6 +16,8 @@ import { dirEn } from '../i18n/en/briefing';
 import { SEP } from '../i18n/en/format';
 import { DAWN_RESULT_EN } from '../i18n/en/result';
 import { RESULT_DODGE_SHOWN, callLineText, clockJa, dawnBannerLines } from './dawn-lines';
+import { convoyLeftStep, convoyWaiting } from './convoy-lines';
+import { convoyCallEn, convoyWaitShoreEn } from './convoy-lines-en';
 import { mssJa } from './evac-text';
 import type { HudLine } from './hud-lines';
 import { callLabelEn, withWarningsEn } from './hud-lines-en';
@@ -27,17 +29,19 @@ export function clockEn(t: BoatTelemetry): string {
   return t.dawn.reached ? dawnClockAfterEn(Math.floor(t.dawn.daylightS)) : dawnClockBeforeEn(Math.max(0, Math.ceil(t.timeLeftS)));
 }
 
-/** 「帰投せよ」の理由（dawnCallLabel の英語。air は夜明けの後なら t.dawn.air、前なら DAWN_AIR_NONE） */
-export function dawnCallLabelEn(call: number, gunMission: boolean, air: number): string {
+/** 「帰投せよ」の理由（dawnCallLabel の英語。air は夜明けの後なら t.dawn.air、前なら DAWN_AIR_NONE。convoyEn は輸送隊の決着の語） */
+export function dawnCallLabelEn(call: number, gunMission: boolean, air: number, convoyEn = ''): string {
   if (call === CALL_DAWN && air === DAWN_AIR_ENEMY) return CALL_EN.raid;
   if (call === CALL_DAWN && air === DAWN_AIR_OWN) return CALL_EN.dawnOwn;
-  return callLabelEn(call, gunMission);
+  return callLabelEn(call, gunMission, convoyEn);
 }
 
-/** 呼びかけの行（callLineText の英語）。救助・輸送隊・揚陸・報告の任務は S4・S5 まで日本語 */
+/** 呼びかけの行（callLineText の英語）。輸送隊（jp_01）の決着の語と決着の前の夜明け近しの待ちも英語（v0.11.0 S4a）。救助・揚陸・報告の任務は S4b・S5 まで日本語 */
 export function callLineTextEn(t: BoatTelemetry, call: number, homeStep: number): string {
-  if (t.rescue || t.convoy.enabled || t.landing.enabled || t.recon) return callLineText(t, call, homeStep);
-  return `${dawnCallLabelEn(call, t.gunMission, t.dawn.reached ? t.dawn.air : DAWN_AIR_NONE)}${returnHomeEn(homeStep * HOME_MARKER_DISTANCE_STEP_M)}`;
+  if (t.rescue || t.landing.enabled || t.recon) return callLineText(t, call, homeStep);
+  const head = dawnCallLabelEn(call, t.gunMission, t.dawn.reached ? t.dawn.air : DAWN_AIR_NONE, t.convoy.enabled ? convoyCallEn(t.convoy) : '');
+  if (call === CALL_DAWN && convoyWaiting(t.convoy)) return `${head}${convoyWaitShoreEn(convoyLeftStep(t.convoy))}`;
+  return `${head}${returnHomeEn(homeStep * HOME_MARKER_DISTANCE_STEP_M)}`;
 }
 
 /** 夜明けに岸へ隠れる大発の後ろ書き（bargeHideTagJa の英語。キーは日本語の bargeHideTagKey） */

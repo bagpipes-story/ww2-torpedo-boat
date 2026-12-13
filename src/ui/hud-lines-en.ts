@@ -15,8 +15,9 @@ import {
 } from '../i18n/en/hud';
 import type { HudLine } from './hud-lines';
 
-/** 「帰投せよ」の理由（callLabel の英語。輸送隊の決着の語は S4＝輸送隊の任務の呼びかけは日本語の関数のまま） */
-export function callLabelEn(call: number, gunMission: boolean): string {
+/** 「帰投せよ」の理由（callLabel の英語）。convoyEn は輸送隊の決着の語（v0.11.0 S4a。ui/convoy-lines-en の convoyCallEn。無い任務は ''） */
+export function callLabelEn(call: number, gunMission: boolean, convoyEn = ''): string {
+  if (convoyEn !== '' && call === CALL_SUNK) return convoyEn;
   if (gunMission && call === CALL_SUNK) return CALL_EN.gunSunk;
   if (gunMission && call === CALL_EXPENDED) return CALL_EN.gunExpended;
   if (call === CALL_FUEL) return CALL_EN.fuel;

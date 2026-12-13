@@ -1,12 +1,15 @@
 // Result の本文の英語（v0.11.0 S3b）: ui/result-body の resultBodyLines と同じ枝・同じ大きさと色・同じ節の間。句は i18n/en/result。
-// 任務の固有の枝（大発掃討 us_03・救助 us_07・米PT jp_01/jp_04/jp_05・夜の哨戒機 jp_02・空襲下の退避 jp_03）と魚雷の枝の後ろの任務の行（レーダー・列の通過 us_04・
-// 止まった艦 us_06・報告 us_05）は S4・S5 まで日本語の関数のまま（resultMissionBodyLines を共に使う）。兵装の 1 行はどの枝の後ろでも英語。
+// 任務の固有の枝のうち米PT（jp_01・jp_05。輸送隊・隼艇・機関の行も）と夜の哨戒機（jp_02）は英語（v0.11.0 S4a）。大発掃討 us_03・救助 us_07・揚陸 jp_04・空襲下の退避 jp_03 の枝と
+// 魚雷の枝の後ろの任務の行（レーダー・列の通過 us_04・止まった艦 us_06・報告 us_05）は S4b・S5 まで日本語の関数のまま（resultMissionBodyLines を共に使う）。兵装の 1 行はどの枝の後ろでも英語。
 // scene（scenes/result-scene）が isEn() ? 英語 : 日本語 で選ぶ。Phaser・DOM を読まない（tests から型検査ごと読める）。
 import { HUD_COLOR_STRONG, HUD_FONT_HEADING_PX, HUD_FONT_STATUS_PX, HUD_FONT_STEP_PX } from '../config/hud-text-config';
 import { HUD_COLOR_KPI } from '../config/result-text-config';
 import { KPI_EN, NO_LAUNCH_EN, bandRowEn, torpedoTotalsEn } from '../i18n/en/result';
 import { anchorResultLineJa } from './anchor-result';
 import { armsResultLineEn } from './arms-lines';
+import { convoyResultLineEn, gunboatResultRowEn } from './convoy-lines-en';
+import { engineResultLineEn, patrolBombResultEn, patrolSearchResultEn } from './patrol-lines-en';
+import { ptResultLinesEn } from './pt-lines-en';
 import { radarResultLineJa } from './radar-result';
 import { reconFleetLineJa, reconReportLineJa } from './recon-result';
 import { resultMissionBodyLines, type ResultBodyLine, type ResultBodySource } from './result-body';
@@ -15,8 +18,36 @@ import { torpedoDefenseResultLineEn } from './torpedo-defense-lines';
 
 /** 見出しの下の本文（resultBodyLines の英語） */
 export function resultBodyLinesEn(r: ResultBodySource, hardV: boolean): ResultBodyLine[] {
-  const out = resultMissionBodyLines(r, hardV) ?? resultTorpedoBodyLinesEn(r);
+  const out = resultMissionBodyLinesEn(r, hardV) ?? resultTorpedoBodyLinesEn(r);
   if (r.arms) out.push({ text: armsResultLineEn(r.arms), px: HUD_FONT_STATUS_PX, color: HUD_COLOR_KPI, sectionAfter: false });
+  return out;
+}
+
+/** 任務の固有の枝（resultMissionBodyLines の英語。米PT と夜の哨戒機の枝だけ英語で、ほかは日本語の関数へ渡す。魚雷の枝の任務は null） */
+function resultMissionBodyLinesEn(r: ResultBodySource, hardV: boolean): ResultBodyLine[] | null {
+  if (r.hunt || r.rescue || (r.pt && r.landing) || (!r.pt && !r.patrol)) return resultMissionBodyLines(r, hardV);
+  const out: ResultBodyLine[] = [];
+  const line = (text: string, px: number, color?: string): void => void out.push({ text, px, color, sectionAfter: false });
+  const section = (): void => void (out[out.length - 1]!.sectionAfter = true);
+  if (r.pt) {
+    const [a, b, c, d] = ptResultLinesEn(r.pt, r.detections, r.returned, r.convoy !== null, r.gunboat);
+    if (r.convoy) {
+      line(convoyResultLineEn(r.convoy, hardV ? r.objectiveDone : undefined), HUD_FONT_STEP_PX, HUD_COLOR_STRONG);
+      if (r.gunboat) line(gunboatResultRowEn(r.gunboat), HUD_FONT_HEADING_PX);
+      section();
+      line(a, HUD_FONT_HEADING_PX);
+    } else {
+      line(a, HUD_FONT_STEP_PX, HUD_COLOR_STRONG);
+      section();
+    }
+    line(b, HUD_FONT_HEADING_PX);
+    line(c, HUD_FONT_STATUS_PX, HUD_COLOR_KPI);
+    if (d) line(d, HUD_FONT_STATUS_PX, HUD_COLOR_KPI);
+    if (r.engine) line(engineResultLineEn(r.engine), HUD_FONT_STATUS_PX, HUD_COLOR_KPI);
+  } else if (r.patrol) {
+    line(patrolSearchResultEn(r.patrol), HUD_FONT_HEADING_PX, HUD_COLOR_STRONG);
+    line(patrolBombResultEn(r.patrol), HUD_FONT_STATUS_PX, HUD_COLOR_KPI);
+  }
   return out;
 }
 

@@ -21,8 +21,8 @@ import type { HudLine } from './hud-lines';
 import { MISSION_ENGINE_EVENT, MISSION_ENGINE_FINAL, MISSION_ENGINE_STATUS } from './mission-mode';
 
 /** 段と残りの秒の整数を 1 つの数に詰める（下 2 ビットが段、その上が不調の残りの秒の整数） */
-const K_LEFT = 2;
-const STAGE_MASK = 3;
+export const K_LEFT = 2;
+export const STAGE_MASK = 3;
 
 /** 不調の残りの秒の整数（切り上げ。不調の始まりで 8、終わりの直前で 1。不調でなければ 0。丸めの 8.000…1 を 9 と出さない） */
 export function engineLimpLeftN(e: EngineTelemetry): number {

@@ -6,6 +6,7 @@
 // S2: Briefing は史実メモの下端（値の列の字の下端の一番下）が出撃のボタンの上 8 px（576）より上かも見る（英語は 20 px の行・18 px の史実メモ）。
 // S3a: 任務の共通の HUD（us_02 の夜と夜明けの帯・jp_06 の夜明けの空襲）。任務の固有の文（僚艇・大発・レーダー・救助・揚陸など）は S4・S5 で件を足す。
 // S3b: Result（us_02 と jp_06 を本当の endMission で終える＋材料を書き換えて作り直す＝沈没と帰投地点まで・達成と杯・ストアの点とご褒美・乗員・暴風・味方機・水上機・夜明けの行）。
+// S4a: jp_01（ノーマル・ハード）・jp_02・jp_05 の HUD と Result（輸送隊・隼艇・米PT・機関・夜の哨戒機の文と世界の札・端の印）。
 // 選び（環境変数）: SITE=<site>・W=1280,1560・JOBS=3・ONLY=<件の名の一部>・SHOTS=<dir>（件ごとに画面写し）。終了コード 1 は違反・ページのエラーのどれか。
 // 実行: SITE=<site> [W=1280,1560] [JOBS=3] [ONLY=title] [SHOTS=<dir>] node scripts/headless/en-sweep.mjs
 import { mkdirSync } from 'node:fs';
@@ -145,6 +146,11 @@ const CASES = [
   // S3b: Result（us_02＝味方の制空下の夜明け・東京急行の退く行・通算の命中率の凡例・暴風・味方機・水上機。jp_06＝敵の制空下の空襲の集計・キャンペーンの注）
   { name: 'result/us_02', query: 'mission=us_02&lang=en&seed=1&dawn=25', steps: ['run:1800', 'end:cleared', 'run:30', 'audit', ...RESULT_MODS.flatMap((m) => [`result:${JSON.stringify(m)}`, 'run:10', 'audit'])] },
   { name: 'result/jp_06', query: 'mission=jp_06&lang=en&seed=1&dawn=25', steps: ['run:1800', 'end:returned', 'run:30', 'audit', ...RESULT_MODS.flatMap((m) => [`result:${JSON.stringify(m)}`, 'run:10', 'audit'])] },
+  // S4a: 日本の任務の固有の文（jp_01 の輸送隊と米PT・ハードの隼艇、jp_02 の夜の哨戒機、jp_05 の米PT と機関）。夜明けを早めて呼びかけと夜明けの行も出す。Result は帰投と沈没
+  ...[['jp_01', ''], ['jp_01', '&hard'], ['jp_02', ''], ['jp_05', '']].flatMap(([id, hard]) => [
+    { name: `hud/${id}${hard ? 'h' : ''}`, query: `mission=${id}&lang=en&seed=1${hard}&dawn=60`, steps: ['run:120', 'audit', 'run:900', 'audit', 'run:900', 'audit', 'run:900', 'audit', 'run:900', 'audit'] },
+    { name: `result/${id}${hard ? 'h' : ''}`, query: `mission=${id}&lang=en&seed=1${hard}&dawn=25`, steps: ['run:1800', 'end:returned', 'run:30', 'audit', 'result:{"reason":"destroyed","returned":false,"objectiveDone":false,"ringDistM":1234,"hpLeft":0}', 'run:10', 'audit'] },
+  ]),
 ];
 
 /** 任務を終える（MissionScene の endMission＝本当の終わりの道） */

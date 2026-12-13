@@ -15,6 +15,8 @@ import {
 import { BARGE_BEACHED_ALPHA, BARGE_BEACHED_TINT, COAST_LABEL_FONT_PX, COAST_MARKER_COLOR, COAST_MARKER_TEXT_COLOR } from '../config/hunt-config';
 import { ESCORT_LABEL_FONT_PX, ESCORT_LABEL_OFFSET_M, ESCORT_TEXT_COLOR, HUD_COLOR_WARN, SINK_DURATION_MS, SINK_SCALE_TO, SINK_TILT_DEG, hudTextStyle } from '../config/ui-config';
 import type { BoatState } from '../core/boat-motion';
+import { CONVOY_LABEL_EN } from '../i18n/en/pt';
+import { pick } from '../i18n/lang';
 import {
   CV_ARRIVED, CV_SAILING, CV_SUNK, convoyLabelAbove, convoyLandingMark, convoyResolved, createConvoy, hitConvoyBarge, stepConvoy, type ConvoyEvents, type ConvoyParams, type ConvoyState,
 } from '../core/convoy';
@@ -47,7 +49,7 @@ export class Convoy {
         this.shown[i] = 1;
         if (this.marked === i) this.marked = -1; // 先に外す: placeLabel が「上陸」を絵の下へ戻す
         this.sprites[i]!.setVisible(true).setPosition(b.x, b.y).setAngle(b.headingDeg).setTint(CONVOY_BEACHED_TINT).setAlpha(CONVOY_BEACHED_ALPHA);
-        this.labels[i]!.setVisible(true).setText(CONVOY_BEACHED_LABEL).setColor(ESCORT_TEXT_COLOR);
+        this.labels[i]!.setVisible(true).setText(pick(CONVOY_BEACHED_LABEL, CONVOY_LABEL_EN.landed)).setColor(ESCORT_TEXT_COLOR);
         this.placeLabel(i);
         return;
       }
@@ -83,12 +85,12 @@ export class Convoy {
       const mk = convoyLandingMark(this.p, this.p.beach, CONVOY_LANDING_MARK_PAD_M, CONVOY_LANDING_MARK_LABEL_OFFSET_M);
       this.mark = scene.add.graphics().setDepth(DEPTH.landingMark);
       this.mark.lineStyle(CONVOY_LANDING_MARK_WIDTH, COAST_MARKER_COLOR, 1).lineBetween(mk.x0, mk.y, mk.x1, mk.y);
-      this.markLabel = scene.add.text(mk.labelX, mk.labelY, CONVOY_LANDING_MARK_LABEL, hudTextStyle(COAST_LABEL_FONT_PX, COAST_MARKER_TEXT_COLOR)).setOrigin(mk.labelOriginX, 0).setDepth(DEPTH.landingMark);
+      this.markLabel = scene.add.text(mk.labelX, mk.labelY, pick(CONVOY_LANDING_MARK_LABEL, CONVOY_LABEL_EN.landingPoint), hudTextStyle(COAST_LABEL_FONT_PX, COAST_MARKER_TEXT_COLOR)).setOrigin(mk.labelOriginX, 0).setDepth(DEPTH.landingMark);
     }
     for (const b of this.state.barges) {
       this.sprites.push(scene.add.image(b.x, b.y, TEXTURE_KEYS.bargeFriendly).setScale(artImageScale(TEXTURE_KEYS.bargeFriendly)).setAngle(b.headingDeg).setDepth(DEPTH.destroyer).setVisible(false));
       // 中央揃え: 狙われている大発の 2 行のラベル（CONVOY_TARGET_LABEL）の 1 行目「大発」を絵の真下に置く（絵の上に置くときは 2 行目が絵の真上。1 行のラベルには効かない）
-      this.labels.push(scene.add.text(b.x, b.y + ESCORT_LABEL_OFFSET_M, CONVOY_MARKER_LABEL, hudTextStyle(ESCORT_LABEL_FONT_PX, ESCORT_TEXT_COLOR)).setOrigin(0.5, 0).setAlign('center').setDepth(DEPTH.destroyer).setVisible(false));
+      this.labels.push(scene.add.text(b.x, b.y + ESCORT_LABEL_OFFSET_M, pick(CONVOY_MARKER_LABEL, CONVOY_LABEL_EN.barge), hudTextStyle(ESCORT_LABEL_FONT_PX, ESCORT_TEXT_COLOR)).setOrigin(0.5, 0).setAlign('center').setDepth(DEPTH.destroyer).setVisible(false));
     }
   }
 
@@ -118,11 +120,11 @@ export class Convoy {
       this.marked = aimed;
       if (old >= 0) {
         const ob = this.state.barges[old]!;
-        this.labels[old]!.setText(ob.phase === CV_ARRIVED && this.p.beach ? CONVOY_BEACHED_LABEL : CONVOY_MARKER_LABEL).setColor(ESCORT_TEXT_COLOR);
+        this.labels[old]!.setText(ob.phase === CV_ARRIVED && this.p.beach ? pick(CONVOY_BEACHED_LABEL, CONVOY_LABEL_EN.landed) : pick(CONVOY_MARKER_LABEL, CONVOY_LABEL_EN.barge)).setColor(ESCORT_TEXT_COLOR);
         if (ob.phase === CV_SAILING) this.placeLabel(old);
       }
       if (aimed >= 0) {
-        this.labels[aimed]!.setText(CONVOY_TARGET_LABEL).setColor(HUD_COLOR_WARN);
+        this.labels[aimed]!.setText(pick(CONVOY_TARGET_LABEL, CONVOY_LABEL_EN.targeted)).setColor(HUD_COLOR_WARN);
         this.placeLabel(aimed);
       }
     }

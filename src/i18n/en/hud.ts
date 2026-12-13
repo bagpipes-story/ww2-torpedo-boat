@@ -114,6 +114,8 @@ export const STRIKE_DODGE_RULE_EN = 'Turn at the drop (reverse if turning)';
 const STRIKE_RUN_RULE_EN = 'Turn at the drop';
 /** 方角の短い字（空襲の接近の行。日本語の 8 方位ごと） */
 const DIR_SHORT_EN: Readonly<Record<string, string>> = { 北: 'N', 北東: 'NE', 東: 'E', 南東: 'SE', 南: 'S', 南西: 'SW', 西: 'W', 北西: 'NW' };
+/** 方角の短い字（日本語の 8 方位。知らない語は ''。v0.11.0 S4a で米PT・輸送隊・哨戒機の行にも使う） */
+export const dirShortEn = (ja: string): string => DIR_SHORT_EN[ja] ?? '';
 /** 旋回・爆撃進路・落下（plane は 0 始まり） */
 export const strikeOrbitEn = (plane: number, left: number): string => `Circling · Plane ${plane + 1} next · ${count(left, 'bomb')} left`;
 export const strikeRunEn = (plane: number): string => `Bomb run · Plane ${plane + 1} · ${STRIKE_RUN_RULE_EN}`;

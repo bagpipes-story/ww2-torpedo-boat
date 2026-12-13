@@ -34,6 +34,7 @@ import { statusFitScale } from './rescue-texts';
 import { LandingClock } from './landing-clock';
 import { MissionLine } from './mission-line';
 import { patrolStatusLine, patrolStatusOf } from './patrol-lines';
+import { patrolStatusLineEn } from './patrol-lines-en';
 import { STORM_INSIDE } from '../core/storm';
 import { SHALLOW_INSIDE } from '../core/shallows';
 import { SHALLOW_SPEED_WARN_MARGIN_KT } from '../config/hunt-config';
@@ -151,7 +152,7 @@ export class BoatHud {
       if (est >= 0) {
         this.statusText.setText(evacStatusLine(t.evac)).setColor(HUD_COLOR);
       } else if (pst >= 0) {
-        const l = patrolStatusLine(t.patrol, pst);
+        const l = isEn() ? patrolStatusLineEn(t.patrol, pst) : patrolStatusLine(t.patrol, pst);
         this.statusText.setText(l.text).setColor(l.warn ? HUD_COLOR_WARN : HUD_COLOR);
       } else if (status === STATUS_SUNK) {
         this.statusText.setText(isEn() ? STATUS_SUNK_EN : '駆逐艦を撃沈').setColor(HUD_COLOR_STRONG);

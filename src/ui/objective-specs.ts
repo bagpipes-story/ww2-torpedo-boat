@@ -7,6 +7,9 @@
 // 読むのはテレメトリの数だけ（世界は読まない）。Phaser・DOM を読まない（tests が node で読む）。
 import { OBJECTIVE_DONE_JA, OBJECTIVE_FAIL_JA, OBJECTIVE_TAG_JA } from '../config/objective-hud-config';
 import type { BoatTelemetry } from '../core/boat-telemetry';
+import type { ConvoyTelemetry } from '../core/convoy';
+import { OBJECTIVE_CONVOY_EN } from '../i18n/en/objective';
+import { isEn } from '../i18n/lang';
 import { LD_DONE, LD_SUNK } from '../core/landing';
 import { RECON_PENDING, RECON_RELAYED, RECON_SENT, RECON_TRACKING } from '../core/recon-report';
 import { landingPct } from './landing-lines';
@@ -69,17 +72,26 @@ export const LANDING_OBJECTIVE: ObjectiveSpec = {
   tone: (t) => (t.landing.phase === LD_DONE ? OBJ_TONE_DONE : t.landing.phase === LD_SUNK ? OBJ_TONE_WARN : OBJ_TONE_NORMAL),
 };
 
+/** 大発の輸送隊の文（convoyObjective の text。v0.11.0 S4a で関数に分けた。字は前のまま） */
+function convoyObjectiveTextJa(c: ConvoyTelemetry, quota: number): string {
+  const head = `${OBJECTIVE_TAG_JA}大発 上陸 ${c.arrived}/${c.total}`;
+  if (c.arrived >= quota) return `${head}${DONE}${c.afloat > 0 ? ` ・ 航行中 ${c.afloat}` : ''}`;
+  return `${head}（${quota} 隻で達成） ・ 航行中 ${c.afloat}${c.arrived + c.afloat < quota ? FAIL : ''}`;
+}
+
+/** 大発の輸送隊の文の英語（v0.11.0 S4a） */
+function convoyObjectiveTextEn(c: ConvoyTelemetry, quota: number): string {
+  const head = OBJECTIVE_CONVOY_EN.head(c.arrived, c.total);
+  if (c.arrived >= quota) return OBJECTIVE_CONVOY_EN.done(head, c.afloat);
+  return OBJECTIVE_CONVOY_EN.going(head, quota, c.afloat, c.arrived + c.afloat < quota);
+}
+
 /** 大発の輸送隊（jp_01）: 「［任務］大発 上陸 1/3（2 隻で達成） ・ 航行中 2」。ノルマに届けば「帰投で達成」、届かなくなれば「未達」。quota は data の arrive_quota（ハードの上書き込み） */
 export function convoyObjective(quota: number): ObjectiveSpec {
   return {
     id: 'convoy',
     key: (t) => Math.min(7, t.convoy.afloat) | (Math.min(7, t.convoy.arrived) << 3),
-    text: (t) => {
-      const c = t.convoy;
-      const head = `${OBJECTIVE_TAG_JA}大発 上陸 ${c.arrived}/${c.total}`;
-      if (c.arrived >= quota) return `${head}${DONE}${c.afloat > 0 ? ` ・ 航行中 ${c.afloat}` : ''}`;
-      return `${head}（${quota} 隻で達成） ・ 航行中 ${c.afloat}${c.arrived + c.afloat < quota ? FAIL : ''}`;
-    },
+    text: (t) => (isEn() ? convoyObjectiveTextEn(t.convoy, quota) : convoyObjectiveTextJa(t.convoy, quota)),
     tone: (t) => (t.convoy.arrived >= quota ? OBJ_TONE_DONE : t.convoy.arrived + t.convoy.afloat < quota ? OBJ_TONE_WARN : OBJ_TONE_NORMAL),
   };
 }

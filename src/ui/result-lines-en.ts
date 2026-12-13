@@ -1,7 +1,7 @@
 // Result の行の英語（v0.11.0 S3b）: ui/result-lines の見出し・スコア・得点の内訳・得点の後の節の行と、ui/result-heading・ui/hud-lines の seaplaneResultLine の英語。
 // 日本語と同じ分かれ・同じ数・同じ順（大きさと色は scene が両方に同じ物を当てる）。句は i18n/en/result。scene（scenes/result-scene）が isEn() ? 英語 : 日本語 で選ぶ。
-// 任務の固有の枝（救助 us_07 の頭・時の行、僚艇 us_01 の行、退避 jp_03 の得点と時の行、米PT・輸送隊・揚陸 jp_01/jp_04/jp_05 の頭）は S4・S5 まで
-// 日本語の関数へ渡す（英語の画面にまだ日本語が出る所）。Phaser・DOM を読まない（tests から型検査ごと読める）。
+// 任務の固有の枝（救助 us_07 の頭・時の行、僚艇 us_01 の行、退避 jp_03 の得点と時の行、揚陸 jp_04 の頭）は S4b・S5 まで日本語の関数へ渡す（英語の画面にまだ日本語が出る所）。
+// 米PT・輸送隊（jp_01・jp_05）の頭は v0.11.0 S4a から英語（ui/pt-lines-en・ui/convoy-lines-en）。Phaser・DOM を読まない（tests から型検査ごと読める）。
 import { FF_IDLE, FF_OUT_GAVE_UP, FF_OUT_IDENTIFIED } from '../core/friendly';
 import type { MissionEndReason } from '../core/mission-flow';
 import type { ScoreBreakdown, ScoringParams } from '../core/scoring';
@@ -10,13 +10,14 @@ import { SEP } from '../i18n/en/format';
 import {
   EVADE_AFTER_DAWN_EN, FRIENDLY_RESULT_EN, HEAD_EN, PLANE_RESULT_EN, POINTS_EN, RETURN_EN, RING_EN, SHIPS_EN, STORM_RESULT_EN, afterFactorEn, crewResultEn, scoreEn, shipsSunkOfEn, statusLineEn,
 } from '../i18n/en/result';
-import { convoyHeadJa } from './convoy-lines';
+import { convoyHeadEn } from './convoy-lines-en';
 import { dawnResultLineEn } from './dawn-lines-en';
 import { evacScorePartJa, evacTimeLinesJa } from './evac-result';
 import { escortResultLine } from './hud-lines';
 import { landingHeadJa } from './landing-result';
 import type { MissionResult } from './mission-result';
 import { ptHeadJa } from './pt-lines';
+import { ptHeadEn } from './pt-lines-en';
 import { rescueHeadJa, rescueHeadingEn, rescueTimeLineJa } from './rescue-result';
 import { resultDawnSuffixS, resultEvadeLostAtDawn, resultHeadingEn } from './result-heading';
 import { resultRingStepM } from './result-lines';
@@ -109,7 +110,7 @@ export function resultTailLinesEn(r: MissionResult, score: ScoreBreakdown, scori
       : r.escort
         ? r.objectiveDone ? HEAD_EN.vipDelivered : r.escort.sunk ? HEAD_EN.vipLost : HEAD_EN.vipShort
         : r.pt
-          ? r.convoy ? convoyHeadJa(r.convoy, ptHeadJa(r.pt)) : r.landing ? landingHeadJa(r.landing, ptHeadJa(r.pt)) : ptHeadJa(r.pt)
+          ? r.convoy ? convoyHeadEn(r.convoy, ptHeadEn(r.pt)) : r.landing ? landingHeadJa(r.landing, ptHeadJa(r.pt)) : ptHeadEn(r.pt)
           : r.patrol || r.evac ? '' : resultShipsEn(r);
   out.push(statusLineEn(head, r.evac ? POINTS_EN.coverStatus : POINTS_EN.return, resultReturnEn(r.reason, r.returned), Math.ceil(r.hpLeft), r.hpMax, r.crewAlive, r.crewTotal, r.fuelLeftPct, r.fuelAtFirstLaunchPct, Math.round(r.elapsedS)));
   for (const l of [r.raidLine, ...(r.evac ? evacTimeLinesJa(r.evac, r.dawn, r.reason, r.returned) : [r.rescue ? rescueTimeLineJa(r.dawn, r.returned) : dawnResultLineEn(r.dawn, r.returned, r.reason === 'cleared')])]) if (l) out.push(l);
