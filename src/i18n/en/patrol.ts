@@ -9,7 +9,7 @@ const sec = (n: number): string => `${n}${NBSP}s`;
 
 export const PATROL_EN = {
   /** 発見と夜の出撃の接近（モード 31） */
-  inbound: (radar: boolean, planes: number, where: string): string => `${radar ? 'Radar contact!' : 'Spotted!'} ${count(planes, 'plane')}${SEP}${where}${SEP}Full speed, turn at the drop`,
+  inbound: (radar: boolean, planes: number, where: string): string => `${radar ? 'Found by radar!' : 'Spotted!'} ${count(planes, 'plane')}${SEP}${where}${SEP}Full speed, turn at the drop`,
   /** 捜索（モード 32） */
   radar: (planes: number, where: string): string => `Caught on radar! ${count(planes, 'plane')}${SEP}${where}${SEP}Stopping won't hide you`,
   wake: (where: string, s: number): string => `Wake seen! Plane ${where}${SEP}Stop within ${sec(s)}`,
@@ -20,10 +20,10 @@ export const PATROL_EN = {
   orbit: (s: number): string => `Plane searching nearby${SEP}Stay stopped ${sec(s)} more (moving = seen)`,
   /** 去る（モード 33） */
   lost: `Plane gave up and left${SEP}It will search again`,
-  bombed: (bombs: number, hits: number, hp: string): string => `Plane leaving${SEP}${count(bombs, 'bomb')}, ${count(hits, 'hit')}${hp}${SEP}It will search again`,
+  bombed: (bombs: number, hits: number, hp: string): string => `Plane leaving${SEP}Bombs ${bombs}, hits ${hits}${hp}${SEP}It will search again`,
   hp: (n: number): string => ` (HP −${n})`,
   /** 平常（モード 34。dir は全部の語） */
-  normalRadar: (planes: number, dir: string): string => `On radar${SEP}${count(planes, 'plane')} coming from the ${dir}`,
+  normalRadar: (planes: number, dir: string): string => `Radar has you${SEP}${count(planes, 'plane')} coming from the ${dir}`,
   normalWake: (s: number, quietKt: number): string => `Wake showing${SEP}Plane here in ${sec(s)} (fades at ${kt(quietKt)} or less)`,
   normalOff: (tag: string): string => `${tag}Night patrol plane gone${SEP}Return home`,
   hunt: (s: number, quietKt: number): string => `Plane searching${SEP}Next sweep in ${sec(s)}${SEP}Above ${kt(quietKt)}, your wake draws it sooner`,

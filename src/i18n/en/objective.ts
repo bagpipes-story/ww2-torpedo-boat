@@ -8,9 +8,9 @@ export const OBJECTIVE_TAG_EN = '[Mission] ';
 export const OBJECTIVE_DONE_EN = 'Go home to win';
 export const OBJECTIVE_FAIL_EN = 'Failed';
 
-/** 大発の輸送隊（jp_01）: 「[Mission] Barges ashore 1/3 (need 2) · Sailing 2」・届けば「… · Go home to win · Sailing 1」 */
+/** 大発の輸送隊（jp_01）: 「[Mission] Barges landed 1/3 (need 2) · Sailing 2」・届けば「… · Go home to win · Sailing 1」（2 行目と Result と同じ landed・Sailing） */
 export const OBJECTIVE_CONVOY_EN = {
-  head: (a: number, t: number): string => `${OBJECTIVE_TAG_EN}Barges ashore ${a}/${t}`,
+  head: (a: number, t: number): string => `${OBJECTIVE_TAG_EN}Barges landed ${a}/${t}`,
   done: (head: string, afloat: number): string => `${head}${SEP}${OBJECTIVE_DONE_EN}${afloat > 0 ? `${SEP}Sailing ${afloat}` : ''}`,
   going: (head: string, quota: number, afloat: number, fail: boolean): string => `${head} (need ${quota})${SEP}Sailing ${afloat}${fail ? `${SEP}${OBJECTIVE_FAIL_EN}` : ''}`,
 } as const;

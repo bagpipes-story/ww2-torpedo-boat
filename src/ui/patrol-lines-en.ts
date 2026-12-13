@@ -8,6 +8,7 @@ import { ENGINE_LIMP } from '../core/engine-trouble';
 import type { PatrolTelemetry } from '../core/patrol-air';
 import { dirEn } from '../i18n/en/briefing';
 import { dirShortEn, strikeFallEn, strikeOrbitEn, strikeRunEn } from '../i18n/en/hud';
+import { NBSP } from '../i18n/en/format';
 import { PATROL_EN } from '../i18n/en/patrol';
 import { ENGINE_EN } from '../i18n/en/pt';
 import { compass8Ja } from './dawn-lines';
@@ -19,12 +20,13 @@ import {
   PATROL_NORMAL_OFF, PATROL_NORMAL_RADAR, PATROL_NORMAL_WAKE, PATROL_PASS_HOLD, PATROL_PASS_NOW_HULL, PATROL_PASS_NOW_WAKE, PATROL_PASS_RADAR, PATROL_PASS_SWEEP, PATROL_PASS_WAKE,
   PATROL_STATUS_DAWN, PATROL_STATUS_RADAR, PATROL_STATUS_SORTIE, PATROL_STATUS_WAKE, PATROL_STATUS_HULL, distHm, patrolNormalSub, patrolPassSub, secs,
 } from './patrol-lines';
+import { PATROL_RESULT_DODGE_SHOWN } from './patrol-result-lines';
 import type { EngineResult, PatrolResult } from './result-types';
 
 // ---------- 夜の哨戒機（ui/patrol-lines） ----------
 
 /** 「NE 1200 m」（where の英語。短い方角と 100 m 刻みの切り上げ） */
-const whereEn = (p: PatrolTelemetry): string => `${dirShortEn(compass8Ja(p.bearingDeg))} ${distHm(p.distM) * PLANE_DISTANCE_STEP_M} m`;
+const whereEn = (p: PatrolTelemetry): string => `${dirShortEn(compass8Ja(p.bearingDeg))} ${distHm(p.distM) * PLANE_DISTANCE_STEP_M}${NBSP}m`;
 
 /** 2 行目の文と色（patrolLine の英語。モード 31〜34 のときだけ） */
 export function patrolLineEn(t: BoatTelemetry, mode: number): HudLine {
@@ -73,9 +75,6 @@ export function patrolSearchResultEn(r: PatrolResult): string {
   const cut = r.passes - r.hides - r.finds;
   return PATROL_EN.search(r.passes, r.finds - r.findsVisual, r.passesWake, r.hides, found, cut > 0 ? PATROL_EN.cut(cut) : '');
 }
-
-/** 「投下から転舵 …」に出す夜の爆弾の数（patrol-result-lines と同じ） */
-const PATROL_RESULT_DODGE_SHOWN = 8;
 
 /** Result の 2 行目（patrolBombResultJa の英語） */
 export function patrolBombResultEn(r: PatrolResult): string {

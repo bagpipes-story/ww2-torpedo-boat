@@ -293,7 +293,7 @@ describe('英語の表と data（v0.11.0 S3a）', () => {
       else if (Array.isArray(v)) v.forEach(walk);
       else if (v !== null && typeof v === 'object') Object.values(v as Record<string, unknown>).forEach(walk);
     };
-    for (const [k, v] of Object.entries(HUD)) if (k !== 'HUD_EN_KEYS' && k !== 'SHOAL_LABEL_KEYS') walk(v);
+    for (const [k, v] of Object.entries(HUD)) if (k !== 'HUD_EN_KEYS' && k !== 'SHOAL_LABEL_KEYS' && k !== 'COAST_LABEL_KEYS') walk(v); // 鍵の一覧（日本語の data の値）は除く（v0.11.0 S4a の岸の名も）
     expect(vals.length).toBeGreaterThan(40);
     for (const s of vals) expect(s).toMatch(ALLOWED);
   });

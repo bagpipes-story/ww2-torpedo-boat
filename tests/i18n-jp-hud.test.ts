@@ -38,14 +38,37 @@ import { engineGaugeLabelEn, engineLineEn, engineResultLineEn, engineTagEn, patr
 import { patrolBombResultJa, patrolSearchResultJa } from '../src/ui/patrol-result-lines';
 import { ptHeadJa, ptLine, ptResultLines } from '../src/ui/pt-lines';
 import { ptHeadEn, ptLineEn, ptResultLinesEn } from '../src/ui/pt-lines-en';
-import type { ConvoyResult, EngineResult, GunboatResult, PatrolResult, PtResult } from '../src/ui/result-types';
+import { resultBodyLines, type ResultBodySource } from '../src/ui/result-body';
+import { resultBodyLinesEn } from '../src/ui/result-body-en';
+import { K_ALLY_EVENT } from '../src/ui/ally-lines';
+import type { ConvoyResult, EngineResult, GunboatResult, LandingResult, PatrolResult, PtResult } from '../src/ui/result-types';
 import { PASSING, VARIANTS, t01 } from './pt-line-bits-kit';
 import { PT0, tele, textWidthPx } from './pt-ui-kit';
 
 const src = (f: string): string => readFileSync(join(__dirname, '..', 'src', f), 'utf8');
 /** 英語の字（ASCII と · × — → ← − ✓ ° NBSP） */
 const ALLOWED = /^[\x20-\x7e·×—→←−✓° \n]*$/;
-const digits = (s: string): string[] => (s.match(/\d+/g) ?? []).sort();
+/** 数の並び（順も比べる＝「Runs 4/1」のような入れ替えも落とす。日本語と英語で数の順が同じ文だけを並べる） */
+const digits = (s: string): string[] => s.match(/\d+/g) ?? [];
+/** 8 方位の並び（日本語の語・英語の短い字と全部の語を同じ番号に。S ボートの「S-」は方位ではない） */
+const DIR_JA = ['北', '北東', '東', '南東', '南', '南西', '西', '北西'];
+const DIR_EN = [['N', 'north'], ['NE', 'northeast'], ['E', 'east'], ['SE', 'southeast'], ['S', 'south'], ['SW', 'southwest'], ['W', 'west'], ['NW', 'northwest']];
+const dirsJa = (s: string): number[] => (s.match(/北東|南東|南西|北西|北|東|南|西/g) ?? []).map((d) => DIR_JA.indexOf(d));
+const dirsEn = (s: string): number[] => (s.replace(/S-boat/g, '').match(/\b(NE|SE|SW|NW|N|E|S|W|northeast|southeast|southwest|northwest|north|east|south|west)\b/g) ?? []).map((d) => DIR_EN.findIndex((p) => p.includes(d)));
+/** 語の対（日本語にある時だけ英語にもある。分かれの取り違え＝去る／去った・艇首／艇尾・レーダー／目などの網） */
+const TOKENS: readonly (readonly [string, string])[] = [
+  ['掃射！', 'strafing!'], ['航過！', 'attack run!'], ['追撃！', 'in pursuit!'], ['連射！', 'firing bursts!'], ['から追', 'chasing from'], ['へ去った', 's withdrew'], ['へ去る ・', 's withdrawing'],
+  ['全隻撃沈', 'All '], ['そのまま 艇首', 'Bow'], ['そのまま 艇尾', 'Stern'], ['右下の機銃', 'Gun button'], ['赤い線で転舵', 'Red line: turn'], ['のエンジン音', 'engines heard'], ['そのまま全速で離れろ', 'Hold course, full speed away'],
+  ['へ全速で転舵', 'at full speed'], ['被弾で沈黙', 'silenced'], ['撃退！', 'repelled'], ['死傷者', 'Casualties'], ['穴だらけ', 'holes'], ['大発を守った', 'Barges saved'], ['大発への航過 撃たず', 'Run on barges, no fire'],
+  ['撃たせなかった！', 'denied!'], ['夜明け ・ ', 'Dawn · '], ['まで引きつけよ', 'Let it close to'], ['大発のそばへ戻れ', 'Back to the barges'], ['上陸を待て', 'Wait for the'], ['弾倉交換', 'Reloading'],
+  ['射界外', 'Out of arc'], ['射程外', 'Out of range'], ['速くて散る', 'shots scatter'], ['遠くて速い', 'Too far, too fast'], ['遠い（', 'Too far (within'], ['は浜に残る', 'stays at the beach'], ['全滅', 'wiped out'],
+  ['レーダーで発見', 'Found by radar'], ['レーダーで捉えられた', 'Caught on radar'], ['レーダーに捉えられている', 'Radar has you'], ['発見された！', 'Spotted!'], ['航跡を見られた', 'Wake seen!'], ['今すぐ止まれ', 'Stop now!'],
+  ['止まったまま待て', 'Stay stopped ·'], ['付近を捜索', 'nearby'], ['見つけられずに去る', 'gave up'], ['航跡が出ている', 'Wake showing'], ['夜の哨戒機は去った', 'Night patrol plane gone'], ['空襲下', 'Air raid'],
+];
+function expectTokens(ja: string, en: string): void {
+  for (const [j, e] of TOKENS) expect(en.includes(e), `${j} ⇔ ${e}: ${ja} ⇔ ${en}`).toBe(ja.includes(j));
+  expect(dirsEn(en), `方位 ${ja} ⇔ ${en}`).toEqual(dirsJa(ja));
+}
 /** 2 行目（22 px）を W 1280 で lineFitScale に縮めた字の px（左右の時計の避け 24 + 184 + 12） */
 const line2Px = (s: string): number => 22 * lineFitScale(textWidthPx(s, 22), 1280, 220);
 /** Result の行（px）を W 1280 の幅 1,232 px に縮めた字の px */
@@ -58,6 +81,7 @@ function expectTwin(ja: { text: string; color: string }, en: { text: string; col
   expect(en.color, en.text).toBe(ja.color);
   expect(en.text, en.text).toMatch(ALLOWED);
   expect(digits(en.text), `${en.text} ⇔ ${ja.text}`).toEqual(digits(ja.text));
+  expectTokens(ja.text, en.text);
   expect(line2Px(en.text + extraEn), en.text + extraEn).toBeGreaterThanOrEqual(16);
 }
 
@@ -130,9 +154,11 @@ describe('米PT・輸送隊・隼艇の 2 行目の英語（ui/pt-lines-en・pt-
     expect(sunk).toContain('S-boat sunk! Ablaze');
     expect(ptLineEn(tele({ ...PT0, gunEvent: PT_GUN_EV_SUNK, fighting: 1 }), MISSION_PT_GUN_EVENT, PT_GUN_EV_SUNK | (1 << 3)).text).toContain('PT sunk! Gasoline fire');
   });
-  it('揚陸の任務（jp_04）は S4b まで日本語の行のまま', () => {
-    const t = tele({ ...PT0, alive: 2 }, { landing: { ...tele().landing, enabled: true } } as Partial<BoatTelemetry>);
+  it('揚陸の任務（jp_04）は S4b まで日本語の行のまま（平常と、卯月の砲の出来事＝英語の名の無い頭を出さない）', () => {
+    const t = tele({ ...PT0, alive: 2 }, { landing: { ...tele().landing, enabled: true }, ally: { ...tele().ally, labelJa: '卯月' } } as Partial<BoatTelemetry>);
     expect(ptLineEn(t, MISSION_PT, 3)).toEqual(ptLine(t, MISSION_PT, 3));
+    const ev = PT_GUN_EV_SUPPRESS | (1 << 3) | K_ALLY_EVENT;
+    expect(ptLineEn(t, MISSION_PT_GUN_EVENT, ev)).toEqual(ptLine(t, MISSION_PT_GUN_EVENT, ev));
   });
 });
 
@@ -160,6 +186,7 @@ describe('輸送隊の出来事と呼びかけ・任務の行の英語', () => {
           const en = callLineTextEn(t, call, 19);
           expect(en).toMatch(ALLOWED);
           expect(digits(en), `${en} ⇔ ${ja}`).toEqual(digits(ja));
+          expectTokens(ja, en);
           expect(line2Px(en), en).toBeGreaterThanOrEqual(16);
         }
       }
@@ -335,6 +362,47 @@ describe('Result の英語（米PT・輸送隊・隼艇・機関・夜の哨戒�
   });
 });
 
+describe('Result の本文の枝（ui/result-body-en の resultBodyLinesEn）', () => {
+  const pt: PtResult = {
+    enemyId: 'us_pt_enemy', total: 2, out: 1, alive: 1, leftAtDawn: false, passes: 3, maxPasses: 4, firedPasses: 3, cleanPasses: 1, shots: 40, hits: 2, damagePerHit: 4, hpMax: 60,
+    firstDetectM: 620, firstDetectBand: 'silent', lostContacts: 1, closestM: 300, minWarnS: 1.4, gunEnabled: true, gunShots: 120, gunHits: 9, retired: 1, sunk: 0, flashFirst: false,
+    bursts: 2, suppressions: 1, passesOnBarges: 1, firstDetectKind: 1, gunLabel: '25mm',
+  };
+  const base: ResultBodySource = {
+    hunt: null, pt: null, convoy: null, engine: null, gunboat: null, detections: 2, returned: true, objectiveDone: false,
+    shots: [], capacity: 2, hits: 0, duds: 0, misses: 0, bands: [], kpi: null, sortie: { historical: false },
+  };
+  const convoy: ConvoyResult = { total: 3, arrived: 2, sunk: 1, quota: 2, hitsTaken: 9 };
+  const gunboat: GunboatResult = { labelJa: '隼艇', hp: 41, maxHp: 60, hitsTaken: 5, sunk: false, sunkS: NaN, shots: 39, hits: 9, retired: 1, ptSunk: 0, suppressions: 2, attacked: 4 };
+  const engine: EngineResult = { warns: 3, finals: 2, limps: 1, limpS: 8 };
+  const patrol: PatrolResult = { passes: 5, passesWake: 3, hides: 3, finds: 1, findsVisual: 0, bombs: 6, hits: 1, damage: 35, dodgeS: [0.4, NaN, 0.6], restartDelayed: 0 };
+  const landing: LandingResult = {
+    phase: 2, pct: 100, pctAtSink: NaN, hits: 1, duds: 0, sunkAfterDone: false, endKind: 0, dirJa: ['北', '東'], outcome: [1, 2], launchM: [900, NaN], salvoHits: [1, 0], salvoDuds: [0, 0], salvoLeft: [0, 0],
+    fired: 4, hurriedFired: 0, engagedFired: 2,
+  };
+  const cases: [string, Partial<ResultBodySource>][] = [
+    ['米PT（jp_05）', { pt, engine }], ['米PT（S ボートの名）', { pt: { ...pt, nameJa: 'Sボート' } }], ['輸送隊（jp_01）', { pt, convoy }], ['輸送隊と隼艇（jp_01 のハード）', { pt, convoy, gunboat }],
+    ['夜の哨戒機（jp_02）', { patrol }], ['揚陸（jp_04 は S4b まで日本語）', { pt, landing }],
+  ];
+  it.each(cases)('%s: 行の数・大きさ・色・節の間が日本語と同じで、英語の字だけ', (name, o) => {
+    for (const hardV of [false, true]) {
+      const r = { ...base, ...o };
+      const ja = resultBodyLines(r, hardV);
+      const en = resultBodyLinesEn(r, hardV);
+      expect(en.map((l) => [l.px, l.color, l.sectionAfter])).toEqual(ja.map((l) => [l.px, l.color, l.sectionAfter]));
+      if (name.startsWith('揚陸')) {
+        expect(en).toEqual(ja);
+        continue;
+      }
+      for (let i = 0; i < en.length; i++) {
+        expect(en[i]!.text, en[i]!.text).toMatch(ALLOWED);
+        expect(digits(en[i]!.text), `${en[i]!.text} ⇔ ${ja[i]!.text}`).toEqual(digits(ja[i]!.text));
+        expect(resultPx(en[i]!.text, en[i]!.px), en[i]!.text).toBeGreaterThanOrEqual(16);
+      }
+    }
+  });
+});
+
 describe('data の値の表と世界の札・呼ぶ側', () => {
   it('PT の隊の名・沈む時の言葉・隼艇の名・ASCII でない砲の名は表に全部ある', () => {
     const enemies = gameData.enemies.enemies as readonly Record<string, unknown>[];
@@ -377,7 +445,12 @@ describe('data の値の表と世界の札・呼ぶ側', () => {
     expect(src('ui/boat-hud.ts')).toContain('isEn() ? patrolStatusLineEn(t.patrol, pst) : patrolStatusLine(t.patrol, pst)');
     expect(src('ui/engine-hud.ts')).toContain('isEn() ? engineGaugeLabelEn(key) : engineGaugeLabel(key)');
     expect(src('ui/hud-markers.ts')).toContain('pick(CONVOY_MARKER_LABEL, CONVOY_LABEL_EN.barge)');
-    expect(src('systems/convoy.ts')).toContain('pick(CONVOY_TARGET_LABEL, CONVOY_LABEL_EN.targeted)');
+    const cv = src('systems/convoy.ts');
+    expect(cv).toContain('pick(CONVOY_TARGET_LABEL, CONVOY_LABEL_EN.targeted)');
+    expect(cv).toContain('pick(CONVOY_BEACHED_LABEL, CONVOY_LABEL_EN.landed)');
+    expect(cv).toContain('pick(CONVOY_LANDING_MARK_LABEL, CONVOY_LABEL_EN.landingPoint)');
+    expect(cv).toContain('pick(CONVOY_MARKER_LABEL, CONVOY_LABEL_EN.barge)');
+    expect(src('entities/shallows.ts')).toContain('isEn() ? coastLabelEn(coast.label) : coast.label');
     expect(src('systems/gunboat.ts')).toContain('isEn() ? gunboatLabelEn(');
     expect(src('ui/result-body-en.ts')).toContain('ptResultLinesEn(');
     expect(src('ui/result-lines-en.ts')).toContain('convoyHeadEn(r.convoy, ptHeadEn(r.pt))');

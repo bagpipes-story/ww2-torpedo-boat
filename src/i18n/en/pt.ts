@@ -49,11 +49,11 @@ export const PT_LINE_EN = {
   clean: (tally: string): string => `Dodged! No hits${SEP}${tally}`,
   hit: (h: number, hp: number, tally: string): string => `${tookHitsEn(h, hp)}${SEP}${tally}`,
   noFire: (tally: string): string => `Run denied!${SEP}${tally}`,
-  rushSeen: (nm: string, dir: string, d: number): string => `${nm} charging from ${dir} ${m(d)}${SEP}Turn on the red line`,
+  rushSeen: (nm: string, dir: string, d: number): string => `${nm} charging from ${dir} ${m(d)}${SEP}Red line: turn`,
   rushHeard: (nm: string, dir: string): string => `${nm} engines heard${SEP}Charging from ${dir}`,
   /** 離脱（tail は輸送隊の「大発のそばへ戻れ」か ''） */
-  breakOff: (nm: string, tail: string, hint: boolean): string => `${nm} breaking off${SEP}${tail}${hint ? 'Fire back: gun, bottom right' : 'Ready for the next red line'}`,
-  slow: (nm: string, d: number, dir: string): string => `${nm} ${m(d)} (${dir})${SEP}Not spotted${SEP}Stay quiet, let it pass`,
+  breakOff: (nm: string, tail: string, hint: boolean): string => `${nm} breaking off${SEP}${tail}${hint ? 'Fire back with the Gun button' : 'Ready for the next red line'}`,
+  slow: (nm: string, d: number, dir: string): string => `${nm} ${m(d)} (${dir})${SEP}Unseen${SEP}Stay quiet, let it pass`,
   fast: (nm: string, d: number, det: number, quietKt: number): string => `${nm} ${m(d)}${SEP}Too fast! Spotted at ${m(det)}${SEP}${kt(quietKt)} or less`,
   unseen: (nm: string, alive: number): string => `${count(alive, nm)} on patrol${SEP}Slip past quietly, go home`,
   /** みな去る（dir は全部の語） */
@@ -106,7 +106,7 @@ export const PT_CHASE_EN = {
   holdArc: (bow: boolean): string => `Hold course${SEP}${bow ? 'Bow' : 'Stern'} can't fire`,
   chase: (nm: string, dir: string, d: number, tail: string): string => `${nm} chasing from ${dir}${d > 0 ? ` ${m(d)}` : ''}${SEP}${tail}`,
   closeTo: (r: number): string => `Let it close to ${m(r)}`,
-  fireHint: 'Fire back: gun, bottom right',
+  fireHint: 'Fire back with the Gun button',
   fireBack: 'Fire back',
   resultDenied: (tally: string): string => `Burst denied!${SEP}${tally}`,
   resultClean: (tally: string): string => `Burst: no hits taken${SEP}${tally}`,
@@ -152,7 +152,7 @@ export const CONVOY_EN = {
   waitShort: 'Wait for the landing',
   waitShore: (d: number): string => `Wait for the barges to land  ${m(d)} to shore`,
   normal: (d: number, alive: number, dir: string): string => `Barges ${m(d)} to shore${SEP}${count(alive, 'PT')} patrolling${dir === '' ? '' : ` to the ${dir}`}`,
-  slow: (d: number, dir: string): string => `PT ${m(d)} (${dir})${SEP}Not aware yet${SEP}Stand by the barges`,
+  slow: (d: number, dir: string): string => `PT ${m(d)} (${dir})${SEP}Unseen${SEP}Stand by the barges`,
   pass: (fired: boolean): string => `PT ${fired ? 'strafing' : 'attack run'}! At the barges${SEP}${FIGHT_BACK_EN}`,
   rushSeen: (dir: string, d: number): string => `PT charging from ${dir} ${m(d)}${SEP}At the barges${SEP}${FIGHT_BACK_EN}`,
   rushHeard: (dir: string): string => `PT engines heard${SEP}Charging from ${dir}${SEP}At the barges`,
@@ -161,7 +161,7 @@ export const CONVOY_EN = {
   clean: (tally: string): string => `Barges: no hits taken${SEP}${tally}`,
   hit: (h: number, hp: number, tally: string): string => `Barges took ${count(h, 'hit')} (HP −${hp})${SEP}${tally}`,
   breakTail: (d: number): string => `Back to the barges (${m(d)})${SEP}`,
-  landedLeft: (a: number, t: number, left: number): string => `Barge landed ${a}/${t}${SEP}${left} left`,
+  landedLeft: (a: number, t: number, left: number): string => `Barges landed ${a}/${t}${SEP}${left} left`,
   landedHome: (a: number, t: number): string => `Barges landed ${a}/${t}${SEP}Return home`,
   sunkLeft: (left: number): string => `1 barge sunk${SEP}${left} left${SEP}${FIGHT_BACK_EN}`,
   wiped: `Barges wiped out${SEP}Return home`,
@@ -171,7 +171,7 @@ export const CONVOY_EN = {
   callLanded: (a: number, t: number): string => `Barges landed ${a}/${t}${SEP}`,
   /** Result の 1 行目（verdict: 'met'・'no return'・'missed'） */
   result: (a: number, t: number, sunk: number, quota: number, verdict: string | null, hits: number, sailing: number): string =>
-    `${verdict === null ? `Barges landed ${a}/${t}${SEP}Sunk ${sunk} (quota ${quota})` : `Barges landed ${a}/${t} (quota ${quota}${SEP}${verdict})${SEP}Sunk ${sunk}`}${SEP}Hits on barges ${hits}${sailing > 0 ? `${SEP}Under way ${sailing}` : ''}`,
+    `${verdict === null ? `Barges landed ${a}/${t}${SEP}Sunk ${sunk} (quota ${quota})` : `Barges landed ${a}/${t} (quota ${quota}${SEP}${verdict})${SEP}Sunk ${sunk}`}${SEP}Hits on barges ${hits}${sailing > 0 ? `${SEP}Sailing ${sailing}` : ''}`,
   verdictMet: 'met',
   verdictNoReturn: 'no return',
   verdictMissed: 'missed',
@@ -201,9 +201,9 @@ export const GUNBOAT_EN = {
   sunkEvent: (name: string): string => `${name} sunk${SEP}Guard the barges yourself`,
   beachTail: (name: string): string => `${SEP}${name} stays at the beach`,
   /** Result の 1 行 */
-  resultSunk: (name: string, s: number): string => `${name} sunk (${sec(s)})`,
+  resultSunk: (name: string, s: number): string => `${name} sunk at ${sec(s)}`,
   resultAlive: (name: string, hp: number, max: number): string => `${name} survived HP ${hp}/${max}`,
-  resultIdle: 'did not fire',
+  resultIdle: 'Did not fire',
   resultGun: (hits: number, shots: number, retired: number, sunk: number, supp: number): string =>
     `Hits ${hits}/${shots}${SEP}Repelled ${retired}${sunk > 0 ? `${SEP}Sunk ${sunk}` : ''}${SEP}Suppressed ${supp}`,
   result: (head: string, gun: string, attacked: number): string => `${head}${SEP}${gun}${SEP}Targeted ${attacked}×`,
@@ -214,17 +214,17 @@ export const gunboatLabelEn = (ja: string, beach: boolean, hp: number, aimed: bo
 // ---------- 機関の不調（ui/engine-lines。jp_05） ----------
 
 export const ENGINE_EN = {
-  event: `Engine overheating${SEP}Full speed will fail it (cruise or less cools)`,
-  final: 'Engine at limit! Drop to cruise or less (or it fails)',
+  event: `Engine overheating${SEP}Keep full speed and it limps (cruise or less to cool)`,
+  final: 'Engine at limit! Drop to cruise or less (or it limps)',
   cooling: `Engine at limit${SEP}Cooling at cruise or less`,
-  limp: (maxKt: number, s: number): string => `Engine failing${SEP}Max ${kt(maxKt)} (${sec(s)} left)`,
+  limp: (maxKt: number, s: number): string => `Engine limping${SEP}Max ${kt(maxKt)} (${sec(s)} left)`,
   /** 米PT の行の後ろの札（0 なし・1 限界・2 不調） */
-  tags: ['', `${SEP}Own engine: limit`, `${SEP}Own engine: failing`] as readonly string[],
+  tags: ['', `${SEP}Own engine: limit`, `${SEP}Own engine: limping`] as readonly string[],
   /** 右下の字（平常・過熱・限界）と不調 */
   gauge: ['Engine heat', 'Engine hot', 'Engine limit'] as readonly string[],
-  gaugeLimp: (s: number): string => `Engine fail ${sec(s)}`,
-  resultLimp: (limps: number, s: number, finals: number): string => `Engine failed ${count(limps, 'time')} (${sec(s)} total)${SEP}Limit ${count(finals, 'time')}`,
-  resultFinal: (finals: number): string => `Engine limit ${count(finals, 'time')}${SEP}No failure`,
+  gaugeLimp: (s: number): string => `Engine limp ${sec(s)}`,
+  resultLimp: (limps: number, s: number, finals: number): string => `Engine limped ${count(limps, 'time')} (${sec(s)} total)${SEP}Limit ${count(finals, 'time')}`,
+  resultFinal: (finals: number): string => `Engine limit ${count(finals, 'time')}${SEP}No limping`,
   resultWarn: (warns: number): string => `Engine hot ${count(warns, 'time')}${SEP}No limit`,
   resultNone: 'Engine never overheated',
 } as const;

@@ -3,7 +3,7 @@
 import type { PatrolResult } from './result-types';
 
 /** 「投下から転舵 …」に出す自艇を狙った夜の爆弾の数（最初の N 発。夜明けの行と同じ） */
-const PATROL_RESULT_DODGE_SHOWN = 8;
+export const PATROL_RESULT_DODGE_SHOWN = 8;
 
 /**
  * 1 行目: 「夜の哨戒機: 捜索 5 回（レーダー 1・航跡 3） ・ 隠れた 3 回 ・ 見つかった 1 回（レーダーの後）」。レーダーの後に見つからなければ「 ・ レーダーの後は見つからなかった」。
