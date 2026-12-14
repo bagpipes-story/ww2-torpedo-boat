@@ -108,20 +108,20 @@ export const EVAC_MARKER_EN = {
   haul: (n: number, pct: number): string => `Boat ${n} ${pct}%`,
 } as const;
 
-/** 4 行目の任務の行: 「[Mission] Left 18/18 (6 to win) · Hidden 15」 */
+/** 4 行目の任務の行: 「[Mission] Afloat 18/18 (6 to win) · Hidden 15」（Left は向きとも読めるので Afloat） */
 export const OBJECTIVE_EVAC_EN = (s: number, t: number, q: number, hidden: number, fail: boolean, settled: boolean): string =>
-  `${OBJECTIVE_TAG_EN}Left ${s}/${t} (${q} to win)${SEP}Hidden ${hidden}${fail ? `${SEP}${OBJECTIVE_FAIL_EN}` : settled ? `${SEP}Raid over` : ''}`;
+  `${OBJECTIVE_TAG_EN}Afloat ${s}/${t} (${q} to win)${SEP}Hidden ${hidden}${fail ? `${SEP}${OBJECTIVE_FAIL_EN}` : settled ? `${SEP}Raid over` : ''}`;
 
 /** Result の本文の頭の 4 行・時の 2 行・得点の項（ui/evac-result の英語） */
 export const EVAC_RESULT_EN = {
-  head: (s: number, t: number, h: number, tail: string): string => `Left ${s}/${t} (historical ${h})${SEP}${tail}`,
+  head: (s: number, t: number, h: number, tail: string): string => `Afloat ${s}/${t} (historical ${h})${SEP}${tail}`,
   hid: (q: number): string => `Hid with ${q}+ left`,
   short: (q: number): string => `Failed (${q}+ to win)`,
   unhidden: 'Failed (your squad ended unhidden)',
   places: (cave: number, cover: number, out: number, sunk: number, byGroup: string): string => `Cave ${cave}${SEP}Cover ${cover}${SEP}Out ${out} / Sunk ${sunk}${SEP}By squad ${byGroup}`,
   byGroupJoin: ',',
   flights: (lost: number, aimed: number, again: number, downed: number, chase: number): string =>
-    `Shook off ${lost}/${aimed} attacks (incl. ${again} returns)${SEP}Shot down ${downed}${chase > 0 ? ` (${chase} chasers)` : ''}`,
+    `Shook off ${lost}/${aimed} attacks (incl. ${again} returns)${SEP}Shot down ${downed}${chase > 0 ? ` (${chase} in pursuit)` : ''}`,
   record: (came: number, bombs: number, hits: number, sw: number, promo: number): string =>
     `Bomb runs ${came}${SEP}Bombs ${bombs}${SEP}Boat hits ${hits}${SEP}Switches ${sw}${SEP}Leader changes ${promo}`,
   allSunk: (total: number, leftS: number): string => `All ${total} boats sunk before the raid ended (${leftS}${NBSP}s left)`,

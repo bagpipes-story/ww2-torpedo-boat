@@ -75,13 +75,12 @@ export function landingEventLineEn(l: LandingEventView): HudLine {
   const dirJa = bearingJa(l.eventDirIdx * 45);
   const n = Math.min(15, l.eventCount);
   const boats = boatsOf(l);
-  const who = LANDING_LINE_EN.who(boats);
   const where = boats >= 2 ? LANDING_LINE_EN.atTransport : LANDING_LINE_EN.from(eventStepOf(l) * LANDING_DIST_STEP_M, dirJa);
   switch (l.eventKind) {
     case LE_CALM: return { text: LANDING_LINE_EN.calm(boats, dirJa, n), color: HUD_COLOR_WARN };
-    case LE_HURRIED: return { text: LANDING_LINE_EN.hurried(who, where, n), color: HUD_COLOR_STRONG };
-    case LE_ENGAGED: return { text: LANDING_LINE_EN.engaged(who, where, n, !(l.eventArmed > 0)), color: HUD_COLOR_WARN };
-    case LE_LIT_SALVO: return { text: LANDING_LINE_EN.lit(who, where, n), color: HUD_COLOR_STRONG };
+    case LE_HURRIED: return { text: LANDING_LINE_EN.hurried(boats, where, n), color: HUD_COLOR_STRONG };
+    case LE_ENGAGED: return { text: LANDING_LINE_EN.engaged(boats, where, n, !(l.eventArmed > 0)), color: HUD_COLOR_WARN };
+    case LE_LIT_SALVO: return { text: LANDING_LINE_EN.lit(boats, where, n), color: HUD_COLOR_STRONG };
     case LE_HIT: return { text: LANDING_LINE_EN.hit(hitsLeftOf(l)), color: HUD_COLOR_WARN };
     case LE_DUD: {
       const hits = l.hitsToSink - hitsLeftOf(l);

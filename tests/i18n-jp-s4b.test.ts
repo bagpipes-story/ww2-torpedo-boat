@@ -25,7 +25,7 @@ import { allyResultLineJa } from '../src/ui/ally-result';
 import { allyShipStatusText, allyShipStatusTextEn } from '../src/ui/ally-ship-view';
 import { callLineText, lineFitScale } from '../src/ui/dawn-lines';
 import { callLineTextEn } from '../src/ui/dawn-lines-en';
-import { EVAC_STATUS_MAX_PX, evacBannerLines, evacLine, evacLineMode, evacSettleBannerLines, evacStatusLine } from '../src/ui/evac-lines';
+import { EVAC_STATUS_MAX_PX, EVL_ANNOUNCE, evacBannerLines, evacLine, evacLineMode, evacSettleBannerLines, evacStatusLine } from '../src/ui/evac-lines';
 import { evacBannerLinesEn, evacLineEn, evacSettleBannerLinesEn, evacStatusLineEn } from '../src/ui/evac-lines-en';
 import { evacResultLines, evacScorePartJa, evacTimeLinesJa } from '../src/ui/evac-result';
 import { evacResultLinesEn, evacScorePartEn, evacTimeLinesEn } from '../src/ui/evac-result-en';
@@ -52,9 +52,21 @@ const line2Px = (s: string): number => 22 * lineFitScale(textWidthPx(s, 22), 128
 const resultPx = (s: string, px: number): number => px * Math.min(1, 1232 / textWidthPx(s, px));
 const objectivePx = (s: string): number => OBJECTIVE_LINE_PX * Math.min(1, 556 / textWidthPx(s, OBJECTIVE_LINE_PX));
 
+/** 区切りが重なっていない・知られた綴りの誤りが無い（見直しで見つかった「· ·」と「torpedos」） */
+function clean(en: string): void {
+  expect(en, en).not.toMatch(/·\s*·/);
+  expect(en, en).not.toMatch(/torpedos|PTs fires|PTs aims/);
+}
+/** 数の無い分かれの取り違えの網（日本語にある時だけ英語にもある） */
+const PAIRS: readonly (readonly [string, string])[] = [['離してから', 'Release'], ['帰投の輪で', 'home ring'], ['が照らす', 'lights them'], ['慌てて', 'hurr'], ['戦いながら', 'while fighting'], ['照らされて', 'lit up']];
+function pairs(ja: string, en: string): void {
+  for (const [j, e] of PAIRS) expect(en.includes(e), `${j} ⇔ ${e}: ${ja} ⇔ ${en}`).toBe(ja.includes(j));
+}
 function twin(ja: { text: string; color: string }, en: { text: string; color: string }, what: string): void {
   expect(en.color, `${what}: ${en.text}`).toBe(ja.color);
   expect(en.text, what).toMatch(ALLOWED);
+  clean(en.text);
+  pairs(ja.text, en.text);
   expect(digits(en.text), `${what}: ${ja.text} ⇔ ${en.text}`).toEqual(digits(ja.text));
   expect(line2Px(en.text), `${what}: ${en.text}`).toBeGreaterThanOrEqual(16);
 }
@@ -105,7 +117,10 @@ describe('退避の 2 行目・予告の帯・3 行目・決着の帯（英語�
     const modes = new Set<number>();
     for (const e of cases) {
       modes.add(evacLineMode(e));
-      twin(evacLine(e), evacLineEn(e), `mode ${evacLineMode(e)}`);
+      const ja = evacLine(e);
+      const en = evacLineEn(e);
+      twin(ja, en, `mode ${evacLineMode(e)}`);
+      if (evacLineMode(e) === EVL_ANNOUNCE) expect(en.text.includes(' from '), `${ja.text} ⇔ ${en.text}`).toBe(ja.text.includes(`${e.fromJa}から`));
     }
     expect(modes.size).toBeGreaterThanOrEqual(18);
   });
@@ -183,7 +198,7 @@ describe('退避の任務の行・切替の丸・Result（英語）', () => {
       const dodgeS = r.next() < 0.5 ? [] : [1.2, NaN, 0.8, 2.0, 1.1, 0.6, 0.9, 1.4, 2.2];
       const d = { ...d0, air: DAWN_AIR_ENEMY, timeLeftAtEndS: r.next() * 120, strike: r.next() < 0.3 ? null : { waves: 2, bombs: 8, bombsAtEscort: 0, hitsPlayer: 1, hitsEscort: 0, vip: false, dodgeS } } as DawnResult;
       const achieved = r.next() < 0.5;
-      const reason = pickOf(r, ['returned', 'adrift', 'sunk'] as const);
+      const reason = pickOf(r, ['returned', 'adrift', 'bombed'] as const);
       const returned = reason === 'returned';
       const pairs: [string, string, number][] = [];
       const ja4 = evacResultLines(ev, achieved);
@@ -194,6 +209,7 @@ describe('退避の任務の行・切替の丸・Result（英語）', () => {
       jaT.forEach((j, k) => pairs.push([j, enT[k]!, 20]));
       pairs.push([evacScorePartJa(ev, 300, 210, 30), evacScorePartEn(ev, 300, 210, 30), 20]);
       for (const [j, e, px] of pairs) {
+        clean(e);
         expect(e === '').toBe(j === '');
         expect(e, e).toMatch(ALLOWED);
         expect(digits(e), `${j} ⇔ ${e}`).toEqual(digits(j));
@@ -272,6 +288,8 @@ describe('揚陸の 2 行目・出来事・時計・輸送船の札（英語）'
           const ja = callLineText(t, call, 19);
           const en = callLineTextEn(t, call, 19);
           expect(en).toMatch(ALLOWED);
+          clean(en);
+          pairs(ja, en);
           expect(digits(en), `${ja} ⇔ ${en}`).toEqual(digits(ja));
           expect(line2Px(en), en).toBeGreaterThanOrEqual(16);
         }
@@ -310,12 +328,14 @@ describe('揚陸の任務の行・Result・名の表（英語）', () => {
         salvoLeft: Array.from({ length: n }, () => Math.floor(r.next() * 2)), fired: Math.floor(r.next() * 10), hurriedFired: Math.floor(r.next() * 4), engagedFired: Math.floor(r.next() * 4), ...(ally ? { ally } : {}),
       };
       const pairs: [string, string, number][] = [];
-      const ja3 = landingResultLines(l, '25mm');
-      const en3 = landingResultLinesEn(l, '25mm');
+      const gun = r.next() < 0.2 ? '' : '25mm';
+      const ja3 = landingResultLines(l, gun);
+      const en3 = landingResultLinesEn(l, gun);
       ja3.forEach((j, k) => pairs.push([j, en3[k]!, k === 0 ? 24 : 20]));
       pairs.push([landingHeadJa(l, '米PT: 撃退 1 ・ 健在 1 隻'), landingHeadEn(l, 'PT: repelled 1 · 1 active'), 20]);
       if (ally) pairs.push([allyResultLineJa(ally), allyResultLineEn(ally), 20]);
       for (const [j, e, px] of pairs) {
+        clean(e);
         expect(e, e).toMatch(ALLOWED);
         expect(digits(e), `${j} ⇔ ${e}`).toEqual(digits(j));
         expect(resultPx(e, px), e).toBeGreaterThanOrEqual(16);

@@ -8,6 +8,8 @@ import { OBJECTIVE_DONE_EN, OBJECTIVE_FAIL_EN, OBJECTIVE_TAG_EN } from './object
 
 const m = (n: number): string => `${n}${NBSP}m`;
 const sec = (n: number): string => `${n}${NBSP}s`;
+const torps = (n: number): string => count(n, 'torpedo', 'torpedoes');
+const fires = (boats: number): string => (boats >= 2 ? `${boats} PTs fire` : 'PT fires');
 
 /** 名（data の landing.label_ja・mark_label_ja・ally_destroyer.label_ja） */
 const NAME_EN: Readonly<Record<string, string>> = { 輸送船: 'Transport', 揚陸地点: 'Unloading point', 卯月: 'Uzuki' };
@@ -36,29 +38,29 @@ export const landingWaitTailEn = (leftS: number, ring = false): string => `${rin
 export const LANDING_LINE_EN = {
   callSunk: `Transport sunk${SEP}`,
   callDone: `Unloaded${SEP}`,
-  waitFuel: (leftS: number): string => `${SEP}${sec(leftS)} to unload${SEP}Stop in the home ring and wait`,
-  waitDawn: (tail: string): string => `${SEP}${tail}`,
+  /** 呼びかけの頭（CALL_EN の「Dawn soon · 」「Low fuel · 」「Air raid · 」）はもう区切りで終わるので、頭に区切りを付けない（日本語の頭は空白で終わり「・ 」を足す） */
+  waitFuel: (leftS: number): string => `${sec(leftS)} to unload${SEP}Stop in the home ring and wait`,
+  waitDawn: (tail: string): string => tail,
   ring: (leftS: number): string => `Home ring${SEP}Wait for unloading, ${sec(leftS)} left`,
   fireLine: (dirJa: string, d: number): string => `PT aiming at the transport! ${m(d)} ${dir(dirJa)} of it${SEP}Fight away from it`,
   passTail: `${SEP}Transport targeted!`,
   noTorpedoes: 'The PTs can no longer fire torpedoes',
   allArmed: (n: number, dirsJa: string): string => `${n} PTs from ${landingFromDirsEn(dirsJa)} aim at the transport`,
-  someArmed: (n: number): string => `${n} PT${n === 1 ? '' : 's'} left aim at the transport`,
+  someArmed: (n: number): string => (n === 1 ? '1 PT left aims at the transport' : `${n} PTs left aim at the transport`),
   allyRun: (ally: string): string => `${SEP}Run and ${ally} lights them`,
   slow: (d: number, dirJa: string, gunM: number): string => `PT ${m(d)} (${dir(dirJa)})${SEP}Close to ${m(gunM)} and fire, or run fast to draw it`,
   fast: (d: number, dirJa: string): string => `PT ${m(d)} (${dir(dirJa)})${SEP}About to spot you${SEP}Ready for the red line`,
-  wakes: (n: number, s: number): string => `${count(n, 'wake')} toward the transport${SEP}${sec(s)}`,
+  wakes: (n: number, s: number): string => `${count(n, 'wake')} toward the transport${SEP}closest in ${sec(s)}`,
   where: (dirJa: string, d: number): string => `${m(d)} ${dir(dirJa)} of transport`,
-  near: (where: string): string => `PT attack close! ${where}${SEP}Get close: it fires hurried`,
+  near: (where: string): string => `PT attack close! ${where}${SEP}Close in and it fires hurried (misses)`,
   far: (where: string): string => `PT coming to attack! ${where}${SEP}Draw it off now`,
-  /** 出来事（モード 35）。who は「PT 」か「2 PTs 」、where は「from 900 m NE」か「at the transport」 */
-  who: (boats: number): string => (boats >= 2 ? `${boats} PTs ` : 'PT '),
-  from: (d: number, dirJa: string): string => `from ${m(d)} ${dir(dirJa)}`,
+  /** 出来事（モード 35）。where は輸送船から見た「from 900 m NE of transport」か足した斉射の「at the transport」。主語と動詞は隻数でそろえる（PT fires／2 PTs fire） */
+  from: (d: number, dirJa: string): string => `from ${m(d)} ${dir(dirJa)} of transport`,
   atTransport: 'at the transport',
-  calm: (boats: number, dirJa: string, n: number): string => (boats >= 2 ? `${boats} PTs attack! ${count(n, 'torpedo')} at the transport` : `PT attack! ${count(n, 'torpedo')} at the transport from ${dir(dirJa)}`),
-  hurried: (who: string, where: string, n: number): string => `${who}fires in a hurry ${where}: ${count(n, 'torpedo')}${SEP}Likely to miss`,
-  engaged: (who: string, where: string, n: number, spent: boolean): string => `${who}fires while fighting ${where}: ${count(n, 'torpedo')}${SEP}${spent ? 'Torpedoes spent' : 'Fight away from the transport'}`,
-  lit: (who: string, where: string, n: number): string => `${who}lit up, fires ${where}: ${count(n, 'torpedo')}${SEP}Likely to miss`,
+  calm: (boats: number, dirJa: string, n: number): string => (boats >= 2 ? `${boats} PTs attack! ${torps(n)} at the transport` : `PT attack! ${torps(n)} at the transport from ${dir(dirJa)}`),
+  hurried: (boats: number, where: string, n: number): string => `${fires(boats)} in a hurry ${where}: ${torps(n)}${SEP}Likely to miss`,
+  engaged: (boats: number, where: string, n: number, spent: boolean): string => `${fires(boats)} while fighting ${where}: ${torps(n)}${SEP}${spent ? 'Torpedoes spent' : 'Fight away from it'}`,
+  lit: (boats: number, where: string, n: number): string => `${boats >= 2 ? `${boats} PTs lit up, fire` : 'PT lit up, fires'} ${where}: ${torps(n)}${SEP}Likely to miss`,
   hit: (left: number): string => `Transport hit! ${left} more sink${left === 1 ? 's' : ''} it`,
   dudStill: (hits: number): string => `Hit the transport${SEP}Dud! Still ${count(hits, 'hit')}`,
   dudSafe: `Hit the transport${SEP}Dud! Transport safe`,
@@ -112,8 +114,8 @@ export const LANDING_RESULT_EN = {
   dud: 'dud',
   miss: 'miss',
   salvo: (d: number, how: string, res: string): string => `${m(d)} ${how}${res}`,
-  allyRepelled: (ally: string): string => `${ally} repelled`,
-  allySank: (ally: string): string => `${ally} sank`,
+  allyRepelled: (ally: string): string => `repelled by ${ally}`,
+  allySank: (ally: string): string => `sunk by ${ally}`,
   gunRepelled: (gun: string): string => `repelled by ${gun}`,
   gunSank: (gun: string): string => `sunk by ${gun}`,
   gunDefault: 'gun',
