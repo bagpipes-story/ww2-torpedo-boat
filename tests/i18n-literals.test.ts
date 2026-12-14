@@ -53,7 +53,7 @@ describe('日本語の字の保存（v0.11.0 S0・L1）', () => {
   });
 
   it('運ぶ日本語の宣言（CARRIED_OWNERS）はどれもまだ運ぶ日本語の字を持ち、わけが書いてある（古い鍵を残さない。v0.11.0 S7）', () => {
-    for (const [k, why] of Object.entries(CARRIED_OWNERS as Record<string, string>)) {
+    for (const [k, why] of Object.entries(CARRIED_OWNERS)) {
       expect(why.length, k).toBeGreaterThan(1);
       const file = k.slice(0, k.indexOf(':'));
       expect(rows.some((r) => r.file === file && r.state === 'carried'), k).toBe(true);

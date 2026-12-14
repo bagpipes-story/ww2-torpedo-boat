@@ -5,7 +5,7 @@ export interface JaRow {
   kind: 'str' | 'tpl' | 'regex';
   key: string;
   cls: 'ui' | 'dev' | 'sim' | 'lab' | 'i18n';
-  state: 'picked' | 'unpicked' | 'unused' | 'en' | 'i18n';
+  state: 'picked' | 'unpicked' | 'unused' | 'carried' | 'en' | 'i18n';
 }
 export const REPO: string;
 export const SRC: string;
@@ -15,6 +15,7 @@ export const BASELINE_COMMIT: string;
 export const CJK: RegExp;
 export const ALLOWED_ADDITIONS: readonly string[];
 export const UNUSED_OWNERS: readonly string[];
+export const CARRIED_OWNERS: Readonly<Record<string, string>>;
 export function scan(opts?: { src?: string; knownJa?: Set<string> }): { rows: JaRow[]; rules: string[]; unusedRefs: string[] };
 export function keyOfBaseline(k: string): string;
 export function literalMultiset(rows: readonly JaRow[]): Record<string, number>;
