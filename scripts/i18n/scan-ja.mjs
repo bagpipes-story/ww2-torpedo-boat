@@ -1,7 +1,7 @@
 // 日本語の文の棚の走査（v0.11.0 S0。英語版の網）。src の TypeScript を構文木で読み、日本語の字（かな・漢字・全角の記号）を含む字の値
 // （'…'・`…`・`…${x}…`・/…/）を全部集め、画面に出る文（ui）か開発者だけが見る文（dev＝throw・new Error・console・戻りが never の関数の引数）か
 // 模擬（sim）か試聴の場（lab）かに分け、ui の文が英語で選ばれているか（picked）を見る。ゲームは import しない（開発の道具と tests だけ）。
-// - 選ばれている（picked）: その字が `isEn() ? 英語 : 日本語` の日本語の側（whenFalse）か `pick(日本語, 英語)` の 1 つ目の引数の中にある。または字を持つ
+// - 選ばれている（picked）: その字が `isEn() ? 英語 : 日本語` の日本語の側（whenFalse）か `pick(日本語, 英語)` の 1 つ目の引数の中にある（v0.11.0 S7: `if (isEn()) return 英語;` の後の同じブロックの文も）。または字を持つ
 //   一番外の宣言（file の頭の const・function）の参照が 1 つ以上あり、どれも選ばれている所にある（参照の無い宣言は選ばれていない扱い。tests だけが使う宣言は
 //   UNUSED_OWNERS に名を書いて 'unused'＝ratchet に数えない）。宣言の参照は型検査器で解く（import の別名も）。isEn・pick も記号で解く（別名の import でも同じ）。
 // - 規則（tests/i18n-literals と tests/i18n-scan-rules が見る）: R2 pick() の引数は参照か字だけ（呼び出し・呼び出しを含む . の鎖・`${}` のある字は不可＝日本語の時も
@@ -50,6 +50,38 @@ const DEV_KEYS = new Set(['config/custom-loadout.ts\u0000design (ストアの品
 const I18N_DIR = 'i18n/';
 /** src に参照の無い（tests だけが使う）画面の字の宣言（file:名前）。'unused'＝ratchet に数えない（字は保存の基準に残る）。tests/i18n-literals が参照 0 のままかを見る */
 export const UNUSED_OWNERS = ['core/briefing.ts:PT_GUN_BRIEFING_JA'];
+/**
+ * 運ぶ日本語（v0.11.0 S7）: 英語の画面に出さず、値として運ぶか英語の表の鍵・形の決めに使うだけの日本語の字を持つ宣言（file:名 → わけ）。'carried'＝ratchet に数えない。
+ * 英語の画面に日本語が出ないことは scripts/headless/en-sweep が見る（ここは字の網の外の道の宣言だけ。英語を選ぶ所で選べる物はここに入れずに選ぶ）。
+ * tests/i18n-literals が「どの鍵もまだ運ぶ日本語の字を持つ」を見る（古い鍵を残さない）
+ */
+export const CARRIED_OWNERS = {
+  'config/control-toggle-config.ts:CONTROL_TOGGLE_LABELS': '丸の字を CONTROL_TOGGLES に入れて運ぶ（英語は systems/control-toggle-buttons が種類で CONTROL_TOGGLE_LABELS_EN を選ぶ）',
+  'config/hud-layout-config.ts:SKILL_LABELS': '技能のボタンの字を置き方の表に入れて運ぶ（英語は ui/weapon-panel が種類で SKILL_LABELS_EN を選ぶ）',
+  'config/pt-config.ts:PT_NAME_DEFAULT_JA': 'PT の隊の名の既定をテレメトリと Result の材料に入れて運ぶ（英語は id か値で i18n/en の表が選ぶ）',
+  'config/pt-config.ts:PT_SUNK_DEFAULT_JA': '沈め方の言葉をテレメトリの ptNames.sunkJa に入れて運ぶ（英語は i18n/en/pt の ptSunkWordEn が値で選ぶ）',
+  'config/pt-look-data.ts:PT_SUNK_BY_FUEL_JA': '同上（燃料ごとの言葉）',
+  'config/strait-hud-config.ts:BOW_ON_NOUN_BY_CLASS_JA': '艦種の名詞をテレメトリと Result の材料に入れて運ぶ（英語は i18n/en/recon の classNounEn が値で選ぶ）',
+  'core/briefing.ts:formatDateJa': '日付の日本語（英語の画面は i18n/en/format の dateEn。日本語の Briefing の副題が呼ぶ）',
+  'core/briefing.ts:shortLabelJa': '資料の注記を落とす「（」の探し（文字の操作。名は英語の表の鍵になる）',
+  'core/briefing.ts:COMPASS_JA': '8 方位の日本語（英語の表 dirEn・dirShortEn の鍵）',
+  'core/briefing.ts:compassJa': '同上（海域の中心の「中央」）',
+  'core/dawn-withdraw.ts:retireDirJa': '退く方角の日本語（英語の表 dirEn の鍵）',
+  'core/dawn-withdraw.ts:dawnWithdrawFromData': 'data の検査の例外の頭（開発者の文）',
+  'core/dawn-air.ts:dawnAirFromData': 'data の検査の例外の頭（開発者の文）',
+  'core/landing-data.ts:joinDirsJa': 'PT の来る方角の並び（英語は i18n/en/hud の dirsShortInOrderEn が読む）',
+  'core/shallows.ts:shallowsFromData': '浅瀬の札の既定の名（英語は i18n/en/hud の shoalLabelEn が値で選ぶ）',
+  'systems/anchor-result-part.ts:anchorResultPart': '艦の名の既定（英語は i18n/en/anchor の anchorShipNameEn が値で選ぶ）',
+  'systems/pt-telemetry.ts:ptResult': '機銃の名から「機銃」を外す文字の操作（砲の口径だけが残る）',
+  'systems/recon-telemetry.ts:reconTelemetryPart': '列の向きと速さの句（英語は i18n/en/recon の fleetEn が読む）',
+  'systems/strait-result-part.ts:straitResultPart': '列の呼び名の既定（英語は i18n/en/strait の表が値で選ぶ）',
+  'systems/telemetry-create.ts:createTelemetry': '大発の狩り場の手引き（英語は i18n/en/barge の bargeHintEn が読む）',
+  'ui/anchor-result.ts:anchorShipNameJa': '記録の名から艦の名を取り出す（英語の表の鍵になる）',
+  'ui/hud-lines.ts:STATUS_LIT': 'import の時に作る 3 行目の表（日本語の側の statusLineJa だけが読む）',
+  'ui/hud-lines.ts:STATUS_LABEL': '同上',
+  'ui/evac-announce.ts:planesJa': '予告の行の機数の日本語（形の決めに使う。下と同じ）',
+  'ui/evac-announce.ts:evacAnnounceJa': '予告の行の形を日本語の幅で決める（英語は ui/evac-announce の evacAnnounceForm が形だけを読む＝v0.11.0 S4b）',
+};
 
 function walk(d, out, other = []) {
   for (const name of readdirSync(d).sort()) {
@@ -156,11 +188,27 @@ function literalKey(n) {
   return null;
 }
 
-/** n が選ばれている位置（isEn() の日本語の側か pick の 1 つ目）にあるか。英語の側にあれば 'en' */
+/** 文がいつも抜ける（return・throw か、最後の文がそうであるブロック） */
+function exitsAlways(st) {
+  if (ts.isReturnStatement(st) || ts.isThrowStatement(st)) return true;
+  return ts.isBlock(st) && st.statements.length > 0 && exitsAlways(st.statements[st.statements.length - 1]);
+}
+
+/**
+ * n が選ばれている位置（isEn() の日本語の側か pick の 1 つ目）にあるか。英語の側にあれば 'en'。
+ * v0.11.0 S7: 同じブロックの前の文が else の無い `if (isEn()) …` で、その then がいつも抜ける（return・throw）なら、後ろの文は日本語の側（早く戻る形＝if/else と同じ）
+ */
 function pickedPosition(n, lc) {
   const { isIsEnCall, isPickCall } = lc;
   for (let a = n; a.parent && !ts.isSourceFile(a); a = a.parent) {
     const p = a.parent;
+    if (ts.isBlock(p)) {
+      const at = p.statements.indexOf(a);
+      for (let i = 0; i < at; i++) {
+        const s = p.statements[i];
+        if (ts.isIfStatement(s) && !s.elseStatement && isIsEnCall(s.expression) && exitsAlways(s.thenStatement)) return 'ja';
+      }
+    }
     if (ts.isConditionalExpression(p) && isIsEnCall(p.condition)) {
       if (p.whenFalse === a) return 'ja';
       if (p.whenTrue === a) return 'en';
@@ -298,7 +346,7 @@ function inTypePosition(id) {
 }
 
 /**
- * 走査: 戻りは { rows, rules, unusedRefs }。rows は日本語の字ごと（file・line・kind・key・cls・state: picked | unpicked | unused | en | i18n）。
+ * 走査: 戻りは { rows, rules, unusedRefs }。rows は日本語の字ごと（file・line・kind・key・cls・state: picked | unpicked | unused | carried | en | i18n）。
  * rules は規則の違反（R2・R5・R6・R7・R8・R9）の文の配列。unusedRefs は UNUSED_OWNERS のうち src に参照ができた物（空であるべき）。
  * opts.src は読む src の木（既定は本当の src）。
  */
@@ -388,6 +436,7 @@ export function scan(opts = {}) {
       if (r.pos >= decl.pos && r.end <= decl.end && r.getSourceFile() === decl.getSourceFile()) continue; // 自分の中（再帰）
       outside++;
       if (pickedPosition(r, lc) === 'ja') continue;
+      if (r.parent && ts.isPropertyAccessExpression(r.parent) && r.parent.expression === r && r.parent.name.text === 'length') continue; // 数だけを読む（字を出さない。v0.11.0 S7）
       const o = ownerNameOf(r);
       if (o && ownerPicked(o)) continue;
       ok = false;
@@ -482,7 +531,9 @@ export function scan(opts = {}) {
             if (o && UNUSED_OWNERS.includes(uKey)) {
               state = 'unused';
               if (!unusedSeen.has(uKey)) unusedSeen.set(uKey, outsideRefs(o));
-            } else state = o && !importTimeCallArg(n, calledAtImport) && ownerPicked(o) ? 'picked' : 'unpicked';
+            } else if (o && !importTimeCallArg(n, calledAtImport) && ownerPicked(o)) state = 'picked';
+            else if (o && Object.prototype.hasOwnProperty.call(CARRIED_OWNERS, uKey)) state = 'carried';
+            else state = 'unpicked';
           }
           if (cls === 'ui') { const o = ownerNameOf(n); const s = o ? symOf(o) : null; if (s) jaOwners.add(s); }
         }

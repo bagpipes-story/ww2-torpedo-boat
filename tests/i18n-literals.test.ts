@@ -8,7 +8,7 @@
 // 後の版で日本語の文そのものを変える時は --write-baseline で基準を作り直し、CHANGELOG に書く（v0.11.0 の間は作り直さない）。
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ALLOWED_ADDITIONS, BASELINE_COMMIT, BASELINE_PATH, CJK, PENDING_PATH, UNUSED_OWNERS, keyOfBaseline, literalMultiset, multisetDiff, pendingByFile, scan, type JaRow } from '../scripts/i18n/scan-ja.mjs';
+import { ALLOWED_ADDITIONS, BASELINE_COMMIT, BASELINE_PATH, CARRIED_OWNERS, CJK, PENDING_PATH, UNUSED_OWNERS, keyOfBaseline, literalMultiset, multisetDiff, pendingByFile, scan, type JaRow } from '../scripts/i18n/scan-ja.mjs';
 
 interface Baseline { base: string; total: number; literals: Record<string, number> }
 interface Pending { total: number; files: Record<string, number> }
@@ -52,6 +52,13 @@ describe('日本語の字の保存（v0.11.0 S0・L1）', () => {
     expect(Object.values(now).reduce((a, n) => a + n, 0)).toBe(p.total);
   });
 
+  it('運ぶ日本語の宣言（CARRIED_OWNERS）はどれもまだ運ぶ日本語の字を持ち、わけが書いてある（古い鍵を残さない。v0.11.0 S7）', () => {
+    for (const [k, why] of Object.entries(CARRIED_OWNERS as Record<string, string>)) {
+      expect(why.length, k).toBeGreaterThan(1);
+      const file = k.slice(0, k.indexOf(':'));
+      expect(rows.some((r) => r.file === file && r.state === 'carried'), k).toBe(true);
+    }
+  });
   it('tests だけが使う画面の字の宣言（UNUSED_OWNERS）は src の参照が 0 のまま', () => {
     expect(unusedRefs, 'src から使うようになったら UNUSED_OWNERS から外す（英語を選ぶ）').toEqual([]);
     for (const k of UNUSED_OWNERS) expect(rows.some((r) => `${r.file}:` === k.slice(0, k.indexOf(':') + 1) && r.state === 'unused'), k).toBe(true);
