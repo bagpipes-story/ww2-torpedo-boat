@@ -43,7 +43,7 @@ import { composeLineKeys, createLineKeys } from './mission-line-keys';
 import { patrolKey, patrolLine, patrolModeOf } from './patrol-lines';
 import { engineLine, engineTagJa } from './engine-lines';
 import { convoyEventLineGb } from './gunboat-lines';
-import { landingPassTailJa, specialLine } from './special-line';
+import { landingPassTailEn, landingPassTailJa, specialLine } from './special-line';
 import { ptLine } from './pt-lines';
 import { convoyEventLineGbEn, engineLineEn, engineTagEn, patrolLineEn, ptLineEn } from './pt-lines-en';
 import { PtLineClock } from './pt-line-clock';
@@ -245,7 +245,7 @@ export class MissionLine {
         this.missionText.setText(l.text).setColor(l.color);
       } else if (ptMode) {
         const l = isEn() ? ptLineEn(t, mode, pKey) : ptLine(t, mode, pKey);
-        const tail = landingPassTailJa(t, mode); // 赤い線の間に輸送船を狙う PT（v0.6.9 S8 のレビュー game-1。揚陸の無い任務は ''）
+        const tail = isEn() ? landingPassTailEn(t, mode) : landingPassTailJa(t, mode); // 赤い線の間に輸送船を狙う PT（v0.6.9 S8 のレビュー game-1。揚陸の無い任務は ''）
         this.missionText.setText((eTag === 0 ? l.text : l.text + (isEn() ? engineTagEn(eTag) : engineTagJa(eTag))) + tail).setColor(tail === '' ? l.color : HUD_COLOR_WARN);
       } else if (strikeMode || planeMode) {
         const l = airLine(t, strikeMode, shallowStep, stormWarn, escortHit, landedShow); // 空襲（僚艇の HP と被弾は行の中）か水上機の行（ui/mission-line-air）

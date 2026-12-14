@@ -25,6 +25,7 @@ import { TorpedoButton } from '../systems/torpedo-button';
 import { gunButtonLabel, gunButtonLabelEn, gunButtonReloadN } from './pt-gun-lines';
 import { GUN_BUTTON_EN, SKILL_LABELS_EN, SMOKE_ACTIVE_EN, douseEn, identifyEn, smokeCooldownEn } from '../i18n/en/hud';
 import { isEn, pick } from '../i18n/lang';
+import { evacSwitchLabelEn } from '../i18n/en/evac';
 import { WeaponCue } from './weapon-cue';
 
 /** 技能のボタンの倍率（R44 / 丸の絵の R48。当たりも絵といっしょに縮む） */
@@ -147,7 +148,7 @@ export class WeaponPanel {
     if (this.switchButton && t.evac.nextSwitch !== this.lastSwitch) {
       // 「切替」「第4隊」（並びの次の隊の呼び名＝data。押せば移る）。移る先が無い・決着の後は灰色の「切替」（押しても世界が無視する）
       this.lastSwitch = t.evac.nextSwitch;
-      this.switchButton.setLabel(t.evac.nextSwitch >= 0 ? `切替\n${t.evac.groupLabels[t.evac.nextSwitch]}` : '切替');
+      this.switchButton.setLabel(isEn() ? (t.evac.nextSwitch >= 0 ? evacSwitchLabelEn(t.evac.groupLabels[t.evac.nextSwitch] ?? '') : SKILL_LABELS_EN.switch) : t.evac.nextSwitch >= 0 ? `切替\n${t.evac.groupLabels[t.evac.nextSwitch]}` : '切替');
       this.switchButton.setEnabled(t.evac.nextSwitch >= 0);
     }
     if (this.identifyButton) {

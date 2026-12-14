@@ -48,6 +48,21 @@ export function evacAnnounceJa(e: EvacTelemetry): string {
   return jaWidthPx(short, EVAC_LINE_PX) <= EVAC_LINE_MAX_PX ? short : `${head}${aimT}${lostT}${noneT}`;
 }
 
+/**
+ * 予告の行の形（v0.11.0 S4b。英語の ui/evac-lines-en が日本語と同じ形を選ぶ＝同じ尾が出る）: 0 方角あり・1 方角を落とした・2 「は隠れている」も落とした。
+ * 日本語の行そのものから読む（日本語の字と決めは 1 字も変えない）: 方角（data の from_ja）が行にあれば 0、操作中の隊の呼び名が狙いの数より多く出ていれば 1（隠れている尾が残った）
+ */
+export function evacAnnounceForm(e: EvacTelemetry): number {
+  const ja = evacAnnounceJa(e);
+  if (ja.indexOf(e.fromJa) >= 0) return 0;
+  const name = evacGroupJa(e, e.control);
+  let inAim = 0;
+  for (let i = 0; i < e.annCount; i++) if ((e.annLost & (1 << i)) === 0 && e.annTargets[i] === e.control) inAim++;
+  let seen = 0;
+  for (let at = ja.indexOf(name); at >= 0; at = ja.indexOf(name, at + name.length)) seen++;
+  return seen > inAim ? 1 : 2;
+}
+
 /** 予告の行のキー（文が変わる値だけ。< 2^40）: 種類・波・機数・狙いの数・狙いごとの隊と機数・見失うビット・目標なし・操作中の隊が隠れている・操作中の隊 */
 export function evacAnnounceKey(e: EvacTelemetry): number {
   let k = e.annKind;

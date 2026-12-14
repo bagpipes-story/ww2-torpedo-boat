@@ -54,7 +54,8 @@ describe('ボタン・キー・HUD の配線（ソース）', () => {
     expect(p).toContain("else if (s.kind === 'switch') this.switchButton = new HoldButton(scene, s.x, s.y, label, { onDown: () => (input.switchTap = true) }"); // v0.11.0 S3a: label は英語なら SKILL_LABELS_EN・日本語は s.label
     expect(p).toContain('const label = isEn() ? SKILL_LABELS_EN[s.kind] : s.label;');
     expect(p).toContain('if (this.switchButton && t.evac.nextSwitch !== this.lastSwitch) {');
-    expect(p).toContain("this.switchButton.setLabel(t.evac.nextSwitch >= 0 ? `切替\\n${t.evac.groupLabels[t.evac.nextSwitch]}` : '切替');");
+    // v0.11.0 S4b: 英語は「Switch」と短い隊の名（i18n/en/evac の evacSwitchLabelEn）。日本語は前の字のまま
+    expect(p).toContain("this.switchButton.setLabel(isEn() ? (t.evac.nextSwitch >= 0 ? evacSwitchLabelEn(t.evac.groupLabels[t.evac.nextSwitch] ?? '') : SKILL_LABELS_EN.switch) : t.evac.nextSwitch >= 0 ? `切替\\n${t.evac.groupLabels[t.evac.nextSwitch]}` : '切替');");
     expect(p).toContain('this.switchButton.setEnabled(t.evac.nextSwitch >= 0);');
     expect(p).toContain('this.identifyButton, this.switchButton];');
     expect(p).toContain('this.switchButton?.destroy();');
@@ -95,7 +96,7 @@ describe('ボタン・キー・HUD の配線（ソース）', () => {
   it('ui/boat-hud: 3 行目は evac の任務だけ隊の行（新しい Text は作らない＝r2 H4）。ui/mission-line は ui/special-line（差し引き 0 行）', () => {
     const b = src('src/ui/boat-hud.ts');
     expect(b).toContain('const est = t.evac.enabled ? evacStatusKey(t.evac) : -1;');
-    expect(b).toContain('this.statusText.setText(evacStatusLine(t.evac)).setColor(HUD_COLOR);');
+    expect(b).toContain('this.statusText.setText(isEn() ? evacStatusLineEn(t.evac) : evacStatusLine(t.evac)).setColor(HUD_COLOR);'); // v0.11.0 S4b: 英語は ui/evac-lines-en
     expect(b.split('.text(').length - 1).toBe(4); // 速力・段・針路・3 行目（v0.6.10 と同じ 4 つ）
     expect(readFileSync('src/ui/mission-line.ts', 'utf8').split('\n').length - 1).toBe(299); // v0.11.0 S3a: 英語の行の import 3 行と平常の行を hud-lines へ（+1）。S4a: 米PT・輸送隊・機関・哨戒機の英語の import 1 行（+1。ui/pt-lines-en が口）
     expect(src('src/ui/mission-line.ts')).toContain('specialLine(t, mode, this.ptClock)');

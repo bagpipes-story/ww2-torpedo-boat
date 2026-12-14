@@ -154,11 +154,13 @@ describe('米PT・輸送隊・隼艇の 2 行目の英語（ui/pt-lines-en・pt-
     expect(sunk).toContain('S-boat sunk! Ablaze');
     expect(ptLineEn(tele({ ...PT0, gunEvent: PT_GUN_EV_SUNK, fighting: 1 }), MISSION_PT_GUN_EVENT, PT_GUN_EV_SUNK | (1 << 3)).text).toContain('PT sunk! Gasoline fire');
   });
-  it('揚陸の任務（jp_04）は S4b まで日本語の行のまま（平常と、卯月の砲の出来事＝英語の名の無い頭を出さない）', () => {
+  it('揚陸の任務（jp_04）の行も v0.11.0 S4b から英語（平常と、卯月の砲の出来事の頭は「Uzuki」。変種の全部の試しは tests/i18n-jp-s4b）', () => {
     const t = tele({ ...PT0, alive: 2 }, { landing: { ...tele().landing, enabled: true }, ally: { ...tele().ally, labelJa: '卯月' } } as Partial<BoatTelemetry>);
-    expect(ptLineEn(t, MISSION_PT, 3)).toEqual(ptLine(t, MISSION_PT, 3));
+    const n = ptLineEn(t, MISSION_PT, 3);
+    expect(n.color).toBe(ptLine(t, MISSION_PT, 3).color);
+    expect(n.text).toMatch(ALLOWED);
     const ev = PT_GUN_EV_SUPPRESS | (1 << 3) | K_ALLY_EVENT;
-    expect(ptLineEn(t, MISSION_PT_GUN_EVENT, ev)).toEqual(ptLine(t, MISSION_PT_GUN_EVENT, ev));
+    expect(ptLineEn(t, MISSION_PT_GUN_EVENT, ev).text).toContain('Uzuki');
   });
 });
 
@@ -382,7 +384,7 @@ describe('Result の本文の枝（ui/result-body-en の resultBodyLinesEn）', 
   };
   const cases: [string, Partial<ResultBodySource>][] = [
     ['米PT（jp_05）', { pt, engine }], ['米PT（S ボートの名）', { pt: { ...pt, nameJa: 'Sボート' } }], ['輸送隊（jp_01）', { pt, convoy }], ['輸送隊と隼艇（jp_01 のハード）', { pt, convoy, gunboat }],
-    ['夜の哨戒機（jp_02）', { patrol }], ['揚陸（jp_04 は S4b まで日本語）', { pt, landing }],
+    ['夜の哨戒機（jp_02）', { patrol }], ['揚陸（jp_04。S4b から英語）', { pt, landing }],
   ];
   it.each(cases)('%s: 行の数・大きさ・色・節の間が日本語と同じで、英語の字だけ', (name, o) => {
     for (const hardV of [false, true]) {
@@ -390,10 +392,6 @@ describe('Result の本文の枝（ui/result-body-en の resultBodyLinesEn）', 
       const ja = resultBodyLines(r, hardV);
       const en = resultBodyLinesEn(r, hardV);
       expect(en.map((l) => [l.px, l.color, l.sectionAfter])).toEqual(ja.map((l) => [l.px, l.color, l.sectionAfter]));
-      if (name.startsWith('揚陸')) {
-        expect(en).toEqual(ja);
-        continue;
-      }
       for (let i = 0; i < en.length; i++) {
         expect(en[i]!.text, en[i]!.text).toMatch(ALLOWED);
         expect(digits(en[i]!.text), `${en[i]!.text} ⇔ ${ja[i]!.text}`).toEqual(digits(ja[i]!.text));

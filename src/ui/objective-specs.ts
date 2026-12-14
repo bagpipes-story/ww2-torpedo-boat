@@ -9,6 +9,8 @@ import { OBJECTIVE_DONE_JA, OBJECTIVE_FAIL_JA, OBJECTIVE_TAG_JA } from '../confi
 import type { BoatTelemetry } from '../core/boat-telemetry';
 import type { ConvoyTelemetry } from '../core/convoy';
 import { OBJECTIVE_ESCORT_EN } from '../i18n/en/escort';
+import { OBJECTIVE_EVAC_EN } from '../i18n/en/evac';
+import { OBJECTIVE_LANDING_EN } from '../i18n/en/landing';
 import { OBJECTIVE_CONVOY_EN } from '../i18n/en/objective';
 import { isEn } from '../i18n/lang';
 import { LD_DONE, LD_SUNK } from '../core/landing';
@@ -39,6 +41,19 @@ export const RESCUE_OBJECTIVE: ObjectiveSpec = {
   tone: (t) => (t.rescue!.delivered >= t.rescue!.objective ? OBJ_TONE_DONE : OBJ_TONE_NORMAL),
 };
 
+/** 退避の行の日本語（v0.11.0 S4b で text から移した。字は同じ） */
+function evacObjectiveTextJa(t: BoatTelemetry): string {
+  const e = t.evac;
+  const tail = e.survivors < e.quota ? FAIL : e.settled ? ' ・ 空襲が去った' : '';
+  return `${OBJECTIVE_TAG_JA}残存 ${e.survivors}/${e.total}（${e.quota} 隻で達成） ・ 隠れた ${e.hiddenBoats}${tail}`;
+}
+
+/** 退避の行の英語（v0.11.0 S4b。i18n/en/evac）: 「[Mission] Left 18/18 (6 to win) · Hidden 15」 */
+function evacObjectiveTextEn(t: BoatTelemetry): string {
+  const e = t.evac;
+  return OBJECTIVE_EVAC_EN(e.survivors, e.total, e.quota, e.hiddenBoats, e.survivors < e.quota, e.settled);
+}
+
 /**
  * 空襲下の退避（jp_03）: 「［任務］残存 18/18（6 隻で達成） ・ 隠れた 15」。決着の後は「 ・ 空襲が去った」、ノルマを割れば（もう届かない）「 ・ 未達」。
  * 空襲が去るまでの時計は左上の「空襲 残り m:ss」（ui/dawn-clock）が出すので入れない
@@ -49,11 +64,7 @@ export const EVAC_OBJECTIVE: ObjectiveSpec = {
     const e = t.evac;
     return ((e.settled ? 1 : 0) * 32 + Math.min(31, e.hiddenBoats)) * 32 + Math.min(31, e.survivors);
   },
-  text: (t) => {
-    const e = t.evac;
-    const tail = e.survivors < e.quota ? FAIL : e.settled ? ' ・ 空襲が去った' : '';
-    return `${OBJECTIVE_TAG_JA}残存 ${e.survivors}/${e.total}（${e.quota} 隻で達成） ・ 隠れた ${e.hiddenBoats}${tail}`;
-  },
+  text: (t) => (isEn() ? evacObjectiveTextEn(t) : evacObjectiveTextJa(t)),
   tone: (t) => (t.evac.survivors < t.evac.quota ? OBJ_TONE_WARN : t.evac.settled ? OBJ_TONE_DONE : OBJ_TONE_NORMAL),
 };
 
@@ -66,6 +77,7 @@ export const LANDING_OBJECTIVE: ObjectiveSpec = {
   },
   text: (t) => {
     const l = t.landing;
+    if (isEn()) return l.phase === LD_DONE ? OBJECTIVE_LANDING_EN.done(l.sunkAfterDone) : l.phase === LD_SUNK ? OBJECTIVE_LANDING_EN.sunk : OBJECTIVE_LANDING_EN.going(landingPct(l.pct), l.hits, l.hitsToSink); // 英語（v0.11.0 S4b。i18n/en/landing）
     if (l.phase === LD_DONE) return `${OBJECTIVE_TAG_JA}揚陸完了${l.sunkAfterDone ? '（輸送船は沈没）' : ''}${DONE}`;
     if (l.phase === LD_SUNK) return `${OBJECTIVE_TAG_JA}輸送船 沈没${FAIL}`;
     return `${OBJECTIVE_TAG_JA}輸送船 揚陸 ${landingPct(l.pct)}% ・ 被雷 ${l.hits}/${l.hitsToSink} ・ 見届けて帰投`;

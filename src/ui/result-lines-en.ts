@@ -12,11 +12,10 @@ import {
 } from '../i18n/en/result';
 import { convoyHeadEn } from './convoy-lines-en';
 import { dawnResultLineEn } from './dawn-lines-en';
-import { evacScorePartJa, evacTimeLinesJa } from './evac-result';
+import { evacScorePartEn, evacTimeLinesEn } from './evac-result-en';
 import { escortResultLineEn } from './hud-lines-en';
-import { landingHeadJa } from './landing-result';
+import { landingHeadEn } from './landing-result-en';
 import type { MissionResult } from './mission-result';
-import { ptHeadJa } from './pt-lines';
 import { ptHeadEn } from './pt-lines-en';
 import { rescueHeadJa, rescueHeadingEn, rescueTimeLineJa } from './rescue-result';
 import { resultDawnSuffixS, resultEvadeLostAtDawn, resultHeadingEn } from './result-heading';
@@ -42,7 +41,7 @@ export function resultPointsLineEn(r: MissionResult, score: ScoreBreakdown, scor
   const convoyPart = r.rescue ? `${SEP}${POINTS_EN.rescued} ${score.deliveries}` : r.convoy ? `${SEP}${POINTS_EN.landed} ${score.deliveries}` : r.landing ? `${SEP}${POINTS_EN.unloaded} ${score.deliveries}` : '';
   const objective = `${POINTS_EN.objective} ${score.objective}`;
   const objPart = r.evac
-    ? evacScorePartJa(r.evac, score.objective, score.deliveries, scoringParams.evacBoatPoints)
+    ? evacScorePartEn(r.evac, score.objective, score.deliveries, scoringParams.evacBoatPoints)
     : h
       ? `${objective}${SEP}${POINTS_EN.kills} ${score.kills}`
       : r.pt
@@ -110,10 +109,10 @@ export function resultTailLinesEn(r: MissionResult, score: ScoreBreakdown, scori
       : r.escort
         ? r.objectiveDone ? HEAD_EN.vipDelivered : r.escort.sunk ? HEAD_EN.vipLost : HEAD_EN.vipShort
         : r.pt
-          ? r.convoy ? convoyHeadEn(r.convoy, ptHeadEn(r.pt)) : r.landing ? landingHeadJa(r.landing, ptHeadJa(r.pt)) : ptHeadEn(r.pt)
+          ? r.convoy ? convoyHeadEn(r.convoy, ptHeadEn(r.pt)) : r.landing ? landingHeadEn(r.landing, ptHeadEn(r.pt)) : ptHeadEn(r.pt)
           : r.patrol || r.evac ? '' : resultShipsEn(r);
   out.push(statusLineEn(head, r.evac ? POINTS_EN.coverStatus : POINTS_EN.return, resultReturnEn(r.reason, r.returned), Math.ceil(r.hpLeft), r.hpMax, r.crewAlive, r.crewTotal, r.fuelLeftPct, r.fuelAtFirstLaunchPct, Math.round(r.elapsedS)));
-  for (const l of [r.raidLine, ...(r.evac ? evacTimeLinesJa(r.evac, r.dawn, r.reason, r.returned) : [r.rescue ? rescueTimeLineJa(r.dawn, r.returned) : dawnResultLineEn(r.dawn, r.returned, r.reason === 'cleared')])]) if (l) out.push(l);
+  for (const l of [r.raidLine, ...(r.evac ? evacTimeLinesEn(r.evac, r.dawn, r.reason, r.returned) : [r.rescue ? rescueTimeLineJa(r.dawn, r.returned) : dawnResultLineEn(r.dawn, r.returned, r.reason === 'cleared')])]) if (l) out.push(l);
   if (r.escort) out.push(escortResultLineEn(r.escort, r.detections, r.destroyerSunk));
   if (r.friendlyEnabled) out.push(resultFriendlyLineEn(r));
   if (r.seaplaneEnabled) out.push(seaplaneResultLineEn(r));

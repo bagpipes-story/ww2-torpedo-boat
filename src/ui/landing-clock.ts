@@ -8,6 +8,8 @@ import { HUD_COLOR_STRONG, HUD_FONT_CLOCK_PX } from '../config/hud-text-config';
 import { HUD_DEBUG_LINE_HEIGHT, hudTextStyle } from '../config/ui-config';
 import type { BoatTelemetry } from '../core/boat-motion';
 import { landingClockKey, landingClockLine } from './landing-lines';
+import { landingClockLineEn } from './landing-lines-en';
+import { isEn } from '../i18n/lang';
 
 export class LandingClock {
   private readonly text: Phaser.GameObjects.Text;
@@ -26,7 +28,7 @@ export class LandingClock {
     const key = landingClockKey(t.landing);
     if (key === this.lastKey) return;
     this.lastKey = key;
-    const l = landingClockLine(t.landing);
+    const l = isEn() ? landingClockLineEn(t.landing) : landingClockLine(t.landing);
     this.text.setText(l.text);
     if (l.color !== this.lastColor) {
       this.lastColor = l.color;

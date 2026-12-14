@@ -18,6 +18,9 @@ import { DAWN_RESULT_EN } from '../i18n/en/result';
 import { RESULT_DODGE_SHOWN, callLineText, clockJa, dawnBannerLines } from './dawn-lines';
 import { convoyLeftStep, convoyWaiting } from './convoy-lines';
 import { convoyCallEn, convoyWaitShoreEn } from './convoy-lines-en';
+import { evacSettleBannerLinesEn } from './evac-lines-en';
+import { landingCallWaits, landingLeftS } from './landing-lines';
+import { landingCallEn, landingWaitCallEn } from './landing-lines-en';
 import { mssJa } from './evac-text';
 import type { HudLine } from './hud-lines';
 import { callLabelEn, withWarningsEn } from './hud-lines-en';
@@ -36,11 +39,12 @@ export function dawnCallLabelEn(call: number, gunMission: boolean, air: number, 
   return callLabelEn(call, gunMission, convoyEn);
 }
 
-/** 呼びかけの行（callLineText の英語）。輸送隊（jp_01）の決着の語と決着の前の夜明け近しの待ちも英語（v0.11.0 S4a）。救助・揚陸・報告の任務は S4b・S5 まで日本語 */
+/** 呼びかけの行（callLineText の英語）。輸送隊（jp_01）の決着の語と決着の前の夜明け近しの待ちも英語（v0.11.0 S4a）。揚陸（jp_04）は S4b から英語。救助・報告の任務は S5 まで日本語 */
 export function callLineTextEn(t: BoatTelemetry, call: number, homeStep: number): string {
-  if (t.rescue || t.landing.enabled || t.recon) return callLineText(t, call, homeStep);
-  const head = dawnCallLabelEn(call, t.gunMission, t.dawn.reached ? t.dawn.air : DAWN_AIR_NONE, t.convoy.enabled ? convoyCallEn(t.convoy) : '');
+  if (t.rescue || t.recon) return callLineText(t, call, homeStep);
+  const head = dawnCallLabelEn(call, t.gunMission, t.dawn.reached ? t.dawn.air : DAWN_AIR_NONE, t.convoy.enabled ? convoyCallEn(t.convoy) : t.landing.enabled ? landingCallEn(t.landing) : '');
   if (call === CALL_DAWN && convoyWaiting(t.convoy)) return `${head}${convoyWaitShoreEn(convoyLeftStep(t.convoy))}`;
+  if (landingCallWaits(t.landing, call)) return `${head}${landingWaitCallEn(call, landingLeftS(t.landing), t.ally)}`;
   return `${head}${returnHomeEn(homeStep * HOME_MARKER_DISTANCE_STEP_M)}`;
 }
 
@@ -78,10 +82,11 @@ function withdrawBannerEn(t: BoatTelemetry): string {
   return d.ships === 'hide' && t.bargesSunk + t.bargesBeached < t.bargesTotal ? DAWN_BANNER_EN.hideBarges : '';
 }
 
-/** 夜明けの帯（dawnBannerLines の英語）。救助（us_07）・昼の退避（jp_03）・止まった艦（us_06）の帯は S4・S5 まで日本語 */
+/** 夜明けの帯（dawnBannerLines の英語）。救助（us_07）・止まった艦（us_06）の帯は S5 まで日本語。昼の退避（jp_03）の決着の帯は S4b から ui/evac-lines-en */
 export function dawnBannerLinesEn(t: BoatTelemetry): readonly string[] {
   const d = t.dawn;
-  if (t.rescue || (d.dayStart && t.evac.enabled) || t.anchor) return dawnBannerLines(t);
+  if (d.dayStart && t.evac.enabled && !t.rescue) return evacSettleBannerLinesEn(t.evac, d.air === DAWN_AIR_ENEMY && d.strikeEnabled ? dawnRaidSubEn(d.nameJa, d.count, d.fromJa) : '');
+  if (t.rescue || t.anchor) return dawnBannerLines(t);
   const withdraw = withdrawBannerEn(t);
   if (d.air === DAWN_AIR_ENEMY && d.strikeEnabled) {
     const sub = dawnRaidSubEn(d.nameJa, d.count, d.fromJa);

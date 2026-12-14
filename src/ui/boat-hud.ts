@@ -29,6 +29,7 @@ import { STATUS_SUNK_EN, STEP_LABEL_EN, headingEn, statusLineEn } from '../i18n/
 import { isEn, pick } from '../i18n/lang';
 import { DawnClock } from './dawn-clock';
 import { evacStatusKey, evacStatusLine } from './evac-lines';
+import { evacStatusLineEn } from './evac-lines-en';
 import { EVAC_STATUS_MAX_PX } from './evac-text';
 import { statusFitScale } from './rescue-texts';
 import { LandingClock } from './landing-clock';
@@ -150,7 +151,7 @@ export class BoatHud {
       this.lastRain = rain;
       this.lastEvacStatus = est;
       if (est >= 0) {
-        this.statusText.setText(evacStatusLine(t.evac)).setColor(HUD_COLOR);
+        this.statusText.setText(isEn() ? evacStatusLineEn(t.evac) : evacStatusLine(t.evac)).setColor(HUD_COLOR);
       } else if (pst >= 0) {
         const l = isEn() ? patrolStatusLineEn(t.patrol, pst) : patrolStatusLine(t.patrol, pst);
         this.statusText.setText(l.text).setColor(l.warn ? HUD_COLOR_WARN : HUD_COLOR);

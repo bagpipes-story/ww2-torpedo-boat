@@ -14,6 +14,7 @@ import { dawnBannerLines } from './dawn-lines';
 import { dawnBannerLinesEn } from './dawn-lines-en';
 import { isEn } from '../i18n/lang';
 import { evacBannerLines } from './evac-lines';
+import { evacBannerLinesEn } from './evac-lines-en';
 
 export class DawnBanner {
   /** 見出しと説明 2 行 */
@@ -44,7 +45,7 @@ export class DawnBanner {
       this.show(isEn() ? dawnBannerLinesEn(t) : dawnBannerLines(t), t.dawn.air === DAWN_AIR_ENEMY && t.dawn.strikeEnabled, nowMs);
     } else if (t.evac.enabled && t.evac.annSeq !== this.seenAnn) {
       this.seenAnn = t.evac.annSeq;
-      if (t.evac.annKind !== 0) this.show(evacBannerLines(t.evac), true, nowMs, EVAC_BANNER_MS);
+      if (t.evac.annKind !== 0) this.show(isEn() ? evacBannerLinesEn(t.evac) : evacBannerLines(t.evac), true, nowMs, EVAC_BANNER_MS);
     }
     this.update(nowMs);
   }
