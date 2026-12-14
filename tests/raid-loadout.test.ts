@@ -185,7 +185,7 @@ describe('配線（ソース）', () => {
     expect(dd).toBeGreaterThan(sd);
     expect(r.indexOf('    const rules = validateRaid(data);\n')).toBeGreaterThan(dd);
     expect(r).toContain('raidStartChecked(rules, r0.stage, r0.squads, r0.destroyers, r0.doctrine, r0.seed, r0.reseed, gear, upgrades));');
-    expect(src('scenes/raid-hud-scene.ts')).toContain('    if (isRaidStart(start) && start.gear.length > 0) this.add.text(HUD_HIST_BADGE_X, HUD_MARGIN, HUD_CUSTOM_BADGE_JA,');
+    expect(src('scenes/raid-hud-scene.ts')).toContain('    if (isRaidStart(start) && start.gear.length > 0) this.add.text(HUD_HIST_BADGE_X, HUD_MARGIN, pick(HUD_CUSTOM_BADGE_JA, HUD_BADGE_EN.custom),'); // v0.11.0 S6: 英語は今の言語で
     // 編成の画面: ストアが開いていて効く装着中の品がある時だけボタン・選びは出撃の時に覚える
     const m = src('scenes/raid-menu-scene.ts');
     expect(m).toContain('      this.gearIds = raidEffectiveGear(this.data0, equippedStoreItems(this.data0));\n');

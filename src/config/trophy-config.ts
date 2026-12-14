@@ -1,6 +1,9 @@
 // 頑張った証（v0.9.0 IP3。IP4 から条件はハード × 史実 × デフォルト＝ユーザーの言葉 2026-11-28「画面はうまくできてるんだけど達成条件をハード×史実 × デフォルトにしてください」。ユーザーの言葉 2026-11-27「史実　デフォルトで達成したシナリオには出撃前の説明画面にトロフィーが表示されたり、全シナリオ史実デフォルトでクリアして場合のみ、
 // ご褒美追加装備がもらえるなど、頑張った証が分かるようになればいいな」）の見せ方の定数: トロフィーの絵（コードで描く金の杯。assets/trophy-art）・Briefing の置き方と語・
-// Result のご褒美の 1 行・ストアのご褒美の札の語。ゲームの強さの値ではない（ご褒美の効きは data/store.json）。何も import しない（tests が node で読める）。
+// Result のご褒美の 1 行・ストアのご褒美の札の語。ゲームの強さの値ではない（ご褒美の効きは data/store.json）。import は言語の口と英語の語だけ（どちらも何も import しない＝tests が node で読める）。
+// v0.11.0 S6: 置き場の既定の文（label を省いた時）も今の言語で（英語は i18n/en/briefing の BRIEF_TROPHY_EN）。
+import { isEn } from '../i18n/lang';
+import { BRIEF_TROPHY_EN } from '../i18n/en/briefing';
 
 /** 絵の鍵と、描く大きさ（論理 px の正方形。描く時に RENDER_SCALE を掛け、置く時に 1 / RENDER_SCALE × 表示の大きさ / これ） */
 export const TROPHY_TEXTURE_KEY = 'trophy-cup';
@@ -42,7 +45,7 @@ function estimatePx(str: string, px: number): number {
 /**
  * Briefing のトロフィーの置き場（論理 px）: backX は「← 任務一覧」の左端、titleY・titlePx は任務名の行。杯の左上 (iconX, iconY)・字の左端 labelX と中央の y・全体の左端 left
  */
-export function briefTrophyLayout(backX: number, titleY: number, titlePx: number, hard: boolean, label: string = briefTrophyJa(hard), labelPx: number = BRIEF_TROPHY_LABEL_PX): { left: number; right: number; top: number; bottom: number; iconX: number; iconY: number; labelX: number; cy: number } {
+export function briefTrophyLayout(backX: number, titleY: number, titlePx: number, hard: boolean, label: string = isEn() ? (hard ? BRIEF_TROPHY_EN.hard : BRIEF_TROPHY_EN.plain) : briefTrophyJa(hard), labelPx: number = BRIEF_TROPHY_LABEL_PX): { left: number; right: number; top: number; bottom: number; iconX: number; iconY: number; labelX: number; cy: number } {
   const right = backX - BRIEF_TROPHY_RIGHT_GAP;
   const labelW = estimatePx(label, labelPx);
   const labelX = right - labelW;

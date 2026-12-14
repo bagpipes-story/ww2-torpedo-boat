@@ -7,6 +7,8 @@
 // S3a: 任務の共通の HUD（us_02 の夜と夜明けの帯・jp_06 の夜明けの空襲）。任務の固有の文（僚艇・大発・レーダー・救助・揚陸など）は S4・S5 で件を足す。
 // S3b: Result（us_02 と jp_06 を本当の endMission で終える＋材料を書き換えて作り直す＝沈没と帰投地点まで・達成と杯・ストアの点とご褒美・乗員・暴風・味方機・水上機・夜明けの行）。
 // S4a: jp_01（ノーマル・ハード）・jp_02・jp_05 の HUD と Result（輸送隊・隼艇・米PT・機関・夜の哨戒機の文と世界の札・端の印）。S4a の後: us_01 の僚艇。S4b: jp_03・jp_04（ノーマルとハード）の HUD と Result。
+// S6: ストア（艇の装備と殴り込みのタブ・札を 1 枚ずつ・交換の 2 回押し・装着の入り切り・ご褒美・点が無い店・編成の画面から）と殴り込み（編成の画面の 1・10・18・25 面と全体方針と
+//   装備・戦闘の HUD〔1 面・10 面の水上機 &airnow・18 面の旗艦の札〕と人の操縦と［切替］・一時停止・夜の終わりの板〔夜明け・勝利・弾薬庫・撃ち尽くし・全滅〕）。ストアは左下の一言が説明の下にあるかも見る。
 // 選び（環境変数）: SITE=<site>・W=1280,1560・JOBS=3・ONLY=<件の名の一部>・SHOTS=<dir>（件ごとに画面写し）。終了コード 1 は違反・ページのエラーのどれか。
 // 実行: SITE=<site> [W=1280,1560] [JOBS=3] [ONLY=title] [SHOTS=<dir>] node scripts/headless/en-sweep.mjs
 import { mkdirSync } from 'node:fs';
@@ -55,11 +57,23 @@ function auditPage(o) {
       }
       const cx = left + w / 2;
       const cy = top + h / 2;
-      const r = rects.find((b) => Math.abs(b.x - cx) <= b.width / 2 && Math.abs(b.y - cy) <= b.height / 2);
-      if (r && (left < r.x - r.width / 2 - 0.5 || left + w > r.x + r.width / 2 + 0.5)) out.push(`ボタンの外へはみ出す ${label}（${left.toFixed(0)}〜${(left + w).toFixed(0)}・四角 ${(r.x - r.width / 2).toFixed(0)}〜${(r.x + r.width / 2).toFixed(0)}）`);
+      // 四角の中心（MenuButton は原点 0.5。S6 の殴り込みの夜の終わりの板は原点 0＝左上）
+      const rcx = (b) => b.x + (0.5 - b.originX) * b.width;
+      const rcy = (b) => b.y + (0.5 - b.originY) * b.height;
+      const r = rects.find((b) => Math.abs(rcx(b) - cx) <= b.width / 2 && Math.abs(rcy(b) - cy) <= b.height / 2);
+      if (r && (left < rcx(r) - r.width / 2 - 0.5 || left + w > rcx(r) + r.width / 2 + 0.5)) out.push(`ボタンの外へはみ出す ${label}（${left.toFixed(0)}〜${(left + w).toFixed(0)}・四角 ${(rcx(r) - r.width / 2).toFixed(0)}〜${(rcx(r) + r.width / 2).toFixed(0)}）`);
     }
   }
   if (typeof window.__langEarly === 'number' && window.__langEarly !== 0) out.push(`Boot が言語を決める前に isEn・pick を ${window.__langEarly} 回呼んだ`);
+  // S6: ストアの説明と効く任務（折り返す文）の下端が左下の一言（原点 0,1・画面の下の帯）の上端より上
+  const st = g.scene.getScene('Store');
+  if (st && g.scene.isActive('Store') && st.missions) {
+    const m = st.missions;
+    const bottom = m.y + m.height * m.scaleY;
+    let hintTop = Infinity;
+    for (const t of st.children.list) if (t.type === 'Text' && t.visible && t.text !== '' && t.originY === 1 && t.y > 600) hintTop = Math.min(hintTop, t.y - t.height * t.scaleY);
+    if (bottom > hintTop + 0.5) out.push(`Store の説明の下端 ${bottom.toFixed(1)} が左下の一言の上端 ${hintTop.toFixed(1)} より下`);
+  }
   // Briefing の値の列（x = BRIEF_VALUE_X）の字の下端の一番下（史実メモ）
   const b = g.scene.getScene('Briefing');
   if (b && g.scene.isActive('Briefing')) {
@@ -116,7 +130,17 @@ const RESULT_MODS = [
   { reason: 'returned', returned: true, objectiveDone: false, ringDistM: 0, dawn: { reached: true, caughtOutside: true, daylightS: 123 } },
 ];
 
-/** 件: name・query・steps（'audit'・'tap:<名>'・'run:<n>'・'snap:<名>'・'same:<名>,<名>'・'goto:<シーン>:<JSON>'・'call:<シーン>:<関数の道>'・'tapf:<シーン>:<物の道>'） */
+/** S6: 殴り込みの届いた面（localStorage の night-hunters.raid）とストアの持ち物 */
+const RAID_REACHED = (n) => ({ 'night-hunters.raid': JSON.stringify({ v: 1, reached: n, stage: 1 }) });
+const ARMED = 'run:30'; // MenuButton は開いて 300 ms で押せる
+const cardsAll = (n) => Array.from({ length: n }, (_, i) => [`tapf:Store:cards.${i}`, 'run:2', 'audit']).flat();
+const raidEnd = (q, kind) => ({ name: `raid/end-${kind}`, query: `${q}&lang=en`, steps: ['run:120', `raid:${kind}`, 'untilend:3600', 'run:10', 'audit'] });
+
+/**
+ * 件: name・query・steps（'audit'・'tap:<名>'・'run:<n>'・'snap:<名>'・'same:<名>,<名>'・'goto:<シーン>:<JSON>'・'call:<シーン>:<関数の道>'・'tapf:<シーン>:<物の道>'・
+ * S6 から 'raid:<dawn|win|winmag|spent|wiped>'（殴り込みの決着を作る＝screens-ab の raidDawn・raidWin・raidSpent・raidWiped と同じ）・'untilend:<n>'（夜の終わりの板が出るまで n フレームまで）・
+ * 'input:<欄>:<JSON>'（共有の InputState に書く＝機銃の押し続け・［切替］））
+ */
 const CASES = [
   { name: 'title/us', query: 'title&lang=en&seed=1', steps: ['run:30', 'audit'] },
   { name: 'title/jp', query: 'title&lang=en&unlock&seed=1', steps: ['run:30', 'tap-field:tabs.1', 'run:30', 'audit'] },
@@ -160,7 +184,82 @@ const CASES = [
   // S4a の後（実機の指摘 2026-12-14）: us_01 の僚艇（海の上の札・2 行目・任務の行・Result の行。僚艇が沈んだ Result も）
   { name: 'hud/us_01', query: 'mission=us_01&lang=en&seed=1&dawn=60', steps: ['run:120', 'audit', 'run:900', 'audit', 'run:900', 'audit', 'run:900', 'audit'] },
   { name: 'result/us_01', query: 'mission=us_01&lang=en&seed=1&dawn=25', steps: ['run:1800', 'end:returned', 'run:30', 'audit', 'result:{"escort":{"hpLeft":0,"hpMax":90,"hits":5,"damage":90,"maxDistM":512,"sunk":true,"sunkAtS":211}}', 'run:10', 'audit'] },
+  // S6: ストア（殴り込みが開いた端末＝タブあり）。艇の装備の 9 枚 → 交換（2 回押し）→ 外す → 殴り込みのタブの 4 枚 → 駆逐艦 1 番艦と第 2 隊の交換（補強が「After Destroyer 1」から値段へ）→ Title
+  {
+    name: 'store/tabs',
+    query: 'title&lang=en&unlock&store=1&points=1234567&raidopen&seed=1',
+    steps: [
+      ARMED, 'goto:Store:{}', ARMED, 'audit', ...cardsAll(9),
+      'tapf:Store:cards.0', 'run:2', 'tapf:Store:action', 'run:2', 'audit', 'tapf:Store:action', ARMED, 'audit', 'tapf:Store:action', ARMED, 'audit',
+      'tapf:Store:tabs.1', ARMED, 'audit', ...cardsAll(4),
+      'tapf:Store:cards.1', 'run:2', 'tapf:Store:action', 'run:2', 'tapf:Store:action', ARMED, 'audit', 'tapf:Store:cards.0', 'run:2', 'tapf:Store:action', 'run:2', 'tapf:Store:action', ARMED, 'audit', ...cardsAll(4),
+      'tapf:Store:back', ARMED, 'audit',
+    ],
+  },
+  // タブの無いストア（殴り込みが閉じている端末）・ご褒美の札・足りない点。艇の装備を全部持っている端末（装着中・外している）
+  { name: 'store/plain', query: 'title&lang=en&unlock&store=1&points=5000&seed=1', steps: [ARMED, 'goto:Store:{}', ARMED, 'audit', ...cardsAll(9)] },
+  { name: 'store/owned', query: 'title&lang=en&unlock&store=1&points=100000&raidopen&seed=1', storage: GEAR_STORE, steps: [ARMED, 'goto:Store:{}', ARMED, 'audit', ...cardsAll(9), 'tapf:Store:cards.2', 'run:2', 'tapf:Store:action', ARMED, 'audit'] },
+  // 点が 0 の店（殴り込みのタブ）と、編成の画面の「Add allies」から来た店（右上は「← Setup」→ 編成の画面）
+  { name: 'store/poor', query: 'title&lang=en&unlock&store=1&points=0&raidopen&seed=1', steps: [ARMED, 'goto:Store:{"tab":"ally"}', ARMED, 'audit', ...cardsAll(4), 'tapf:Store:tabs.0', ARMED, 'audit', ...cardsAll(9)] },
+  { name: 'store/from-raid', query: 'title&lang=en&raidopen&raidown=2,1&store=1&points=50000&seed=1', storage: RAID_REACHED(3), steps: [ARMED, 'goto:Store:{"tab":"ally","back":"RaidMenu"}', ARMED, 'audit', 'tapf:Store:back', ARMED, 'audit'] },
+  // S6: 編成の画面（届いた面 25・8 隊＋駆逐艦 3・艇の装備＝「Gear: Custom」）: 全体方針 5 つ・1 → 10 → 18 → 25 面・隊と駆逐艦の矢印・装備の入れ替え。手持ち 1 隊の端末
+  {
+    name: 'raidmenu/own83',
+    query: 'title&lang=en&raidopen&raidown=8,3&store=1&points=50000&seed=1',
+    storage: { ...RAID_REACHED(25), ...GEAR_STORE },
+    steps: [
+      ARMED, 'goto:RaidMenu:{}', ARMED, 'audit', ...[0, 1, 2, 3, 4].flatMap((d) => [`tapf:RaidMenu:doctrineBtns.${d}`, 'run:2', 'audit']),
+      ...Array.from({ length: 9 }, () => ['tapf:RaidMenu:stageNext', 'run:1']).flat(), 'audit', ...Array.from({ length: 8 }, () => ['tapf:RaidMenu:stageNext', 'run:1']).flat(), 'audit',
+      ...Array.from({ length: 7 }, () => ['tapf:RaidMenu:stageNext', 'run:1']).flat(), 'audit', 'tapf:RaidMenu:stagePrev', 'run:1', 'audit',
+      'tapf:RaidMenu:squadPrev', 'run:1', 'tapf:RaidMenu:squadPrev', 'run:1', 'tapf:RaidMenu:ddPrev', 'run:1', 'audit', 'tapf:RaidMenu:loadoutBtn', 'run:2', 'audit', 'tapf:RaidMenu:loadoutBtn', 'run:2', 'audit',
+    ],
+  },
+  { name: 'raidmenu/own1', query: 'title&lang=en&raidopen&raidown=1,0&seed=1', storage: RAID_REACHED(4), steps: [ARMED, 'goto:RaidMenu:{}', ARMED, 'audit', ...Array.from({ length: 3 }, () => ['tapf:RaidMenu:stageNext', 'run:1', 'audit']).flat()] },
+  // S6: 殴り込みの戦闘の HUD（上中央の 2〜4 行目・右下の速さ・端の印・ボタン）。1 面は機銃で人の操縦（Manual）→［切替］で第 2 隊に乗る、10 面は夜の水上機（照明弾と爆弾）、
+  // 18 面は旗艦の札（武蔵が護衛）と左上の「[Custom]」と一時停止
+  { name: 'raid/s1', query: 'raid=1&lang=en&seed=1', steps: ['run:120', 'audit', 'run:600', 'audit', 'input:gunHeld:true', 'run:30', 'audit', 'input:gunHeld:false', 'input:switchTap:true', 'run:30', 'audit', 'run:1200', 'audit', 'run:1200', 'audit'] },
+  { name: 'raid/s10air', query: 'raid=10&raidforce=8,3&lang=en&seed=1&airnow', steps: ['run:120', 'audit', ...Array.from({ length: 6 }, () => ['run:600', 'audit']).flat(), 'raid:dawn', 'untilend:600', 'run:10', 'audit'] },
+  { name: 'raid/s18', query: 'raid=18&raidforce=8,3&custom=all&lang=en&seed=1', steps: ['run:120', 'audit', 'run:900', 'audit', 'run:900', 'audit', 'call:RaidHud:pause.open', 'run:30', 'audit'] },
+  // S6: 夜の終わりの板（夜明け・勝利と次の面が開いた行とストアの行・弾薬庫の誘爆の題・撃ち尽くしと水上機の行・全滅）
+  raidEnd('raid=1&seed=1&store=1&points=1000', 'dawn'),
+  raidEnd('raid=1&seed=1&store=1&points=1000', 'win'),
+  raidEnd('raid=18&raidforce=8,3&seed=1', 'winmag'),
+  raidEnd('raid=10&raidforce=8,3&seed=1&store=1&points=5000', 'spent'),
+  raidEnd('raid=1&raidforce=1,0&seed=1', 'wiped'),
 ];
+
+/** S6: 殴り込みの決着を作る（screens-ab の poke の raidDawn・raidWin・raidSpent・raidWiped と同じ＝次の固定ステップで core/raid-world の本当の道） */
+function raidPoke(o) {
+  const b = window.__hl.battle();
+  if (!b || b.w.end !== 0) return false;
+  if (o.kind === 'dawn') b.w.nowS = b.w.setup.stage.durationS - 1e-6;
+  else if (o.kind === 'win' || o.kind === 'winmag') {
+    b.w.ships[0].sinking = true;
+    if (o.kind === 'winmag') b.w.magazineBoom = true;
+  } else if (o.kind === 'spent' || o.kind === 'wiped') {
+    for (const x of b.w.boats) {
+      x.torpedoesLeft = 0;
+      if (o.kind === 'wiped') x.damage.hp = 0;
+    }
+    for (const a of b.w.allies) a.torpedoesLeft = 0;
+  } else return false;
+  return true;
+}
+
+/** S6: 夜の終わりの板（RaidHud の endPanel）が出るまで回す（max フレームまで） */
+function untilRaidEnd(o) {
+  const has = () => { const h = window.__game.scene.getScene('RaidHud'); return !!(h && h.endPanel); };
+  for (let i = 0; i < o.max && !has(); i++) window.__hl.frame(o.f);
+  return has();
+}
+
+/** S6: 共有の InputState に書く（機銃の押し続け・［切替］の 1 回） */
+function setInput(o) {
+  const i = window.__game.registry.get('inputState');
+  if (!i) return false;
+  i[o.field] = o.value;
+  return true;
+}
 
 /** 任務を終える（MissionScene の endMission＝本当の終わりの道） */
 function endMissionNow(o) {
@@ -242,6 +341,9 @@ async function runCase(browser, base, c, width) {
       else if (op === 'goto') { const json = st.slice(st.indexOf(':', 5) + 1); await page.evaluate(gotoScene, { key: arg, data: JSON.parse(json) }); }
       else if (op === 'end') { if (!(await page.evaluate(endMissionNow, { reason: arg }))) bad.push(`終えられない ${arg}`); }
       else if (op === 'result') { if (!(await page.evaluate(resultMod, { mod: JSON.parse(st.slice(7)) }))) bad.push('Result が無い'); }
+      else if (op === 'raid') { if (!(await page.evaluate(raidPoke, { kind: arg }))) bad.push(`決着を作れない ${arg}`); }
+      else if (op === 'untilend') { if (!(await page.evaluate(untilRaidEnd, { max: Number(arg), f: FRAME }))) bad.push('夜の終わりの板が出ない'); }
+      else if (op === 'input') { if (!(await page.evaluate(setInput, { field: arg, value: JSON.parse(st.split(':')[2]) }))) bad.push(`入力に書けない ${arg}`); }
       else if (op === 'snap') snaps[arg] = await page.evaluate(titleSnap);
       else if (op === 'same') { const [a, b] = arg.split(','); if (snaps[a] !== snaps[b]) bad.push(`往復で Title が変わった（${a} と ${b}）`); }
     }
