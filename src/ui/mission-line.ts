@@ -34,7 +34,7 @@ import {
   ADRIFT_LINE, DETECT_RANGE_STEP_M, ESCORT_DISTANCE_STEP_M, GUN_DISTANCE_STEP_M, WAITING_LINE, bargeEventLine, bargeRunLine, bargeSightedLine, batteryLine, escortHitLine, escortLagLine, escortLostLine, friendlyLine, friendlyResultLine, gunLine,
   gunReloadStep, normalLineJa, shallowsLine, sightedFast, stormLine,
 } from './hud-lines';
-import { ADRIFT_LINE_EN, WAITING_LINE_EN, friendlyLineEn, friendlyResultLineEn, normalLineEn, shallowsLineEn, stormLineEn } from './hud-lines-en';
+import { ADRIFT_LINE_EN, WAITING_LINE_EN, escortHitLineEn, escortLagLineEn, escortLostLineEn, friendlyLineEn, friendlyResultLineEn, normalLineEn, shallowsLineEn, stormLineEn } from './hud-lines-en';
 import { airRaidTagJa, bargeHideTagKey, callLineText, clockKey, lineFitScale } from './dawn-lines';
 import { callLineTextEn } from './dawn-lines-en';
 import { isEn } from '../i18n/lang';
@@ -251,7 +251,7 @@ export class MissionLine {
         const l = airLine(t, strikeMode, shallowStep, stormWarn, escortHit, landedShow); // 空襲（僚艇の HP と被弾は行の中）か水上機の行（ui/mission-line-air）
         this.missionText.setText(l.text).setColor(l.color);
       } else if (mode === MISSION_ESCORT_LOST || mode === MISSION_ESCORT_HIT || mode === MISSION_ESCORT_LAG) {
-        const l = mode === MISSION_ESCORT_LOST ? escortLostLine(homeStep) : mode === MISSION_ESCORT_HIT ? escortHitLine(t) : escortLagLine(t, lagStep, shallowStep, stormWarn);
+        const l = mode === MISSION_ESCORT_LOST ? (isEn() ? escortLostLineEn(homeStep) : escortLostLine(homeStep)) : mode === MISSION_ESCORT_HIT ? (isEn() ? escortHitLineEn(t) : escortHitLine(t)) : isEn() ? escortLagLineEn(t, lagStep, shallowStep, stormWarn) : escortLagLine(t, lagStep, shallowStep, stormWarn);
         this.missionText.setText(l.text).setColor(l.color);
       } else if (mode === MISSION_GUN || mode === MISSION_BARGE_RUN || mode === MISSION_BARGE_EVENT || mode === MISSION_BARGE_SIGHTED || mode === MISSION_BATTERY) {
         const l =

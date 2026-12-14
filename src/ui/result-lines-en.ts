@@ -13,7 +13,7 @@ import {
 import { convoyHeadEn } from './convoy-lines-en';
 import { dawnResultLineEn } from './dawn-lines-en';
 import { evacScorePartJa, evacTimeLinesJa } from './evac-result';
-import { escortResultLine } from './hud-lines';
+import { escortResultLineEn } from './hud-lines-en';
 import { landingHeadJa } from './landing-result';
 import type { MissionResult } from './mission-result';
 import { ptHeadJa } from './pt-lines';
@@ -114,7 +114,7 @@ export function resultTailLinesEn(r: MissionResult, score: ScoreBreakdown, scori
           : r.patrol || r.evac ? '' : resultShipsEn(r);
   out.push(statusLineEn(head, r.evac ? POINTS_EN.coverStatus : POINTS_EN.return, resultReturnEn(r.reason, r.returned), Math.ceil(r.hpLeft), r.hpMax, r.crewAlive, r.crewTotal, r.fuelLeftPct, r.fuelAtFirstLaunchPct, Math.round(r.elapsedS)));
   for (const l of [r.raidLine, ...(r.evac ? evacTimeLinesJa(r.evac, r.dawn, r.reason, r.returned) : [r.rescue ? rescueTimeLineJa(r.dawn, r.returned) : dawnResultLineEn(r.dawn, r.returned, r.reason === 'cleared')])]) if (l) out.push(l);
-  if (r.escort) out.push(escortResultLine(r.escort, r.detections, r.destroyerSunk));
+  if (r.escort) out.push(escortResultLineEn(r.escort, r.detections, r.destroyerSunk));
   if (r.friendlyEnabled) out.push(resultFriendlyLineEn(r));
   if (r.seaplaneEnabled) out.push(seaplaneResultLineEn(r));
   if (r.crewAlive < r.crewTotal && r.hpLeft > 0) {

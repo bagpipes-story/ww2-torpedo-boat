@@ -8,6 +8,7 @@
 import { OBJECTIVE_DONE_JA, OBJECTIVE_FAIL_JA, OBJECTIVE_TAG_JA } from '../config/objective-hud-config';
 import type { BoatTelemetry } from '../core/boat-telemetry';
 import type { ConvoyTelemetry } from '../core/convoy';
+import { OBJECTIVE_ESCORT_EN } from '../i18n/en/escort';
 import { OBJECTIVE_CONVOY_EN } from '../i18n/en/objective';
 import { isEn } from '../i18n/lang';
 import { LD_DONE, LD_SUNK } from '../core/landing';
@@ -130,11 +131,21 @@ export const BARGE_OBJECTIVE: ObjectiveSpec = {
   tone: (t) => (t.bargesSunk >= t.bargesQuota ? OBJ_TONE_DONE : t.bargesSunk + bargesLeft(t) < t.bargesQuota ? OBJ_TONE_WARN : OBJ_TONE_NORMAL),
 };
 
+/** 僚艇（us_01）の行の日本語（v0.11.0 で text から移した。字は同じ） */
+function escortObjectiveTextJa(t: BoatTelemetry): string {
+  return t.escortSunk ? `${OBJECTIVE_TAG_JA}要人の僚艇 沈没${FAIL}` : `${OBJECTIVE_TAG_JA}要人の僚艇 HP ${Math.max(0, Math.ceil(t.escortHp))}/${t.escortHpMax} ・ 連れて${OBJECTIVE_DONE_JA}`;
+}
+
+/** 僚艇の行の英語（v0.11.0 S4a の後。i18n/en/escort） */
+function escortObjectiveTextEn(t: BoatTelemetry): string {
+  return t.escortSunk ? OBJECTIVE_ESCORT_EN.sunk : OBJECTIVE_ESCORT_EN.afloat(Math.max(0, Math.ceil(t.escortHp)), t.escortHpMax);
+}
+
 /** 僚艇（us_01）: 「［任務］要人の僚艇 HP 85/100 ・ 連れて帰投で達成」。沈めば「要人の僚艇 沈没 ・ 未達」 */
 export const ESCORT_OBJECTIVE: ObjectiveSpec = {
   id: 'escort',
   key: (t) => (t.escortSunk ? 4096 : Math.min(4095, Math.max(0, Math.ceil(t.escortHp)))),
-  text: (t) => (t.escortSunk ? `${OBJECTIVE_TAG_JA}要人の僚艇 沈没${FAIL}` : `${OBJECTIVE_TAG_JA}要人の僚艇 HP ${Math.max(0, Math.ceil(t.escortHp))}/${t.escortHpMax} ・ 連れて${OBJECTIVE_DONE_JA}`),
+  text: (t) => (isEn() ? escortObjectiveTextEn(t) : escortObjectiveTextJa(t)),
   tone: (t) => (t.escortSunk ? OBJ_TONE_WARN : OBJ_TONE_NORMAL),
 };
 

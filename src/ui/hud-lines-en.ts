@@ -1,7 +1,7 @@
 // 任務の共通の 2 行目の英語（v0.11.0 S3a）: ui/hud-lines の callLabel・withWarnings・friendlyLine・friendlyResultLine・seaplaneLine・stormLine・shallowsLine・
 // WAITING_LINE・ADRIFT_LINE・normalLineJa と同じ分かれ・同じ色で、句は i18n/en/hud。呼ぶ側（ui/mission-line・ui/mission-line-air）が isEn() ? 英語 : 日本語 で選ぶ。
-// 大発（us_03）・僚艇（us_01）の行と Result の行は S5・S3b（それまで日本語の関数のまま）。Phaser・DOM を読まない（文を組むだけ。呼ぶ側がキーでキャッシュする）。
-import { HOME_COLOR_TEXT, HUD_COLOR_STRONG, HUD_COLOR_WARN, PLANE_DISTANCE_STEP_M, SHALLOW_WARN_STEP_M } from '../config/hud-text-config';
+// 大発（us_03）の行は S5（それまで日本語の関数のまま）。僚艇（us_01）の 2 行目と Result の行は S4a の後（実機の指摘）に escort*LineEn。Phaser・DOM を読まない（文を組むだけ。呼ぶ側がキーでキャッシュする）。
+import { HOME_COLOR_TEXT, HOME_MARKER_DISTANCE_STEP_M, HUD_COLOR_STRONG, HUD_COLOR_WARN, PLANE_DISTANCE_STEP_M, SHALLOW_WARN_STEP_M } from '../config/hud-text-config';
 import type { BoatTelemetry } from '../core/boat-motion';
 import { DAWN_AIR_ENEMY } from '../core/dawn-air';
 import { FF_OUT_IDENTIFIED, FF_STRAFE } from '../core/friendly';
@@ -13,7 +13,8 @@ import {
   ADRIFT_EN, AGROUND_EN, AIR_RAID_TAG_EN, CALL_EN, FRIENDLY_EN, PLANE_EN, WAITING_EN, WARN_EN, bargesEn, friendlyAgainEn, friendlyGoneEn, friendlyNearEn, hitsEn, planeLeavingEn, planeNoWakeEn,
   planeSpottedEn, planeWakeEn, shipsSunkEn, shoalInEn, shoalNearEn, stormForecastEn, stormInEn, stormInFastEn, stormNearEn, stormNearFastEn, transportEn, warnShoalInEn, warnShoalNearEn, warnStormEn,
 } from '../i18n/en/hud';
-import type { HudLine } from './hud-lines';
+import { ESCORT_EN, ESCORT_RESULT_EN } from '../i18n/en/escort';
+import { ESCORT_DISTANCE_STEP_M, type HudLine } from './hud-lines';
 
 /** 「帰投せよ」の理由（callLabel の英語）。convoyEn は輸送隊の決着の語（v0.11.0 S4a。ui/convoy-lines-en の convoyCallEn。無い任務は ''） */
 export function callLabelEn(call: number, gunMission: boolean, convoyEn = ''): string {
@@ -98,4 +99,28 @@ export function normalLineEn(t: BoatTelemetry, forecastM: number): string {
   const ships = (t.shipsTotal > 1 ? shipsSunkEn(t.shipsSunk, t.shipsTotal) : '') + (t.transportEnabled ? transportEn(t.transportSunk) : '');
   const score = t.gunMission ? bargesEn(t.bargesSunk, t.bargesQuota) : `${hitsEn(t.hits)}${ships}`;
   return `${airRaidTagEn(t)}${score}${forecast}`;
+}
+
+/** 僚艇が沈んだ後（escortLostLine の英語） */
+export function escortLostLineEn(homeStep: number): HudLine {
+  return { text: ESCORT_EN.lost(homeStep * HOME_MARKER_DISTANCE_STEP_M), color: HUD_COLOR_WARN };
+}
+
+/** 僚艇が離れすぎ（escortLagLine の英語） */
+export function escortLagLineEn(t: BoatTelemetry, lagStep: number, shallowStep: number, stormWarn: boolean): HudLine {
+  return { text: withWarningsEn(ESCORT_EN.lag(lagStep * ESCORT_DISTANCE_STEP_M), t, shallowStep, stormWarn), color: HUD_COLOR_WARN };
+}
+
+/** 僚艇が撃たれた直後（escortHitLine の英語。夜明けの後の空襲の下は転舵の勧め） */
+export function escortHitLineEn(t: BoatTelemetry): HudLine {
+  const air = t.dawn.reached && t.dawn.air === DAWN_AIR_ENEMY && t.dawn.strikeEnabled;
+  return { text: ESCORT_EN.hit(Math.ceil(t.escortHp), t.escortHpMax, air), color: HUD_COLOR_WARN };
+}
+
+/** Result の僚艇の行（escortResultLine の英語） */
+export function escortResultLineEn(r: { hpLeft: number; hpMax: number; hits: number; damage: number; maxDistM: number; sunk: boolean; sunkAtS: number }, detections: number, destroyerSunk: boolean): string {
+  const seen = detections === 0 ? ESCORT_RESULT_EN.unseen : ESCORT_RESULT_EN.seen(detections, destroyerSunk);
+  if (r.sunk) return ESCORT_RESULT_EN.sunk(Math.round(r.sunkAtS), r.hits, seen);
+  const hit = r.hits > 0 ? ESCORT_RESULT_EN.hits(r.hits, Math.round(r.damage)) : ESCORT_RESULT_EN.noHits;
+  return ESCORT_RESULT_EN.afloat(Math.ceil(r.hpLeft), r.hpMax, hit, Math.round(r.maxDistM), seen);
 }

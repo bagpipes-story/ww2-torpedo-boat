@@ -120,13 +120,13 @@ export const dirShortEn = (ja: string): string => DIR_SHORT_EN[ja] ?? '';
 export const strikeOrbitEn = (plane: number, left: number): string => `Circling · Plane ${plane + 1} next · ${count(left, 'bomb')} left`;
 export const strikeRunEn = (plane: number): string => `Bomb run · Plane ${plane + 1} · ${STRIKE_RUN_RULE_EN}`;
 export const strikeFallEn = (arc: boolean): string => (arc ? 'Bomb away! Turn the other way!' : 'Bomb away! Turn!');
-export const STRIKE_ESCORT_FALL_EN = 'Bomb at the escort! Turn, lead it clear';
-export const strikeEscortRunEn = (plane: number): string => `Bomb run on escort · Plane ${plane + 1} · Turn at drop`;
+export const STRIKE_ESCORT_FALL_EN = 'Bomb at the VIP boat! Turn, lead it clear';
+export const strikeEscortRunEn = (plane: number): string => `Run on VIP boat · Plane ${plane + 1} · Turn at drop`;
 /** 接近（fromJa は日本語の 8 方位＝短い字。昼の任務は隠れ場所へ） */
 export const strikeInboundEn = (count: number, fromJa: string, meters: number, day: boolean): string =>
   day ? `Pursuit! ${count} planes from ${DIR_SHORT_EN[fromJa] ?? ''} ${m(meters)} · Get to a cave or cover` : `Air raid! ${count} planes from ${DIR_SHORT_EN[fromJa] ?? ''} ${m(meters)} · Go home`;
 export const strikeRestEn = (s: number): string => `Planes leaving · Next raid in ${sec(s)} · Go home`;
-export const strikeEscortTagEn = (hit: boolean, hp: number): string => (hit ? `${SEP}Escort hit! HP ${hp}` : `${SEP}Escort HP ${hp}`);
+export const strikeEscortTagEn = (hit: boolean, hp: number): string => (hit ? `${SEP}VIP boat hit! HP ${hp}` : `${SEP}VIP boat HP ${hp}`);
 export const bargesToShoreEn = (n: number): string => `${SEP}Barges to shore ${n}`;
 export const bargesLandedEn = (n: number): string => `${SEP}Barges landed ${n}`;
 
@@ -137,7 +137,7 @@ export const raidClockLeftEn = (mss: string): string => `Raid ${mss} left`;
 export const raidClockAfterEn = (mss: string): string => `Raid +${mss}`;
 
 /** 夜明けの帯の見出し */
-export const DAWN_BANNER_EN = { raid: 'Dawn — Air raid', plain: 'Dawn', escort: 'The escort is a target too · It follows your turns', hideBarges: 'Barges hiding ashore · Return home' } as const;
+export const DAWN_BANNER_EN = { raid: 'Dawn — Air raid', plain: 'Dawn', escort: 'The VIP boat is a target too · It follows your turns', hideBarges: 'Barges hiding ashore · Return home' } as const;
 /** 帯の空襲の行（名・機数・方角） */
 export const dawnRaidSubEn = (nameJa: string, count: number, fromJa: string): string => `${planeNameEn(nameJa)} ×${count} from the ${dirEn(fromJa)}${SEP}${STRIKE_DODGE_RULE_EN}`;
 /** 帯の「敵機は来ない」（label は日本語の空の文。home は「帰投せよ」まで） */

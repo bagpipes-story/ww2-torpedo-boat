@@ -279,7 +279,7 @@ describe('夜明けの行（20 px）', () => {
     expect(en(dawn0({ timeLeftAtEndS: 1, transportWithdrawn: true, retireJa: '北' }), true)).toBe('Back home 1 s before dawn · transport withdrew north');
     expect(en(dawn0({ reached: true, caughtOutside: true, daylightS: 123.4, air: DAWN_AIR_OWN, labelJa: '昼の空は味方（ヘンダーソン基地）' }), true)).toBe('Dawn +123 s · Friendly skies by day (Henderson Field) (no enemy planes)');
     expect(en(dawn0({ reached: true, caughtOutside: true, daylightS: 123.4, air: DAWN_AIR_ENEMY, strike: strike({ dodgeS: [1.2, NaN] }) }), true)).toBe('Dawn +123 s · Raid: 4 waves · 16 bombs · 3 hits · turns 1.2/— s');
-    expect(en(dawn0({ reached: true, caughtOutside: true, daylightS: 9.6, air: DAWN_AIR_ENEMY, strike: strike({ vip: true, bombsAtEscort: 4, hitsEscort: 2, dodgeS: [] }) }), false)).toBe('Dawn +10 s · Raid: 4 waves · 16 bombs (you 12, companion 4) · hits: you 3, companion 2');
+    expect(en(dawn0({ reached: true, caughtOutside: true, daylightS: 9.6, air: DAWN_AIR_ENEMY, strike: strike({ vip: true, bombsAtEscort: 4, hitsEscort: 2, dodgeS: [] }) }), false)).toBe('Dawn +10 s · Raid: 4 waves · 16 bombs (you 12, VIP boat 4) · hits: you 3, VIP boat 2');
   });
   it('夜明け前の帰投・敵機の来ない夜明け（13 任務の空の文）・空襲（要人の任務の内訳）・退いた敵の尾: 同じ数・16 px 以上', () => {
     const shapes: [DawnResult, boolean, boolean][] = [
