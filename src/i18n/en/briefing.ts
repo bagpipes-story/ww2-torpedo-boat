@@ -85,9 +85,9 @@ const GUN_LABEL_EN: Readonly<Record<string, string>> = {
   '13mm機銃': '13mm gun',
 };
 
-/** 砲の名を英語に（表に無ければそのまま） */
+/** 砲の名を英語に（表に無ければ区切りの中黒を / に・「機銃」を gun に＝ストアの重い砲を足した名〔config/custom-loadout〕も英語の字だけ。v0.11.0 S7） */
 export function gunLabelEn(ja: string): string {
-  return GUN_LABEL_EN[ja] ?? ja;
+  return GUN_LABEL_EN[ja] ?? ja.replace(/\u30fb/g, '/').replace(/\u6a5f\u9283/g, ' gun').replace(/\u9023\u88c5/g, ' twin');
 }
 
 /** 味方の駆逐艦の呼び名（missions_seed の ally の label_ja の値ごと） */

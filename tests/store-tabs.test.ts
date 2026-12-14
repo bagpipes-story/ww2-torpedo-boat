@@ -233,10 +233,10 @@ describe('配線（ソース）', () => {
   it('ストア: タブは殴り込みが開いている時だけ・味方は別の交換・戻り先が編成の画面なら {} で戻る・タブの切り替えと作り直しは init を明示', () => {
     const s = src('scenes/store-scene.ts');
     expect(s).toContain('    const tabbed = raidIsOpen(data); //');
-    expect(s).toContain('    if (!tabbed) this.add.text(STORE_TITLE_X, STORE_TITLE_Y, STORE_TITLE_JA,'); // タブのある時は題の代わりに一言の頭
+    expect(s).toContain('    if (!tabbed) this.add.text(STORE_TITLE_X, STORE_TITLE_Y, pick(STORE_TITLE_JA, STORE_EN.title),'); // タブのある時は題の代わりに一言の頭（v0.11.0 S6: 英語は今の言語で）
     expect(s).toContain('    if (!tabbed) this.tab = \'gear\';\n');
     expect(s).toContain('    const r = e.ally ? purchaseStoreAlly(data, e.id) : purchaseStoreItem(data, e.id);\n');
-    expect(s).toContain('    this.state = loadStoreState(data);\n    this.entries = storeEntriesOf(data, this.tab, this.state.owned);'); // v0.10.3 IP1: 味方は種類ごとに次の品（交換の後の組み直しで替わる）
+    expect(s).toContain('    this.state = loadStoreState(data);\n    this.entries = isEn() ? storeEntriesOfEn(data, this.tab, this.state.owned) : storeEntriesOf(data, this.tab, this.state.owned);'); // v0.10.3 IP1: 味方は種類ごとに次の品（交換の後の組み直しで替わる）
     expect(s).toContain('    if (this.backKey === SCENE_KEYS.raidMenu) this.scene.start(SCENE_KEYS.raidMenu, {});\n    else this.scene.start(SCENE_KEYS.title);\n');
     expect(s).toContain('this.scene.restart({ selected: 0, notice: \'\', tab: t, back: this.backKey } satisfies StoreInit);');
     expect(s).toContain('this.scene.restart({ selected: this.selected, notice, tab: this.tab, back: this.backKey } satisfies StoreInit);');

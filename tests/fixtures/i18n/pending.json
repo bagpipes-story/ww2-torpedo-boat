@@ -1,21 +1,5 @@
 {
  "note": "v0.11.0: file ごとの英語で選ばれていない画面の日本語の字の数（scripts/i18n/scan-ja.mjs）。英語を足すたびに減らす。S7 で空",
- "total": 179,
- "files": {
-  "config/custom-loadout.ts": 1,
-  "config/hunt-config.ts": 1,
-  "config/raid-art-config.ts": 1,
-  "config/raid-hud-config.ts": 3,
-  "config/raid-menu-config.ts": 7,
-  "config/store-layout-config.ts": 25,
-  "config/trophy-config.ts": 5,
-  "scenes/raid-hud-scene.ts": 1,
-  "scenes/store-scene.ts": 1,
-  "ui/raid-lines.ts": 79,
-  "ui/raid-markers.ts": 2,
-  "ui/raid-menu-texts.ts": 14,
-  "ui/raid-panel.ts": 6,
-  "ui/store-entries.ts": 15,
-  "ui/store-texts.ts": 18
- }
+ "total": 0,
+ "files": {}
 }

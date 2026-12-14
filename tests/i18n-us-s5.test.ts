@@ -6,6 +6,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
+import { applyStoreItems } from '../src/config/custom-loadout';
+import { gunLabelEn } from '../src/i18n/en/briefing';
 import { OBJECTIVE_LINE_PX } from '../src/config/objective-hud-config';
 import { BOW_ON_NOUN_BY_CLASS_JA } from '../src/config/strait-hud-config';
 import { ANCHOR_REASON_ALARM, ANCHOR_REASON_DAWN, ANCHOR_REASON_HIT, ANCHOR_REASON_SEEN, ANCHOR_REASON_WAKE } from '../src/core/anchored-ship';
@@ -416,6 +418,21 @@ describe('救助（us_07）', () => {
     expect(RESCUE.RESCUE_EN_KEYS.names).toEqual(expect.arrayContaining(['フィッチ', 'コリー', '味方の艇']));
     const names = (gameData.enemies.enemies as readonly Record<string, unknown>[]).map((e) => e['name_short_ja']).filter((v): v is string => typeof v === 'string');
     for (const n of names) expect(RESCUE.RESCUE_EN_KEYS.boats, n).toContain(n);
+  });
+});
+
+describe('ストアの重い砲を足した砲の名（v0.11.0 S7）', () => {
+  it('どの任務にどの品を付けても、英語の砲の名は英語の字だけ', () => {
+    const items = (gameData.store as unknown as { items: { id: string }[] }).items.map((i) => i.id);
+    const labels = new Set<string>();
+    for (const m of gameData.missionsSeed.missions as unknown as { id: string }[]) {
+      for (const ids of [[], ...items.map((i) => [i]), items]) {
+        const d = applyStoreItems(gameData, m.id, ids);
+        for (const b of d.boats.boats as unknown as { gun_battery?: { label_ja?: string } | null }[]) if (typeof b.gun_battery?.label_ja === 'string') labels.add(b.gun_battery.label_ja);
+      }
+    }
+    expect(labels.size).toBeGreaterThan(3);
+    for (const l of labels) expect(gunLabelEn(l), l).toMatch(ALLOWED);
   });
 });
 

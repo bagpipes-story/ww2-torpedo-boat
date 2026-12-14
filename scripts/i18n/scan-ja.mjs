@@ -79,6 +79,7 @@ export const CARRIED_OWNERS = {
   'ui/anchor-result.ts:anchorShipNameJa': '記録の名から艦の名を取り出す（英語の表の鍵になる）',
   'ui/hud-lines.ts:STATUS_LIT': 'import の時に作る 3 行目の表（日本語の側の statusLineJa だけが読む）',
   'ui/hud-lines.ts:STATUS_LABEL': '同上',
+  'config/custom-loadout.ts:withHeavyGun': 'ストアの重い砲を足した砲の組の名（data の label_ja。英語は i18n/en/briefing の gunLabelEn が区切りと語を英語にする＝tests/i18n-us-s5）',
   'ui/evac-announce.ts:planesJa': '予告の行の機数の日本語（形の決めに使う。下と同じ）',
   'ui/evac-announce.ts:evacAnnounceJa': '予告の行の形を日本語の幅で決める（英語は ui/evac-announce の evacAnnounceForm が形だけを読む＝v0.11.0 S4b）',
 };

@@ -4,6 +4,7 @@
 // 交換と装着の入り切りは保存（systems/store-storage。交換は点を引くのと持ち物に足すのを 1 回の setItem）してから作り直す（格子の状態・財布を組み直す＝Title のタブと同じ作法）。
 // v0.10.2: 殴り込みが開いている端末は左上にタブ「艇の装備」「殴り込み」（題の代わり。味方は data の別の表 allies・前の品の後でしか交換できない・装着の入り切りは無い）。1 枚の中身と主ボタンは
 // ui/store-entries（v0.9 の主ボタンの決めもそこへ移した）。編成の画面の「味方を足す」から来た時は味方のタブで開き、右上は「← 編成」（来る所はみな init を明示して渡す＝Phaser は省くと前回の物を使い回す）。
+// v0.11.0 S6: 英語（札は ui/store-entries-en、語は i18n/en/store の STORE_EN）。言語は Title でしか替わらない＝札は create の 1 回だけ組む（今の言語で）。
 import Phaser from 'phaser';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, REGISTRY_KEY_DATA, RENDER_SCALE, SCENE_KEYS } from '../config/game-config';
 import { getGameData } from '../config/game-data';
@@ -19,8 +20,13 @@ import { raidIsOpen } from '../systems/raid-entry';
 import { loadStoreState, purchaseStoreAlly, purchaseStoreItem, setStoreItemEquipped } from '../systems/store-storage';
 import { MenuButton, addBuildLabel, menuWrapStyle } from '../ui/menu-ui';
 import { STORE_TABS, storeAllyHintJa, storeEntriesOf, storeEntryAction, storeEntryState, type StoreEntry, type StoreTab } from '../ui/store-entries';
+import { storeAllyHintEn, storeEntriesOfEn, storeEntryActionEn, storeEntryStateEn } from '../ui/store-entries-en';
 import { formatPoints, walletJa, type StoreCardTone } from '../ui/store-texts';
+import { walletEn } from '../ui/store-texts-en';
 import { rewardProgress } from '../systems/sortie-loadout';
+import { isEn, pick } from '../i18n/lang';
+import { STORE_EN } from '../i18n/en/store';
+import { EN_TITLE } from '../i18n/en/title';
 
 /** 来る時と作り直しの時に渡す物（選んでいた品・保存できなかった時の一言・タブ・右上の行き先） */
 interface StoreInit {
@@ -75,22 +81,24 @@ export class StoreScene extends Phaser.Scene {
     const tabbed = raidIsOpen(data); // 殴り込みが開いていなければタブは無い（v0.10.1 と同じ画面）
     if (!tabbed) this.tab = 'gear';
     this.state = loadStoreState(data);
-    this.entries = storeEntriesOf(data, this.tab, this.state.owned); // 味方は種類ごとに次の品（v0.10.3 IP1。交換の後の組み直しで次の品へ替わる）
+    this.entries = isEn() ? storeEntriesOfEn(data, this.tab, this.state.owned) : storeEntriesOf(data, this.tab, this.state.owned); // 味方は種類ごとに次の品（v0.10.3 IP1。交換の後の組み直しで次の品へ替わる）
     this.progress = rewardProgress(data);
     const n = this.entries.length;
     if (this.selected < 0 || this.selected >= n) this.selected = 0;
 
     addBuildLabel(this);
     // タブのある時は題を出さず一言の頭に「ストア ・ 」（タブは題の所＝Title の左上と同じ所。ビルド番号にかからない）
-    if (!tabbed) this.add.text(STORE_TITLE_X, STORE_TITLE_Y, STORE_TITLE_JA, hudTextStyle(STORE_TITLE_PX, HUD_COLOR_STRONG)).setDepth(DEPTH.hud);
-    const lead = !tabbed ? STORE_LEAD_JA : this.tab === 'ally' ? STORE_ALLY_LEAD_JA : STORE_LEAD_TABBED_JA;
+    if (!tabbed) this.add.text(STORE_TITLE_X, STORE_TITLE_Y, pick(STORE_TITLE_JA, STORE_EN.title), hudTextStyle(STORE_TITLE_PX, HUD_COLOR_STRONG)).setDepth(DEPTH.hud);
+    const lead = isEn() ? (!tabbed ? STORE_EN.lead : this.tab === 'ally' ? STORE_EN.allyLead : STORE_EN.leadTabbed) : !tabbed ? STORE_LEAD_JA : this.tab === 'ally' ? STORE_ALLY_LEAD_JA : STORE_LEAD_TABBED_JA;
     this.add.text(STORE_TITLE_X, tabbed ? STORE_LEAD_TABS_Y : STORE_LEAD_Y, lead, hudTextStyle(STORE_LEAD_PX, HUD_COLOR)).setDepth(DEPTH.hud);
     const wa = storeWalletAnchor(GAME_WIDTH);
-    this.add.text(wa.x, wa.y, walletJa(this.state.points), hudTextStyle(STORE_WALLET_PX, HUD_COLOR_STRONG)).setOrigin(1, 0.5).setDepth(DEPTH.hud);
+    this.add.text(wa.x, wa.y, isEn() ? walletEn(this.state.points) : walletJa(this.state.points), hudTextStyle(STORE_WALLET_PX, HUD_COLOR_STRONG)).setOrigin(1, 0.5).setDepth(DEPTH.hud);
     if (tabbed) {
       STORE_TABS.forEach((t, i) => {
         const on = t === this.tab;
-        const spec = { ...storeTabRect(i), title: t === 'ally' ? STORE_TAB_ALLY_JA : STORE_TAB_GEAR_JA, titlePx: STORE_TAB_PX, sub: on ? STORE_TAB_SELECTED_SUB_JA : STORE_TAB_SUB_JA, subPx: STORE_TAB_SUB_PX };
+        const title = isEn() ? (t === 'ally' ? STORE_EN.tabAlly : STORE_EN.tabGear) : t === 'ally' ? STORE_TAB_ALLY_JA : STORE_TAB_GEAR_JA;
+        const sub = isEn() ? (on ? EN_TITLE.tabSelected : EN_TITLE.tabSub) : on ? STORE_TAB_SELECTED_SUB_JA : STORE_TAB_SUB_JA;
+        const spec = { ...storeTabRect(i), title, titlePx: STORE_TAB_PX, sub, subPx: STORE_TAB_SUB_PX };
         const b = new MenuButton(this, { ...spec, align: 'center' }, () => this.switchTab(t));
         b.setSelected(on);
         this.tabs.push(b);
@@ -101,7 +109,7 @@ export class StoreScene extends Phaser.Scene {
     const padY = storeCardPadY(n); // 7 品から 10・9 品から 5（v0.9.2）
     this.entries.forEach((e, i) => {
       const r = storeCardRect(i, n, GAME_WIDTH);
-      const st = storeEntryState(this.state, e, this.progress);
+      const st = isEn() ? storeEntryStateEn(this.state, e, this.progress) : storeEntryState(this.state, e, this.progress);
       const card = new MenuButton(
         this,
         { ...r, title: e.nameJa, titlePx: STORE_CARD_TITLE_PX, sub: e.subJa, subPx: STORE_CARD_SUB_PX, ...(padY !== undefined ? { padY } : {}), right: st.text, rightPx: STORE_CARD_STATE_PX, rightColor: TONE_COLOR[st.tone], align: 'left' },
@@ -114,11 +122,11 @@ export class StoreScene extends Phaser.Scene {
     const left = storeGridLeft(GAME_WIDTH);
     this.desc = this.add.text(left, storeGridBottom(n) + STORE_DESC_GAP, '', menuWrapStyle(STORE_DESC_PX, HUD_COLOR_STRONG, STORE_DESC_WRAP)).setDepth(DEPTH.hud);
     this.missions = this.add.text(left, 0, '', menuWrapStyle(STORE_DESC_PX, HUD_COLOR, STORE_DESC_WRAP)).setDepth(DEPTH.hud);
-    const hint = this.tab === 'ally' ? storeAllyHintJa(data) : STORE_HINT_JA;
+    const hint = isEn() ? (this.tab === 'ally' ? storeAllyHintEn(data) : STORE_EN.hint) : this.tab === 'ally' ? storeAllyHintJa(data) : STORE_HINT_JA;
     this.add.text(left, GAME_HEIGHT - STORE_MARGIN, hint, menuWrapStyle(STORE_HINT_PX, HUD_COLOR, STORE_DESC_WRAP)).setOrigin(0, 1).setDepth(DEPTH.hud);
 
-    this.action = new MenuButton(this, { ...storeActionRect(GAME_WIDTH), title: STORE_BUY_JA, titlePx: STORE_ACTION_PX, sub: '', align: 'center' }, () => this.onAction());
-    const backJa = this.backKey === SCENE_KEYS.raidMenu ? STORE_BACK_RAID_JA : STORE_BACK_JA;
+    this.action = new MenuButton(this, { ...storeActionRect(GAME_WIDTH), title: pick(STORE_BUY_JA, STORE_EN.buy), titlePx: STORE_ACTION_PX, sub: '', align: 'center' }, () => this.onAction());
+    const backJa = isEn() ? (this.backKey === SCENE_KEYS.raidMenu ? STORE_EN.backRaid : STORE_EN.back) : this.backKey === SCENE_KEYS.raidMenu ? STORE_BACK_RAID_JA : STORE_BACK_JA;
     this.back = new MenuButton(this, { ...storeBackRect(GAME_WIDTH), title: backJa, titlePx: STORE_BACK_PX, align: 'center' }, () => this.leave());
     this.select(this.selected);
     if (this.notice !== '') {
@@ -161,7 +169,7 @@ export class StoreScene extends Phaser.Scene {
     const e = this.entries[this.selected];
     const a = this.action;
     if (!e || !a) return;
-    const v = storeEntryAction(this.state, e, this.progress);
+    const v = isEn() ? storeEntryActionEn(this.state, e, this.progress) : storeEntryAction(this.state, e, this.progress);
     a.setTitle(v.title);
     a.setSub(v.sub);
     a.setEnabled(v.enabled);
@@ -173,7 +181,7 @@ export class StoreScene extends Phaser.Scene {
     const e = this.entries[this.selected];
     if (!e) return;
     const data = getGameData(this.registry, REGISTRY_KEY_DATA);
-    const v = storeEntryAction(this.state, e, this.progress);
+    const v = isEn() ? storeEntryActionEn(this.state, e, this.progress) : storeEntryAction(this.state, e, this.progress); // 言語で同じ act（英語は文だけ替わる）
     if (v.act === 'toggle') {
       setStoreItemEquipped(data, e.id, this.state.off.includes(e.id));
       this.rebuild('');
@@ -181,13 +189,13 @@ export class StoreScene extends Phaser.Scene {
     }
     if (v.act !== 'buy') return; // ご褒美・交換済み・前の品がまだ・点が足りない（主ボタンは押せない）
     if (!this.confirm) {
-      this.action?.setTitle(STORE_CONFIRM_JA);
-      this.action?.setSub(`${formatPoints(e.price)} 点 ・ もう一度押す`);
+      this.action?.setTitle(pick(STORE_CONFIRM_JA, STORE_EN.confirm));
+      this.action?.setSub(isEn() ? STORE_EN.confirmSub(e.price, formatPoints(e.price)) : `${formatPoints(e.price)} 点 ・ もう一度押す`);
       this.confirm = this.time.delayedCall(STORE_CONFIRM_MS, () => this.resetAction());
       return;
     }
     const r = e.ally ? purchaseStoreAlly(data, e.id) : purchaseStoreItem(data, e.id);
-    this.rebuild(r.ok && !r.saved ? STORE_SAVE_FAILED_JA : '');
+    this.rebuild(r.ok && !r.saved ? pick(STORE_SAVE_FAILED_JA, STORE_EN.saveFailed) : '');
   }
 
   private switchTab(t: StoreTab): void {
