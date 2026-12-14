@@ -359,13 +359,14 @@ describe('本文（魚雷の枝・通算・兵装）', () => {
       });
     }
   });
-  it('任務の固有の枝（大発の例）は日本語と同じ行のまま（S4・S5 まで）で、兵装の 1 行だけ英語', () => {
+  it('任務の固有の枝（大発の例）は v0.11.0 S5 から英語（同じ行の数・大きさ・節）で、兵装の 1 行も英語', () => {
     const hunt = { enemyId: 'daihatsu_barge', total: 6, sunk: 4, beached: 1, quota: 3, shots: 120, hits: 30, firstShotM: 812, firstShotBand: 'cruise', firstDetectM: 640, flashFirst: false, killMinM: 120, killMaxM: 540, mgHits: 3, mgDamage: 12, batteryEnabled: true, batteryInArcS: 34, batteryShots: 6, batteryHits: 1, batteryDamage: 20 };
     const arms = { shipRounds: 0, shipHits: 0, aaRounds: 99, downs: 1, downsSeaplane: 0, downsSortie: 0, blindTorpedoes: 1, blindKind: 'barge' } as unknown as ArmsResult;
     const r = mr({ missionType: 'barge_hunt', hunt: hunt as never, arms });
     const ja = resultBodyLines(r, false);
     const en = resultBodyLinesEn(r, false);
-    expect(en.slice(0, -1)).toEqual(ja.slice(0, -1));
+    expect(en.map((l) => [l.px, l.color, l.sectionAfter])).toEqual(ja.map((l) => [l.px, l.color, l.sectionAfter]));
+    expect(sp(en[0]!.text)).toBe('Barges destroyed 4 / 6 (quota 3 · landed 1)');
     expect(sp(en[en.length - 1]!.text)).toBe('AA 99 rounds, 1 down · 1 torpedo');
     expect(en[en.length - 1]!.px).toBe(ja[ja.length - 1]!.px);
   });

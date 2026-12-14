@@ -64,7 +64,7 @@ describe('2 行目「煙の中へ乱射されている」（ui/barrage-lines）'
     expect(clock).toContain('readonly barrage = new BarrageLineClock();');
     expect(clock).toContain('this.barrage.flags(t, nowMs)');
     expect(clock).toContain('this.barrage.shown(mode, nowMs);');
-    expect(code('src/ui/special-line.ts')).toContain('if (mode === MISSION_BARRAGE_EVENT) return BARRAGE_LINE;');
+    expect(code('src/ui/special-line.ts')).toContain('if (mode === MISSION_BARRAGE_EVENT) return pick(BARRAGE_LINE, BARRAGE_LINE_EN);'); // v0.11.0 S5: 英語の行
     expect(code('src/ui/mission-line-keys.ts')).toContain('mode === MISSION_BARRAGE_EVENT ? (strait?.barrage ? strait.barrage.key : 0)');
     expect(code('src/systems/mission-telemetry.ts')).toContain('t.smokeBarrage = g ? g.barrageNear : 0;');
     expect(code('src/systems/telemetry-create.ts')).toContain('smokeBarrage: 0,');

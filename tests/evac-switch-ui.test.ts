@@ -98,7 +98,7 @@ describe('ボタン・キー・HUD の配線（ソース）', () => {
     expect(b).toContain('const est = t.evac.enabled ? evacStatusKey(t.evac) : -1;');
     expect(b).toContain('this.statusText.setText(isEn() ? evacStatusLineEn(t.evac) : evacStatusLine(t.evac)).setColor(HUD_COLOR);'); // v0.11.0 S4b: 英語は ui/evac-lines-en
     expect(b.split('.text(').length - 1).toBe(4); // 速力・段・針路・3 行目（v0.6.10 と同じ 4 つ）
-    expect(readFileSync('src/ui/mission-line.ts', 'utf8').split('\n').length - 1).toBe(299); // v0.11.0 S3a: 英語の行の import 3 行と平常の行を hud-lines へ（+1）。S4a: 米PT・輸送隊・機関・哨戒機の英語の import 1 行（+1。ui/pt-lines-en が口）
+    expect(readFileSync('src/ui/mission-line.ts', 'utf8').split('\n').length - 1).toBe(309); // v0.11.0 S5: 大発の 5 つの行の英語の枝と import 1 行（+10）。v0.11.0 S3a: 英語の行の import 3 行と平常の行を hud-lines へ（+1）。S4a: 米PT・輸送隊・機関・哨戒機の英語の import 1 行（+1。ui/pt-lines-en が口）
     expect(src('src/ui/mission-line.ts')).toContain('specialLine(t, mode, this.ptClock)');
   });
 });

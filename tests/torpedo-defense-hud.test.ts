@@ -69,7 +69,7 @@ describe('2 行目「魚雷が敵の銃撃で爆発」（ui/torpedo-defense-line
     expect(clock).toContain('readonly tdef = new TorpedoDefenseLineClock();');
     expect(clock).toContain('this.tdef.flags(t, nowMs)');
     expect(clock).toContain('this.tdef.shown(mode, nowMs);');
-    expect(code('src/ui/special-line.ts')).toContain('if (mode === MISSION_TDEF_EVENT) return TORPEDO_DEFENSE_LINE;');
+    expect(code('src/ui/special-line.ts')).toContain('if (mode === MISSION_TDEF_EVENT) return pick(TORPEDO_DEFENSE_LINE, TORPEDO_DEFENSE_LINE_EN);'); // v0.11.0 S5: 英語の行
     expect(code('src/ui/mission-line-keys.ts')).toContain('mode === MISSION_TDEF_EVENT ? (strait?.tdef ? strait.tdef.key : 0)');
     expect(code('src/systems/mission-telemetry.ts')).toContain('t.torpedoesShotDown = g && g.torpedoDefense ? g.torpedoDefense.destroyed : 0;');
     expect(code('src/systems/telemetry-create.ts')).toContain('torpedoesShotDown: 0,');
