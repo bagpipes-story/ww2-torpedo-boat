@@ -34,6 +34,7 @@ import {
   ADRIFT_LINE, DETECT_RANGE_STEP_M, ESCORT_DISTANCE_STEP_M, GUN_DISTANCE_STEP_M, WAITING_LINE, bargeEventLine, bargeRunLine, bargeSightedLine, batteryLine, escortHitLine, escortLagLine, escortLostLine, friendlyLine, friendlyResultLine, gunLine,
   gunReloadStep, normalLineJa, shallowsLine, sightedFast, stormLine,
 } from './hud-lines';
+import { bargeEventLineEn, bargeRunLineEn, bargeSightedLineEn, batteryLineEn, gunLineEn } from './barge-lines-en';
 import { ADRIFT_LINE_EN, WAITING_LINE_EN, escortHitLineEn, escortLagLineEn, escortLostLineEn, friendlyLineEn, friendlyResultLineEn, normalLineEn, shallowsLineEn, stormLineEn } from './hud-lines-en';
 import { airRaidTagJa, bargeHideTagKey, callLineText, clockKey, lineFitScale } from './dawn-lines';
 import { callLineTextEn } from './dawn-lines-en';
@@ -254,8 +255,17 @@ export class MissionLine {
         const l = mode === MISSION_ESCORT_LOST ? (isEn() ? escortLostLineEn(homeStep) : escortLostLine(homeStep)) : mode === MISSION_ESCORT_HIT ? (isEn() ? escortHitLineEn(t) : escortHitLine(t)) : isEn() ? escortLagLineEn(t, lagStep, shallowStep, stormWarn) : escortLagLine(t, lagStep, shallowStep, stormWarn);
         this.missionText.setText(l.text).setColor(l.color);
       } else if (mode === MISSION_GUN || mode === MISSION_BARGE_RUN || mode === MISSION_BARGE_EVENT || mode === MISSION_BARGE_SIGHTED || mode === MISSION_BATTERY) {
-        const l =
-          mode === MISSION_GUN
+        const l = isEn()
+          ? mode === MISSION_GUN
+            ? gunLineEn(t, distStep, escapeS, shallowStep)
+            : mode === MISSION_BARGE_RUN
+              ? bargeRunLineEn(t, escapeS, shallowStep)
+              : mode === MISSION_BARGE_SIGHTED
+                ? bargeSightedLineEn(t, sightStep * TARGET_MARKER_DISTANCE_STEP_M, shallowStep)
+                : mode === MISSION_BATTERY
+                  ? batteryLineEn(t, shallowStep)
+                  : bargeEventLineEn(t, event)
+          : mode === MISSION_GUN
             ? gunLine(t, distStep, escapeS, shallowStep)
             : mode === MISSION_BARGE_RUN
               ? bargeRunLine(t, escapeS, shallowStep)

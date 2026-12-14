@@ -33,6 +33,8 @@ import type { SmokeParams, SmokeState } from '../core/smoke';
 import { SURVIVOR_SHELL_GUN } from '../core/survivor-shelling';
 import { radToDeg } from '../core/units';
 import type { SplashPool } from './splash-pool';
+import { pick } from '../i18n/lang';
+import { BATTERY_LABEL_EN } from '../i18n/en/barge';
 
 export class ShoreBattery {
   readonly state: ShoreBatteryState;
@@ -104,7 +106,7 @@ export class ShoreBattery {
     this.base = scene.add.image(p.x, p.y, TEXTURE_KEYS.shoreBattery).setDisplaySize(BATTERY_ART_SIZE_M * artScale, BATTERY_ART_SIZE_M * artScale).setDepth(DEPTH.destroyer);
     this.gun = scene.add.image(p.x, p.y, TEXTURE_KEYS.shoreGun).setOrigin(0.5, gunOriginY).setScale(perPx * artScale).setDepth(DEPTH.destroyer + ADD_DEPTH_STEP);
     this.graphics = g;
-    this.label = scene.add.text(p.x, p.y + half + BATTERY_LABEL_GAP_M, BATTERY_LABEL, hudTextStyle(BATTERY_LABEL_FONT_PX, BATTERY_LABEL_COLOR)).setOrigin(0.5, 0).setDepth(DEPTH.destroyer);
+    this.label = scene.add.text(p.x, p.y + half + BATTERY_LABEL_GAP_M, pick(BATTERY_LABEL, BATTERY_LABEL_EN), hudTextStyle(BATTERY_LABEL_FONT_PX, BATTERY_LABEL_COLOR)).setOrigin(0.5, 0).setDepth(DEPTH.destroyer);
     for (let i = 0; i < BATTERY_SHELL_POOL_SIZE; i++) this.shellSprites.push(scene.add.image(0, 0, TEXTURE_KEYS.shell).setTint(BATTERY_SHELL_TINT).setScale(1 / RENDER_SCALE).setDepth(DEPTH.shell).setVisible(false));
     this.flash = scene.add.image(0, 0, TEXTURE_KEYS.muzzleFlash).setTint(BATTERY_SHELL_TINT).setScale((BATTERY_ART_FLASH_RADIUS_M * artScale) / EXPLOSION_RING_RADIUS_UNITS / RENDER_SCALE).setDepth(DEPTH.effects).setVisible(false); // IP1b: 24 → 62 m・0.12 → 0.24 秒
   }

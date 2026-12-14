@@ -13,6 +13,9 @@ import { OBJECTIVE_EVAC_EN } from '../i18n/en/evac';
 import { OBJECTIVE_LANDING_EN } from '../i18n/en/landing';
 import { OBJECTIVE_CONVOY_EN } from '../i18n/en/objective';
 import { isEn } from '../i18n/lang';
+import { OBJECTIVE_BARGE_EN } from '../i18n/en/barge';
+import { reconObjectiveTextEn } from './recon-lines-en';
+import { rescueMissionLineEn } from './rescue-lines-en';
 import { LD_DONE, LD_SUNK } from '../core/landing';
 import { RECON_PENDING, RECON_RELAYED, RECON_SENT, RECON_TRACKING } from '../core/recon-report';
 import { landingPct } from './landing-lines';
@@ -37,7 +40,7 @@ const FAIL = ` ・ ${OBJECTIVE_FAIL_JA}`;
 export const RESCUE_OBJECTIVE: ObjectiveSpec = {
   id: 'rescue',
   key: (t) => rescueMissionLineKey(t.rescue!),
-  text: (t) => rescueMissionLineJa(t.rescue!),
+  text: (t) => (isEn() ? rescueMissionLineEn(t.rescue!) : rescueMissionLineJa(t.rescue!)), // 英語は v0.11.0 S5 から ui/rescue-lines-en
   tone: (t) => (t.rescue!.delivered >= t.rescue!.objective ? OBJ_TONE_DONE : OBJ_TONE_NORMAL),
 };
 
@@ -118,6 +121,7 @@ export const RECON_OBJECTIVE: ObjectiveSpec = {
   },
   text: (t) => {
     const r = t.recon!;
+    if (isEn()) return reconObjectiveTextEn(r); // 英語（v0.11.0 S5。ui/recon-lines-en）
     const radio = r.radioBroken ? ' ・ 無線故障' : '';
     if (r.stage === RECON_SENT || r.stage === RECON_RELAYED) return `${OBJECTIVE_TAG_JA}報告済み${DONE}`;
     if (r.stage === RECON_PENDING) return `${OBJECTIVE_TAG_JA}報告: 無線故障 ・ 黄色い輪で中継`;
@@ -136,6 +140,7 @@ export const BARGE_OBJECTIVE: ObjectiveSpec = {
   id: 'barge',
   key: (t) => Math.min(31, t.bargesSunk) | (Math.min(31, t.bargesBeached) << 5) | (Math.min(31, t.bargesTotal) << 10),
   text: (t) => {
+    if (isEn()) return t.bargesSunk >= t.bargesQuota ? OBJECTIVE_BARGE_EN.done(t.bargesSunk, t.bargesQuota, bargesLeft(t)) : OBJECTIVE_BARGE_EN.going(t.bargesSunk, t.bargesQuota, t.bargesBeached, bargesLeft(t), t.bargesSunk + bargesLeft(t) < t.bargesQuota); // 英語（v0.11.0 S5。i18n/en/barge）
     const head = `${OBJECTIVE_TAG_JA}大発 撃破 ${t.bargesSunk}/${t.bargesQuota}`;
     if (t.bargesSunk >= t.bargesQuota) return `${head}${DONE} ・ 残り ${bargesLeft(t)}`;
     return `${head} ・ 上陸 ${t.bargesBeached} ・ 残り ${bargesLeft(t)}${t.bargesSunk + bargesLeft(t) < t.bargesQuota ? FAIL : ''}`;

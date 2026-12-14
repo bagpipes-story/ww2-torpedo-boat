@@ -7,6 +7,8 @@ import type Phaser from 'phaser';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS, artImageScale } from '../config/game-config';
 import { RELAY_LABEL_UP_M, RELAY_RING_TEXT, RELAY_RING_TINT, RELAY_SECTION_BOATS, RELAY_SECTION_DEPTH } from '../config/recon-hud-config';
 import { HOME_LABEL_FONT_PX, RETURN_RING_ALPHA, RETURN_RING_TEX_RADIUS_UNITS, hudTextStyle } from '../config/ui-config';
+import { isEn } from '../i18n/lang';
+import { relayRingLabelEn } from '../i18n/en/recon';
 
 export class RelayRingView {
   private readonly ring: Phaser.GameObjects.Image;
@@ -22,7 +24,7 @@ export class RelayRingView {
       .setTint(RELAY_RING_TINT)
       .setAlpha(RETURN_RING_ALPHA)
       .setDepth(DEPTH.returnRing);
-    this.label = scene.add.text(relay.x, relay.y - RELAY_LABEL_UP_M, relay.labelJa, hudTextStyle(HOME_LABEL_FONT_PX, RELAY_RING_TEXT)).setOrigin(0.5).setAlpha(RETURN_RING_ALPHA).setDepth(DEPTH.returnRing);
+    this.label = scene.add.text(relay.x, relay.y - RELAY_LABEL_UP_M, isEn() ? relayRingLabelEn(relay.labelJa) : relay.labelJa, hudTextStyle(HOME_LABEL_FONT_PX, RELAY_RING_TEXT)).setOrigin(0.5).setAlpha(RETURN_RING_ALPHA).setDepth(DEPTH.returnRing);
   }
 
   destroy(): void {

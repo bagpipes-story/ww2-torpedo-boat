@@ -17,7 +17,8 @@ import { escortResultLineEn } from './hud-lines-en';
 import { landingHeadEn } from './landing-result-en';
 import type { MissionResult } from './mission-result';
 import { ptHeadEn } from './pt-lines-en';
-import { rescueHeadJa, rescueHeadingEn, rescueTimeLineJa } from './rescue-result';
+import { rescueHeadingEn } from './rescue-result';
+import { rescueHeadEn, rescueTimeLineEn } from './rescue-lines-en';
 import { resultDawnSuffixS, resultEvadeLostAtDawn, resultHeadingEn } from './result-heading';
 import { resultRingStepM } from './result-lines';
 import { resultCustomTagEn, storeResultPartEn } from './store-texts';
@@ -105,14 +106,14 @@ export function resultTailLinesEn(r: MissionResult, score: ScoreBreakdown, scori
   const head = h
     ? r.objectiveDone ? HEAD_EN.bargesMet : HEAD_EN.bargesMissed
     : r.rescue
-      ? rescueHeadJa(r.rescue)
+      ? rescueHeadEn(r.rescue)
       : r.escort
         ? r.objectiveDone ? HEAD_EN.vipDelivered : r.escort.sunk ? HEAD_EN.vipLost : HEAD_EN.vipShort
         : r.pt
           ? r.convoy ? convoyHeadEn(r.convoy, ptHeadEn(r.pt)) : r.landing ? landingHeadEn(r.landing, ptHeadEn(r.pt)) : ptHeadEn(r.pt)
           : r.patrol || r.evac ? '' : resultShipsEn(r);
   out.push(statusLineEn(head, r.evac ? POINTS_EN.coverStatus : POINTS_EN.return, resultReturnEn(r.reason, r.returned), Math.ceil(r.hpLeft), r.hpMax, r.crewAlive, r.crewTotal, r.fuelLeftPct, r.fuelAtFirstLaunchPct, Math.round(r.elapsedS)));
-  for (const l of [r.raidLine, ...(r.evac ? evacTimeLinesEn(r.evac, r.dawn, r.reason, r.returned) : [r.rescue ? rescueTimeLineJa(r.dawn, r.returned) : dawnResultLineEn(r.dawn, r.returned, r.reason === 'cleared')])]) if (l) out.push(l);
+  for (const l of [r.raidLine, ...(r.evac ? evacTimeLinesEn(r.evac, r.dawn, r.reason, r.returned) : [r.rescue ? rescueTimeLineEn(r.dawn, r.returned) : dawnResultLineEn(r.dawn, r.returned, r.reason === 'cleared')])]) if (l) out.push(l);
   if (r.escort) out.push(escortResultLineEn(r.escort, r.detections, r.destroyerSunk));
   if (r.friendlyEnabled) out.push(resultFriendlyLineEn(r));
   if (r.seaplaneEnabled) out.push(seaplaneResultLineEn(r));

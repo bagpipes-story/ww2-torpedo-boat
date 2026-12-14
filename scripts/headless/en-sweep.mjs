@@ -6,7 +6,7 @@
 // S2: Briefing は史実メモの下端（値の列の字の下端の一番下）が出撃のボタンの上 8 px（576）より上かも見る（英語は 20 px の行・18 px の史実メモ）。
 // S3a: 任務の共通の HUD（us_02 の夜と夜明けの帯・jp_06 の夜明けの空襲）。任務の固有の文（僚艇・大発・レーダー・救助・揚陸など）は S4・S5 で件を足す。
 // S3b: Result（us_02 と jp_06 を本当の endMission で終える＋材料を書き換えて作り直す＝沈没と帰投地点まで・達成と杯・ストアの点とご褒美・乗員・暴風・味方機・水上機・夜明けの行）。
-// S4a: jp_01（ノーマル・ハード）・jp_02・jp_05 の HUD と Result（輸送隊・隼艇・米PT・機関・夜の哨戒機の文と世界の札・端の印）。S4a の後: us_01 の僚艇。S4b: jp_03・jp_04（ノーマルとハード）の HUD と Result。
+// S4a: jp_01（ノーマル・ハード）・jp_02・jp_05 の HUD と Result（輸送隊・隼艇・米PT・機関・夜の哨戒機の文と世界の札・端の印）。S4a の後: us_01 の僚艇。S4b: jp_03・jp_04（ノーマルとハード）の HUD と Result。S5: us_03〜us_07（ノーマルとハード）と史実モードの HUD と Result。
 // 選び（環境変数）: SITE=<site>・W=1280,1560・JOBS=3・ONLY=<件の名の一部>・SHOTS=<dir>（件ごとに画面写し）。終了コード 1 は違反・ページのエラーのどれか。
 // 実行: SITE=<site> [W=1280,1560] [JOBS=3] [ONLY=title] [SHOTS=<dir>] node scripts/headless/en-sweep.mjs
 import { mkdirSync } from 'node:fs';
@@ -160,6 +160,13 @@ const CASES = [
   // S4a の後（実機の指摘 2026-12-14）: us_01 の僚艇（海の上の札・2 行目・任務の行・Result の行。僚艇が沈んだ Result も）
   { name: 'hud/us_01', query: 'mission=us_01&lang=en&seed=1&dawn=60', steps: ['run:120', 'audit', 'run:900', 'audit', 'run:900', 'audit', 'run:900', 'audit'] },
   { name: 'result/us_01', query: 'mission=us_01&lang=en&seed=1&dawn=25', steps: ['run:1800', 'end:returned', 'run:30', 'audit', 'result:{"escort":{"hpLeft":0,"hpMax":90,"hits":5,"damage":90,"maxDistM":512,"sunk":true,"sunkAtS":211}}', 'run:10', 'audit'] },
+  // S5: 米の任務の固有の文（us_03 の大発と沿岸砲・us_04 のレーダーと海峡・us_05 の報告と中継・us_06 の止まった艦・us_07 の救助）のノーマルとハード、史実モード（乱射・魚雷への射撃の行）。
+  // 夜明け（救助の時間）を早めて呼びかけと帯も出す。Result は帰投と沈没
+  { name: 'hud/us_03n', query: 'mission=us_03&lang=en&seed=1&barges=near&dawn=60', steps: ['run:60', 'audit', 'run:600', 'audit', 'run:900', 'audit', 'run:900', 'audit', 'run:900', 'audit'] },
+  ...[['us_03', ''], ['us_04', ''], ['us_04', '&hard'], ['us_05', ''], ['us_05', '&hard'], ['us_06', ''], ['us_06', '&hard'], ['us_07', ''], ['us_07', '&hard'], ['us_02', '&historical'], ['us_06', '&historical']].flatMap(([id, opt]) => [
+    { name: `hud/${id}${opt === '&hard' ? 'h' : opt === '&historical' ? 'hist' : ''}`, query: `mission=${id}&lang=en&seed=1${opt}&dawn=60`, steps: ['run:120', 'audit', 'run:900', 'audit', 'run:900', 'audit', 'run:900', 'audit', 'run:900', 'audit'] },
+    { name: `result/${id}${opt === '&hard' ? 'h' : opt === '&historical' ? 'hist' : ''}`, query: `mission=${id}&lang=en&seed=1${opt}&dawn=25`, steps: ['run:1800', 'end:returned', 'run:30', 'audit', 'result:{"reason":"destroyed","returned":false,"objectiveDone":false,"ringDistM":1234,"hpLeft":0}', 'run:10', 'audit'] },
+  ]),
 ];
 
 /** 任務を終える（MissionScene の endMission＝本当の終わりの道） */

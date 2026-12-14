@@ -7,6 +7,8 @@ import { DEPTH, artImageScale } from '../config/game-config';
 import { ESCORT_LABEL_FONT_PX, ESCORT_LABEL_OFFSET_M, ESCORT_TEXT_COLOR, ESCORT_TINT, hudTextStyle } from '../config/ui-config';
 import { FRIENDLY_LABEL_MERGE_M } from '../config/rescue-art-config';
 import { friendlyVisible, type FriendlyState } from '../core/friendly-boats';
+import { isEn } from '../i18n/lang';
+import { FRIENDLY_BOAT_LABEL_EN } from '../i18n/en/rescue';
 
 export class FriendlyBoatsView {
   private readonly imgs: Phaser.GameObjects.Image[] = [];
@@ -19,7 +21,7 @@ export class FriendlyBoatsView {
     const style = hudTextStyle(ESCORT_LABEL_FONT_PX, ESCORT_TEXT_COLOR);
     for (let i = 0; i < st.n; i++) {
       this.imgs.push(scene.add.image(st.x[i]!, st.y[i]!, textureKey).setTint(ESCORT_TINT).setScale(sc).setDepth(DEPTH.playerBoat).setVisible(false));
-      this.labels.push(scene.add.text(st.x[i]!, st.y[i]! - ESCORT_LABEL_OFFSET_M, labelJa, style).setOrigin(0.5, 1).setDepth(DEPTH.playerBoat).setVisible(false));
+      this.labels.push(scene.add.text(st.x[i]!, st.y[i]! - ESCORT_LABEL_OFFSET_M, isEn() ? FRIENDLY_BOAT_LABEL_EN : labelJa, style).setOrigin(0.5, 1).setDepth(DEPTH.playerBoat).setVisible(false)); // 英語は v0.11.0 S5（1 隻の札＝単数）
     }
     this.shown = new Uint8Array(st.n);
     this.labelShown = new Uint8Array(st.n);

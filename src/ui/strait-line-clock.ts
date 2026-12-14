@@ -10,6 +10,8 @@ import type { BoatTelemetry } from '../core/boat-telemetry';
 import { MISSION_BOW_ON, MISSION_RADAR_EVENT, MODE_FLAG_BOW_ON, MODE_FLAG_RADAR_EVENT } from './mission-mode';
 import { RADAR_EV_FIRST, RADAR_EV_NEW, RADAR_EV_NONE, RADAR_EV_RETURN, RADAR_EV_VILA, radarEventLineJa, radarLostAtEastEdge, radarNewAtEastEdge } from './radar-lines';
 import { AnchorLineClock } from './anchor-lines';
+import { isEn } from '../i18n/lang';
+import { radarEventLineEn } from './strait-lines-en';
 import { ReconLineClock } from './recon-lines';
 import { UnderLineClock } from './under-lines';
 import { BarrageLineClock } from './barrage-lines';
@@ -127,7 +129,7 @@ export class StraitLineClock {
 
   /** 出来事を出す（今出していなければ今から、出している間は後ろに 1 つ。文は今のテレメトリから 1 回だけ組む） */
   private push(kind: number, t: BoatTelemetry): void {
-    const text = radarEventLineJa(kind, t.radar);
+    const text = isEn() ? radarEventLineEn(kind, t.radar) : radarEventLineJa(kind, t.radar); // 英語（v0.11.0 S5。ui/strait-lines-en）
     if (this.radarKind === RADAR_EV_NONE) {
       this.start(kind, text);
       return;

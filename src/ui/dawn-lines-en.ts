@@ -1,6 +1,6 @@
 // 夜明けの HUD の英語（v0.11.0 S3a）: ui/dawn-lines の clockJa・dawnCallLabel・callLineText・strikeLine・dawnBannerLines・shipsGoneStatusJa と同じ分かれ・同じ色で、
 // 句は i18n/en/hud。呼ぶ側（ui/dawn-clock・ui/mission-line・ui/mission-line-air・ui/dawn-banner・ui/boat-hud）が isEn() ? 英語 : 日本語 で選ぶ。キーは日本語と同じ（clockKey・strikeKey）。
-// 任務の固有の枝（救助 us_07・輸送隊 jp_01・揚陸 jp_04・報告 us_05・昼の退避 jp_03 の帯・止まった艦 us_06 の帯）は S4・S5 まで日本語の関数へ渡す（英語の画面にまだ日本語が出る所）。
+// 任務の固有の枝（輸送隊 jp_01・揚陸 jp_04・昼の退避 jp_03 の帯は S4、救助 us_07・報告 us_05・止まった艦 us_06 の帯は S5）も英語（日本語の関数へは渡さない）。
 // Result の夜明けの行（dawnResultLine の英語）は v0.11.0 S3b。Phaser・DOM を読まない。
 import { HOME_MARKER_DISTANCE_STEP_M, HUD_COLOR_STRONG, HUD_COLOR_WARN, PLANE_DISTANCE_STEP_M } from '../config/hud-text-config';
 import { AS_T_FALLING, AS_T_INBOUND, AS_T_ORBIT, AS_T_RUN } from '../core/air-strike';
@@ -15,7 +15,11 @@ import {
 import { dirEn } from '../i18n/en/briefing';
 import { SEP } from '../i18n/en/format';
 import { DAWN_RESULT_EN } from '../i18n/en/result';
-import { RESULT_DODGE_SHOWN, callLineText, clockJa, dawnBannerLines } from './dawn-lines';
+import { RESULT_DODGE_SHOWN } from './dawn-lines';
+import { anchorWithdrawEn } from './anchor-lines-en';
+import { reconCallEn } from './recon-lines-en';
+import { rescueBannerLinesEn, rescueCallHeadEn } from './rescue-lines-en';
+import { rescueClockEn } from '../i18n/en/rescue';
 import { convoyLeftStep, convoyWaiting } from './convoy-lines';
 import { convoyCallEn, convoyWaitShoreEn } from './convoy-lines-en';
 import { evacSettleBannerLinesEn } from './evac-lines-en';
@@ -25,9 +29,9 @@ import { mssJa } from './evac-text';
 import type { HudLine } from './hud-lines';
 import { callLabelEn, withWarningsEn } from './hud-lines-en';
 
-/** 左上の時計（clockJa の英語）。救助の任務（us_07）の時計は S5 まで日本語 */
+/** 左上の時計（clockJa の英語）。救助の任務（us_07）は v0.11.0 S5 から英語（i18n/en/rescue） */
 export function clockEn(t: BoatTelemetry): string {
-  if (t.rescue) return clockJa(t);
+  if (t.rescue) return rescueClockEn(t.dawn.reached, t.dawn.reached ? mssJa(Math.floor(t.dawn.daylightS)) : mssJa(Math.max(0, Math.ceil(t.timeLeftS))));
   if (t.dawn.dayStart) return t.dawn.reached ? raidClockAfterEn(mssJa(Math.floor(t.dawn.daylightS))) : raidClockLeftEn(mssJa(Math.max(0, Math.ceil(t.timeLeftS))));
   return t.dawn.reached ? dawnClockAfterEn(Math.floor(t.dawn.daylightS)) : dawnClockBeforeEn(Math.max(0, Math.ceil(t.timeLeftS)));
 }
@@ -39,10 +43,10 @@ export function dawnCallLabelEn(call: number, gunMission: boolean, air: number, 
   return callLabelEn(call, gunMission, convoyEn);
 }
 
-/** 呼びかけの行（callLineText の英語）。輸送隊（jp_01）の決着の語と決着の前の夜明け近しの待ちも英語（v0.11.0 S4a）。揚陸（jp_04）は S4b から英語。救助・報告の任務は S5 まで日本語 */
+/** 呼びかけの行（callLineText の英語）。輸送隊（jp_01）の決着の語と決着の前の夜明け近しの待ちも英語（v0.11.0 S4a）。揚陸（jp_04）は S4b から英語。救助・報告の任務は S5 から英語 */
 export function callLineTextEn(t: BoatTelemetry, call: number, homeStep: number): string {
-  if (t.rescue || t.recon) return callLineText(t, call, homeStep);
-  const head = dawnCallLabelEn(call, t.gunMission, t.dawn.reached ? t.dawn.air : DAWN_AIR_NONE, t.convoy.enabled ? convoyCallEn(t.convoy) : t.landing.enabled ? landingCallEn(t.landing) : '');
+  if (t.rescue) return `${rescueCallHeadEn(t)}${returnHomeEn(homeStep * HOME_MARKER_DISTANCE_STEP_M)}`; // 救助の任務（v0.11.0 S5。ui/rescue-lines-en）
+  const head = dawnCallLabelEn(call, t.gunMission, t.dawn.reached ? t.dawn.air : DAWN_AIR_NONE, t.convoy.enabled ? convoyCallEn(t.convoy) : t.landing.enabled ? landingCallEn(t.landing) : reconCallEn(t));
   if (call === CALL_DAWN && convoyWaiting(t.convoy)) return `${head}${convoyWaitShoreEn(convoyLeftStep(t.convoy))}`;
   if (landingCallWaits(t.landing, call)) return `${head}${landingWaitCallEn(call, landingLeftS(t.landing), t.ally)}`;
   return `${head}${returnHomeEn(homeStep * HOME_MARKER_DISTANCE_STEP_M)}`;
@@ -86,8 +90,8 @@ function withdrawBannerEn(t: BoatTelemetry): string {
 export function dawnBannerLinesEn(t: BoatTelemetry): readonly string[] {
   const d = t.dawn;
   if (d.dayStart && t.evac.enabled && !t.rescue) return evacSettleBannerLinesEn(t.evac, d.air === DAWN_AIR_ENEMY && d.strikeEnabled ? dawnRaidSubEn(d.nameJa, d.count, d.fromJa) : '');
-  if (t.rescue || t.anchor) return dawnBannerLines(t);
-  const withdraw = withdrawBannerEn(t);
+  if (t.rescue) return rescueBannerLinesEn(t); // 救助の任務（v0.11.0 S5。ui/rescue-lines-en）
+  const withdraw = anchorWithdrawEn(t, withdrawBannerEn(t)); // 止まった艦の任務（v0.11.0 S5。ui/anchor-lines-en。ほかの任務は同じ文）
   if (d.air === DAWN_AIR_ENEMY && d.strikeEnabled) {
     const sub = dawnRaidSubEn(d.nameJa, d.count, d.fromJa);
     if (d.vip && t.escortEnabled && !t.escortSunk) return [DAWN_BANNER_EN.raid, sub, DAWN_BANNER_EN.escort];

@@ -13,6 +13,8 @@ import type { BoatTelemetry } from '../core/boat-telemetry';
 import { EdgeMarker } from './edge-marker';
 import { avoidCorner, separateMarker, type MarkerRect, type MarkerShift } from './marker-separation';
 import { pickRadarEdgeBlip, radarRightEdgeShift, type RadarPick, type RadarPickScreen } from './radar-marker-pick';
+import { pick } from '../i18n/lang';
+import { RADAR_MARKER_EN } from '../i18n/en/strait';
 
 /** 緑の印が止まる縁の矩形（赤い「敵」の印と同じ上の余白・ラベルは矢印の下） */
 const RADAR_MARKER_RECT: MarkerRect = { left: TARGET_MARKER_MARGIN, top: TARGET_MARKER_TOP_MARGIN, right: GAME_WIDTH - TARGET_MARKER_RIGHT_MARGIN, bottom: GAME_HEIGHT - TARGET_MARKER_MARGIN };
@@ -25,7 +27,7 @@ export class RadarEdgeMarker {
 
   constructor(scene: Phaser.Scene) {
     this.m = new EdgeMarker(scene, {
-      textureKey: RADAR_MARKER_TEX_KEY, labelPrefix: RADAR_MARKER_LABEL_JA, stepM: RADAR_MARKER_STEP_M, labelAbove: false, roundUp: true,
+      textureKey: RADAR_MARKER_TEX_KEY, labelPrefix: pick(RADAR_MARKER_LABEL_JA, RADAR_MARKER_EN), stepM: RADAR_MARKER_STEP_M, labelAbove: false, roundUp: true,
       topMargin: TARGET_MARKER_TOP_MARGIN, color: RADAR_MARKER_TEXT_COLOR, labelInset: RADAR_MARKER_LABEL_INSET_PX,
     });
   }

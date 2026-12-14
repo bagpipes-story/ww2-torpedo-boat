@@ -71,7 +71,7 @@ export const friendlyNearEn = (n: number): string => `Friendly plane inbound · 
 export const friendlyGoneEn = (n: number): string => `Friendly plane gone · Friendly fire ${n}×`;
 
 /** 攻撃中・識別中の行の後ろの警告 */
-export const WARN_EN = { shoreGuns: `${SEP}Shore guns!`, shoreArc: `${SEP}In shore-gun arc` } as const;
+export const WARN_EN = { shoreGuns: `${SEP}Shore guns!`, shoreArc: `${SEP}Shore-gun arc` } as const;
 export const warnShoalNearEn = (meters: number): string => `${SEP}Shoal ${m(meters)}, slow`;
 export const warnShoalInEn = (k: number): string => `${SEP}Shoal: max ${kt(k)}`;
 export const warnStormEn = (k: number): string => `${SEP}Storm: max ${kt(k)}`;
@@ -282,3 +282,10 @@ export const debugSummaryEn = (version: string | number, timeScale: number, gal:
 // ---------- 輸送船を砲で沈める出来事（ui/gunfire-lines。重い組の砲＝us_02・us_06 の Elco 80 と us_01 のストアの砲） ----------
 
 export const GUNFIRE_EN = { fire: 'Transport on fire! Keep firing', blast: 'Transport fuel exploded! Sunk', burnt: 'Transport engulfed in flames! Sunk' } as const;
+
+// ---------- 史実モードの 2 行目（ui/barrage-lines・ui/torpedo-defense-lines。v0.11.0 S5） ----------
+
+/** 煙の中へ乱射されている（BARRAGE_LINE_JA） */
+export const BARRAGE_EN = 'Enemy firing blind into your smoke';
+/** 魚雷が敵の銃撃で爆発（TORPEDO_DEFENSE_LINE_JA。Result の torpedoDefenseResultEn と同じ語） */
+export const TORPEDO_DEFENSE_EN = 'Torpedo destroyed by enemy fire';

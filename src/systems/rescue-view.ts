@@ -27,6 +27,8 @@ import { FriendlyBoatsView } from './friendly-boats-view';
 import { gunMountsForSprite } from './mount-shells';
 import type { SplashPool } from './splash-pool';
 import type { WorldSetup } from './world-setup';
+import { isEn } from '../i18n/lang';
+import { rescueNameEn, survivorsLabelEn } from '../i18n/en/rescue';
 
 /** 読む救助の世界の部分（systems/world-rescue の WorldRescue がそのまま満たす） */
 export interface RescueViewSource {
@@ -97,10 +99,10 @@ export class RescueView {
     this.corryHeading = r.corry.headingDeg;
     this.corry = scene.add.image(r.corry.x, r.corry.y, RESCUE_TEX_ALLY_SHIP).setScale(shipScale * CORRY_LIST_SCALE_X, shipScale).setAngle(r.corry.headingDeg).setTint(CORRY_TINT).setAlpha(CORRY_ALPHA_FROM).setDepth(DEPTH.destroyer);
     const style = hudTextStyle(SHIP_LABEL_FONT_PX, SHIP_LABEL_COLOR);
-    this.labels.push(scene.add.text(r.fitch.x, r.fitch.y + this.fitch.displayHeight / 2 + SHIP_LABEL_GAP, r.fitch.labelJa, style).setOrigin(0.5, 0).setDepth(DEPTH.destroyer));
+    this.labels.push(scene.add.text(r.fitch.x, r.fitch.y + this.fitch.displayHeight / 2 + SHIP_LABEL_GAP, isEn() ? rescueNameEn(r.fitch.labelJa) : r.fitch.labelJa, style).setOrigin(0.5, 0).setDepth(DEPTH.destroyer));
     // コリーの名は今夜の群の札・絵と重ならない候補の所（v0.8.5 S4。ui/rescue-label-spot。S2 は艦の真下 80 m で南の群の札に重なった）
     const spot = corryLabelSpot(r.corry.x, r.corry.y, src.state, SURVIVOR_LABEL_DY, SURVIVOR_TEX_UNITS / 2, { x: 0, y: 0 });
-    this.labels.push(scene.add.text(spot.x, spot.y, r.corry.labelJa, style).setOrigin(0.5, 0).setDepth(DEPTH.destroyer));
+    this.labels.push(scene.add.text(spot.x, spot.y, isEn() ? rescueNameEn(r.corry.labelJa) : r.corry.labelJa, style).setOrigin(0.5, 0).setDepth(DEPTH.destroyer));
     // 生存者の群（今夜の位置）と人数の札
     const st = src.state;
     const sc = rescueArtScale();
@@ -160,7 +162,7 @@ export class RescueView {
         continue;
       }
       img.setFrame(`p${Math.min(left, SURVIVOR_HEADS_MAX) - 1}`).setVisible(true);
-      txt.setText(`${left} 名`).setVisible(true);
+      txt.setText(isEn() ? survivorsLabelEn(left) : `${left} 名`).setVisible(true);
     }
     const m = this.src.mines;
     if (!m) return;

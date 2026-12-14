@@ -1,6 +1,6 @@
 // 任務の共通の 2 行目の英語（v0.11.0 S3a）: ui/hud-lines の callLabel・withWarnings・friendlyLine・friendlyResultLine・seaplaneLine・stormLine・shallowsLine・
 // WAITING_LINE・ADRIFT_LINE・normalLineJa と同じ分かれ・同じ色で、句は i18n/en/hud。呼ぶ側（ui/mission-line・ui/mission-line-air）が isEn() ? 英語 : 日本語 で選ぶ。
-// 大発（us_03）の行は S5（それまで日本語の関数のまま）。僚艇（us_01）の 2 行目と Result の行は S4a の後（実機の指摘）に escort*LineEn。Phaser・DOM を読まない（文を組むだけ。呼ぶ側がキーでキャッシュする）。
+// 大発（us_03）の行は S5 から ui/barge-lines-en。僚艇（us_01）の 2 行目と Result の行は S4a の後（実機の指摘）に escort*LineEn。Phaser・DOM を読まない（文を組むだけ。呼ぶ側がキーでキャッシュする）。
 import { HOME_COLOR_TEXT, HOME_MARKER_DISTANCE_STEP_M, HUD_COLOR_STRONG, HUD_COLOR_WARN, PLANE_DISTANCE_STEP_M, SHALLOW_WARN_STEP_M } from '../config/hud-text-config';
 import type { BoatTelemetry } from '../core/boat-motion';
 import { DAWN_AIR_ENEMY } from '../core/dawn-air';
@@ -14,6 +14,7 @@ import {
   planeSpottedEn, planeWakeEn, shipsSunkEn, shoalInEn, shoalNearEn, stormForecastEn, stormInEn, stormInFastEn, stormNearEn, stormNearFastEn, transportEn, warnShoalInEn, warnShoalNearEn, warnStormEn,
 } from '../i18n/en/hud';
 import { ESCORT_EN, ESCORT_RESULT_EN } from '../i18n/en/escort';
+import { bargeHintEn } from '../i18n/en/barge';
 import { ESCORT_DISTANCE_STEP_M, type HudLine } from './hud-lines';
 
 /** 「帰投せよ」の理由（callLabel の英語）。convoyEn は輸送隊の決着の語（v0.11.0 S4a。ui/convoy-lines-en の convoyCallEn。無い任務は ''） */
@@ -93,11 +94,12 @@ export function shallowsLineEn(t: BoatTelemetry, shallowStep: number): HudLine |
 export const WAITING_LINE_EN: Readonly<HudLine> = { text: WAITING_EN, color: HUD_COLOR_STRONG };
 export const ADRIFT_LINE_EN: Readonly<HudLine> = { text: ADRIFT_EN, color: HUD_COLOR_WARN };
 
-/** 平常の行（normalLineJa の英語）。大発の任務（us_03）の狩り場の手引きは S5（それまでは撃破の数だけ） */
+/** 平常の行（normalLineJa の英語）。大発の任務（us_03）は見えている大発が無く残りがあれば狩り場の手引き（v0.11.0 S5。i18n/en/barge） */
 export function normalLineEn(t: BoatTelemetry, forecastM: number): string {
   const forecast = t.stormState === STORM_AHEAD ? stormForecastEn(t.stormNorth, forecastM) : '';
+  const hint = t.gunMission && !t.enemySighted && t.bargesSunk + t.bargesBeached < t.bargesTotal;
   const ships = (t.shipsTotal > 1 ? shipsSunkEn(t.shipsSunk, t.shipsTotal) : '') + (t.transportEnabled ? transportEn(t.transportSunk) : '');
-  const score = t.gunMission ? bargesEn(t.bargesSunk, t.bargesQuota) : `${hitsEn(t.hits)}${ships}`;
+  const score = t.gunMission ? (hint ? bargeHintEn(t.bargeHint) : bargesEn(t.bargesSunk, t.bargesQuota)) : `${hitsEn(t.hits)}${ships}`;
   return `${airRaidTagEn(t)}${score}${forecast}`;
 }
 

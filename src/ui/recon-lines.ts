@@ -7,6 +7,8 @@
 import { RECON_EVENT_SHOW_MS } from '../config/recon-hud-config';
 import type { BoatTelemetry } from '../core/boat-telemetry';
 import { bearingJa } from '../core/briefing';
+import { isEn, pick } from '../i18n/lang';
+import { RECON_LINE_EN } from '../i18n/en/recon';
 import { MISSION_RECON_EVENT, MODE_FLAG_RECON_EVENT } from './mission-mode';
 import {
   RECON_BOOM_JA, RECON_LN_BOOM, RECON_LN_CAP, RECON_LN_NONE, RECON_LN_RADIO, RECON_LN_RELAYED, RECON_LN_SEEN, RECON_LN_SENT, RECON_RELAYED_JA, reconCapHitLineJa, reconLineWeight, reconRadioLineJa,
@@ -31,13 +33,13 @@ export class ReconLineClock implements ReconLineView {
   flags(t: BoatTelemetry, nowMs: number): number {
     const r = t.recon;
     if (!r) return 0;
-    if (!this.seen && !Number.isNaN(r.seenAtS)) { this.seen = true; this.push(RECON_LN_SEEN, reconSeenLineJa(r.identifyJa, Math.round(r.trackedS + r.trackLeftS))); }
-    if (!this.radio && r.radioBroken) { this.radio = true; this.push(RECON_LN_RADIO, reconRadioLineJa(bearingJa((Math.atan2(r.relayDx, -r.relayDy) * 180) / Math.PI), r.relayJa)); }
-    if (!this.sent && !Number.isNaN(r.sentAtS)) { this.sent = true; this.push(RECON_LN_SENT, reconSentLineJa(r.identifyJa, r.seenCount, r.fleetJa)); }
-    if (!this.relayed && !Number.isNaN(r.relayedAtS)) { this.relayed = true; this.push(RECON_LN_RELAYED, RECON_RELAYED_JA); }
-    if (r.capHits > this.capSeen) { this.capSeen = r.capHits; this.push(RECON_LN_CAP, reconCapHitLineJa(r.capHitJa, r.capHitN)); }
+    if (!this.seen && !Number.isNaN(r.seenAtS)) { this.seen = true; const s = Math.round(r.trackedS + r.trackLeftS); this.push(RECON_LN_SEEN, isEn() ? RECON_LINE_EN.seen(r.identifyJa, s) : reconSeenLineJa(r.identifyJa, s)); }
+    if (!this.radio && r.radioBroken) { this.radio = true; const dir = bearingJa((Math.atan2(r.relayDx, -r.relayDy) * 180) / Math.PI); this.push(RECON_LN_RADIO, isEn() ? RECON_LINE_EN.radio(dir, r.relayJa) : reconRadioLineJa(dir, r.relayJa)); }
+    if (!this.sent && !Number.isNaN(r.sentAtS)) { this.sent = true; this.push(RECON_LN_SENT, isEn() ? RECON_LINE_EN.sent(r.identifyJa, r.seenCount, r.fleetJa) : reconSentLineJa(r.identifyJa, r.seenCount, r.fleetJa)); }
+    if (!this.relayed && !Number.isNaN(r.relayedAtS)) { this.relayed = true; this.push(RECON_LN_RELAYED, pick(RECON_RELAYED_JA, RECON_LINE_EN.relayed)); }
+    if (r.capHits > this.capSeen) { this.capSeen = r.capHits; this.push(RECON_LN_CAP, isEn() ? RECON_LINE_EN.capHit(r.capHitJa, r.capHitN) : reconCapHitLineJa(r.capHitJa, r.capHitN)); }
     const boom = t.magazine ? t.magazine.detonations : 0;
-    if (boom > this.boomSeen) { this.boomSeen = boom; this.push(RECON_LN_BOOM, RECON_BOOM_JA); }
+    if (boom > this.boomSeen) { this.boomSeen = boom; this.push(RECON_LN_BOOM, pick(RECON_BOOM_JA, RECON_LINE_EN.boom)); }
     if (this.kind !== RECON_LN_NONE && this.onMs >= RECON_EVENT_SHOW_MS) {
       if (this.nextKind !== RECON_LN_NONE) this.start(this.nextKind, this.nextText);
       else this.kind = RECON_LN_NONE;
