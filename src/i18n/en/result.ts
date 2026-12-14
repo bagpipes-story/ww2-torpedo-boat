@@ -54,7 +54,7 @@ export const HEAD_TAIL_EN = {
 /** 救助の任務（us_07）の見出しの言い換え（ui/rescue-result の rescueReasonJa）と尾（「（救助の後 N 秒）」） */
 export const RESCUE_HEAD_EN = {
   success: 'Rescue complete',
-  short: (delivered: number, objective: number): string => `Returned (${delivered} saved${SEP}short of ${objective})`,
+  short: (delivered: number, objective: number): string => `Returned (${delivered} delivered${SEP}short of ${objective})`,
   strafed: (name: string): string => `Strafed and sunk by ${name}`,
   tail: (s: number): string => ` (rescue +${sec(s)})`,
 } as const;

@@ -269,7 +269,7 @@ describe('報告（us_05）', () => {
     }
     expect(RECON.fleetEn('東へ 18 ノット')).toBe('Heading E at 18 kt');
   });
-  it('Result の 2 行は同じ数・20 px で 1,232 px の内（尾は落ちる）', () => {
+  it('Result の 2 行は同じ数・報告の行は 20 px で 1,232 px の内・艦隊の行は縮んで 16 px 以上（尾は収まらなければ落ちる）', () => {
     const r = new SeededRng(52);
     for (let i = 0; i < 2000; i++) {
       const bbSunk = int(r, 3);
@@ -282,7 +282,8 @@ describe('報告（us_05）', () => {
       sameNums(a, b, 'recon report');
       const [c, d] = both(() => reconFleetLineJa(rr), () => reconFleetLineEn(rr));
       sameNums(c, d, 'recon fleet');
-      for (const l of [b, d]) expect(textWidthPx(l, 20), l).toBeLessThanOrEqual(1232);
+      expect(textWidthPx(b, 20), b).toBeLessThanOrEqual(1232);
+      expect(resultPx(d, 20), d).toBeGreaterThanOrEqual(16);
     }
   });
   it('艦種の名詞と中継の輪の名が表に全部ある', () => {

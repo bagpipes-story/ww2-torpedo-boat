@@ -203,7 +203,7 @@ function pickedPosition(n, lc) {
   const { isIsEnCall, isPickCall } = lc;
   for (let a = n; a.parent && !ts.isSourceFile(a); a = a.parent) {
     const p = a.parent;
-    if (ts.isBlock(p)) {
+    if (ts.isBlock(p) && !ts.isFunctionDeclaration(a)) { // 巻き上げられる function の宣言は英語の側からも呼べる（v0.11.0 S7 の見直し）
       const at = p.statements.indexOf(a);
       for (let i = 0; i < at; i++) {
         const s = p.statements[i];
@@ -513,7 +513,7 @@ export function scan(opts = {}) {
       if (key !== null && CJK.test(key)) {
         const line = sf.getLineAndCharacterOfPosition(n.getStart()).line + 1;
         const kind = ts.isRegularExpressionLiteral(n) ? 'regex' : ts.isTemplateExpression(n) ? 'tpl' : 'str';
-        let cls; let state;
+        let cls; let state; let carriedOwner = '';
         if (inI18n) {
           cls = 'i18n';
           state = 'i18n';
@@ -533,12 +533,12 @@ export function scan(opts = {}) {
               state = 'unused';
               if (!unusedSeen.has(uKey)) unusedSeen.set(uKey, outsideRefs(o));
             } else if (o && !importTimeCallArg(n, calledAtImport) && ownerPicked(o)) state = 'picked';
-            else if (o && Object.prototype.hasOwnProperty.call(CARRIED_OWNERS, uKey)) state = 'carried';
+            else if (o && Object.prototype.hasOwnProperty.call(CARRIED_OWNERS, uKey)) { state = 'carried'; carriedOwner = uKey; }
             else state = 'unpicked';
           }
           if (cls === 'ui') { const o = ownerNameOf(n); const s = o ? symOf(o) : null; if (s) jaOwners.add(s); }
         }
-        rows.push({ file: rel, line, kind, key, cls, state });
+        rows.push(carriedOwner ? { file: rel, line, kind, key, cls, state, owner: carriedOwner } : { file: rel, line, kind, key, cls, state });
         if (ts.isTemplateExpression(n)) { for (const s of n.templateSpans) visit(s.expression); return; }
         return;
       }

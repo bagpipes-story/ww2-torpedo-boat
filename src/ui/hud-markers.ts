@@ -139,7 +139,7 @@ export class HudMarkers {
     if (telemetry.seaplaneEnabled || telemetry.dawn.strikeEnabled || telemetry.patrol.enabled) this.planeMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: isEn() ? MARKER_EN.plane : '敵機', stepM: PLANE_DISTANCE_STEP_M, labelAbove: false, roundUp: true, topMargin: PLANE_MARKER_TOP_MARGIN, color: HUD_COLOR_WARN, ...enInset });
     // 中継（v0.8.2 S4。報告の任務 us_05 だけ）: 中継待ちの間、黄色い「中継 N m」（輪の縁まで・100 m 刻みの切り上げ・ラベルは矢印の上＝帰投の印と同じ置き方・字は輪と同じ黄）。
     // 矢印は Boot の「岸」の砂色の絵（大発の任務だけが使う）をそのまま（青い帰投の絵に黄を掛けると暗い緑になる。新しい絵の鍵は作らない＝tex-ab は変わらない）
-    if (telemetry.recon) this.relayMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.coastMarker, labelPrefix: pick(RELAY_MARKER_LABEL_JA, RELAY_MARKER_EN), stepM: RELAY_MARKER_STEP_M, labelAbove: true, roundUp: true, topMargin: HOME_MARKER_TOP_MARGIN, color: RELAY_RING_TEXT });
+    if (telemetry.recon) this.relayMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.coastMarker, labelPrefix: pick(RELAY_MARKER_LABEL_JA, RELAY_MARKER_EN), stepM: RELAY_MARKER_STEP_M, labelAbove: true, roundUp: true, topMargin: HOME_MARKER_TOP_MARGIN, color: RELAY_RING_TEXT, ...enInset });
     if (telemetry.rescue) {
       this.pauseKeep = pauseCluster(); // 救助（v0.8.5 S5。us_07 だけ）
       this.rescueMarkers = new RescueEdgeMarkers(scene, telemetry.rescue.fitchJa, SPEED_HUD_KEEP_LEFT, SPEED_HUD_KEEP_TOP, this.pauseKeep, telemetry.rescue.batteryDx.length); // 救助（v0.8.5 S4。us_07 だけ。IP5 から砲台の印も）

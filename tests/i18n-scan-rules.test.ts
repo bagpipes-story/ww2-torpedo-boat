@@ -63,7 +63,7 @@ const TREE: Record<string, string> = {
   // R10: isEn・pick を呼び出しの外で使う
   'ui/r10.ts': `import { isEn, pick } from '../i18n/lang';\nconst en = isEn;\nexport function f(): string { return en() ? 'a' : 'b'; }\nexport const L = { pick };\n`,
   // R11: isEn() は三項か if の条件の全体だけ（if の then は英語・else は日本語）
-  'ui/r11.ts': `import { isEn } from '../i18n/lang';\nexport function g(): string { return !isEn() ? '否定' : 'x'; }\nexport function h(): string { if (isEn()) { return 'E'; } else { return '場合'; } }\nexport function k(): string { if (isEn()) return 'E'; return '早戻'; }\nexport function m(n: number): string { if (isEn()) { if (n) return 'E'; } return '戻らず'; }\n`,
+  'ui/r11.ts': `import { isEn } from '../i18n/lang';\nexport function g(): string { return !isEn() ? '否定' : 'x'; }\nexport function h(): string { if (isEn()) { return 'E'; } else { return '場合'; } }\nexport function k(): string { if (isEn()) return 'E'; return '早戻'; }\nexport function m(n: number): string { if (isEn()) { if (n) return 'E'; } return '戻らず'; }\nexport function q(): string { if (isEn()) return inner(); return 'x'; function inner(): string { return '巻上'; } }\n`,
   // R6b: 英語の側に日本語の字を持つ宣言の参照（pick の取り違え）
   'ui/texts6.ts': `export const MIX6_JA = '取違';\nexport const MIX6_EN = 'Swap';\n`,
   'ui/r6b.ts': `import { pick } from '../i18n/lang';\nimport { MIX6_EN, MIX6_JA } from './texts6';\nexport function sw(): string { return pick(MIX6_EN, MIX6_JA); }\n`,
@@ -155,6 +155,7 @@ describe('二度目の攻めの形（R10・R11・R6b・R7b・R8 の範囲・F6�
   it('else の無い if (isEn()) がいつも戻れば、後ろの文の日本語は選ばれている（v0.11.0 S7）・戻らない道があれば選ばれていない', () => {
     expect(row('早戻')?.state).toBe('picked');
     expect(row('戻らず')?.state).toBe('unpicked');
+    expect(row('巻上')?.state).not.toBe('picked'); // 巻き上げられる function の宣言は英語の側から呼べる
   });
 
   it('pick(EN, JA) の取り違えは R6（英語の側に日本語の字を持つ宣言）', () => {

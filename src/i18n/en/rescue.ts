@@ -24,9 +24,9 @@ export const RESCUE_HOME_EN = 'the offshore rally point';
 /** 2 行目の出来事（ui/rescue-texts の rescue*Ja） */
 export const RESCUE_LINE_EN = {
   picked: (n: number, aboard: number, cap: number): string => `Picked up ${n}${SEP}Aboard ${aboard}/${cap}${aboard >= cap ? `${SEP}Full` : ''}`,
-  transfer: (fitchJa: string, n: number, delivered: number): string => `${n} moved to ${rescueNameEn(fitchJa)}${SEP}Total ${delivered}`,
-  objective: (n: number): string => `${n} saved${SEP}${OBJECTIVE_DONE_EN}`,
-  objectiveFriendly: (n: number, k: number): string => `${n} saved${SEP}${OBJECTIVE_DONE_EN}${SEP}${count(k, 'friendly boat')} coming to help`,
+  transfer: (fitchJa: string, n: number, delivered: number): string => `${n} delivered to ${rescueNameEn(fitchJa)}${SEP}Total ${delivered}`,
+  objective: (n: number): string => `${n} delivered${SEP}${OBJECTIVE_DONE_EN}`,
+  objectiveFriendly: (n: number, k: number): string => `${n} delivered${SEP}${OBJECTIVE_DONE_EN}${SEP}${count(k, 'friendly boat')} coming to help`,
   shell: (n: number): string => `Shell near the survivors${SEP}${n} lost${SEP}Smoke to blind the battery`,
   seaShell: (n: number): string => `Battery shelling the survivors${SEP}${n} lost${SEP}Hurry and pick up`,
   mine: (dirJa: string, d: number, n: number): string => `Mine! ${n > 1 ? `${n} mines${SEP}` : ''}${dirShortEn(dirJa)} ${m(d)}${SEP}Outside the channel`,
@@ -50,12 +50,12 @@ export const RESCUE_STANDING_EN = {
   plain: `To the survivors${SEP}Use the channel`,
 } as const;
 
-/** 4 行目の任務の行（ui/rescue-texts の rescueMissionLineJa。20 px で 556 px に縮んで 16 px 以上＝57 字まで: 渡したは saved・達成は「, go home」・海に は Water） */
+/** 4 行目の任務の行（ui/rescue-texts の rescueMissionLineJa。20 px で 556 px に縮んで 16 px 以上＝57 字まで: 渡したは Briefing の「Deliver … to Fitch」と同じくフィッチの名で「Fitch 42/40」・達成は「, go home」・海に は Water） */
 export const objectiveRescueEn = (aboard: number, cap: number, delivered: number, objective: number, onWater: number): string =>
-  `${OBJECTIVE_TAG_EN}${aboard >= cap ? 'Full' : 'Aboard'} ${aboard}/${cap}${SEP}Saved ${delivered}/${objective}${delivered >= objective ? ', go home' : ''}${SEP}Water ${onWater}`;
+  `${OBJECTIVE_TAG_EN}${aboard >= cap ? 'Full' : 'Aboard'} ${aboard}/${cap}${SEP}Fitch ${delivered}/${objective}${delivered >= objective ? ', go home' : ''}${SEP}Water ${onWater}`;
 
 /** 呼びかけの頭（ui/rescue-texts の rescueCallHeadJa。後ろは returnHomeEn） */
-export const RESCUE_CALL_EN = { fuel: `Low fuel${SEP}`, over: `Rescue time over${SEP}`, delivered: (n: number): string => `${n} saved${SEP}` } as const;
+export const RESCUE_CALL_EN = { fuel: `Low fuel${SEP}`, over: `Rescue time over${SEP}`, delivered: (n: number): string => `${n} delivered${SEP}` } as const;
 /** 左上の時計（ui/rescue-texts の rescueClockJa。20 px で 184 px の内） */
 export const rescueClockEn = (reached: boolean, mss: string): string => (reached ? `Rescue +${mss}` : `Rescue ${mss}`);
 /** 救助の時間の終わりの帯（ui/rescue-texts の rescueBannerLines） */
@@ -72,7 +72,7 @@ export const RESCUE_MARKER_EN = { survivors: 'Survivors', battery: 'Battery' } a
 /** 世界の味方の艇の札（1 隻ごと＝単数。systems/friendly-boats-view） */
 export const FRIENDLY_BOAT_LABEL_EN = 'Friendly boat';
 /** 世界の群の札（systems/rescue-view の「N 名」） */
-export const survivorsLabelEn = (n: number): string => `${n}${NBSP}men`;
+export const survivorsLabelEn = (n: number): string => `${n}${NBSP}${n === 1 ? 'man' : 'men'}`;
 
 /** Result（ui/rescue-result） */
 export const RESCUE_RESULT_EN = {
@@ -92,7 +92,7 @@ export const RESCUE_RESULT_EN = {
     `${rescueBoatEn(nameJa)}s ${n}${wave2 > 0 ? ` (second wave ${wave2})` : ''}: ${fight}driven off by ${rescueNameEn(fitchJa)} ${retreated}${SEP}repelled ${retired}${SEP}sunk ${sunk}`,
   fight: (passes: number, hits: number): string => `runs ${passes}${SEP}hits on you ${hits}${SEP}`,
   assumption: 'No S-boats actually came off Utah that morning (game scenario)',
-  head: (delivered: number, objective: number): string => `Rescue: saved ${delivered}/${objective}`,
+  head: (delivered: number, objective: number): string => `Rescue: delivered ${delivered}/${objective}`,
   timeLeft: (s: number): string => `Rescue time: went home with ${sec(s)} left`,
   timeOver: (s: number, returned: boolean): string => `Rescue time over +${sec(s)}${returned ? `${SEP}Returned` : ''}`,
 } as const;

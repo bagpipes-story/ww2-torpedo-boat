@@ -6,6 +6,8 @@ export interface JaRow {
   key: string;
   cls: 'ui' | 'dev' | 'sim' | 'lab' | 'i18n';
   state: 'picked' | 'unpicked' | 'unused' | 'carried' | 'en' | 'i18n';
+  /** 運ぶ日本語（state が carried）の宣言の鍵（CARRIED_OWNERS の file:名） */
+  owner?: string;
 }
 export const REPO: string;
 export const SRC: string;

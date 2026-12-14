@@ -100,7 +100,7 @@ export const RAID_EVENT_EN = {
   autoSwitch: (name: string): string => `Auto: switched to ${name}`,
   enemyTorpedo: 'Enemy destroyers fire torpedoes at friendly destroyers',
   allyTorpedoed: (n: number, dud: boolean): string => (dud ? `Torpedo hit ${dd(n)} (dud)` : `Torpedo hit ${dd(n)}`),
-  doctrineSet: (name: string): string => `Doctrine now ${name} (squads not yet attacking)`,
+  doctrineSet: (name: string): string => `Doctrine now ${name} (for squads not yet attacking)`,
   dawnRush: 'Dawn is near: waiting squads attack',
   airLaunch: 'Enemy floatplanes launched (hunting wakes)',
   flare: 'Flare!',

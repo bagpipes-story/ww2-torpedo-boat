@@ -32,7 +32,7 @@ export const RECON_LINE_EN = {
   radio: (dirJa: string, relayJa: string): string => `Radio hit! Report at the yellow ring ${dirShortEn(dirJa)} (${relayEn(relayJa)})`,
   relayed: `Report relayed!${SEP}Now get home alive`,
   capHit: (nounJa: string, n: number): string => `Hit the ${classNounEn(nounJa)}! Torpedo ${n}${SEP}Still afloat`,
-  boom: 'Magazine explosion! The battleship blew up',
+  boom: 'Magazine explodes! The battleship blew up',
 } as const;
 
 /** 常の文（ui/recon-texts の reconStandingJa）と呼びかけの頭（reconCallJa） */
@@ -65,11 +65,11 @@ export const RECON_RESULT_EN = {
   tracking: (s: number, seen: string): string => `No report (tracked ${sec(s)})${seen}`,
   none: (nounJa: string): string => `No report (${classNounEn(nounJa)} not seen)`,
   bb: (hits: number, boom: number, byHits: number, sunk: number): string =>
-    `BB hits ${hits}${boom > 0 ? ` (blew up ${boom}${byHits > 0 ? `, sunk ${byHits}` : ''})` : sunk > 0 ? ` (sunk ${sunk})` : ''}`,
-  ca: (hits: number, sunk: boolean): string => `CA ${hits}${sunk ? ' (sunk)' : ''}`,
-  dd: (hits: number, sunk: number): string => `DD ${hits}${sunk > 0 ? ` (sunk ${sunk})` : ''}`,
-  head: (total: number, bb: string, ca: string, dd: string, gone: number): string => `Fleet ${total}: ${bb}${SEP}${ca}${SEP}${dd} → strait ${gone}`,
-  kpiTail: `${SEP}BB/CA torpedoes not in Total`,
+    `battleship hits ${hits}${boom > 0 ? ` (blew up ${boom}${byHits > 0 ? `, sunk ${byHits}` : ''})` : sunk > 0 ? ` (sunk ${sunk})` : ''}`,
+  ca: (hits: number, sunk: boolean): string => `cruiser ${hits}${sunk ? ' (sunk)' : ''}`,
+  dd: (hits: number, sunk: number): string => `destroyers ${hits}${sunk > 0 ? ` (sunk ${sunk})` : ''}`,
+  head: (total: number, bb: string, ca: string, dd: string, gone: number): string => `Fleet ${total}: ${bb}${SEP}${ca}${SEP}${dd} → ${gone} into the strait`,
+  kpiTail: `${SEP}not in Total`,
 } as const;
 
 /** tests だけが読む（表の鍵の一覧） */
