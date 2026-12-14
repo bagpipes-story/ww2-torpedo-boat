@@ -94,6 +94,7 @@
   - 語をそろえた: S3a の夜明けの空襲の行は「Escort」、S3b の Result の内訳は「companion」だった＝みな「VIP boat」（Briefing の「the companion boat carrying a VIP」とつながる語。英語で escort は守る側＝自艇とも読める）。空襲の爆撃進路の行は W 1280 で 15.9 px になったので「Bomb run on VIP boat」→「Run on VIP boat」。
   - 置き場: 句は `src/i18n/en/escort.ts`、組み立ては `ui/hud-lines-en` の escortLostLineEn・escortLagLineEn・escortHitLineEn・escortResultLineEn、任務の行は `ui/objective-specs`（日本語は escortObjectiveTextJa へ字を変えずに移した）、札は `systems/escort-boat` の pick。呼ぶ側は ui/mission-line・ui/result-lines-en。文の走査の残り 854 → 839。
   - 試験: `tests/i18n-escort`（色・英語の字・数の並び・2 行目 16 px 以上〔暴風と浅瀬の警告つき〕・任務の行の日本語は前と同じ字で英語は 556 px に縮んで 16 px 以上・Result の 72 通り・呼ぶ側の言語の分け）。英語の画面の網に hud/us_01・result/us_01（僚艇が沈んだ Result も）＝8/8。
+  - 門（A＝2a7ce73・B＝この木）: npm test 444 ファイル・5,704 全部 pass・lint・build OK・短い門 screens-ab 138/138 同じ・en-sweep 80/80・hud-ab base 16/16・ab-replay result 8/8・brief-result 違反 0。
 
 ## v0.10.4 — 2026-12-09〜11（敵艦隊の増強・S0: 金剛型・大和型・妙高型・長良型と手作りの 6〜10 面・S1: 4 艦の絵・IP1: 戦艦 3 艦の平面形・IP2: 重巡と軽巡の平面形・IP3: 艦首の先の丸み・S2a: 夜の水上機・S2b: 警告・音・機銃で水上機を撃つ・11 面から機が増える・S2c: 水上機母艦 日進・IP4: 機銃が水上機を撃つ距離 800 m・S3: 11 面から艦の数と種類で伸びる＝捷一号の艦＋武蔵）
 
