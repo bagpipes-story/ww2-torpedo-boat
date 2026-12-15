@@ -23,6 +23,10 @@
   - `.github/workflows/ios-build.yml`: ios/・capacitor.config.json・src/pwa・依存・この流れを変えた push と手で走らせた時だけ、`macos-26` で `npm run build`（VITE_BASE /）→ `npx cap sync ios` → 署名なしのシミュレータのビルド（Debug・CODE_SIGNING_ALLOWED=NO）→ シミュレータで起動して 45 秒の後に画面を写し、縮めた JPEG を base64 でログへ（行 IOS_SHOT_BEGIN〜END。このセッションは Actions の成果物を取り寄せられない＝ログは読める）とアプリのログ（Capacitor の console と errors）。秘密は使わない。`scripts/ios/decode-shot.mjs` がログから画面写しを戻す。
   - 試験: `tests/ios-shell`（8。アプリの中を見分ける関数・Service Worker を飛ばす所・src が @capacitor を import しない・Capacitor は 8 系・設定の名と ID・Info.plist の鍵・iPhone だけ・アイコンと起動画面の大きさと不透明・流れは macOS 26 で署名なしで秘密なし）。
   - 設計の既定（ユーザー未確認。変えるときはユーザーに聞く）: Capacitor 8・appId（仮）・iPhone だけ（iPad は iPhone の窓で動く）・横持ちの右を先に・状態バーを隠す・起動画面は黒一色・アイコンは PWA と同じ仮の図形（作り込みは v0.13 か v1.0 の前）・シミュレータは Debug でビルド（アプリのログを出すため）・流れが走るのは関わるファイルを変えた push と手で走らせた時だけ。
+  - 確かめ: iOS のビルドの流れ（7fb6f6a・macos-26・Xcode 26.6・iPhoneSimulator 26.5 SDK）は 1 回目で BUILD SUCCEEDED・iPhone 17 Pro（iOS 26.5）のシミュレータで起動して 45 秒の後に Title（ビルド番号 `ios-claude/v0.12.0-ios@7fb6f6a`・横持ち・左右の安全な余白・シミュレータの言語が英語なので英語の Title＝U-L1 の端末の言語どおり）。アプリのログは WebKit の「Media Playback」の権限の注意 2 行だけ（シミュレータでよく出る物）で、JS のエラーは無い。npm test 448 ファイル・5,767 すべて通過・lint・build。日本語の画面の門（短い組。A＝2a7ce73・B＝この木）: screens-ab 138/138 同じ・en-sweep 172/172・hud-base 16/16・ab-result 8/8・brief 違反 0。
+  - 公開の形の判断材料: `docs/05_公開の形の比較.md`（3 案＋個人の登録の比べ・費用と公になる情報・特商法・登録が要る時期と前もって始める時間・専門家に聞くこと。法と税の点は二次情報が多い＝確度を書いた）。調べで見つけた事: 2026-12-01 から合同会社の代表社員も登記の住所を市区町村までにできる（令和 8 年法務省令第 51 号。株式会社は 2024-10-01 から）・個人でも EU のストアを外して non-trader と申告すれば住所と電話はストアに出ない・日本で売るなら特商法の表示に販売者の名が要るとみる解説が多い（Apple は日本の販売で開発者の代理人）。
+  - 既知の制約: 署名が無いので iPhone の実機では試せない（S1 から。Apple の登録が要る）・iPhone の消音スイッチがオンだとアプリの音は鳴らない（WKWebView）・PWA の保存はアプリへ移らない・localStorage は端末の容量が足りない時に消えうる・ホームバーは隠していない・アイコンは仮。
+  - 実機テスト: S0 は無い（Pages の PWA 版は前と同じ＝門で確かめた。iPhone で前と変わらず遊べればよい）。
 
 ## v0.11.0 — 2026-12-11〜15（英語版・言語の選択）
 

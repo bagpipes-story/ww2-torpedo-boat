@@ -268,6 +268,7 @@ iOS固有の注意: `touch-action: none` と `user-scalable=no` でピンチ・�
 .github/workflows/ios-build.yml      iOS の器を macOS 26 で署名なしでビルドし、シミュレータで起動して画面を写す（v0.12.0 S0。関わるファイルの push と手で）
 scripts/ios/decode-shot.mjs          ios-build のジョブのログから画面写し（base64）を戻す
 scripts/make-icons.ts                PWA のアイコンと iOS のアイコン・起動画面をコードで書く
+docs/05_公開の形の比較.md             公開の形（個人の登録・法人化して組織で登録・パブリッシャー・PWA）の費用と公になる情報・登録が要る時期（v0.12.0。ユーザーの決め U-I1 の判断材料）
 .claude/settings.json                SessionStartフック＋npm/git/ghの許可
 scripts/install_pkgs.sh              クラウドでのみ npm ci
 docs/04_iPhone完結ワークフロー.md     運用の正
