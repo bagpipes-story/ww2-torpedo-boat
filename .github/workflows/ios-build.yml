@@ -1,0 +1,101 @@
+name: iOS build (unsigned)
+
+# v0.12.0 S0: Capacitor の iOS の器を、署名なしでシミュレータ向けにビルドし、シミュレータで起動して画面を写す。
+# Apple Developer Program の登録は要らない（署名しない）。公開のリポジトリなので macOS の機械は無料。
+# 走るのは ios/・capacitor.config.json・src/pwa・依存・この流れのファイルを変えた push と、手で走らせた時だけ（1 回 約 10〜20 分）。
+# 画面写しは成果物にもするが、開発の環境（クラウドのセッション）は成果物を取り寄せられないので、
+# 縮めた JPEG を base64 でログにも出す（行 IOS_SHOT_BEGIN〜IOS_SHOT_END。scripts/ios/decode-shot.mjs で戻す）。
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'ios/**'
+      - 'capacitor.config.json'
+      - 'src/pwa/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/ios-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Web build for the app (base /)
+        env:
+          VITE_BASE: /
+          VITE_BUILD_SHA: ${{ github.sha }}
+          VITE_BUILD_REF: ios-${{ github.ref_name }}
+        run: |
+          npm ci
+          npm run build
+          npx cap sync ios
+
+      - name: Xcode and simulators
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes | grep -i ios || true
+
+      - name: Build for the simulator (no signing)
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | tail -n 60
+
+      - name: Launch in the simulator and take a screenshot
+        run: |
+          APP=$(find build/Build/Products -maxdepth 2 -name 'App.app' | head -n 1)
+          echo "app: $APP"
+          DEV=$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          d = json.load(sys.stdin)["devices"]
+          def ver(rt):
+              m = re.search(r"iOS-(\d+)-(\d+)", rt)
+              return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+          for rt in sorted((r for r in d if "iOS" in r), key=ver, reverse=True):
+              phones = [x for x in d[rt] if x["name"].startswith("iPhone") and x.get("isAvailable")]
+              if phones:
+                  print(phones[0]["udid"]); print(phones[0]["name"], rt, file=sys.stderr); break
+          ')
+          echo "device: $DEV"
+          xcrun simctl boot "$DEV"
+          xcrun simctl bootstatus "$DEV" -b
+          BUNDLE=$(node -p "require('./capacitor.config.json').appId")
+          xcrun simctl install "$DEV" "$APP"
+          xcrun simctl launch "$DEV" "$BUNDLE"
+          sleep 45
+          xcrun simctl io "$DEV" screenshot shot.png
+          sips -Z 960 -s format jpeg -s formatOptions 60 shot.png --out shot.jpg > /dev/null
+          echo "IOS_SHOT_BEGIN"
+          base64 -i shot.jpg
+          echo "IOS_SHOT_END"
+          echo "--- app log (Capacitor console and errors) ---"
+          xcrun simctl spawn "$DEV" log show --last 3m --style compact --predicate 'process == "App"' 2>/dev/null \
+            | grep -E "⚡️|rror|xception" | tail -n 60 || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-simulator-shot
+          path: shot.png
+          if-no-files-found: ignore

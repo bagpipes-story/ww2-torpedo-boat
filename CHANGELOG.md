@@ -3,6 +3,27 @@
 書式: `## vX.Y.Z — YYYY-MM-DD` の下に **目的 / 変更点 / 既知の制約 / 実機テスト結果** を書く。
 3か月後の自分が読んで分かる粒度にする。設計値（`data/*.json` の `"source": "design"`）を変えたときは理由も書く。
 
+## v0.12.0 — 2026-12-15〜（iOS アプリの器・公開の形は比べてから）
+
+- 目的: ゲームを iPhone のアプリ（Capacitor）にして、署名と配信の前までを Apple の登録なしで固める。公開の形（法人化して組織で登録／パブリッシャー経由／PWA のまま）は費用と匿名性で比べてからユーザーが決める。
+- Done（S0）: Capacitor 8 の iOS の器が GitHub の macOS の機械で署名なしでビルドでき、シミュレータで起動して Title が出る（画面写し）。Pages の PWA 版は今と同じ（日本語の画面の門）。
+- ユーザーの決め U-I1（2026-12-15。問い「v0.12.0（iOS アプリと課金）には Apple Developer Program への登録が要ります（年 US$99＝日本の表示は約 12,800 円・自動更新。iPhone の Apple Developer アプリで登録でき、身分証の写真が要る。個人で登録すると App Store の販売者名に本名が出る。承認は数日〜数週間の例あり）。登録をどうしますか？（登録が無くても、S0＝アプリの器と署名なしのビルドは作れます）」への答え「とりあえずApple Developer Programの個人登録は保留してください。 S0（アプリの器と署名なしビルド）だけ先に進めてください。 公開方法は、法人化して組織登録／パブリッシャー経由／PWA継続の3案を、 費用と匿名性の観点で比較してから決めます。 登録が本当に必要になるタイミングも明示してください。」）: Apple Developer Program の個人の登録は保留・S0（アプリの器と署名なしのビルド）だけ先に・公開の形は 3 案（法人化して組織で登録／パブリッシャー経由／PWA 継続）を費用と匿名性で比べてから決める・登録が本当に要る時期を示す。
+- 調べ（2 つの調べ。2 つ以上の出どころで確かめた物を使い、版は npm で確かめ直した）:
+  - Apple Developer Program: 年 US$99（日本の表示は約 12,800 円＝第三者の情報。登録の画面で確かめる）・個人は iPhone の Apple Developer アプリで登録できる（2 ファクタ認証・身分証の写真・自動更新）・承認は数日〜数週間の例・個人は販売者名に本名・組織は D-U-N-S 番号が要りアプリからは登録できない。
+  - 署名は Mac なしでできる: GitHub の macOS の機械で `xcodebuild -allowProvisioningUpdates` と App Store Connect の API キー（チームのキー・Admin の役）。Apple は 2026-04-28 から Xcode 26・iOS 26 SDK でのビルドを求め、`macos-26` の機械は Xcode 26.6。公開のリポジトリなので macOS の機械は無料。アプリの記録（App Store Connect の新規 App）は API では作れずウェブで手で作る。
+  - Capacitor: 最新は 9.2.0（2026-12-11）だが Node 24 と Xcode 27 が要る。この環境の Node 22 で動く 8 系（latest-8＝8.7.1・Node 22 以上・Xcode 26・iOS 15 以上・Swift Package Manager）を使う（設計の既定）。
+  - 課金（S2 で使う）: 日本の App Store は小規模事業者プログラム（SBP）の会員なら手数料 10%＋Apple の決済 5%＝15%、会員でなければ 21%＋5%＝26%（SBP の安い率は承認の翌会計月から＝最初の販売の前に登録）。Apple の課金だけでよい（ほかの決済を出す義務は、ほかの決済を出した時だけ）。アプリ内の別の決済は SBP 10%（ほかは 21%）＋決済会社の手数料、外のサイトへの誘導は 10%（SBP）か 15%（どちらも月ごとの報告・税と返金を自分で）。TestFlight の購入はいつも試しの環境で請求されない・試し用のアカウントは Mac に一度つないだ iPhone でしか使えない・有料アプリの契約と銀行と税の書類が有効になるまで課金の品は TestFlight に出ない。課金の部品は @capgo/native-purchases（8 系は Capacitor 8 以上・StoreKit 2・サーバーなし）か capacitor-plugin-cdv-purchase（Capacitor 6〜8）。
+  - アプリになると変わる事: Service Worker は capacitor:// で使えない（登録しない）・PWA の保存はアプリへ移らない・localStorage は端末の容量が足りない時に消えうる（S1 以降で Preferences を考える）・消音スイッチがオンだと Web Audio は鳴らない・審査の 4.2（ウェブサイトの包み）で落ちる恐れは中くらい。
+- **S0（アプリの器と署名なしのビルド。2026-12-15）**:
+  - 依存: `@capacitor/core`・`@capacitor/ios`（^8.7.1）と `@capacitor/cli`（^8.7.1・dev）。ゲームのコードは @capacitor を import しない（PWA の bundle は Capacitor を含まない）。
+  - `capacitor.config.json`: appId `io.github.bagpipesstory.nighthunters`（仮。公開の形が決まったら S1 の前に決め直す＝最初に上げるまでは替えられる）・appName Night Hunters・webDir dist・ios の contentInset never・scrollEnabled false。
+  - `ios/`（`npx cap add ios` を Linux で作って commit。ios/.gitignore は雛形のまま＝ビルドしたゲームと設定の写しは入れず、機械で `npm run build`＋`npx cap sync ios`）。Info.plist: 横持ちの右と左だけ（iPhone と iPad の両方の鍵）・状態バーを隠す（UIStatusBarHidden・UIViewControllerBasedStatusBarAppearance false）・ITSAppUsesNonExemptEncryption false（上げるたびの暗号の問いを省く）・UIRequiredDeviceCapabilities を armv7 から arm64 に・UIRequiresFullScreen・CFBundleLocalizations en と ja。project.pbxproj: TARGETED_DEVICE_FAMILY 1（iPhone だけ）。
+  - アイコンと起動画面: `scripts/make-icons.ts` が PWA のアイコンと同じ図形で 1024 の不透明のアイコンと、黒一色の 2732 の起動画面 3 枚を書く（コードで描く＝v0.7.0 の U1。PWA のアイコンは 1 バイトも同じ）。
+  - `src/pwa/native-shell.ts`（`isNativeShellProtocol`）: capacitor: の scheme の中なら `src/pwa/register-sw.ts` は Service Worker を登録しない（ウェブの動きは同じ）。
+  - `.github/workflows/ios-build.yml`: ios/・capacitor.config.json・src/pwa・依存・この流れを変えた push と手で走らせた時だけ、`macos-26` で `npm run build`（VITE_BASE /）→ `npx cap sync ios` → 署名なしのシミュレータのビルド（Debug・CODE_SIGNING_ALLOWED=NO）→ シミュレータで起動して 45 秒の後に画面を写し、縮めた JPEG を base64 でログへ（行 IOS_SHOT_BEGIN〜END。このセッションは Actions の成果物を取り寄せられない＝ログは読める）とアプリのログ（Capacitor の console と errors）。秘密は使わない。`scripts/ios/decode-shot.mjs` がログから画面写しを戻す。
+  - 試験: `tests/ios-shell`（8。アプリの中を見分ける関数・Service Worker を飛ばす所・src が @capacitor を import しない・Capacitor は 8 系・設定の名と ID・Info.plist の鍵・iPhone だけ・アイコンと起動画面の大きさと不透明・流れは macOS 26 で署名なしで秘密なし）。
+  - 設計の既定（ユーザー未確認。変えるときはユーザーに聞く）: Capacitor 8・appId（仮）・iPhone だけ（iPad は iPhone の窓で動く）・横持ちの右を先に・状態バーを隠す・起動画面は黒一色・アイコンは PWA と同じ仮の図形（作り込みは v0.13 か v1.0 の前）・シミュレータは Debug でビルド（アプリのログを出すため）・流れが走るのは関わるファイルを変えた push と手で走らせた時だけ。
+
 ## v0.11.0 — 2026-12-11〜15（英語版・言語の選択）
 
 - 目的: ユーザーの要望③（2026-11-23「販売時に英語圏もターゲットに出来るように言語選択できるようにしてください」）。日本語／英語を Title で選べるようにし、選んだ言語を覚える。置く時期はユーザーの選び「iOS版の直前（推奨）」（2026-11-23）。
