@@ -7,6 +7,8 @@ import { HUD_COLOR_STRONG, HUD_FONT_CLOCK_PX } from '../config/hud-text-config';
 import { HUD_DEBUG_LINE_HEIGHT, hudTextStyle } from '../config/ui-config';
 import type { BoatTelemetry } from '../core/boat-motion';
 import { clockColor, clockJa, clockKey } from './dawn-lines';
+import { clockEn } from './dawn-lines-en';
+import { isEn } from '../i18n/lang';
 
 export class DawnClock {
   private readonly text: Phaser.GameObjects.Text;
@@ -23,7 +25,7 @@ export class DawnClock {
     const key = clockKey(t);
     if (key === this.lastKey) return;
     this.lastKey = key;
-    this.text.setText(clockJa(t));
+    this.text.setText(isEn() ? clockEn(t) : clockJa(t));
     const color = clockColor(t);
     if (color !== this.lastColor) {
       this.lastColor = color;

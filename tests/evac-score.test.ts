@@ -101,7 +101,7 @@ describe('配線（ソース）', () => {
     const rs = read('scenes/result-scene.ts');
     expect(read('systems/mission-score.ts')).toContain('...(r.evac ? { evacBoats: evacScoredBoats(r.evac) } : {})'); // v0.9.0: 得点の材料は systems/mission-score
     expect(rs).toContain('computeScore(missionScoreInput(r), scoringParams)');
-    expect(rs).toContain('const objPart = r.evac ? evacScorePartJa(r.evac, score.objective, score.deliveries, scoringParams.evacBoatPoints) : h ?');
+    expect(read('ui/result-lines.ts')).toContain('const objPart = r.evac ? evacScorePartJa(r.evac, score.objective, score.deliveries, scoringParams.evacBoatPoints) : h ?'); // v0.11.0 S3b: 得点の行の文は ui/result-lines
     const mo = read('systems/mission-objective.ts');
     expect(mo.indexOf('if (w.evac) return endCountsAsReturn(reason) && evacSurvivors(w.evac.sq) >= w.evac.plan.raid.survivorQuota;')).toBeLessThan(mo.indexOf('if (w.landing) return'));
     expect(read('systems/mission-telemetry.ts')).toContain('...evacResultPart(w),');

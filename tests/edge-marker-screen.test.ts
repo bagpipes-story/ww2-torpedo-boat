@@ -48,8 +48,10 @@ describe('markerOnScreen（ui/edge-marker-screen）', () => {
     const hud = strip(readFileSync('src/ui/hud-markers.ts', 'utf8'));
     // v0.6.9 S6b: 揚陸の任務（jp_04）の 2 本も渡す（輸送 0・雷撃 TARGET_MARKER_MARGIN。tests/landing-markers）。ほかの任務の矢印は今のまま
     expect(hud.match(/hideMargin/g)?.length).toBe(3);
-    expect(hud.match(/ESCORT_TINT, hideMargin: 0 \}\)/g)?.length).toBe(2);
-    expect(hud).toContain('color: HUD_COLOR_WARN, hideMargin: TARGET_MARKER_MARGIN })');
+    // v0.11.0 S4a: 隼艇の矢印は英語の時だけラベルを画面の枠の内へ（...enInset。日本語は今のまま）
+    // v0.11.0 S4b: 揚陸の 2 本も英語の時だけ（...enInset）
+    expect(hud.match(/ESCORT_TINT, hideMargin: 0, \.\.\.enInset \}\)/g)?.length).toBe(2);
+    expect(hud).toContain('color: HUD_COLOR_WARN, hideMargin: TARGET_MARKER_MARGIN, ...enInset })');
     const gb = strip(readFileSync('src/systems/gunboat.ts', 'utf8'));
     expect(gb).toContain('t.inSight = this.shown;');
   });

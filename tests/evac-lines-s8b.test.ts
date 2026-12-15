@@ -382,9 +382,11 @@ describe('4. カメラと端の矢印（jp_03 だけ）', () => {
     expect(e).toContain('if (inset === undefined) return;');
     expect(e).toContain('const x = Math.min(Math.max(this.label.x, inset + half), GAME_WIDTH - inset - half);');
     expect(src('src/ui/landing-markers.ts')).not.toContain('labelInset');
-    // v0.8.5 S4: hud-markers は名のある PT の隊（us_07 の「Sボート」）の矢印だけ（ほかの任務の矢印は省く＝今のまま）
+    // v0.8.5 S4: hud-markers は名のある PT の隊（us_07 の「Sボート」）の矢印だけ（ほかの任務の矢印は省く＝今のまま）。
+    // v0.11.0 S3a: 英語の時だけ帰投・敵・敵機・岸の矢印のラベルも画面の枠の内（enInset。日本語は {}＝今のまま）
     const hm = src('src/ui/hud-markers.ts');
-    expect(hm.match(/labelInset/g)?.length).toBe(1);
-    expect(hm).toContain('...(telemetry.ptNames ? { labelInset: HUD_MARGIN } : {})');
+    expect(hm.match(/labelInset/g)?.length).toBe(2);
+    expect(hm).toContain('...(telemetry.ptNames ? { labelInset: HUD_MARGIN } : enInset)');
+    expect(hm).toContain('const enInset = isEn() ? { labelInset: EN_MARKER_LABEL_INSET_PX } : {};');
   });
 });

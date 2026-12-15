@@ -9,6 +9,8 @@ import { DEPTH, GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, TEXTURE_KEYS } from '../c
 import { LANDING_CARET_DY_PX, LANDING_CARET_LABEL, LANDING_CARET_LABEL_DY_PX } from '../config/landing-config';
 import { HUD_COLOR_WARN, HUD_FONT_MARKER_PX, TARGET_MARKER_SIZE, hudTextStyle } from '../config/ui-config';
 import { landingCaretFits, type ScreenRect } from '../ui/landing-markers';
+import { LANDING_MARKER_EN } from '../i18n/en/landing';
+import { pick } from '../i18n/lang';
 
 /** ▼ は上向きの三角の絵を逆さに */
 const CARET_ANGLE_DEG = 180;
@@ -30,7 +32,7 @@ export class LandingCaret {
     private readonly rects: readonly ScreenRect[],
   ) {
     this.arrow = scene.add.image(0, 0, TEXTURE_KEYS.targetMarker).setAngle(CARET_ANGLE_DEG).setDepth(DEPTH.effects).setVisible(false);
-    this.label = scene.add.text(0, 0, LANDING_CARET_LABEL, hudTextStyle(HUD_FONT_MARKER_PX, HUD_COLOR_WARN)).setOrigin(0.5, 1).setDepth(DEPTH.effects).setVisible(false);
+    this.label = scene.add.text(0, 0, pick(LANDING_CARET_LABEL, LANDING_MARKER_EN.caret), hudTextStyle(HUD_FONT_MARKER_PX, HUD_COLOR_WARN)).setOrigin(0.5, 1).setDepth(DEPTH.effects).setVisible(false);
     this.halfW = Math.max(this.label.width, TARGET_MARKER_SIZE) / 2;
     this.topDy = LANDING_CARET_LABEL_DY_PX + this.label.height;
     this.bottomDy = LANDING_CARET_DY_PX - TARGET_MARKER_SIZE / 2;

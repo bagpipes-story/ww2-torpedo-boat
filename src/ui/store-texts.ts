@@ -7,6 +7,9 @@ import { getRadarData } from '../config/radar-mission-data';
 import { BRIEF_LOADOUT_SUB_MAX_PX, BRIEF_LOADOUT_SUB_PX, RESULT_CUSTOM_TAG_JA, STORE_EQUIPPED_JA, STORE_UNEQUIPPED_JA } from '../config/store-layout-config';
 import { storeRewardJa } from '../config/trophy-config';
 import type { StoreItem, StoreState } from '../core/store';
+import { LOADOUT_EN, STORE_NAME_EN } from '../i18n/en/store';
+import { SEP } from '../i18n/en/format';
+import { HEAD_TAIL_EN, rewardEn, storePartEn } from '../i18n/en/result';
 
 /** 12345 → 「12,345」（3 桁ごとのコンマ。端末の言語設定に依らない） */
 export function formatPoints(n: number): string {
@@ -98,6 +101,17 @@ export function loadoutSubJa(shortNames: readonly string[], maxPx: number = BRIE
   return `${shortNames[0] ?? ''} ほか ${shortNames.length - 1}`;
 }
 
+/** loadoutSubJa の英語（v0.11.0 S2。区切りは ' · '、入らなければ「+n more」） */
+export function loadoutSubEn(shortNames: readonly string[], maxPx: number = BRIEF_LOADOUT_SUB_MAX_PX, px: number = BRIEF_LOADOUT_SUB_PX): string {
+  const all = shortNames.join(SEP);
+  if (estimateTextPx(all, px) <= maxPx) return all;
+  for (let k = shortNames.length - 1; k >= 1; k--) {
+    const s = `${shortNames.slice(0, k).join(SEP)} ${LOADOUT_EN.more(shortNames.length - k)}`;
+    if (estimateTextPx(s, px) <= maxPx) return s;
+  }
+  return `${shortNames[0] ?? ''} ${LOADOUT_EN.more(shortNames.length - 1)}`;
+}
+
 /** Result の得点の行の後ろ（ストアが開いている端末だけ。Mission の endMission が 1 回だけ記録した物）: 「 ・ ストア +M（計 T 点）」。支度金を配った出撃は「 ・ 開店 +G」、書けなければ「（保存できず）」 */
 export function storeResultPartJa(rec: { readonly credited: number; readonly granted: number; readonly total: number; readonly saved: boolean }): string {
   const grant = rec.granted > 0 ? ` ・ 開店 +${formatPoints(rec.granted)}` : '';
@@ -107,4 +121,19 @@ export function storeResultPartJa(rec: { readonly credited: number; readonly gra
 /** Result の見出しの印（カスタムの出撃だけ。デフォルトの出撃は ''＝見出しは今と同じ） */
 export function resultCustomTagJa(sortie: { readonly custom?: unknown }): string {
   return sortie.custom ? RESULT_CUSTOM_TAG_JA : '';
+}
+
+/** storeResultPartJa の英語（v0.11.0 S3b。同じ数・同じ分かれ） */
+export function storeResultPartEn(rec: { readonly credited: number; readonly granted: number; readonly total: number; readonly saved: boolean }): string {
+  return storePartEn(formatPoints(rec.credited), rec.granted > 0 ? formatPoints(rec.granted) : null, formatPoints(rec.total), rec.saved);
+}
+
+/** Result のご褒美の行（config/trophy-config の rewardResultJa の英語。v0.11.0 S3b。ids は store.json の id＝表に無ければ id のまま） */
+export function rewardResultEn(ids: readonly string[]): string {
+  return rewardEn(ids.map((id) => STORE_NAME_EN[id] ?? id));
+}
+
+/** resultCustomTagJa の英語（v0.11.0 S3b） */
+export function resultCustomTagEn(sortie: { readonly custom?: unknown }): string {
+  return sortie.custom ? HEAD_TAIL_EN.custom : '';
 }

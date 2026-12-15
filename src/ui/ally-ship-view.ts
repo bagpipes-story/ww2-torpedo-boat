@@ -7,6 +7,7 @@
 import { LANDING_PCT_LABEL_STEP, LANDING_WAKE_S_MAX } from '../config/landing-config';
 import { LD_DONE, type LandingState, type LandingWakes } from '../core/landing';
 import { degToRad } from '../core/units';
+import { LANDING_SHIP_EN } from '../i18n/en/landing';
 import { boxHitsRects, type ScreenRect } from './landing-markers';
 
 /** 状態の行の種類: 揚陸中（被雷なし）・揚陸中（被雷あり）・雷跡が走っている・揚陸完了・揚陸の前に沈んだ・揚陸の後に沈んだ */
@@ -44,6 +45,21 @@ export function allyShipStatusText(key: number): string {
     case SHIP_ST_SUNK_DONE: return '沈没（揚陸完了）';
     case SHIP_ST_HIT: return `被雷 ${hits} ・ 揚陸 ${v}%`;
     default: return `揚陸 ${v}%`;
+  }
+}
+
+/** 鍵の文の英語（v0.11.0 S4b。i18n/en/landing） */
+export function allyShipStatusTextEn(key: number): string {
+  const kind = key % VAL_MUL;
+  const v = Math.floor(key / VAL_MUL) % VAL_SPAN;
+  const hits = Math.floor(key / HITS_MUL);
+  switch (kind) {
+    case SHIP_ST_WAKES: return LANDING_SHIP_EN.wakes(v);
+    case SHIP_ST_DONE: return LANDING_SHIP_EN.done;
+    case SHIP_ST_SUNK: return LANDING_SHIP_EN.sunk(v);
+    case SHIP_ST_SUNK_DONE: return LANDING_SHIP_EN.sunkDone;
+    case SHIP_ST_HIT: return LANDING_SHIP_EN.hit(hits, v);
+    default: return LANDING_SHIP_EN.pct(v);
   }
 }
 

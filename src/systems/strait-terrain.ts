@@ -11,6 +11,8 @@ import type { ShoreSide, ShoresSetup } from '../config/shores-mission-data';
 import { STRAIT_LANDING_ARROW_EAST_JA, STRAIT_LANDING_ARROW_WEST_JA } from '../config/strait-art-config';
 import type { TransitSetup } from '../config/transit-mission-data';
 import { hudTextStyle } from '../config/ui-config';
+import { isEn } from '../i18n/lang';
+import { eastEn, shoreLabelEn } from '../i18n/en/strait';
 
 /** 世界から読む物（WorldSetup の一部） */
 export interface StraitSetupView {
@@ -41,7 +43,8 @@ export class StraitTerrain {
     const tr = s.transit;
     if (tr) {
       const east = tr.inbound.edge === 'west';
-      const text = east ? `${tr.vilaLabelJa} ${STRAIT_LANDING_ARROW_EAST_JA}` : `${STRAIT_LANDING_ARROW_WEST_JA} ${tr.vilaLabelJa}`;
+      const name = isEn() ? eastEn(tr.vilaLabelJa) : tr.vilaLabelJa; // 英語は v0.11.0 S5（i18n/en/strait。矢印は同じ字）
+      const text = east ? `${name} ${STRAIT_LANDING_ARROW_EAST_JA}` : `${STRAIT_LANDING_ARROW_WEST_JA} ${name}`;
       this.label(scene, east ? width + sh.north.landM / 2 : -sh.north.landM / 2, -sh.north.landM / 2, text);
     }
   }
@@ -57,8 +60,8 @@ export class StraitTerrain {
 
   /** 1 辺の字: 島の名（陸の中ほど）と切れ目の名（切れ目の真ん中・陸と同じ深さの海の上） */
   private side(scene: Phaser.Scene, side: ShoreSide, y: number): void {
-    for (const l of side.labels) this.label(scene, l.x, y, l.labelJa);
-    for (const gap of side.gaps) this.label(scene, (gap.x0 + gap.x1) / 2, y, side.gapLabelJa);
+    for (const l of side.labels) this.label(scene, l.x, y, isEn() ? shoreLabelEn(l.labelJa) : l.labelJa); // 英語は v0.11.0 S5（i18n/en/strait）
+    for (const gap of side.gaps) this.label(scene, (gap.x0 + gap.x1) / 2, y, isEn() ? shoreLabelEn(side.gapLabelJa) : side.gapLabelJa);
   }
 
   private label(scene: Phaser.Scene, x: number, y: number, text: string): void {

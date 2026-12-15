@@ -4,6 +4,8 @@ import type { GameData } from './game-data';
 import { getPrototypeMission } from './mission-data';
 import { readHardText } from './mission-hard-data';
 import { shortLabelJa, type BriefingText } from '../core/briefing';
+import { MISSIONS_EN } from '../i18n/en/data-missions';
+import { ENEMIES_EN, RISKS_EN } from '../i18n/en/briefing';
 
 export interface BriefingRecord extends BriefingText {
   id: string;
@@ -86,3 +88,45 @@ export function riskLabelJa(data: GameData, id: string): string {
   if (typeof label !== 'string') throw new Error(`risk_events.json に ${id}（label_ja）が無い`);
   return shortLabelJa(label);
 }
+
+/**
+ * Briefing の記録の英語（v0.11.0 S2。英語の時だけ Briefing が呼ぶ）: 題・場所・目的・成功・史実メモ・月の言い換えを i18n/en/data-missions の英語に（ハードの文がある任務のハードは hard）。
+ * 表に無い鍵は日本語のまま（英語の画面の台本が漢字・かなで落とす）。月の言い換えは日本語に鍵がある任務だけ（無い任務は英語でも鍵ごと出ない）。数・敵・危険は同じ
+ */
+export function briefingRecordEn(data: GameData, rec: BriefingRecord, hard: boolean): BriefingRecord {
+  const e = MISSIONS_EN[rec.id];
+  if (!e) return rec;
+  const h = hard && hardTextOf(data, rec.id) ? e.hard : undefined;
+  return {
+    ...rec,
+    titleJa: e.title,
+    place: e.place,
+    objective: h?.objective ?? e.objective ?? rec.objective,
+    success: h?.success ?? e.success ?? rec.success,
+    noteJa: h?.note ?? e.note ?? rec.noteJa,
+    ...(rec.moonLabelJa !== undefined ? { moonLabelJa: e.moonLabel ?? rec.moonLabelJa } : {}),
+  };
+}
+
+/** missionAchieveJa の英語（v0.11.0 S2。英語の success・ハードの文があればハードの success。表に無ければ日本語） */
+export function missionAchieveEn(data: GameData, missionId: string, hard: boolean = false): string {
+  const e = MISSIONS_EN[missionId];
+  return (hard && hardTextOf(data, missionId) ? e?.hard?.success : e?.success) ?? missionAchieveJa(data, missionId, hard);
+}
+
+/** その任務にハードの文（objective_ja・success_ja・note_ja）があるか */
+function hardTextOf(data: GameData, missionId: string): boolean {
+  const m = data.missionsSeed.missions.find((x) => x.id === missionId) as Record<string, unknown> | undefined;
+  return m !== undefined && readHardText((m['v0_1_prototype'] as Record<string, unknown> | undefined)?.['hard'], missionId) !== null;
+}
+
+/** 敵の名の英語（id ごと。表に無ければ日本語の名） */
+export function enemyNameEn(data: GameData, id: string): string {
+  return ENEMIES_EN[id] ?? enemyNameJa(data, id);
+}
+
+/** 危険の名の英語（id ごと。表に無ければ日本語の名） */
+export function riskLabelEn(data: GameData, id: string): string {
+  return RISKS_EN[id] ?? riskLabelJa(data, id);
+}
+

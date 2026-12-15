@@ -36,15 +36,15 @@ import type { GunboatResult, PtResult } from './result-types';
 export { PT_DISTANCE_STEP_M }; // 今までの import のため（v0.6.3 実機 1 回目から config/pt-config に置く。13mm の行も同じ刻み）
 
 /** 航過のキーの「航過中の PT が被弾で黙った」、離脱・追ってくる PT のキーの「13mm を撃つ前（右下の機銃を勧める）」、平常のキーの去り方（夜明け・みな去った・みな沈めた）の位置 */
-const K_SILENCED = 1 << 5;
-const K_FIRE_HINT = 1 << 26;
-const K_GONE = 21;
-const K_HOME = 24;
+export const K_SILENCED = 1 << 5;
+export const K_FIRE_HINT = 1 << 26;
+export const K_GONE = 21;
+export const K_HOME = 24;
 /** 航過・接触のキーの「標的が大発」（v0.6.4。航過は今の標的、結果は最後の攻撃の標的、突撃は今の標的。平常のキー（K_HOME + 6 ビット = 29 まで）には足さない） */
-const K_TARGET = 28;
+export const K_TARGET = 28;
 /** 接触のキーの「撃たなかった大発への航過の PT は 25mm で黙っていた」（v0.6.4 レビュー ux-7）、平常のキーの「輸送隊の決着を待つ」（K_HOME の 6 ビットは浜までの刻み。ux-1） */
-const K_SILENCED_RESULT = 1 << 29;
-const K_WAIT = 1 << 30;
+export const K_SILENCED_RESULT = 1 << 29;
+export const K_WAIT = 1 << 30;
 
 /**
  * 航過の行のかわし方（航過を固めた瞬間に 1 回決まり点滅しない）: 逃げる針路の方角へ転舵（core の escapeDeg。「北西へ転舵」）か、もう向いていれば（dodge 0）そのまま。
@@ -55,17 +55,17 @@ const K_WAIT = 1 << 30;
 const DODGE_STRAIGHT_JA = 'そのまま全速で離れろ';
 
 /** 接触の行の種類（キーの下 3 ビット）: 航過の結果（被弾なし・被弾・撃たせなかった）、突撃（PT が見えている・音だけ）、離脱。7 は追ってくる PT（ui/pt-chase-lines の C_CHASE） */
-const C_CLEAN = 1;
-const C_HIT = 2;
-const C_RUSH_SEEN = 3;
-const C_RUSH_HEARD = 4;
-const C_BREAK = 5;
-const C_NOFIRE = 6;
+export const C_CLEAN = 1;
+export const C_HIT = 2;
+export const C_RUSH_SEEN = 3;
+export const C_RUSH_HEARD = 4;
+export const C_BREAK = 5;
+export const C_NOFIRE = 6;
 /** 平常の行の種類: 見えている PT（停止・静音／巡航・全速）、見えていない、みな去る（海域の外へ出たかはキーの別のビット） */
-const N_SLOW = 1;
-const N_FAST = 2;
-const N_UNSEEN = 3;
-const N_GONE = 4;
+export const N_SLOW = 1;
+export const N_FAST = 2;
+export const N_UNSEEN = 3;
+export const N_GONE = 4;
 
 /** 方位 deg（北 0・時計回り）の 8 方位の添字（bearingJa と同じ丸め） */
 function headingIndex(deg: number): number {

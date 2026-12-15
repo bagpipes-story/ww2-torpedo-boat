@@ -278,7 +278,7 @@ describe('読む欄の走査（L61: t.anchor・3 行目の値・HUD の数だけ
     expect(sc).toContain('readonly anchor = new AnchorLineClock();');
     expect(sc).toContain('| this.anchor.flags(t, nowMs);');
     expect(sc).toContain('this.anchor.shown(mode, nowMs);');
-    expect(code('src/ui/special-line.ts')).toContain('if (mode === MISSION_ANCHOR_EVENT) return clock.strait?.anchor ? anchorLine(clock.strait.anchor) : null;');
+    expect(code('src/ui/special-line.ts')).toContain('if (mode === MISSION_ANCHOR_EVENT) return clock.strait?.anchor ? (isEn() ? anchorLineEn(clock.strait.anchor) : anchorLine(clock.strait.anchor)) : null;'); // v0.11.0 S5: 英語は ui/anchor-lines-en
     expect(code('src/ui/mission-line-keys.ts')).toContain('mode === MISSION_ANCHOR_EVENT ? (strait?.anchor ? strait.anchor.key : 0)');
     expect(code('src/ui/mission-line.ts')).not.toMatch(/anchor/i);
     expect(code('src/ui/dawn-lines.ts')).toContain('const withdraw = anchorWithdrawJa(t, withdrawBannerJa(t));');

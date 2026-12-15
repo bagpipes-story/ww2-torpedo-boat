@@ -28,6 +28,8 @@ import {
 import type { BoatTelemetry } from '../core/boat-motion';
 import { ENGINE_OK, type EngineStage } from '../core/engine-trouble';
 import { engineGaugeLabel, engineGaugePulses, engineGaugeStep, engineGaugeTextColor, engineGaugeTint, engineStageKey } from './engine-lines';
+import { engineGaugeLabelEn } from './patrol-lines-en';
+import { isEn } from '../i18n/lang';
 
 /** 帯の右端（速力の表示と同じ。その右は v0.6.8 の右下の兵装（機銃・魚雷））と、帯と字の縦の中心（「針路」の文の上端から ENGINE_GAUGE_GAP_PX 上の下端から、帯の高さの半分上） */
 const GAUGE_RIGHT_X = SPEED_HUD_RIGHT_X;
@@ -60,7 +62,7 @@ export class EngineHud {
     const key = engineStageKey(e);
     if (key !== this.lastKey) {
       this.lastKey = key;
-      this.label.setText(engineGaugeLabel(key));
+      this.label.setText(isEn() ? engineGaugeLabelEn(key) : engineGaugeLabel(key));
     }
     if (stage !== this.lastStage) {
       this.lastStage = stage;

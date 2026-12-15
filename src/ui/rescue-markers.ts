@@ -20,6 +20,8 @@ import type { BoatTelemetry } from '../core/boat-motion';
 import { EdgeMarker } from './edge-marker';
 import { EDGE_EPS_PX, avoidCorner, separateMarker, type MarkerRect, type MarkerShift } from './marker-separation';
 import { clearOfPauseCluster, type PauseCluster } from './pause-cluster';
+import { isEn, pick } from '../i18n/lang';
+import { RESCUE_MARKER_EN, rescueNameEn } from '../i18n/en/rescue';
 
 /** 2 本の印を離す px（左右の縁は字 2 行ぶん＝ui/hud-markers の隼艇・中継と同じ。上下の縁はラベルが横に並ぶのでラベルの幅の半分ずつ＋すき間＝ui/evac-markers と同じ） */
 const RESCUE_MARKER_SEP_PX = HUD_FONT_MARKER_PX * 2 + 8;
@@ -39,9 +41,9 @@ export class RescueEdgeMarkers {
   private readonly firedAt: Float64Array;
 
   constructor(private readonly scene: Phaser.Scene, fitchJa: string, private readonly keepLeft: number, private readonly keepTop: number, private readonly pauseKeep: PauseCluster, batteryCount = 0) {
-    this.survivors = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: RESCUE_SURVIVOR_MARKER_JA, stepM: RESCUE_SURVIVOR_MARKER_STEP_M, labelAbove: true, roundUp: true, topMargin: HOME_MARKER_TOP_MARGIN, color: SURVIVOR_LABEL_COLOR, tint: SURVIVOR_VEST_COLOR, labelInset: HUD_MARGIN });
-    this.fitch = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: fitchJa, stepM: RESCUE_FITCH_MARKER_STEP_M, labelAbove: true, roundUp: true, topMargin: HOME_MARKER_TOP_MARGIN, color: HOME_COLOR_TEXT, labelInset: HUD_MARGIN });
-    for (let i = 0; i < batteryCount; i++) this.batteries.push(new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: RESCUE_BATTERY_MARKER_JA, stepM: RESCUE_BATTERY_MARKER_STEP_M, labelAbove: true, topMargin: HOME_MARKER_TOP_MARGIN, color: BATTERY_LABEL_COLOR, labelInset: HUD_MARGIN, hideMargin: 0 }));
+    this.survivors = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: pick(RESCUE_SURVIVOR_MARKER_JA, RESCUE_MARKER_EN.survivors), stepM: RESCUE_SURVIVOR_MARKER_STEP_M, labelAbove: true, roundUp: true, topMargin: HOME_MARKER_TOP_MARGIN, color: SURVIVOR_LABEL_COLOR, tint: SURVIVOR_VEST_COLOR, labelInset: HUD_MARGIN });
+    this.fitch = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: isEn() ? rescueNameEn(fitchJa) : fitchJa, stepM: RESCUE_FITCH_MARKER_STEP_M, labelAbove: true, roundUp: true, topMargin: HOME_MARKER_TOP_MARGIN, color: HOME_COLOR_TEXT, labelInset: HUD_MARGIN });
+    for (let i = 0; i < batteryCount; i++) this.batteries.push(new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: pick(RESCUE_BATTERY_MARKER_JA, RESCUE_MARKER_EN.battery), stepM: RESCUE_BATTERY_MARKER_STEP_M, labelAbove: true, topMargin: HOME_MARKER_TOP_MARGIN, color: BATTERY_LABEL_COLOR, labelInset: HUD_MARGIN, hideMargin: 0 }));
     this.fired = new Uint32Array(batteryCount);
     this.firedAt = new Float64Array(batteryCount).fill(-Infinity);
   }

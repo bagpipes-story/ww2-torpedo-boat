@@ -17,6 +17,8 @@ import type { GunneryState } from '../core/gunnery';
 import { ShellMuzzles } from '../core/shell-muzzles';
 import type { ShellState } from '../core/shells';
 import { degToRad } from '../core/units';
+import { landingNameEn } from '../i18n/en/landing';
+import { isEn } from '../i18n/lang';
 import { gunMountsForSprite, syncShellSprites, type ShellRetexture } from '../systems/mount-shells';
 import { SplashPool } from '../systems/splash-pool';
 import { allyFanFor } from '../ui/ally-fan';
@@ -64,7 +66,7 @@ export class AllyDestroyerView {
     const halfY = (this.sprite.displayHeight / 2) * Math.abs(Math.cos(h)) + (this.sprite.displayWidth / 2) * Math.abs(Math.sin(h));
     this.labelX = p.x;
     this.labelY = allyShipLabelYs(p.y, halfY, ESCORT_LABEL_OFFSET_M, 0).labelY;
-    this.label = scene.add.text(this.labelX, this.labelY, p.labelJa, hudTextStyle(ESCORT_LABEL_FONT_PX, ESCORT_TEXT_COLOR)).setOrigin(0.5, 1).setDepth(DEPTH.destroyer);
+    this.label = scene.add.text(this.labelX, this.labelY, isEn() ? landingNameEn(p.labelJa) : p.labelJa, hudTextStyle(ESCORT_LABEL_FONT_PX, ESCORT_TEXT_COLOR)).setOrigin(0.5, 1).setDepth(DEPTH.destroyer);
     // 探照灯: 光源（テクスチャの下端）を艦の位置に。角度 0 で北へ伸びる（敵の駆逐艦の systems/enemy-fire と同じ絵・倍率・濃さ）
     this.beam = scene.add
       .image(p.x, p.y, TEXTURE_KEYS.searchlight)

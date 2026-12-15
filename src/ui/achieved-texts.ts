@@ -5,10 +5,12 @@
 // 置き方: 行の右端に右揃えの 1 段（状態の文「出撃準備 →」の上＝題の右）。Phaser・DOM を読まない（tests/achieved-texts が node で読む）。作るのは Title の create の 1 回だけ（§7）。
 import { TITLE_ACHIEVED_GAP, TITLE_ACHIEVED_JA, TITLE_ACHIEVED_PAD_X, TITLE_ACHIEVED_PX, TITLE_TROPHY_GAP, TITLE_TROPHY_PX } from '../config/achieved-config';
 import { historicalDefaultTrophy } from '../core/achieved-record';
+import { pick } from '../i18n/lang';
+import { EN_TITLE } from '../i18n/en/title';
 
 /** 印の文（達成していなければ ''。1〜255 のどのビットでも「✓ 達成」） */
 export function achievedMarkJa(mask: number): string {
-  return Number.isInteger(mask) && mask >= 1 && mask <= 0xff ? TITLE_ACHIEVED_JA : '';
+  return Number.isInteger(mask) && mask >= 1 && mask <= 0xff ? pick(TITLE_ACHIEVED_JA, EN_TITLE.achieved) : '';
 }
 
 /** 文の幅の見積もり px（半角 0.602 em・全角 1 em。等幅の Menlo の比＝ui/store-texts の estimateTextPx と同じ式） */

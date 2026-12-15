@@ -20,13 +20,14 @@ import { CONVOY_WAIT_JA, CONVOY_WAIT_SHORT_JA, convoyWaiting } from './convoy-li
 import { K_GUNBOAT_EVENT, gunboatEventHeadJa } from './gunboat-lines';
 import type { HudLine } from './hud-lines';
 import { LANDING_WAIT_JA, landingWaiting } from './landing-lines';
+import { GUN_BUTTON_EN, gunReloadLabelEn } from '../i18n/en/hud';
 
 /** キーの詰め方（射撃）: 状態 3 ビット | 速くて散る | 遠い | 距離の刻み 6 ビット | 命中 6 ビット | 交換の残り秒 3 ビット */
-const K_FAST = 1 << 3;
-const K_FAR = 1 << 4;
-const K_DIST = 5;
-const K_HITS = 11;
-const K_RELOAD = 17;
+export const K_FAST = 1 << 3;
+export const K_FAR = 1 << 4;
+export const K_DIST = 5;
+export const K_HITS = 11;
+export const K_RELOAD = 17;
 
 /**
  * 射撃の行のキー（モード MISSION_PT_GUN）。撃っている: 状態 | 速い | 遠い（表示の距離が有効射程の外。両方なら「遠くて速い」＝レビュー ux-6）| 距離の刻み | 命中（速い・遠いの文には出ないので 0）、
@@ -74,7 +75,7 @@ export function holdShowUntil(untilMs: number, hidden: boolean, nowMs: number, s
 }
 
 /** 出来事のキーの「戦う PT が残らず、輸送隊の決着を待つ」（bit 14。足した連射の結果の 6〜13 の上） */
-const K_WAIT = 1 << 14;
+export const K_WAIT = 1 << 14;
 
 /**
  * 出来事の行のキー（モード MISSION_PT_GUN_EVENT）: 種類（PT_GUN_EV_*）| まだ戦う PT の数 << 3 | 戦う PT が残らず輸送隊の決着を待つ << 14 | 隼艇の砲が起こした << 15（v0.6.6）|
@@ -88,9 +89,9 @@ export function ptGunEventKey(t: BoatTelemetry): number {
 }
 
 /** 出来事のキーに足す連射の結果（レビュー ux-3）: 足した | 撃った << 7 | 被弾 << 8（63 まで） */
-const K_MERGED = 1 << 6;
-const K_MERGED_FIRED = 1 << 7;
-const K_MERGED_HITS = 8;
+export const K_MERGED = 1 << 6;
+export const K_MERGED_FIRED = 1 << 7;
+export const K_MERGED_HITS = 8;
 
 /** 最後に終えた連射の結果を出来事のキーに足すビット（ui/pt-line-clock が結果の通し番号が増えたときに 1 回だけ写す。後の攻撃で変わらない） */
 export function mergeBurstBits(p: PtTelemetry): number {
@@ -133,4 +134,9 @@ export function gunButtonReloadN(t: BoatTelemetry): number {
 /** 機銃ボタンの文字: 弾倉の交換中は「弾倉交換 N」（2 行目と同じ切り上げ）、ほかはいつもの「機銃 押し続け」 */
 export function gunButtonLabel(reloadN: number): string {
   return reloadN > 0 ? `弾倉交換\n${reloadN}` : GUN_BUTTON_LABEL;
+}
+
+/** gunButtonLabel の英語（v0.11.0 S3a） */
+export function gunButtonLabelEn(reloadN: number): string {
+  return reloadN > 0 ? gunReloadLabelEn(reloadN) : GUN_BUTTON_EN;
 }

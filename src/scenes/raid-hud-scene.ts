@@ -25,6 +25,10 @@ import { RaidEndPanel } from '../ui/raid-end-panel';
 import { RaidHud } from '../ui/raid-hud';
 import { RaidMarkers, type RaidMarkerCam } from '../ui/raid-markers';
 import { RaidPanel } from '../ui/raid-panel';
+import { isEn, pick } from '../i18n/lang';
+import { PAUSE_EN } from '../i18n/en/pause';
+import { HUD_BADGE_EN } from '../i18n/en/hud';
+import { RAID_HUD_EN } from '../i18n/en/raid';
 
 export class RaidHudScene extends Phaser.Scene {
   private battle!: RaidBattle;
@@ -49,7 +53,7 @@ export class RaidHudScene extends Phaser.Scene {
   /** start は scenes/raid-scene が launch に渡す出撃の値（v0.10.3: 艇の装備が効く夜は左上に「［カスタム］」＝任務の HUD と同じ所と色） */
   create(start?: unknown): void {
     this.cameras.main.setZoom(RENDER_SCALE).centerOn(GAME_WIDTH / 2, GAME_HEIGHT / 2);
-    if (isRaidStart(start) && start.gear.length > 0) this.add.text(HUD_HIST_BADGE_X, HUD_MARGIN, HUD_CUSTOM_BADGE_JA, hudTextStyle(HUD_FONT_DEBUG_PX, HOME_COLOR_TEXT)).setDepth(DEPTH.hud);
+    if (isRaidStart(start) && start.gear.length > 0) this.add.text(HUD_HIST_BADGE_X, HUD_MARGIN, pick(HUD_CUSTOM_BADGE_JA, HUD_BADGE_EN.custom), hudTextStyle(HUD_FONT_DEBUG_PX, HOME_COLOR_TEXT)).setDepth(DEPTH.hud);
     const data = getGameData(this.registry, REGISTRY_KEY_DATA);
     const input = this.registry.get(REGISTRY_KEY_INPUT) as InputState;
     const b = (this.battle = this.registry.get(REGISTRY_KEY_RAID) as RaidBattle);
@@ -59,7 +63,7 @@ export class RaidHudScene extends Phaser.Scene {
     this.endSeenMs = NaN;
     this.debugHud = new DebugHud(this, {
       buildLabel: import.meta.env.VITE_BUILD_LABEL,
-      dataSummary: `data v${data.hitRateModel.version} ・ x${b.w.setup.timeScale} ・ 殴り込み ${sg.n} 面 ・ ${sg.durationS} s`,
+      dataSummary: isEn() ? RAID_HUD_EN.debug(data.hitRateModel.version, b.w.setup.timeScale, sg.n, sg.durationS) : `data v${data.hitRateModel.version} ・ x${b.w.setup.timeScale} ・ 殴り込み ${sg.n} 面 ・ ${sg.durationS} s`,
     });
     this.hud = new RaidHud(this, b, this.stageNameJa);
     this.markers = new RaidMarkers(this, b, cam);
@@ -70,7 +74,7 @@ export class RaidHudScene extends Phaser.Scene {
     this.keyboard = new KeyboardInput(this, input, true); // Tab で［切替］
     this.pinch = new PinchZoom(this, input, cam, RAID_ZOOM_MIN, data.hitRateModel.world.camera_zoom_max);
     this.toggles = new ControlToggleButtons(this, input, this.stick); // 一時停止の前に作る（一時停止の取り消しの的に入れる）
-    this.pause = new PauseControl(this, input, () => [this.stick, ...(this.panel ? this.panel.controls() : []), this.pinch, this.toggles], SCENE_KEYS.raid, { ja: RAID_PAUSE_QUIT_JA, subJa: RAID_PAUSE_QUIT_SUB_JA, noteJa: RAID_PAUSE_NOTE_JA, scene: SCENE_KEYS.raidMenu });
+    this.pause = new PauseControl(this, input, () => [this.stick, ...(this.panel ? this.panel.controls() : []), this.pinch, this.toggles], SCENE_KEYS.raid, { ja: pick(RAID_PAUSE_QUIT_JA, PAUSE_EN.raidQuit), subJa: pick(RAID_PAUSE_QUIT_SUB_JA, PAUSE_EN.raidQuitSub), noteJa: pick(RAID_PAUSE_NOTE_JA, PAUSE_EN.raidNote), scene: SCENE_KEYS.raidMenu });
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.endPanel?.destroy();

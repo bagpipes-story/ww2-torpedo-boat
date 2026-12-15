@@ -79,6 +79,7 @@ describe('separateMarker（ui/marker-separation）', () => {
     // 隼艇の矢印は生きていて決着の前だけ・ラベルは矢印の下・僚艇の青（矢印の色は tint）
     // 「画面の内」は本当の画面の矩形（hideMargin 0）で、隼艇の絵が出ている間だけ（drawn＝inSight。レビュー ux:ux-1。tests/edge-marker-screen）
     expect(hud).toContain('gm.refresh(gb.dx, gb.dy, !gb.sunk && !gb.resolved, telemetry, gb.distM, gb.inSight);');
-    expect(hud).toMatch(/gunboatMarker = new EdgeMarker\(scene, \{ textureKey: TEXTURE_KEYS\.homeMarker, labelPrefix: telemetry\.gunboat\.labelJa, stepM: CONVOY_MARKER_STEP_M, labelAbove: false, roundUp: true, topMargin: CONVOY_MARKER_TOP_MARGIN, color: ESCORT_TEXT_COLOR, tint: ESCORT_TINT, hideMargin: 0 \}\)/);
+    // v0.11.0 S4a: 名は英語の時だけ英語（isEn() ? gunboatNameEn(…) : 日本語の名）・ラベルは英語の時だけ画面の枠の内（...enInset）。日本語は今のまま
+    expect(hud).toMatch(/gunboatMarker = new EdgeMarker\(scene, \{ textureKey: TEXTURE_KEYS\.homeMarker, labelPrefix: isEn\(\) \? gunboatNameEn\(telemetry\.gunboat\.labelJa\) : telemetry\.gunboat\.labelJa, stepM: CONVOY_MARKER_STEP_M, labelAbove: false, roundUp: true, topMargin: CONVOY_MARKER_TOP_MARGIN, color: ESCORT_TEXT_COLOR, tint: ESCORT_TINT, hideMargin: 0, \.\.\.enInset \}\)/);
   });
 });

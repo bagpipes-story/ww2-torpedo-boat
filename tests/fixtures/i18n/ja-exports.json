@@ -1,0 +1,336 @@
+{
+ "base": "2a7ce73",
+ "modules": {
+  "config/achieved-config.ts": {
+   "RESULT_ACHIEVED_JA": "874b827f425d9229",
+   "RESULT_CONDITION_PREFIX_JA": "53863ec36feabb05",
+   "RESULT_NOT_ACHIEVED_JA": "5b7c821bc24a93df",
+   "TITLE_ACHIEVED_JA": "73d799a1ad35c229"
+  },
+  "config/control-toggle-config.ts": {
+   "CONTROL_TOGGLES": "a46a89dbc3f169d5",
+   "CONTROL_TOGGLE_LABELS": "360e6d9ca009dfc7"
+  },
+  "config/convoy-config.ts": {
+   "CONVOY_BEACHED_LABEL": "51690438a213e228",
+   "CONVOY_LANDING_MARK_LABEL": "778398eb87571387",
+   "CONVOY_MARKER_LABEL": "e5c724d6902373ef",
+   "CONVOY_TARGET_LABEL": "427639ebadd304e2"
+  },
+  "config/custom-loadout.ts": {},
+  "config/gunboat-config.ts": {
+   "GUNBOAT_AIMED_SUFFIX": "77ed8d5253ee0846",
+   "GUNBOAT_BEACH_SUFFIX": "1839f691fd8e9574"
+  },
+  "config/gunfire-hud-config.ts": {
+   "GUNFIRE_BLAST_JA": "da2e76859db45039",
+   "GUNFIRE_BURNT_JA": "ab104de2f8b705c7",
+   "GUNFIRE_FIRE_JA": "fd41c6da221dd910"
+  },
+  "config/hud-layout-config.ts": {},
+  "config/hunt-config.ts": {
+   "BARGE_MARKER_LABEL": "ae2b908444673716",
+   "BATTERY_LABEL": "d890019ad0097c7b",
+   "COAST_MARKER_LABEL": "deee5e137ae5edb7",
+   "GUN_BUTTON_LABEL": "d6d3676b6b900e24"
+  },
+  "config/landing-config.ts": {
+   "LANDING_CARET_LABEL": "39fa3974c61720b4",
+   "LANDING_RUNNER_MARKER_LABEL": "b5b3a694d10bb7a5",
+   "LANDING_SHIP_MARKER_LABEL": "29faa5b88f06398a"
+  },
+  "config/menu-config.ts": {
+   "BRIEF_BACK_JA": "650f49525969a981",
+   "BRIEF_HISTORICAL_JA": "5f6d57c6a52c25c9",
+   "BRIEF_NOTE_LABEL_JA": "27c56442d7c765ae",
+   "BRIEF_SORTIE_JA": "659584ed968f7afc",
+   "BRIEF_SORTIE_WAIT_JA": "222056b305327842",
+   "PAUSE_NOTE_JA": "f4e26f90ad9765ee",
+   "PAUSE_QUIT_JA": "1f5daed14e96ac9d",
+   "PAUSE_QUIT_SUB_JA": "443d2dd38dd4cb5a",
+   "PAUSE_RESUME_JA": "d0d373ede88f8892",
+   "PAUSE_TITLE_JA": "971779ad10c972f7",
+   "RESULT_CAMPAIGN_KPI_JA": "2c7edb4e0efcf0e9",
+   "RESULT_HISTORICAL_KPI_JA": "b4e3466581dd2705",
+   "RESULT_LIST_JA": "50fd602a4aab763f",
+   "RESULT_RETRY_JA": "ecf09e76b2211dd0",
+   "RESULT_RETRY_SUB_JA": "14c280b00869456c",
+   "TITLE_DIFF_HARD_JA": "47e4d9e1cccba8d7",
+   "TITLE_DIFF_NORMAL_JA": "35e20c8ab3d26657",
+   "TITLE_DIFF_SUB_JA": "d006a8068e5ce018",
+   "TITLE_HINT_BY_CAMPAIGN_JA": "034dadc8460caf31",
+   "TITLE_HINT_JA": "1329ee51d2f28a19",
+   "TITLE_HIST_OFF_JA": "bbd8565fb95d01ce",
+   "TITLE_HIST_OFF_SUB_JA": "f42eee532099412a",
+   "TITLE_HIST_ON_JA": "0705b9671562dec1",
+   "TITLE_MARKER_JA": "82c51e409d1af0e6",
+   "TITLE_MARKER_LOCKED_JA": "c8d9c88483a64235",
+   "TITLE_MARKER_OFF_JA": "a353ec0c24d51fc9",
+   "TITLE_MARKER_ON_JA": "ba0444ec7ef3c540",
+   "TITLE_MARKER_SUB_JA": "f800d0b1797b637b",
+   "TITLE_MUSIC_OFF_JA": "f1a62dc4d53b48a3",
+   "TITLE_MUSIC_ON_JA": "1509201ca9460149",
+   "TITLE_SOUND_OFF_JA": "0742de37b96d9a0c",
+   "TITLE_SOUND_ON_JA": "8cc7b264829ebbf2",
+   "TITLE_SOUND_SUB_JA": "9c84107efca17063",
+   "TITLE_TAB_SELECTED_SUB_JA": "182959dc52a03081",
+   "TITLE_TAB_SUB_JA": "8420a6563be82990"
+  },
+  "config/objective-hud-config.ts": {
+   "OBJECTIVE_DONE_JA": "cbf9e920a47ee466",
+   "OBJECTIVE_FAIL_JA": "20da174fb7103859",
+   "OBJECTIVE_TAG_JA": "7c04b8d70627eb83"
+  },
+  "config/pt-config.ts": {
+   "PT_NAME_DEFAULT_JA": "82810830a98c7b9a",
+   "PT_SUNK_DEFAULT_JA": "a81fc35b015a95af"
+  },
+  "config/pt-look-data.ts": {
+   "PT_LOOK_DEFAULT": "2804705d5732230d",
+   "PT_SUNK_BY_FUEL_JA": "0ec60098f19e492c"
+  },
+  "config/raid-art-config.ts": {
+   "RAID_FLAG_LABEL_JA": "ff25d9e92da05a88"
+  },
+  "config/raid-hud-config.ts": {
+   "RAID_NEXT_JA": "194c0cb02db5e366",
+   "RAID_PAUSE_DOCTRINE_LABEL_JA": "2661b652af86dc33",
+   "RAID_PAUSE_NOTE_JA": "77384aaa6ac50fe6",
+   "RAID_PAUSE_QUIT_JA": "ebba81000575c4f6",
+   "RAID_PAUSE_QUIT_SUB_JA": "27f184f81fab0c8e",
+   "RAID_RETRY_JA": "65dca7376cf1fec9",
+   "RAID_TO_MENU_JA": "838413b133ed5a7f"
+  },
+  "config/raid-menu-config.ts": {
+   "RAID_MENU_BACK_JA": "708503817413818c",
+   "RAID_MENU_DOCTRINE_LABEL_JA": "090bc8df46d7612c",
+   "RAID_MENU_LEAD_JA": "8b813283fc32b715",
+   "RAID_MENU_LOADOUT_DEFAULT_SUB_JA": "6e8b414390e3c010",
+   "RAID_MENU_SORTIE_JA": "03e59b64d7661438",
+   "RAID_MENU_STORE_JA": "0505f329d84cf1e7",
+   "RAID_MENU_TITLE_JA": "28e9b55fa5579b33",
+   "TITLE_RAID_JA": "99a75b24ee8d0fd1"
+  },
+  "config/recon-hud-config.ts": {
+   "RELAY_MARKER_LABEL_JA": "3e08932899199056"
+  },
+  "config/rescue-hud-config.ts": {
+   "RESCUE_AFTER_JA": "3e1a1161901bf599",
+   "RESCUE_BATTERY_MARKER_JA": "e9c122456409f6f6",
+   "RESCUE_HOME_JA": "4e463de10d15faf1",
+   "RESCUE_OTHER_SHIPS_JA": "c923dffa115bae38",
+   "RESCUE_SBOAT_ASSUMPTION_JA": "925602ce0805c5ef",
+   "RESCUE_SURVIVOR_MARKER_JA": "32ef30f5b2e1fc44"
+  },
+  "config/result-text-config.ts": {
+   "RESULT_CAMPAIGN_KPI_JA": "2c7edb4e0efcf0e9",
+   "RESULT_CUSTOM_KPI_JA": "d4e587f13ed70338",
+   "RESULT_HISTORICAL_KPI_JA": "b4e3466581dd2705"
+  },
+  "config/store-layout-config.ts": {
+   "BRIEF_LOADOUT_CUSTOM_JA": "cae5691685baeb93",
+   "BRIEF_LOADOUT_DEFAULT_JA": "477113ae614b5b8b",
+   "BRIEF_LOADOUT_DEFAULT_SUB_JA": "9318eaf697159bbc",
+   "HUD_CUSTOM_BADGE_JA": "8574c03f7dfd300b",
+   "HUD_HIST_CUSTOM_BADGE_JA": "24f0573d7d79da02",
+   "RESULT_CUSTOM_TAG_JA": "290dfbf4d7972b2c",
+   "STORE_ALLY_HAVE_JA": "daee9f4105c1f3a6",
+   "STORE_ALLY_LEAD_JA": "a8964b73043a04a1",
+   "STORE_ALLY_OWNED_JA": "f104b448854c19b5",
+   "STORE_ALLY_OWNED_SUB_JA": "956ac6f680c7c700",
+   "STORE_BACK_JA": "16ccbc6cde6df27f",
+   "STORE_BACK_RAID_JA": "22b79e6e314038ee",
+   "STORE_BUY_JA": "b19073560585fe9d",
+   "STORE_CONFIRM_JA": "aeab97e3e2404bf2",
+   "STORE_EQUIPPED_JA": "0d7e9a96f2f08d49",
+   "STORE_EQUIP_JA": "bff550720815eab1",
+   "STORE_HINT_JA": "493a340138726d05",
+   "STORE_LEAD_JA": "ba0080423c0c1510",
+   "STORE_LEAD_TABBED_JA": "58604f2e2f4846a0",
+   "STORE_SAVE_FAILED_JA": "9f931bf74751c31c",
+   "STORE_TAB_ALLY_JA": "9e233ca90f5bcd05",
+   "STORE_TAB_GEAR_JA": "b62f2ee46ccc8a5a",
+   "STORE_TAB_SELECTED_SUB_JA": "4c042e379047d0a8",
+   "STORE_TAB_SUB_JA": "ddfa5c3e6621d0ca",
+   "STORE_TITLE_JA": "aaae7f0207e60ebe",
+   "STORE_UNEQUIPPED_JA": "8aad9f5b186ade7d",
+   "STORE_UNEQUIP_JA": "012af84d3f153aee",
+   "STORE_UPGRADE_OWNED_SUB_JA": "3fb3d78c9197034a",
+   "TITLE_STORE_JA": "9c00f045a1214850"
+  },
+  "config/strait-hud-config.ts": {
+   "BOW_ON_NOUN_BY_CLASS_JA": "f0597b6f68f7ada1",
+   "RADAR_MARKER_LABEL_JA": "aeeb894fe15f21fd"
+  },
+  "config/title-hint-config.ts": {
+   "TITLE_HINT_BY_CAMPAIGN_JA": "034dadc8460caf31",
+   "TITLE_HINT_JA": "1329ee51d2f28a19"
+  },
+  "config/title-layout-config.ts": {
+   "TITLE_MUSIC_OFF_JA": "f1a62dc4d53b48a3",
+   "TITLE_MUSIC_ON_JA": "1509201ca9460149",
+   "TITLE_SOUND_OFF_JA": "0742de37b96d9a0c",
+   "TITLE_SOUND_ON_JA": "8cc7b264829ebbf2",
+   "TITLE_SOUND_SUB_JA": "9c84107efca17063"
+  },
+  "config/torpedo-defense-hud-config.ts": {
+   "TORPEDO_DEFENSE_LINE_JA": "2ac00379761c5934",
+   "TORPEDO_DEFENSE_RESULT_JA": "c51dc105181e431c"
+  },
+  "config/trophy-config.ts": {
+   "BRIEF_TROPHY_HARD_JA": "50198b2e13613f45",
+   "BRIEF_TROPHY_JA": "0fae58a62f6a025b",
+   "STORE_REWARD_ACTION_JA": "98e94bda3898c64f"
+  },
+  "config/ui-config.ts": {
+   "ESCORT_LABEL": "3cc9de364e59bd12",
+   "HUD_HIST_BADGE_JA": "1d885ee81c416f05",
+   "PAUSE_BUTTON_LABEL": "571d0422c043a189",
+   "SPREAD_BUTTON_LABELS": "89e00258cd7de9f8"
+  },
+  "core/briefing.ts": {
+   "ALLY_RUN_LIGHT_JA": "4704154d2dde0463",
+   "LANDING_FIGHT_AWAY_JA": "a4ff00a821c1991e",
+   "LANDING_RING_WAIT_JA": "0e707e77c27835c0",
+   "MENU_STATUS_PLAYABLE": "587dc4e2494ae9ab",
+   "NO_WEAPON_BRIEFING_JA": "09f68ccc21984368",
+   "PATROL_WEAPON_BRIEFING_JA": "917129c535ec6ac6",
+   "PT_GUN_BRIEFING_JA": "4eea32d7c67cb58d"
+  },
+  "core/dawn-air.ts": {},
+  "core/dawn-withdraw.ts": {},
+  "core/evac-briefing.ts": {
+   "EVAC_FUEL_NOTE_JA": "e83d703fe47d52f5",
+   "EVAC_RAID_HAZARD_JA": "a7d3ecff3f594042",
+   "EVAC_REPASS_JA": "da9209fc330b9c6d",
+   "EVAC_SUCCESS_TAIL_JA": "2f4eba06bb70e76c",
+   "EVAC_WEAPON_JA": "2fb12cb03529041e"
+  },
+  "core/kpi-record.ts": {},
+  "core/landing-data.ts": {},
+  "core/progress.ts": {},
+  "core/shallows.ts": {},
+  "core/sortie.ts": {
+   "RAID_ALERT_JA": "b921f02082357ace",
+   "RAID_CALM_JA": "2a272114ba392f02"
+  },
+  "entities/return-point.ts": {},
+  "scenes/briefing-scene.ts": "unimportable",
+  "scenes/hud-scene.ts": "unimportable",
+  "scenes/raid-hud-scene.ts": "unimportable",
+  "scenes/result-scene.ts": "unimportable",
+  "scenes/store-scene.ts": "unimportable",
+  "systems/anchor-result-part.ts": {},
+  "systems/briefing-numbers.ts": {},
+  "systems/kpi-storage.ts": {},
+  "systems/mission-effects.ts": {},
+  "systems/pt-telemetry.ts": {},
+  "systems/recon-telemetry.ts": {},
+  "systems/rescue-view.ts": {},
+  "systems/spread-button.ts": "unimportable",
+  "systems/storm-front.ts": {},
+  "systems/strait-result-part.ts": {},
+  "systems/telemetry-create.ts": {},
+  "systems/torpedo-button.ts": "unimportable",
+  "ui/ally-lines.ts": {
+   "ALLY_RING_JA": "6d8d79974efd867e"
+  },
+  "ui/ally-result.ts": {},
+  "ui/ally-ship-view.ts": {},
+  "ui/anchor-result.ts": {
+   "ANCHOR_REASON_JA": "59e7f1e6b0d74560",
+   "ANCHOR_REASON_LABEL": "d4954ac5f29dfea0"
+  },
+  "ui/anchor-texts.ts": {
+   "ANCHOR_BRIEF_HINT_JA": "4733ab9dc4badaf7",
+   "ANCHOR_HINT_JA": "efaa7ab41fb3db24",
+   "ANCHOR_UNDERWAY_JA": "ec97b0e13024ca39"
+  },
+  "ui/arms-lines.ts": {
+   "ARMS_BRIEFING_BARGE_JA": "9a7506dbc9f0827e",
+   "ARMS_BRIEFING_SHIP_JA": "02eefbd0bbea146c",
+   "ARMS_BRIEFING_TRANSPORT_JA": "dbd87cd3f15ba312"
+  },
+  "ui/barrage-lines.ts": {
+   "BARRAGE_LINE": "e00ceb4734901aa8",
+   "BARRAGE_LINE_JA": "d3738ad67d2282db"
+  },
+  "ui/boat-hud.ts": {},
+  "ui/convoy-lines.ts": {
+   "CONVOY_WAIT_JA": "7cff9e7a334e932f",
+   "CONVOY_WAIT_SHORT_JA": "9e5dd3269321540f",
+   "FIGHT_BACK_JA": "1854cb2caff3ae96"
+  },
+  "ui/dawn-lines.ts": {
+   "STRIKE_DODGE_RULE_JA": "c4372370a8756e48"
+  },
+  "ui/engine-lines.ts": {},
+  "ui/evac-announce.ts": {},
+  "ui/evac-lines.ts": {},
+  "ui/evac-markers.ts": {},
+  "ui/evac-result.ts": {},
+  "ui/evac-text.ts": {},
+  "ui/fuel-gauge.ts": {},
+  "ui/gunboat-lines.ts": {},
+  "ui/hp-bar.ts": {},
+  "ui/hud-lines.ts": {
+   "ADRIFT_LINE": "07c8fadb26f64450",
+   "CALL_LABEL": "2c452771c4ba439b",
+   "STATUS_LABEL": "69e8b9a05ca60fc8",
+   "STEP_LABEL": "8f70e0b24468f7f9",
+   "WAITING_LINE": "4cf7e9c9f7c8602a"
+  },
+  "ui/hud-markers.ts": {},
+  "ui/landing-lines.ts": {
+   "LANDING_PASS_TAIL_JA": "e204ded3b49c6e8b",
+   "LANDING_WAIT_JA": "8024372fabb1c661"
+  },
+  "ui/landing-result.ts": {},
+  "ui/mission-line.ts": {},
+  "ui/objective-specs.ts": {},
+  "ui/patrol-lines.ts": {},
+  "ui/patrol-result-lines.ts": {},
+  "ui/pt-chase-lines.ts": {},
+  "ui/pt-gun-lines.ts": {},
+  "ui/pt-lines.ts": {},
+  "ui/radar-lines.ts": {},
+  "ui/radar-result.ts": {},
+  "ui/raid-lines.ts": {
+   "RAID_DOCTRINE_JA": "3870f59eaae94669"
+  },
+  "ui/raid-markers.ts": {},
+  "ui/raid-menu-texts.ts": {
+   "RAID_DOCTRINE_DESC_JA": "068e1910c1028286"
+  },
+  "ui/raid-panel.ts": "unimportable",
+  "ui/recon-result.ts": {
+   "RECON_RESULT_KPI_TAIL_JA": "6fb4b451264b84a1"
+  },
+  "ui/recon-texts.ts": {
+   "RECON_BOOM_JA": "243248e19f61b35a",
+   "RECON_RELAYED_JA": "c3680d40551ac58f"
+  },
+  "ui/rescue-result.ts": {},
+  "ui/rescue-texts.ts": {},
+  "ui/result-body.ts": {},
+  "ui/result-heading.ts": {
+   "EVAC_REASON_LABEL": "553d2e4b075078bb",
+   "REASON_LABEL": "3874e7493fab8119",
+   "RESULT_HISTORICAL_TAG_JA": "4d4cfa94af732a40"
+  },
+  "ui/store-entries.ts": {},
+  "ui/store-texts.ts": {},
+  "ui/strait-lines.ts": {},
+  "ui/strait-result.ts": {},
+  "ui/title-corner.ts": "unimportable",
+  "ui/title-grid.ts": {},
+  "ui/torpedo-defense-lines.ts": {
+   "TORPEDO_DEFENSE_LINE": "4b59f6bcddd8b7b7"
+  },
+  "ui/under-lines.ts": {
+   "UNDER_LINE": "046559738efc6a24",
+   "UNDER_LINE_JA": "0c568829625953f1"
+  },
+  "ui/weapon-panel.ts": "unimportable"
+ }
+}

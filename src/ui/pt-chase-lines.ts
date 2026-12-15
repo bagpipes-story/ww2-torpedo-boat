@@ -23,11 +23,11 @@ import type { PtResult } from './result-types';
  */
 export const K_BURST = 1 << 6;
 export const K_BURST_FIRED = 1 << 7;
-const K_BURST_DIR = 8;
-const K_BURST_SILENCED = 1 << 11;
-const K_BURST_RETIRED = 1 << 12;
-const K_BURST_ARC = 1 << 13;
-const K_BURST_BOW = 1 << 14;
+export const K_BURST_DIR = 8;
+export const K_BURST_SILENCED = 1 << 11;
+export const K_BURST_RETIRED = 1 << 12;
+export const K_BURST_ARC = 1 << 13;
+export const K_BURST_BOW = 1 << 14;
 
 /** 接触の行の種類（ui/pt-lines の C_* 1〜6 の続き。キーの下 3 ビット）: 追ってくる PT（撃つ権利なし） */
 export const C_CHASE = 7;

@@ -3,6 +3,8 @@
 // 乱数の系列: 魚雷 seed、砲撃 +1、掃射 +2、暴風 +3、空襲 +4。空襲は別系列なので、どちらを選んでも任務中の乱数は変わらない。
 import { createDamageState, type DamageParams, type DamageState } from './gunnery';
 import { SeededRng } from './rng';
+import { RAID_EN } from '../i18n/en/briefing';
+import { RAID_RESULT_EN } from '../i18n/en/result';
 
 export const RAID_EVENT_ID = 'harbor_fire_explosion';
 export const RAID_SEED_OFFSET = 4;
@@ -182,6 +184,21 @@ export function raidOutcomeText(s: Sortie, p: RaidParams): string {
   return p.stayHitFire ? `至近弾！ ${hpLoss(p)}・火災のまま出撃 — 出たらすぐ「消火」を長押し` : `至近弾！ ${hpLoss(p)} で出撃`;
 }
 
+/** raidChoiceText の英語（v0.11.0 S2） */
+export function raidChoiceTextEn(p: RaidParams, choice: number): { title: string; detail: string } {
+  if (choice === RAID_DISPERSE) return { title: RAID_EN.disperseTitle, detail: RAID_EN.disperseDetail(pct(p.disperseFuelFactor)) };
+  return { title: RAID_EN.stayTitle, detail: RAID_EN.stayDetail(pct(p.stayHitChance), p.stayHitDamage, p.stayHitFire) };
+}
+
+/** raidOutcomeText の英語（v0.11.0 S2） */
+export function raidOutcomeTextEn(s: Sortie, p: RaidParams): string {
+  if (!s.raid) return '';
+  if (s.choice === RAID_DISPERSE) return RAID_EN.dispersed(pct(p.disperseFuelFactor));
+  if (s.choice !== RAID_STAY) return '';
+  if (!s.stayHit) return RAID_EN.stayNoHit;
+  return p.stayHitFire ? RAID_EN.stayHitFire(p.stayHitDamage) : RAID_EN.stayHit(p.stayHitDamage);
+}
+
 /**
  * Result の「出撃前」の行。p null（任務に空襲が無い）→ ''。
  * startFireS は出撃時の火災が消えた実秒（0 以上なら「火災 N.N 秒」、NaN・負なら「・火災」まで。火災なしの設定なら「至近弾 HP −20」まで）
@@ -195,6 +212,18 @@ export function raidResultLine(s: Sortie, p: RaidParams | null, startFireS: numb
   const head = `出撃前: 港内空襲 → ${STAY_TITLE_JA} → 至近弾 ${hpLoss(p)}`;
   if (!p.stayHitFire) return head;
   return startFireS >= 0 ? `${head}・火災 ${startFireS.toFixed(1)} 秒` : `${head}・火災`;
+}
+
+/** raidResultLine の英語（v0.11.0 S3b。同じ分かれ・同じ数。任務の終わりの言語で systems/mission-telemetry が選ぶ） */
+export function raidResultLineEn(s: Sortie, p: RaidParams | null, startFireS: number): string {
+  if (p === null) return '';
+  if (!s.raid) return RAID_RESULT_EN.none;
+  if (s.choice === RAID_DISPERSE) return `${RAID_RESULT_EN.head}${RAID_RESULT_EN.dispersed(RAID_EN.disperseTitle, pct(p.disperseFuelFactor))}`;
+  if (s.choice !== RAID_STAY) return '';
+  if (!s.stayHit) return `${RAID_RESULT_EN.head}${RAID_RESULT_EN.stayNoHit(RAID_EN.stayTitle)}`;
+  const head = `${RAID_RESULT_EN.head}${RAID_RESULT_EN.stayHit(RAID_EN.stayTitle, p.stayHitDamage)}`;
+  if (!p.stayHitFire) return head;
+  return `${head}${RAID_RESULT_EN.fire(startFireS >= 0 ? startFireS.toFixed(1) : null)}`;
 }
 
 // ---------- data の読み出し ----------

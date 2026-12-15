@@ -15,8 +15,10 @@ import type { SeaBounds } from '../core/boat-motion';
 import type { LandingState, LandingWakes } from '../core/landing';
 import type { LandingParams } from '../core/landing-data';
 import { degToRad } from '../core/units';
+import { landingNameEn } from '../i18n/en/landing';
+import { isEn } from '../i18n/lang';
 import {
-  SHIP_TEXT_ABOVE, SHIP_TEXT_BELOW, SHIP_TEXT_HIDDEN, SHIP_TONE_SUNK, SHIP_TONE_WARN, allyMarkLabelShown, allyShipLabelYs, allyShipLabelYsBelow, allyShipStatusKey, allyShipStatusText, allyShipStatusTone, allyShipTextPlace, landingMarkX,
+  SHIP_TEXT_ABOVE, SHIP_TEXT_BELOW, SHIP_TEXT_HIDDEN, SHIP_TONE_SUNK, SHIP_TONE_WARN, allyMarkLabelShown, allyShipLabelYs, allyShipLabelYsBelow, allyShipStatusKey, allyShipStatusText, allyShipStatusTextEn, allyShipStatusTone, allyShipTextPlace, landingMarkX,
 } from '../ui/ally-ship-view';
 import type { ScreenRect } from '../ui/landing-markers';
 
@@ -57,7 +59,7 @@ export class AllyShip {
     this.x = p.x;
     this.above = ys;
     this.below = allyShipLabelYsBelow(p.y, halfY, ESCORT_LABEL_OFFSET_M, LANDING_STATUS_DY_M);
-    this.label = scene.add.text(p.x, ys.labelY, p.labelJa, hudTextStyle(ESCORT_LABEL_FONT_PX, ESCORT_TEXT_COLOR)).setOrigin(0.5, 1).setDepth(DEPTH.destroyer);
+    this.label = scene.add.text(p.x, ys.labelY, isEn() ? landingNameEn(p.labelJa) : p.labelJa, hudTextStyle(ESCORT_LABEL_FONT_PX, ESCORT_TEXT_COLOR)).setOrigin(0.5, 1).setDepth(DEPTH.destroyer);
     this.status = scene.add.text(p.x, ys.statusY, '', hudTextStyle(LANDING_STATUS_FONT_PX, ESCORT_TEXT_COLOR)).setOrigin(0.5, 1).setDepth(DEPTH.destroyer);
     // 揚陸地点: 艇首の先が浜の線（海域の南の縁）に届く点を中心に砂色の帯、陸の側にラベル（jp_01 の「上陸地点」と同じ帯の太さ・字・下げ）。ラベルは帯の西の端の外に右揃え
     // （jp_04 の出発点と帰投の輪は西＝画面の真ん中の側。帯の真ん中の下だと出発の画面で右下の兵装のボタンの下に入った。jp_01 のレビュー ux-4 と同じ考え）
@@ -67,7 +69,7 @@ export class AllyShip {
     this.mark.lineStyle(CONVOY_LANDING_MARK_WIDTH, COAST_MARKER_COLOR, 1).lineBetween(mx - LANDING_MARK_HALF_M, shoreY, mx + LANDING_MARK_HALF_M, shoreY);
     this.markRight = mx - LANDING_MARK_HALF_M;
     this.markTop = shoreY + CONVOY_LANDING_MARK_LABEL_OFFSET_M;
-    this.markLabel = scene.add.text(this.markRight, this.markTop, p.markLabelJa, hudTextStyle(COAST_LABEL_FONT_PX, COAST_MARKER_TEXT_COLOR)).setOrigin(1, 0).setDepth(DEPTH.landingMark);
+    this.markLabel = scene.add.text(this.markRight, this.markTop, isEn() ? landingNameEn(p.markLabelJa) : p.markLabelJa, hudTextStyle(COAST_LABEL_FONT_PX, COAST_MARKER_TEXT_COLOR)).setOrigin(1, 0).setDepth(DEPTH.landingMark);
   }
 
   /** 毎フレーム: 状態の行の鍵が変わったときだけ文と色を書く（wakes はこのフレームの走っている雷跡。core/landing の landingWakes） */
@@ -76,7 +78,7 @@ export class AllyShip {
     if (key !== this.statusKey) {
       this.statusKey = key;
       const tone = allyShipStatusTone(key);
-      this.status.setText(allyShipStatusText(key)).setColor(tone === SHIP_TONE_WARN ? HUD_COLOR_WARN : tone === SHIP_TONE_SUNK ? LANDING_SUNK_TEXT_COLOR : ESCORT_TEXT_COLOR);
+      this.status.setText(isEn() ? allyShipStatusTextEn(key) : allyShipStatusText(key)).setColor(tone === SHIP_TONE_WARN ? HUD_COLOR_WARN : tone === SHIP_TONE_SUNK ? LANDING_SUNK_TEXT_COLOR : ESCORT_TEXT_COLOR);
       this.halfW = Math.max(this.label.width, this.status.width) / 2;
     }
     this.placeText();

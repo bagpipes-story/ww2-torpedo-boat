@@ -28,6 +28,8 @@ import { evacHaulPct } from '../core/evac-shelter';
 import { evacAfloat, evacLeader, type EvacSquadron } from '../core/evac-squadron';
 import { EdgeMarker } from './edge-marker';
 import { EVAC_NUMBER_COLORS, evacNumberLook } from './evac-lines';
+import { EVAC_MARKER_EN, evacGroupNameEn, evacShelterNameEn } from '../i18n/en/evac';
+import { isEn } from '../i18n/lang';
 import { EDGE_EPS_PX, avoidCorner, separateMarker, type MarkerRect, type MarkerShift } from './marker-separation';
 
 /** 輪の Image の倍率（半径 m へ） */
@@ -107,7 +109,7 @@ export class EvacMarks {
       const key = free * 8 + Math.min(7, need);
       if (key !== this.lastFree[s]) {
         this.lastFree[s] = key;
-        this.shelterLabels[s]!.setText(`${p.shelters[s]!.labelJa} 空き ${free}/${p.shelters[s]!.slots}`);
+        this.shelterLabels[s]!.setText(isEn() ? EVAC_MARKER_EN.shelter(evacShelterNameEn(p.shelters[s]!.labelJa), free, p.shelters[s]!.slots) : `${p.shelters[s]!.labelJa} 空き ${free}/${p.shelters[s]!.slots}`);
         this.shelterRings[s]!.setAlpha(free >= need ? EVAC_SHELTER_RING_ALPHA : EVAC_SHELTER_FULL_ALPHA);
       }
       this.lastFound[s] = 0;
@@ -168,7 +170,7 @@ export class EvacMarks {
       if (key === this.lastHaul[s]) continue;
       this.lastHaul[s] = key;
       if (key < 0) tx.setVisible(false);
-      else tx.setText(`${key >> 7}隻目 ${key & 127}%`).setVisible(true);
+      else tx.setText(isEn() ? EVAC_MARKER_EN.haul(key >> 7, key & 127) : `${key >> 7}隻目 ${key & 127}%`).setVisible(true);
     }
   }
 
@@ -216,13 +218,13 @@ export class EvacEdgeMarkers {
       const m = this.targets[k++]!;
       const dx = e.groupDx[gi]!;
       const dy = e.groupDy[gi]!;
-      m.setPrefix(e.groupLabels[gi] ?? '');
+      m.setPrefix(isEn() ? evacGroupNameEn(e.groupLabels[gi] ?? '') : (e.groupLabels[gi] ?? ''));
       m.refresh(dx - ox, dy - oy, true, t, undefined, true, ox, oy); // 距離は座席から（EdgeMarker が画面の外の時だけ平方根。v0.6.11 S8）
       this.place(m, TARGET_RECT, k - 1);
     }
     for (; k < this.targets.length; k++) this.targets[k]!.refresh(NaN, NaN, false, t);
     const sm = this.shelter;
-    if (e.near >= 0) sm.setPrefix(e.shelterLabels[e.near] ?? '');
+    if (e.near >= 0) sm.setPrefix(isEn() ? evacShelterNameEn(e.shelterLabels[e.near] ?? '') : (e.shelterLabels[e.near] ?? ''));
     sm.refresh(e.nearDx - ox, e.nearDy - oy, e.near >= 0 && !Number.isNaN(e.nearDx), t, e.nearEdgeM);
     this.place(sm, SHELTER_RECT, this.targets.length);
   }

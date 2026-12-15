@@ -46,11 +46,13 @@ describe('ui/weapon-panel', () => {
   it('技能の中身は v0.6.7 と同じ（煙幕は離すと・消火と見張りは押している間・識別は押下）。4 つとも丸の絵を R44 / R48 に縮め文字 20 px。一時停止の並びも同じ', () => {
     const look = ', TEXTURE_KEYS.roundButton, SKILL_BUTTON_SCALE, { fontPx: SKILL_FONT_PX });';
     expect(panel).toContain('const SKILL_BUTTON_SCALE = R_SKILL / ROUND_BUTTON_RADIUS;');
-    expect(panel).toContain(`if (s.kind === 'smoke') this.smokeButton = new HoldButton(scene, s.x, s.y, s.label, { onUp: () => (input.smokeTap = true) }${look}`);
-    expect(panel).toContain(`this.extinguishButton = new HoldButton(scene, s.x, s.y, s.label, { onDown: () => (input.extinguishHeld = true), onUp: () => (input.extinguishHeld = false) }${look}`);
-    expect(panel).toContain(`this.lookoutButton = new HoldButton(scene, s.x, s.y, s.label, { onDown: () => (input.lookout = true), onUp: () => (input.lookout = false) }${look}`);
-    expect(panel).toContain(`this.identifyButton = new HoldButton(scene, s.x, s.y, s.label, { onDown: () => (input.identifyTap = true) }${look}`);
-    expect(panel).toContain(`else if (s.kind === 'switch') this.switchButton = new HoldButton(scene, s.x, s.y, s.label, { onDown: () => (input.switchTap = true) }${look}`); // v0.6.11 S5（jp_03 の識別の段）
+    // v0.11.0 S3a: 文字は英語なら SKILL_LABELS_EN・日本語は s.label（config/hud-layout-config の SKILL_LABELS のまま）
+    expect(panel).toContain('const label = isEn() ? SKILL_LABELS_EN[s.kind] : s.label;');
+    expect(panel).toContain(`if (s.kind === 'smoke') this.smokeButton = new HoldButton(scene, s.x, s.y, label, { onUp: () => (input.smokeTap = true) }${look}`);
+    expect(panel).toContain(`this.extinguishButton = new HoldButton(scene, s.x, s.y, label, { onDown: () => (input.extinguishHeld = true), onUp: () => (input.extinguishHeld = false) }${look}`);
+    expect(panel).toContain(`this.lookoutButton = new HoldButton(scene, s.x, s.y, label, { onDown: () => (input.lookout = true), onUp: () => (input.lookout = false) }${look}`);
+    expect(panel).toContain(`this.identifyButton = new HoldButton(scene, s.x, s.y, label, { onDown: () => (input.identifyTap = true) }${look}`);
+    expect(panel).toContain(`else if (s.kind === 'switch') this.switchButton = new HoldButton(scene, s.x, s.y, label, { onDown: () => (input.switchTap = true) }${look}`); // v0.6.11 S5（jp_03 の識別の段）
     expect(panel.split(look).length - 1).toBe(5);
     expect(Number(/export const ROUND_BUTTON_RADIUS = (\d+);/.exec(readFileSync('src/config/ui-config.ts', 'utf8'))?.[1])).toBe(48); // 丸の絵（assets/placeholders）の半径
     expect(panel).toContain('return [this.torpedoButton, this.spreadButton, this.gunButton, this.smokeButton, this.extinguishButton, this.lookoutButton, this.identifyButton, this.switchButton];');

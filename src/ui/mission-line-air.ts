@@ -4,7 +4,10 @@ import { PLANE_DISTANCE_STEP_M } from '../config/hud-text-config';
 import type { BoatTelemetry } from '../core/boat-motion';
 import { SP_APPROACH } from '../core/seaplane';
 import { strikeKey, strikeLine } from './dawn-lines';
+import { strikeLineEn } from './dawn-lines-en';
 import { seaplaneLine, type HudLine } from './hud-lines';
+import { seaplaneLineEn } from './hud-lines-en';
+import { isEn } from '../i18n/lang';
 import { MISSION_PLANE, MISSION_PLANE_ATTACK, MISSION_PLANE_RESULT, MISSION_STRIKE, MISSION_STRIKE_REST } from './mission-mode';
 
 /** 水上機の 3 つのモード（攻撃・未確定の接近・結果）と、夜明けの空襲の 2 つ（落下中・爆撃進路・接近・旋回と、波の合間） */
@@ -23,5 +26,6 @@ export const strikeKeyOf = (t: BoatTelemetry, strikeMode: boolean): number => (s
 
 /** 空の行の文（どちらかのモードのときだけ）: 空襲は僚艇の HP と被弾も行の中で出す（v0.6.1 レビュー: 空襲の行が被弾の行より上なので。変わったときは mission-line の escortKey が組み直させる） */
 export function airLine(t: BoatTelemetry, strikeMode: boolean, shallowStep: number, stormWarn: boolean, escortHit: boolean, landedShow: boolean): HudLine {
-  return strikeMode ? strikeLine(t, shallowStep, stormWarn, escortHit, landedShow) : seaplaneLine(t, planeStepOf(t), shallowStep, stormWarn);
+  if (strikeMode) return isEn() ? strikeLineEn(t, shallowStep, stormWarn, escortHit, landedShow) : strikeLine(t, shallowStep, stormWarn, escortHit, landedShow);
+  return isEn() ? seaplaneLineEn(t, planeStepOf(t), shallowStep, stormWarn) : seaplaneLine(t, planeStepOf(t), shallowStep, stormWarn);
 }

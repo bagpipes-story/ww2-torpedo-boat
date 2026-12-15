@@ -15,6 +15,9 @@ import { grantStoreOpening, loadStoreState } from '../systems/store-storage';
 import { MenuButton } from './menu-ui';
 import { raidTitleSubJa } from './raid-menu-texts';
 import { formatPoints } from './store-texts';
+import { isEn, pick } from '../i18n/lang';
+import { EN_TITLE } from '../i18n/en/title';
+import { storePointsEn } from './title-en';
 
 /** 左上の入口を作る（作った物を返す。壊すのは Title の SHUTDOWN）。go はシーンの鍵と渡す物で Title が遷移する（二重遷移の防止は Title） */
 export function addTitleCorner(scene: Phaser.Scene, data: GameData, go: (sceneKey: string, init?: object) => void): MenuButton[] {
@@ -22,13 +25,13 @@ export function addTitleCorner(scene: Phaser.Scene, data: GameData, go: (sceneKe
   const storeOpen = storeIsOpen(data);
   if (storeOpen) {
     grantStoreOpening(data);
-    const sub = `${formatPoints(loadStoreState(data).points)} 点`;
-    out.push(new MenuButton(scene, { ...TITLE_STORE_RECT, title: TITLE_STORE_JA, titlePx: TITLE_STORE_PX, sub, subPx: TITLE_STORE_SUB_PX, align: 'center' }, () => go(SCENE_KEYS.store, {})));
+    const sub = isEn() ? storePointsEn(loadStoreState(data).points) : `${formatPoints(loadStoreState(data).points)} 点`;
+    out.push(new MenuButton(scene, { ...TITLE_STORE_RECT, title: pick(TITLE_STORE_JA, EN_TITLE.store), titlePx: TITLE_STORE_PX, sub, subPx: TITLE_STORE_SUB_PX, align: 'center' }, () => go(SCENE_KEYS.store, {})));
   }
   if (raidIsOpen(data)) {
     const r = storeOpen ? TITLE_RAID_RECT : TITLE_RAID_RECT_ALONE;
-    const sub = raidTitleSubJa(loadRaidProgress().reached);
-    out.push(new MenuButton(scene, { ...r, title: TITLE_RAID_JA, titlePx: TITLE_RAID_PX, sub, subPx: TITLE_RAID_SUB_PX, align: 'center' }, () => go(SCENE_KEYS.raidMenu, {})));
+    const sub = isEn() ? EN_TITLE.raidReached(loadRaidProgress().reached) : raidTitleSubJa(loadRaidProgress().reached);
+    out.push(new MenuButton(scene, { ...r, title: pick(TITLE_RAID_JA, EN_TITLE.raid), titlePx: TITLE_RAID_PX, sub, subPx: TITLE_RAID_SUB_PX, align: 'center' }, () => go(SCENE_KEYS.raidMenu, {})));
   }
   return out;
 }

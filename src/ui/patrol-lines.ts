@@ -33,8 +33,8 @@ export const PATROL_NORMAL_OFF = 3;
 const NORMAL_KEY_TAG = 1 << 17;
 
 const wakeBand = (b: SpeedStep): boolean => b === 'cruise' || b === 'full';
-const distHm = (m: number): number => (Number.isFinite(m) && m > 0 ? Math.ceil(m / PLANE_DISTANCE_STEP_M) : 0);
-const secs = (s: number): number => (Number.isFinite(s) && s > 0 ? Math.ceil(s) : 0);
+export const distHm = (m: number): number => (Number.isFinite(m) && m > 0 ? Math.ceil(m / PLANE_DISTANCE_STEP_M) : 0);
+export const secs = (s: number): number => (Number.isFinite(s) && s > 0 ? Math.ceil(s) : 0);
 const cap = (x: number, max: number): number => (x < max ? x : max);
 /** 方位の 8 方位の番号（北 0・時計回り。compass8Ja と同じ丸め） */
 const dirIdx = (deg: number): number => (Number.isFinite(deg) ? Math.round(wrapDeg360(deg) / 45) % 8 : 0);

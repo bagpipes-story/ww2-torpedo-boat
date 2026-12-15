@@ -32,16 +32,21 @@ import { CALL_DAWN, CALL_FUEL, topCall } from '../core/mission-flow';
 import { STORM_AHEAD, STORM_NEAR } from '../core/storm';
 import {
   ADRIFT_LINE, DETECT_RANGE_STEP_M, ESCORT_DISTANCE_STEP_M, GUN_DISTANCE_STEP_M, WAITING_LINE, bargeEventLine, bargeRunLine, bargeSightedLine, batteryLine, escortHitLine, escortLagLine, escortLostLine, friendlyLine, friendlyResultLine, gunLine,
-  gunReloadStep, shallowsLine, sightedFast, stormLine,
+  gunReloadStep, normalLineJa, shallowsLine, sightedFast, stormLine,
 } from './hud-lines';
+import { bargeEventLineEn, bargeRunLineEn, bargeSightedLineEn, batteryLineEn, gunLineEn } from './barge-lines-en';
+import { ADRIFT_LINE_EN, WAITING_LINE_EN, escortHitLineEn, escortLagLineEn, escortLostLineEn, friendlyLineEn, friendlyResultLineEn, normalLineEn, shallowsLineEn, stormLineEn } from './hud-lines-en';
 import { airRaidTagJa, bargeHideTagKey, callLineText, clockKey, lineFitScale } from './dawn-lines';
+import { callLineTextEn } from './dawn-lines-en';
+import { isEn } from '../i18n/lang';
 import { airLine, strikeKeyOf, strikeModeOf } from './mission-line-air';
 import { composeLineKeys, createLineKeys } from './mission-line-keys';
 import { patrolKey, patrolLine, patrolModeOf } from './patrol-lines';
 import { engineLine, engineTagJa } from './engine-lines';
 import { convoyEventLineGb } from './gunboat-lines';
-import { landingPassTailJa, specialLine } from './special-line';
+import { landingPassTailEn, landingPassTailJa, specialLine } from './special-line';
 import { ptLine } from './pt-lines';
+import { convoyEventLineGbEn, engineLineEn, engineTagEn, patrolLineEn, ptLineEn } from './pt-lines-en';
 import { PtLineClock } from './pt-line-clock';
 import {
   MISSION_ADRIFT, MISSION_BARGE_EVENT, MISSION_BARGE_RUN, MISSION_BARGE_SIGHTED, MISSION_BATTERY, MISSION_CALL, MISSION_ESCORT_HIT, MISSION_ESCORT_LAG, MISSION_ESCORT_LOST, MISSION_FRIENDLY, MISSION_FRIENDLY_RESULT, MISSION_GUN,
@@ -230,28 +235,37 @@ export class MissionLine {
       this.lastLandingKey = lKey;
       this.lastLandingEventKey = leKey;
       // 夜の哨戒機（v0.6.7）か、揚陸の出来事・輸送船への脅威・射線・輪の中の待ち（v0.6.9。ui/landing-lines の landingLine。揚陸の無い任務とほかのモードは null）。モードは重ならない
-      const special = patrolMode ? patrolLine(t, mode) : specialLine(t, mode, this.ptClock); // v0.6.11 S5: 空襲下の退避（jp_03）のモード 38 も（ui/special-line）
+      const special = patrolMode ? (isEn() ? patrolLineEn(t, mode) : patrolLine(t, mode)) : specialLine(t, mode, this.ptClock); // v0.6.11 S5: 空襲下の退避（jp_03）のモード 38 も（ui/special-line）
       if (special) {
         this.missionText.setText(special.text).setColor(special.color);
       } else if (mode === MISSION_CONVOY_EVENT) {
-        const l = convoyEventLineGb(t, this.ptClock.convoyEvent); // 大発の沈没・上陸と、隼艇の沈没・決着の末尾「隼艇は浜に残る」（v0.6.6。隼艇のいない任務は convoyEventLine と同じ）
+        const l = isEn() ? convoyEventLineGbEn(t, this.ptClock.convoyEvent) : convoyEventLineGb(t, this.ptClock.convoyEvent); // 大発の沈没・上陸と、隼艇の沈没・決着の末尾「隼艇は浜に残る」（v0.6.6。隼艇のいない任務は convoyEventLine と同じ）
         this.missionText.setText(l.text).setColor(l.color);
       } else if (engineMode) {
-        const l = engineLine(t, mode, eKey);
+        const l = isEn() ? engineLineEn(t, mode, eKey) : engineLine(t, mode, eKey);
         this.missionText.setText(l.text).setColor(l.color);
       } else if (ptMode) {
-        const l = ptLine(t, mode, pKey);
-        const tail = landingPassTailJa(t, mode); // 赤い線の間に輸送船を狙う PT（v0.6.9 S8 のレビュー game-1。揚陸の無い任務は ''）
-        this.missionText.setText((eTag === 0 ? l.text : l.text + engineTagJa(eTag)) + tail).setColor(tail === '' ? l.color : HUD_COLOR_WARN);
+        const l = isEn() ? ptLineEn(t, mode, pKey) : ptLine(t, mode, pKey);
+        const tail = isEn() ? landingPassTailEn(t, mode) : landingPassTailJa(t, mode); // 赤い線の間に輸送船を狙う PT（v0.6.9 S8 のレビュー game-1。揚陸の無い任務は ''）
+        this.missionText.setText((eTag === 0 ? l.text : l.text + (isEn() ? engineTagEn(eTag) : engineTagJa(eTag))) + tail).setColor(tail === '' ? l.color : HUD_COLOR_WARN);
       } else if (strikeMode || planeMode) {
         const l = airLine(t, strikeMode, shallowStep, stormWarn, escortHit, landedShow); // 空襲（僚艇の HP と被弾は行の中）か水上機の行（ui/mission-line-air）
         this.missionText.setText(l.text).setColor(l.color);
       } else if (mode === MISSION_ESCORT_LOST || mode === MISSION_ESCORT_HIT || mode === MISSION_ESCORT_LAG) {
-        const l = mode === MISSION_ESCORT_LOST ? escortLostLine(homeStep) : mode === MISSION_ESCORT_HIT ? escortHitLine(t) : escortLagLine(t, lagStep, shallowStep, stormWarn);
+        const l = mode === MISSION_ESCORT_LOST ? (isEn() ? escortLostLineEn(homeStep) : escortLostLine(homeStep)) : mode === MISSION_ESCORT_HIT ? (isEn() ? escortHitLineEn(t) : escortHitLine(t)) : isEn() ? escortLagLineEn(t, lagStep, shallowStep, stormWarn) : escortLagLine(t, lagStep, shallowStep, stormWarn);
         this.missionText.setText(l.text).setColor(l.color);
       } else if (mode === MISSION_GUN || mode === MISSION_BARGE_RUN || mode === MISSION_BARGE_EVENT || mode === MISSION_BARGE_SIGHTED || mode === MISSION_BATTERY) {
-        const l =
-          mode === MISSION_GUN
+        const l = isEn()
+          ? mode === MISSION_GUN
+            ? gunLineEn(t, distStep, escapeS, shallowStep)
+            : mode === MISSION_BARGE_RUN
+              ? bargeRunLineEn(t, escapeS, shallowStep)
+              : mode === MISSION_BARGE_SIGHTED
+                ? bargeSightedLineEn(t, sightStep * TARGET_MARKER_DISTANCE_STEP_M, shallowStep)
+                : mode === MISSION_BATTERY
+                  ? batteryLineEn(t, shallowStep)
+                  : bargeEventLineEn(t, event)
+          : mode === MISSION_GUN
             ? gunLine(t, distStep, escapeS, shallowStep)
             : mode === MISSION_BARGE_RUN
               ? bargeRunLine(t, escapeS, shallowStep)
@@ -262,28 +276,26 @@ export class MissionLine {
                   : bargeEventLine(t, event);
         this.missionText.setText(l.text).setColor(l.color);
       } else if (mode === MISSION_FRIENDLY) {
-        const l = friendlyLine(t, ffLeft, shallowStep, stormWarn);
+        const l = isEn() ? friendlyLineEn(t, ffLeft, shallowStep, stormWarn) : friendlyLine(t, ffLeft, shallowStep, stormWarn);
         this.missionText.setText(l.text).setColor(l.color);
       } else if (mode === MISSION_FRIENDLY_RESULT) {
-        const l = friendlyResultLine(t);
+        const l = isEn() ? friendlyResultLineEn(t) : friendlyResultLine(t);
         this.missionText.setText(l.text).setColor(l.color);
       } else if (mode === MISSION_STORM_WARN || mode === MISSION_STORM || mode === MISSION_SHALLOWS || mode === MISSION_WAITING || mode === MISSION_ADRIFT) {
         // 暴風（縁までの距離か中。速すぎれば警告色）・浅瀬（接近・中・座礁。どれでもなければ書き換えない）・魚雷の決着待ち・燃料切れ（文は ui/hud-lines）
-        const l = mode === MISSION_SHALLOWS ? shallowsLine(t, shallowStep) : mode === MISSION_WAITING ? WAITING_LINE : mode === MISSION_ADRIFT ? ADRIFT_LINE : stormLine(t, mode === MISSION_STORM_WARN, stormStep * STORM_WARN_STEP_M);
+        const l = isEn()
+          ? mode === MISSION_SHALLOWS ? shallowsLineEn(t, shallowStep) : mode === MISSION_WAITING ? WAITING_LINE_EN : mode === MISSION_ADRIFT ? ADRIFT_LINE_EN : stormLineEn(t, mode === MISSION_STORM_WARN, stormStep * STORM_WARN_STEP_M)
+          : mode === MISSION_SHALLOWS ? shallowsLine(t, shallowStep) : mode === MISSION_WAITING ? WAITING_LINE : mode === MISSION_ADRIFT ? ADRIFT_LINE : stormLine(t, mode === MISSION_STORM_WARN, stormStep * STORM_WARN_STEP_M);
         if (l) this.missionText.setText(l.text).setColor(l.color);
       } else if (mode === MISSION_CALL) {
         const warn = (call & (CALL_FUEL | CALL_DAWN)) !== 0;
         // 輸送隊の任務（v0.6.4）の決着は「大発 上陸 2/3 ・ 帰投せよ」（燃料・夜明けの理由が上ならその頭。core/mission-flow の topCall は 1 ビットだけ）、決着の前の夜明け近しは「大発の上陸を待て」（ui/dawn-lines）
-        this.missionText.setText(callLineText(t, call, homeStep)).setColor(warn ? HUD_COLOR_WARN : HUD_COLOR_STRONG);
+        this.missionText.setText(isEn() ? callLineTextEn(t, call, homeStep) : callLineText(t, call, homeStep)).setColor(warn ? HUD_COLOR_WARN : HUD_COLOR_STRONG);
       } else {
-        // 平常: 帯が近づいていれば予報を付ける。大発の任務は、見えている大発が無く残りがあれば狩り場と来る方角（「大発は南の岸沿いを東から」）
-        const forecast = t.stormState === STORM_AHEAD ? ` ・ ${t.stormNorth ? '北' : '南'}に暴風 ${stormStep * STORM_AHEAD_STEP_M} m` : '';
-        const hint = t.gunMission && !t.enemySighted && t.bargesSunk + t.bargesBeached < t.bargesTotal ? ` ・ ${t.bargeHint}` : '';
-        // 駆逐艦が 2 隻以上（ハード。v0.4.5）なら「撃沈 N/M」を足す
-        const ships = (t.shipsTotal > 1 ? ` ・ 撃沈 ${t.shipsSunk}/${t.shipsTotal}` : '') + (t.transportEnabled ? ` ・ 輸送船 ${t.transportSunk ? '撃沈' : '健在'}` : '');
-        // v0.8.5 IP7: 大発の撃破と僚艇の HP は 4 行目の任務の行（ui/objective-specs）がいつも出すので平常からは抜いた（狩り場の手引きが無い時だけ撃破の数のまま）
-        const score = t.gunMission ? (hint ? t.bargeHint : `大発 撃破 ${t.bargesSunk}/${t.bargesQuota}`) : `命中 ${t.hits}${ships}`;
-        this.missionText.setText(`${airRaidTagJa(t)}${score}${forecast}`).setColor(HUD_COLOR_STRONG);
+        // 平常: 帯が近づいていれば予報を付ける。大発の任務は、見えている大発が無く残りがあれば狩り場と来る方角（「大発は南の岸沿いを東から」）。
+        // 駆逐艦が 2 隻以上（ハード。v0.4.5）なら「撃沈 N/M」を足す。文は ui/hud-lines の normalLineJa（v0.11.0 S3a で移した）と英語の ui/hud-lines-en の normalLineEn
+        const forecastM = stormStep * STORM_AHEAD_STEP_M;
+        this.missionText.setText(isEn() ? normalLineEn(t, forecastM) : normalLineJa(t, forecastM, airRaidTagJa(t))).setColor(HUD_COLOR_STRONG);
       }
       // 左上の時計を避ける（Text.width は等倍の幅）
       const k = lineFitScale(this.missionText.width, GAME_WIDTH, HUD_MARGIN + HUD_CLOCK_MAX_W_PX + HUD_CLOCK_GAP_PX);

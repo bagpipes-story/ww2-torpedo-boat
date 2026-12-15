@@ -59,9 +59,9 @@ export function rescueStandingShown(t: BoatTelemetry): boolean {
 }
 
 /** 常の文の種類（キーの下 3 ビット） */
-const S_PLAIN = 0, S_TRANSFER = 1, S_PICK = 2, S_FULL = 3, S_RING = 4, S_NEAR = 5;
+export const S_PLAIN = 0, S_TRANSFER = 1, S_PICK = 2, S_FULL = 3, S_RING = 4, S_NEAR = 5;
 
-function standingSub(r: RescueTelemetry): number {
+export function standingSub(r: RescueTelemetry): number {
   if (r.transferring) return S_TRANSFER;
   if (r.picking) return S_PICK;
   if (r.aboard >= r.capacity) return S_FULL;

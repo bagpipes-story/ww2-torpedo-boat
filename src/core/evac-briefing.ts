@@ -4,6 +4,7 @@
 // もう一度来る編隊（S3b の U7）は passes_max が 2 以上の時だけ、条件の行の 2 行目に入る長さの句で言う（24 px・1,056 px で条件は 2 行のまま＝tests/evac-briefing）。Phaser 非依存。
 import { SHELTER_CAVE } from './evac-data';
 import type { EvacParams, EvacRaidParams } from './evac-params';
+import { evacDayRowEn as dayRowEn, evacEnemyRowEn as enemyRowEn } from '../i18n/en/briefing';
 
 /** 成功の「（帰投地点は…の青い輪）」の代わり（240 秒の決着に操作中の隊が隠れていれば帰投＝spec §3.8） */
 export const EVAC_SUCCESS_TAIL_JA = '（空襲が去る時に操作中の隊を壕か陰へ）';
@@ -41,4 +42,16 @@ export function evacEnemyRowJa(r: Pick<EvacRaidParams, 'waves' | 'flights'>): st
   let rest = '';
   for (let i = 1; i < w.length; i++) rest += ` → ${w[i]!.planes}機×${r.flights}`;
   return `${w.length}波（${w[0]!.planes}機の編隊が${r.flights}つ同時${rest}）`;
+}
+
+/** evacDayRowJa の英語（v0.11.0 S2。数え方は同じ） */
+export function evacDayRowEn(p: Pick<EvacParams, 'shelters'>): string {
+  let caves = 0;
+  for (const s of p.shelters) if (s.kind === SHELTER_CAVE) caves++;
+  return dayRowEn(caves, p.shelters.length - caves);
+}
+
+/** evacEnemyRowJa の英語（v0.11.0 S2） */
+export function evacEnemyRowEn(r: Pick<EvacRaidParams, 'waves' | 'flights'>): string {
+  return enemyRowEn(r.waves.map((w) => w.planes), r.flights);
 }

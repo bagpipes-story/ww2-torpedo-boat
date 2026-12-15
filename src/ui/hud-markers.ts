@@ -18,6 +18,7 @@ import { GAME_HEIGHT, GAME_WIDTH, HUD_MARGIN, TEXTURE_KEYS } from '../config/gam
 import { BARGE_MARKER_LABEL, COAST_MARKER_LABEL, COAST_MARKER_TEXT_COLOR } from '../config/hunt-config';
 import type { PrototypeMission } from '../config/mission-data';
 import { LANDING_RUNNER_MARKER_LABEL, LANDING_SHIP_MARKER_LABEL } from '../config/landing-config';
+import { LANDING_MARKER_EN } from '../i18n/en/landing';
 import { PT_MARKER_LABEL } from '../config/pt-config';
 import {
   ESCORT_TEXT_COLOR,
@@ -56,6 +57,19 @@ import { RescueEdgeMarkers } from './rescue-markers';
 import { clearOfPauseCluster, pauseCluster, type PauseCluster } from './pause-cluster';
 import { RELAY_MARKER_LABEL_JA, RELAY_MARKER_STEP_M, RELAY_RING_TEXT } from '../config/recon-hud-config';
 import { RECON_PENDING } from '../core/recon-report';
+import { MARKER_EN, ptMarkerNameEn } from '../i18n/en/hud';
+import { CONVOY_LABEL_EN, gunboatNameEn } from '../i18n/en/pt';
+import { isEn, pick } from '../i18n/lang';
+import { RELAY_MARKER_EN } from '../i18n/en/recon';
+
+/** 英語の端の印のラベルを収める画面の枠の内側 px（v0.11.0 S3a。画面の縁そのもの） */
+const EN_MARKER_LABEL_INSET_PX = 0;
+
+/** 敵の印の名の英語（v0.11.0 S3a）: 米PT の隊は「PT」・名のある隊（us_07 の S ボート）は単数の名（1 隻を指す）・大発・ほかは Enemy */
+function targetPrefixEn(mission: PrototypeMission, telemetry: BoatTelemetry, guns: boolean): string {
+  if (mission.ptBoats) return telemetry.ptNames ? ptMarkerNameEn(mission.enemyId) : PT_MARKER_LABEL;
+  return guns ? MARKER_EN.barge : MARKER_EN.enemy;
+}
 
 /** 味方の大発の矢印「大発 N m」（v0.6.4）の上端の余白: 敵機の矢印の下（帰投の矢印と同じく上にラベル。ui-config は 300 行を超えているのでここに置く） */
 const CONVOY_MARKER_TOP_MARGIN = PLANE_MARKER_TOP_MARGIN + HUD_FONT_MARKER_PX + 20;
@@ -113,17 +127,19 @@ export class HudMarkers {
   constructor(scene: Phaser.Scene, mission: PrototypeMission, telemetry: BoatTelemetry) {
     // 画面外マーカー: 敵は赤・50 m 刻み・ラベルは矢印の下（視程内だけ。大発の任務は「大発」、米PT の任務（v0.6.3）は脅威の PT を「PT」で、どちらも切り上げ＝2 行目と同じ距離）、帰投地点は青・100 m 刻み・ラベルは矢印の上（常に。画面内なら隠す）
     const guns = mission.mainWeapon === 'guns';
-    this.targetMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: mission.ptBoats ? (telemetry.ptNames ? telemetry.ptNames.nameJa : PT_MARKER_LABEL) : guns ? BARGE_MARKER_LABEL : '敵', stepM: TARGET_MARKER_DISTANCE_STEP_M, labelAbove: false, roundUp: guns || mission.ptBoats !== null, topMargin: TARGET_MARKER_TOP_MARGIN, ...(telemetry.ptNames ? { labelInset: HUD_MARGIN } : {}) }); // 名のある隊（v0.8.5 S4。us_07 の「Sボート 2650 m」は左の縁で枠の外へ出た）はラベルを枠の内へ
+    // 英語（v0.11.0 S3a）: 「Home 1900 m」は日本語の「帰投 1900 m」より約 8 px 長く、左の縁の矢印の下で画面の外へ 4 px 出た＝英語の時だけラベルを画面の枠の内へ（日本語は今のまま）
+    const enInset = isEn() ? { labelInset: EN_MARKER_LABEL_INSET_PX } : {};
+    this.targetMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: isEn() ? targetPrefixEn(mission, telemetry, guns) : mission.ptBoats ? (telemetry.ptNames ? telemetry.ptNames.nameJa : PT_MARKER_LABEL) : guns ? BARGE_MARKER_LABEL : '敵', stepM: TARGET_MARKER_DISTANCE_STEP_M, labelAbove: false, roundUp: guns || mission.ptBoats !== null, topMargin: TARGET_MARKER_TOP_MARGIN, ...(telemetry.ptNames ? { labelInset: HUD_MARGIN } : enInset) }); // 名のある隊（v0.8.5 S4。us_07 の「Sボート 2650 m」は左の縁で枠の外へ出た）はラベルを枠の内へ
     if (telemetry.evac.enabled) this.evacMarkers = new EvacEdgeMarkers(scene, SPEED_HUD_KEEP_LEFT, SPEED_HUD_KEEP_TOP); // 空襲下の退避（v0.6.11 S5）は帰投の印の代わり
-    else this.homeMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: '帰投', stepM: HOME_MARKER_DISTANCE_STEP_M, labelAbove: true, roundUp: true, topMargin: HOME_MARKER_TOP_MARGIN, color: HOME_COLOR_TEXT });
+    else this.homeMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: isEn() ? MARKER_EN.home : '帰投', stepM: HOME_MARKER_DISTANCE_STEP_M, labelAbove: true, roundUp: true, topMargin: HOME_MARKER_TOP_MARGIN, color: HOME_COLOR_TEXT, ...enInset });
     // 岸のある任務（大発）: 砂色の「岸 N m」（浅瀬の縁が画面外の間。出発点から南へ 1,900 m。v0.4.2 の実機で、どこへ行けばよいか分からなかった）
-    if (mission.coast && mission.barges) this.coastMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.coastMarker, labelPrefix: COAST_MARKER_LABEL, stepM: HOME_MARKER_DISTANCE_STEP_M, labelAbove: true, roundUp: true, topMargin: TARGET_MARKER_TOP_MARGIN, color: COAST_MARKER_TEXT_COLOR });
-    if (mission.convoy) this.convoyMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: CONVOY_MARKER_LABEL, stepM: CONVOY_MARKER_STEP_M, labelAbove: true, roundUp: true, topMargin: CONVOY_MARKER_TOP_MARGIN, color: HOME_COLOR_TEXT });
-    if (telemetry.gunboat.enabled) this.gunboatMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: telemetry.gunboat.labelJa, stepM: CONVOY_MARKER_STEP_M, labelAbove: false, roundUp: true, topMargin: CONVOY_MARKER_TOP_MARGIN, color: ESCORT_TEXT_COLOR, tint: ESCORT_TINT, hideMargin: 0 });
-    if (telemetry.seaplaneEnabled || telemetry.dawn.strikeEnabled || telemetry.patrol.enabled) this.planeMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: '敵機', stepM: PLANE_DISTANCE_STEP_M, labelAbove: false, roundUp: true, topMargin: PLANE_MARKER_TOP_MARGIN, color: HUD_COLOR_WARN });
+    if (mission.coast && mission.barges) this.coastMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.coastMarker, labelPrefix: pick(COAST_MARKER_LABEL, MARKER_EN.coast), stepM: HOME_MARKER_DISTANCE_STEP_M, labelAbove: true, roundUp: true, topMargin: TARGET_MARKER_TOP_MARGIN, color: COAST_MARKER_TEXT_COLOR, ...enInset });
+    if (mission.convoy) this.convoyMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: pick(CONVOY_MARKER_LABEL, CONVOY_LABEL_EN.barge), stepM: CONVOY_MARKER_STEP_M, labelAbove: true, roundUp: true, topMargin: CONVOY_MARKER_TOP_MARGIN, color: HOME_COLOR_TEXT, ...enInset });
+    if (telemetry.gunboat.enabled) this.gunboatMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: isEn() ? gunboatNameEn(telemetry.gunboat.labelJa) : telemetry.gunboat.labelJa, stepM: CONVOY_MARKER_STEP_M, labelAbove: false, roundUp: true, topMargin: CONVOY_MARKER_TOP_MARGIN, color: ESCORT_TEXT_COLOR, tint: ESCORT_TINT, hideMargin: 0, ...enInset });
+    if (telemetry.seaplaneEnabled || telemetry.dawn.strikeEnabled || telemetry.patrol.enabled) this.planeMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: isEn() ? MARKER_EN.plane : '敵機', stepM: PLANE_DISTANCE_STEP_M, labelAbove: false, roundUp: true, topMargin: PLANE_MARKER_TOP_MARGIN, color: HUD_COLOR_WARN, ...enInset });
     // 中継（v0.8.2 S4。報告の任務 us_05 だけ）: 中継待ちの間、黄色い「中継 N m」（輪の縁まで・100 m 刻みの切り上げ・ラベルは矢印の上＝帰投の印と同じ置き方・字は輪と同じ黄）。
     // 矢印は Boot の「岸」の砂色の絵（大発の任務だけが使う）をそのまま（青い帰投の絵に黄を掛けると暗い緑になる。新しい絵の鍵は作らない＝tex-ab は変わらない）
-    if (telemetry.recon) this.relayMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.coastMarker, labelPrefix: RELAY_MARKER_LABEL_JA, stepM: RELAY_MARKER_STEP_M, labelAbove: true, roundUp: true, topMargin: HOME_MARKER_TOP_MARGIN, color: RELAY_RING_TEXT });
+    if (telemetry.recon) this.relayMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.coastMarker, labelPrefix: pick(RELAY_MARKER_LABEL_JA, RELAY_MARKER_EN), stepM: RELAY_MARKER_STEP_M, labelAbove: true, roundUp: true, topMargin: HOME_MARKER_TOP_MARGIN, color: RELAY_RING_TEXT, ...enInset });
     if (telemetry.rescue) {
       this.pauseKeep = pauseCluster(); // 救助（v0.8.5 S5。us_07 だけ）
       this.rescueMarkers = new RescueEdgeMarkers(scene, telemetry.rescue.fitchJa, SPEED_HUD_KEEP_LEFT, SPEED_HUD_KEEP_TOP, this.pauseKeep, telemetry.rescue.batteryDx.length); // 救助（v0.8.5 S4。us_07 だけ。IP5 から砲台の印も）
@@ -133,8 +149,8 @@ export class HudMarkers {
       this.radarOthers = this.relayMarker ? [this.targetMarker, this.homeMarker, this.planeMarker, this.relayMarker] : [this.targetMarker, this.homeMarker, this.planeMarker];
     }
     if (!telemetry.landing.enabled) return;
-    this.runnerMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: LANDING_RUNNER_MARKER_LABEL, stepM: LANDING_DIST_STEP_M, labelAbove: false, roundUp: true, topMargin: TARGET_MARKER_TOP_MARGIN, color: HUD_COLOR_WARN, hideMargin: TARGET_MARKER_MARGIN });
-    this.shipMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: LANDING_SHIP_MARKER_LABEL, stepM: LANDING_DIST_STEP_M, labelAbove: false, roundUp: true, topMargin: CONVOY_MARKER_TOP_MARGIN, color: ESCORT_TEXT_COLOR, tint: ESCORT_TINT, hideMargin: 0 });
+    this.runnerMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: pick(LANDING_RUNNER_MARKER_LABEL, LANDING_MARKER_EN.runner), stepM: LANDING_DIST_STEP_M, labelAbove: false, roundUp: true, topMargin: TARGET_MARKER_TOP_MARGIN, color: HUD_COLOR_WARN, hideMargin: TARGET_MARKER_MARGIN, ...enInset });
+    this.shipMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: pick(LANDING_SHIP_MARKER_LABEL, LANDING_MARKER_EN.ship), stepM: LANDING_DIST_STEP_M, labelAbove: false, roundUp: true, topMargin: CONVOY_MARKER_TOP_MARGIN, color: ESCORT_TEXT_COLOR, tint: ESCORT_TINT, hideMargin: 0, ...enInset });
   }
 
   /** 毎フレーム（距離の刻みが変わったときだけ EdgeMarker が setText する） */

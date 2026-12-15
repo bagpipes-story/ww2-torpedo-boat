@@ -5,13 +5,18 @@
 import type Phaser from 'phaser';
 import { DEPTH } from '../config/game-config';
 import { BRIEF_BACK_X, BRIEF_TITLE_PX, BRIEF_TITLE_Y } from '../config/menu-config';
-import { BRIEF_TROPHY_LABEL_PX, BRIEF_TROPHY_PX, TROPHY_TEXT_COLOR, briefTrophyJa, briefTrophyLayout } from '../config/trophy-config';
+import { BRIEF_TROPHY_LABEL_PX, BRIEF_TROPHY_LABEL_PX_EN, BRIEF_TROPHY_PX, TROPHY_TEXT_COLOR, briefTrophyJa, briefTrophyLayout } from '../config/trophy-config';
+import { isEn, pick } from '../i18n/lang';
+import { BRIEF_TROPHY_EN } from '../i18n/en/briefing';
 import { hudTextStyle } from '../config/ui-config';
 import { addTrophyImage } from '../assets/trophy-art';
 
 export function addBriefingTrophy(scene: Phaser.Scene, trophy: { readonly hard: boolean } | null): void {
   if (!trophy) return;
-  const l = briefTrophyLayout(BRIEF_BACK_X, BRIEF_TITLE_Y, BRIEF_TITLE_PX, trophy.hard);
+  // 英語（v0.11.0 S2）は短い語「Hard · Hist. · Default」を 1 段小さく（題が長いので）
+  const label = isEn() ? (trophy.hard ? BRIEF_TROPHY_EN.hard : BRIEF_TROPHY_EN.plain) : briefTrophyJa(trophy.hard);
+  const px = pick(BRIEF_TROPHY_LABEL_PX, BRIEF_TROPHY_LABEL_PX_EN);
+  const l = briefTrophyLayout(BRIEF_BACK_X, BRIEF_TITLE_Y, BRIEF_TITLE_PX, trophy.hard, label, px);
   addTrophyImage(scene, l.iconX, l.iconY, BRIEF_TROPHY_PX, DEPTH.hud);
-  scene.add.text(l.labelX, l.cy, briefTrophyJa(trophy.hard), hudTextStyle(BRIEF_TROPHY_LABEL_PX, TROPHY_TEXT_COLOR)).setOrigin(0, 0.5).setDepth(DEPTH.hud);
+  scene.add.text(l.labelX, l.cy, label, hudTextStyle(px, TROPHY_TEXT_COLOR)).setOrigin(0, 0.5).setDepth(DEPTH.hud);
 }

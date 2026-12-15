@@ -7,13 +7,21 @@ import { HUD_COLOR_WARN } from '../config/hud-text-config';
 import type { BoatTelemetry } from '../core/boat-telemetry';
 import type { HudLine } from './hud-lines';
 import { MISSION_TDEF_EVENT, MODE_FLAG_TDEF_EVENT } from './mission-mode';
+import { torpedoDefenseResultEn } from '../i18n/en/result';
+import { TORPEDO_DEFENSE_EN } from '../i18n/en/hud';
 
 /** 2 行目の文（警告の色＝自艇の魚雷が当たらずに終わった知らせ。「近すぎて船体の下を通過」と同じ色） */
 export const TORPEDO_DEFENSE_LINE: HudLine = { text: TORPEDO_DEFENSE_LINE_JA, color: HUD_COLOR_WARN };
+export const TORPEDO_DEFENSE_LINE_EN: HudLine = { text: TORPEDO_DEFENSE_EN, color: HUD_COLOR_WARN }; // 英語（v0.11.0 S5。i18n/en/hud）
 
 /** Result の 1 行（壊された魚雷が 1 本以上の夜だけ。ui/result-body が魚雷の行の後に出す） */
 export function torpedoDefenseResultLineJa(destroyed: number): string {
   return `${TORPEDO_DEFENSE_RESULT_JA} ${destroyed} 本`;
+}
+
+/** torpedoDefenseResultLineJa の英語（v0.11.0 S3b。Result の本文。2 行目の出来事の行は S5） */
+export function torpedoDefenseResultLineEn(destroyed: number): string {
+  return torpedoDefenseResultEn(destroyed);
 }
 
 export class TorpedoDefenseLineClock {

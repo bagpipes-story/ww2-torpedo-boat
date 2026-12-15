@@ -179,7 +179,7 @@ describe('作法の pin（IP1b）', () => {
     expect(s).toContain('TEXTURE_KEYS.shoreBattery');
     expect(s).toContain('TEXTURE_KEYS.shoreGun');
     expect(s).toContain('g.slice(p.x, p.y, r, Math.PI, 2 * Math.PI, false);');
-    expect(s).toContain('scene.add.text(p.x, p.y + half + BATTERY_LABEL_GAP_M, BATTERY_LABEL,');
+    expect(s).toContain('scene.add.text(p.x, p.y + half + BATTERY_LABEL_GAP_M, pick(BATTERY_LABEL, BATTERY_LABEL_EN),'); // v0.11.0 S5: 英語の札（i18n/en/barge）
     expect(s).toContain('stepShoreBattery(this.state, this.p, c, this.rng, feelDt, dt, this.events);');
     expect(s).not.toMatch(/this\.state\.\w+\s*=(?!=)/);
   });

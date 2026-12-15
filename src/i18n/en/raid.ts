@@ -1,0 +1,165 @@
+// 殴り込みの英語（v0.11.0 S2 は一時停止の全体方針の段。S6 で戦闘の HUD・端の印・ボタン・夜の終わりの板・編成の画面）。
+// 名は Raid（全体方針 Doctrine・隊 Squad＝短い形 Sq）。日本語は ui/raid-lines・ui/raid-menu-texts・config/raid-menu-config・config/raid-hud-config のまま（番号＝RAID_DOCTRINE_* の順）。
+// data の名（面の名 name_ja・11 面からの step の名・尾の名 tail_name_ja）は日本語の値ごとの表（知らない名は ''＝「Stage N」だけ）。旗艦の型は enemies.json の id ごと。
+// 数と単位の間は NBSP（Phaser の折り返しは ASCII の空白だけで切る）。値の import は ./format だけ（R8）。
+import { NBSP, SEP, count, plural } from './format';
+
+/** 全体方針の名（RAID_DOCTRINE_JA と同じ並び: 強襲・陽動＋奇襲・包囲連携・波状攻撃・自動） */
+export const RAID_DOCTRINE_EN: readonly string[] = ['Assault', 'Decoy + Stealth', 'Envelop', 'Waves', 'Auto'];
+
+/** 全体方針の説明（ui/raid-menu-texts の RAID_DOCTRINE_DESC_JA と同じ並び。編成の画面の 20 px・2 行まで） */
+export const RAID_DOCTRINE_DESC_EN: readonly string[] = [
+  'All squads close at full speed, fire from medium range, then lay smoke and pull away',
+  "1 squad shows itself at long range to draw the enemy's eyes and guns; the others creep in quietly from the far side and fire up close (with 1 squad: stealth)",
+  'Squads split to both beams, swing around and close in together from several directions',
+  'Squads split left and right; as they arrive they go in 1 squad at a time, spaced apart',
+  'Picks for you: Assault when dawn is near, Envelop with 2+ squads against a heavy escort, else Decoy + Stealth (to Envelop if stealth squads keep getting spotted)',
+];
+
+/** 隊の役と段の語（ui/raid-lines の ROLE_JA・raidSquadDoingJa） */
+export const RAID_ROLE_EN = { assault: 'Assault', stealth: 'Stealth', decoy: 'Decoy', flank: 'Flank' } as const;
+export const RAID_PHASE_EN = { lost: 'Wiped out', gone: 'Withdrawn', withdraw: 'Withdrawing', attack: 'Attacking' } as const;
+
+/** 護衛の艦種の名詞（core/raid-events の RAID_SHIP_CLASS_IDS の番号＝ESCORT_NOUN_JA と同じ並び） */
+export const RAID_ESCORT_NOUN_EN: readonly string[] = ['destroyer', 'light cruiser', 'heavy cruiser', 'battleship', 'seaplane tender'];
+
+/** 面の名（data/raid.json の stages[].name_ja・endless.steps[].name_ja・endless.tail_name_ja の値ごと） */
+const STAGE_NAME_EN: Readonly<Record<string, string>> = {
+  前衛の艦隊: 'Vanguard fleet',
+  厚い護衛: 'Heavy escort',
+  快速の旗艦: 'Fast flagship',
+  払暁の艦隊: 'Daybreak fleet',
+  決戦の本隊: 'Main battle force',
+  飛行場砲撃の艦隊: 'Bombardment force',
+  二つの戦艦の列: 'Two-battleship column',
+  第二遊撃部隊: 'Second Striking Force',
+  高速戦艦の夜襲: 'Fast battleship raid',
+  大和の艦隊: "Yamato's fleet",
+  扶桑の合流: 'Fuso joins',
+  前衛の駆逐艦: 'Vanguard destroyer',
+  山城の合流: 'Yamashiro joins',
+  後衛の駆逐艦: 'Rearguard destroyer',
+  最上の合流: 'Mogami joins',
+  那智の合流: 'Nachi joins',
+  足柄の合流: 'Ashigara joins',
+  武蔵の合流: 'Musashi joins',
+  大艦隊: 'Grand fleet',
+};
+/** 面の名の英語（知らない名は ''＝呼ぶ側は「Stage N」だけ） */
+export const raidStageNameEnOf = (ja: string): string => STAGE_NAME_EN[ja] ?? '';
+
+/** 旗艦の型（enemies.json の id ごと。編成の画面の面の札。知らない id は Flagship の語だけ） */
+const FLAGSHIP_CLASS_EN: Readonly<Record<string, string>> = {
+  ijn_battleship_fuso: 'Fuso class',
+  ijn_battleship_kongo: 'Kongo class',
+  ijn_battleship_yamato: 'Yamato class',
+  ijn_cruiser_mogami: 'Mogami class',
+  ijn_cruiser_myoko: 'Myoko class',
+};
+export const raidFlagshipClassEn = (enemyId: string): string => FLAGSHIP_CLASS_EN[enemyId] ?? 'warship';
+
+/** tests だけが読む（表の鍵の一覧） */
+export const RAID_EN_KEYS = { stages: Object.keys(STAGE_NAME_EN), flagships: Object.keys(FLAGSHIP_CLASS_EN) } as const;
+
+const kt = (n: number): string => `${n}${NBSP}kt`;
+const sq = (n: number): string => `Squad ${n}`;
+const dd = (n: number): string => `friendly destroyer ${n}`;
+
+/** 戦闘の HUD（ui/raid-hud・ui/raid-lines-en）: 上中央の 2 行目・4 行目・右下の速さ */
+export const RAID_HUD_EN = {
+  stage: (n: number, name: string): string => (name === '' ? `Stage ${n}` : `Stage ${n} ${name}`),
+  top: (stage: string, doctrine: string, clock: string): string => `${stage}${SEP}Doctrine ${doctrine}${SEP}Dawn in ${clock}`,
+  autoDoctrine: (name: string, pickName: string): string => `${name} (${pickName})`,
+  noSquad: 'No squad to board',
+  squad: (n: number, doing: string, active: number, per: number, torpedoes: number): string =>
+    `${sq(n)} ${doing}${SEP}Boats ${active}/${per}${SEP}${torpedoes}${NBSP}${plural(torpedoes, 'torpedo', 'torpedoes')}`,
+  manual: 'Manual',
+  auto: (doing: string): string => `Auto (${doing})`,
+  speed: (k: number, deg3: string): string => `${kt(k)}${SEP}HDG ${deg3}°`,
+  /** ?debug の上中央の 1 行目の後ろ（scenes/raid-hud-scene） */
+  debug: (version: string | number, timeScale: number, stage: number, durationS: number): string => `data v${version}${SEP}x${timeScale}${SEP}Raid stage ${stage}${SEP}${durationS}${NBSP}s`,
+} as const;
+
+/** 3 行目の出来事（ui/raid-lines の raidEventJa と同じ分かれ） */
+export const RAID_EVENT_EN = {
+  flagHit: (a: number, b: number): string => `Flagship hit ${a}/${b}`,
+  flagDud: 'Flagship hit (dud)',
+  escortHit: (noun: string): string => `Escort ${noun} hit`,
+  escortDud: (noun: string): string => `Escort ${noun} hit (dud)`,
+  escortSunk: (magazine: boolean, noun: string): string => `${magazine ? 'Magazine explodes! ' : ''}Escort ${noun} sunk`,
+  flagSunkMagazine: 'Magazine explodes! Flagship sunk',
+  flagSunk: 'Flagship sunk!',
+  boatSunk: (squad: number, left: number): string => `${sq(squad)} boat sunk (${left} left)`,
+  allySunk: (n: number): string => `Friendly destroyer ${n} sunk`,
+  shotDown: 'Torpedo destroyed by enemy fire',
+  allyLaunch: 'Friendly destroyers fire torpedoes',
+  launch: (squad: number): string => `${sq(squad)} fires torpedoes`,
+  board: (squad: number): string => `Boarded ${sq(squad)} (stick or torpedo to steer)`,
+  manual: (squad: number): string => `Steering ${sq(squad)}`,
+  auto: (squad: number): string => `${sq(squad)} back on doctrine`,
+  autoSwitch: (name: string): string => `Auto: switched to ${name}`,
+  enemyTorpedo: 'Enemy destroyers fire torpedoes at friendly destroyers',
+  allyTorpedoed: (n: number, dud: boolean): string => (dud ? `Torpedo hit ${dd(n)} (dud)` : `Torpedo hit ${dd(n)}`),
+  doctrineSet: (name: string): string => `Doctrine now ${name} (for squads not yet attacking)`,
+  dawnRush: 'Dawn is near: waiting squads attack',
+  airLaunch: 'Enemy floatplanes launched (hunting wakes)',
+  flare: 'Flare!',
+  flareSquad: (squad: number): string => `Flare! ${sq(squad)} lit up`,
+  bombHit: 'Floatplane bomb hit',
+  bombHitSquad: (squad: number): string => `Floatplane bomb hit ${sq(squad)}`,
+  grounded: (planes: number): string => `Floatplane ship sunk (${count(planes, 'plane')} grounded)`,
+  airDown: 'Floatplane shot down!',
+  bombRun: 'Bomb run! Turn to evade',
+} as const;
+
+/** 夜の終わりの板（ui/raid-end-panel・ui/raid-lines-en） */
+export const RAID_END_EN = {
+  win: 'Victory — Flagship sunk',
+  winMagazine: 'Victory — Flagship sunk (magazine)',
+  dawn: 'Dawn — The flagship got away',
+  spent: 'Out of torpedoes — Flagship afloat',
+  wiped: 'Wiped out',
+  flagHits: (a: number, b: number): string => `Flagship hits ${a}/${b}`,
+  torpedoes: (fired: number, hits: number, shotDown: number): string => `Torpedoes fired ${fired}${SEP}Hits ${hits}${SEP}Destroyed by enemy fire ${shotDown}`,
+  escorts: (a: number, b: number): string => `Escorts sunk ${a}/${b}`,
+  boats: (a: number, b: number): string => `Boats lost ${a}/${b}`,
+  allies: (a: number, b: number): string => `${SEP}Destroyers lost ${a}/${b}`,
+  air: (flares: number, bombs: number, hits: number, downed: number): string => `Floatplanes: ${count(flares, 'flare')}${SEP}${count(bombs, 'bomb')} (${hits} hit)${SEP}${downed} shot down`,
+  tail: (stage: string, doctrine: string, clock: string): string => `${stage}${SEP}${doctrine}${SEP}${clock}`,
+  /** 面の進みの行（題のすぐ下） */
+  opened: (stage: number): string => `Stage ${stage} unlocked`,
+  won: (reached: number): string => `Victory (reached stage ${reached})`,
+  lost: (reached: number): string => `Reached stage ${reached} (try again)`,
+  memory: `${SEP}Trial (not saved)`,
+  saveFailed: `${SEP}Could not save`,
+  /** ボタン */
+  toMenu: 'Setup',
+  retry: 'Retry',
+  next: 'Next stage',
+} as const;
+
+/** 画面の端の印と旗艦の札（ui/raid-markers・systems/raid-flag-label）と右のボタン（ui/raid-panel） */
+export const RAID_MARK_EN = {
+  flagship: 'Flagship',
+  squad: (n: number): string => `Sq ${n}`,
+  switchTo: (n: number): string => `Switch\nSq ${n}`,
+  switchAuto: 'Switch\nAuto',
+} as const;
+
+/** 編成の画面（scenes/raid-menu-scene・ui/raid-menu-texts-en） */
+export const RAID_MENU_EN = {
+  title: 'Raid — Setup',
+  lead: 'Sink the flagship (battleship or heavy cruiser) to win. A win opens the next stage',
+  back: '← Title',
+  sortie: 'Sortie',
+  addAllies: 'Add allies',
+  doctrineLabel: 'Doctrine (can also be changed on the pause screen)',
+  stageSub: (flagClass: string, hits: number, escorts: number, battleships: number, fleetKt: number, clock: string): string =>
+    `Flagship ${flagClass} (${hits} hits to sink)${SEP}${count(escorts, 'escort')}${battleships > 0 ? ` (${count(battleships, 'battleship')})` : ''}${SEP}${kt(fleetKt)}${SEP}Dawn in ${clock}`,
+  won: 'Won',
+  notWon: 'Not won yet',
+  squads: (n: number, boats: number): string => `${count(n, 'squad')} (${boats} boats)`,
+  destroyers: (n: number): string => count(n, 'destroyer'),
+  owned: (squads: number, destroyers: number, upgrades: readonly string[]): string =>
+    `Setup (owned: ${count(squads, 'squad')}${SEP}${count(destroyers, 'destroyer')}${upgrades.length > 0 ? `${SEP}upgrades: ${upgrades.join(', ')}` : ''})`,
+} as const;

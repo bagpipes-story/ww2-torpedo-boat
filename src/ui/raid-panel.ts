@@ -3,6 +3,7 @@
 // 弾倉の交換は無い＝世界に艇の弾は無い）、右端の縦一列に煙幕（段 1）・見張り（段 3。押している間カメラを引く）・［切替］（段 4＝識別の段。jp_03 と同じ）。
 // 消火のボタンは置かない（殴り込みの艇の火は乗員が ai_extinguish_s で消す＝core/raid-squads）。扇の角度のボタンも置かない（扇は data の salvo_spacing_deg）。
 // 魚雷の数は乗っている隊の艇 1 隻の残りの一番多い数（長押しの本数の上限＝艇ごとの扇）。§7: 値が変わった時だけ字と濃さを書く。
+// v0.11.0 S6: 英語のボタンの字は任務と同じ語（i18n/en/hud の Gun Hold・Smoke・Lookout・Switch）。［切替］は「Switch / Sq 2」「Switch / Auto」（i18n/en/raid）。
 import type Phaser from 'phaser';
 import { GUN_BUTTON_FONT_PX, GUN_BUTTON_SCALE, GUN_FIRING_ALPHA } from '../config/arms-config';
 import { GAME_WIDTH, TEXTURE_KEYS } from '../config/game-config';
@@ -18,6 +19,9 @@ import { HoldButton } from '../systems/hold-button';
 import type { Cancelable } from '../systems/pause-control';
 import type { RaidBattle } from '../systems/raid-battle';
 import { TorpedoButton } from '../systems/torpedo-button';
+import { isEn, pick } from '../i18n/lang';
+import { GUN_BUTTON_EN, SKILL_LABELS_EN, SMOKE_ACTIVE_EN, smokeCooldownEn } from '../i18n/en/hud';
+import { RAID_MARK_EN } from '../i18n/en/raid';
 
 /** 技能のボタンの倍率（任務の ui/weapon-panel と同じ R44 / 丸の絵の R48） */
 const SKILL_BUTTON_SCALE = R_SKILL / ROUND_BUTTON_RADIUS;
@@ -37,15 +41,16 @@ export class RaidPanel {
   constructor(scene: Phaser.Scene, private readonly input: InputState, private readonly b: RaidBattle, spread: SpreadConfig) {
     const L = (this.layout = panelLayout(GAME_WIDTH, { smoke: true, identify: false, switch: true }));
     this.torpedo = new TorpedoButton(scene, input, spread, L.torpedo.x, L.torpedo.y, 1);
-    this.gun = new HoldButton(scene, L.gun.x, L.gun.y, GUN_BUTTON_LABEL, { onDown: () => (input.gunHeld = true), onUp: () => (input.gunHeld = false) }, TEXTURE_KEYS.gunButton, GUN_BUTTON_SCALE, {
+    this.gun = new HoldButton(scene, L.gun.x, L.gun.y, pick(GUN_BUTTON_LABEL, GUN_BUTTON_EN), { onDown: () => (input.gunHeld = true), onUp: () => (input.gunHeld = false) }, TEXTURE_KEYS.gunButton, GUN_BUTTON_SCALE, {
       armMs: TORPEDO_BUTTON_ARM_MS,
       fontPx: GUN_BUTTON_FONT_PX,
     });
     const opt = { fontPx: SKILL_FONT_PX };
     for (const s of L.skills) {
-      if (s.kind === 'smoke') this.smoke = new HoldButton(scene, s.x, s.y, s.label, { onUp: () => (input.smokeTap = true) }, TEXTURE_KEYS.roundButton, SKILL_BUTTON_SCALE, opt);
-      else if (s.kind === 'lookout') this.lookout = new HoldButton(scene, s.x, s.y, s.label, { onDown: () => (input.lookout = true), onUp: () => (input.lookout = false) }, TEXTURE_KEYS.roundButton, SKILL_BUTTON_SCALE, opt);
-      else if (s.kind === 'switch') this.switchBtn = new HoldButton(scene, s.x, s.y, s.label, { onDown: () => (input.switchTap = true) }, TEXTURE_KEYS.roundButton, SKILL_BUTTON_SCALE, opt);
+      const label = isEn() ? SKILL_LABELS_EN[s.kind] : s.label; // 英語（config/hud-layout-config は何も import しないので使う所で選ぶ＝ui/weapon-panel と同じ）
+      if (s.kind === 'smoke') this.smoke = new HoldButton(scene, s.x, s.y, label, { onUp: () => (input.smokeTap = true) }, TEXTURE_KEYS.roundButton, SKILL_BUTTON_SCALE, opt);
+      else if (s.kind === 'lookout') this.lookout = new HoldButton(scene, s.x, s.y, label, { onDown: () => (input.lookout = true), onUp: () => (input.lookout = false) }, TEXTURE_KEYS.roundButton, SKILL_BUTTON_SCALE, opt);
+      else if (s.kind === 'switch') this.switchBtn = new HoldButton(scene, s.x, s.y, label, { onDown: () => (input.switchTap = true) }, TEXTURE_KEYS.roundButton, SKILL_BUTTON_SCALE, opt);
     }
   }
 
@@ -81,7 +86,8 @@ export class RaidPanel {
       const key = sm.activeLeftS > 0 ? 0 : sm.cooldownLeftS > 0 ? 1 + Math.ceil(sm.cooldownLeftS) : 1000;
       if (key !== this.lastSmoke) {
         this.lastSmoke = key;
-        this.smoke.setLabel(key === 0 ? '煙幕\n展開中' : key < 1000 ? `煙幕\n${key - 1}` : '煙幕');
+        if (isEn()) this.smoke.setLabel(key === 0 ? SMOKE_ACTIVE_EN : key < 1000 ? smokeCooldownEn(key - 1) : SKILL_LABELS_EN.smoke);
+        else this.smoke.setLabel(key === 0 ? '煙幕\n展開中' : key < 1000 ? `煙幕\n${key - 1}` : '煙幕');
         this.smoke.setEnabled(key === 1000);
       }
     }
@@ -91,7 +97,8 @@ export class RaidPanel {
       const key = w.end !== RAID_END_NONE ? -2 : next >= 0 && next !== i ? next : sq !== null && sq.manual ? 100 : -1;
       if (key !== this.lastSwitch) {
         this.lastSwitch = key;
-        this.switchBtn.setLabel(key >= 0 && key < 100 ? `切替\n第${key + 1}隊` : key === 100 ? '切替\n自動へ' : '切替');
+        if (isEn()) this.switchBtn.setLabel(key >= 0 && key < 100 ? RAID_MARK_EN.switchTo(key + 1) : key === 100 ? RAID_MARK_EN.switchAuto : SKILL_LABELS_EN.switch);
+        else this.switchBtn.setLabel(key >= 0 && key < 100 ? `切替\n第${key + 1}隊` : key === 100 ? '切替\n自動へ' : '切替');
         this.switchBtn.setEnabled(key >= 0);
       }
     }

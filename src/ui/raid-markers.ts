@@ -3,6 +3,7 @@
 // 下と右の縁の印は右下の角（速さの行・機銃と魚雷のボタン）を避ける（任務の ui/hud-markers の avoidCorner と同じ）。隊の印は縁に沿って並べ直して重ならないようにする（v0.10.3 IP2:
 // ui/edge-pack＝周の順に並べ、隣どうしをラベルの幅＋隙間だけ離す。旗艦の印は動かさない。v0.10.1 の 2 本ずつのずらしは 8 隊で同じ方位に集まった「第2隊」「第8隊」が重なった＝実機の画面写し
 // 2026-12-08）。§7: 印は作る時だけ（隊の数＋1）・並べ直しの配列も作る時だけ。距離の字は刻みが変わった時だけ（EdgeMarker）。
+// v0.11.0 S6: 英語のラベルは「Flagship N m」「Sq 2 N m」（i18n/en/raid の RAID_MARK_EN）。
 import type Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, HUD_MARGIN, TEXTURE_KEYS } from '../config/game-config';
 import { RAID_MARKER_CORNER_PX, RAID_MARKER_LABEL_GAP_PX, RAID_MARKER_PIN_WEIGHT, RAID_MARKER_SEP_PX, RAID_SPEED_LINE_EM, RAID_SPEED_PX } from '../config/raid-hud-config';
@@ -18,6 +19,8 @@ import { EdgeMarker } from './edge-marker';
 import { EdgePack, type EdgePackRect } from './edge-pack';
 import { EDGE_EPS_PX, avoidCorner, type MarkerRect, type MarkerShift } from './marker-separation';
 import { PAUSE_CLUSTER_PAD_PX, pauseCluster } from './pause-cluster';
+import { isEn } from '../i18n/lang';
+import { RAID_MARK_EN } from '../i18n/en/raid';
 
 /** 隊の印が止まる縁の矩形（ui/edge-marker の縁。上は帰投の印と同じ HOME_MARKER_TOP_MARGIN）と、ずれの書き込み先（1 個だけ） */
 const SQUAD_RECT: MarkerRect = { left: TARGET_MARKER_MARGIN, top: HOME_MARKER_TOP_MARGIN, right: GAME_WIDTH - TARGET_MARKER_RIGHT_MARGIN, bottom: GAME_HEIGHT - TARGET_MARKER_MARGIN };
@@ -54,9 +57,9 @@ export class RaidMarkers {
   private readonly packed: Int16Array;
 
   constructor(scene: Phaser.Scene, private readonly b: RaidBattle, private readonly cam: RaidMarkerCam) {
-    this.flag = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: '旗艦', stepM: TARGET_MARKER_DISTANCE_STEP_M, labelAbove: false, roundUp: true, topMargin: TARGET_MARKER_TOP_MARGIN, labelInset: HUD_MARGIN });
+    this.flag = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: isEn() ? RAID_MARK_EN.flagship : '旗艦', stepM: TARGET_MARKER_DISTANCE_STEP_M, labelAbove: false, roundUp: true, topMargin: TARGET_MARKER_TOP_MARGIN, labelInset: HUD_MARGIN });
     for (let i = 0; i < b.w.squads.length; i++) {
-      this.squads.push(new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: `第${i + 1}隊`, stepM: HOME_MARKER_DISTANCE_STEP_M, labelAbove: true, roundUp: true, topMargin: HOME_MARKER_TOP_MARGIN, color: HOME_COLOR_TEXT, labelInset: HUD_MARGIN }));
+      this.squads.push(new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: isEn() ? RAID_MARK_EN.squad(i + 1) : `第${i + 1}隊`, stepM: HOME_MARKER_DISTANCE_STEP_M, labelAbove: true, roundUp: true, topMargin: HOME_MARKER_TOP_MARGIN, color: HOME_COLOR_TEXT, labelInset: HUD_MARGIN }));
     }
     this.pack = new EdgePack(b.w.squads.length + 1);
     this.packed = new Int16Array(b.w.squads.length + 1);

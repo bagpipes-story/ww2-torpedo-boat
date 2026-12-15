@@ -10,6 +10,8 @@ import { DEPTH, artImageScale, boatTextureKey } from '../config/game-config';
 import { GUNBOAT_AIMED_SUFFIX, GUNBOAT_BEACH_SUFFIX, GUNBOAT_HP_PREFIX, GUNBOAT_TRACER_TINT } from '../config/gunboat-config';
 import { ESCORT_LABEL_FONT_PX, ESCORT_LABEL_OFFSET_M, ESCORT_TEXT_COLOR, ESCORT_TINT, HUD_COLOR_WARN, SINK_DURATION_MS, SINK_SCALE_TO, SINK_TILT_DEG, hudTextStyle } from '../config/ui-config';
 import type { BoatState } from '../core/boat-motion';
+import { gunboatLabelEn, gunboatNameEn } from '../i18n/en/pt';
+import { isEn } from '../i18n/lang';
 import { createGunboat, hitGunboat, stepGunboat, writeGunboatTelemetry, type GunboatCtx, type GunboatParams, type GunboatState, type GunboatTelemetry } from '../core/gunboat';
 import { GUNBOAT_GUN_SEED_OFFSET, type PtCheck, type PtEvents, type PtHull, type PtParams, type PtSection } from '../core/pt-boats';
 import { ptHeldFlashM } from '../core/pt-target';
@@ -64,7 +66,7 @@ export class Gunboat {
     this.credit = createGunboatCredit(ctx.pts.boats.length);
     this.labelHp = this.state.hp;
     this.sprite = scene.add.image(b.x, b.y, boatTextureKey(p.boatId)).setTint(ESCORT_TINT).setScale(artImageScale(boatTextureKey(p.boatId))).setAngle(b.headingDeg).setDepth(DEPTH.playerBoat).setVisible(false);
-    this.label = scene.add.text(b.x, b.y + ESCORT_LABEL_OFFSET_M, p.labelJa, hudTextStyle(ESCORT_LABEL_FONT_PX, ESCORT_TEXT_COLOR)).setOrigin(0.5, 0).setAlign('center').setDepth(DEPTH.playerBoat).setVisible(false);
+    this.label = scene.add.text(b.x, b.y + ESCORT_LABEL_OFFSET_M, isEn() ? gunboatNameEn(p.labelJa) : p.labelJa, hudTextStyle(ESCORT_LABEL_FONT_PX, ESCORT_TEXT_COLOR)).setOrigin(0.5, 0).setAlign('center').setDepth(DEPTH.playerBoat).setVisible(false);
     this.gun = new PtGun(scene, p.gun, kit.seed, b, ctx.pts, kit.pt, kit.events, kit.splashes, kit.onFate, { seedOffset: GUNBOAT_GUN_SEED_OFFSET, tint: GUNBOAT_TRACER_TINT, ring: false });
     this.gun.setMounts(gunMountsForSprite(this.sprite, p.gun.groups)); // 前後の 25 mm の銃座から（v0.10.1 IP1。絵だけ）
   }
@@ -130,7 +132,7 @@ export class Gunboat {
     this.labelHp = g.hp;
     this.labelAimed = aimed;
     this.labelBeach = g.toBeach;
-    this.label.setText(`${this.p.labelJa}${g.toBeach ? GUNBOAT_BEACH_SUFFIX : ''}${g.hp < this.p.hullHp ? `${GUNBOAT_HP_PREFIX}${g.hp}` : ''}${aimed ? GUNBOAT_AIMED_SUFFIX : ''}`).setColor(aimed ? HUD_COLOR_WARN : ESCORT_TEXT_COLOR);
+    this.label.setText(isEn() ? gunboatLabelEn(this.p.labelJa, g.toBeach, g.hp < this.p.hullHp ? g.hp : -1, aimed) : `${this.p.labelJa}${g.toBeach ? GUNBOAT_BEACH_SUFFIX : ''}${g.hp < this.p.hullHp ? `${GUNBOAT_HP_PREFIX}${g.hp}` : ''}${aimed ? GUNBOAT_AIMED_SUFFIX : ''}`).setColor(aimed ? HUD_COLOR_WARN : ESCORT_TEXT_COLOR);
   }
 
   /** 隼艇の 25mm が撃った弾（Result の「命中 9/39 発」の分母。systems/mission-result-extras） */

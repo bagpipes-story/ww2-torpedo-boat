@@ -121,7 +121,7 @@ describe('2 行目「近すぎて船体の下を通過」（ui/under-lines。モ
     expect(clock).toContain('readonly under = new UnderLineClock();');
     expect(clock).toContain('const under = this.under.flags(t, nowMs);');
     expect(clock).toContain('this.under.shown(mode, nowMs);');
-    expect(code('src/ui/special-line.ts')).toContain('if (mode === MISSION_UNDER_EVENT) return UNDER_LINE;');
+    expect(code('src/ui/special-line.ts')).toContain('if (mode === MISSION_UNDER_EVENT) return pick(UNDER_LINE, UNDER_LINE_EN);'); // v0.11.0 S3a: 英語は ui/under-lines の UNDER_LINE_EN
     expect(code('src/ui/mission-line-keys.ts')).toContain('mode === MISSION_UNDER_EVENT ? (strait?.under ? strait.under.key : 0)');
     expect(code('src/ui/mission-line.ts')).not.toContain('UNDER');
     for (const f of SFX) expect(code(f), f).not.toMatch(/under-lines|torpedoUnder|torpedo-under/); // 音は絵と HUD に従う＝新しい合図を作らない

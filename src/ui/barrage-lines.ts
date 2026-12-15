@@ -8,10 +8,12 @@ import { HUD_COLOR_WARN } from '../config/hud-text-config';
 import type { BoatTelemetry } from '../core/boat-telemetry';
 import type { HudLine } from './hud-lines';
 import { MISSION_BARRAGE_EVENT, MODE_FLAG_BARRAGE_EVENT } from './mission-mode';
+import { BARRAGE_EN } from '../i18n/en/hud';
 
 /** 2 行目の文 */
 export const BARRAGE_LINE_JA = '煙の中へ乱射されている';
 export const BARRAGE_LINE: HudLine = { text: BARRAGE_LINE_JA, color: HUD_COLOR_WARN };
+export const BARRAGE_LINE_EN: HudLine = { text: BARRAGE_EN, color: HUD_COLOR_WARN }; // 英語（v0.11.0 S5。i18n/en/hud）
 
 export class BarrageLineClock {
   /** 見た数・出している・始めた通し番号・出ていた ms の和・前のフレームに出ていた */

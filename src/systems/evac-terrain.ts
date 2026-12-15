@@ -20,6 +20,8 @@ import { COAST_LAND_COLOR, COAST_LINE_COLOR, COAST_LINE_WIDTH, COAST_TEXT_COLOR 
 import { COAST_STRIP_SEA_M, EVAC_COVER_LAND_DEPTH } from '../config/sea-art-config';
 import { hudTextStyle } from '../config/ui-config';
 import { SHELTER_CAVE } from '../core/evac-data';
+import { evacIslandEn } from '../i18n/en/evac';
+import { isEn } from '../i18n/lang';
 
 /** 岩の絵の 1 枚（陰は隠れ場所の id ごと、壕は 3 つで同じ 1 枚） */
 const COVER_ART_KEY = 'tex-evac-cover-art-';
@@ -85,7 +87,7 @@ export class EvacTerrain {
     }
     this.graphics = g;
     this.slips = slip;
-    this.label = scene.add.text(bounds.width / 2, -land / 2, ev.raid.northShoreLabelJa, hudTextStyle(EVAC_ISLAND_LABEL_PX, COAST_TEXT_COLOR)).setOrigin(0.5).setDepth(DEPTH.shallows);
+    this.label = scene.add.text(bounds.width / 2, -land / 2, isEn() ? evacIslandEn(ev.raid.northShoreLabelJa) : ev.raid.northShoreLabelJa, hudTextStyle(EVAC_ISLAND_LABEL_PX, COAST_TEXT_COLOR)).setOrigin(0.5).setDepth(DEPTH.shallows);
   }
 
   destroy(): void {

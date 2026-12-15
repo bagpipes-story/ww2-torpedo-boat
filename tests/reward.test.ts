@@ -201,7 +201,7 @@ describe('配線（ソース）', () => {
   it('Briefing: create で 1 回だけ（トロフィーが無ければ何も作らない）。Result: ご褒美を渡した出撃だけ 1 行。Boot: 写しの財布は 1 か所', () => {
     expect(src('scenes/briefing-scene.ts')).toContain('addBriefingTrophy(this, briefingTrophy(base, id));');
     expect(src('ui/briefing-trophy.ts')).toContain('if (!trophy) return;');
-    expect(src('scenes/result-scene.ts')).toContain('if (r.store && r.store.rewards.length > 0) line(rewardResultJa(');
+    expect(src('scenes/result-scene.ts')).toContain('if (r.store && r.store.rewards.length > 0) line(isEn() ? rewardResultEn(r.store.rewards) : rewardResultJa('); // v0.11.0 S3b: 英語の名は i18n/en/store の STORE_NAME_EN
     expect(src('scenes/boot-scene.ts')).toContain('debugStoreMemory(gameData);');
     expect(src('assets/trophy-art.ts')).toContain('if (scene.textures.exists(TROPHY_TEXTURE_KEY)) return TROPHY_TEXTURE_KEY;');
     for (const f of ['scenes/briefing-scene.ts', 'scenes/result-scene.ts', 'scenes/store-scene.ts', 'scenes/title-scene.ts', 'config/store-data.ts', 'systems/sortie-loadout.ts', 'systems/store-storage.ts']) expect(src(f).split('\n').length, f).toBeLessThanOrEqual(301);

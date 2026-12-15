@@ -4,6 +4,7 @@
 // v0.10.1 S1b（結果の画面）: 題のすぐ下に面の進みの行（systems/raid-storage の記録＝勝てば次の面が開く・?debug は写し）。ボタンは 1 列に「編成へ」「もう一度」「次の面へ」
 //   （次の面まで届いていなければ押せない。S1a の「タイトルへ」は編成の画面の「← タイトルへ」へ）。板の下端は 6 行で 582（画面 720 の内）。
 // v0.10.2: 面の進みの行の下にストアの行「ストア +N（計 T 点）」（殴り込みの夜の点＝ユーザーの決め U-A7）。板の下端は 7 行で 618。
+// v0.11.0 S6: 英語（ui/raid-lines-en・i18n/en/raid の RAID_END_EN）。英語の題と行は板の中へ縮める（ui/menu-ui の fitTextEn。日本語は何もしない）。
 import type Phaser from 'phaser';
 import { DEPTH, GAME_WIDTH } from '../config/game-config';
 import { RESULT_BUTTON_H, RESULT_BUTTON_PX } from '../config/menu-config';
@@ -15,8 +16,11 @@ import { HUD_COLOR_STRONG, hudTextStyle } from '../config/ui-config';
 import { raidNextOpen, type RaidEndNote } from '../core/raid-progress';
 import type { RaidStoreNote } from '../core/raid-allies';
 import { RAID_END_WIN, type RaidWorld } from '../core/raid-types';
-import { MenuButton } from './menu-ui';
+import { MenuButton, fitTextEn } from './menu-ui';
 import { raidEndPanelLines, raidEndTitleJa } from './raid-lines';
+import { raidEndPanelLinesEn, raidEndTitleEn, raidStageNameEn } from './raid-lines-en';
+import { isEn, pick } from '../i18n/lang';
+import { RAID_END_EN } from '../i18n/en/raid';
 
 /** 板の中の余白・題と行の間・行とボタンの間・ボタンどうしの間（論理 px） */
 const PAD = 24;
@@ -36,7 +40,8 @@ export class RaidEndPanel {
   private readonly buttons: MenuButton[] = [];
 
   constructor(scene: Phaser.Scene, w: RaidWorld, stageNameJa: string, note: RaidEndNote | null, store: RaidStoreNote | null, on: RaidEndActions) {
-    const lines = raidEndPanelLines(w, stageNameJa, note, store);
+    const lines = isEn() ? raidEndPanelLinesEn(w, raidStageNameEn(w.setup.rules, w.setup.stage.n), note, store) : raidEndPanelLines(w, stageNameJa, note, store);
+    const fitW = RAID_END_PANEL_W - 2 * PAD;
     const x0 = GAME_WIDTH / 2 - RAID_END_PANEL_W / 2;
     const y0 = RAID_END_PANEL_TOP_Y;
     const linesY = y0 + PAD + RAID_END_TITLE_PX + TITLE_GAP;
@@ -45,15 +50,16 @@ export class RaidEndPanel {
     // 板の黒は HUD と同じ深さ（後に作る＝先に作った HUD の物の上・後に作るボタンの下。Phaser の深さの並べ替えは同じ深さなら作った順）。下の操作に指を通さない
     this.objs.push(scene.add.rectangle(x0, y0, RAID_END_PANEL_W, h, 0x000000, RAID_END_PANEL_ALPHA).setOrigin(0, 0).setDepth(DEPTH.hud).setInteractive());
     const win = w.end === RAID_END_WIN;
-    this.objs.push(scene.add.text(GAME_WIDTH / 2, y0 + PAD, raidEndTitleJa(w.end, w.magazineBoom), hudTextStyle(RAID_END_TITLE_PX, win ? RAID_END_WIN_COLOR : RAID_END_LOSE_COLOR)).setOrigin(0.5, 0).setDepth(DEPTH.hud + 1));
+    const title = isEn() ? raidEndTitleEn(w.end, w.magazineBoom) : raidEndTitleJa(w.end, w.magazineBoom);
+    this.objs.push(fitTextEn(scene.add.text(GAME_WIDTH / 2, y0 + PAD, title, hudTextStyle(RAID_END_TITLE_PX, win ? RAID_END_WIN_COLOR : RAID_END_LOSE_COLOR)).setOrigin(0.5, 0).setDepth(DEPTH.hud + 1), fitW));
     lines.forEach((l, i) => {
-      this.objs.push(scene.add.text(GAME_WIDTH / 2, linesY + i * (RAID_END_LINE_PX + RAID_END_LINE_GAP), l, hudTextStyle(RAID_END_LINE_PX, HUD_COLOR_STRONG)).setOrigin(0.5, 0).setDepth(DEPTH.hud + 1));
+      this.objs.push(fitTextEn(scene.add.text(GAME_WIDTH / 2, linesY + i * (RAID_END_LINE_PX + RAID_END_LINE_GAP), l, hudTextStyle(RAID_END_LINE_PX, HUD_COLOR_STRONG)).setOrigin(0.5, 0).setDepth(DEPTH.hud + 1), fitW));
     });
     const bw = (RAID_END_PANEL_W - 2 * PAD - 2 * BUTTON_GAP_X) / 3;
     const spec = (k: number, title: string) => ({ x: x0 + PAD + k * (bw + BUTTON_GAP_X), y: buttonsY, w: bw, h: RESULT_BUTTON_H, title, titlePx: RESULT_BUTTON_PX, align: 'center' as const });
-    this.buttons.push(new MenuButton(scene, spec(0, RAID_TO_MENU_JA), () => on.menu()));
-    this.buttons.push(new MenuButton(scene, spec(1, RAID_RETRY_JA), () => on.retry()));
-    const next = new MenuButton(scene, spec(2, RAID_NEXT_JA), () => on.next());
+    this.buttons.push(new MenuButton(scene, spec(0, pick(RAID_TO_MENU_JA, RAID_END_EN.toMenu)), () => on.menu()));
+    this.buttons.push(new MenuButton(scene, spec(1, pick(RAID_RETRY_JA, RAID_END_EN.retry)), () => on.retry()));
+    const next = new MenuButton(scene, spec(2, pick(RAID_NEXT_JA, RAID_END_EN.next)), () => on.next());
     next.setEnabled(note !== null && raidNextOpen(note));
     this.buttons.push(next);
   }

@@ -55,8 +55,8 @@ describe('Result の杯の置き方（config/trophy-config）', () => {
 describe('配線（ソース）', () => {
   it('Result: 見出し（と未達の条件）の後に 1 行・持ち上げの後に杯・create で 1 回。300 行以内', () => {
     const s = src('scenes/result-scene.ts');
-    expect(s).toContain("const trophyText = trophyJa ? line(trophyJa, RESULT_TROPHY_LABEL_PX, TROPHY_TEXT_COLOR) : null;");
-    expect(s.indexOf('const trophyJa = resultTrophyJa(achieved, r.sortie, hasHardVariant(base, r.sortie.missionId));')).toBeGreaterThan(s.indexOf('if (cond) line(cond, HUD_FONT_HEADING_PX);'));
+    expect(s).toContain("const trophyText = trophyLabel ? line(trophyLabel, RESULT_TROPHY_LABEL_PX, TROPHY_TEXT_COLOR) : null;");
+    expect(s.indexOf('const trophyLabel = isEn() ? resultTrophyEn(achieved, r.sortie, hasHard) : resultTrophyJa(achieved, r.sortie, hasHard);')).toBeGreaterThan(s.indexOf('if (cond) line(cond, HUD_FONT_HEADING_PX);')); // v0.11.0 S3b: 英語は Briefing と同じ語
     expect(s.indexOf('if (trophyText) addResultTrophyCup(this, trophyText);')).toBeGreaterThan(s.indexOf('resultFitLiftPx(i, texts.length, lastBottom, RESULT_BODY_MAX_Y)'));
     expect(src('ui/result-trophy.ts')).toContain('return t ? briefTrophyJa(t.hard) : \'\';');
     expect(s.split('\n').length).toBeLessThanOrEqual(301);

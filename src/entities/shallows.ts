@@ -5,6 +5,8 @@ import { SHALLOW_FILL_ALPHA, SHALLOW_FILL_COLOR, SHALLOW_LABEL_FONT_PX, SHALLOW_
 import { COAST_LABEL_FONT_PX, COAST_LAND_COLOR, COAST_LINE_COLOR, COAST_LINE_WIDTH, COAST_TEXT_COLOR } from '../config/hunt-config';
 import type { CoastBlock } from '../config/mission-data';
 import type { ShallowRect } from '../core/shallows';
+import { coastLabelEn, shoalLabelEn } from '../i18n/en/hud';
+import { isEn } from '../i18n/lang';
 
 export class ShallowsView {
   private readonly graphics: Phaser.GameObjects.Graphics;
@@ -18,14 +20,14 @@ export class ShallowsView {
       g.fillRect(-coast.landM, bounds.height, bounds.width + coast.landM * 2, coast.landM);
       g.lineStyle(COAST_LINE_WIDTH, COAST_LINE_COLOR, 1);
       g.lineBetween(-coast.landM, bounds.height, bounds.width + coast.landM, bounds.height);
-      this.labels.push(scene.add.text(bounds.width / 2, bounds.height + coast.landM / 2, coast.label, hudTextStyle(COAST_LABEL_FONT_PX, COAST_TEXT_COLOR)).setOrigin(0.5).setDepth(DEPTH.shallows));
+      this.labels.push(scene.add.text(bounds.width / 2, bounds.height + coast.landM / 2, isEn() ? coastLabelEn(coast.label) : coast.label, hudTextStyle(COAST_LABEL_FONT_PX, COAST_TEXT_COLOR)).setOrigin(0.5).setDepth(DEPTH.shallows));
     }
     g.fillStyle(SHALLOW_FILL_COLOR, SHALLOW_FILL_ALPHA);
     g.lineStyle(SHALLOW_LINE_WIDTH, SHALLOW_LINE_COLOR, SHALLOW_LINE_ALPHA);
     for (const r of rects) {
       g.fillRect(r.x, r.y, r.w, r.h);
       g.strokeRect(r.x, r.y, r.w, r.h);
-      this.labels.push(scene.add.text(r.x + r.w / 2, r.y + r.h / 2, r.label, hudTextStyle(SHALLOW_LABEL_FONT_PX, SHALLOW_TEXT_COLOR)).setOrigin(0.5).setAlpha(SHALLOW_LINE_ALPHA).setDepth(DEPTH.shallows));
+      this.labels.push(scene.add.text(r.x + r.w / 2, r.y + r.h / 2, isEn() ? shoalLabelEn(r.label) : r.label, hudTextStyle(SHALLOW_LABEL_FONT_PX, SHALLOW_TEXT_COLOR)).setOrigin(0.5).setAlpha(SHALLOW_LINE_ALPHA).setDepth(DEPTH.shallows));
     }
     this.graphics = g;
   }

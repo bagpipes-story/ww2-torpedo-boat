@@ -91,7 +91,7 @@ describe('陸と字（systems/strait-terrain）', () => {
     expect(n).toBe(5);
     expect([...sh.north.labels, ...sh.south.labels].map((l) => l.labelJa)).toEqual(['コロンバンガラ島', 'ギゾ島', 'アランデル島']);
     expect([sh.south.gapLabelJa, u.transit!.vilaLabelJa, u.transit!.inbound.edge]).toEqual(['ファーガソン水道', 'ビラ', 'west']);
-    expect(s).toContain("const text = east ? `${tr.vilaLabelJa} ${STRAIT_LANDING_ARROW_EAST_JA}` : `${STRAIT_LANDING_ARROW_WEST_JA} ${tr.vilaLabelJa}`;");
+    expect(s).toContain("const text = east ? `${name} ${STRAIT_LANDING_ARROW_EAST_JA}` : `${STRAIT_LANDING_ARROW_WEST_JA} ${name}`;"); // v0.11.0 S5: name は英語なら eastEn（i18n/en/strait）
   });
   it('world-art: 両岸の任務だけ作り（岸の帯の後）、破棄する', () => {
     const w = code('systems/world-art.ts');

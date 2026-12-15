@@ -3,6 +3,9 @@
 import { RAID_EVENT_ID } from './sortie';
 import { wrapDeg360 } from './units';
 import type { MoonPhase } from './visibility';
+import { isEn, pick } from '../i18n/lang';
+import { MISSIONS_EN, missionRowSubEn } from '../i18n/en/data-missions';
+import { EN_TITLE } from '../i18n/en/title';
 
 export const MENU_STATUS_PLAYABLE = '出撃準備 →';
 /** 撃たない任務（v0.6.3。main_weapon none＝米PT）の「条件」の武器の句。和文と英字の間に半角スペースを入れない（Phaser の折り返しは半角スペースで切るので「魚雷は PT⏎の下」と割れた） */
@@ -107,7 +110,8 @@ export function menuEntries(missions: readonly unknown[], campaignId: string): M
     seen.add(order);
     const proto = r['v0_1_prototype'];
     const playable = typeof proto === 'object' && proto !== null && !Array.isArray(proto);
-    rows.push({ order, e: { id, title, sub: `${formatDateJa(date)} ・ ${place}`, playable, status: playable ? MENU_STATUS_PLAYABLE : `準備中 ・ ${from}` } });
+    const dateJa = formatDateJa(date); // 日付の書式の検査（例外）はどちらの言語でも（v0.11.0 S1）
+    rows.push({ order, e: { id, title: isEn() ? (MISSIONS_EN[id]?.title ?? title) : title, sub: isEn() ? missionRowSubEn(id, date, place) : `${dateJa} ・ ${place}`, playable, status: playable ? pick(MENU_STATUS_PLAYABLE, EN_TITLE.statusPlayable) : isEn() ? EN_TITLE.statusLater(from) : `準備中 ・ ${from}` } });
   }
   rows.sort((a, b) => a.order - b.order);
   const out = rows.map((x) => x.e);

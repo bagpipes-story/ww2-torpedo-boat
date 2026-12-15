@@ -40,6 +40,8 @@ import { ObjectiveLine } from '../ui/objective-line';
 import { objectiveSpecOf } from '../ui/objective-specs';
 import { WeaponPanel } from '../ui/weapon-panel';
 import type { BoatTelemetry } from '../core/boat-motion';
+import { HUD_BADGE_EN, debugSummaryEn } from '../i18n/en/hud';
+import { isEn, pick } from '../i18n/lang';
 
 export class HudScene extends Phaser.Scene {
   private debugHud?: DebugHud;
@@ -100,14 +102,16 @@ export class HudScene extends Phaser.Scene {
       buildLabel: import.meta.env.VITE_BUILD_LABEL,
       // 短く保つ（長いブランチ名でも右端の縦一列の技能（いちばん上は煙幕）に掛からないよう、1 行目は約 80 文字以内）
       // ?debug&shiphit=N（v0.4.8）のときだけ「当たり xN」を足す（実機でどちらの当たり判定か分かるように）
-      dataSummary: `data v${data.hitRateModel.version} ・ x${data.hitRateModel.world.time_scale} ・ ${fuelGal} gal ・ ${dawnS} s${Number.isFinite(DEBUG_SHIP_HIT_SCALE) ? ` ・ 当たり x${DEBUG_SHIP_HIT_SCALE}` : ''}`,
+      dataSummary: isEn()
+        ? debugSummaryEn(data.hitRateModel.version, data.hitRateModel.world.time_scale, fuelGal, dawnS, DEBUG_SHIP_HIT_SCALE)
+        : `data v${data.hitRateModel.version} ・ x${data.hitRateModel.world.time_scale} ・ ${fuelGal} gal ・ ${dawnS} s${Number.isFinite(DEBUG_SHIP_HIT_SCALE) ? ` ・ 当たり x${DEBUG_SHIP_HIT_SCALE}` : ''}`,
     });
     this.boatHud = new BoatHud(this, this.telemetry.landing.enabled); // 揚陸の任務（v0.6.9）は右上に揚陸の時計
     const objective = objectiveSpecOf(this.telemetry, mission.convoy?.arrive_quota ?? 0); // 成否の数のある任務だけ（v0.8.5 IP7。沈めて帰る・生きて帰る任務は null）
     if (objective) this.objectiveLine = new ObjectiveLine(this, objective);
     // 史実モードの印（v0.5.2 実機 1・2 回目）: 左上の FPS の右に黄色で［史実］とだけ。固定文字列なので 1 回だけ描く（§7）
-    if (this.historical) this.add.text(HUD_HIST_BADGE_X, HUD_MARGIN, this.sortie?.custom ? HUD_HIST_CUSTOM_BADGE_JA : HUD_HIST_BADGE_JA, hudTextStyle(HUD_FONT_DEBUG_PX, HUD_COLOR_KPI)).setDepth(DEPTH.hud); // 史実モードのカスタム（v0.9.0 IP1）は 1 つの文「［史実・カスタム］」
-    else if (this.sortie?.custom) this.add.text(HUD_HIST_BADGE_X, HUD_MARGIN, HUD_CUSTOM_BADGE_JA, hudTextStyle(HUD_FONT_DEBUG_PX, HOME_COLOR_TEXT)).setDepth(DEPTH.hud); // カスタムの装備（v0.9.0 S1。同じ所に青で）
+    if (this.historical) this.add.text(HUD_HIST_BADGE_X, HUD_MARGIN, this.sortie?.custom ? pick(HUD_HIST_CUSTOM_BADGE_JA, HUD_BADGE_EN.histCustom) : pick(HUD_HIST_BADGE_JA, HUD_BADGE_EN.hist), hudTextStyle(HUD_FONT_DEBUG_PX, HUD_COLOR_KPI)).setDepth(DEPTH.hud); // 史実モードのカスタム（v0.9.0 IP1）は 1 つの文「［史実・カスタム］」
+    else if (this.sortie?.custom) this.add.text(HUD_HIST_BADGE_X, HUD_MARGIN, pick(HUD_CUSTOM_BADGE_JA, HUD_BADGE_EN.custom), hudTextStyle(HUD_FONT_DEBUG_PX, HOME_COLOR_TEXT)).setDepth(DEPTH.hud); // カスタムの装備（v0.9.0 S1。同じ所に青で）
     this.hpBar = new HpBar(this);
     this.fuelGauge = new FuelGauge(this);
     if (this.telemetry.engine.on) this.engineHud = new EngineHud(this); // Mission が launch の前にテレメトリを 1 回書く（?debug&engoff の夜は on false）

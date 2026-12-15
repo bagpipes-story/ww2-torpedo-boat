@@ -15,18 +15,24 @@ import {
 } from '../config/store-layout-config';
 import type { BriefingLoadout } from '../systems/sortie-loadout';
 import { MenuButton } from './menu-ui';
-import { loadoutSubJa } from './store-texts';
+import { loadoutSubEn, loadoutSubJa } from './store-texts';
+import { isEn } from '../i18n/lang';
+import { LOADOUT_EN, STORE_SHORT_EN } from '../i18n/en/store';
 
 /** 切り替えのボタン（出さない時は undefined）。カスタムの時は枠を強く、2 行目に効く品の短い名 */
 export function addLoadoutToggle(scene: Phaser.Scene, base: GameData, l: BriefingLoadout, onToggle: (custom: boolean) => void): MenuButton | undefined {
   if (!l.show) return undefined;
   const cat = getStoreCatalogue(base);
   const shorts = l.items.map((id) => storeItemById(cat, id)?.shortJa ?? id);
+  // 英語（v0.11.0 S2）: 品の短い名は id ごとの英語（無ければ日本語の短い名）
+  const text = isEn()
+    ? { title: l.custom ? LOADOUT_EN.customTitle : LOADOUT_EN.defaultTitle, sub: l.custom ? loadoutSubEn(l.items.map((id, i) => STORE_SHORT_EN[id] ?? shorts[i]!)) : LOADOUT_EN.defaultSub }
+    : { title: l.custom ? BRIEF_LOADOUT_CUSTOM_JA : BRIEF_LOADOUT_DEFAULT_JA, sub: l.custom ? loadoutSubJa(shorts) : BRIEF_LOADOUT_DEFAULT_SUB_JA };
   const spec = {
     ...briefLoadoutRect(GAME_WIDTH),
-    title: l.custom ? BRIEF_LOADOUT_CUSTOM_JA : BRIEF_LOADOUT_DEFAULT_JA,
+    title: text.title,
     titlePx: BRIEF_LOADOUT_PX,
-    sub: l.custom ? loadoutSubJa(shorts) : BRIEF_LOADOUT_DEFAULT_SUB_JA,
+    sub: text.sub,
     subPx: BRIEF_LOADOUT_SUB_PX,
     align: 'center' as const,
   };

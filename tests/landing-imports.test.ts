@@ -23,7 +23,7 @@ describe('米PT の雷撃（core/pt-torpedo）を使う所', () => {
   it('core/pt-torpedo を import するのは systems/world-landing と core/landing-sim だけ（雷撃を回す所）と core/ally-destroyer（照らされた PT の反応。v0.6.10）。Result の 2 つ（S7）は結末の番号（OUT_*）と ptTorpedoOutcome だけを読む', () => {
     const re = /import\s*(?:type\s*)?\{([^}]*)\}\s*from\s+['"][./]*(?:core\/)?pt-torpedo['"]/;
     const got = using(/from\s+['"][./]*(?:core\/)?pt-torpedo['"]/);
-    const RESULT_READERS = ['systems/landing-telemetry.ts', 'ui/landing-result.ts'];
+    const RESULT_READERS = ['systems/landing-telemetry.ts', 'ui/landing-result.ts', 'ui/landing-result-en.ts']; // v0.11.0 S4b: 英語の Result も結末の番号だけを読む
     // v0.6.10 S5a: 型だけを読む 2 つ（systems/world-ally は雷撃の状態を卯月へ渡すだけ・core/landing-replay は再生の口の型）。値は import しない
     const TYPE_ONLY = ['systems/world-ally.ts', 'core/landing-replay.ts'];
     subsetOf(got, ['systems/world-landing.ts', 'core/landing-sim.ts', 'core/ally-destroyer.ts', ...RESULT_READERS, ...TYPE_ONLY]);

@@ -7,6 +7,7 @@
 //   night-hunters.raid に覚える）。出撃の値の gear はカスタムの時だけ効く品の id（デフォルトは []）。
 //   v0.10.3 S2（ユーザーの決め U-A9）: 持っている駆逐艦の補強（遠距離雷撃・応急修理）はいつも出撃の値の upgrades へ・編成の見出しに「補強: …」。
 // 静的な画面（§7）: 物は create で 1 回だけ作り、update は持たない。押した時だけ変わった字を setText（値を覚えて同じなら書かない）・矢印の setEnabled・方針の setSelected。
+// v0.11.0 S6: 英語（文は ui/raid-menu-texts-en・ui/raid-lines-en、語は i18n/en/raid の RAID_MENU_EN）。札の字は英語だけ札の中に縮める（ui/menu-ui の fitTextEn）。
 import Phaser from 'phaser';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, REGISTRY_KEY_DATA, RENDER_SCALE, SCENE_KEYS, sortieSeed } from '../config/game-config';
 import { getGameData, type GameData } from '../config/game-data';
@@ -16,7 +17,7 @@ import {
   RAID_MENU_ARROW_NEXT_JA, RAID_MENU_ARROW_PREV_JA, RAID_MENU_ARROW_PX, RAID_MENU_BACK_JA, RAID_MENU_BACK_PX, RAID_MENU_CARD_PAD_X, RAID_MENU_DOCTRINE_DESC_PX, RAID_MENU_DOCTRINE_DESC_Y,
   RAID_MENU_DOCTRINE_LABEL_JA, RAID_MENU_DOCTRINE_LABEL_Y, RAID_MENU_DOCTRINE_PX, RAID_MENU_FORCE_LABEL_Y, RAID_MENU_FORCE_PX, RAID_MENU_LABEL_PX, RAID_MENU_LEAD_JA, RAID_MENU_LEAD_PX, RAID_MENU_LEAD_Y,
   RAID_MENU_LOADOUT_DEFAULT_SUB_JA, RAID_MENU_LOADOUT_PX, RAID_MENU_LOADOUT_SUB_MAX_PX, RAID_MENU_LOADOUT_SUB_PX, RAID_MENU_SORTIE_JA, RAID_MENU_SORTIE_PX, RAID_MENU_STAGE_STATE_PX, RAID_MENU_STAGE_SUB_PX, RAID_MENU_STAGE_TITLE_PX, RAID_MENU_STORE_JA,
-  RAID_MENU_STORE_PX, RAID_MENU_STORE_SUB_PX, RAID_MENU_TITLE_JA, RAID_MENU_TITLE_PX, RAID_MENU_TITLE_X, RAID_MENU_TITLE_Y, raidMenuBackRect, raidMenuDescWrap, raidMenuDoctrineRect, raidMenuForceRects,
+  RAID_MENU_FORCE_CARD_W, RAID_MENU_STORE_PX, RAID_MENU_STORE_SUB_PX, RAID_MENU_TITLE_JA, RAID_MENU_TITLE_PX, RAID_MENU_TITLE_X, RAID_MENU_TITLE_Y, raidMenuBackRect, raidMenuDescWrap, raidMenuDoctrineRect, raidMenuForceRects,
   raidMenuLoadoutRect, raidMenuSortieRect, raidMenuStageRects, raidMenuStoreRect, type RaidMenuRect,
 } from '../config/raid-menu-config';
 import { raidEffectiveGear } from '../config/raid-loadout';
@@ -36,10 +37,16 @@ import type { RaidStart } from '../systems/raid-start';
 import { loadRaidProgress, recordRaidChoice } from '../systems/raid-storage';
 import { storeIsOpen } from '../systems/sortie-loadout';
 import { equippedStoreItems, loadStoreState } from '../systems/store-storage';
-import { loadoutSubJa, walletJa } from '../ui/store-texts';
-import { MenuButton, addBuildLabel, menuWrapStyle } from '../ui/menu-ui';
+import { loadoutSubEn, loadoutSubJa, walletJa } from '../ui/store-texts';
+import { walletEn } from '../ui/store-texts-en';
+import { MenuButton, addBuildLabel, fitTextEn, menuWrapStyle } from '../ui/menu-ui';
 import { RAID_DOCTRINE_JA, raidStageJa } from '../ui/raid-lines';
+import { raidStageEn, raidStageNameEn } from '../ui/raid-lines-en';
 import { RAID_DOCTRINE_DESC_JA, raidDestroyersJa, raidEnemyNameJa, raidEscortBattleships, raidOwnedLabelJa, raidSquadsJa, raidStageStateJa, raidStageSubJa } from '../ui/raid-menu-texts';
+import { raidDestroyersEn, raidOwnedLabelEn, raidSquadsEn, raidStageStateEn, raidStageSubEn } from '../ui/raid-menu-texts-en';
+import { isEn, pick } from '../i18n/lang';
+import { RAID_DOCTRINE_DESC_EN, RAID_DOCTRINE_EN, RAID_MENU_EN } from '../i18n/en/raid';
+import { LOADOUT_EN, STORE_SHORT_EN } from '../i18n/en/store';
 
 /** 値の札（枠と字。押せない） */
 interface ValueCard {
@@ -101,9 +108,9 @@ export class RaidMenuScene extends Phaser.Scene {
 
     const W = GAME_WIDTH;
     addBuildLabel(this);
-    this.add.text(RAID_MENU_TITLE_X, RAID_MENU_TITLE_Y, RAID_MENU_TITLE_JA, hudTextStyle(RAID_MENU_TITLE_PX, HUD_COLOR_STRONG)).setDepth(DEPTH.hud);
-    this.add.text(RAID_MENU_TITLE_X, RAID_MENU_LEAD_Y, RAID_MENU_LEAD_JA, hudTextStyle(RAID_MENU_LEAD_PX, HUD_COLOR)).setDepth(DEPTH.hud);
-    this.button({ ...raidMenuBackRect(W), title: RAID_MENU_BACK_JA, titlePx: RAID_MENU_BACK_PX }, () => this.leave(null));
+    this.add.text(RAID_MENU_TITLE_X, RAID_MENU_TITLE_Y, pick(RAID_MENU_TITLE_JA, RAID_MENU_EN.title), hudTextStyle(RAID_MENU_TITLE_PX, HUD_COLOR_STRONG)).setDepth(DEPTH.hud);
+    this.add.text(RAID_MENU_TITLE_X, RAID_MENU_LEAD_Y, pick(RAID_MENU_LEAD_JA, RAID_MENU_EN.lead), hudTextStyle(RAID_MENU_LEAD_PX, HUD_COLOR)).setDepth(DEPTH.hud);
+    this.button({ ...raidMenuBackRect(W), title: pick(RAID_MENU_BACK_JA, RAID_MENU_EN.back), titlePx: RAID_MENU_BACK_PX }, () => this.leave(null));
 
     // 面の段: ◀・札（面の名・敵の顔ぶれ・右に勝ったか）・▶（届いた面の内）
     const sr = raidMenuStageRects(W);
@@ -112,10 +119,11 @@ export class RaidMenuScene extends Phaser.Scene {
     this.stageNext = this.button({ ...sr.next, title: RAID_MENU_ARROW_NEXT_JA, titlePx: RAID_MENU_ARROW_PX }, () => this.setStage(this.stage + 1));
 
     // 全体方針の段: 見出し・data の enabled の方針（並びは RAID_DOCTRINE_IDS）・選んだ方針の説明
-    this.add.text(RAID_MENU_TITLE_X, RAID_MENU_DOCTRINE_LABEL_Y, RAID_MENU_DOCTRINE_LABEL_JA, hudTextStyle(RAID_MENU_LABEL_PX, HUD_COLOR)).setDepth(DEPTH.hud);
+    this.add.text(RAID_MENU_TITLE_X, RAID_MENU_DOCTRINE_LABEL_Y, pick(RAID_MENU_DOCTRINE_LABEL_JA, RAID_MENU_EN.doctrineLabel), hudTextStyle(RAID_MENU_LABEL_PX, HUD_COLOR)).setDepth(DEPTH.hud);
     const ids = RAID_DOCTRINE_IDS.filter((id) => this.rules.doctrines.enabled.includes(id));
     ids.forEach((id, i) => {
-      const b = this.button({ ...raidMenuDoctrineRect(i, ids.length, W), title: RAID_DOCTRINE_JA[RAID_DOCTRINE_IDS.indexOf(id)] ?? id, titlePx: RAID_MENU_DOCTRINE_PX }, () => this.setDoctrine(id));
+      const title = isEn() ? (RAID_DOCTRINE_EN[RAID_DOCTRINE_IDS.indexOf(id)] ?? id) : RAID_DOCTRINE_JA[RAID_DOCTRINE_IDS.indexOf(id)] ?? id;
+      const b = this.button({ ...raidMenuDoctrineRect(i, ids.length, W), title, titlePx: RAID_MENU_DOCTRINE_PX }, () => this.setDoctrine(id));
       this.doctrineBtns.push(b);
     });
     this.desc = this.add.text(RAID_MENU_TITLE_X, RAID_MENU_DOCTRINE_DESC_Y, '', menuWrapStyle(RAID_MENU_DOCTRINE_DESC_PX, HUD_COLOR_STRONG, raidMenuDescWrap(W))).setDepth(DEPTH.hud);
@@ -123,7 +131,7 @@ export class RaidMenuScene extends Phaser.Scene {
     // 編成の段: 見出し（手持ちと持っている補強）・隊と駆逐艦（手持ちの内）
     const ups = raidUpgradesOwned(loadStoreState(this.data0).owned, getRaidAllyCatalogue(this.data0).allies);
     this.upgradeIds = ups.map((u) => u.id);
-    const label = raidOwnedLabelJa(this.owned.squads, this.owned.destroyers, ups.map((u) => u.shortJa));
+    const label = isEn() ? raidOwnedLabelEn(this.owned.squads, this.owned.destroyers, this.upgradeIds) : raidOwnedLabelJa(this.owned.squads, this.owned.destroyers, ups.map((u) => u.shortJa));
     this.add.text(RAID_MENU_TITLE_X, RAID_MENU_FORCE_LABEL_Y, label, hudTextStyle(RAID_MENU_LABEL_PX, HUD_COLOR)).setDepth(DEPTH.hud);
     const fs = raidMenuForceRects(0);
     this.squadPrev = this.button({ ...fs.prev, title: RAID_MENU_ARROW_PREV_JA, titlePx: RAID_MENU_ARROW_PX }, () => this.setSquads(this.squads - 1));
@@ -134,13 +142,14 @@ export class RaidMenuScene extends Phaser.Scene {
     this.ddCard = this.card(fd.card, RAID_MENU_FORCE_PX, null, null);
     this.ddNext = this.button({ ...fd.next, title: RAID_MENU_ARROW_NEXT_JA, titlePx: RAID_MENU_ARROW_PX }, () => this.setDestroyers(this.destroyers + 1));
 
-    this.button({ ...raidMenuSortieRect(W), title: RAID_MENU_SORTIE_JA, titlePx: RAID_MENU_SORTIE_PX }, () => this.sortie());
+    this.button({ ...raidMenuSortieRect(W), title: pick(RAID_MENU_SORTIE_JA, RAID_MENU_EN.sortie), titlePx: RAID_MENU_SORTIE_PX }, () => this.sortie());
     this.gearIds = [];
     this.loadoutBtn = undefined;
     this.loadout = progress.loadout;
     if (storeIsOpen(this.data0)) {
-      const sub = walletJa(loadStoreState(this.data0).points);
-      this.button({ ...raidMenuStoreRect(W), title: RAID_MENU_STORE_JA, titlePx: RAID_MENU_STORE_PX, sub, subPx: RAID_MENU_STORE_SUB_PX }, () => this.go(SCENE_KEYS.store, { tab: 'ally', back: SCENE_KEYS.raidMenu }));
+      const points = loadStoreState(this.data0).points;
+      const sub = isEn() ? walletEn(points) : walletJa(points);
+      this.button({ ...raidMenuStoreRect(W), title: pick(RAID_MENU_STORE_JA, RAID_MENU_EN.addAllies), titlePx: RAID_MENU_STORE_PX, sub, subPx: RAID_MENU_STORE_SUB_PX }, () => this.go(SCENE_KEYS.store, { tab: 'ally', back: SCENE_KEYS.raidMenu }));
       // 「装備」: 殴り込みで効く装着中の品がある時だけ（押すと入れ替わる。覚えるのは出撃の時）
       this.gearIds = raidEffectiveGear(this.data0, equippedStoreItems(this.data0));
       if (this.gearIds.length > 0) this.loadoutBtn = this.button({ ...raidMenuLoadoutRect(W), title: '', titlePx: RAID_MENU_LOADOUT_PX, sub: '', subPx: RAID_MENU_LOADOUT_SUB_PX }, () => this.toggleLoadout());
@@ -184,9 +193,11 @@ export class RaidMenuScene extends Phaser.Scene {
     return { title, sub, right };
   }
 
-  /** 字は変わった時だけ書く（§7） */
-  private static put(t: Phaser.GameObjects.Text | null | undefined, s: string): void {
-    if (t && t.text !== s) t.setText(s);
+  /** 字は変わった時だけ書く（§7）。英語は fitW を渡せば札の中へ縮める（日本語は何もしない＝fitTextEn） */
+  private static put(t: Phaser.GameObjects.Text | null | undefined, s: string, fitW = 0): void {
+    if (!t || t.text === s) return;
+    t.setText(s);
+    if (fitW > 0) fitTextEn(t, fitW);
   }
 
   /** 面（届いた面の内）: 札の名・敵の顔ぶれ（data の面の組み立て＝押した時だけ）・勝ったか */
@@ -196,9 +207,13 @@ export class RaidMenuScene extends Phaser.Scene {
     this.stage = v;
     const sg = raidStageSetup(this.data0, this.rules, v);
     const flag = sg.kits[0]!;
-    RaidMenuScene.put(this.stageCard?.title, raidStageJa(v, raidStageNameJa(this.rules, v))); // v0.10.4 S3: 11 面からは endless.steps の名
-    RaidMenuScene.put(this.stageCard?.sub, raidStageSubJa(raidEnemyNameJa(this.data0, flag.enemyId), flag.hitsToSink, sg.kits.length - 1, mpsToKt(sg.fleetSpeedMps), sg.durationS, raidEscortBattleships(sg)));
-    RaidMenuScene.put(this.stageCard?.right, raidStageStateJa(v, this.reached));
+    const inner = raidMenuStageRects(GAME_WIDTH).card.w - 2 * RAID_MENU_CARD_PAD_X;
+    RaidMenuScene.put(this.stageCard?.title, isEn() ? raidStageEn(v, raidStageNameEn(this.rules, v)) : raidStageJa(v, raidStageNameJa(this.rules, v))); // v0.10.4 S3: 11 面からは endless.steps の名
+    const sub = isEn()
+      ? raidStageSubEn(flag.enemyId, flag.hitsToSink, sg.kits.length - 1, mpsToKt(sg.fleetSpeedMps), sg.durationS, raidEscortBattleships(sg))
+      : raidStageSubJa(raidEnemyNameJa(this.data0, flag.enemyId), flag.hitsToSink, sg.kits.length - 1, mpsToKt(sg.fleetSpeedMps), sg.durationS, raidEscortBattleships(sg));
+    RaidMenuScene.put(this.stageCard?.sub, sub, inner);
+    RaidMenuScene.put(this.stageCard?.right, isEn() ? raidStageStateEn(v, this.reached) : raidStageStateJa(v, this.reached));
     this.stagePrev?.setEnabled(v > 1);
     this.stageNext?.setEnabled(v < this.reached);
   }
@@ -208,14 +223,15 @@ export class RaidMenuScene extends Phaser.Scene {
     this.doctrine = id;
     const ids = RAID_DOCTRINE_IDS.filter((x) => this.rules.doctrines.enabled.includes(x));
     this.doctrineBtns.forEach((b, i) => b.setSelected(ids[i] === id));
-    RaidMenuScene.put(this.desc, RAID_DOCTRINE_DESC_JA[RAID_DOCTRINE_IDS.indexOf(id as (typeof RAID_DOCTRINE_IDS)[number])] ?? '');
+    const k = RAID_DOCTRINE_IDS.indexOf(id as (typeof RAID_DOCTRINE_IDS)[number]);
+    RaidMenuScene.put(this.desc, isEn() ? (RAID_DOCTRINE_DESC_EN[k] ?? '') : RAID_DOCTRINE_DESC_JA[k] ?? '');
   }
 
   private setSquads(n: number): void {
     const v = Math.min(this.owned.squads, Math.max(1, n));
     if (v === this.squads) return;
     this.squads = v;
-    RaidMenuScene.put(this.squadCard?.title, raidSquadsJa(v, this.rules.player.boatsPerSquad));
+    RaidMenuScene.put(this.squadCard?.title, isEn() ? raidSquadsEn(v, this.rules.player.boatsPerSquad) : raidSquadsJa(v, this.rules.player.boatsPerSquad), RAID_MENU_FORCE_CARD_W - 2 * RAID_MENU_CARD_PAD_X);
     this.squadPrev?.setEnabled(v > 1);
     this.squadNext?.setEnabled(v < this.owned.squads);
   }
@@ -224,7 +240,7 @@ export class RaidMenuScene extends Phaser.Scene {
     const v = Math.min(this.owned.destroyers, Math.max(0, n));
     if (v === this.destroyers) return;
     this.destroyers = v;
-    RaidMenuScene.put(this.ddCard?.title, raidDestroyersJa(v));
+    RaidMenuScene.put(this.ddCard?.title, isEn() ? raidDestroyersEn(v) : raidDestroyersJa(v), RAID_MENU_FORCE_CARD_W - 2 * RAID_MENU_CARD_PAD_X);
     this.ddPrev?.setEnabled(v > 0);
     this.ddNext?.setEnabled(v < this.owned.destroyers);
   }
@@ -241,8 +257,12 @@ export class RaidMenuScene extends Phaser.Scene {
     if (!b) return;
     const custom = this.loadout === 'custom';
     const cat = getStoreCatalogue(this.data0);
-    b.setTitle(custom ? BRIEF_LOADOUT_CUSTOM_JA : BRIEF_LOADOUT_DEFAULT_JA);
-    b.setSub(custom ? loadoutSubJa(this.gearIds.map((id) => storeItemById(cat, id)?.shortJa ?? id), RAID_MENU_LOADOUT_SUB_MAX_PX, RAID_MENU_LOADOUT_SUB_PX) : RAID_MENU_LOADOUT_DEFAULT_SUB_JA);
+    b.setTitle(isEn() ? (custom ? LOADOUT_EN.customTitle : LOADOUT_EN.defaultTitle) : custom ? BRIEF_LOADOUT_CUSTOM_JA : BRIEF_LOADOUT_DEFAULT_JA);
+    b.setSub(
+      isEn()
+        ? custom ? loadoutSubEn(this.gearIds.map((id) => STORE_SHORT_EN[id] ?? id), RAID_MENU_LOADOUT_SUB_MAX_PX, RAID_MENU_LOADOUT_SUB_PX) : LOADOUT_EN.defaultSub
+        : custom ? loadoutSubJa(this.gearIds.map((id) => storeItemById(cat, id)?.shortJa ?? id), RAID_MENU_LOADOUT_SUB_MAX_PX, RAID_MENU_LOADOUT_SUB_PX) : RAID_MENU_LOADOUT_DEFAULT_SUB_JA,
+    );
     b.setSelected(custom);
   }
 

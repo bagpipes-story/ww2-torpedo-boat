@@ -11,6 +11,9 @@
 import { RESCUE_EVENT_SHOW_MS, RESCUE_MINE_STEP_M } from '../config/rescue-hud-config';
 import type { BoatTelemetry } from '../core/boat-telemetry';
 import { bearingJa } from '../core/briefing';
+import { isEn } from '../i18n/lang';
+import { RESCUE_LINE_EN } from '../i18n/en/rescue';
+import { rescueBoatJaOf } from './rescue-lines-en';
 import { MISSION_RESCUE_EVENT, MODE_FLAG_RESCUE_EVENT, MODE_FLAG_RESCUE_URGENT } from './mission-mode';
 import {
   RESCUE_EV_BLOW, RESCUE_EV_MINE, RESCUE_EV_NONE, RESCUE_EV_OBJECTIVE, RESCUE_EV_PICKED, RESCUE_EV_RETREAT, RESCUE_EV_SBOAT, RESCUE_EV_SHELL, RESCUE_EV_TRANSFER, rescueBlowJa, rescueEventUrgent, rescueMineJa,
@@ -44,21 +47,23 @@ export class RescueLineClock implements RescueLineView {
       this.objDone = r.objectiveReached; this.hp = t.hp;
     }
     if (r.pickSeq > this.pickSeen) { this.pickRun += r.pickSeq - this.pickSeen; this.pickSeen = r.pickSeq; }
-    if (!r.picking && this.pickRun > 0) { this.push(RESCUE_EV_PICKED, rescuePickedJa(this.pickRun, r.aboard, r.capacity)); this.pickRun = 0; }
+    if (!r.picking && this.pickRun > 0) { this.push(RESCUE_EV_PICKED, isEn() ? RESCUE_LINE_EN.picked(this.pickRun, r.aboard, r.capacity) : rescuePickedJa(this.pickRun, r.aboard, r.capacity)); this.pickRun = 0; }
     if (r.transferSeq > this.trSeen) { this.trRun += r.transferSeq - this.trSeen; this.trSeen = r.transferSeq; }
-    if (!this.objDone && r.objectiveReached) { this.objDone = true; this.push(RESCUE_EV_OBJECTIVE, r.friendlyCount > 0 ? rescueObjectiveFriendlyJa(r.objective, r.friendlyJa, r.friendlyCount) : rescueObjectiveJa(r.objective)); } // 味方の艇（v0.8.5 IP3）は同じステップに出る
-    if (!r.transferring && this.trRun > 0) { this.push(RESCUE_EV_TRANSFER, rescueTransferJa(r.fitchJa, this.trRun, r.delivered)); this.trRun = 0; }
+    if (!this.objDone && r.objectiveReached) { this.objDone = true; this.push(RESCUE_EV_OBJECTIVE, isEn() ? (r.friendlyCount > 0 ? RESCUE_LINE_EN.objectiveFriendly(r.objective, r.friendlyCount) : RESCUE_LINE_EN.objective(r.objective)) : r.friendlyCount > 0 ? rescueObjectiveFriendlyJa(r.objective, r.friendlyJa, r.friendlyCount) : rescueObjectiveJa(r.objective)); } // 味方の艇（v0.8.5 IP3）は同じステップに出る
+    if (!r.transferring && this.trRun > 0) { this.push(RESCUE_EV_TRANSFER, isEn() ? RESCUE_LINE_EN.transfer(r.fitchJa, this.trRun, r.delivered) : rescueTransferJa(r.fitchJa, this.trRun, r.delivered)); this.trRun = 0; }
     const p = t.pt;
-    if (r.sboatRetreatSeq > this.retreatSeen) { this.retreatSeen = r.sboatRetreatSeq; this.push(RESCUE_EV_RETREAT, rescueRetreatJa(r.fitchJa, rescuePtNameJa(t))); }
+    if (r.sboatRetreatSeq > this.retreatSeen) { this.retreatSeen = r.sboatRetreatSeq; this.push(RESCUE_EV_RETREAT, isEn() ? RESCUE_LINE_EN.retreat(r.fitchJa, rescueBoatJaOf(t)) : rescueRetreatJa(r.fitchJa, rescuePtNameJa(t))); }
     if (!this.sboatDone && p.enabled && p.total > 0 && (p.sighted || p.detected) && !Number.isNaN(p.dx)) {
       this.sboatDone = true;
-      this.push(RESCUE_EV_SBOAT, rescueSboatJa(rescuePtNameJa(t), p.alive, bearingJa((Math.atan2(p.dx, -p.dy) * 180) / Math.PI), r.fitchJa, r.coverM));
+      const dir = bearingJa((Math.atan2(p.dx, -p.dy) * 180) / Math.PI);
+      this.push(RESCUE_EV_SBOAT, isEn() ? RESCUE_LINE_EN.sboat(rescueBoatJaOf(t), p.alive, dir, r.fitchJa, r.coverM) : rescueSboatJa(rescuePtNameJa(t), p.alive, dir, r.fitchJa, r.coverM));
     }
     if (r.wave2Seq > this.wave2Seen && !Number.isNaN(r.wave2Dx)) {
       // S ボートの第二波（v0.8.5 IP2。1 回）: 第一波の「来た」がまだなら済ませる（第二波の後に第一波の隻数で出さない）
       this.wave2Seen = r.wave2Seq;
       this.sboatDone = true;
-      this.push(RESCUE_EV_SBOAT, rescueWave2Ja(rescuePtNameJa(t), r.wave2Count, bearingJa((Math.atan2(r.wave2Dx, -r.wave2Dy) * 180) / Math.PI), r.fitchJa, r.coverM));
+      const dir = bearingJa((Math.atan2(r.wave2Dx, -r.wave2Dy) * 180) / Math.PI);
+      this.push(RESCUE_EV_SBOAT, isEn() ? RESCUE_LINE_EN.wave2(rescueBoatJaOf(t), r.wave2Count, dir, r.fitchJa, r.coverM) : rescueWave2Ja(rescuePtNameJa(t), r.wave2Count, dir, r.fitchJa, r.coverM));
     }
     if (r.shellSeq > this.shellSeen) {
       const n = r.shellSeq - this.shellSeen;
@@ -68,7 +73,7 @@ export class RescueLineClock implements RescueLineView {
       // 生存者の海へ撃った弾（v0.8.5 IP2）が混じれば「砲台が生存者の海を砲撃」（自艇の近くの弾だけなら今の文）
       this.shellSea = (again && this.shellSea) || r.seaShellSeq > this.seaSeen;
       this.seaSeen = r.seaShellSeq;
-      this.push(RESCUE_EV_SHELL, this.shellSea ? rescueSeaShellJa(this.shellN) : rescueShellJa(this.shellN));
+      this.push(RESCUE_EV_SHELL, isEn() ? (this.shellSea ? RESCUE_LINE_EN.seaShell(this.shellN) : RESCUE_LINE_EN.shell(this.shellN)) : this.shellSea ? rescueSeaShellJa(this.shellN) : rescueShellJa(this.shellN));
     }
     if (r.mineSeenSeq > this.mineSeen) {
       const n = r.mineSeenSeq - this.mineSeen;
@@ -76,9 +81,17 @@ export class RescueLineClock implements RescueLineView {
       this.mineN = this.kind === RESCUE_EV_MINE || this.nextKind === RESCUE_EV_MINE ? this.mineN + n : n;
       const dx = r.mineDx;
       const dy = r.mineDy;
-      if (!Number.isNaN(dx)) this.push(RESCUE_EV_MINE, rescueMineJa(bearingJa((Math.atan2(dx, -dy) * 180) / Math.PI), Math.round(Math.sqrt(dx * dx + dy * dy) / RESCUE_MINE_STEP_M) * RESCUE_MINE_STEP_M, this.mineN));
+      if (!Number.isNaN(dx)) {
+        const dir = bearingJa((Math.atan2(dx, -dy) * 180) / Math.PI);
+        const d = Math.round(Math.sqrt(dx * dx + dy * dy) / RESCUE_MINE_STEP_M) * RESCUE_MINE_STEP_M;
+        this.push(RESCUE_EV_MINE, isEn() ? RESCUE_LINE_EN.mine(dir, d, this.mineN) : rescueMineJa(dir, d, this.mineN));
+      }
     }
-    if (r.mineBlowSeq > this.blowSeen) { this.blowSeen = r.mineBlowSeq; this.push(RESCUE_EV_BLOW, rescueBlowJa(Math.max(0, Math.round(this.hp - t.hp)))); }
+    if (r.mineBlowSeq > this.blowSeen) {
+      this.blowSeen = r.mineBlowSeq;
+      const loss = Math.max(0, Math.round(this.hp - t.hp));
+      this.push(RESCUE_EV_BLOW, isEn() ? RESCUE_LINE_EN.blow(loss) : rescueBlowJa(loss));
+    }
     this.hp = t.hp;
     if (this.kind !== RESCUE_EV_NONE && this.onMs >= RESCUE_EVENT_SHOW_MS) {
       if (this.nextKind !== RESCUE_EV_NONE) this.start(this.nextKind, this.nextText);

@@ -191,7 +191,8 @@ describe('材料（systems/landing-telemetry の landingResultPart）と本文�
     const rs = read('scenes/result-scene.ts');
     expect(read('systems/mission-score.ts')).toContain('...(r.landing ? { landed: r.landing.phase === LD_DONE } : {})'); // v0.9.0: 得点の材料は systems/mission-score
     expect(rs).toContain('computeScore(missionScoreInput(r), scoringParams)');
-    expect(rs).toContain("r.landing ? ` ・ 揚陸 ${score.deliveries}` : ''");
-    expect(rs).toContain('r.landing ? landingHeadJa(r.landing, ptHeadJa(r.pt))');
+    const rl = read('ui/result-lines.ts'); // v0.11.0 S3b: 得点の行と状況の行の文は ui/result-lines
+    expect(rl).toContain("r.landing ? ` ・ 揚陸 ${score.deliveries}` : ''");
+    expect(rl).toContain('r.landing ? landingHeadJa(r.landing, ptHeadJa(r.pt))');
   });
 });

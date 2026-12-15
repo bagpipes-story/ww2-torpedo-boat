@@ -17,6 +17,8 @@ import {
 import type { BoatState } from '../core/boat-motion';
 import { interceptHeadingDeg, velocityFromHeading } from '../core/torpedo-solver';
 import { degToRad } from '../core/units';
+import { leadTimeEn } from '../i18n/en/hud';
+import { isEn } from '../i18n/lang';
 import type { ExplosionFx } from './explosion-fx';
 import type { ExplosionLook } from './world-events';
 
@@ -82,7 +84,7 @@ export class LeadMarker {
       const secs = Math.round(dist / (torpedoSpeedMps * timeScale));
       if (secs !== this.lastSecs) {
         this.lastSecs = secs;
-        this.time.setText(`${secs} 秒`);
+        this.time.setText(isEn() ? leadTimeEn(secs) : `${secs} 秒`);
       }
       this.time.setPosition(x, y - LEAD_MARKER_TIME_DY).setVisible(true);
     }
