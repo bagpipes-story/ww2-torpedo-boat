@@ -48,9 +48,7 @@ export interface RaidTenderRule {
   readonly detectFactor: number;
   readonly torpedoHitsToSink: number;
   readonly blackCats: number;
-  /** 旗艦から離れて回る輪の半径 m（v0.13.1 IP1。ユーザーの要望「戦域を遠巻きに移動するように」） */
-  readonly standoffM: number;
-  /** 回る速さ（記録の最大速力の倍） */
+  /** 巡回の速さ（記録の最大速力の倍。v0.13.1 IP1。ユーザーの要望「戦域を遠巻きに移動するように」＝旗艦から遠い巡回点を巡る＝core/raid-edge） */
   readonly speedFactor: number;
 }
 
@@ -119,11 +117,11 @@ export function raidRefitsFromData(R: RaidDataReader, allies: Rec): RaidRefitRul
   };
   widen(cl, ca, 'ca');
   widen(ca, bb, 'bb');
-  const avr = R.block(root, 'av', ['enemy_id', 'detect_factor', 'torpedo_hits_to_sink', 'black_cats', 'standoff_m', 'speed_factor'], 'allies.refits.av');
+  const avr = R.block(root, 'av', ['enemy_id', 'detect_factor', 'torpedo_hits_to_sink', 'black_cats', 'speed_factor'], 'allies.refits.av');
   const av: RaidTenderRule = {
     enemyId: R.str(avr, 'enemy_id', 'allies.refits.av'), detectFactor: R.pos(avr, 'detect_factor', 'allies.refits.av'),
     torpedoHitsToSink: R.num(avr, 'torpedo_hits_to_sink', 'allies.refits.av', 1, 8, true), blackCats: R.num(avr, 'black_cats', 'allies.refits.av', 1, 4, true),
-    standoffM: R.pos(avr, 'standoff_m', 'allies.refits.av'), speedFactor: R.num(avr, 'speed_factor', 'allies.refits.av', 0.1, 1),
+    speedFactor: R.num(avr, 'speed_factor', 'allies.refits.av', 0.1, 1),
   };
   const c = R.block(root, 'black_cat', CAT_KEYS, 'allies.refits.black_cat');
   const P = 'allies.refits.black_cat';

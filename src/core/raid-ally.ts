@@ -18,8 +18,8 @@
 //   水上機母艦（stayBack）は撃たない（ユーザーの決め U-A20。機は core/raid-blackcat）。ブラックキャットが輪に着いた後は砲の散布が観測の写し（allySpotted）で、
 //   照明弾の光の中の艦は gun_range_m の内で見える（駆逐艦の段も）。
 // v0.13.1 IP1（ユーザーの S2 の実機の感想 2026-12-17）: 「重巡と軽巡は雷撃して欲しい」＝軽巡と重巡は allies.refits の torpedoes 本を駆逐艦と同じ発射管の規則で撃つ（ゲームの想定。
-//   段の輪の上から段の torpedo_range_m で撃つ＝駆逐艦の輪まで寄らない。補強「駆逐艦の遠距離雷撃」は駆逐艦の段だけ）。「水上機母艦が微動だにしない」＝母艦は旗艦から
-//   standoff_m の輪を遠巻きに回る（core/raid-edge）。「戦艦が隅っこを船首こすりながら」＝改装した艦は縁から edge_margin_m の内で縁に沿う（core/raid-edge。駆逐艦の段は今までのまま）。
+//   段の輪の上から段の torpedo_range_m で撃つ＝駆逐艦の輪まで寄らない。補強「駆逐艦の遠距離雷撃」は駆逐艦の段だけ）。「水上機母艦が微動だにしない」＝母艦は海の縁の内の
+//   巡回点のうち旗艦から遠い点を巡る（core/raid-edge）。「戦艦が隅っこを船首こすりながら」＝改装した艦は縁から edge_margin_m の内で縁に沿う（core/raid-edge。駆逐艦の段は今までのまま）。
 // Phaser 非依存・毎ステップ確保しない。
 import { clampToBounds } from './boat-motion';
 import { updateGuns, type ShellEvents } from './gunnery';
@@ -28,7 +28,7 @@ import { raidDecoySide } from './raid-decoy';
 import { raidInterceptDeg } from './raid-policy';
 import { raidLaunchAt, raidSalvoHeading } from './raid-torpedoes';
 import { raidBeamHeading, raidTubePoint, raidTubeSide } from './raid-tubes';
-import { raidEdgeHeading, raidEdgeMargin, raidTenderPoint, TENDER_TURN_BACK_M } from './raid-edge';
+import { raidEdgeHeading, raidEdgeMargin, raidTenderNext, raidTenderWaypoint } from './raid-edge';
 import { RAID_TIER_DD } from './raid-refit';
 import { RAID_FLAGSHIP, type RaidAlly, type RaidAllyTier, type RaidWorld } from './raid-types';
 import { bearingDeg, steerShip } from './ship-ai';
@@ -102,7 +102,7 @@ function chooseGunTarget(w: RaidWorld, a: RaidAlly): number {
   return best;
 }
 
-/** 水上機母艦（U-A20・v0.13.1 IP1）: 撃たず、旗艦から standoff_m の輪を遠巻きに回る（縁の外の点は縁の内へ寄せ、寄せた点に着いたら回る向きを返す） */
+/** 水上機母艦（U-A20・v0.13.1 IP1）: 撃たず、海の縁の内の巡回点のうち旗艦から遠い点を巡る（core/raid-edge の raidTenderNext） */
 function stepTender(w: RaidWorld, a: RaidAlly, tr: RaidAllyTier, dt: number): void {
   const su = w.setup;
   const kit = a.kit;
@@ -110,16 +110,9 @@ function stepTender(w: RaidWorld, a: RaidAlly, tr: RaidAllyTier, dt: number): vo
   const bw = su.bounds.width;
   const bh = su.bounds.height;
   const margin = raidEdgeMargin(kit.boundsMarginM, tr.edgeMarginM, kit.ai.maxSpeedMps * tr.speedFactor, kit.ai.turnRateDegS);
-  if (a.orbitSign === 0) a.orbitSign = a.dock % 2 === 0 ? -1 : 1;
   const pt = w.scratch.pt;
-  if (raidTenderPoint(f.x, f.y, a.state.x, a.state.y, a.orbitSign, tr.holdRangeM, bw, bh, margin, pt)) {
-    const dx = pt.x - a.state.x;
-    const dy = pt.y - a.state.y;
-    if (dx * dx + dy * dy < TENDER_TURN_BACK_M * TENDER_TURN_BACK_M) {
-      a.orbitSign = -a.orbitSign;
-      raidTenderPoint(f.x, f.y, a.state.x, a.state.y, a.orbitSign, tr.holdRangeM, bw, bh, margin, pt);
-    }
-  }
+  a.tenderWp = raidTenderNext(a.tenderWp, f.x, f.y, a.state.x, a.state.y, bw, bh, margin, pt);
+  raidTenderWaypoint(a.tenderWp, bw, bh, margin, pt);
   const heading = raidEdgeHeading(a.state.x, a.state.y, bearingDeg(a.state.x, a.state.y, pt.x, pt.y), bw, bh, margin);
   steerShip(a.state, heading, kit.ai.maxSpeedMps * tr.speedFactor, kit.ai.turnRateDegS, kit.ai.accelMps2, dt);
   clampToBounds(a.state, su.bounds, kit.boundsMarginM);

@@ -141,7 +141,7 @@ export interface RaidAllyTier {
   readonly torpedoes: number;
   /** 護衛の九三式で沈む本数 */
   readonly torpedoHitsToSink: number;
-  /** 撃たずに旗艦から holdRangeM（standoff_m）の輪を遠巻きに回る（水上機母艦＝ユーザーの決め U-A20・v0.13.1 IP1「戦域を遠巻きに移動するように」） */
+  /** 撃たずに旗艦から遠い巡回点を巡る（水上機母艦＝ユーザーの決め U-A20・v0.13.1 IP1「戦域を遠巻きに移動するように」＝core/raid-edge） */
   readonly stayBack: boolean;
   /** 走る速さ（記録の最大速力の倍。水上機母艦だけ 1 未満） */
   readonly speedFactor: number;
@@ -349,6 +349,8 @@ export interface RaidAlly {
   /** 砲で撃つ艦（無ければ -1）と輪を回る向き */
   target: number;
   orbitSign: number;
+  /** v0.13.1 IP1: 水上機母艦の向かう巡回点（core/raid-edge の TENDER_WAYPOINTS の番号。まだ決めていなければ -1） */
+  tenderWp: number;
   sunkAtS: number;
   gunHits: number;
   /** v0.10.1 IP2: 斉射を撃つ舷（+1 右舷・−1 左舷。発射管を向けた側）と、受けた敵の魚雷の命中 */

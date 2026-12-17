@@ -2,14 +2,12 @@
 // ユーザーの感想（2026-12-17）「戦艦が隅っこを船首こすりながら進んでいるのは挙動としてしょうがないのかな？」: 戦艦の輪（hold_range_m 4,800 m）は艦隊の正横で海の縁の外に出ることがあり、
 //   輪へ向かう針路が縁へ向いたまま clampToBounds（core/boat-motion）が位置だけ止めるので、艦首を縁へ向けて縁を滑っていた。縁から margin の内では外へ向かう分を捨てて縁に沿う
 //   （輪の点が縁の外なら、縁に沿って輪の正横の近くを行き来する）。駆逐艦の段は使わない（edge_margin_m 0＝今までの夜のまま）。
-// ユーザーの要望（同）「戦闘中に水上機母艦が微動だにしないので戦域を遠巻きに移動するようにしてください」: 母艦は旗艦から standoff_m の輪を、今の方位より少し先（TENDER_LEAD_DEG）の
-//   点へ向かって回る。点が縁の外なら縁の内へ寄せ（縁に沿って回る）、寄せた点に着いたら回る向きを返す（角で止まらない）。
+// ユーザーの要望（同）「戦闘中に水上機母艦が微動だにしないので戦域を遠巻きに移動するようにしてください」: 母艦は海の縁の内の 8 つの巡回点（角と辺の中点）のうち
+//   旗艦から遠い点を巡る（着けば今の点を除いて一番遠い点へ＝遠い辺に沿って行き来する・艦隊が動いて別の点が十分に遠くなれば替える）。
 import { bearingDeg } from './ship-ai';
-import { clamp, wrapDeg360 } from './units';
+import { wrapDeg360 } from './units';
 
-/** 母艦が向かう点の先の角（旗艦から見た今の方位から回る向きへ） */
-export const TENDER_LEAD_DEG = 20;
-/** 縁へ寄せた点にこの距離まで着いたら回る向きを返す m */
+/** 巡回点にこの距離まで着いたら次の点へ m */
 export const TENDER_TURN_BACK_M = 400;
 /** 外へ向かう分を捨てた後にほぼ真っ直ぐ縁へ向いていれば（残りの長さの 2 乗がこれ未満）海の中心へ */
 const EDGE_STRAIGHT2 = 0.0025;
@@ -47,14 +45,50 @@ export function raidEdgeMargin(boundsMarginM: number, edgeMarginM: number, maxSp
   return boundsMarginM + edgeMarginM + maxSpeedMps / ((turnRateDegS * Math.PI) / 180);
 }
 
-/** 母艦の向かう点（out へ書く）。縁へ寄せた点なら true */
-export function raidTenderPoint(
-  fx: number, fy: number, x: number, y: number, sign: number, radiusM: number, w: number, h: number, margin: number, out: { x: number; y: number },
-): boolean {
-  const lead = ((bearingDeg(fx, fy, x, y) + sign * TENDER_LEAD_DEG) * Math.PI) / 180;
-  const tx = fx + Math.sin(lead) * radiusM;
-  const ty = fy - Math.cos(lead) * radiusM;
-  out.x = clamp(tx, margin, w - margin);
-  out.y = clamp(ty, margin, h - margin);
-  return out.x !== tx || out.y !== ty;
+/**
+ * 母艦の巡回点（海の縁から margin の内の長方形の 4 つの角と 4 つの辺の中点。並びは 0 北西・1 北・2 北東・3 東・4 南東・5 南・6 南西・7 西）。
+ * 旗艦の輪（standoff）は 12 × 10 km の海にほぼ収まらない（v0.13.1 IP1 の見直し: 輪の点を縁へ寄せると縁を回るうちに旗艦の 2 km まで寄り、沈む夜が増えた）ので、
+ * 旗艦から遠い点を巡る＝遠巻きに動きつつ、いつも艦隊から離れる
+ */
+export const TENDER_WAYPOINTS = 8;
+/** 今の巡回点を替えるのは、ほかの点が今の点より旗艦からこの倍だけ遠い時（行ったり来たりしない） */
+export const TENDER_SWITCH_RATIO = 1.25;
+
+/** 巡回点 k の位置（out へ書く） */
+export function raidTenderWaypoint(k: number, w: number, h: number, margin: number, out: { x: number; y: number }): void {
+  const col = k === 0 || k === 6 || k === 7 ? 0 : k === 1 || k === 5 ? 1 : 2;
+  const row = k <= 2 ? 0 : k === 3 || k === 7 ? 1 : 2;
+  out.x = col === 0 ? margin : col === 1 ? w / 2 : w - margin;
+  out.y = row === 0 ? margin : row === 1 ? h / 2 : h - margin;
+}
+
+/**
+ * 母艦の次の巡回点: 決めていなければ旗艦から一番遠い点。今の点に着けば（TENDER_TURN_BACK_M の内）今の点を除いて一番遠い点（遠い辺に沿って隣へ行き来する）。
+ * 走っている間は、ほかの点が今の点より TENDER_SWITCH_RATIO 倍遠くなった時だけ替える。scratch は位置の計算に使う
+ */
+export function raidTenderNext(cur: number, fx: number, fy: number, x: number, y: number, w: number, h: number, margin: number, scratch: { x: number; y: number }): number {
+  let curD2 = -1;
+  if (cur >= 0) {
+    raidTenderWaypoint(cur, w, h, margin, scratch);
+    const cx = scratch.x - x;
+    const cy = scratch.y - y;
+    const arrived = cx * cx + cy * cy < TENDER_TURN_BACK_M * TENDER_TURN_BACK_M;
+    const fx2 = scratch.x - fx;
+    const fy2 = scratch.y - fy;
+    curD2 = arrived ? -1 : fx2 * fx2 + fy2 * fy2;
+  }
+  let best = cur;
+  let bestD2 = curD2 < 0 ? -1 : curD2 * TENDER_SWITCH_RATIO * TENDER_SWITCH_RATIO;
+  for (let k = 0; k < TENDER_WAYPOINTS; k++) {
+    if (k === cur) continue;
+    raidTenderWaypoint(k, w, h, margin, scratch);
+    const dx = scratch.x - fx;
+    const dy = scratch.y - fy;
+    const d2 = dx * dx + dy * dy;
+    if (d2 > bestD2) {
+      best = k;
+      bestD2 = d2;
+    }
+  }
+  return best;
 }

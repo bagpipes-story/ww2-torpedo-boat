@@ -43,7 +43,7 @@ export function raidAllySetups(rules: RaidRules, ally: RaidShipKit, kitOf: (enem
   allyTiers[RAID_TIER_CA] = gunTier(rf.ca, rf.edgeMarginM);
   allyTiers[RAID_TIER_BB] = gunTier(rf.bb, rf.edgeMarginM);
   allyTiers[RAID_TIER_AV] = {
-    holdRangeM: rf.av.standoffM, gunRangeM: 0, sightM: 0, detectFactor: rf.av.detectFactor, shellPool: 1, torpedoes: 0, torpedoHitsToSink: rf.av.torpedoHitsToSink, stayBack: true, blackCats: rf.av.blackCats,
+    holdRangeM: 0, gunRangeM: 0, sightM: 0, detectFactor: rf.av.detectFactor, shellPool: 1, torpedoes: 0, torpedoHitsToSink: rf.av.torpedoHitsToSink, stayBack: true, blackCats: rf.av.blackCats,
     targetBias: 1, speedFactor: rf.av.speedFactor, edgeMarginM: rf.edgeMarginM, torpedoRangeM: 0,
   };
   const spot = rf.blackCat.spotDispersionFactor;

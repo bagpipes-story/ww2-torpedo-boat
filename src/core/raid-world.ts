@@ -118,7 +118,7 @@ export function createRaidWorld(setup: RaidSetup, force: RaidForce, seed: number
     allies.push({
       unit: boats.length + i, dock: force.docks?.[i] ?? i + 1, state: { x: r.allies.startXM[i]!, y: r.allies.startYM, headingDeg: pl.startHeadingDeg, speedMps: 0 },
       gunnery: createGunneryState(kit.gunnery, tr.shellPool, pl.startHeadingDeg), events: new RaidAllyEvents(i), hp: kit.hullHp, afloat: true, torpedoesLeft: tr.torpedoes,
-      salvoLeft: 0, salvoCount: 0, salvoTimerS: 0, salvoHeadingDeg: 0, aimErrDeg: NaN, target: -1, orbitSign: 0, sunkAtS: NaN, gunHits: 0, salvoSide: 1, torpedoHitsTaken: 0, gone: false, lit: false,
+      salvoLeft: 0, salvoCount: 0, salvoTimerS: 0, salvoHeadingDeg: 0, aimErrDeg: NaN, target: -1, orbitSign: 0, tenderWp: -1, sunkAtS: NaN, gunHits: 0, salvoSide: 1, torpedoHitsTaken: 0, gone: false, lit: false,
       tier, kit, maxHp: kit.hullHp,
     });
   }
