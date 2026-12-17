@@ -157,11 +157,11 @@ describe('駆逐艦の補強（v0.10.3 S2）', () => {
     };
     expect(gunLost(su)).toBeLessThan(gunLost(base));
   }, 60_000);
-  it('応急修理 Lv1〜5（v0.13.0 IP1）: 1 段ごとに 1.5 倍（300 → 450・675・1,013・1,519・2,278）・効くのは持っている一番上の段だけ（掛け合わせない）・並びに依らない', () => {
-    expect(REPAIRS.map((id) => raidHullHp(applyRaidUpgrades(FROZEN, [id]), 'us_destroyer'))).toEqual([450, 675, 1013, 1519, 2278]);
-    expect(raidHullHp(applyRaidUpgrades(FROZEN, REPAIRS), 'us_destroyer')).toBe(2278);
-    expect(raidHullHp(applyRaidUpgrades(FROZEN, ['raid_dd_repair_5', 'raid_dd_repair', 'raid_dd_far']), 'us_destroyer')).toBe(2278);
-    expect(raidHullHp(applyRaidUpgrades(FROZEN, ['raid_dd_repair', 'raid_dd_repair_2', 'raid_dd_repair_3']), 'us_destroyer')).toBe(1013);
+  it('応急修理 Lv1〜5（v0.13.0 IP1・IP2）: 1 段ごとに元の船体の 0.5 倍を足す（300 → 450・600・750・900・1,050）・効くのは持っている一番上の段だけ（掛け合わせない）・並びに依らない', () => {
+    expect(REPAIRS.map((id) => raidHullHp(applyRaidUpgrades(FROZEN, [id]), 'us_destroyer'))).toEqual([450, 600, 750, 900, 1050]);
+    expect(raidHullHp(applyRaidUpgrades(FROZEN, REPAIRS), 'us_destroyer')).toBe(1050);
+    expect(raidHullHp(applyRaidUpgrades(FROZEN, ['raid_dd_repair_5', 'raid_dd_repair', 'raid_dd_far']), 'us_destroyer')).toBe(1050);
+    expect(raidHullHp(applyRaidUpgrades(FROZEN, ['raid_dd_repair', 'raid_dd_repair_2', 'raid_dd_repair_3']), 'us_destroyer')).toBe(750);
     const d = applyRaidUpgrades(FROZEN, ['raid_dd_far', 'raid_dd_repair_5']);
     expect(validateRaid(d).allies.litTorpedoRangeM).toBe(3800);
     expect(buildRaidSetup(d, 1)).toBeTruthy();

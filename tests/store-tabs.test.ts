@@ -60,7 +60,7 @@ const GEAR = storeEntriesOf(gameData, 'gear');
 const ALLY = storeEntriesOf(gameData, 'ally');
 const ALLY_ALL = getRaidAllyCatalogue(gameData).allies;
 const allyCards = (owned: readonly string[]) => storeEntriesOf(gameData, 'ally', owned);
-/** 16 品の全部の札（隊・駆逐艦・補強の段を 1 つずつ持ち増やして、出てくる札を集める＝どの品も札になる時の中身。v0.13.0 IP1 で補強も段の鎖） */
+/** 17 品の全部の札（隊・駆逐艦・補強の段を 1 つずつ持ち増やして、出てくる札を集める＝どの品も札になる時の中身。v0.13.0 IP1 で補強も段の鎖） */
 const EVERY = ((): ReturnType<typeof allyCards> => {
   const seen = new Map<string, ReturnType<typeof allyCards>[number]>();
   const owned: string[] = [];
@@ -98,11 +98,11 @@ describe('タブ（左上。Title の「ストア」「殴り込み」と同じ�
   });
 });
 
-describe('殴り込みの味方のタブ（16 品・種類ごとに次の品 1 枚＝96 px の 2 段。v0.10.3 IP1・v0.13.0 IP1 で応急修理 Lv2〜5）', () => {
+describe('殴り込みの味方のタブ（17 品・種類ごとに次の品 1 枚＝96 px の 2 段。v0.10.3 IP1・v0.13.0 IP1 で応急修理 Lv2〜5・IP2 で駆逐艦 4 番艦）', () => {
   it('札は 隊 → 駆逐艦 → 補強 2 つの 4 枚（隊と駆逐艦は鎖の順で次に交換する品・みな持っていれば最後の品）。左の列に隊と遠距離雷撃・右の列に駆逐艦と応急修理', () => {
     expect(ALLY.map((e) => e.id)).toEqual(['raid_squad_2', 'raid_destroyer_1', 'raid_dd_far', 'raid_dd_repair']);
     expect(allyCards(['raid_squad_2', 'raid_squad_3', 'raid_squad_4', 'raid_destroyer_1']).map((e) => e.id)).toEqual(['raid_squad_5', 'raid_destroyer_2', 'raid_dd_far', 'raid_dd_repair']);
-    expect(allyCards(ALLY_ALL.map((a) => a.id)).map((e) => e.id)).toEqual(['raid_squad_8', 'raid_destroyer_3', 'raid_dd_far', 'raid_dd_repair_5']);
+    expect(allyCards(ALLY_ALL.map((a) => a.id)).map((e) => e.id)).toEqual(['raid_squad_8', 'raid_destroyer_4', 'raid_dd_far', 'raid_dd_repair_5']);
     // 応急修理は Lv の鎖（v0.13.0 IP1）: 札は次の段・みな持っていれば Lv5
     expect(allyCards(['raid_destroyer_1', 'raid_dd_repair']).map((e) => e.id)[3]).toBe('raid_dd_repair_2');
     expect(allyCards(['raid_destroyer_1', 'raid_dd_repair', 'raid_dd_repair_2', 'raid_dd_repair_3', 'raid_dd_repair_4']).map((e) => e.id)[3]).toBe('raid_dd_repair_5');
@@ -113,7 +113,7 @@ describe('殴り込みの味方のタブ（16 品・種類ごとに次の品 1 �
     expect(storeCardRect(0, n, 1280).h).toBe(96);
     expect(storeGridBottom(n)).toBe(344);
   });
-  it('説明（3 行まで）と使う所が左下の一言（2 行）の上・一言は折り返さない（16 品の全部）', () => {
+  it('説明（3 行まで）と使う所が左下の一言（2 行）の上・一言は折り返さない（17 品の全部）', () => {
     const hint = storeAllyHintJa(gameData);
     expect(hint).toBe('殴り込みの夜も点が貯まる（命中 100・護衛の撃沈 300・勝利 1,000）\n点と味方はこの端末のこのアプリだけに保存（Safari とホーム画面のアプリは別）');
     for (const l of hint.split('\n')) expect(textWidthPx(l, STORE_HINT_PX), l).toBeLessThanOrEqual(STORE_DESC_WRAP);
@@ -261,6 +261,6 @@ describe('配線（ソース）', () => {
     expect(boot.indexOf('    if (DEBUG_RAID_MEMORY && !storeMemoryOn()) enableStoreMemory(gameData, null); //')).toBeGreaterThan(boot.indexOf('    debugStoreMemory(gameData); //'));
     // 味方の表は任務の世界に入らない: custom-loadout・store-data は味方の表を読まない
     for (const f of ['config/custom-loadout.ts', 'config/store-data.ts', 'systems/sortie-loadout.ts']) expect(src(f), f).not.toContain('raid-store-data');
-    expect(getRaidAllyCatalogue(gameData).allies.length).toBe(16); // v0.13.0 IP1: 応急修理 Lv2〜5
+    expect(getRaidAllyCatalogue(gameData).allies.length).toBe(17); // v0.13.0 IP1: 応急修理 Lv2〜5・IP2: 駆逐艦 4 番艦
   });
 });

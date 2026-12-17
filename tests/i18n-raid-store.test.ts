@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
+import { getRaidRules } from '../src/config/raid-data';
 import { R_SKILL, SKILL_FONT_PX } from '../src/config/hud-layout-config';
 import { RAID_END_LINE_PX, RAID_END_PANEL_W, RAID_END_TITLE_PX, RAID_LINE_PX, RAID_SPEED_LINE_EM, RAID_SPEED_PX } from '../src/config/raid-hud-config';
 import {
@@ -49,6 +50,9 @@ import { loadoutSubEn, walletJa } from '../src/ui/store-texts';
 import { walletEn } from '../src/ui/store-texts-en';
 import { textWidthPx } from './pt-ui-kit';
 import { RAID_RULES, RAID_SETUP, raidWorld } from './raid-kit';
+
+/** 駆逐艦の上限（v0.13.0 IP2 で 4。編成の札と見出しをその数まで測る） */
+const RAID_RULES_EN_DDMAX = getRaidRules(gameData).allies.destroyersMax;
 
 const src = (f: string): string => readFileSync(join(__dirname, '..', 'src', f), 'utf8');
 const numConst = (file: string, name: string): number => Number(new RegExp(`(?:export )?const ${name} = ([\\d.]+);`).exec(src(file))![1]);
@@ -310,7 +314,7 @@ describe('殴り込みの編成の画面（英語）', () => {
     const sets = [[], raidUpgradesOwned(['raid_dd_far'], allies), raidUpgradesOwned(['raid_destroyer_1', 'raid_dd_far', 'raid_dd_repair', 'raid_dd_repair_2', 'raid_dd_repair_3'], allies), raidUpgradesOwned(allies.map((a) => a.id), allies)];
     expect(sets[3]!.map((x) => x.id)).toEqual(['raid_dd_far', 'raid_dd_repair_5']);
     for (let s = 1; s <= 8; s++)
-      for (let d = 0; d <= 3; d++)
+      for (let d = 0; d <= RAID_RULES_EN_DDMAX; d++)
         for (const u of sets) {
           const ja = raidOwnedLabelJa(s, d, u.map((x) => x.shortJa));
           const en = raidOwnedLabelEn(s, d, u.map((x) => x.id));
@@ -325,7 +329,7 @@ describe('殴り込みの編成の画面（英語）', () => {
       expect(digits(en)).toEqual(digits(raidSquadsJa(s, 3)));
       expect(fitPx(en, RAID_MENU_FORCE_PX, RAID_MENU_FORCE_CARD_W - 2 * RAID_MENU_CARD_PAD_X), en).toBeGreaterThanOrEqual(16);
     }
-    for (let d = 0; d <= 3; d++) {
+    for (let d = 0; d <= RAID_RULES_EN_DDMAX; d++) {
       expect(digits(raidDestroyersEn(d))).toEqual(digits(raidDestroyersJa(d)));
       expect(textWidthPx(raidDestroyersEn(d), RAID_MENU_FORCE_PX)).toBeLessThanOrEqual(RAID_MENU_FORCE_CARD_W - 2 * RAID_MENU_CARD_PAD_X);
     }
@@ -393,7 +397,7 @@ describe('ストアの画面（英語）', () => {
   const PROGRESS = { done: 3, total: 13 };
   const inner = 597 - 2 * MENU_PAD_X;
 
-  it('data の名と説明が表に全部ある（艇の装備 9 品・殴り込みの味方 16 品・魚雷の名）', () => {
+  it('data の名と説明が表に全部ある（艇の装備 9 品・殴り込みの味方 17 品・魚雷の名）', () => {
     const items = getStoreCatalogue(gameData).items;
     expect(items.filter((it) => !(it.id in STORE_NAME_EN) || !(it.id in STORE_DESC_EN)).map((it) => it.id)).toEqual([]);
     expect(ALLY_ALL.filter((a) => !(a.id in RAID_ALLY_EN)).map((a) => a.id)).toEqual([]);

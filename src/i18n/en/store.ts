@@ -57,9 +57,9 @@ export const TORPEDO_SHORT_EN: Readonly<Record<string, string>> = { us_mk13: 'Mk
 
 /** 殴り込みの味方（store.json の allies の id ごと）: 名・短い名（補強は編成の画面の見出し）・説明 */
 const ALLY_DD_TAIL = 'Fires torpedoes to both sides, then shells escort destroyers. Sunk by 2-3 main-gun hits or 1 Type 93 torpedo. Not lost if sunk';
-/** 応急修理の段（v0.13.0 IP1。data の desc_ja と同じ数＝tests/raid-dd-levels） */
+/** 応急修理の段（v0.13.0 IP1。IP2 で 1 段ごとに元の船体の 0.5 倍を足す形に。data の desc_ja と同じ数＝tests/raid-dd-levels） */
 const dcDesc = (prev: number, total: string, hull: string, before: string, after: string): string =>
-  `Friendly destroyer hull ×1.5 over Lv${prev} (${total}: ${hull}; battleship main-gun hits to sink ${before} → ${after}). 1 Type 93 torpedo still sinks one. Always active once owned`;
+  `Friendly destroyer hull ${total} of stock (Lv${prev} ${hull}; battleship main-gun hits to sink ${before} → ${after}). 1 Type 93 torpedo still sinks one. Always active once owned`;
 const squadDesc = (n: number): string => `Adds 1 squad of 3 PT boats. Choose up to ${n} squads in Setup (the doctrine assigns roles; board with [Switch]). Not lost if sunk (back for the next sortie)`;
 export const RAID_ALLY_EN: Readonly<Record<string, { readonly name: string; readonly short: string; readonly desc: string }>> = {
   raid_squad_2: { name: 'Squad 2', short: 'Squad 2', desc: squadDesc(2) },
@@ -72,6 +72,7 @@ export const RAID_ALLY_EN: Readonly<Record<string, { readonly name: string; read
   raid_destroyer_1: { name: 'Destroyer 1', short: 'Destroyer 1', desc: `Adds 1 US destroyer (Fletcher class; automatic). ${ALLY_DD_TAIL}` },
   raid_destroyer_2: { name: 'Destroyer 2', short: 'Destroyer 2', desc: `Adds 1 more Fletcher (up to 2 per sortie). ${ALLY_DD_TAIL}` },
   raid_destroyer_3: { name: 'Destroyer 3', short: 'Destroyer 3', desc: `Adds 1 more Fletcher (up to 3 per sortie). ${ALLY_DD_TAIL}` },
+  raid_destroyer_4: { name: 'Destroyer 4', short: 'Destroyer 4', desc: `Adds 1 more Fletcher (up to 4 per sortie). ${ALLY_DD_TAIL}` },
   raid_dd_far: {
     name: 'Long-range attack',
     short: 'Long-range attack',
@@ -80,12 +81,12 @@ export const RAID_ALLY_EN: Readonly<Record<string, { readonly name: string; read
   raid_dd_repair: {
     name: 'Damage control Lv1',
     short: 'Damage control Lv1',
-    desc: `Friendly destroyer hulls ×1.5 (300 → 450: battleship main guns need 3-4 hits, not 2-3). 1 Type 93 torpedo still sinks one. Always active once owned`,
+    desc: `Friendly destroyer hull ×1.5 of stock (300 → 450; battleship main-gun hits to sink 2-3 → 3-4). 1 Type 93 torpedo still sinks one. Always active once owned`,
   },
-  raid_dd_repair_2: { name: 'Damage control Lv2', short: 'Damage control Lv2', desc: dcDesc(1, '×2.25', '450 → 675', '3-4', '4-6') },
-  raid_dd_repair_3: { name: 'Damage control Lv3', short: 'Damage control Lv3', desc: dcDesc(2, '×3.38', '675 → 1,013', '4-6', '6-9') },
-  raid_dd_repair_4: { name: 'Damage control Lv4', short: 'Damage control Lv4', desc: dcDesc(3, '×5.06', '1,013 → 1,519', '6-9', '8-13') },
-  raid_dd_repair_5: { name: 'Damage control Lv5', short: 'Damage control Lv5', desc: dcDesc(4, '×7.59', '1,519 → 2,278', '8-13', '12-19') },
+  raid_dd_repair_2: { name: 'Damage control Lv2', short: 'Damage control Lv2', desc: dcDesc(1, '×2', '450 → 600', '3-4', '3-5') },
+  raid_dd_repair_3: { name: 'Damage control Lv3', short: 'Damage control Lv3', desc: dcDesc(2, '×2.5', '600 → 750', '3-5', '4-7') },
+  raid_dd_repair_4: { name: 'Damage control Lv4', short: 'Damage control Lv4', desc: dcDesc(3, '×3', '750 → 900', '4-7', '5-8') },
+  raid_dd_repair_5: { name: 'Damage control Lv5', short: 'Damage control Lv5', desc: dcDesc(4, '×3.5', '900 → 1,050', '5-8', '6-9') },
 };
 
 /** ストアの画面の語（日本語は config/store-layout-config・config/trophy-config・ui/store-texts・ui/store-entries・scenes/store-scene のまま） */
