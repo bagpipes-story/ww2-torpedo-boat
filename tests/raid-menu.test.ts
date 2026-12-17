@@ -181,7 +181,7 @@ describe('配線（ソース）', () => {
     expect(rec).toBeGreaterThan(0);
     // v0.10.3: 装備はボタンがあってカスタムの時だけ効く品を渡す（デフォルトは []）
     expect(m.indexOf("    const gear = this.loadoutBtn && this.loadout === 'custom' ? this.gearIds : [];\n")).toBeGreaterThan(rec);
-    expect(m.indexOf("const start: RaidStart = { stage: this.stage, squads: this.squads, destroyers: docks.length, doctrine: this.doctrine, seed: sortieSeed(), reseed: true, gear, upgrades: this.upgradeIds, docks };")).toBeGreaterThan(rec);
+    expect(m.indexOf("const start: RaidStart = { stage: this.stage, squads: this.squads, destroyers: docks.length, doctrine: this.doctrine, seed: sortieSeed(), reseed: true, gear, upgrades: this.upgradeIds, docks, dockTiers: this.dockTiers };")).toBeGreaterThan(rec);
     expect(m).toContain('    if (start) this.go(SCENE_KEYS.raid, start);\n    else this.go(SCENE_KEYS.title, {});\n');
   });
   it('戦闘: 決着を見た最初のフレームで面の進みを 1 回だけ記録・次の面へは面 + 1・編成へは {}・reseed の出撃は新しい seed', () => {
@@ -192,7 +192,7 @@ describe('配線（ソース）', () => {
     expect(r).toContain('    if (request === RAID_REQ_RETRY) this.scene.restart({ ...s, doctrine, seed });\n');
     expect(r).toContain('    else if (request === RAID_REQ_NEXT) this.scene.restart({ ...s, stage: s.stage + 1, doctrine, seed });\n');
     expect(r).toContain('    else if (request === RAID_REQ_MENU) this.scene.start(SCENE_KEYS.raidMenu, {});\n');
-    expect(r).toContain("seed: DEBUG_RAID_SEED, reseed: false, gear: custom, upgrades: custom };"); // ?debug&raid の直行は同じ夜（v0.10.3: &custom の品）
+    expect(r).toContain('seed: DEBUG_RAID_SEED, reseed: false, gear: custom, upgrades: custom,'); // v0.13.1 S2: &tiers の段は後ろに足す // ?debug&raid の直行は同じ夜（v0.10.3: &custom の品）
     const h = src('scenes/raid-hud-scene.ts');
     expect(h).toContain('this.endPanel = new RaidEndPanel(this, b.w, this.stageNameJa, b.endNote, b.storeNote, {');
     const boot = src('scenes/boot-scene.ts');

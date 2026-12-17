@@ -105,6 +105,6 @@ describe('編成の画面のドックの入り切り（v0.13.1 S1）', () => {
     expect(m).toContain('    const docks = raidDocksOf(this.docks);\n');
     expect(m).not.toContain('setDestroyers');
     const r = src('scenes/raid-scene.ts');
-    expect(r).toContain('raidForceOf(s.squads, s.destroyers, s.doctrine, s.docks)');
+    expect(r).toContain('raidForceOf(s.squads, s.destroyers, s.doctrine, s.docks, s.tiers)'); // v0.13.1 S2: 艦の順の段も
   });
 });

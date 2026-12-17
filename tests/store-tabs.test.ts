@@ -106,8 +106,9 @@ describe('殴り込みの味方のタブ（17 品。v0.13.1 S1 から 札 3 枚�
     const DOCKS = ['raid_destroyer_1', 'raid_destroyer_2', 'raid_destroyer_3', 'raid_destroyer_4'];
     expect(ALLY.map((e) => e.id)).toEqual(['raid_squad_2', 'raid_dd_far', 'raid_dd_repair', ...DOCKS]);
     expect(ALLY.map((e) => e.dock)).toEqual([0, 0, 0, 1, 2, 3, 4]);
-    expect(allyCards(['raid_squad_2', 'raid_squad_3', 'raid_squad_4', 'raid_destroyer_1']).map((e) => e.id)).toEqual(['raid_squad_5', 'raid_dd_far', 'raid_dd_repair', ...DOCKS]);
-    expect(allyCards(ALLY_ALL.map((a) => a.id)).map((e) => e.id)).toEqual(['raid_squad_8', 'raid_dd_far', 'raid_dd_repair_5', ...DOCKS]);
+    // v0.13.1 S2: 配備したドックの札の品は次の改装（駆逐艦 → 軽巡）・みな持っていれば持っている最終段（表の後ろの水上機母艦）
+    expect(allyCards(['raid_squad_2', 'raid_squad_3', 'raid_squad_4', 'raid_destroyer_1']).map((e) => e.id)).toEqual(['raid_squad_5', 'raid_dd_far', 'raid_dd_repair', 'raid_dock_1_cl', ...DOCKS.slice(1)]);
+    expect(allyCards(ALLY_ALL.map((a) => a.id)).map((e) => e.id)).toEqual(['raid_squad_8', 'raid_dd_far', 'raid_dd_repair_5', 'raid_dock_1_av', 'raid_dock_2_av', 'raid_dock_3_av', 'raid_dock_4_av']);
     // 応急修理は Lv の鎖（v0.13.0 IP1）: 札は次の段・みな持っていれば Lv5
     expect(allyCards(['raid_destroyer_1', 'raid_dd_repair']).map((e) => e.id)[2]).toBe('raid_dd_repair_2');
     expect(allyCards(['raid_destroyer_1', 'raid_dd_repair', 'raid_dd_repair_2', 'raid_dd_repair_3', 'raid_dd_repair_4']).map((e) => e.id)[2]).toBe('raid_dd_repair_5');
@@ -128,15 +129,16 @@ describe('殴り込みの味方のタブ（17 品。v0.13.1 S1 から 札 3 枚�
     for (const l of hint.split('\n')) expect(textWidthPx(l, STORE_HINT_PX), l).toBeLessThanOrEqual(STORE_DESC_WRAP);
     expect(hint.split('\n')[1]).toBe(STORE_HINT_JA.split('\n')[1]!.replace('点と装備は', '点と味方は')); // 保存の場所の制約は艇の装備のタブと同じ語
     const hintTop = 720 - STORE_MARGIN - 2 * STORE_HINT_PX * LINE_H;
-    expect(EVERY.map((e) => e.id).sort()).toEqual(ALLY_ALL.map((a) => a.id).sort());
+    // v0.13.1 S2: 重巡のドックの水上機母艦は主ボタンの 2 つ目（alt）＝札の品の id には出ない
+    expect([...EVERY.map((e) => e.id), ...EVERY.flatMap((e) => (e.alt ? [e.alt.id] : []))].sort()).toEqual(ALLY_ALL.map((a) => a.id).sort());
     for (const e of EVERY) {
-      const lines = phaserWrapLines(e.descJa, STORE_DESC_PX, STORE_DESC_WRAP);
-      expect(lines, e.id).toBeLessThanOrEqual(3);
+      const lines = e.descJa.split('\n').reduce((n, para) => n + phaserWrapLines(para, STORE_DESC_PX, STORE_DESC_WRAP), 0); // ドックは今の艦の行＋次の改装の行（v0.13.1 S2）
+      expect(lines, e.id).toBeLessThanOrEqual(e.dock > 0 ? 5 : 3);
       const bottom = storeAllyBottom(3, 4) + STORE_DESC_GAP + lines * STORE_DESC_PX * LINE_H + STORE_DESC_LINE_GAP + STORE_DESC_PX * LINE_H;
       expect(bottom, e.id).toBeLessThan(hintTop);
       expect(textWidthPx(e.whereJa, STORE_DESC_PX), e.id).toBeLessThanOrEqual(STORE_DESC_WRAP);
       // Phaser の折り返しは空白の所だけ（CJK の長い続きは次の行へ送られて前の行が短く残る）＝空白で切った 1 つずつが 1 行（832 px）に収まる
-      for (const run of e.descJa.split(' ')) expect(textWidthPx(run, STORE_DESC_PX), `${e.id} ${run}`).toBeLessThanOrEqual(STORE_DESC_WRAP);
+      for (const run of e.descJa.split(/[ \n]/)) expect(textWidthPx(run, STORE_DESC_PX), `${e.id} ${run}`).toBeLessThanOrEqual(STORE_DESC_WRAP);
     }
   });
   it('札の 2 行目は data から（隊「魚雷艇 3 隻 ・ N 隊まで出せる」・補強は効き。ドックは 2 行目を持たない）。題・2 行目と右の状態（いちばん長い物）が余白の内', () => {
@@ -198,16 +200,21 @@ describe('殴り込みの味方のタブ（17 品。v0.13.1 S1 から 札 3 枚�
     for (const d of docks) {
       for (const st of [DOCK_DEPLOYED_JA, `${d.price.toLocaleString('en-US')} 点`, `${d.requiresNameJa}の後`]) expect(textWidthPx(st, DOCK_STATE_PX), `${d.id} ${st}`).toBeLessThanOrEqual(textW);
     }
-    // 配備したドック（応急修理 Lv5 の船体 1,050＝いちばん長い数）
-    const owned = ALLY_ALL.map((a) => a.id);
+    // 配備したドック（応急修理 Lv5 の船体 1,050＝いちばん長い数）と、v0.13.1 S2 の改装の段（軽巡・重巡・戦艦・水上機母艦）。説明は今の艦の行＋次の改装の行（改行）
+    const owned = ALLY_ALL.filter((a) => a.kind !== 'refit').map((a) => a.id);
+    const refitted = [...owned, 'raid_dock_1_cl', 'raid_dock_2_cl', 'raid_dock_2_ca', 'raid_dock_3_cl', 'raid_dock_3_ca', 'raid_dock_3_bb', 'raid_dock_4_cl', 'raid_dock_4_ca', 'raid_dock_4_av'];
     const hintTop = 720 - STORE_MARGIN - 2 * STORE_HINT_PX * LINE_H;
-    for (const d of storeEntriesOf(gameData, 'ally', owned).filter((e) => e.dock > 0)) {
-      expect(d.descJa).toContain(`第 ${d.dock} ドック ・ 駆逐艦（フレッチャー級）: 魚雷 10 本・船体 1,050。`);
-      const lines = phaserWrapLines(d.descJa, STORE_DESC_PX, STORE_DESC_WRAP);
-      expect(lines, d.id).toBeLessThanOrEqual(3);
+    const linesOf = (t: string): number => t.split('\n').reduce((n, para) => n + phaserWrapLines(para, STORE_DESC_PX, STORE_DESC_WRAP), 0);
+    for (const d of storeEntriesOf(gameData, 'ally', owned).filter((e) => e.dock > 0)) expect(d.descJa).toContain(`第 ${d.dock} ドック ・ 駆逐艦（フレッチャー級）: 魚雷 10 本・船体 1,050。`);
+    for (const d of [...storeEntriesOf(gameData, 'ally', owned), ...storeEntriesOf(gameData, 'ally', refitted)].filter((e) => e.dock > 0)) {
+      const lines = linesOf(d.descJa);
+      expect(lines, d.id).toBeLessThanOrEqual(5);
       expect(storeAllyBottom(3, 4) + STORE_DESC_GAP + lines * STORE_DESC_PX * LINE_H + STORE_DESC_LINE_GAP + STORE_DESC_PX * LINE_H, d.id).toBeLessThan(hintTop);
-      for (const run of d.descJa.split(' ')) expect(textWidthPx(run, STORE_DESC_PX), `${d.id} ${run}`).toBeLessThanOrEqual(STORE_DESC_WRAP);
+      for (const run of d.descJa.split(/[ \n]/)) expect(textWidthPx(run, STORE_DESC_PX), `${d.id} ${run}`).toBeLessThanOrEqual(STORE_DESC_WRAP);
     }
+    // 艦の級・改装の状態の字も岸壁の字の幅に
+    for (const c of Object.values(DOCK_CLASS_JA)) expect(textWidthPx(c, DOCK_CLASS_PX), c).toBeLessThanOrEqual(textW);
+    for (const st of ['改装済み', '改装 20,000 点']) expect(textWidthPx(st, DOCK_STATE_PX), st).toBeLessThanOrEqual(textW);
     // 何も持たない端末の船体は記録の 300
     expect(storeEntriesOf(gameData, 'ally', ['raid_destroyer_1']).find((e) => e.dock === 1)!.descJa).toContain('船体 300。');
   });
@@ -278,7 +285,7 @@ describe('配線（ソース）', () => {
     expect(s).toContain('    const tabbed = raidIsOpen(data); //');
     expect(s).toContain('    if (!tabbed) this.add.text(STORE_TITLE_X, STORE_TITLE_Y, pick(STORE_TITLE_JA, STORE_EN.title),'); // タブのある時は題の代わりに一言の頭（v0.11.0 S6: 英語は今の言語で）
     expect(s).toContain('    if (!tabbed) this.tab = \'gear\';\n');
-    expect(s).toContain('    const r = e.ally ? purchaseStoreAlly(data, e.id) : purchaseStoreItem(data, e.id);\n');
+    expect(s).toContain('    const r = e.ally ? purchaseStoreAlly(data, id) : purchaseStoreItem(data, id);\n'); // v0.13.1 S2: id は札の品か 2 つ目の主ボタン（水上機母艦）の品
     expect(s).toContain('    this.state = loadStoreState(data);\n    this.entries = isEn() ? storeEntriesOfEn(data, this.tab, this.state.owned) : storeEntriesOf(data, this.tab, this.state.owned);'); // v0.10.3 IP1: 味方は種類ごとに次の品（交換の後の組み直しで替わる）
     expect(s).toContain('    if (this.backKey === SCENE_KEYS.raidMenu) this.scene.start(SCENE_KEYS.raidMenu, {});\n    else this.scene.start(SCENE_KEYS.title);\n');
     expect(s).toContain('this.scene.restart({ selected: 0, notice: \'\', tab: t, back: this.backKey } satisfies StoreInit);');
@@ -297,6 +304,6 @@ describe('配線（ソース）', () => {
     expect(boot.indexOf('    if (DEBUG_RAID_MEMORY && !storeMemoryOn()) enableStoreMemory(gameData, null); //')).toBeGreaterThan(boot.indexOf('    debugStoreMemory(gameData); //'));
     // 味方の表は任務の世界に入らない: custom-loadout・store-data は味方の表を読まない
     for (const f of ['config/custom-loadout.ts', 'config/store-data.ts', 'systems/sortie-loadout.ts']) expect(src(f), f).not.toContain('raid-store-data');
-    expect(getRaidAllyCatalogue(gameData).allies.length).toBe(17); // v0.13.0 IP1: 応急修理 Lv2〜5・IP2: 駆逐艦 4 番艦
+    expect(getRaidAllyCatalogue(gameData).allies.length).toBe(33); // v0.13.0 IP1: 応急修理 Lv2〜5・IP2: 駆逐艦 4 番艦・v0.13.1 S2: 改装 16 品
   });
 });

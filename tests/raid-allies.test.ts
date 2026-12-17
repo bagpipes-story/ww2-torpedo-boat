@@ -66,7 +66,7 @@ describe('ストアの殴り込みのタブの札（v0.10.3 IP1: 種類ごとに
 });
 
 describe('表（data/store.json の allies・raid_points）', () => {
-  it('17 品: v0.10.3 の 8 品・応急修理の Lv2〜5（v0.13.0 IP1）・第 5〜8 隊（v0.10.3 IP1）・駆逐艦 4 番艦（v0.13.0 IP2）。値段は最初の品（第 2 隊・駆逐艦 1 番艦・補強）がそのままで次の品から +3,000 ずつ（v0.13.0 IP1 のユーザーの要望「伸び率を現在の60％」）・前の品の鎖・夜の点は 命中 100・護衛の撃沈 300・勝利 1,000', () => {
+  it('33 品（v0.13.1 S2 で改装 16 品）: v0.10.3 の 8 品・応急修理の Lv2〜5（v0.13.0 IP1）・第 5〜8 隊（v0.10.3 IP1）・駆逐艦 4 番艦（v0.13.0 IP2）。値段は最初の品（第 2 隊・駆逐艦 1 番艦・補強）がそのままで次の品から +3,000 ずつ（v0.13.0 IP1 のユーザーの要望「伸び率を現在の60％」）・前の品の鎖・夜の点は 命中 100・護衛の撃沈 300・勝利 1,000', () => {
     expect(CAT.allies.map((a) => [a.id, a.kind, a.nameJa, a.price, a.requires])).toEqual([
       ['raid_squad_2', 'squad', '第 2 隊', 7500, null],
       ['raid_destroyer_1', 'destroyer', '駆逐艦 1 番艦', 12500, null],
@@ -85,6 +85,23 @@ describe('表（data/store.json の allies・raid_points）', () => {
       ['raid_squad_7', 'squad', '第 7 隊', 22500, 'raid_squad_6'],
       ['raid_squad_8', 'squad', '第 8 隊', 25500, 'raid_squad_7'],
       ['raid_destroyer_4', 'destroyer', '駆逐艦 4 番艦', 21500, 'raid_destroyer_3'], // v0.13.0 IP2（ユーザーの要望「4隻目も買えるように」）
+      // v0.13.1 S2（ユーザーの要望「１スロットずつ軽巡→重巡→戦艦or水上機母艦とグレードアップ」）: ドックごとの改装 4 品
+      ['raid_dock_1_cl', 'refit', '第 1 ドック 軽巡へ改装', 12000, 'raid_destroyer_1'],
+      ['raid_dock_1_ca', 'refit', '第 1 ドック 重巡へ改装', 16000, 'raid_dock_1_cl'],
+      ['raid_dock_1_bb', 'refit', '第 1 ドック 戦艦へ改装', 20000, 'raid_dock_1_ca'],
+      ['raid_dock_1_av', 'refit', '第 1 ドック 水上機母艦へ改装', 20000, 'raid_dock_1_ca'],
+      ['raid_dock_2_cl', 'refit', '第 2 ドック 軽巡へ改装', 12000, 'raid_destroyer_2'],
+      ['raid_dock_2_ca', 'refit', '第 2 ドック 重巡へ改装', 16000, 'raid_dock_2_cl'],
+      ['raid_dock_2_bb', 'refit', '第 2 ドック 戦艦へ改装', 20000, 'raid_dock_2_ca'],
+      ['raid_dock_2_av', 'refit', '第 2 ドック 水上機母艦へ改装', 20000, 'raid_dock_2_ca'],
+      ['raid_dock_3_cl', 'refit', '第 3 ドック 軽巡へ改装', 12000, 'raid_destroyer_3'],
+      ['raid_dock_3_ca', 'refit', '第 3 ドック 重巡へ改装', 16000, 'raid_dock_3_cl'],
+      ['raid_dock_3_bb', 'refit', '第 3 ドック 戦艦へ改装', 20000, 'raid_dock_3_ca'],
+      ['raid_dock_3_av', 'refit', '第 3 ドック 水上機母艦へ改装', 20000, 'raid_dock_3_ca'],
+      ['raid_dock_4_cl', 'refit', '第 4 ドック 軽巡へ改装', 12000, 'raid_destroyer_4'],
+      ['raid_dock_4_ca', 'refit', '第 4 ドック 重巡へ改装', 16000, 'raid_dock_4_cl'],
+      ['raid_dock_4_bb', 'refit', '第 4 ドック 戦艦へ改装', 20000, 'raid_dock_4_ca'],
+      ['raid_dock_4_av', 'refit', '第 4 ドック 水上機母艦へ改装', 20000, 'raid_dock_4_ca'],
     ]);
     // 鎖ごとの値上がり: 隊と駆逐艦は 1 つごとに +3,000（v0.10.3 IP1 までの +5,000 の 60%）・応急修理の段も +3,000（設計の既定）
     for (const kind of ['squad', 'destroyer'] as const) {
@@ -92,9 +109,9 @@ describe('表（data/store.json の allies・raid_points）', () => {
       for (let k = 1; k < ps.length; k++) expect(ps[k]! - ps[k - 1]!, `${kind} ${k}`).toBe(3000);
     }
     const sum = (ids: readonly string[]) => CAT.allies.filter((a) => ids.includes(a.id)).reduce((s, a) => s + a.price, 0);
-    expect(sum(CAT.allies.filter((a) => a.kind !== 'upgrade').map((a) => a.id))).toBe(183500); // v0.10.3 IP1 の 210,000 → IP1 の 162,000 ＋ 4 番艦 21,500
-    expect(CAT.allies.reduce((s, a) => s + a.price, 0)).toBe(273500); // ＋遠距離雷撃 10,000 ＋応急修理 Lv1〜5 80,000
-    expect(CAT.allies.map((a) => [a.shortJa, a.effect])).toEqual([
+    expect(sum(CAT.allies.filter((a) => a.kind !== 'upgrade' && a.kind !== 'refit').map((a) => a.id))).toBe(183500); // v0.10.3 IP1 の 210,000 → IP1 の 162,000 ＋ 4 番艦 21,500
+    expect(CAT.allies.reduce((s, a) => s + a.price, 0)).toBe(545500); // ＋遠距離雷撃 10,000 ＋応急修理 Lv1〜5 80,000 ＋改装の表 4 ドック × 68,000（v0.13.1 S2。最終段はどちらか 1 つ＝1 ドックで払うのは 48,000）
+    expect(CAT.allies.filter((a) => a.kind !== 'refit').map((a) => [a.shortJa, a.effect])).toEqual([
       ['第 2 隊', null], ['駆逐艦 1 番艦', null], ['第 3 隊', null], ['駆逐艦 2 番艦', null], ['第 4 隊', null], ['駆逐艦 3 番艦', null],
       ['遠距離雷撃', { kind: 'ally_torpedo_range', rangeM: 3800 }],
       ['応急修理 Lv1', { kind: 'ally_hull_factor', factor: 1.5 }],

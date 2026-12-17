@@ -18,7 +18,7 @@ import {
 import { getRaidAllyCatalogue } from '../src/config/raid-store-data';
 import { getStoreCatalogue } from '../src/config/store-data';
 import {
-  STORE_ACTION_PX, STORE_BACK_PX, STORE_CARD_STATE_PX, STORE_CARD_SUB_PX, STORE_CARD_TITLE_PX, STORE_DESC_GAP, STORE_DESC_LINE_GAP, STORE_DESC_PX, STORE_DESC_WRAP, STORE_HINT_PX, STORE_LEAD_PX, STORE_MARGIN,
+  STORE_ACTION_PAIR_PX, STORE_ACTION_PX, STORE_BACK_PX, STORE_CARD_STATE_PX, STORE_CARD_SUB_PX, STORE_CARD_TITLE_PX, STORE_DESC_GAP, STORE_DESC_LINE_GAP, STORE_DESC_PX, STORE_DESC_WRAP, STORE_HINT_PX, STORE_LEAD_PX, STORE_MARGIN,
   STORE_TAB_PX, STORE_TAB_SUB_PX, STORE_TITLE_PX, STORE_TITLE_X, STORE_WALLET_PX, storeAllyBottom, storeBackRect, storeGridBottom, storeTabRect, storeWalletAnchor,
 } from '../src/config/store-layout-config';
 import { RAID_DOCTRINE_AUTO, RAID_DOCTRINE_IDS, RAID_ROLE_ASSAULT, RAID_ROLE_DECOY, RAID_ROLE_FLANK, RAID_ROLE_STEALTH, raidStageNameJa } from '../src/core/raid-data';
@@ -46,8 +46,8 @@ import {
 } from '../src/ui/raid-lines-en';
 import { RAID_DOCTRINE_DESC_JA, raidEnemyNameJa, raidEscortBattleships, raidOwnedLabelJa, raidSquadsJa, raidStageStateJa, raidStageSubJa } from '../src/ui/raid-menu-texts';
 import { raidOwnedLabelEn, raidSquadsEn, raidStageStateEn, raidStageSubEn } from '../src/ui/raid-menu-texts-en';
-import { storeAllyHintJa, storeEntriesOf, storeEntryAction, storeEntryState, type StoreEntry } from '../src/ui/store-entries';
-import { storeAllyHintEn, storeEntriesOfEn, storeEntryActionEn, storeEntryStateEn } from '../src/ui/store-entries-en';
+import { storeAllyHintJa, storeEntriesOf, storeEntryAction, storeEntryState, storeRefitAction, type StoreEntry } from '../src/ui/store-entries';
+import { storeAllyHintEn, storeEntriesOfEn, storeEntryActionEn, storeEntryStateEn, storeRefitActionEn } from '../src/ui/store-entries-en';
 import { loadoutSubEn, walletJa } from '../src/ui/store-texts';
 import { walletEn } from '../src/ui/store-texts-en';
 import { textWidthPx } from './pt-ui-kit';
@@ -389,12 +389,18 @@ describe('ストアの画面（英語）', () => {
   /** 味方の札の全部（隊と駆逐艦を 1 つずつ持ち増やして出てくる札＝tests/store-tabs の EVERY と同じ集め方）。日本語と英語の組 */
   const everyAlly = (): [StoreEntry, StoreEntry][] => {
     const seen = new Map<string, [StoreEntry, StoreEntry]>();
-    const owned: string[] = [];
-    for (let k = 0; k <= ALLY_ALL.length; k++) {
-      const ja = storeEntriesOf(gameData, 'ally', owned);
-      const en = storeEntriesOfEn(gameData, 'ally', owned);
-      ja.forEach((c, i) => { if (!seen.has(c.id)) seen.set(c.id, [c, en[i]!]); });
-      for (const c of ja) if (!owned.includes(c.id)) owned.push(c.id); // v0.13.0 IP1: 補強も段の鎖なので全部の札を持ち増やす
+    // v0.13.1 S2: 重巡のドックの最終段は戦艦か水上機母艦のどちらか 1 つ＝主ボタンで持ち増やす道と 2 つ目のボタン（水上機母艦）で持ち増やす道の 2 回
+    for (const useAlt of [false, true]) {
+      const owned: string[] = [];
+      for (let k = 0; k <= ALLY_ALL.length; k++) {
+        const ja = storeEntriesOf(gameData, 'ally', owned);
+        const en = storeEntriesOfEn(gameData, 'ally', owned);
+        ja.forEach((c, i) => { if (!seen.has(c.id)) seen.set(c.id, [c, en[i]!]); });
+        for (const c of ja) {
+          const id = useAlt && c.alt ? c.alt.id : c.id;
+          if (!owned.includes(id)) owned.push(id); // v0.13.0 IP1: 補強も段の鎖なので全部の札を持ち増やす
+        }
+      }
     }
     return [...seen.values()];
   };
@@ -470,7 +476,8 @@ describe('ストアの画面（英語）', () => {
       const entries = n === 4 ? [...ALLY.map(([, e]) => e), ...storeEntriesOfEn(gameData, 'ally', ALLY_ALL.map((a) => a.id)).filter((e) => e.dock > 0)] : GEAR_EN;
       for (const e of entries) {
         const lines = wrapLines(e.descJa, STORE_DESC_PX, STORE_DESC_WRAP);
-        expect(lines, `${e.id} ${e.descJa}`).toBeLessThanOrEqual(3);
+        // v0.13.1 S2: ドックの説明は今の艦の値と働き＋次の改装の行（5 行まで。下端は左下の一言の上＝下の bottom の検査）
+        expect(lines, `${e.id} ${e.descJa}`).toBeLessThanOrEqual(e.dock > 0 ? 5 : 3);
         expect(textWidthPx(e.whereJa, STORE_DESC_PX), e.whereJa).toBeLessThanOrEqual(STORE_DESC_WRAP);
         const top = n === 4 ? storeAllyBottom(3, 4) : storeGridBottom(n);
         const bottom = top + STORE_DESC_GAP + lines * STORE_DESC_PX * LINE_H + STORE_DESC_LINE_GAP + STORE_DESC_PX * LINE_H;
@@ -502,8 +509,19 @@ describe('ストアの画面（英語）', () => {
         expect([ae.act, ae.enabled]).toEqual([aj.act, aj.enabled]);
         for (const t of [ae.title, ae.sub]) clean(t);
         expect(digits(ae.sub), `${aj.sub} ⇔ ${ae.sub}`).toEqual(digits(aj.sub));
-        expect(fitPx(ae.title, STORE_ACTION_PX, action.w - 2 * MENU_PAD_X), ae.title).toBeGreaterThanOrEqual(16);
+        // v0.13.1 S2: 重巡のドックは主ボタンが 2 つ（戦艦へ・水上機母艦へ。題 26 px）
+        const titlePx = e.alt ? STORE_ACTION_PAIR_PX : STORE_ACTION_PX;
+        expect(fitPx(ae.title, titlePx, action.w - 2 * MENU_PAD_X), ae.title).toBeGreaterThanOrEqual(16);
         expect(fitPx(ae.sub, MENU_SUB_PX, action.w - 2 * MENU_PAD_X), ae.sub).toBeGreaterThanOrEqual(16);
+        if (e.alt && j.alt) {
+          const bj = storeRefitAction(s, j.alt);
+          const be = storeRefitActionEn(s, e.alt);
+          expect([be.act, be.enabled]).toEqual([bj.act, bj.enabled]);
+          for (const t of [be.title, be.sub]) clean(t);
+          expect(digits(be.sub), `${bj.sub} ⇔ ${be.sub}`).toEqual(digits(bj.sub));
+          expect(fitPx(be.title, STORE_ACTION_PAIR_PX, action.w - 2 * MENU_PAD_X), be.title).toBeGreaterThanOrEqual(16);
+          expect(fitPx(be.sub, MENU_SUB_PX, action.w - 2 * MENU_PAD_X), be.sub).toBeGreaterThanOrEqual(16);
+        }
       });
     }
     for (const t of [STORE_EN.confirm, STORE_EN.buy, STORE_EN.equip, STORE_EN.unequip, STORE_EN.owned, STORE_EN.rewardAction]) expect(fitPx(t, STORE_ACTION_PX, 320 - 2 * MENU_PAD_X), t).toBeGreaterThanOrEqual(16);
@@ -559,7 +577,8 @@ describe('英語の表（i18n/en/raid・store）と呼ぶ側', () => {
     expect(src('ui/raid-panel.ts')).toContain('pick(GUN_BUTTON_LABEL, GUN_BUTTON_EN)');
     expect(src('systems/raid-flag-label.ts')).toContain('pick(RAID_FLAG_LABEL_JA, RAID_MARK_EN.flagship)');
     const store = src('scenes/store-scene.ts');
-    expect(store).toContain('const v = isEn() ? storeEntryActionEn(this.state, e, this.progress) : storeEntryAction(this.state, e, this.progress);');
+    expect(store).toContain('a.set(0, isEn() ? storeEntryActionEn(this.state, e, this.progress) : storeEntryAction(this.state, e, this.progress));');
+    expect(store).toContain('if (e.alt) a.set(1, isEn() ? storeRefitActionEn(this.state, e.alt) : storeRefitAction(this.state, e.alt));');
     expect(store).toContain('const st = isEn() ? storeEntryStateEn(this.state, e, this.progress) : storeEntryState(this.state, e, this.progress);');
     const menu = src('scenes/raid-menu-scene.ts');
     expect(menu).toContain('isEn() ? raidStageEn(v, raidStageNameEn(this.rules, v)) : raidStageJa(v, raidStageNameJa(this.rules, v))');

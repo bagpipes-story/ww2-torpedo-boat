@@ -60,6 +60,24 @@ const ALLY_DD_TAIL = 'Fires torpedoes to both sides, then shells escort destroye
 /** 応急修理の段（v0.13.0 IP1。IP2 で 1 段ごとに元の船体の 0.5 倍を足す形に。data の desc_ja と同じ数＝tests/raid-dd-levels） */
 const dcDesc = (prev: number, total: string, hull: string, before: string, after: string): string =>
   `Friendly destroyer hull ${total} of stock (Lv${prev} ${hull}; battleship main-gun hits to sink ${before} → ${after}). 1 Type 93 torpedo still sinks one. Always active once owned`;
+/** 友軍艦の改装（v0.13.1 S2。data の desc_ja と同じ数＝tests/i18n-raid-store。名は「Dock N: → 艦級」） */
+const REFIT_CLS_EN = { cl: 'light cruiser', ca: 'heavy cruiser', bb: 'battleship', av: 'seaplane tender' } as const;
+const REFIT_DESC_EN = {
+  cl: (n: number): string => `Refits Dock ${n}'s destroyer as a Cleveland-class light cruiser: 6-inch guns vs enemy destroyers, light cruisers and tenders (no torpedoes). Hull 900; 2 Type 93 torpedoes sink it`,
+  ca: (n: number): string => `Refits Dock ${n}'s light cruiser as a New Orleans-class heavy cruiser: 8-inch guns up to cruisers, and the flagship on stages where it is a heavy cruiser. Hull 1,000; 2 Type 93 torpedoes sink it`,
+  bb: (n: number): string => `Refits Dock ${n}'s heavy cruiser as a North Carolina-class battleship: 16-inch guns up to battleships and the flagship; flagship hits cut the torpedoes still needed. Hull 2,200; 3 Type 93 torpedoes sink it. Pick 1: this or the seaplane tender`,
+  av: (n: number): string => `Refits Dock ${n}'s heavy cruiser as the seaplane tender Curtiss: it stays back while 2 Black Cats drop flares and bombs to draw enemy lookouts and spot for your ships' guns. Pick 1: this or the battleship`,
+} as const;
+const refitRows = (): Record<string, { readonly name: string; readonly short: string; readonly desc: string }> => {
+  const out: Record<string, { readonly name: string; readonly short: string; readonly desc: string }> = {};
+  for (let n = 1; n <= 4; n++) {
+    for (const t of ['cl', 'ca', 'bb', 'av'] as const) {
+      const name = `Dock ${n}: ${REFIT_CLS_EN[t]}`;
+      out[`raid_dock_${n}_${t}`] = { name, short: name, desc: REFIT_DESC_EN[t](n) };
+    }
+  }
+  return out;
+};
 const squadDesc = (n: number): string => `Adds 1 squad of 3 PT boats. Choose up to ${n} squads in Setup (the doctrine assigns roles; board with [Switch]). Not lost if sunk (back for the next sortie)`;
 export const RAID_ALLY_EN: Readonly<Record<string, { readonly name: string; readonly short: string; readonly desc: string }>> = {
   raid_squad_2: { name: 'Squad 2', short: 'Squad 2', desc: squadDesc(2) },
@@ -87,6 +105,7 @@ export const RAID_ALLY_EN: Readonly<Record<string, { readonly name: string; read
   raid_dd_repair_3: { name: 'Damage control Lv3', short: 'Damage control Lv3', desc: dcDesc(2, '×2.5', '600 → 750', '3-5', '4-7') },
   raid_dd_repair_4: { name: 'Damage control Lv4', short: 'Damage control Lv4', desc: dcDesc(3, '×3', '750 → 900', '4-7', '5-8') },
   raid_dd_repair_5: { name: 'Damage control Lv5', short: 'Damage control Lv5', desc: dcDesc(4, '×3.5', '900 → 1,050', '5-8', '6-9') },
+  ...refitRows(),
 };
 
 /** ストアの画面の語（日本語は config/store-layout-config・config/trophy-config・ui/store-texts・ui/store-entries・scenes/store-scene のまま） */
@@ -169,19 +188,20 @@ export const DOCK_EN = {
   role: {
     dd: 'Moves on its own, shelling lit enemy destroyers.',
     cl: 'No torpedoes; shells enemy destroyers, light cruisers and tenders from its ring.',
-    ca: 'Shells cruisers too, and the flagship on stages led by a heavy cruiser.',
+    ca: 'Shells cruisers too, and a heavy-cruiser flagship.',
     bb: 'Shells battleships and the flagship; flagship hits cut the torpedoes still needed.',
     av: 'Stays back; its Black Cats drop flares and bombs to draw enemy lookouts and spot for your ships.',
   } as const,
   next: {
-    dd: 'Next refit: Cleveland-class light cruiser',
-    cl: 'Next refit: New Orleans-class heavy cruiser',
-    ca: 'Next refit: battleship or seaplane tender. Pick one; it cannot be changed',
+    dd: 'Next refit: Cleveland-class light cruiser = 6-inch guns vs destroyers and light cruisers (no torpedoes)',
+    cl: 'Next refit: New Orleans-class heavy cruiser = 8-inch guns up to cruisers',
+    ca: 'Next refit (pick 1; final): North Carolina-class battleship = 16-inch guns up to battleships and the flagship / seaplane tender Curtiss = Black Cats draw lookouts and spot',
     bb: 'Final refit (no more refits)',
     av: 'Final refit (no more refits)',
   } as const,
   refitted: 'Refitted',
   refitConfirm: 'Confirm refit',
-  refitTitle: (cls: string): string => `Refit: ${cls}`,
+  /** 主ボタンの題（「軽巡へ改装」。英語は矢印と艦級＝2 行目が値段。戦艦と水上機母艦は 2 つのボタンの 26 px） */
+  refitTitle: (cls: string): string => `→ ${cls}`,
   refitState: (price: string): string => `Refit ${price}${NBSP}pts`,
 };
