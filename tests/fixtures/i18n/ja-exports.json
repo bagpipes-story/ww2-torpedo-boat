@@ -128,13 +128,17 @@
    "RESULT_HISTORICAL_KPI_JA": "b4e3466581dd2705"
   },
   "config/store-dock-config.ts": {
-   "DOCK_CLASS_FULL_JA": "0775375546473a1b",
-   "DOCK_CLASS_JA": "d1a99396e07cd728",
+   "DOCK_CLASS_FULL_JA": "ae4bc8ee4320e89d",
+   "DOCK_CLASS_JA": "54612c7c06af1201",
    "DOCK_CONFIRM_JA": "3e01ec99e6393333",
    "DOCK_DEPLOYED_JA": "9bc91de50046ea6a",
    "DOCK_DEPLOY_JA": "cb02e98a7ceb6afd",
    "DOCK_EMPTY_JA": "93b7abf6312ddbed",
+   "DOCK_NEXT_JA": "02e05c9171ca8c18",
    "DOCK_OWNED_SUB_JA": "8779485bd467057b",
+   "DOCK_REFITTED_JA": "6ca8bc1aa0fbfe1e",
+   "DOCK_REFIT_CONFIRM_JA": "e774128b72ef43dc",
+   "DOCK_ROLE_JA": "84c55f5a8e2a15ee",
    "DOCK_WHERE_JA": "acd738232c863bf3"
   },
   "config/store-layout-config.ts": {

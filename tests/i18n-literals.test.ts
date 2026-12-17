@@ -79,10 +79,10 @@ describe('走査の分け方（v0.11.0 S0）', () => {
     expect(rows.filter((r) => r.file === 'config/music-lab-config.ts').every((r) => r.cls === 'lab')).toBe(true);
   });
 
-  it('画面の字の数は棚卸しの幅の内（1,100〜1,320）で、どれも日本語の字を含む', () => {
+  it('画面の字の数は棚卸しの幅の内（1,100〜1,400）で、どれも日本語の字を含む', () => {
     const ui = rows.filter((r) => r.cls === 'ui');
     expect(ui.length).toBeGreaterThanOrEqual(1100);
-    expect(ui.length).toBeLessThanOrEqual(1320);
+    expect(ui.length).toBeLessThanOrEqual(1400); // v0.13.1 S2: 改装の語（艦の級・ドックの説明・知らせ・板）を足して約 1,340（前は 1,320 まで）
     expect(rows.every((r) => CJK.test(r.key))).toBe(true);
   });
 
