@@ -32,7 +32,7 @@ export const ART_TEX_DENSITY: Readonly<Record<string, number>> = {
   'tex-battleship-fuso': 2, 'tex-cruiser-mogami': 2, // v0.8.2 S2b（D-A1・D-A2。us_05 の戦艦・重巡）
   'tex-battleship-kongo': 2, 'tex-battleship-yamato': 2, 'tex-cruiser-myoko': 2, 'tex-cruiser-nagara': 2, // v0.10.4 S1（殴り込みの戦艦・重巡・軽巡）
   'tex-tender-nisshin': 2, // v0.10.4 S2c（殴り込みの水上機母艦）
-  'tex-ally-cruiser-cleveland': 2, 'tex-ally-cruiser-new-orleans': 2, 'tex-ally-battleship-north-carolina': 2, 'tex-ally-tender-curtiss': 2, // v0.13.1 S2（殴り込みの米の友軍艦）
+  'tex-ally-cruiser-cleveland': 2, 'tex-ally-cruiser-baltimore': 2, 'tex-ally-battleship-north-carolina': 2, 'tex-ally-tender-curtiss': 2, // v0.13.1 S2（殴り込みの米の友軍艦）
   // v0.7.0 IP3（実機 3 回目の U10「自機（魚雷艇）と大発も視覚的なクオリティを上げてください」）: 艇 5 枚・敵の米PT・大発 2 枚。表示は game-config の artImageScale
   'tex-boat-us_elco80': 2, 'tex-boat-us_elco77': 2, 'tex-boat-jp_t38': 2, 'tex-boat-jp_t14': 2, 'tex-boat-jp_h38_hayabusa': 2, 'tex-pt-boat': 2, 'tex-barge': 2, 'tex-barge-friendly': 2,
   // v0.8.5 S2（us_07）: 初期の Higgins・S ボート・味方のフレッチャー級（フィッチとコリー）
@@ -57,7 +57,7 @@ export const SHIP_STERN_MIN_SHARE = 0.98;
  * v0.10.4 IP2（ユーザーの要望 2026-12-09「重巡（最上・妙高型）と軽巡も同じく実艦に近づけてください」）: 重巡 2 形と軽巡 1 形も同じ例外（絵は艦首と艦尾の近くで当たりより細い）。
  * v0.10.4 IP3: 艦首の先の丸み（大和型 ＞ 妙高型 ＞ 最上。金剛型・扶桑型・長良型は尖ったまま＝ユーザーの感想「金剛型と扶桑は尖ってるように見える」）
  */
-export const SHIP_TRUE_FORM_KINDS: readonly ShipArtKind[] = ['fuso', 'kongo', 'yamato', 'mogami', 'myoko', 'nagara', 'nisshin', 'cleveland', 'neworleans', 'northcarolina', 'curtiss']; // 日進は v0.10.4 S2c・米の友軍艦は v0.13.1 S2（はじめから実艦の平面形）
+export const SHIP_TRUE_FORM_KINDS: readonly ShipArtKind[] = ['fuso', 'kongo', 'yamato', 'mogami', 'myoko', 'nagara', 'nisshin', 'cleveland', 'baltimore', 'northcarolina', 'curtiss']; // 日進は v0.10.4 S2c・米の友軍艦は v0.13.1 S2（はじめから実艦の平面形）
 export const SHIP_TRUE_FORM_MID: readonly [number, number] = [0.37, 0.62];
 export const SHIP_TRUE_FORM_MIN_SHARE = 0.65;
 /** 大発の艇首の道板の幅（船幅に対して。v0.4.2 の placeholder の輪郭＝平たい艇首が見分けの鍵） */
@@ -71,7 +71,7 @@ export const ART_SEED_SHIP = 7101;
  * 戦艦の扶桑型と重巡の最上（v0.8.2 S2b。置き方は assets/capital-plan・細部は capital-art-config）・殴り込みの戦艦 金剛型・大和型・重巡 妙高型・軽巡 長良型（v0.10.4 S1。細部は raid-capital-art-config）
  */
 export type ShipArtKind = 'kagero' | 'fletcher' | 'mutsuki' | 'transport' | 'subchaser' | 'fuso' | 'mogami' | 'kongo' | 'yamato' | 'myoko' | 'nagara' | 'nisshin'
-  | 'cleveland' | 'neworleans' | 'northcarolina' | 'curtiss'; // v0.13.1 S2: 殴り込みの米の友軍艦（細部は ally-capital-art-config）
+  | 'cleveland' | 'baltimore' | 'northcarolina' | 'curtiss'; // v0.13.1 S2: 殴り込みの米の友軍艦（細部は ally-capital-art-config）
 export const SHIP_ART_KIND_BY_KEY: Readonly<Record<string, ShipArtKind>> = {
   'tex-destroyer': 'kagero', 'tex-destroyer-us': 'fletcher', 'tex-destroyer-friendly': 'mutsuki', 'tex-transport': 'transport', 'tex-transport-friendly': 'transport',
   'tex-destroyer-mutsuki': 'mutsuki', // v0.8.1 S2（D-A1。敵の卯月）
@@ -81,7 +81,7 @@ export const SHIP_ART_KIND_BY_KEY: Readonly<Record<string, ShipArtKind>> = {
   'tex-battleship-kongo': 'kongo', 'tex-battleship-yamato': 'yamato', 'tex-cruiser-myoko': 'myoko', 'tex-cruiser-nagara': 'nagara', // v0.10.4 S1（殴り込み）
   'tex-tender-nisshin': 'nisshin', // v0.10.4 S2c（殴り込みの水上機母艦）
   // v0.13.1 S2（殴り込みの友軍艦の改装の段。鍵は ally-tier-art-config の ALLY_TIER_TEX。味方の青で assets/ally-tier-art が初めて使う時に 1 回）
-  'tex-ally-cruiser-cleveland': 'cleveland', 'tex-ally-cruiser-new-orleans': 'neworleans', 'tex-ally-battleship-north-carolina': 'northcarolina', 'tex-ally-tender-curtiss': 'curtiss',
+  'tex-ally-cruiser-cleveland': 'cleveland', 'tex-ally-cruiser-baltimore': 'baltimore', 'tex-ally-battleship-north-carolina': 'northcarolina', 'tex-ally-tender-curtiss': 'curtiss',
 };
 export const SHIP_ART_DEFAULT_KIND: ShipArtKind = 'kagero';
 export function shipArtKind(key: string): ShipArtKind {
@@ -224,11 +224,12 @@ export const SHIP_ART_LAYOUTS: Readonly<Record<ShipArtKind, ShipArtLayout>> = {
     forecastle: null, bridge: [0.335, 0.4, 0.5], funnels: [[0.45, 0.28, 0.05], [0.545, 0.28, 0.05]],
     mounts: [[0.205, 0.44, 1], [0.27, 0.44, 1], [0.705, 0.44, -1], [0.77, 0.44, -1]], tubes: [], tubs: [], hatches: [], masts: [0.41, 0.575], derricks: [],
   },
-  // 重巡 ニューオーリンズ級（179.2 × 18.8 m＝358.4 × 37.6 単位）: 8 インチ三連装 3（前 2・2 番は背負い式・後ろ 1）・艦橋 30〜36%・煙突 2・中央の両舷のカタパルトと格納庫・細い艦首と丸い艦尾
-  neworleans: {
-    hull: [[0, 0], [0.01, 0.057], [0.02, 0.113], [0.035, 0.193], [0.05, 0.269], [0.07, 0.365], [0.09, 0.453], [0.11, 0.535], [0.13, 0.61], [0.15, 0.678], [0.17, 0.739], [0.19, 0.793], [0.21, 0.841], [0.23, 0.882], [0.25, 0.917], [0.27, 0.946], [0.29, 0.968], [0.31, 0.984], [0.33, 0.995], [0.35, 0.999], [0.36, 1], [0.66, 1], [0.67, 0.999], [0.69, 0.991], [0.71, 0.978], [0.73, 0.959], [0.75, 0.936], [0.77, 0.908], [0.79, 0.876], [0.81, 0.84], [0.83, 0.799], [0.85, 0.754], [0.87, 0.706], [0.89, 0.654], [0.91, 0.598], [0.93, 0.538], [0.95, 0.474], [0.965, 0.424], [0.98, 0.372], [0.99, 0.337], [1, 0.3]],
-    forecastle: [0.665, 'line'], bridge: [0.3, 0.36, 0.5], funnels: [[0.405, 0.3, 0.05], [0.475, 0.3, 0.05]],
-    mounts: [[0.205, 0.45, 1], [0.27, 0.45, 1], [0.755, 0.45, -1]], tubes: [], tubs: [], hatches: [], masts: [0.368, 0.6], derricks: [],
+  // 重巡 バルチモア級（v0.13.1 IP1。ユーザーの決め U-A21「バルチモア級に替える」。205.3 × 21.6 m＝410.6 × 43.2 単位）: 平甲板・8 インチ三連装 3（前 2・2 番は背負い式・後ろ 1）・
+  // 艦橋 33〜39.5%・煙突 2・艦尾の両舷のカタパルトと艦尾の格納庫・クリーブランド級と同じ幅の広いトランサム（端 0.7。設計はクリーブランド級の拡大）
+  baltimore: {
+    hull: [[0, 0], [0.01, 0.058], [0.02, 0.114], [0.035, 0.195], [0.05, 0.272], [0.07, 0.369], [0.09, 0.459], [0.11, 0.542], [0.13, 0.619], [0.15, 0.688], [0.17, 0.75], [0.19, 0.805], [0.21, 0.854], [0.23, 0.895], [0.25, 0.93], [0.27, 0.958], [0.29, 0.978], [0.31, 0.992], [0.33, 0.999], [0.34, 1], [0.66, 1], [0.67, 1], [0.69, 0.999], [0.71, 0.996], [0.73, 0.991], [0.75, 0.984], [0.77, 0.975], [0.79, 0.964], [0.81, 0.95], [0.83, 0.935], [0.85, 0.917], [0.87, 0.896], [0.89, 0.873], [0.91, 0.847], [0.93, 0.819], [0.95, 0.789], [0.965, 0.764], [0.98, 0.737], [0.99, 0.719], [1, 0.7]],
+    forecastle: null, bridge: [0.33, 0.395, 0.5], funnels: [[0.445, 0.3, 0.05], [0.53, 0.3, 0.05]],
+    mounts: [[0.2, 0.42, 1], [0.265, 0.42, 1], [0.765, 0.42, -1]], tubes: [], tubs: [], hatches: [], masts: [0.405, 0.58], derricks: [],
   },
   // 戦艦 ノースカロライナ級（ワシントン。222.1 × 33.0 m＝444.2 × 66 単位）: 16 インチ三連装 3（26%・35%＝背負い式・77%）・塔の艦橋 39〜45.5%・煙突 2・長く細い艦首（0.3 から船幅いっぱい）・丸い艦尾
   northcarolina: {

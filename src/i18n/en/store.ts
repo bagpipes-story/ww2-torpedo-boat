@@ -63,10 +63,10 @@ const dcDesc = (prev: number, total: string, hull: string, before: string, after
 /** 友軍艦の改装（v0.13.1 S2。data の desc_ja と同じ数＝tests/i18n-raid-store。名は「Dock N: → 艦級」） */
 const REFIT_CLS_EN = { cl: 'light cruiser', ca: 'heavy cruiser', bb: 'battleship', av: 'seaplane tender' } as const;
 const REFIT_DESC_EN = {
-  cl: (n: number): string => `Refits Dock ${n}'s destroyer as a Cleveland-class light cruiser: 6-inch guns vs enemy destroyers, light cruisers and tenders (no torpedoes). Hull 900; 2 Type 93 torpedoes sink it`,
-  ca: (n: number): string => `Refits Dock ${n}'s light cruiser as a New Orleans-class heavy cruiser: 8-inch guns up to cruisers, and the flagship on stages where it is a heavy cruiser. Hull 1,000; 2 Type 93 torpedoes sink it`,
+  cl: (n: number): string => `Refits Dock ${n}'s destroyer as a Cleveland-class light cruiser: 8 torpedoes, then 6-inch guns vs enemy destroyers, light cruisers and tenders. Hull 900; 2 Type 93 torpedoes sink it`,
+  ca: (n: number): string => `Refits Dock ${n}'s light cruiser as a Baltimore-class heavy cruiser: 8 torpedoes, then 8-inch guns up to cruisers, and the flagship on stages where it is a heavy cruiser. Hull 1,100; 2 Type 93 torpedoes sink it`,
   bb: (n: number): string => `Refits Dock ${n}'s heavy cruiser as a North Carolina-class battleship: 16-inch guns up to battleships and the flagship; flagship hits cut the torpedoes still needed. Hull 2,200; 3 Type 93 torpedoes sink it. Pick 1: this or the seaplane tender`,
-  av: (n: number): string => `Refits Dock ${n}'s heavy cruiser as the seaplane tender Curtiss: it stays back while 2 Black Cats drop flares and bombs to draw enemy lookouts and spot for your ships' guns. Pick 1: this or the battleship`,
+  av: (n: number): string => `Refits Dock ${n}'s heavy cruiser as the seaplane tender Curtiss: it circles the battle at a distance while 2 Black Cats drop flares and bombs to draw enemy lookouts and spot for your ships' guns. Pick 1: this or the battleship`,
 } as const;
 const refitRows = (): Record<string, { readonly name: string; readonly short: string; readonly desc: string }> => {
   const out: Record<string, { readonly name: string; readonly short: string; readonly desc: string }> = {};
@@ -173,7 +173,7 @@ export const STORE_EN = {
 export const DOCK_EN = {
   name: (n: number): string => `Dock ${n}`,
   cls: { dd: 'Destroyer', cl: 'Light cruiser', ca: 'Heavy cruiser', bb: 'Battleship', av: 'Seaplane tender' } as const,
-  clsFull: { dd: 'Fletcher-class destroyer', cl: 'Cleveland-class light cruiser', ca: 'New Orleans-class heavy cruiser', bb: 'North Carolina-class battleship', av: 'Seaplane tender Curtiss' } as const,
+  clsFull: { dd: 'Fletcher-class destroyer', cl: 'Cleveland-class light cruiser', ca: 'Baltimore-class heavy cruiser', bb: 'North Carolina-class battleship', av: 'Seaplane tender Curtiss' } as const,
   empty: 'Empty',
   deployed: 'Deployed',
   deploy: 'Deploy',
@@ -184,18 +184,18 @@ export const DOCK_EN = {
   /** v0.13.1 S2: 配備したドックの説明（今の艦の値と働き＋次の改装の行） */
   deployedDesc: (n: number, cls: string, stats: string, role: string, next: string): string => `Dock ${n}${SEP}${cls}: ${stats}. ${role}\n${next}`,
   stats: (ship: 'dd' | 'cl' | 'ca' | 'bb' | 'av', torpedoes: number, hull: string): string =>
-    ship === 'dd' ? `${torpedoes}${NBSP}torpedoes, hull ${hull}` : ship === 'cl' ? `6-inch guns, hull ${hull}` : ship === 'ca' ? `8-inch guns, hull ${hull}` : ship === 'bb' ? `16-inch guns, hull ${hull}` : `2${NBSP}Black Cats, hull ${hull}`,
+    ship === 'dd' ? `${torpedoes}${NBSP}torpedoes, hull ${hull}` : ship === 'cl' ? `6-inch guns, ${torpedoes}${NBSP}torpedoes, hull ${hull}` : ship === 'ca' ? `8-inch guns, ${torpedoes}${NBSP}torpedoes, hull ${hull}` : ship === 'bb' ? `16-inch guns, hull ${hull}` : `2${NBSP}Black Cats, hull ${hull}`,
   role: {
     dd: 'Moves on its own, shelling lit enemy destroyers.',
-    cl: 'No torpedoes; shells enemy destroyers, light cruisers and tenders from its ring.',
-    ca: 'Shells cruisers too, and a heavy-cruiser flagship.',
+    cl: 'Torpedoes first, then shells destroyers, light cruisers and tenders.',
+    ca: 'Torpedoes first, then shells up to cruisers (and a CA flagship).',
     bb: 'Shells battleships and the flagship; flagship hits cut the torpedoes still needed.',
-    av: 'Stays back; its Black Cats drop flares and bombs to draw enemy lookouts and spot for your ships.',
+    av: 'Circles the battle at a distance; its Black Cats drop flares and bombs to draw enemy lookouts and spot for your ships.',
   } as const,
   next: {
-    dd: 'Next refit: Cleveland-class light cruiser = 6-inch guns vs destroyers and light cruisers (no torpedoes)',
-    cl: 'Next refit: New Orleans-class heavy cruiser = 8-inch guns up to cruisers',
-    ca: 'Next refit (pick 1; final): North Carolina-class battleship = 16-inch guns up to battleships and the flagship / seaplane tender Curtiss = Black Cats draw lookouts and spot',
+    dd: 'Next refit: Cleveland-class light cruiser = torpedoes and 6-inch guns vs destroyers and light cruisers',
+    cl: 'Next refit: Baltimore-class heavy cruiser = torpedoes and 8-inch guns up to cruisers',
+    ca: 'Next refit (pick 1; final): battleship North Carolina = 16-inch guns incl. flagship / tender Curtiss = Black Cats',
     bb: 'Final refit (no more refits)',
     av: 'Final refit (no more refits)',
   } as const,

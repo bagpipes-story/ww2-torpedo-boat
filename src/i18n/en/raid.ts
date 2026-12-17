@@ -96,6 +96,7 @@ export const RAID_EVENT_EN = {
   allySunk: (n: number, tier = 0): string => (tier === 0 ? `Friendly destroyer ${n} sunk` : `Friendly ${ALLY_CLASS_EN[tier] ?? 'destroyer'} ${n} sunk`),
   shotDown: 'Torpedo destroyed by enemy fire',
   allyLaunch: 'Friendly destroyers fire torpedoes',
+  allyLaunchTier: (tier: number): string => `Friendly ${ALLY_CLASS_EN[tier] ?? 'destroyer'} fires torpedoes`,
   launch: (squad: number): string => `${sq(squad)} fires torpedoes`,
   board: (squad: number): string => `Boarded ${sq(squad)} (stick or torpedo to steer)`,
   manual: (squad: number): string => `Steering ${sq(squad)}`,

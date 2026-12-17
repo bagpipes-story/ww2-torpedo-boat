@@ -15,8 +15,11 @@
 // v0.13.1 S2（ユーザーの要望 2026-12-17「１スロットずつ軽巡→重巡→戦艦or水上機母艦とグレードアップできるように」）: 味方の艦ごとの段（a.tier）で、輪・砲の距離・見る距離は
 //   setup.allyTiers・砲と船体は a.kit（駆逐艦の段は今の値＝1 ビットも同じ夜）。魚雷を撃つのは駆逐艦の段だけ（ほかは本数 0）。撃ってよい艦は面の allyTargetMask の段のビット
 //   （ユーザーの決め U-A19「口径で広がる・戦艦は旗艦にも」）で、旗艦を撃てる段は見えている旗艦を先に撃つ。旗艦への砲の被害は flagGunPerTorpedo ごとに魚雷 1 本ぶん沈む本数へ数える。
-//   水上機母艦（stayBack）は出発点に残って動かず撃たない（ユーザーの決め U-A20。機は core/raid-blackcat）。ブラックキャットが輪に着いた後は砲の散布が観測の写し（allySpotted）で、
+//   水上機母艦（stayBack）は撃たない（ユーザーの決め U-A20。機は core/raid-blackcat）。ブラックキャットが輪に着いた後は砲の散布が観測の写し（allySpotted）で、
 //   照明弾の光の中の艦は gun_range_m の内で見える（駆逐艦の段も）。
+// v0.13.1 IP1（ユーザーの S2 の実機の感想 2026-12-17）: 「重巡と軽巡は雷撃して欲しい」＝軽巡と重巡は allies.refits の torpedoes 本を駆逐艦と同じ発射管の規則で撃つ（ゲームの想定。
+//   段の輪の上から段の torpedo_range_m で撃つ＝駆逐艦の輪まで寄らない。補強「駆逐艦の遠距離雷撃」は駆逐艦の段だけ）。「水上機母艦が微動だにしない」＝母艦は旗艦から
+//   standoff_m の輪を遠巻きに回る（core/raid-edge）。「戦艦が隅っこを船首こすりながら」＝改装した艦は縁から edge_margin_m の内で縁に沿う（core/raid-edge。駆逐艦の段は今までのまま）。
 // Phaser 非依存・毎ステップ確保しない。
 import { clampToBounds } from './boat-motion';
 import { updateGuns, type ShellEvents } from './gunnery';
@@ -25,7 +28,9 @@ import { raidDecoySide } from './raid-decoy';
 import { raidInterceptDeg } from './raid-policy';
 import { raidLaunchAt, raidSalvoHeading } from './raid-torpedoes';
 import { raidBeamHeading, raidTubePoint, raidTubeSide } from './raid-tubes';
-import { RAID_FLAGSHIP, type RaidAlly, type RaidWorld } from './raid-types';
+import { raidEdgeHeading, raidEdgeMargin, raidTenderPoint, TENDER_TURN_BACK_M } from './raid-edge';
+import { RAID_TIER_DD } from './raid-refit';
+import { RAID_FLAGSHIP, type RaidAlly, type RaidAllyTier, type RaidWorld } from './raid-types';
 import { bearingDeg, steerShip } from './ship-ai';
 import { clamp, wrapDeg180 } from './units';
 
@@ -97,16 +102,41 @@ function chooseGunTarget(w: RaidWorld, a: RaidAlly): number {
   return best;
 }
 
+/** 水上機母艦（U-A20・v0.13.1 IP1）: 撃たず、旗艦から standoff_m の輪を遠巻きに回る（縁の外の点は縁の内へ寄せ、寄せた点に着いたら回る向きを返す） */
+function stepTender(w: RaidWorld, a: RaidAlly, tr: RaidAllyTier, dt: number): void {
+  const su = w.setup;
+  const kit = a.kit;
+  const f = w.ships[RAID_FLAGSHIP]!.state;
+  const bw = su.bounds.width;
+  const bh = su.bounds.height;
+  const margin = raidEdgeMargin(kit.boundsMarginM, tr.edgeMarginM, kit.ai.maxSpeedMps * tr.speedFactor, kit.ai.turnRateDegS);
+  if (a.orbitSign === 0) a.orbitSign = a.dock % 2 === 0 ? -1 : 1;
+  const pt = w.scratch.pt;
+  if (raidTenderPoint(f.x, f.y, a.state.x, a.state.y, a.orbitSign, tr.holdRangeM, bw, bh, margin, pt)) {
+    const dx = pt.x - a.state.x;
+    const dy = pt.y - a.state.y;
+    if (dx * dx + dy * dy < TENDER_TURN_BACK_M * TENDER_TURN_BACK_M) {
+      a.orbitSign = -a.orbitSign;
+      raidTenderPoint(f.x, f.y, a.state.x, a.state.y, a.orbitSign, tr.holdRangeM, bw, bh, margin, pt);
+    }
+  }
+  const heading = raidEdgeHeading(a.state.x, a.state.y, bearingDeg(a.state.x, a.state.y, pt.x, pt.y), bw, bh, margin);
+  steerShip(a.state, heading, kit.ai.maxSpeedMps * tr.speedFactor, kit.ai.turnRateDegS, kit.ai.accelMps2, dt);
+  clampToBounds(a.state, su.bounds, kit.boundsMarginM);
+}
+
 function stepAlly(w: RaidWorld, a: RaidAlly, dt: number, realDt: number): void {
   const su = w.setup;
   const al = su.rules.allies;
   const tr = su.allyTiers[a.tier]!;
   const kit = a.kit;
   if (tr.stayBack) {
-    // 水上機母艦（U-A20）: 出発点に残る（止まったまま・撃たない）
-    steerShip(a.state, a.state.headingDeg, 0, kit.ai.turnRateDegS, kit.ai.accelMps2, dt);
+    stepTender(w, a, tr, dt);
     return;
   }
+  // v0.13.1 IP1: 改装した艦（軽巡・重巡）は段の輪の上から段の torpedo_range_m で撃つ（駆逐艦の段は tr が allies の値そのもの＝今までの夜のまま）
+  const dd = a.tier === RAID_TIER_DD;
+  const hold = tr.holdRangeM;
   const f = w.ships[RAID_FLAGSHIP]!.state;
   const dx = f.x - a.state.x;
   const dy = f.y - a.state.y;
@@ -116,7 +146,7 @@ function stepAlly(w: RaidWorld, a: RaidAlly, dt: number, realDt: number): void {
   // 居場所は陽動と同じ（攻める隊の反対側の正横）の hold_range_m の輪。輪の外なら旗艦へ寄り、輪の上は loiter_arc_deg の内を行き来する
   const side = wrapDeg180(raidDecoySide(w, null) - (toF + 180));
   if (a.orbitSign === 0 || Math.abs(side) > de.loiterArcDeg) a.orbitSign = side > 0 ? -1 : 1;
-  let heading = d > tr.holdRangeM + de.orbitBandM ? toF : toF + a.orbitSign * (90 - clamp((d - tr.holdRangeM) / de.orbitBandM, -1, 1) * de.orbitCorrectDeg);
+  let heading = d > hold + de.orbitBandM ? toF : toF + a.orbitSign * (90 - clamp((d - hold) / de.orbitBandM, -1, 1) * de.orbitCorrectDeg);
   if (a.salvoLeft > 0) {
     // 斉射の間は針路を保ち、salvo_interval_s おきに 1 本（発射管 2 基を交互に・舷側の発射点から見越し ± 扇）
     heading = a.state.headingDeg;
@@ -129,7 +159,7 @@ function stepAlly(w: RaidWorld, a: RaidAlly, dt: number, realDt: number): void {
       a.torpedoesLeft--;
       a.salvoTimerS += su.salvoIntervalS;
     }
-  } else if (a.torpedoesLeft > 0 && d <= (a.lit ? al.litTorpedoRangeM : al.torpedoRangeM)) {
+  } else if (a.torpedoesLeft > 0 && d <= (dd && a.lit ? al.litTorpedoRangeM : tr.torpedoRangeM)) {
     // 魚雷の距離の内: 見越しの方位が発射管の射界（舷側）にあれば針路はそのまま扇で 1 回。無ければ近い方の正横へ回す
     if (Number.isNaN(a.aimErrDeg)) a.aimErrDeg = (w.rng.torpedo.next() * 2 - 1) * al.aimErrorDeg;
     const aim = raidInterceptDeg(w, a.state.x, a.state.y, su.allyTorpedo.speedMps) + a.aimErrDeg;
@@ -141,6 +171,9 @@ function stepAlly(w: RaidWorld, a: RaidAlly, dt: number, realDt: number): void {
       a.salvoSide = tube;
       a.salvoTimerS = 0;
     } else heading = raidBeamHeading(a.state.headingDeg, aim);
+  }
+  if (tr.edgeMarginM > 0 && a.salvoLeft === 0) {
+    heading = raidEdgeHeading(a.state.x, a.state.y, heading, su.bounds.width, su.bounds.height, raidEdgeMargin(kit.boundsMarginM, tr.edgeMarginM, kit.ai.maxSpeedMps, kit.ai.turnRateDegS));
   }
   steerShip(a.state, heading, kit.ai.maxSpeedMps, kit.ai.turnRateDegS, kit.ai.accelMps2, dt);
   clampToBounds(a.state, su.bounds, kit.boundsMarginM);

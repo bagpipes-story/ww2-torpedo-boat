@@ -40,7 +40,7 @@ const SHIPS: { key: string; kind: ShipArtKind; L: number; B: number }[] = [
   { key: 'tex-tender-nisshin', kind: 'nisshin', ...dims('ijn_seaplane_tender_nisshin') }, // v0.10.4 S2c（殴り込みの水上機母艦。385 × 39.4 単位）
   // v0.13.1 S2（殴り込みの友軍艦の改装の段。味方の青で assets/ally-tier-art が初めて使う時に 1 回。記録 × sprite_scale）
   { key: 'tex-ally-cruiser-cleveland', kind: 'cleveland', ...dims('us_cruiser_cleveland') },
-  { key: 'tex-ally-cruiser-new-orleans', kind: 'neworleans', ...dims('us_cruiser_new_orleans') },
+  { key: 'tex-ally-cruiser-baltimore', kind: 'baltimore', ...dims('us_cruiser_baltimore') },
   { key: 'tex-ally-battleship-north-carolina', kind: 'northcarolina', ...dims('us_battleship_north_carolina') },
   { key: 'tex-ally-tender-curtiss', kind: 'curtiss', ...dims('us_seaplane_tender_curtiss') },
 ];

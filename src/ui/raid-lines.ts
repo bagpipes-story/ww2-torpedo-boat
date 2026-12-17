@@ -81,7 +81,7 @@ export function raidEventJa(kind: number, a: number, b: number): string {
     case RAID_EV_BOAT_SUNK: return `第 ${a + 1} 隊の艇が沈没（残り ${b} 隻）`;
     case RAID_EV_ALLY_SUNK: return `味方の${allyClassJa(b)} ${a + 1} 番艦が沈没`;
     case RAID_EV_SHOT_DOWN: return '魚雷が敵の銃撃で爆発';
-    case RAID_EV_LAUNCH: return a < 0 ? '味方の駆逐艦が雷撃' : `第 ${a + 1} 隊が雷撃`;
+    case RAID_EV_LAUNCH: return a < 0 ? (b === 0 ? '味方の駆逐艦が雷撃' : `味方の${allyClassJa(b)}が雷撃`) : `第 ${a + 1} 隊が雷撃`;
     case RAID_EV_BOARD: return `第 ${a + 1} 隊に乗った（スティックか魚雷で操縦）`;
     case RAID_EV_MANUAL: return `第 ${a + 1} 隊を操縦`;
     case RAID_EV_AUTO: return `第 ${a + 1} 隊を方針に戻した`;

@@ -25,7 +25,7 @@ export interface MountGroup {
 /** 砲座の表の形（艦の絵の形 ship-art-config の ShipArtKind・艇の絵の形 boat-art-config の BoatArtKind・大発） */
 export type GunMountKind =
   | 'kagero' | 'fletcher' | 'mutsuki' | 'subchaser' | 'transport' | 'fuso' | 'mogami' | 'kongo' | 'yamato' | 'myoko' | 'nagara' | 'nisshin'
-  | 'cleveland' | 'neworleans' | 'northcarolina' | 'curtiss'
+  | 'cleveland' | 'baltimore' | 'northcarolina' | 'curtiss'
   | 'elco80' | 'elco77' | 'higgins78' | 't38' | 't14' | 'h38' | 'sboat' | 'barge';
 
 /** 両舷の 1 組（右舷・左舷の順） */
@@ -166,10 +166,10 @@ export const GUN_MOUNT_GROUPS: Readonly<Record<GunMountKind, readonly MountGroup
     { guns: ['main_152mm'], mounts: [[0.205, 0, 'bow', 21], [0.27, 0, 'bow', 21], [0.705, 0, 'stern', 21], [0.77, 0, 'stern', 21]] },
     { guns: ['sec_127mm'], mounts: [[0.317, 0, 'bow', 14], [0.43, 0.32, 'stbd', 13], [0.43, -0.32, 'port', 13], [0.56, 0.32, 'stbd', 13], [0.56, -0.32, 'port', 13], [0.655, 0, 'stern', 14]] },
   ],
-  // 重巡 ニューオーリンズ級: 8 インチ三連装 3（前 2 は艦首・後ろ 1 は艦尾の射界。(0.05 / 2 + 0.036) × 358.4）・5 インチ単装 片舷 4
-  neworleans: [
-    { guns: ['main_203mm'], mounts: [[0.205, 0, 'bow', 22], [0.27, 0, 'bow', 22], [0.755, 0, 'stern', 22]] },
-    { guns: ['sec_127mm'], mounts: sideList([[0.335, 0.36], [0.335, -0.36], [0.375, 0.37], [0.375, -0.37], [0.435, 0.37], [0.435, -0.37], [0.475, 0.36], [0.475, -0.36]], 9.5) },
+  // 重巡 バルチモア級（v0.13.1 IP1）: 8 インチ三連装 3（前 2 は艦首・後ろ 1 は艦尾の射界。(0.05 / 2 + 0.036) × 410.6）・5 インチ連装＝舷の 4 と中心線の 2（前は艦首・後ろは艦尾の射界）
+  baltimore: [
+    { guns: ['main_203mm'], mounts: [[0.2, 0, 'bow', 25], [0.265, 0, 'bow', 25], [0.765, 0, 'stern', 25]] },
+    { guns: ['sec_127mm'], mounts: [[0.31, 0, 'bow', 15], [0.425, 0.32, 'stbd', 14], [0.425, -0.32, 'port', 14], [0.55, 0.32, 'stbd', 14], [0.55, -0.32, 'port', 14], [0.7, 0, 'stern', 15]] },
   ],
   // 戦艦 ノースカロライナ級: 16 インチ三連装 3（前 2 は艦首・後ろ 1 は艦尾の射界。(0.063 / 2 + 0.06) × 444.2）・5 インチ連装 片舷 5
   northcarolina: [

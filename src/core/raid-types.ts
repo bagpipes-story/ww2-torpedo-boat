@@ -137,12 +137,18 @@ export interface RaidAllyTier {
   readonly sightM: number;
   readonly detectFactor: number;
   readonly shellPool: number;
-  /** 魚雷の本数（駆逐艦の段だけ allies.torpedoes。ほかは 0） */
+  /** 魚雷の本数（駆逐艦の段は allies.torpedoes・軽巡と重巡は allies.refits の torpedoes〔v0.13.1 IP1〕・戦艦と水上機母艦は 0） */
   readonly torpedoes: number;
   /** 護衛の九三式で沈む本数 */
   readonly torpedoHitsToSink: number;
-  /** 出発点に残って動かず撃たない（水上機母艦＝ユーザーの決め U-A20） */
+  /** 撃たずに旗艦から holdRangeM（standoff_m）の輪を遠巻きに回る（水上機母艦＝ユーザーの決め U-A20・v0.13.1 IP1「戦域を遠巻きに移動するように」） */
   readonly stayBack: boolean;
+  /** 走る速さ（記録の最大速力の倍。水上機母艦だけ 1 未満） */
+  readonly speedFactor: number;
+  /** 縁を避ける余白 m（0＝避けない＝駆逐艦の段。v0.13.1 IP1） */
+  readonly edgeMarginM: number;
+  /** 魚雷を撃つ距離 m（駆逐艦の段は allies.torpedo_range_m＝照らされていれば lit_torpedo_range_m・軽巡と重巡は allies.refits の torpedo_range_m。v0.13.1 IP1） */
+  readonly torpedoRangeM: number;
   /** ブラックキャットの数（水上機母艦の段だけ。ほかは 0） */
   readonly blackCats: number;
   /** 敵が目標を選ぶ時にこの段の艦を何倍の距離として比べるか（1 未満は選ばれやすい＝砲火を引きつける。駆逐艦の段は 1） */

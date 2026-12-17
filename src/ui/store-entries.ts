@@ -23,6 +23,7 @@ import {
 import { raidAllyCards, raidAllyLocked, raidUpgradePrevLevel, raidUpgradesOwned, type RaidAlly } from '../core/raid-allies';
 import { raidDockOfItem, raidDocksOfStore, type RaidDock, type RaidDockClass } from '../core/raid-docks';
 import type { RaidRules } from '../core/raid-data';
+import { raidTierTorpedoes } from '../core/raid-refit';
 import type { StoreItem, StoreState } from '../core/store';
 import { formatFactor, formatPoints, storeCardState, storeCardSubJa, storeItemMissionsJa, type StoreCardTone } from './store-texts';
 
@@ -101,7 +102,7 @@ export function storeEntriesOf(data: GameData, tab: StoreTab, owned: readonly st
   const r = getRaidRules(data);
   const docks = raidDocksOfStore(owned, allies).map((d): StoreEntry => {
     const it = dockItemOf(d, owned, allies);
-    const desc = d.ship ? dockDeployedDescJa(d.n, DOCK_CLASS_FULL_JA[d.ship], dockStatsJa(d.ship, r.allies.torpedoes, formatPoints(raidDockShipHull(data, owned, allies, d.ship, r))), DOCK_ROLE_JA[d.ship], DOCK_NEXT_JA[d.ship]) : d.item.descJa;
+    const desc = d.ship ? dockDeployedDescJa(d.n, DOCK_CLASS_FULL_JA[d.ship], dockStatsJa(d.ship, raidTierTorpedoes(r.allies, d.ship), formatPoints(raidDockShipHull(data, owned, allies, d.ship, r))), DOCK_ROLE_JA[d.ship], DOCK_NEXT_JA[d.ship]) : d.item.descJa;
     return {
       id: it.id, nameJa: DOCK_NAME_JA(d.n), subJa: '', descJa: desc, whereJa: DOCK_WHERE_JA, price: it.price, item: null, ally: it, requiresNameJa: d.n > 1 && !d.ship ? DOCK_NAME_JA(d.n - 1) : '', dock: d.n,
       requiresDock: d.n > 1 && !d.ship ? d.n - 1 : 0, ship: d.ship, alt: d.next[1] ?? null,

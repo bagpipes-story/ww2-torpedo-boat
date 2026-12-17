@@ -1,6 +1,6 @@
 // v0.13.1 S2（殴り込みの友軍艦の改装の段。ユーザーの要望「１スロットずつ軽巡→重巡→戦艦or水上機母艦とグレードアップできるように」・決め U-A20「照明弾と嫌がらせ」）の絵:
-// - 見分けの鍵（並び）: 軽巡 クリーブランド級＝6 インチ三連装 4＋中心線の 5 インチ連装 2＋舷の 5 インチ連装 4・艦尾のカタパルト 2、重巡 ニューオーリンズ級＝8 インチ三連装 3＋5 インチ単装 8・
-//   中央のカタパルト 2、戦艦 ノースカロライナ級＝16 インチ三連装 3（26・35・77%）＋5 インチ連装 10、水上機母艦 カーチス＝5 インチ単装 4・煙突 1・格納庫・水上機の甲板。米の巡洋艦に発射管は無い。
+// - 見分けの鍵（並び）: 軽巡 クリーブランド級＝6 インチ三連装 4＋中心線の 5 インチ連装 2＋舷の 5 インチ連装 4・艦尾のカタパルト 2、重巡 バルチモア級（v0.13.1 IP1 でニューオーリンズ級から）＝8 インチ三連装 3＋
+//   中心線の 5 インチ連装 2＋舷の 5 インチ連装 4・艦尾のカタパルト 2、戦艦 ノースカロライナ級＝16 インチ三連装 3（26・35・77%）＋5 インチ連装 10、水上機母艦 カーチス＝5 インチ単装 4・煙突 1・格納庫・水上機の甲板。米の巡洋艦に発射管は無い。
 // - 背負い式の決まり・塔の段（tests/raid-capital-art と同じ決まり）。置き方（船体の内・≥ 2 単位・単系統の色）は tests/destroyer-art、R22 の輪郭は tests/ship-art、砲座は tests/gun-mounts。
 // - 絵の鍵と寸法: 段の絵は初めて使う時に 1 回（ストアのドック・殴り込みの戦闘の始めの tiers）。Boot は作らない。ブラックキャットの絵は翼幅 × 全長 × sprite_scale × 密度 2。
 // - source の pin: ally-capital-art-config は型だけを import・乱数なし・300 行以下。ブラックキャットの絵の毎フレームは確保しない。
@@ -18,7 +18,7 @@ import { raidSetup } from './raid-kit';
 
 const SS = gameData.hitRateModel.world.sprite_scale as number;
 const RF = getRaidRules(gameData).allies.refits;
-const US = [['cleveland', RF.cl.enemyId, 'cl'], ['neworleans', RF.ca.enemyId, 'ca'], ['northcarolina', RF.bb.enemyId, 'bb'], ['curtiss', RF.av.enemyId, 'av']] as const;
+const US = [['cleveland', RF.cl.enemyId, 'cl'], ['baltimore', RF.ca.enemyId, 'ca'], ['northcarolina', RF.bb.enemyId, 'bb'], ['curtiss', RF.av.enemyId, 'av']] as const;
 type UsKind = (typeof US)[number][0];
 const dims = (id: string): { L: number; B: number } => { const r = getEnemyRecord(gameData, id); return { L: r.length_m * SS, B: r.beam_m * SS }; };
 type Gun = Extract<DestroyerPart, { t: 'gun' }>;
@@ -38,16 +38,16 @@ const back = (p: { cy: number; len: number }): number => p.cy + p.len / 2;
 const towerOf = (parts: readonly DestroyerPart[], style: string): Part<'pagoda'> => ofType(parts, 'pagoda').find((p) => p.style === style)!;
 
 describe('鍵と形（v0.13.1 S2）', () => {
-  it('段の鍵 → 形（cl クリーブランド級・ca ニューオーリンズ級・bb ノースカロライナ級・av カーチス）。駆逐艦の段は今の青いフレッチャー級の鍵。密度 2・戦艦と巡洋艦の描き方', () => {
+  it('段の鍵 → 形（cl クリーブランド級・ca バルチモア級・bb ノースカロライナ級・av カーチス）。駆逐艦の段は今の青いフレッチャー級の鍵。密度 2・戦艦と巡洋艦の描き方', () => {
     expect(ALLY_TIER_TEX.dd).toBe('tex-destroyer-ally-us');
     for (const [kind, , tier] of US) {
       expect(shipArtKind(ALLY_TIER_TEX[tier]), tier).toBe(kind);
       expect(artTexDensity(ALLY_TIER_TEX[tier]), tier).toBe(2);
       expect(isCapitalKind(kind), kind).toBe(true);
     }
-    expect(Object.keys(ALLY_CAPITAL_ART).sort()).toEqual(['cleveland', 'curtiss', 'neworleans', 'northcarolina']);
+    expect(Object.keys(ALLY_CAPITAL_ART).sort()).toEqual(['baltimore', 'cleveland', 'curtiss', 'northcarolina']);
     expect([dims(RF.cl.enemyId), dims(RF.ca.enemyId), dims(RF.bb.enemyId), dims(RF.av.enemyId)]).toEqual([
-      { L: 371.8, B: 40.4 }, { L: 358.4, B: 37.6 }, { L: 444.2, B: 66 }, { L: 321.4, B: 42.2 },
+      { L: 371.8, B: 40.4 }, { L: 410.6, B: 43.2 }, { L: 444.2, B: 66 }, { L: 321.4, B: 42.2 },
     ]);
   });
 });
@@ -69,23 +69,21 @@ describe('見分けの鍵（並びは資料・位置は推定＝CHANGELOG の v0
     expect(back(g[2]!)).toBeLessThanOrEqual(front(tower) + 1e-9); // 前の 5 インチ連装は艦橋の前
     expect(SHIP_ART_LAYOUTS.cleveland.hull.at(-1)![1]).toBeGreaterThan(0.6); // 幅の広いトランサムの艦尾
   });
-  it('重巡 ニューオーリンズ級: 8 インチ三連装 3（2 番が背負い式・3 番は後ろ向き）・5 インチ単装 片舷 4・煙突 2・中央の両舷のカタパルト 2（煙突と格納庫の間）と右舷の水上機 1・発射管なし', () => {
-    const { L, B, parts } = planOf('neworleans');
+  it('重巡 バルチモア級（v0.13.1 IP1）: 8 インチ三連装 3（2 番が背負い式・3 番は後ろ向き）と中心線の 5 インチ連装 2（前は 2 番の上・後ろは 3 番の上）・舷の 5 インチ連装 片舷 2・煙突 2・艦尾の両舷のカタパルト 2 と水上機 1・艦尾のクレーン・発射管なし', () => {
+    const { L, B, parts } = planOf('baltimore');
     const g = turrets(parts, B);
-    expect(g.map((p) => [p.style, p.dir, p.lift])).toEqual([['triple', 1, 0], ['triple', 1, 1], ['triple', -1, 0]]);
+    expect(g.map((p) => [p.style, p.dir, p.lift])).toEqual([['triple', 1, 0], ['triple', 1, 1], ['twin', 1, 2], ['twin', -1, 2], ['triple', -1, 0]]);
     const side = sideGuns(parts);
-    expect(side).toHaveLength(8);
-    expect(side.every((p) => p.style === 'single5')).toBe(true);
-    expect(side.filter((p) => p.cx > B / 2)).toHaveLength(4);
-    const funnels = ofType(parts, 'funnel');
-    expect([funnels.length, ofType(parts, 'tubes').length]).toEqual([2, 0]);
+    expect(side.map((p) => [p.style, Math.sign(p.cx - B / 2)])).toEqual([['twin', 1], ['twin', -1], ['twin', 1], ['twin', -1]]);
+    expect([ofType(parts, 'funnel').length, ofType(parts, 'tubes').length]).toEqual([2, 0]);
     const cats = ofType(parts, 'catapult');
-    const hangar = towerOf(parts, 'neworleansAft');
-    expect(cats.map((p) => Math.sign(p.cx - B / 2)).sort()).toEqual([-1, 1]);
-    for (const c of cats) expect(front(c) > back(funnels[1]!) && back(c) < front(hangar)).toBe(true);
-    expect(ofType(parts, 'plane').map((p) => [p.bi, Math.sign(p.cx - B / 2)])).toEqual([[true, 1]]);
-    expect(front(g[2]!)).toBeGreaterThan(back(hangar)); // 3 番は格納庫の後ろ
-    expect(L / B).toBeGreaterThan(9); // 179.2 × 18.8 m
+    expect(cats.map((p) => [Math.sign(p.cx - B / 2), p.cy > 0.85 * L])).toEqual([[1, true], [-1, true]]);
+    for (const c of cats) expect(front(c)).toBeGreaterThan(back(g[4]!) + g[4]!.barrel - 1e-9); // カタパルトは 3 番の砲身の後ろ
+    expect(ofType(parts, 'plane').map((p) => p.bi)).toEqual([true]);
+    expect(ofType(parts, 'crane').map((p) => p.y0 / L > 0.95)).toEqual([true]);
+    expect(back(g[2]!)).toBeLessThanOrEqual(front(towerOf(parts, 'baltimore')) + 1e-9); // 前の 5 インチ連装は艦橋の前
+    expect(g[0]!.w).toBeGreaterThan(turrets(planOf('cleveland').parts, dims(RF.cl.enemyId).B)[0]!.w); // 8 インチの砲塔は軽巡の 6 インチより大きい
+    expect(L / B).toBeGreaterThan(9); // 205.3 × 21.6 m
   });
   it('戦艦 ノースカロライナ級: 16 インチ三連装 3（長さの 26・35・77%。2 番が背負い式）・5 インチ連装 片舷 5・煙突 2・塔の艦橋は 2 番の後ろ・艦尾の両舷のカタパルト 2 と水上機 1（単葉）・艦尾のクレーン', () => {
     const { L, B, parts } = planOf('northcarolina');
@@ -118,9 +116,9 @@ describe('見分けの鍵（並びは資料・位置は推定＝CHANGELOG の v0
     expect(ofType(parts, 'plane').filter((p) => p.cy > front(deck!) && p.cy < back(deck!))).toHaveLength(1);
     expect([ofType(parts, 'catapult').length, ofType(parts, 'tubes').length, sideGuns(parts).length]).toEqual([0, 0, 0]);
   });
-  it('大きさの順（記録の寸法）: 戦艦 ＞ 軽巡 ＞ 重巡 ＞ 水上機母艦の長さ・戦艦がいちばん幅広い（改装で艦が大きくなるのが見える＝ドックは同じ縮尺）', () => {
+  it('大きさの順（記録の寸法。v0.13.1 IP1 のユーザーの感想「重巡が軽巡より小さいんだけど仕様？」でバルチモア級へ）: 戦艦 ＞ 重巡 ＞ 軽巡 ＞ 水上機母艦の長さ・戦艦がいちばん幅広い（改装で艦が大きくなる＝ドックは同じ縮尺）', () => {
     const [cl, ca, bb, av] = US.map(([, id]) => dims(id));
-    expect(bb!.L > cl!.L && cl!.L > ca!.L && ca!.L > av!.L).toBe(true);
+    expect(bb!.L > ca!.L && ca!.L > cl!.L && cl!.L > av!.L).toBe(true);
     expect(bb!.B).toBeGreaterThan(Math.max(cl!.B, ca!.B, av!.B));
     expect(cl!.L).toBeGreaterThan(dims(getRaidRules(gameData).allies.enemyId).L);
   });
@@ -144,7 +142,7 @@ describe('背負い式と塔（tests/raid-capital-art と同じ決まり）', ()
         over.push([g.indexOf(a), g.indexOf(b)]);
       }
     }
-    const want: Record<UsKind, number[][]> = { cleveland: [[1, 0], [2, 1], [3, 4], [4, 5]], neworleans: [[1, 0]], northcarolina: [[1, 0]], curtiss: [] };
+    const want: Record<UsKind, number[][]> = { cleveland: [[1, 0], [2, 1], [3, 4], [4, 5]], baltimore: [[1, 0], [2, 1]], northcarolina: [[1, 0]], curtiss: [] };
     expect(over).toEqual(want[kind]);
     const last = Math.max(...g.map((p) => parts.indexOf(p)));
     for (const p of parts) if (p.t === 'pagoda' || p.t === 'stack' || p.t === 'funnel' || p.t === 'mast' || p.t === 'crane') expect(parts.indexOf(p), p.t).toBeGreaterThan(last);
@@ -199,7 +197,7 @@ describe('絵の鍵と寸法（初めて使う時に 1 回）', () => {
   it('段の絵: 使う段だけ 1 回ずつ（同じ段は 1 枚・駆逐艦の段は Boot の絵のまま）。画素は hullTexSize(記録 × sprite_scale) × 密度 2・味方の青で細部まで', () => {
     const made: Made = [];
     expect(art.ensureAllyTierTextures(fakeScene(made, BOOT_KEYS), gameData, ['dd', 'cl', 'ca', 'bb', 'av', 'cl'])).toBe(4);
-    expect(made.map((m) => m.key)).toEqual(['tex-ally-cruiser-cleveland', 'tex-ally-cruiser-new-orleans', 'tex-ally-battleship-north-carolina', 'tex-ally-tender-curtiss']);
+    expect(made.map((m) => m.key)).toEqual(['tex-ally-cruiser-cleveland', 'tex-ally-cruiser-baltimore', 'tex-ally-battleship-north-carolina', 'tex-ally-tender-curtiss']);
     for (const m of made) {
       const [, id] = US.find(([k]) => shipArtKind(m.key) === k)!;
       const { L, B } = dims(id);
@@ -214,7 +212,7 @@ describe('絵の鍵と寸法（初めて使う時に 1 回）', () => {
   it('殴り込みの戦闘の始め: 出撃の段（tiers）があれば駆逐艦でない段の絵も（段の番号の重なりは 1 枚）。tiers の無い夜は今までどおり', () => {
     const made: Made = [];
     expect(ensureRaidTextures(fakeScene(made, BOOT_KEYS), gameData, raidSetup(1), [0, 2, 4, 2])).toBe(2);
-    expect(made.map((m) => m.key)).toEqual(['tex-ally-cruiser-new-orleans', 'tex-ally-tender-curtiss']);
+    expect(made.map((m) => m.key)).toEqual(['tex-ally-cruiser-baltimore', 'tex-ally-tender-curtiss']);
     const none: Made = [];
     expect(ensureRaidTextures(fakeScene(none, BOOT_KEYS), gameData, raidSetup(1))).toBe(0);
     expect(ensureRaidTextures(fakeScene(none, BOOT_KEYS), gameData, raidSetup(1), [0, 0, 0, 0])).toBe(0);

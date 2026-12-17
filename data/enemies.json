@@ -1864,17 +1864,17 @@
       "notes": "v0.13.1 S2。殴り込みの友軍艦の改装の段（軽巡）。ストアのドックで駆逐艦から改装する。13 任務は使わない。"
     },
     {
-      "id": "us_cruiser_new_orleans",
+      "id": "us_cruiser_baltimore",
       "faction": "USN",
-      "name_ja": "米重巡（ニューオーリンズ級）",
+      "name_ja": "米重巡（バルチモア級）",
       "ship_class": "heavy_cruiser",
-      "length_m": 179.2,
-      "beam_m": 18.8,
-      "speed_max_kt": 32.7,
+      "length_m": 205.3,
+      "beam_m": 21.6,
+      "speed_max_kt": 33,
       "speed_typical_kt": 20,
       "turn_rate_deg_s": 1.1,
       "accel_mps2": 0.2,
-      "hull_hp": 1000,
+      "hull_hp": 1100,
       "hull_circles": 7,
       "torpedo_hits_to_sink": 2,
       "guns": [
@@ -1894,8 +1894,8 @@
         {
           "id": "sec_127mm",
           "count": 4,
-          "range_m": 13000,
-          "effective_night_m": 3500,
+          "range_m": 16000,
+          "effective_night_m": 4000,
           "rof_per_min": 10,
           "damage": 30,
           "shell_speed_mps": 400,
@@ -1943,12 +1943,12 @@
         "edge_turn_margin_m": 700
       },
       "source": {
-        "length_m・beam_m・speed_max_kt": "historical (ニューオーリンズ級 全長 179.2 m・幅 18.8 m・32.7 kt〔Hyperwar は 32.5〕。8 インチ 55 口径 3 連装 3 基 9 門・5 インチ 25 口径 8 門。魚雷は積まない。米の巡洋艦で夜戦が最も多い級〔サボ島・エスペランス岬・第三次ソロモン・タサファロング・スリガオ〕〔Wikipedia・NavWeaps・Hyperwar・NHHC の検索の抜粋〕)",
-        "guns": "design (v0.13.1 S2。殴り込みの友軍艦の重巡の段。8 インチ 9 門は全部が舷側を向く。1 発 95 は最上・妙高型の 20.3 cm〔100〕の弾の重さの比〔米 118 kg・日本 126 kg〕・2.5 発/分は公称 3〜4 発の夜の実際を見込んだ値。5 インチ 25 口径は 4 門として射程を短くした。数は模擬で較正する＝CHANGELOG v0.13.1)",
-        "hull_hp・hull_circles・torpedo_hits_to_sink": "design (v0.13.1 S2。船体 1,000 は最上と同じ。九三式 2 本で沈む〔タサファロングでノーザンプトンは 2 本で沈み、ニューオーリンズ・ペンサコーラは 1 本で生き残った〕)",
+        "length_m・beam_m・speed_max_kt": "historical (バルチモア級 全長 205.3 m・幅 21.6 m・33 kt。8 インチ 55 口径 3 連装 3 基 9 門〔前 2・後ろ 1〕・5 インチ 38 口径 連装 6 基 12 門〔中心線 2・舷 4〕・40 mm 四連装 12・艦尾の両舷のカタパルト 2 と艦尾の格納庫。1943 年 4 月から就役し、太平洋の空母部隊の護衛と艦砲射撃に就いた。魚雷は積まない。夜に PT と並んで水上戦をした記録は無い＝ゲームの想定〔Wikipedia・NavSource・NavWeaps の検索の抜粋〕。v0.13.1 IP1 でニューオーリンズ級〔179.2 m＝軽巡のクリーブランド級 185.9 m より短い〕から替えた＝ユーザーの決め U-A21「バルチモア級に替える」)",
+        "guns": "design (v0.13.1 S2・IP1。殴り込みの友軍艦の重巡の段。8 インチ 9 門は全部が舷側を向く。1 発 95 は最上・妙高型の 20.3 cm〔100〕の弾の重さの比・2.5 発/分は公称 3〜4 発の夜の実際を見込んだ値。5 インチ 38 口径 12 門は口 4〔us_cruiser_cleveland と同じ値〕。数は模擬で較正する＝CHANGELOG v0.13.1)",
+        "hull_hp・hull_circles・torpedo_hits_to_sink": "design (v0.13.1 IP1。船体 1,100 は最上 1,000 と戦艦の間〔基準排水量 14,500 t＝ニューオーリンズ級の 1.5 倍〕。九三式 2 本で沈む〔キャンベラは魚雷 1 本で航行不能〕)",
         "others": "design (us_cruiser_cleveland と同じ)"
       },
-      "notes": "v0.13.1 S2。殴り込みの友軍艦の改装の段（重巡）。軽巡から改装する。13 任務は使わない。"
+      "notes": "v0.13.1 S2・IP1。殴り込みの友軍艦の改装の段（重巡）。軽巡から改装する。13 任務は使わない。"
     },
     {
       "id": "us_battleship_north_carolina",

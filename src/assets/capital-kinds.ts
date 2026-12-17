@@ -1,6 +1,6 @@
 // v0.10.4 S1（殴り込みの新しい艦の絵）: 戦艦・巡洋艦の形ごとの細部の読み口（Phaser にも Canvas にも依らない）。13 任務の扶桑型・最上は config/capital-layout-config と
 // capital-art-config の表のまま（今の絵は 1 本の線も同じ）、殴り込みの金剛型・大和型・妙高型・長良型は config/raid-capital-art-config の表。
-// v0.13.1 S2: 殴り込みの米の友軍艦（クリーブランド級・ニューオーリンズ級・ノースカロライナ級・カーチス）は config/ally-capital-art-config の表。
+// v0.13.1 S2: 殴り込みの米の友軍艦（クリーブランド級・バルチモア級・ノースカロライナ級・カーチス）は config/ally-capital-art-config の表。
 // 読むのは置き方と描き方（起動時と殴り込みの戦闘の始め・ストアのドックの始めだけ。毎フレームではない）。
 import { ALLY_CAPITAL_ART, ALLY_TOWER_ROWS } from '../config/ally-capital-art-config';
 import { BREAKWATER, PLANK_ZONE } from '../config/capital-art-config';

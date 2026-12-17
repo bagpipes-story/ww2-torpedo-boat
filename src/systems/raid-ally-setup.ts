@@ -17,10 +17,10 @@ export interface RaidAllySetups {
   readonly allySpotted: readonly GunneryParams[];
 }
 
-function gunTier(r: RaidGunTierRule): RaidAllyTier {
+function gunTier(r: RaidGunTierRule, edgeMarginM: number): RaidAllyTier {
   return {
-    holdRangeM: r.holdRangeM, gunRangeM: r.gunRangeM, sightM: r.sightM, detectFactor: r.detectFactor, shellPool: r.shellPool, torpedoes: 0, torpedoHitsToSink: r.torpedoHitsToSink, stayBack: false, blackCats: 0,
-    targetBias: r.targetBias,
+    holdRangeM: r.holdRangeM, gunRangeM: r.gunRangeM, sightM: r.sightM, detectFactor: r.detectFactor, shellPool: r.shellPool, torpedoes: r.torpedoes, torpedoHitsToSink: r.torpedoHitsToSink, stayBack: false, blackCats: 0,
+    targetBias: r.targetBias, speedFactor: 1, edgeMarginM, torpedoRangeM: r.torpedoRangeM,
   };
 }
 
@@ -37,12 +37,15 @@ export function raidAllySetups(rules: RaidRules, ally: RaidShipKit, kitOf: (enem
   const allyTiers: RaidAllyTier[] = [];
   allyTiers[RAID_TIER_DD] = {
     holdRangeM: al.holdRangeM, gunRangeM: al.gunRangeM, sightM: al.sightM, detectFactor: al.detectFactor, shellPool: al.shellPool, torpedoes: al.torpedoes,
-    torpedoHitsToSink: rules.enemy.torpedoAttack.hitsToSinkAlly, stayBack: false, blackCats: 0, targetBias: 1,
+    torpedoHitsToSink: rules.enemy.torpedoAttack.hitsToSinkAlly, stayBack: false, blackCats: 0, targetBias: 1, speedFactor: 1, edgeMarginM: 0, torpedoRangeM: al.torpedoRangeM,
   };
-  allyTiers[RAID_TIER_CL] = gunTier(rf.cl);
-  allyTiers[RAID_TIER_CA] = gunTier(rf.ca);
-  allyTiers[RAID_TIER_BB] = gunTier(rf.bb);
-  allyTiers[RAID_TIER_AV] = { holdRangeM: 0, gunRangeM: 0, sightM: 0, detectFactor: rf.av.detectFactor, shellPool: 1, torpedoes: 0, torpedoHitsToSink: rf.av.torpedoHitsToSink, stayBack: true, blackCats: rf.av.blackCats, targetBias: 1 };
+  allyTiers[RAID_TIER_CL] = gunTier(rf.cl, rf.edgeMarginM);
+  allyTiers[RAID_TIER_CA] = gunTier(rf.ca, rf.edgeMarginM);
+  allyTiers[RAID_TIER_BB] = gunTier(rf.bb, rf.edgeMarginM);
+  allyTiers[RAID_TIER_AV] = {
+    holdRangeM: rf.av.standoffM, gunRangeM: 0, sightM: 0, detectFactor: rf.av.detectFactor, shellPool: 1, torpedoes: 0, torpedoHitsToSink: rf.av.torpedoHitsToSink, stayBack: true, blackCats: rf.av.blackCats,
+    targetBias: 1, speedFactor: rf.av.speedFactor, edgeMarginM: rf.edgeMarginM, torpedoRangeM: 0,
+  };
   const spot = rf.blackCat.spotDispersionFactor;
   const allySpotted = allyKits.map((k): GunneryParams => ({ ...k.gunnery, guns: k.gunnery.guns.map((g) => ({ ...g, dispersionM: g.dispersionM * spot })) }));
   return { allyKits, allyTiers, allySpotted };

@@ -4,7 +4,7 @@ export type AllyTierArtId = 'dd' | 'cl' | 'ca' | 'bb' | 'av';
 export const ALLY_TIER_TEX: Readonly<Record<AllyTierArtId, string>> = {
   dd: 'tex-destroyer-ally-us',
   cl: 'tex-ally-cruiser-cleveland',
-  ca: 'tex-ally-cruiser-new-orleans',
+  ca: 'tex-ally-cruiser-baltimore',
   bb: 'tex-ally-battleship-north-carolina',
   av: 'tex-ally-tender-curtiss',
 };

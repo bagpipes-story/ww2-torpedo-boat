@@ -16,7 +16,7 @@ import {
   RAID_MENU_DOCTRINE_LABEL_JA, RAID_MENU_DOCTRINE_LABEL_Y, RAID_MENU_DOCTRINE_PX, RAID_MENU_FORCE_LABEL_Y, RAID_MENU_FORCE_PX, RAID_MENU_LABEL_PX, RAID_MENU_LEAD_JA, RAID_MENU_LEAD_PX, RAID_MENU_LEAD_Y,
   RAID_MENU_LOADOUT_DEFAULT_SUB_JA, RAID_MENU_LOADOUT_PX, RAID_MENU_LOADOUT_SUB_MAX_PX, RAID_MENU_LOADOUT_SUB_PX, RAID_MENU_SORTIE_JA, RAID_MENU_SORTIE_PX, RAID_MENU_STAGE_STATE_PX, RAID_MENU_STAGE_SUB_PX, RAID_MENU_STAGE_TITLE_PX, RAID_MENU_STORE_JA,
   RAID_MENU_FORCE_CARD_W, RAID_MENU_STORE_PX, RAID_MENU_STORE_SUB_PX, RAID_MENU_TITLE_JA, RAID_MENU_TITLE_PX, RAID_MENU_TITLE_X, RAID_MENU_TITLE_Y, raidMenuBackRect, raidMenuDescWrap, raidMenuDoctrineRect, raidMenuForceRects,
-  RAID_MENU_DOCK_PAD_X, RAID_MENU_DOCK_PX, RAID_MENU_DOCK_SUB_JA, RAID_MENU_DOCK_SUB_PX, raidMenuDockRect, raidMenuLoadoutRect, raidMenuSortieRect, raidMenuStageRects, raidMenuStoreRect, type RaidMenuRect,
+  RAID_MENU_DOCK_PAD_X, raidMenuDockTitlePx, RAID_MENU_DOCK_SUB_JA, RAID_MENU_DOCK_SUB_PX, raidMenuDockRect, raidMenuLoadoutRect, raidMenuSortieRect, raidMenuStageRects, raidMenuStoreRect, type RaidMenuRect,
 } from '../config/raid-menu-config';
 import { DOCK_CLASS_JA, DOCK_EMPTY_JA } from '../config/store-dock-config';
 import { raidEffectiveGear } from '../config/raid-loadout';
@@ -144,7 +144,7 @@ export class RaidMenuScene extends Phaser.Scene {
       const t = RAID_TIER_IDS[this.dockTiers[k] ?? 0] ?? 'dd'; // v0.13.1 S2: ドックの艦の級（改装の段）
       const title = on ? pick(DOCK_CLASS_JA[t], RAID_MENU_EN.dockClass[t]) : pick(DOCK_EMPTY_JA, RAID_MENU_EN.dockEmpty);
       const b = this.button(
-        { ...raidMenuDockRect(k, dmax), title, titlePx: RAID_MENU_DOCK_PX, sub: isEn() ? RAID_MENU_EN.dockSub(k + 1) : RAID_MENU_DOCK_SUB_JA(k + 1), subPx: RAID_MENU_DOCK_SUB_PX, padX: RAID_MENU_DOCK_PAD_X, name: `dock-${k + 1}` },
+        { ...raidMenuDockRect(k, dmax), title, titlePx: raidMenuDockTitlePx(title, k, dmax), sub: isEn() ? RAID_MENU_EN.dockSub(k + 1) : RAID_MENU_DOCK_SUB_JA(k + 1), subPx: RAID_MENU_DOCK_SUB_PX, padX: RAID_MENU_DOCK_PAD_X, name: `dock-${k + 1}` },
         () => this.setDocks(this.docks ^ (1 << k)),
       );
       b.setEnabled(on);

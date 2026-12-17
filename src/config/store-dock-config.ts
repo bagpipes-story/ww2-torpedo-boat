@@ -17,8 +17,11 @@ export const DOCK_ALTAR_STEP = 3;
 export const DOCK_KEEL_W = 6;
 export const DOCK_KEEL_H = 4;
 export const DOCK_KEEL_PITCH = 14;
-/** 艦の縮尺（px/m。戦艦 ノースカロライナ級 222 m が渠底 330 − 2 × 8 に収まる＝S3）と、扉船から艦首までの間 */
-export const DOCK_PX_PER_M = 1.42;
+/**
+ * 艦の縮尺（px/m）と、扉船から艦首までの間。v0.13.1 IP1（ユーザーの S2 の実機の感想「ドッグの絵で戦艦がはみ出してしまってる」）: S1 の 1.42 では戦艦 ノースカロライナ級 222 m が
+ * 315 px で、扉船の後の 8 px から渠の奥の段（内へ 3 px ずつ 2 段）にかかっていた → 1.28（戦艦 284 px・奥の段まで 30 px 余る。駆逐艦 147・軽巡 238・重巡 263 px＝改装ごとに大きくなる）
+ */
+export const DOCK_PX_PER_M = 1.28;
 export const DOCK_SHIP_GAP = 8;
 /** 岸壁のドックの番号（塗った字。中心は渠底の右端から 22）と、艦の級・状態の字の左端（渠底の右端から 48）と右の余白 */
 export const DOCK_NUMBER_DX = 22;
@@ -54,7 +57,7 @@ export const DOCK_NUMBER_COLOR = '#d9dee4';
 /** 語（日本語。英語は i18n/en/store の DOCK_EN） */
 export const DOCK_NAME_JA = (n: number): string => `第 ${n} ドック`;
 export const DOCK_CLASS_JA = { dd: '駆逐艦', cl: '軽巡', ca: '重巡', bb: '戦艦', av: '水上機母艦' } as const;
-export const DOCK_CLASS_FULL_JA = { dd: '駆逐艦（フレッチャー級）', cl: '軽巡（クリーブランド級）', ca: '重巡（ニューオーリンズ級）', bb: '戦艦（ノースカロライナ級）', av: '水上機母艦（カーチス）' } as const;
+export const DOCK_CLASS_FULL_JA = { dd: '駆逐艦（フレッチャー級）', cl: '軽巡（クリーブランド級）', ca: '重巡（バルチモア級）', bb: '戦艦（ノースカロライナ級）', av: '水上機母艦（カーチス）' } as const;
 export const DOCK_EMPTY_JA = '未配備';
 export const DOCK_DEPLOYED_JA = '配備済み';
 export const DOCK_DEPLOY_JA = '配備する';
@@ -66,20 +69,20 @@ export const DOCK_WHERE_JA = '使う所: 殴り込み（編成の画面でドッ
 export const dockDeployedDescJa = (n: number, cls: string, stats: string, role: string, next: string): string => `${DOCK_NAME_JA(n)} ・ ${cls}: ${stats}。 ${role}\n${next}`;
 /** 段ごとの値（魚雷と船体の数は data から）と働き（ユーザーの決め U-A19・U-A20） */
 export const dockStatsJa = (ship: 'dd' | 'cl' | 'ca' | 'bb' | 'av', torpedoes: number, hull: string): string =>
-  ship === 'dd' ? `魚雷 ${torpedoes} 本・船体 ${hull}` : ship === 'cl' ? `6 インチ砲・船体 ${hull}` : ship === 'ca' ? `8 インチ砲・船体 ${hull}` : ship === 'bb' ? `16 インチ砲・船体 ${hull}` : `ブラックキャット 2 機・船体 ${hull}`;
+  ship === 'dd' ? `魚雷 ${torpedoes} 本・船体 ${hull}` : ship === 'cl' ? `6 インチ砲・魚雷 ${torpedoes} 本・船体 ${hull}` : ship === 'ca' ? `8 インチ砲・魚雷 ${torpedoes} 本・船体 ${hull}` : ship === 'bb' ? `16 インチ砲・船体 ${hull}` : `ブラックキャット 2 機・船体 ${hull}`;
 export const DOCK_ROLE_JA = {
   dd: '自動で動き、照らされた敵の駆逐艦を砲で撃つ。',
-  cl: '魚雷は積まず、輪の上から敵の駆逐艦・軽巡・水上機母艦を砲で撃つ。',
-  ca: '巡洋艦まで砲で撃ち、旗艦が重巡の面は旗艦にも効く。',
+  cl: '魚雷の後は敵の駆逐艦・軽巡・水上機母艦を砲で撃つ。',
+  ca: '魚雷の後は巡洋艦まで砲で撃つ（旗艦が重巡の面は旗艦にも）。',
   bb: '戦艦と旗艦まで砲で撃ち、旗艦への命中は沈むまでの魚雷の本数を削る。',
-  av: '後ろに残って撃たず、 ブラックキャットが照明弾と爆弾で敵の見張りを引きつけ、 味方の艦の砲を観測する。',
+  av: '撃たずに戦域を遠巻きに回り、 ブラックキャットが照明弾と爆弾で敵の見張りを引きつけ、 味方の艦の砲を観測する。',
 } as const;
 /** 次の改装の行（改装した艦の働きを短く。重巡は 2 つのどちらか 1 つ・最終段は「最終段」） */
 const NEXT_ROLE_JA = {
-  cl: '軽巡（クリーブランド級）＝6 インチ砲で駆逐艦・軽巡を撃つ（魚雷なし）',
-  ca: '重巡（ニューオーリンズ級）＝8 インチ砲で巡洋艦まで撃つ',
+  cl: '軽巡（クリーブランド級）＝魚雷と 6 インチ砲で駆逐艦・軽巡を撃つ',
+  ca: '重巡（バルチモア級）＝魚雷と 8 インチ砲で巡洋艦まで撃つ',
   bb: '戦艦（ノースカロライナ級）＝16 インチ砲で戦艦と旗艦まで撃つ',
-  av: '水上機母艦（カーチス）＝ブラックキャットが敵の見張りを引きつけ、砲を観測',
+  av: '水上機母艦（カーチス）＝ブラックキャットが見張りを引きつける',
 } as const;
 export const DOCK_NEXT_JA = {
   dd: `次の改装: ${NEXT_ROLE_JA.cl}`,

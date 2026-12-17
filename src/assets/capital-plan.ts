@@ -13,11 +13,11 @@ import type { CapitalKind, DestroyerPart, DestroyerPlan } from './destroyer-plan
 
 /**
  * 戦艦・重巡の形か（鍵 → 形の表の値。ほかは駆逐艦の destroyerPlan）。v0.10.4 S1 から殴り込みの金剛型・大和型・妙高型・長良型も・S2c から水上機母艦 日進も・
- * v0.13.1 S2 から殴り込みの米の友軍艦（軽巡 クリーブランド級・重巡 ニューオーリンズ級・戦艦 ノースカロライナ級・水上機母艦 カーチス）も
+ * v0.13.1 S2 から殴り込みの米の友軍艦（軽巡 クリーブランド級・重巡 バルチモア級・戦艦 ノースカロライナ級・水上機母艦 カーチス）も
  */
 export function isCapitalKind(kind: string): kind is CapitalKind {
   return kind === 'fuso' || kind === 'mogami' || kind === 'kongo' || kind === 'yamato' || kind === 'myoko' || kind === 'nagara' || kind === 'nisshin'
-    || kind === 'cleveland' || kind === 'neworleans' || kind === 'northcarolina' || kind === 'curtiss';
+    || kind === 'cleveland' || kind === 'baltimore' || kind === 'northcarolina' || kind === 'curtiss';
 }
 
 /** 斜めの矩形（幅 a × 長さ b を ang 度）の外の箱の [w, len] */

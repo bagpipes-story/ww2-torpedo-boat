@@ -82,7 +82,7 @@ export function raidEventEn(kind: number, a: number, b: number): string {
     case RAID_EV_BOAT_SUNK: return RAID_EVENT_EN.boatSunk(a + 1, b);
     case RAID_EV_ALLY_SUNK: return RAID_EVENT_EN.allySunk(a + 1, b);
     case RAID_EV_SHOT_DOWN: return RAID_EVENT_EN.shotDown;
-    case RAID_EV_LAUNCH: return a < 0 ? RAID_EVENT_EN.allyLaunch : RAID_EVENT_EN.launch(a + 1);
+    case RAID_EV_LAUNCH: return a < 0 ? (b === 0 ? RAID_EVENT_EN.allyLaunch : RAID_EVENT_EN.allyLaunchTier(b)) : RAID_EVENT_EN.launch(a + 1);
     case RAID_EV_BOARD: return RAID_EVENT_EN.board(a + 1);
     case RAID_EV_MANUAL: return RAID_EVENT_EN.manual(a + 1);
     case RAID_EV_AUTO: return RAID_EVENT_EN.auto(a + 1);

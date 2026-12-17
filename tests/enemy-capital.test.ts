@@ -25,7 +25,7 @@ describe('今の記録と data は main 0176202 のまま（新しい記録・�
     // v0.10.4 S0: 殴り込みの 4 記録（金剛型・大和型・妙高型・長良型）を末尾に足した（今の 19 記録の字と並びは同じ）。S2c で水上機母艦 日進をその後ろに
     expect(ids.slice(19)).toEqual([
       'ijn_battleship_kongo', 'ijn_battleship_yamato', 'ijn_cruiser_myoko', 'ijn_cruiser_nagara', 'ijn_seaplane_tender_nisshin',
-      'us_cruiser_cleveland', 'us_cruiser_new_orleans', 'us_battleship_north_carolina', 'us_seaplane_tender_curtiss', // v0.13.1 S2: 殴り込みの友軍艦の改装の段
+      'us_cruiser_cleveland', 'us_cruiser_baltimore', 'us_battleship_north_carolina', 'us_seaplane_tender_curtiss', // v0.13.1 S2: 殴り込みの友軍艦の改装の段
     ]);
     expect(ids.length).toBe(28); // v0.13.1 S2: ＋米の 4 艦
   });

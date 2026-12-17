@@ -31,10 +31,10 @@ const run = (w: RaidWorld, steps = Infinity): RaidWorld => {
 };
 
 describe('data（raid.json の allies.refits・store.json の改装の品・enemies.json の米の 4 艦）', () => {
-  it('段の記録は艦種が段の名と同じ・船体は data の値（軽巡 900・重巡 1,000・戦艦 2,200・母艦 800）', () => {
+  it('段の記録は艦種が段の名と同じ・船体は data の値（軽巡 900・重巡 1,100〔v0.13.1 IP1 のバルチモア級〕・戦艦 2,200・母艦 800）', () => {
     const rf = RAID_RULES.allies.refits;
-    expect([rf.cl.enemyId, rf.ca.enemyId, rf.bb.enemyId, rf.av.enemyId]).toEqual(['us_cruiser_cleveland', 'us_cruiser_new_orleans', 'us_battleship_north_carolina', 'us_seaplane_tender_curtiss']);
-    expect([rf.cl, rf.ca, rf.bb, rf.av].map((t) => raidHullHp(gameData, t.enemyId))).toEqual([900, 1000, 2200, 800]);
+    expect([rf.cl.enemyId, rf.ca.enemyId, rf.bb.enemyId, rf.av.enemyId]).toEqual(['us_cruiser_cleveland', 'us_cruiser_baltimore', 'us_battleship_north_carolina', 'us_seaplane_tender_curtiss']);
+    expect([rf.cl, rf.ca, rf.bb, rf.av].map((t) => raidHullHp(gameData, t.enemyId))).toEqual([900, 1100, 2200, 800]);
     expect(getEnemyRecord(gameData, rf.bb.enemyId).length_m).toBe(222.1);
     // 口径で広がる（U-A19）: 前の段の艦種を含み、戦艦だけが戦艦を撃つ
     expect(rf.cl.gunTargetClasses).toEqual(['destroyer', 'light_cruiser', 'seaplane_tender']);
@@ -48,7 +48,7 @@ describe('data（raid.json の allies.refits・store.json の改装の品・enem
     for (let n = 1; n <= 4; n++) {
       const of = (t: string) => refits.find((a) => a.dock === n && a.tier === t)!;
       expect([of('cl').requires, of('ca').requires, of('bb').requires, of('av').requires]).toEqual([DDS[n - 1], of('cl').id, of('ca').id, of('ca').id]);
-      expect([of('cl').price, of('ca').price, of('bb').price, of('av').price]).toEqual([12000, 16000, 20000, 20000]);
+      expect([of('cl').price, of('ca').price, of('bb').price, of('av').price]).toEqual([12000, 28000, 45000, 35000]); // v0.13.1 IP1（ユーザーの感想「重巡、戦艦への改装費用はもっと高くていいです」）
     }
     expect(raidAllyCards(DDS, ALLIES).some((a) => a.kind === 'refit')).toBe(false);
   });
@@ -100,7 +100,10 @@ describe('段ごとの値と撃ってよい段（U-A19）', () => {
     const al = RAID_RULES.allies;
     expect([t.holdRangeM, t.gunRangeM, t.sightM, t.detectFactor, t.shellPool, t.torpedoes, t.targetBias, t.stayBack]).toEqual([al.holdRangeM, al.gunRangeM, al.sightM, al.detectFactor, al.shellPool, al.torpedoes, 1, false]);
     expect(RAID_SETUP.allyKits[RAID_TIER_DD]).toBe(RAID_SETUP.ally);
-    expect([RAID_TIER_CL, RAID_TIER_CA, RAID_TIER_BB, RAID_TIER_AV].map((k) => RAID_SETUP.allyTiers[k]!.torpedoes)).toEqual([0, 0, 0, 0]); // 魚雷は駆逐艦の段だけ
+    // v0.13.1 IP1（ユーザーの感想「重巡と軽巡は雷撃して欲しい」）: 軽巡と重巡は allies.refits の本数（駆逐艦の本数以下＝魚雷のプールに収まる）・戦艦と母艦は 0。縁を避けるのは改装した段だけ
+    expect([RAID_TIER_CL, RAID_TIER_CA, RAID_TIER_BB, RAID_TIER_AV].map((k) => RAID_SETUP.allyTiers[k]!.torpedoes)).toEqual([8, 8, 0, 0]);
+    expect(Math.max(RAID_RULES.allies.refits.cl.torpedoes, RAID_RULES.allies.refits.ca.torpedoes)).toBeLessThanOrEqual(al.torpedoes);
+    expect([RAID_TIER_DD, RAID_TIER_CL, RAID_TIER_CA, RAID_TIER_BB, RAID_TIER_AV].map((k) => RAID_SETUP.allyTiers[k]!.edgeMarginM > 0)).toEqual([false, true, true, true, true]);
   });
   it('駆逐艦のビットは今の allyGunTargets・旗艦は戦艦の段（戦艦の旗艦）か重巡の段から（重巡の旗艦＝3・8 面）', () => {
     for (let n = 1; n <= 12; n++) {
@@ -153,12 +156,12 @@ describe('世界（段ごとの艦・旗艦への砲撃・ブラックキャッ�
     expect(boomAfter(0)).toBe(true);
     expect(boomAfter(2)).toBe(false);
   });
-  it('水上機母艦は動かず撃たない・ブラックキャットが輪に着いて航過し、見張りを落とす', () => {
+  it('水上機母艦は撃たず（v0.13.1 IP1 から戦域を遠巻きに回る＝tests/raid-refit-ip1）・ブラックキャットが輪に着いて航過し、見張りを落とす', () => {
     const w = createRaidWorld(RAID_SETUP, raidForceOf(2, 1, 'auto', [1], [RAID_TIER_AV]), 5);
     const x0 = w.allies[0]!.state.x;
     expect(w.cats!.cats).toHaveLength(2);
     run(w, 60 * 90);
-    expect(w.allies[0]!.state.x).toBe(x0);
+    expect(w.allies[0]!.state.x).not.toBe(x0);
     expect(w.allies[0]!.gunHits).toBe(0);
     expect(w.cats!.onStation).toBeGreaterThan(0);
     expect(w.cats!.runs).toBeGreaterThan(0);

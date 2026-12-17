@@ -4,10 +4,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { gameData } from '../src/config/game-data';
+import { gameData, getEnemyRecord } from '../src/config/game-data';
 import { getRaidAllyCatalogue } from '../src/config/raid-store-data';
-import { raidMenuDockRect, raidMenuForceRects, RAID_MENU_DOCK_PAD_X, RAID_MENU_DOCK_PX, RAID_MENU_DOCK_SUB_JA, RAID_MENU_DOCK_SUB_PX } from '../src/config/raid-menu-config';
-import { DOCK_CLASS_JA, DOCK_EMPTY_JA } from '../src/config/store-dock-config';
+import { raidMenuDockRect, raidMenuDockTitlePx, raidMenuForceRects, RAID_MENU_DOCK_PAD_X, RAID_MENU_DOCK_PX, RAID_MENU_DOCK_SUB_JA, RAID_MENU_DOCK_SUB_PX } from '../src/config/raid-menu-config';
+import { DOCK_ALTAR_STEP, DOCK_BASIN_W, DOCK_CLASS_JA, DOCK_EMPTY_JA, DOCK_PX_PER_M, DOCK_SHIP_GAP } from '../src/config/store-dock-config';
 import { raidDockOfItem, raidDocksOfStore } from '../src/core/raid-docks';
 import { createRaidEventLog, RAID_EV_ALLY_SUNK, RAID_EV_ALLY_TORPEDOED } from '../src/core/raid-events';
 import { raidDockCount, raidDockMask, raidDocksOf } from '../src/core/raid-progress';
@@ -38,6 +38,18 @@ describe('ドックの並びと配備（core/raid-docks）', () => {
     expect([0, 0b1, 0b1010, 0b1111].map(raidDockCount)).toEqual([0, 1, 2, 4]);
     expect(raidDocksOf(0b1010)).toEqual([2, 4]);
     expect(raidDocksOf(0)).toEqual([]);
+  });
+});
+
+describe('ストアのドックの絵の縮尺（v0.13.1 IP1「ドッグの絵で戦艦がはみ出してしまってる」）', () => {
+  it('どの段の艦も扉船の後の間から渠の奥の段の手前までに収まり、改装ごとに長くなる（駆逐艦 < 軽巡 < 重巡 < 戦艦）', () => {
+    const al = RAID_RULES.allies;
+    const ids = [al.enemyId, al.refits.cl.enemyId, al.refits.ca.enemyId, al.refits.bb.enemyId, al.refits.av.enemyId];
+    const px = ids.map((id) => getEnemyRecord(gameData, id).length_m * DOCK_PX_PER_M);
+    for (const [i, l] of px.entries()) expect(DOCK_SHIP_GAP + l, ids[i]).toBeLessThanOrEqual(DOCK_BASIN_W - 2 * DOCK_ALTAR_STEP - 16);
+    expect(px[0]!).toBeLessThan(px[1]!);
+    expect(px[1]!).toBeLessThan(px[2]!);
+    expect(px[2]!).toBeLessThan(px[3]!);
   });
 });
 
@@ -94,6 +106,12 @@ describe('編成の画面のドックの入り切り（v0.13.1 S1）', () => {
     for (let k = 1; k < n; k++) expect(rs[k]!.x).toBeGreaterThan(rs[k - 1]!.x + rs[k - 1]!.w);
     const inner = rs[0]!.w - 2 * RAID_MENU_DOCK_PAD_X;
     for (const t of [DOCK_CLASS_JA.dd, DOCK_EMPTY_JA]) expect(textWidthPx(t, RAID_MENU_DOCK_PX), t).toBeLessThanOrEqual(inner);
+    // v0.13.1 IP1: 艦の級はみな入り切りの内に収まる（「水上機母艦」は縮める。ほかは 24 px のまま）
+    for (const t of Object.values(DOCK_CLASS_JA)) {
+      const px = raidMenuDockTitlePx(t, 0, 4);
+      expect(textWidthPx(t, px), t).toBeLessThanOrEqual(inner);
+      expect(px, t).toBeGreaterThanOrEqual(t === DOCK_CLASS_JA.av ? 16 : RAID_MENU_DOCK_PX);
+    }
     for (let k = 1; k <= n; k++) expect(textWidthPx(RAID_MENU_DOCK_SUB_JA(k), RAID_MENU_DOCK_SUB_PX)).toBeLessThanOrEqual(inner);
   });
   it('配線: 配備したドックだけ押せる・押すとビットを入れ替え・出撃はドックの番号と数を渡す', () => {

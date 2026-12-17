@@ -127,7 +127,8 @@ export class RaidFxBridge implements RaidFx, RaidAirFx {
     const k = unit < w.boats.length ? w.boats[unit]!.squad : this.lastLaunchS.length - 1;
     if (w.nowS - this.lastLaunchS[k]! < RAID_LAUNCH_EVENT_GAP_S) return;
     this.lastLaunchS[k] = w.nowS;
-    pushRaidEvent(this.events, RAID_EV_LAUNCH, unit < w.boats.length ? k : -1, 0, w.nowS);
+    // v0.13.1 IP1: 味方の艦の雷撃は b に段（軽巡・重巡も撃つ。駆逐艦は 0＝今までの知らせ）
+    pushRaidEvent(this.events, RAID_EV_LAUNCH, unit < w.boats.length ? k : -1, unit < w.boats.length ? 0 : w.allies[unit - w.boats.length]!.tier, w.nowS);
   }
 
   /** v0.10.1 IP2: 砲の組の発射（主砲は大きい閃光）。砲口は艦の絵の砲座から */

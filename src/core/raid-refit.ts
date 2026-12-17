@@ -36,6 +36,10 @@ export interface RaidGunTierRule {
   readonly gunTargetClasses: readonly string[];
   /** 敵が目標を選ぶ時にこの艦を何倍の距離として比べるか（1 未満は砲火を引きつける） */
   readonly targetBias: number;
+  /** 魚雷の本数（v0.13.1 IP1。ユーザーの要望「重巡と軽巡は雷撃して欲しい」＝ゲームの想定。0 は撃たない。allies.torpedoes 以下＝世界の魚雷のプールに収まる） */
+  readonly torpedoes: number;
+  /** 魚雷を撃つ距離 m（段の輪の上から撃つ＝駆逐艦の輪まで寄らない。寄ると敵の主砲の内へ入って沈み、14 面の勝ちが S2 より下がった） */
+  readonly torpedoRangeM: number;
 }
 
 /** 水上機母艦の段の値 */
@@ -44,6 +48,10 @@ export interface RaidTenderRule {
   readonly detectFactor: number;
   readonly torpedoHitsToSink: number;
   readonly blackCats: number;
+  /** 旗艦から離れて回る輪の半径 m（v0.13.1 IP1。ユーザーの要望「戦域を遠巻きに移動するように」） */
+  readonly standoffM: number;
+  /** 回る速さ（記録の最大速力の倍） */
+  readonly speedFactor: number;
 }
 
 /** ブラックキャット（U-A20）の値。秒は実秒・速さは世界の m/s（× time_scale は世界の dt） */
@@ -69,45 +77,53 @@ export interface RaidRefitRules {
   readonly blackCat: RaidBlackCatRule;
   /** 旗艦への砲の被害を魚雷の本数へ数える時の倍率（旗艦の記録の hull_hp ÷ torpedo_hits_to_sink × これ＝魚雷 1 本ぶんの被害） */
   readonly flagshipGunFactor: number;
+  /** 縁を避ける余白 m（v0.13.1 IP1。ユーザーの感想「戦艦が隅っこを船首こすりながら進んでいる」: 改装した艦は、縁を止める余白の内側へこの幅まで来たら外へ向かう分を捨てて縁に沿う。駆逐艦の段は避けない＝今までの夜のまま） */
+  readonly edgeMarginM: number;
 }
 
 type Rec = Record<string, unknown>;
 
-const GUN_KEYS = ['enemy_id', 'hold_range_m', 'gun_range_m', 'sight_m', 'detect_factor', 'shell_pool', 'torpedo_hits_to_sink', 'gun_target_classes', 'target_bias'] as const;
+const GUN_KEYS = ['enemy_id', 'hold_range_m', 'gun_range_m', 'sight_m', 'detect_factor', 'shell_pool', 'torpedo_hits_to_sink', 'gun_target_classes', 'target_bias', 'torpedoes', 'torpedo_range_m'] as const;
 const CAT_KEYS = [
   'launch_s', 'stagger_s', 'speed_mps', 'orbit_m', 'harass_gap_s', 'drop_m', 'distract_s', 'distract_lookout_factor', 'fleet_lookout_factor', 'flare_s', 'spot_dispersion_factor',
 ] as const;
-export const RAID_REFIT_KEYS = ['cl', 'ca', 'bb', 'av', 'black_cat', 'flagship_gun_factor', 'source'] as const;
+export const RAID_REFIT_KEYS = ['cl', 'ca', 'bb', 'av', 'black_cat', 'flagship_gun_factor', 'edge_margin_m', 'source'] as const;
 
-function gunTier(R: RaidDataReader, root: Rec, key: 'cl' | 'ca' | 'bb'): RaidGunTierRule {
+function gunTier(R: RaidDataReader, root: Rec, key: 'cl' | 'ca' | 'bb', maxTorpedoes: number): RaidGunTierRule {
   const path = `allies.refits.${key}`;
   const r = R.block(root, key, GUN_KEYS, path);
   const cls = r['gun_target_classes'];
   if (!(Array.isArray(cls) && cls.length > 0 && cls.every((c) => (RAID_TARGET_CLASSES as readonly unknown[]).includes(c)) && new Set(cls).size === cls.length)) {
     R.bad(`${path}.gun_target_classes は ${RAID_TARGET_CLASSES.join('・')} の重ならない 1 つ以上`);
   }
+  // v0.13.1 IP1: 魚雷を積む段は輪の上から届く（撃つ距離 ＞ 輪の半径）
+  if (Number(r['torpedoes']) > 0 && !(Number(r['torpedo_range_m']) > Number(r['hold_range_m']))) R.bad(`${path}.torpedo_range_m は hold_range_m より大きい（輪の上から撃つ）`);
   return {
     enemyId: R.str(r, 'enemy_id', path), holdRangeM: R.pos(r, 'hold_range_m', path), gunRangeM: R.pos(r, 'gun_range_m', path), sightM: R.pos(r, 'sight_m', path),
     detectFactor: R.pos(r, 'detect_factor', path), shellPool: R.num(r, 'shell_pool', path, 1, 256, true), torpedoHitsToSink: R.num(r, 'torpedo_hits_to_sink', path, 1, 8, true),
-    gunTargetClasses: cls as string[], targetBias: R.num(r, 'target_bias', path, 0.1, 1),
+    gunTargetClasses: cls as string[], targetBias: R.num(r, 'target_bias', path, 0.1, 1), torpedoes: R.num(r, 'torpedoes', path, 0, maxTorpedoes, true),
+    torpedoRangeM: R.pos(r, 'torpedo_range_m', path),
   };
 }
 
 /** data/raid.json の allies.refits（V-G1: 鍵はちょうど RAID_REFIT_KEYS。段が上がるほど撃てる艦種が広がる＝前の段の艦種を含む） */
 export function raidRefitsFromData(R: RaidDataReader, allies: Rec): RaidRefitRules {
   const root = R.block(allies, 'refits', RAID_REFIT_KEYS, 'allies.refits');
-  const cl = gunTier(R, root, 'cl');
-  const ca = gunTier(R, root, 'ca');
-  const bb = gunTier(R, root, 'bb');
+  // 魚雷のプールは駆逐艦の本数 × 隻数（core/raid-world）＝改装した艦の本数はその内
+  const maxT = R.num(allies, 'torpedoes', 'allies', 1, 32, true);
+  const cl = gunTier(R, root, 'cl', maxT);
+  const ca = gunTier(R, root, 'ca', maxT);
+  const bb = gunTier(R, root, 'bb', maxT);
   const widen = (lo: RaidGunTierRule, hi: RaidGunTierRule, at: string): void => {
     if (!lo.gunTargetClasses.every((c) => hi.gunTargetClasses.includes(c))) R.bad(`allies.refits.${at}.gun_target_classes は前の段の艦種を含む（口径で広がる＝U-A19）`);
   };
   widen(cl, ca, 'ca');
   widen(ca, bb, 'bb');
-  const avr = R.block(root, 'av', ['enemy_id', 'detect_factor', 'torpedo_hits_to_sink', 'black_cats'], 'allies.refits.av');
+  const avr = R.block(root, 'av', ['enemy_id', 'detect_factor', 'torpedo_hits_to_sink', 'black_cats', 'standoff_m', 'speed_factor'], 'allies.refits.av');
   const av: RaidTenderRule = {
     enemyId: R.str(avr, 'enemy_id', 'allies.refits.av'), detectFactor: R.pos(avr, 'detect_factor', 'allies.refits.av'),
     torpedoHitsToSink: R.num(avr, 'torpedo_hits_to_sink', 'allies.refits.av', 1, 8, true), blackCats: R.num(avr, 'black_cats', 'allies.refits.av', 1, 4, true),
+    standoffM: R.pos(avr, 'standoff_m', 'allies.refits.av'), speedFactor: R.num(avr, 'speed_factor', 'allies.refits.av', 0.1, 1),
   };
   const c = R.block(root, 'black_cat', CAT_KEYS, 'allies.refits.black_cat');
   const P = 'allies.refits.black_cat';
@@ -117,7 +133,12 @@ export function raidRefitsFromData(R: RaidDataReader, allies: Rec): RaidRefitRul
     dropM: R.pos(c, 'drop_m', P), distractS: R.pos(c, 'distract_s', P), distractLookoutFactor: factor('distract_lookout_factor'), fleetLookoutFactor: factor('fleet_lookout_factor'),
     flareS: R.pos(c, 'flare_s', P), spotDispersionFactor: factor('spot_dispersion_factor'),
   };
-  return { cl, ca, bb, av, blackCat, flagshipGunFactor: R.pos(root, 'flagship_gun_factor', 'allies.refits') };
+  return { cl, ca, bb, av, blackCat, flagshipGunFactor: R.pos(root, 'flagship_gun_factor', 'allies.refits'), edgeMarginM: R.num(root, 'edge_margin_m', 'allies.refits', 0, 3000) };
+}
+
+/** 段の艦の魚雷の本数（駆逐艦は allies.torpedoes・軽巡・重巡・戦艦は allies.refits・水上機母艦は 0。v0.13.1 IP1 のストアの説明） */
+export function raidTierTorpedoes(allies: { readonly torpedoes: number; readonly refits: RaidRefitRules }, ship: RaidTierId): number {
+  return ship === 'dd' ? allies.torpedoes : ship === 'av' ? 0 : allies.refits[ship].torpedoes;
 }
 
 /** 段の id → 番号（知らない値は -1） */
