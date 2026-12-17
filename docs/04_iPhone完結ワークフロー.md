@@ -101,4 +101,8 @@ Codeセッションにファイルを添付できる場合は、#3の代わり�
 
 ## 7. App Store配信（v0.8）の見通し
 
-Capacitorでラップし、GitHub ActionsのmacOSランナーで `xcodebuild` → TestFlight へ上げる構成にすれば、iPhoneだけで配信まで回せる見込み。Apple Developer Programへの登録と、署名用の証明書・プロビジョニングの用意（`fastlane match` をCIで使う）が一度だけ必要になる。これはv0.8で詳細化する。
+Capacitorでラップし、GitHub ActionsのmacOSランナーで `xcodebuild` → TestFlight へ上げる構成にすれば、iPhoneだけで配信まで回せる見込み。
+
+- v0.12.0 S0（2026-12-15）: Capacitor 8 の iOS の器（`ios/`）を作った。`.github/workflows/ios-build.yml` が署名なしでシミュレータ向けにビルドし、シミュレータで起動して画面を写す（Apple の登録は要らない）。画面写しはジョブのログの base64 から `scripts/ios/decode-shot.mjs` で戻す（このセッションは Actions の成果物を取り寄せられない）。
+- 署名（S1）は `fastlane match` でなく、`xcodebuild -allowProvisioningUpdates` と App Store Connect の API キー（チームのキー・Admin の役）でクラウドの署名に任せる案（v0.12.0 の調べ）。証明書のファイルも Mac も要らない。
+- Apple Developer Program の登録は署名して iPhone で動かす S1 から要る（ユーザーの決め U-I1 で個人の登録は保留中。公開の形は 3 案を比べてから決める）。

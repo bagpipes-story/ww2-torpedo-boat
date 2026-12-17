@@ -1,6 +1,7 @@
 // PWA のアイコン（v0.5.1）をプレースホルダーの図形で作る（CLAUDE.md §2: v0.6 までは画像制作をしない。起動時のテクスチャと同じく図形だけ）。
 // 夜の海（#0b1020）に白い魚雷艇（上向き）と、艇首から扇に開く 2 本の雷跡（点線）。依存なし（PNG は zlib で自前に書く）。
 // 出力: public/icons/ の apple-touch-icon（180）・icon-192・icon-512・icon-maskable-512（図形を中央 80% に縮める）。作り直したら PNG ごと commit する。
+// v0.12.0 S0: iOS アプリ（Capacitor）のアイコン 1024（同じ図形・不透明＝App Store は透明を受け付けない）と起動画面 2732 の 3 枚（index.html の余白と同じ黒の一色）も書く。
 // 実行: npx esbuild scripts/make-icons.ts --bundle --platform=node --format=esm --outfile=<scratch>/make-icons.mjs && node <scratch>/make-icons.mjs
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
@@ -119,6 +120,23 @@ function png(size: number, scale: number): Buffer {
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
 }
 
+/** 一色の不透明の RGB PNG（起動画面。2732 の正方形を iOS が画面に合わせて切る） */
+function solidPng(size: number, c: Rgb): Buffer {
+  const row = Buffer.alloc(size * 3 + 1);
+  for (let x = 0; x < size; x++) {
+    row[1 + x * 3] = c[0];
+    row[2 + x * 3] = c[1];
+    row[3 + x * 3] = c[2];
+  }
+  const raw = Buffer.concat(Array.from({ length: size }, () => row));
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(size, 0);
+  ihdr.writeUInt32BE(size, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
+}
+
 const OUT = 'public/icons';
 mkdirSync(OUT, { recursive: true });
 for (const [name, size, scale] of [
@@ -130,4 +148,18 @@ for (const [name, size, scale] of [
   const buf = png(size, scale);
   writeFileSync(`${OUT}/${name}`, buf);
   console.log(`${OUT}/${name} ${size}×${size} ${buf.length} bytes`);
+}
+
+// iOS アプリ（v0.12.0 S0）。置き場と名は Capacitor の雛形のまま（Contents.json を変えない）
+const IOS_ASSETS = 'ios/App/App/Assets.xcassets';
+const IOS_ICON = `${IOS_ASSETS}/AppIcon.appiconset/AppIcon-512@2x.png`;
+const icon = png(1024, 1);
+writeFileSync(IOS_ICON, icon);
+console.log(`${IOS_ICON} 1024×1024 ${icon.length} bytes`);
+/** 起動画面の色＝index.html の body の余白の黒（Phaser の海の色が出る前の一瞬を同じ黒に） */
+const SPLASH: Rgb = [0, 0, 0];
+const splash = solidPng(2732, SPLASH);
+for (const name of ['splash-2732x2732.png', 'splash-2732x2732-1.png', 'splash-2732x2732-2.png']) {
+  writeFileSync(`${IOS_ASSETS}/Splash.imageset/${name}`, splash);
+  console.log(`${IOS_ASSETS}/Splash.imageset/${name} 2732×2732 ${splash.length} bytes`);
 }
