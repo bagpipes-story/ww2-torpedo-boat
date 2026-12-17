@@ -43,6 +43,13 @@ export interface RaidAirOut {
   planeDown(x: number, y: number): void;
 }
 
+/** v0.13.1 S2（U-A20）: ブラックキャットの絵の口（systems/raid-cat-view が満たす。機の位置は絵が状態を読む＝ここは発進と投下の瞬間だけ） */
+export interface RaidCatOut {
+  catLaunch(cat: number): void;
+  /** 的の艦 ship の上で照明弾と爆弾を落とした（(x, y) は機の位置） */
+  catDrop(cat: number, ship: number, x: number, y: number): void;
+}
+
 /** 砲口の点の口（systems/raid-ships-view が満たす）: (x, y) にいる艦の出たばかりの弾の砲口を out へ（無ければ (x, y)） */
 export interface RaidMuzzleAim {
   muzzleOf(x: number, y: number, out: { x: number; y: number }): { x: number; y: number };
@@ -58,6 +65,8 @@ export class RaidFxBridge implements RaidFx, RaidAirFx {
   aim: RaidMuzzleAim | null = null;
   /** v0.10.4 S2: 水上機の絵（水上機のいる面だけ raid-scene が置く） */
   airOut: RaidAirOut | null = null;
+  /** v0.13.1 S2: ブラックキャットの絵（水上機母艦のいる夜だけ raid-scene が置く） */
+  catOut: RaidCatOut | null = null;
   /** v0.10.4 S2b: 乗っている隊（systems/raid-battle が乗るたびに書く。-1 は無い）＝水上機の警告「照明弾！」「爆撃進路！ 転舵でかわせ」はこの隊だけ */
   boarded = -1;
   private readonly pt = { x: 0, y: 0 };
@@ -153,6 +162,16 @@ export class RaidFxBridge implements RaidFx, RaidAirFx {
     this.out?.torpedoHit(x, y, dud);
     const w = this.w;
     if (w !== null) pushRaidEvent(this.events, RAID_EV_ALLY_TORPEDOED, w.allies[ally]!.dock - 1, (dud ? 1 : 0) + w.allies[ally]!.tier * 2, w.nowS);
+  }
+
+  /** v0.13.1 S2（U-A20）: ブラックキャットが母艦から飛び立った（絵だけ） */
+  onCatLaunch(cat: number): void {
+    this.catOut?.catLaunch(cat);
+  }
+
+  /** v0.13.1 S2（U-A20）: 航過で照明弾と爆弾を落とした（落下傘の照明弾の光と艦の脇の水柱 2 つ＝絵だけ。爆弾は当てない） */
+  onCatDrop(cat: number, ship: number, x: number, y: number): void {
+    this.catOut?.catDrop(cat, ship, x, y);
   }
 
   /** v0.13.1 S2（U-A20）: 最初のブラックキャットが敵艦隊の上空に着いた（夜に 1 回の知らせ） */

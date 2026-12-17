@@ -109,3 +109,12 @@ export function paintAllyDestroyerTexture(scene: Phaser.Scene, spec: BoatTexture
 export function paintAllyFletcherTexture(scene: Phaser.Scene, spec: BoatTextureSpec, key: string): void {
   paintDestroyerTexture(scene, key, spec, 'fletcher', PALETTE_ALLY.deck);
 }
+
+/**
+ * v0.13.1 S2: 殴り込みの友軍艦の改装の段（軽巡 クリーブランド級・重巡 ニューオーリンズ級・戦艦 ノースカロライナ級・水上機母艦 カーチス）を味方の青で（形は鍵 → 形の表＝ship-art-config。
+ * assets/ally-tier-art が初めて使う時に 1 回。寸法は記録 × sprite_scale＝当たりと同じ大きさ）
+ */
+export function paintAllyCapitalTexture(scene: Phaser.Scene, spec: BoatTextureSpec, key: string): void {
+  const kind = shipArtKind(key);
+  paintDestroyerTexture(scene, key, spec, kind === 'transport' ? 'kagero' : kind, PALETTE_ALLY.deck);
+}

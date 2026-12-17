@@ -19,7 +19,8 @@ import {
 import { HOME_COLOR_TEXT, HUD_COLOR, HUD_COLOR_STRONG, HUD_COLOR_WARN, hudTextStyle } from '../config/ui-config';
 import { getRaidRules } from '../config/raid-data';
 import { DOCK_CLASS_JA, DOCK_CONFIRM_JA, DOCK_EMPTY_JA, DOCK_REFIT_CONFIRM_JA, STORE_DOCK_GAP_Y, STORE_DOCK_H } from '../config/store-dock-config';
-import { allyTierTextureKey } from '../config/ally-tier-art-config';
+import { allyTierTextureKey, type AllyTierArtId } from '../config/ally-tier-art-config';
+import { ensureAllyTierTextures } from '../assets/ally-tier-art';
 import { StoreActions } from '../ui/store-actions';
 import { DOCK_PANEL_KEY, ensureDockTextures } from '../assets/dock-art';
 import { StoreDockRow } from '../ui/store-dock';
@@ -126,7 +127,7 @@ export class StoreScene extends Phaser.Scene {
     const ally = this.tab === 'ally';
     const nCards = this.entries.filter((e) => e.dock === 0).length;
     const nDocks = n - nCards;
-    if (ally && nDocks > 0) this.addDockPanel(data, nDocks);
+    if (ally && nDocks > 0) this.addDockPanel(data, nDocks, this.entries.flatMap((e): AllyTierArtId[] => (e.dock > 0 && e.ship !== null ? [e.ship] : [])));
     const padY = storeCardPadY(n); // 7 品から 10・9 品から 5（v0.9.2）
     let k = 0;
     this.entries.forEach((e, i) => {
@@ -238,10 +239,11 @@ export class StoreScene extends Phaser.Scene {
     this.rebuild(r.ok && !r.saved ? pick(STORE_SAVE_FAILED_JA, STORE_EN.saveFailed) : '');
   }
 
-  /** ドックの岸壁の絵（1 枚。右の列の上端から） */
-  private addDockPanel(data: ReturnType<typeof getGameData>, rows: number): void {
+  /** ドックの岸壁の絵（1 枚。右の列の上端から）。v0.13.1 S2: ドックにいる段の艦の絵（軽巡・重巡・戦艦・水上機母艦）を初めて使う時に 1 回 */
+  private addDockPanel(data: ReturnType<typeof getGameData>, rows: number, tiers: readonly AllyTierArtId[]): void {
     const r0 = storeDockRect(0, GAME_WIDTH);
     ensureDockTextures(this, data, getRaidRules(data).allies.enemyId, r0.w, rows);
+    ensureAllyTierTextures(this, data, tiers);
     const h = rows * STORE_DOCK_H + (rows - 1) * STORE_DOCK_GAP_Y;
     this.dockPanel = this.add.image(r0.x + r0.w / 2, r0.y + h / 2, DOCK_PANEL_KEY).setScale(1 / RENDER_SCALE).setDepth(DEPTH.hud - 2);
   }

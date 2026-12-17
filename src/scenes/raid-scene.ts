@@ -31,6 +31,7 @@ import { RAID_REQ_MENU, RAID_REQ_NEXT, RAID_REQ_NONE, RAID_REQ_RETRY, RAID_REQ_T
 import { RaidAirView } from '../systems/raid-air-view';
 import { RaidArt } from '../systems/raid-art';
 import { RaidBoatsView } from '../systems/raid-boats-view';
+import { RaidCatView } from '../systems/raid-cat-view';
 import { RaidFlagLabel } from '../systems/raid-flag-label';
 import { RaidMgView } from '../systems/raid-mg-view';
 import { buildRaidSetup, raidForceOf } from '../systems/raid-setup';
@@ -64,6 +65,8 @@ export class RaidScene extends Phaser.Scene {
   private art?: RaidArt;
   /** v0.10.4 S2: 夜の水上機の絵（水上機のいない面は何も作らない） */
   private air?: RaidAirView;
+  /** v0.13.1 S2（U-A20）: 水上機母艦のブラックキャットの絵（水上機母艦のいない夜は作らない） */
+  private cats?: RaidCatView;
   private sea?: Phaser.GameObjects.Graphics;
   private readonly cam: RaidCamView = { headingDeg: 0, cameraZoom: 1, centerX: 0, centerY: 0 };
   /** カメラが追う点（戦闘の anchor を毎フレーム写す。startFollow の的） */
@@ -101,7 +104,7 @@ export class RaidScene extends Phaser.Scene {
     const rules = validateRaid(data);
     const s = (this.raidStart = raidStartChecked(rules, r0.stage, r0.squads, r0.destroyers, r0.doctrine, r0.seed, r0.reseed, gear, upgrades, r0.docks, r0.dockTiers));
     const setup = buildRaidSetup(data, s.stage, rules);
-    ensureRaidTextures(this, data, setup);
+    ensureRaidTextures(this, data, setup, s.tiers); // v0.13.1 S2: その夜の友軍艦の段の絵も
     this.inputState = this.registry.get(REGISTRY_KEY_INPUT) as InputState;
     startMissionInput(this.inputState); // 静音と倍速も切る（どの出撃も切れた状態で始まる）
     this.leaving = false;
@@ -119,6 +122,10 @@ export class RaidScene extends Phaser.Scene {
     this.battle.fx.aim = this.ships; // 砲口の閃光は艦の絵の砲座から（v0.10.1 IP1）
     this.air = new RaidAirView(this, w, this.art); // v0.10.4 S2: 夜の水上機の絵（機・照明弾・落ちる爆弾）と着弾
     this.battle.fx.airOut = this.air;
+    if (w.cats !== null) {
+      this.cats = new RaidCatView(this, w, this.art, data.hitRateModel.world.sprite_scale); // v0.13.1 S2: ブラックキャット・落下傘の照明弾・爆弾の水柱
+      this.battle.fx.catOut = this.cats;
+    }
     if (DEBUG_RAID_AIRNOW && w.air !== null) for (const o of w.air.sorties) o.check.forceTrigger = true; // ?debug&raid の &airnow: 哨戒点を待たずに航跡へ寄る
 
     const world = data.hitRateModel.world;
@@ -141,6 +148,7 @@ export class RaidScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scene.stop(SCENE_KEYS.raidHud);
       this.air?.destroy();
+      this.cats?.destroy();
       this.art?.destroy();
       this.ships?.destroy();
       this.boats?.destroy();
@@ -150,6 +158,7 @@ export class RaidScene extends Phaser.Scene {
       this.mg?.destroy();
       this.sea?.destroy();
       this.air = undefined;
+      this.cats = undefined;
       this.art = undefined;
       this.ships = undefined;
       this.boats = undefined;
@@ -183,6 +192,7 @@ export class RaidScene extends Phaser.Scene {
     this.mg!.update(realDt);
     this.art!.update(realDt);
     this.air!.update();
+    this.cats?.update();
     this.follow.set(b.anchor.x, b.anchor.y);
     this.updateZoom();
     this.updateLookAhead();

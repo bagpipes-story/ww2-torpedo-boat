@@ -7,15 +7,18 @@
 //   閃光の点は世界の出来事の口 systems/raid-fx-bridge が muzzleOf で聞く＝撃った艦は位置で見分ける）。世界の弾は今のまま中心から（着弾の点と秒は同じ）。
 // v0.10.1 IP2: 味方の駆逐艦がいる夜は艦の砲が組に分かれる（core/raid-enemy-guns）: 組（priority・main）ごとに弾の絵と砲座の口を持ち（muzzleOfGroup）、弾はどれも点（主砲は大きい点）。
 //   弾の絵は砲の id で選ぶ（main_・sec_ は点・ほかは曳光弾＝記録の全部の砲の組では今までの「0 番は点」と同じ）。
+// v0.13.1 S2（ユーザーの要望「１スロットずつ軽巡→重巡→戦艦or水上機母艦とグレードアップできるように」）: 味方の艦は段ごとの絵（config/ally-tier-art-config の鍵。駆逐艦の段は今の青いフレッチャー級）と
+//   段の記録の砲（砲座の表と弾の絵）。駆逐艦の段は今までと 1 ビットも同じ鍵と砲。
 import type Phaser from 'phaser';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS, artImageScale } from '../config/game-config';
 import { RAID_MAIN_SHELL_SCALE, RAID_SEARCHLIGHT_ALPHA } from '../config/raid-art-config';
-import { RESCUE_TEX_ALLY_SHIP } from '../config/rescue-art-config';
+import { allyTierTextureKey } from '../config/ally-tier-art-config';
 import { shipArtKey } from '../config/ship-art-config';
 import { SEARCHLIGHT_BLOCKED_ALPHA_FACTOR, SEARCHLIGHT_TEX_LENGTH_UNITS, SINK_SCALE_TO, SINK_TILT_DEG, STARSHELL_ALPHA, STARSHELL_TEX_RADIUS_UNITS } from '../config/ui-config';
 import type { BoatState } from '../core/boat-motion';
 import type { MountPoint } from '../core/gun-mounts';
 import type { GunParams, GunneryParams, GunneryState } from '../core/gunnery';
+import { RAID_TIER_IDS } from '../core/raid-refit';
 import { RAID_END_NONE, type RaidWorld } from '../core/raid-types';
 import { raidSmokeBlocked, raidUnitState } from '../core/raid-units';
 import { ShellMuzzles } from '../core/shell-muzzles';
@@ -62,7 +65,7 @@ interface ShipArt {
 export class RaidShipsView {
   /** 敵の艦の船体（艦の番号の順。絵の層 systems/raid-art の航跡・炎・中破の煙・誘爆が読む） */
   readonly hulls: Phaser.GameObjects.Image[] = [];
-  /** 味方の駆逐艦の船体 */
+  /** 味方の艦の船体（v0.13.1 S2 から段ごとの絵） */
   readonly allyHulls: Phaser.GameObjects.Image[] = [];
   private readonly arts: ShipArt[] = [];
   /** v0.10.1 IP2: 味方の駆逐艦がいる夜の砲の組の弾の絵（艦の番号 × 組） */
@@ -86,7 +89,7 @@ export class RaidShipsView {
       if (s.main !== null) this.addGroup(scene, a.hull, s.index, 2, s.state, s.main.state, s.main.params, RAID_MAIN_SHELL_SCALE);
     }
     for (const al of w.allies) {
-      const a = this.add(scene, RESCUE_TEX_ALLY_SHIP, al.state, al.gunnery, w.setup.ally.gunnery, false);
+      const a = this.add(scene, allyTierTextureKey(RAID_TIER_IDS[al.tier] ?? 'dd'), al.state, al.gunnery, al.kit.gunnery, false);
       this.allyHulls.push(a.hull);
     }
     this.sinkAge = new Float32Array(this.arts.length).fill(NaN);

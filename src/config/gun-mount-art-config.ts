@@ -25,6 +25,7 @@ export interface MountGroup {
 /** 砲座の表の形（艦の絵の形 ship-art-config の ShipArtKind・艇の絵の形 boat-art-config の BoatArtKind・大発） */
 export type GunMountKind =
   | 'kagero' | 'fletcher' | 'mutsuki' | 'subchaser' | 'transport' | 'fuso' | 'mogami' | 'kongo' | 'yamato' | 'myoko' | 'nagara' | 'nisshin'
+  | 'cleveland' | 'neworleans' | 'northcarolina' | 'curtiss'
   | 'elco80' | 'elco77' | 'higgins78' | 't38' | 't14' | 'h38' | 'sboat' | 'barge';
 
 /** 両舷の 1 組（右舷・左舷の順） */
@@ -159,6 +160,24 @@ export const GUN_MOUNT_GROUPS: Readonly<Record<GunMountKind, readonly MountGroup
     { guns: ['main_140mm'], mounts: [[0.125, 0, 'bow', 18], [0.2, 0, 'bow', 18], [0.275, 0, 'bow', 18]] },
     { guns: ['aa_25mm'], mounts: sideList(NISSHIN_AA, 3) },
   ],
+  // v0.13.1 S2: 殴り込みの米の友軍艦（位置は ship-art-config の mounts と ally-capital-art-config の細部。砲口までは砲塔の半分＋砲身 × 絵の長さ）
+  // 軽巡 クリーブランド級: 6 インチ三連装 4（前 2 は艦首・後ろ 2 は艦尾の射界。(0.048 / 2 + 0.032) × 371.8）・5 インチ連装＝舷の 4 と中心線の 2（前は艦首・後ろは艦尾の射界）
+  cleveland: [
+    { guns: ['main_152mm'], mounts: [[0.205, 0, 'bow', 21], [0.27, 0, 'bow', 21], [0.705, 0, 'stern', 21], [0.77, 0, 'stern', 21]] },
+    { guns: ['sec_127mm'], mounts: [[0.317, 0, 'bow', 14], [0.43, 0.32, 'stbd', 13], [0.43, -0.32, 'port', 13], [0.56, 0.32, 'stbd', 13], [0.56, -0.32, 'port', 13], [0.655, 0, 'stern', 14]] },
+  ],
+  // 重巡 ニューオーリンズ級: 8 インチ三連装 3（前 2 は艦首・後ろ 1 は艦尾の射界。(0.05 / 2 + 0.036) × 358.4）・5 インチ単装 片舷 4
+  neworleans: [
+    { guns: ['main_203mm'], mounts: [[0.205, 0, 'bow', 22], [0.27, 0, 'bow', 22], [0.755, 0, 'stern', 22]] },
+    { guns: ['sec_127mm'], mounts: sideList([[0.335, 0.36], [0.335, -0.36], [0.375, 0.37], [0.375, -0.37], [0.435, 0.37], [0.435, -0.37], [0.475, 0.36], [0.475, -0.36]], 9.5) },
+  ],
+  // 戦艦 ノースカロライナ級: 16 インチ三連装 3（前 2 は艦首・後ろ 1 は艦尾の射界。(0.063 / 2 + 0.06) × 444.2）・5 インチ連装 片舷 5
+  northcarolina: [
+    { guns: ['main_406mm'], mounts: [[0.26, 0, 'bow', 41], [0.35, 0, 'bow', 41], [0.77, 0, 'stern', 41]] },
+    { guns: ['sec_127mm'], mounts: sideList([0.4, 0.455, 0.51, 0.565, 0.62].flatMap((f): [number, number][] => [[f, 0.33], [f, -0.33]]), 14) },
+  ],
+  // 水上機母艦 カーチス: 5 インチ単装 4（前 2 は艦首・後ろ 2 は艦尾の射界。(0.026 / 2 + 0.022) × 321.4）
+  curtiss: [{ guns: ['main_127mm'], mounts: [[0.115, 0, 'bow', 11], [0.165, 0, 'bow', 11], [0.66, 0, 'stern', 11], [0.71, 0, 'stern', 11]] }],
   // Elco 80（us_02・us_06 の自艇・敵の米PT・殴り込みの艇）: 艇尾の 40 mm（ストアの 37mm も）と、左右の連装 .50 の銃座・艇首の 20 mm
   elco80: [
     { guns: ['40mm_37mm', '40mm_bofors', '37mm_m4'], mounts: [[0.86, 0, 'stern', 4]] },
