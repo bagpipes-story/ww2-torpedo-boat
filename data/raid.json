@@ -969,7 +969,7 @@
           "heavy_cruiser",
           "battleship"
         ],
-        "target_bias": 0.6
+        "target_bias": 0.5
       },
       "av": {
         "enemy_id": "us_seaplane_tender_curtiss",

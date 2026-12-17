@@ -119,6 +119,12 @@ function lookAndChoose(w: RaidWorld, s: RaidShip, realDt: number): void {
       }
     }
   }
+  // v0.13.1 S2（U-A20「照明弾と爆弾で敵の見張りと砲を引きつける」）: ブラックキャットの嫌がらせを受けている間は機へ撃ち、艇と味方の艦を目標にしない
+  // （見た記録は残す＝嫌がらせが終われば同じ規則で目標へ戻る。照らされた味方の艦を先に撃つ主砲の組＝core/raid-enemy-guns は機を撃たないので今のまま。母艦のいない夜は通らない）
+  if (w.cats !== null && s.distractUntilS > w.nowS) {
+    s.target = -1;
+    return;
+  }
   // 今の目標が見えている間は、ほかが retarget_ratio 倍より近くなるまで替えない（見失えば最も近い見えている unit へ）
   if (cur2 === Infinity || near2 < cur2 * en.retargetRatio * en.retargetRatio) s.target = near;
 }

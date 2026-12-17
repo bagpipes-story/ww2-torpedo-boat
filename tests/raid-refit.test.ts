@@ -165,6 +165,19 @@ describe('世界（段ごとの艦・旗艦への砲撃・ブラックキャッ�
     const f = raidCatLookoutFactor(w, RAID_FLAGSHIP);
     expect([bc.fleetLookoutFactor, bc.fleetLookoutFactor * bc.distractLookoutFactor]).toContain(f);
   });
+  it('嫌がらせを受けている艦は機へ撃ち、艇と味方の艦を目標にしない（U-A20「見張りと砲を引きつける」。終われば戻る）', () => {
+    const w = createRaidWorld(RAID_SETUP, raidForceOf(4, 1, 'auto', [1], [RAID_TIER_AV]), 5);
+    let k = -1;
+    for (let i = 0; i < 60 * 400 && k < 0 && stepRaidWorld(w) === RAID_END_NONE; i++) k = w.ships.findIndex((s) => !s.sinking && s.target >= 0);
+    expect(k).toBeGreaterThanOrEqual(0);
+    const s = w.ships[k]!;
+    s.distractUntilS = w.nowS + 5;
+    stepRaidWorld(w);
+    expect(s.target).toBe(-1);
+    s.distractUntilS = -Infinity;
+    stepRaidWorld(w);
+    expect(s.target).toBeGreaterThanOrEqual(0);
+  });
   it('艦隊の見張りの倍率は母艦ごとに重なる（2 隻目の母艦の機が着けば 2 乗。母艦 1 隻は今までと同じ）', () => {
     const w = createRaidWorld(RAID_SETUP, raidForceOf(2, 2, 'auto', [1, 2], [RAID_TIER_AV, RAID_TIER_AV]), 5);
     const fl = RAID_SETUP.blackCat.fleetLookoutFactor;
