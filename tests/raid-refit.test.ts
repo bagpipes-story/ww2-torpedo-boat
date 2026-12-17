@@ -13,6 +13,7 @@ import { RAID_EV_ALLY_SUNK, RAID_EV_ALLY_TORPEDOED, RAID_EV_CAT_ARRIVE, RAID_EV_
 import { RAID_TIER_AV, RAID_TIER_BB, RAID_TIER_CA, RAID_TIER_CL, RAID_TIER_DD } from '../src/core/raid-refit';
 import { RAID_END_NONE, RAID_FLAGSHIP, type RaidWorld } from '../src/core/raid-types';
 import { raidLaunchAt } from '../src/core/raid-torpedoes';
+import { emptyStoreState, type StoreState } from '../src/core/store';
 import { createRaidWorld, stepRaidWorld } from '../src/core/raid-world';
 import { raidForceOf } from '../src/systems/raid-setup';
 import { raidStartChecked } from '../src/systems/raid-start';
@@ -64,7 +65,7 @@ describe('ドックの段と交換（core/raid-docks・core/raid-allies）', () 
     expect(raidDockClassOf(2, ['raid_dock_2_cl'], ALLIES)).toBeNull(); // 配備していないドックは改装を持っていても null
   });
   it('交換: 前の段がまだなら locked・最終段は同じドックのもう一方を持っていれば locked（替えられない）', () => {
-    const s = { points: 100000, owned: ['raid_destroyer_1'], off: [] as string[] };
+    const s: StoreState = { ...emptyStoreState(), points: 100000, owned: ['raid_destroyer_1'] };
     const by = (id: string) => ALLIES.find((a) => a.id === id)!;
     expect(purchaseAlly(s, by('raid_dock_1_ca'), ALLIES)).toEqual({ ok: false, reason: 'locked' });
     const r1 = purchaseAlly(s, by('raid_dock_1_cl'), ALLIES);
@@ -79,7 +80,7 @@ describe('ドックの段と交換（core/raid-docks・core/raid-allies）', () 
 describe('ストアのドックの札（ui/store-entries）', () => {
   const docks = (owned: string[]) => storeEntriesOf(gameData, 'ally', owned).filter((e) => e.dock > 0);
   it('配備した駆逐艦は「軽巡へ改装」12,000 点・重巡は 2 つ目に水上機母艦・最終段は改装済み', () => {
-    const s = { points: 50000, owned: [...DDS, 'raid_dock_2_cl', 'raid_dock_2_ca', 'raid_dock_3_cl', 'raid_dock_3_ca', 'raid_dock_3_bb'], off: [] as string[] };
+    const s: StoreState = { ...emptyStoreState(), points: 50000, owned: [...DDS, 'raid_dock_2_cl', 'raid_dock_2_ca', 'raid_dock_3_cl', 'raid_dock_3_ca', 'raid_dock_3_bb'] };
     const [d1, d2, d3] = docks(s.owned);
     const p = { done: 0, total: 0 };
     expect([d1!.ship, d1!.id, storeEntryState(s, d1!, p).text, storeEntryAction(s, d1!, p).title]).toEqual(['dd', 'raid_dock_1_cl', '改装 12,000 点', '軽巡へ改装']);
