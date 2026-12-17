@@ -940,7 +940,7 @@
       },
       "ca": {
         "enemy_id": "us_cruiser_new_orleans",
-        "hold_range_m": 3800,
+        "hold_range_m": 4200,
         "gun_range_m": 5500,
         "sight_m": 5000,
         "detect_factor": 2.0,
