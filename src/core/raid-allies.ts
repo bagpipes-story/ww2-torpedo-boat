@@ -3,6 +3,8 @@
 // 殴り込みの夜の点（ユーザーの決め U-A7「殴り込みでも貯める」。命中・撃沈した護衛・勝ち）。表の読み出しと検査は config/raid-store-data（V-S5〜V-S7）、保存は systems/store-storage。
 // 味方の品は持ち物 owned に入るが、装着の入り切り off は使わない（編成の画面で数を選ぶ）。任務の装備の規則（効きの形・Briefing の切り替え）は読まない。Phaser 非依存・乱数なし（tests/raid-allies）。
 // v0.10.3（ユーザーの決め U-A9）: 駆逐艦の補強（kind upgrade。遠距離雷撃〔v0.10.3 IP1 で遠い雷撃から〕・応急修理）。持っていればいつも効く（効きを data の写しに当てるのは config/raid-loadout）。3 番艦は kind destroyer の 3 つ目。
+// v0.13.0 IP1（ユーザーの要望「駆逐艦の耐久力も1.5倍ずつ増えるように追加購入できるように…上限は5段階」）: 同じ効きの補強は段の鎖（応急修理 Lv1〜Lv5）。
+//   効くのは持っている一番上の段だけ（raidUpgradesOwned が鎖ごとに一番上の段を返す・重ねて掛けない）・ストアの札は鎖ごとに次の段 1 枚（raidAllyCards）。
 import type { RaidOwned } from './raid-progress';
 import { RAID_END_WIN } from './raid-types';
 import type { PurchaseRefusal, StoreState } from './store';
@@ -67,23 +69,61 @@ export function raidOwnedFromAllies(
   };
 }
 
-/** 持っている補強（表の順。v0.10.3） */
+/** 補強の段の鎖（v0.13.0 IP1）: 効きの形ごとに表の順で並べる（鎖の並びは効きの形が表に初めて出る順）。確保は呼ぶ時だけ（検査・ストアの画面の create・編成の画面の create） */
+export function raidUpgradeChains(allies: readonly RaidAlly[]): RaidAlly[][] {
+  const out: RaidAlly[][] = [];
+  for (const a of allies) {
+    if (a.kind !== 'upgrade' || !a.effect) continue;
+    const chain = out.find((c) => c[0]!.effect!.kind === a.effect!.kind);
+    if (chain) chain.push(a);
+    else out.push([a]);
+  }
+  return out;
+}
+
+/**
+ * 前の品が同じ補強の鎖の前の段なら、その段の番号（1 から。v0.13.0 IP1）。ほかは 0。
+ * ストアの札の「〜の後」「先に〜を交換」を「Lv1 の後」と短く言うため（「駆逐艦の応急修理 Lv1」では札の右に収まらない）
+ */
+export function raidUpgradePrevLevel(a: RaidAlly, req: RaidAlly, allies: readonly RaidAlly[]): number {
+  if (a.kind !== 'upgrade' || req.kind !== 'upgrade') return 0;
+  for (const chain of raidUpgradeChains(allies)) if (chain.includes(a) && chain.includes(req)) return chain.indexOf(req) + 1;
+  return 0;
+}
+
+/** 補強の段の強さ（同じ効きの鎖で比べる数＝撃つ距離か船体の倍率） */
+export function raidUpgradeStrength(a: RaidAlly): number {
+  const e = a.effect;
+  if (!e) return 0;
+  return e.kind === 'ally_torpedo_range' ? e.rangeM : e.factor;
+}
+
+/** 持っている補強（鎖ごとに持っている一番上の段だけ＝効く段。鎖の順。v0.10.3・v0.13.0 IP1） */
 export function raidUpgradesOwned(owned: readonly string[], allies: readonly RaidAlly[]): RaidAlly[] {
-  return allies.filter((a) => a.kind === 'upgrade' && owned.includes(a.id));
+  const out: RaidAlly[] = [];
+  for (const chain of raidUpgradeChains(allies)) {
+    let top: RaidAlly | undefined;
+    for (const a of chain) if (owned.includes(a.id)) top = a;
+    if (top) out.push(top);
+  }
+  return out;
 }
 
 /**
  * ストアの殴り込みのタブに出す札（v0.10.3 IP1。隊が 7 品になり 1 枚ずつでは画面に収まらない）: 数の種類（隊・駆逐艦）は種類ごとに 1 枚＝鎖の順で次に交換する品
- * （みな持っていれば最後の品＝「持っている」）、補強は 1 品ずつ。並びは 隊 → 駆逐艦 → 補強（表の順）。確保は札を組む時だけ（ストアの画面の create）
+ * （みな持っていれば最後の品＝「持っている」）、補強は段の鎖ごとに 1 枚（v0.13.0 IP1。同じ決め）。並びは 隊 → 駆逐艦 → 補強（鎖の順）。確保は札を組む時だけ（ストアの画面の create）
  */
 export function raidAllyCards(owned: readonly string[], allies: readonly RaidAlly[]): RaidAlly[] {
   const out: RaidAlly[] = [];
+  const nextOf = (chain: readonly RaidAlly[]): RaidAlly | undefined => chain.find((a) => !owned.includes(a.id)) ?? chain[chain.length - 1];
   for (const kind of RAID_ALLY_COUNT_KINDS) {
-    const chain = allies.filter((a) => a.kind === kind);
-    const next = chain.find((a) => !owned.includes(a.id)) ?? chain[chain.length - 1];
+    const next = nextOf(allies.filter((a) => a.kind === kind));
     if (next) out.push(next);
   }
-  for (const a of allies) if (!RAID_ALLY_COUNT_KINDS.includes(a.kind)) out.push(a);
+  for (const chain of raidUpgradeChains(allies)) {
+    const next = nextOf(chain);
+    if (next) out.push(next);
+  }
   return out;
 }
 

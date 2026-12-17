@@ -3,6 +3,7 @@
 // （艇の装備の文と規則は v0.9.2 と同じ）。Phaser も DOM を読む config も使わない（文と状態を組むだけ。tests/store-tabs が node で読める）。数は data から（直書きしない）。
 // v0.10.3（ユーザーの決め U-A9）: 駆逐艦の補強（kind upgrade）の札＝2 行目は効き（撃つ距離・船体）・使う所は「駆逐艦を出す夜」・交換済みの 2 行目は「持っていればいつも効く」。
 // v0.10.3 IP1（隊が第 8 隊まで＝味方は 12 品）: 殴り込みのタブの札は種類ごとに次の品 1 枚（core/raid-allies の raidAllyCards。隊 → 駆逐艦 → 補強 2 つの 4 枚＝96 px の 2 段）。
+// v0.13.0 IP1: 応急修理は Lv1〜Lv5 の段の鎖＝札は次の段 1 枚（4 枚のまま）。船体の 2 行目は倍率を 2 桁まで・船体を四捨五入（×3.38（300 → 1,013））。
 import type { GameData } from '../config/game-data';
 import { getRaidRules, raidHullHp } from '../config/raid-data';
 import { getRaidAllyCatalogue } from '../config/raid-store-data';
@@ -11,9 +12,9 @@ import {
   STORE_ALLY_HAVE_JA, STORE_ALLY_OWNED_JA, STORE_ALLY_OWNED_SUB_JA, STORE_BUY_JA, STORE_EQUIP_JA, STORE_UNEQUIP_JA, STORE_UPGRADE_OWNED_SUB_JA,
 } from '../config/store-layout-config';
 import { STORE_REWARD_ACTION_JA, storeRewardProgressJa } from '../config/trophy-config';
-import { raidAllyCards, raidAllyLocked, type RaidAlly } from '../core/raid-allies';
+import { raidAllyCards, raidAllyLocked, raidUpgradePrevLevel, type RaidAlly } from '../core/raid-allies';
 import type { StoreItem, StoreState } from '../core/store';
-import { formatPoints, storeCardState, storeCardSubJa, storeItemMissionsJa, type StoreCardTone } from './store-texts';
+import { formatFactor, formatPoints, storeCardState, storeCardSubJa, storeItemMissionsJa, type StoreCardTone } from './store-texts';
 
 /** タブ（殴り込みが開いていなければ gear だけ） */
 export type StoreTab = 'gear' | 'ally';
@@ -52,7 +53,7 @@ function allySubJa(data: GameData, a: RaidAlly, rank: number): string {
   // v0.10.3 IP1: 遠距離雷撃は照らされた時だけ効く（今の距離は説明に。右の「駆逐艦 1 番艦の後」と並べて収まる長さ）
   if (e.kind === 'ally_torpedo_range') return `照らされたら ${formatPoints(e.rangeM)} m から雷撃`;
   const hp = raidHullHp(data, r.allies.enemyId);
-  return `船体 ×${e.factor}（${hp} → ${hp * e.factor}）`;
+  return `船体 ×${formatFactor(e.factor)}（${formatPoints(hp)} → ${formatPoints(Math.round(hp * e.factor))}）`;
 }
 
 /** 味方の説明の 2 行目 */
@@ -72,7 +73,9 @@ export function storeEntriesOf(data: GameData, tab: StoreTab, owned: readonly st
   return raidAllyCards(owned, allies).map((a) => {
     const rank = allies.filter((x) => x.kind === a.kind).indexOf(a) + 1;
     const req = a.requires === null ? undefined : allies.find((x) => x.id === a.requires);
-    return { id: a.id, nameJa: a.nameJa, subJa: allySubJa(data, a, rank), descJa: a.descJa, whereJa: allyWhereJa(a), price: a.price, item: null, ally: a, requiresNameJa: req ? req.nameJa : '' };
+    // 前の品が同じ補強の前の段なら「Lv1」と短く（v0.13.0 IP1。札の右の「〜の後」が収まる長さ）
+    const lv = req ? raidUpgradePrevLevel(a, req, allies) : 0;
+    return { id: a.id, nameJa: a.nameJa, subJa: allySubJa(data, a, rank), descJa: a.descJa, whereJa: allyWhereJa(a), price: a.price, item: null, ally: a, requiresNameJa: req ? (lv > 0 ? `Lv${lv} ` : req.nameJa) : '' };
   });
 }
 

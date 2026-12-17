@@ -12,12 +12,12 @@ const SHA: Record<string, string> = {
   'raid.json': 'f107983292f3e8ed9ccac999b202f396dcaaebfe2737cf42cf9ac58755967f84',
   'risk_events.json': '8a713b728e3538d5acd4455398b27ade24ff443d5b1a2184df92518c13a5f70f',
   'scoring.json': 'a590b4de7bf7d9511bd4e79e758153788b1e844a684a7e4143fbbb032f63f734',
-  'store.json': '03ce8b23f735cdf634c60ea91cd6534db3ae78c36c85446a8cfe0a333a1343a6',
+  'store.json': '73bd33709c71a1bf3cd2953787e38b90c77a9ab879a59db3bc91235a275a7509', // v0.13.0 IP1: 殴り込みの味方の値段（伸び 60%）と応急修理 Lv2〜5
   'torpedoes.json': '3b992bf095a8bda796724f393627c23c84ae4bdc5885d33578fd0cd94f56233b',
 };
 
 describe('data/*.json のバイト（v0.11.0 S0・L2）', () => {
-  it('data の file は 9 つで、どれも 2a7ce73（v0.10.4）と同じバイト', () => {
+  it('data の file は 9 つで、どれも 2a7ce73（v0.10.4）と同じバイト（store.json だけ v0.13.0 IP1）', () => {
     expect(readdirSync('data').filter((f) => f.endsWith('.json')).sort()).toEqual(Object.keys(SHA).sort());
     for (const [f, sha] of Object.entries(SHA)) expect(createHash('sha256').update(readFileSync(`data/${f}`)).digest('hex'), f).toBe(sha);
   });

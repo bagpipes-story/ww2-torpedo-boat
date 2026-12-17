@@ -54,40 +54,53 @@ function withStore(mut: (s: Record<string, unknown>) => void): GameData {
 const allies = (s: Record<string, unknown>) => s['allies'] as Record<string, unknown>[];
 
 describe('ストアの殴り込みのタブの札（v0.10.3 IP1: 種類ごとに次の品 1 枚）', () => {
-  it('隊と駆逐艦は鎖の順で最初に持っていない品（みな持っていれば最後の品）・補強は 1 品ずつ表の順・並びは 隊 → 駆逐艦 → 補強', () => {
+  it('隊と駆逐艦は鎖の順で最初に持っていない品（みな持っていれば最後の品）・補強は段の鎖ごとに次の段（v0.13.0 IP1）・並びは 隊 → 駆逐艦 → 補強', () => {
     const ids = (owned: readonly string[]) => raidAllyCards(owned, CAT.allies).map((a) => a.id);
     expect(ids([])).toEqual(['raid_squad_2', 'raid_destroyer_1', 'raid_dd_far', 'raid_dd_repair']);
     expect(ids(['raid_squad_2', 'raid_squad_3', 'raid_destroyer_1', 'raid_dd_far'])).toEqual(['raid_squad_4', 'raid_destroyer_2', 'raid_dd_far', 'raid_dd_repair']);
     expect(ids(['raid_squad_2', 'raid_squad_3', 'raid_squad_4', 'raid_squad_5', 'raid_squad_6', 'raid_squad_7'])).toEqual(['raid_squad_8', 'raid_destroyer_1', 'raid_dd_far', 'raid_dd_repair']);
-    expect(ids(CAT.allies.map((a) => a.id))).toEqual(['raid_squad_8', 'raid_destroyer_3', 'raid_dd_far', 'raid_dd_repair']);
+    expect(ids(['raid_destroyer_1', 'raid_dd_repair', 'raid_dd_repair_2'])).toEqual(['raid_squad_2', 'raid_destroyer_2', 'raid_dd_far', 'raid_dd_repair_3']);
+    expect(ids(CAT.allies.map((a) => a.id))).toEqual(['raid_squad_8', 'raid_destroyer_3', 'raid_dd_far', 'raid_dd_repair_5']);
     expect(raidAllyCards([], [])).toEqual([]);
   });
 });
 
 describe('表（data/store.json の allies・raid_points）', () => {
-  it('12 品: v0.10.3 までの 8 品の後ろに第 5〜8 隊（v0.10.3 IP1）・値段（隊と駆逐艦 2 隻はユーザーの決め U-A8「約2.5倍」・3 番艦と補強と第 5〜8 隊は設計の既定）・前の品の鎖・夜の点は 命中 100・護衛の撃沈 300・勝利 1,000', () => {
+  it('16 品: v0.10.3 の 8 品・応急修理の Lv2〜5（v0.13.0 IP1）・第 5〜8 隊（v0.10.3 IP1）。値段は最初の品（第 2 隊・駆逐艦 1 番艦・補強）がそのままで次の品から +3,000 ずつ（v0.13.0 IP1 のユーザーの要望「伸び率を現在の60％」）・前の品の鎖・夜の点は 命中 100・護衛の撃沈 300・勝利 1,000', () => {
     expect(CAT.allies.map((a) => [a.id, a.kind, a.nameJa, a.price, a.requires])).toEqual([
       ['raid_squad_2', 'squad', '第 2 隊', 7500, null],
       ['raid_destroyer_1', 'destroyer', '駆逐艦 1 番艦', 12500, null],
-      ['raid_squad_3', 'squad', '第 3 隊', 12500, 'raid_squad_2'],
-      ['raid_destroyer_2', 'destroyer', '駆逐艦 2 番艦', 17500, 'raid_destroyer_1'],
-      ['raid_squad_4', 'squad', '第 4 隊', 17500, 'raid_squad_3'],
-      ['raid_destroyer_3', 'destroyer', '駆逐艦 3 番艦', 22500, 'raid_destroyer_2'],
+      ['raid_squad_3', 'squad', '第 3 隊', 10500, 'raid_squad_2'],
+      ['raid_destroyer_2', 'destroyer', '駆逐艦 2 番艦', 15500, 'raid_destroyer_1'],
+      ['raid_squad_4', 'squad', '第 4 隊', 13500, 'raid_squad_3'],
+      ['raid_destroyer_3', 'destroyer', '駆逐艦 3 番艦', 18500, 'raid_destroyer_2'],
       ['raid_dd_far', 'upgrade', '駆逐艦の遠距離雷撃', 10000, 'raid_destroyer_1'],
-      ['raid_dd_repair', 'upgrade', '駆逐艦の応急修理', 10000, 'raid_destroyer_1'],
-      ['raid_squad_5', 'squad', '第 5 隊', 22500, 'raid_squad_4'],
-      ['raid_squad_6', 'squad', '第 6 隊', 27500, 'raid_squad_5'],
-      ['raid_squad_7', 'squad', '第 7 隊', 32500, 'raid_squad_6'],
-      ['raid_squad_8', 'squad', '第 8 隊', 37500, 'raid_squad_7'],
+      ['raid_dd_repair', 'upgrade', '駆逐艦の応急修理 Lv1', 10000, 'raid_destroyer_1'],
+      ['raid_dd_repair_2', 'upgrade', '駆逐艦の応急修理 Lv2', 13000, 'raid_dd_repair'],
+      ['raid_dd_repair_3', 'upgrade', '駆逐艦の応急修理 Lv3', 16000, 'raid_dd_repair_2'],
+      ['raid_dd_repair_4', 'upgrade', '駆逐艦の応急修理 Lv4', 19000, 'raid_dd_repair_3'],
+      ['raid_dd_repair_5', 'upgrade', '駆逐艦の応急修理 Lv5', 22000, 'raid_dd_repair_4'],
+      ['raid_squad_5', 'squad', '第 5 隊', 16500, 'raid_squad_4'],
+      ['raid_squad_6', 'squad', '第 6 隊', 19500, 'raid_squad_5'],
+      ['raid_squad_7', 'squad', '第 7 隊', 22500, 'raid_squad_6'],
+      ['raid_squad_8', 'squad', '第 8 隊', 25500, 'raid_squad_7'],
     ]);
-    // v0.10.2 IP1 の 5 品は 67,500（v0.10.2 の 27,000 の 2.5 倍）のまま。v0.10.3 で 3 番艦 22,500 と補強 10,000 × 2 を足して 110,000
-    expect(CAT.allies.slice(0, 5).reduce((s, a) => s + a.price, 0)).toBe(67500);
-    expect(CAT.allies.slice(0, 8).reduce((s, a) => s + a.price, 0)).toBe(110000);
-    expect(CAT.allies.reduce((s, a) => s + a.price, 0)).toBe(230000); // v0.10.3 IP1: 第 5〜8 隊 22,500＋27,500＋32,500＋37,500
+    // 鎖ごとの値上がり: 隊と駆逐艦は 1 つごとに +3,000（v0.10.3 IP1 までの +5,000 の 60%）・応急修理の段も +3,000（設計の既定）
+    for (const kind of ['squad', 'destroyer'] as const) {
+      const ps = CAT.allies.filter((a) => a.kind === kind).map((a) => a.price);
+      for (let k = 1; k < ps.length; k++) expect(ps[k]! - ps[k - 1]!, `${kind} ${k}`).toBe(3000);
+    }
+    const sum = (ids: readonly string[]) => CAT.allies.filter((a) => ids.includes(a.id)).reduce((s, a) => s + a.price, 0);
+    expect(sum(CAT.allies.filter((a) => a.kind !== 'upgrade').map((a) => a.id))).toBe(162000); // v0.10.3 IP1 の 210,000 から
+    expect(CAT.allies.reduce((s, a) => s + a.price, 0)).toBe(252000); // ＋遠距離雷撃 10,000 ＋応急修理 Lv1〜5 80,000
     expect(CAT.allies.map((a) => [a.shortJa, a.effect])).toEqual([
       ['第 2 隊', null], ['駆逐艦 1 番艦', null], ['第 3 隊', null], ['駆逐艦 2 番艦', null], ['第 4 隊', null], ['駆逐艦 3 番艦', null],
       ['遠距離雷撃', { kind: 'ally_torpedo_range', rangeM: 3800 }],
-      ['応急修理', { kind: 'ally_hull_factor', factor: 1.5 }],
+      ['応急修理 Lv1', { kind: 'ally_hull_factor', factor: 1.5 }],
+      ['応急修理 Lv2', { kind: 'ally_hull_factor', factor: 2.25 }],
+      ['応急修理 Lv3', { kind: 'ally_hull_factor', factor: 3.375 }],
+      ['応急修理 Lv4', { kind: 'ally_hull_factor', factor: 5.0625 }],
+      ['応急修理 Lv5', { kind: 'ally_hull_factor', factor: 7.59375 }],
       ['第 5 隊', null], ['第 6 隊', null], ['第 7 隊', null], ['第 8 隊', null],
     ]);
     expect(CAT.points).toEqual({ hit: 100, escortSunk: 300, win: 1000 });
@@ -119,7 +132,11 @@ describe('表（data/store.json の allies・raid_points）', () => {
       ['V-S6', (s) => (allies(s)[5]!['requires'] = 'raid_destroyer_1')],
       ['V-S6', (s) => (s['allies'] = allies(s).filter((a) => a['id'] !== 'raid_destroyer_3'))],
       ['V-S6', (s) => (s['allies'] = allies(s).filter((a) => a['id'] !== 'raid_squad_8'))], // v0.10.3 IP1: 隊の品は squads_max − squads_start＝7 個
-      ['V-S6', (s) => (allies(s)[9]!['requires'] = 'raid_squad_4')], // 第 6 隊の前の品は第 5 隊
+      ['V-S6', (s) => (allies(s)[13]!['requires'] = 'raid_squad_4')], // 第 6 隊の前の品は第 5 隊
+      // 応急修理の段（v0.13.0 IP1）: 次の段の前の品は 1 つ前の段・段が上がるほど強い
+      ['V-S8', (s) => (allies(s)[9]!['requires'] = 'raid_dd_repair')],
+      ['V-S8', (s) => (allies(s)[8]!['requires'] = 'raid_destroyer_1')],
+      ['V-S8', (s) => ((allies(s)[10]!['effect'] as Record<string, unknown>)['factor'] = 3)],
       // 補強（v0.10.3）: 鍵は V-S5・効きと前の品は V-S8
       ['V-S5', (s) => delete allies(s)[6]!['short_ja']],
       ['V-S5', (s) => (allies(s)[6]!['short_ja'] = '')],
@@ -155,6 +172,10 @@ describe('規則（core/raid-allies）', () => {
     expect(raidOwnedFromAllies(LIMITS, own, CAT.allies)).toEqual({ squads: 1, destroyers: 1 });
     expect(raidUpgradesOwned(own, CAT.allies).map((a) => a.id)).toEqual(['raid_dd_far', 'raid_dd_repair']);
     expect(raidUpgradesOwned(['raid_destroyer_1'], CAT.allies)).toEqual([]);
+    // 応急修理の段（v0.13.0 IP1）: 鎖ごとに持っている一番上の段だけ（効くのはその段）
+    const lv = ['raid_destroyer_1', 'raid_dd_repair', 'raid_dd_repair_2', 'raid_dd_repair_3', 'raid_dd_far'];
+    expect(raidUpgradesOwned(lv, CAT.allies).map((a) => a.id)).toEqual(['raid_dd_far', 'raid_dd_repair_3']);
+    expect(raidUpgradesOwned(CAT.allies.map((a) => a.id), CAT.allies).map((a) => a.shortJa)).toEqual(['遠距離雷撃', '応急修理 Lv5']);
   });
   it('交換: 表に無い・持っている・前の品がまだ・点が足りない品は断る。成り立てば点を引いて持ち物に足す（装着の入り切り off は触らない）', () => {
     const s = { ...emptyStoreState(), points: 10000, owned: ['fuel_tank'], off: ['fuel_tank'] };
@@ -193,7 +214,7 @@ describe('保存（systems/store-storage）', () => {
     expect(ls.writes).toBe(1);
     expect(loadStoreState(gameData)).toMatchObject({ points: 13500, owned: ['raid_squad_2'] });
     expect(purchaseStoreAlly(gameData, 'raid_squad_3').ok).toBe(true);
-    expect(loadStoreState(gameData)).toMatchObject({ points: 1000, owned: ['raid_squad_2', 'raid_squad_3'] });
+    expect(loadStoreState(gameData)).toMatchObject({ points: 3000, owned: ['raid_squad_2', 'raid_squad_3'] }); // 21,000 − 7,500 − 10,500（v0.13.0 IP1）
     // 表に無い id は落とす（v0.9 の作法のまま。味方の id は表にある）
     expect(parseStoreState(ls.map.get('night-hunters.store')!, new Set(['raid_squad_2'])).owned).toEqual(['raid_squad_2']);
   });

@@ -23,6 +23,7 @@ import { RAID_DOCTRINE_AUTO, RAID_DOCTRINE_IDS, RAID_ROLE_ASSAULT, RAID_ROLE_DEC
 import { RAID_EV_AIR_RUN_ME, RAID_EV_DOCTRINE, RAID_EV_DOCTRINE_SET, RAID_SHIP_CLASS_IDS } from '../src/core/raid-events';
 import type { RaidEndNote } from '../src/core/raid-progress';
 import type { RaidStoreNote } from '../src/core/raid-allies';
+import { raidUpgradesOwned } from '../src/core/raid-allies';
 import { RAID_END_DAWN, RAID_END_NONE, RAID_END_SPENT, RAID_END_WIN, RAID_END_WIPED, RAID_PH_APPROACH, RAID_PH_ATTACK, RAID_PH_GONE, RAID_PH_LOST, RAID_PH_ORBIT, RAID_PH_RUN_IN, RAID_PH_WITHDRAW } from '../src/core/raid-types';
 import { emptyStoreState, type StoreState } from '../src/core/store';
 import { SeededRng } from '../src/core/rng';
@@ -304,10 +305,13 @@ describe('殴り込みの編成の画面（英語）', () => {
     });
   });
   it('編成の札・見出し・ボタン: 同じ数の並び・枠の中', () => {
-    const ups = getRaidAllyCatalogue(gameData).allies.filter((a) => a.kind === 'upgrade');
+    const allies = getRaidAllyCatalogue(gameData).allies;
+    // 編成の画面が出すのは鎖ごとに一番上の段だけ（core/raid-allies の raidUpgradesOwned。v0.13.0 IP1 の応急修理 Lv1〜5）
+    const sets = [[], raidUpgradesOwned(['raid_dd_far'], allies), raidUpgradesOwned(['raid_destroyer_1', 'raid_dd_far', 'raid_dd_repair', 'raid_dd_repair_2', 'raid_dd_repair_3'], allies), raidUpgradesOwned(allies.map((a) => a.id), allies)];
+    expect(sets[3]!.map((x) => x.id)).toEqual(['raid_dd_far', 'raid_dd_repair_5']);
     for (let s = 1; s <= 8; s++)
       for (let d = 0; d <= 3; d++)
-        for (const u of [[], ups.slice(0, 1), ups]) {
+        for (const u of sets) {
           const ja = raidOwnedLabelJa(s, d, u.map((x) => x.shortJa));
           const en = raidOwnedLabelEn(s, d, u.map((x) => x.id));
           clean(en);
@@ -381,7 +385,7 @@ describe('ストアの画面（英語）', () => {
       const ja = storeEntriesOf(gameData, 'ally', owned);
       const en = storeEntriesOfEn(gameData, 'ally', owned);
       ja.forEach((c, i) => { if (!seen.has(c.id)) seen.set(c.id, [c, en[i]!]); });
-      for (const c of ja.slice(0, 2)) if (!owned.includes(c.id)) owned.push(c.id);
+      for (const c of ja) if (!owned.includes(c.id)) owned.push(c.id); // v0.13.0 IP1: 補強も段の鎖なので全部の札を持ち増やす
     }
     return [...seen.values()];
   };
@@ -389,7 +393,7 @@ describe('ストアの画面（英語）', () => {
   const PROGRESS = { done: 3, total: 13 };
   const inner = 597 - 2 * MENU_PAD_X;
 
-  it('data の名と説明が表に全部ある（艇の装備 9 品・殴り込みの味方 12 品・魚雷の名）', () => {
+  it('data の名と説明が表に全部ある（艇の装備 9 品・殴り込みの味方 16 品・魚雷の名）', () => {
     const items = getStoreCatalogue(gameData).items;
     expect(items.filter((it) => !(it.id in STORE_NAME_EN) || !(it.id in STORE_DESC_EN)).map((it) => it.id)).toEqual([]);
     expect(ALLY_ALL.filter((a) => !(a.id in RAID_ALLY_EN)).map((a) => a.id)).toEqual([]);

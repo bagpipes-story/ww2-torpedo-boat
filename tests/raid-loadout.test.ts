@@ -114,9 +114,10 @@ describe('帯を測る装備（raid.json の sim.gear。v0.10.3 S3・ユーザ�
 describe('駆逐艦の補強（v0.10.3 S2）', () => {
   const UPS = ['raid_dd_far', 'raid_dd_repair'];
   const ALLY_IDS = getRaidAllyCatalogue(gameData).allies.map((a) => a.id);
+  const REPAIRS = ['raid_dd_repair', 'raid_dd_repair_2', 'raid_dd_repair_3', 'raid_dd_repair_4', 'raid_dd_repair_5'];
   const enemyOf = (d: GameData, id: string): Rec => (d.enemies.enemies as readonly Rec[]).find((r) => r['id'] === id)!;
   it('補強の id は表の順（補強でない品・表に無い id は落とす）。補強なしは base そのもの', () => {
-    expect(raidUpgradeIds(gameData, ALLY_IDS)).toEqual(UPS);
+    expect(raidUpgradeIds(gameData, ALLY_IDS)).toEqual(['raid_dd_far', ...REPAIRS]); // v0.13.0 IP1: 応急修理 Lv1〜5
     expect(raidUpgradeIds(gameData, ['raid_dd_repair', 'nope', 'raid_destroyer_1', 'engine_tuned', 'raid_dd_far'])).toEqual(UPS);
     expect(applyRaidUpgrades(gameData, [])).toBe(gameData);
     expect(applyRaidUpgrades(gameData, ['raid_destroyer_1', 'raid_squad_2', 'engine_tuned'])).toBe(gameData);
@@ -156,6 +157,15 @@ describe('駆逐艦の補強（v0.10.3 S2）', () => {
     };
     expect(gunLost(su)).toBeLessThan(gunLost(base));
   }, 60_000);
+  it('応急修理 Lv1〜5（v0.13.0 IP1）: 1 段ごとに 1.5 倍（300 → 450・675・1,013・1,519・2,278）・効くのは持っている一番上の段だけ（掛け合わせない）・並びに依らない', () => {
+    expect(REPAIRS.map((id) => raidHullHp(applyRaidUpgrades(FROZEN, [id]), 'us_destroyer'))).toEqual([450, 675, 1013, 1519, 2278]);
+    expect(raidHullHp(applyRaidUpgrades(FROZEN, REPAIRS), 'us_destroyer')).toBe(2278);
+    expect(raidHullHp(applyRaidUpgrades(FROZEN, ['raid_dd_repair_5', 'raid_dd_repair', 'raid_dd_far']), 'us_destroyer')).toBe(2278);
+    expect(raidHullHp(applyRaidUpgrades(FROZEN, ['raid_dd_repair', 'raid_dd_repair_2', 'raid_dd_repair_3']), 'us_destroyer')).toBe(1013);
+    const d = applyRaidUpgrades(FROZEN, ['raid_dd_far', 'raid_dd_repair_5']);
+    expect(validateRaid(d).allies.litTorpedoRangeM).toBe(3800);
+    expect(buildRaidSetup(d, 1)).toBeTruthy();
+  });
 });
 
 describe('編成の画面の「装備」の文（config/raid-menu-config）', () => {

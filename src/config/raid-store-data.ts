@@ -4,12 +4,17 @@
 //      種類ごとに 1 本の鎖: 最初の品は requires が null、次の品は同じ種類の 1 つ前の品）・V-S7 raid_points（hit・escort_sunk・win は 0 以上の整数・source は design）。
 // v0.10.3（ユーザーの決め U-A9）: kind upgrade（駆逐艦の補強）は鍵に short_ja・effect を足す。V-S8 補強（前の品は駆逐艦の品・効きの形は 2 つで 1 つずつ・
 //      ally_torpedo_range の range_m は今の allies.lit_torpedo_range_m〔照らされている時の撃つ距離。v0.10.3 IP1〕より遠く味方の駆逐艦の魚雷の射程〔既定の速さ〕の内・ally_hull_factor の factor は 1 より大きく hull_hp × factor が整数）。
+// v0.13.0 IP1（ユーザーの要望「駆逐艦の耐久力も1.5倍ずつ増えるように追加購入できるように…上限は5段階」）: 同じ効きの補強は段の鎖（応急修理 Lv1〜Lv5）にできる＝V-S8 は
+//      効きの形ごとに 1 本の鎖（最初の段の前の品は駆逐艦の品・次の段は同じ効きの 1 つ前の段）で、段が上がるほど強い（range_m・factor が増える）。factor の船体は四捨五入
+//      （config/raid-loadout の applyRaidUpgrades。300 × 3.375 = 1,012.5 → 1,013）なので「整数」の決まりは「hull_hp × factor が hull_hp より大きい有限の数」に替えた。
 // 任務の装備の検査（V-S1〜V-S4）と組み立て（config/custom-loadout）はこの表を読まない＝任務の世界は変わらない。window を読まない（tests と scripts から読める）。
 import type { GameData } from './game-data';
 import { getTorpedoRecord } from './game-data';
 import { getRaidRules, raidHullHp } from './raid-data';
 import { getStoreCatalogue } from './store-data';
-import { RAID_ALLY_COUNT_KINDS, RAID_ALLY_EFFECT_KINDS, RAID_ALLY_KINDS, type RaidAlly, type RaidAllyCatalogue, type RaidAllyEffect, type RaidAllyKind, type RaidPointsRule } from '../core/raid-allies';
+import {
+  RAID_ALLY_COUNT_KINDS, RAID_ALLY_EFFECT_KINDS, RAID_ALLY_KINDS, raidUpgradeChains, raidUpgradeStrength, type RaidAlly, type RaidAllyCatalogue, type RaidAllyEffect, type RaidAllyKind, type RaidPointsRule,
+} from '../core/raid-allies';
 
 type Rec = Record<string, unknown>;
 
@@ -53,7 +58,7 @@ function readEffect(data: GameData, raw: unknown, L: string): RaidAllyEffect {
   }
   const f = raw['factor'];
   const hp = raidHullHp(data, al.enemyId);
-  if (!(typeof f === 'number' && f > 1 && Number.isInteger(hp * f))) bad('V-S8', `${L}.effect.factor は 1 より大きく、hull_hp（${hp}）× factor が整数`);
+  if (!(typeof f === 'number' && Number.isFinite(f) && f > 1 && Math.round(hp * f) > hp)) bad('V-S8', `${L}.effect.factor は 1 より大きく、hull_hp（${hp}）× factor の四捨五入が hull_hp より大きい`);
   return { kind: k, factor: f as number };
 }
 
@@ -90,7 +95,7 @@ function readPoints(raw: unknown): RaidPointsRule {
   return { hit: raw['hit'] as number, escortSunk: raw['escort_sunk'] as number, win: raw['win'] as number };
 }
 
-/** V-S6: 数を足す種類ごとの数（全部買うとちょうど全戦力）と 1 本の鎖（最初は null・次は同じ種類の 1 つ前）。その後に V-S8: 補強の前の品は駆逐艦の品・効きの形は 1 つずつ */
+/** V-S6: 数を足す種類ごとの数（全部買うとちょうど全戦力）と 1 本の鎖（最初は null・次は同じ種類の 1 つ前）。その後に V-S8: 補強は効きの形ごとに 1 本の段の鎖（v0.13.0 IP1） */
 function checkChains(allies: readonly RaidAlly[], want: Readonly<Partial<Record<RaidAllyKind, number>>>): void {
   for (const kind of RAID_ALLY_COUNT_KINDS) {
     const list = allies.filter((a) => a.kind === kind);
@@ -100,10 +105,17 @@ function checkChains(allies: readonly RaidAlly[], want: Readonly<Partial<Record<
       if (a.requires !== prev) bad('V-S6', `allies.${a.id}.requires は ${prev === null ? 'null（最初の品）' : `${prev}（同じ種類の 1 つ前）`}（${String(a.requires)}）`);
     });
   }
-  for (const u of allies.filter((a) => a.kind === 'upgrade')) {
-    const req = allies.find((a) => a.id === u.requires);
-    if (!req || req.kind !== 'destroyer') bad('V-S8', `allies.${u.id}.requires は駆逐艦の品（${String(u.requires)}）`);
-    if (allies.filter((a) => a.effect?.kind === u.effect!.kind).length > 1) bad('V-S8', `補強の効き ${u.effect!.kind} が 2 つある`);
+  for (const chain of raidUpgradeChains(allies)) {
+    chain.forEach((u, k) => {
+      if (k === 0) {
+        const req = allies.find((a) => a.id === u.requires);
+        if (!req || req.kind !== 'destroyer') bad('V-S8', `allies.${u.id}.requires は駆逐艦の品（${String(u.requires)}）`);
+        return;
+      }
+      const prev = chain[k - 1]!;
+      if (u.requires !== prev.id) bad('V-S8', `allies.${u.id}.requires は同じ効き（${u.effect!.kind}）の 1 つ前の段 ${prev.id}（${String(u.requires)}）`);
+      if (!(raidUpgradeStrength(u) > raidUpgradeStrength(prev))) bad('V-S8', `allies.${u.id} は 1 つ前の段 ${prev.id} より強い（range_m・factor が増える）`);
+    });
   }
 }
 

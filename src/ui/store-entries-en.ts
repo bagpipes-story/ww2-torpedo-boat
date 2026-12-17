@@ -4,11 +4,11 @@ import type { GameData } from '../config/game-data';
 import { getRaidRules, raidHullHp } from '../config/raid-data';
 import { getRaidAllyCatalogue } from '../config/raid-store-data';
 import { getStoreCatalogue } from '../config/store-data';
-import { raidAllyCards, raidAllyLocked, type RaidAlly } from '../core/raid-allies';
+import { raidAllyCards, raidAllyLocked, raidUpgradePrevLevel, type RaidAlly } from '../core/raid-allies';
 import type { StoreState } from '../core/store';
 import { RAID_ALLY_EN, STORE_DESC_EN, STORE_EN, STORE_NAME_EN } from '../i18n/en/store';
 import type { StoreEntry, StoreEntryAction, StoreTab } from './store-entries';
-import { formatPoints, type StoreCardTone } from './store-texts';
+import { formatFactor, formatPoints, type StoreCardTone } from './store-texts';
 import { storeCardStateEn, storeCardSubEn, storeItemMissionsEn, storePriceEn } from './store-texts-en';
 
 const allyNameEn = (id: string): string => RAID_ALLY_EN[id]?.name ?? id;
@@ -21,7 +21,7 @@ function allySubEn(data: GameData, a: RaidAlly, rank: number): string {
   const e = a.effect!;
   if (e.kind === 'ally_torpedo_range') return STORE_EN.rangeSub(formatPoints(e.rangeM));
   const hp = raidHullHp(data, r.allies.enemyId);
-  return STORE_EN.hullSub(e.factor, hp, hp * e.factor);
+  return STORE_EN.hullSub(formatFactor(e.factor), formatPoints(hp), formatPoints(Math.round(hp * e.factor)));
 }
 
 /** 味方の説明の 2 行目（allyWhereJa の英語） */
@@ -41,7 +41,8 @@ export function storeEntriesOfEn(data: GameData, tab: StoreTab, owned: readonly 
   return raidAllyCards(owned, allies).map((a) => {
     const rank = allies.filter((x) => x.kind === a.kind).indexOf(a) + 1;
     const req = a.requires === null ? undefined : allies.find((x) => x.id === a.requires);
-    return { id: a.id, nameJa: allyNameEn(a.id), subJa: allySubEn(data, a, rank), descJa: RAID_ALLY_EN[a.id]?.desc ?? '', whereJa: allyWhereEn(a), price: a.price, item: null, ally: a, requiresNameJa: req ? allyNameEn(req.id) : '' };
+    const lv = req ? raidUpgradePrevLevel(a, req, allies) : 0;
+    return { id: a.id, nameJa: allyNameEn(a.id), subJa: allySubEn(data, a, rank), descJa: RAID_ALLY_EN[a.id]?.desc ?? '', whereJa: allyWhereEn(a), price: a.price, item: null, ally: a, requiresNameJa: req ? (lv > 0 ? `Lv${lv}` : allyNameEn(req.id)) : '' };
   });
 }
 
