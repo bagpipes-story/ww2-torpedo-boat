@@ -74,6 +74,7 @@ export class RaidFxBridge implements RaidFx, RaidAirFx {
   private readonly lastLaunchS: Float64Array;
   /** v0.10.1 IP2: 護衛の雷撃の最後の知らせの秒（どの護衛でも 1 つ） */
   private lastEnemyLaunchS = -Infinity;
+  private catArrived = false; // v0.13.1 S2: ブラックキャットの知らせは夜に 1 回
 
   constructor(private readonly events: RaidEventLog, squads: number) {
     this.lastLaunchS = new Float64Array(squads + 1).fill(-Infinity);
@@ -174,10 +175,12 @@ export class RaidFxBridge implements RaidFx, RaidAirFx {
     this.catOut?.catDrop(cat, ship, x, y);
   }
 
-  /** v0.13.1 S2（U-A20）: 最初のブラックキャットが敵艦隊の上空に着いた（夜に 1 回の知らせ） */
-  onCatArrive(cat: number): void {
+  /** v0.13.1 S2（U-A20）: 最初のブラックキャットが敵艦隊の上空に着いた（夜に 1 回の知らせ。どの機でも最初の 1 機＝1 番目の母艦が発進の前に沈んでも出る） */
+  onCatArrive(_cat: number): void {
     const w = this.w;
-    if (w !== null && cat === 0) pushRaidEvent(this.events, RAID_EV_CAT_ARRIVE, 0, 0, w.nowS);
+    if (w === null || this.catArrived) return;
+    this.catArrived = true;
+    pushRaidEvent(this.events, RAID_EV_CAT_ARRIVE, 0, 0, w.nowS);
   }
 
   onTorpedoShotDown(ship: number, _torpedo: number, x: number, y: number): void {

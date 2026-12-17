@@ -22,6 +22,7 @@ import {
 } from '../config/store-dock-config';
 import { raidAllyCards, raidAllyLocked, raidUpgradePrevLevel, raidUpgradesOwned, type RaidAlly } from '../core/raid-allies';
 import { raidDockOfItem, raidDocksOfStore, type RaidDock, type RaidDockClass } from '../core/raid-docks';
+import type { RaidRules } from '../core/raid-data';
 import type { StoreItem, StoreState } from '../core/store';
 import { formatFactor, formatPoints, storeCardState, storeCardSubJa, storeItemMissionsJa, type StoreCardTone } from './store-texts';
 
@@ -100,7 +101,7 @@ export function storeEntriesOf(data: GameData, tab: StoreTab, owned: readonly st
   const r = getRaidRules(data);
   const docks = raidDocksOfStore(owned, allies).map((d): StoreEntry => {
     const it = dockItemOf(d, owned, allies);
-    const desc = d.ship ? dockDeployedDescJa(d.n, DOCK_CLASS_FULL_JA[d.ship], dockStatsJa(d.ship, r.allies.torpedoes, formatPoints(raidDockShipHull(data, owned, allies, d.ship))), DOCK_ROLE_JA[d.ship], DOCK_NEXT_JA[d.ship]) : d.item.descJa;
+    const desc = d.ship ? dockDeployedDescJa(d.n, DOCK_CLASS_FULL_JA[d.ship], dockStatsJa(d.ship, r.allies.torpedoes, formatPoints(raidDockShipHull(data, owned, allies, d.ship, r))), DOCK_ROLE_JA[d.ship], DOCK_NEXT_JA[d.ship]) : d.item.descJa;
     return {
       id: it.id, nameJa: DOCK_NAME_JA(d.n), subJa: '', descJa: desc, whereJa: DOCK_WHERE_JA, price: it.price, item: null, ally: it, requiresNameJa: d.n > 1 && !d.ship ? DOCK_NAME_JA(d.n - 1) : '', dock: d.n,
       requiresDock: d.n > 1 && !d.ship ? d.n - 1 : 0, ship: d.ship, alt: d.next[1] ?? null,
@@ -118,14 +119,14 @@ export function dockItemOf(d: RaidDock, owned: readonly string[], allies: readon
 }
 
 /** ドックの艦の今の船体（駆逐艦は応急修理込み＝raidDockHull・ほかは段の記録の hull_hp） */
-export function raidDockShipHull(data: GameData, owned: readonly string[], allies: readonly RaidAlly[], ship: RaidDockClass): number {
-  if (ship === 'dd') return raidDockHull(data, owned, allies);
-  return raidHullHp(data, getRaidRules(data).allies.refits[ship].enemyId);
+export function raidDockShipHull(data: GameData, owned: readonly string[], allies: readonly RaidAlly[], ship: RaidDockClass, rules: RaidRules = getRaidRules(data)): number {
+  if (ship === 'dd') return raidDockHull(data, owned, allies, rules);
+  return raidHullHp(data, rules.allies.refits[ship].enemyId);
 }
 
 /** 配備した駆逐艦の今の船体（記録の hull_hp × 持っている応急修理の一番上の段。config/raid-loadout の applyRaidUpgrades と同じ丸め） */
-export function raidDockHull(data: GameData, owned: readonly string[], allies: readonly RaidAlly[]): number {
-  const hp = raidHullHp(data, getRaidRules(data).allies.enemyId);
+export function raidDockHull(data: GameData, owned: readonly string[], allies: readonly RaidAlly[], rules: RaidRules = getRaidRules(data)): number {
+  const hp = raidHullHp(data, rules.allies.enemyId);
   let f = 1;
   for (const u of raidUpgradesOwned(owned, allies)) if (u.effect?.kind === 'ally_hull_factor') f = Math.max(f, u.effect.factor);
   return Math.round(hp * f);

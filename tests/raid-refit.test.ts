@@ -12,6 +12,7 @@ import { raidDockClassOf, raidDocksOfStore, raidDockTiers } from '../src/core/ra
 import { RAID_EV_ALLY_SUNK, RAID_EV_ALLY_TORPEDOED, RAID_EV_CAT_ARRIVE, RAID_EV_ENEMY_TORPEDO } from '../src/core/raid-events';
 import { RAID_TIER_AV, RAID_TIER_BB, RAID_TIER_CA, RAID_TIER_CL, RAID_TIER_DD } from '../src/core/raid-refit';
 import { RAID_END_NONE, RAID_FLAGSHIP, type RaidWorld } from '../src/core/raid-types';
+import { raidLaunchAt } from '../src/core/raid-torpedoes';
 import { createRaidWorld, stepRaidWorld } from '../src/core/raid-world';
 import { raidForceOf } from '../src/systems/raid-setup';
 import { raidStartChecked } from '../src/systems/raid-start';
@@ -87,7 +88,7 @@ describe('ストアのドックの札（ui/store-entries）', () => {
     expect(d1!.descJa).toContain('次の改装: 軽巡（クリーブランド級）');
     expect(d3!.descJa).toContain('戦艦（ノースカロライナ級）: 16 インチ砲・船体 2,200');
     const en = storeEntriesOfEn(gameData, 'ally', s.owned).filter((e) => e.dock > 0);
-    expect(storeEntryActionEn(s, en[0]!, p).title).toBe('Refit: Light cruiser');
+    expect(storeEntryActionEn(s, en[0]!, p).title).toBe('→ Light cruiser');
     expect(en.map((e) => e.id)).toEqual(docks(s.owned).map((e) => e.id));
   });
 });
@@ -128,6 +129,28 @@ describe('世界（段ごとの艦・旗艦への砲撃・ブラックキャッ�
     const cl = run(createRaidWorld(RAID_SETUP, raidForceOf(1, 2, 'auto', [1, 2], [RAID_TIER_CL, RAID_TIER_CL]), 3));
     expect(cl.flagGunTorpedoes).toBe(0);
     expect(cl.allies.map((a) => a.maxHp)).toEqual([900, 900]);
+  });
+  it('弾薬庫の誘爆は魚雷の命中の本数で数える（戦艦の砲の魚雷 1 本ぶんは U-Q1 の「3 本目・4 本目の命中」に数えない）', () => {
+    const kit0 = RAID_SETUP.stage.kits[0]!;
+    expect(kit0.magazine?.onHits).toEqual([3, 4]); // 1 面の旗艦（扶桑型）
+    // 確率を 1 にした写し: 魚雷 2 本の後の 3 本目は誘爆・砲 2 本ぶん（hitsTaken 2）の後の魚雷 1 本目は誘爆しない
+    const setup = { ...RAID_SETUP, stage: { ...RAID_SETUP.stage, kits: [{ ...kit0, magazine: { onHits: [3, 4], chance: [1, 1] } }, ...RAID_SETUP.stage.kits.slice(1)] } };
+    const boomAfter = (gun: number): boolean => {
+      const w = createRaidWorld(setup, raidForceOf(1, 0), 3);
+      const s = w.ships[RAID_FLAGSHIP]!;
+      s.hitsTaken = 2;
+      w.flagGunTorpedoes = gun;
+      // 旗艦の正横 160 m から旗艦の中心へ 1 本（武装の 100 m の後に舷へ当たる）
+      const hb = ((s.state.headingDeg + 90) * Math.PI) / 180;
+      const x0 = s.state.x + Math.sin(hb) * 160;
+      const y0 = s.state.y - Math.cos(hb) * 160;
+      expect(raidLaunchAt(w, 0, x0, y0, (s.state.headingDeg + 270) % 360, 160, { dud: 0, erratic: 0 }, 0)).toBe(true);
+      for (let i = 0; i < 600 && w.torpedoHits === 0; i++) stepRaidWorld(w);
+      expect(w.torpedoHits).toBe(1);
+      return w.magazineBoom;
+    };
+    expect(boomAfter(0)).toBe(true);
+    expect(boomAfter(2)).toBe(false);
   });
   it('水上機母艦は動かず撃たない・ブラックキャットが輪に着いて航過し、見張りを落とす', () => {
     const w = createRaidWorld(RAID_SETUP, raidForceOf(2, 1, 'auto', [1], [RAID_TIER_AV]), 5);
