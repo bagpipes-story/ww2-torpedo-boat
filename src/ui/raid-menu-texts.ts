@@ -53,9 +53,6 @@ export function raidStageStateJa(stage: number, reached: number): string {
 export function raidSquadsJa(squads: number, boatsPerSquad: number): string {
   return `${squads} 隊（${squads * boatsPerSquad} 隻）`;
 }
-export function raidDestroyersJa(destroyers: number): string {
-  return `駆逐艦 ${destroyers} 隻`;
-}
 
 /** 編成の段の見出し: 「編成（手持ち: 隊 1・駆逐艦 0 隻）」。v0.10.3: 持っている駆逐艦の補強があれば「 ・ 補強: 遠距離雷撃・応急修理」を中に足す（v0.10.3 IP1 で遠い雷撃を遠距離雷撃に） */
 export function raidOwnedLabelJa(squads: number, destroyers: number, upgradesJa: readonly string[] = []): string {

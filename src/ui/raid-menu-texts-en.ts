@@ -17,9 +17,6 @@ export function raidStageStateEn(stage: number, reached: number): string {
 export function raidSquadsEn(squads: number, boatsPerSquad: number): string {
   return RAID_MENU_EN.squads(squads, squads * boatsPerSquad);
 }
-export function raidDestroyersEn(destroyers: number): string {
-  return RAID_MENU_EN.destroyers(destroyers);
-}
 
 /** 編成の段の見出し: 「Setup (owned: 1 squad · 0 destroyers)」。持っている補強は id から短い名を並べる */
 export function raidOwnedLabelEn(squads: number, destroyers: number, upgradeIds: readonly string[] = []): string {

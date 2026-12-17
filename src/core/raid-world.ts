@@ -35,6 +35,10 @@ export function raidCheckForce(setup: RaidSetup, force: RaidForce): void {
   const r = setup.rules;
   if (!(Number.isInteger(force.squads) && force.squads >= 1 && force.squads <= r.player.squadsMax)) throw new Error(`殴り込みの隊の数（${force.squads}）は 1〜${r.player.squadsMax}`);
   if (!(Number.isInteger(force.destroyers) && force.destroyers >= 0 && force.destroyers <= r.allies.destroyersMax)) throw new Error(`殴り込みの味方の駆逐艦（${force.destroyers}）は 0〜${r.allies.destroyersMax}`);
+  const d = force.docks;
+  if (d !== undefined && (d.length !== force.destroyers || d.some((k, i) => !(Number.isInteger(k) && k >= 1 && k <= r.allies.destroyersMax) || d.indexOf(k) !== i))) {
+    throw new Error(`殴り込みのドック（${d.join(',')}）は味方の艦の数だけ・1〜${r.allies.destroyersMax}・重ならない`);
+  }
   raidCheckDoctrine(force.doctrine);
 }
 
@@ -102,7 +106,7 @@ export function createRaidWorld(setup: RaidSetup, force: RaidForce, seed: number
   const allies: RaidAlly[] = [];
   for (let i = 0; i < force.destroyers; i++) {
     allies.push({
-      unit: boats.length + i, state: { x: r.allies.startXM[i]!, y: r.allies.startYM, headingDeg: pl.startHeadingDeg, speedMps: 0 },
+      unit: boats.length + i, dock: force.docks?.[i] ?? i + 1, state: { x: r.allies.startXM[i]!, y: r.allies.startYM, headingDeg: pl.startHeadingDeg, speedMps: 0 },
       gunnery: createGunneryState(setup.ally.gunnery, r.allies.shellPool, pl.startHeadingDeg), events: new RaidAllyEvents(i), hp: setup.ally.hullHp, afloat: true, torpedoesLeft: r.allies.torpedoes,
       salvoLeft: 0, salvoCount: 0, salvoTimerS: 0, salvoHeadingDeg: 0, aimErrDeg: NaN, target: -1, orbitSign: 0, sunkAtS: NaN, gunHits: 0, salvoSide: 1, torpedoHitsTaken: 0, gone: false, lit: false,
     });

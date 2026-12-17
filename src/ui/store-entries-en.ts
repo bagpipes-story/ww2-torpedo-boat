@@ -5,9 +5,10 @@ import { getRaidRules, raidHullHp } from '../config/raid-data';
 import { getRaidAllyCatalogue } from '../config/raid-store-data';
 import { getStoreCatalogue } from '../config/store-data';
 import { raidAllyCards, raidAllyLocked, raidUpgradePrevLevel, type RaidAlly } from '../core/raid-allies';
+import { raidDockOfItem, raidDocksOfStore } from '../core/raid-docks';
 import type { StoreState } from '../core/store';
-import { RAID_ALLY_EN, STORE_DESC_EN, STORE_EN, STORE_NAME_EN } from '../i18n/en/store';
-import type { StoreEntry, StoreEntryAction, StoreTab } from './store-entries';
+import { DOCK_EN, RAID_ALLY_EN, STORE_DESC_EN, STORE_EN, STORE_NAME_EN } from '../i18n/en/store';
+import { raidDockHull, type StoreEntry, type StoreEntryAction, type StoreTab } from './store-entries';
 import { formatFactor, formatPoints, type StoreCardTone } from './store-texts';
 import { storeCardStateEn, storeCardSubEn, storeItemMissionsEn, storePriceEn } from './store-texts-en';
 
@@ -34,23 +35,35 @@ function allyWhereEn(a: RaidAlly): string {
 export function storeEntriesOfEn(data: GameData, tab: StoreTab, owned: readonly string[] = []): StoreEntry[] {
   if (tab === 'gear') {
     return getStoreCatalogue(data).items.map((it) => ({
-      id: it.id, nameJa: STORE_NAME_EN[it.id] ?? it.id, subJa: storeCardSubEn(data, it), descJa: STORE_DESC_EN[it.id] ?? '', whereJa: storeItemMissionsEn(data, it), price: it.price, item: it, ally: null, requiresNameJa: '',
+      id: it.id, nameJa: STORE_NAME_EN[it.id] ?? it.id, subJa: storeCardSubEn(data, it), descJa: STORE_DESC_EN[it.id] ?? '', whereJa: storeItemMissionsEn(data, it), price: it.price, item: it, ally: null, requiresNameJa: '', dock: 0,
+      requiresDock: 0,
     }));
   }
   const allies = getRaidAllyCatalogue(data).allies;
-  return raidAllyCards(owned, allies).map((a) => {
-    const rank = allies.filter((x) => x.kind === a.kind).indexOf(a) + 1;
-    const req = a.requires === null ? undefined : allies.find((x) => x.id === a.requires);
-    const lv = req ? raidUpgradePrevLevel(a, req, allies) : 0;
-    return { id: a.id, nameJa: allyNameEn(a.id), subJa: allySubEn(data, a, rank), descJa: RAID_ALLY_EN[a.id]?.desc ?? '', whereJa: allyWhereEn(a), price: a.price, item: null, ally: a, requiresNameJa: req ? (lv > 0 ? `Lv${lv}` : allyNameEn(req.id)) : '' };
-  });
+  const cards = raidAllyCards(owned, allies)
+    .filter((a) => a.kind !== 'destroyer') // v0.13.1 S1: 駆逐艦はドックへ
+    .map((a): StoreEntry => {
+      const rank = allies.filter((x) => x.kind === a.kind).indexOf(a) + 1;
+      const req = a.requires === null ? undefined : allies.find((x) => x.id === a.requires);
+      const lv = req ? raidUpgradePrevLevel(a, req, allies) : 0;
+      const rd = req ? raidDockOfItem(req.id, allies) : 0;
+      const reqName = req ? (lv > 0 ? `Lv${lv}` : rd > 0 ? DOCK_EN.name(rd) : allyNameEn(req.id)) : '';
+      return { id: a.id, nameJa: allyNameEn(a.id), subJa: allySubEn(data, a, rank), descJa: RAID_ALLY_EN[a.id]?.desc ?? '', whereJa: allyWhereEn(a), price: a.price, item: null, ally: a, requiresNameJa: reqName, dock: 0, requiresDock: rd };
+    });
+  const r = getRaidRules(data);
+  const hull = formatPoints(raidDockHull(data, owned, allies));
+  const docks = raidDocksOfStore(owned, allies).map((d): StoreEntry => ({
+    id: d.item.id, nameJa: DOCK_EN.name(d.n), subJa: '', descJa: d.ship ? DOCK_EN.deployedDesc(d.n, DOCK_EN.clsFull[d.ship], r.allies.torpedoes, hull) : RAID_ALLY_EN[d.item.id]?.desc ?? '', whereJa: DOCK_EN.where,
+    price: d.item.price, item: null, ally: d.item, requiresNameJa: d.n > 1 ? DOCK_EN.name(d.n - 1) : '', dock: d.n, requiresDock: d.n > 1 ? d.n - 1 : 0,
+  }));
+  return [...cards, ...docks];
 }
 
 /** 右の状態（storeEntryState の英語） */
 export function storeEntryStateEn(s: StoreState, e: StoreEntry, progress: { readonly done: number; readonly total: number }): { text: string; tone: StoreCardTone } {
   if (e.item) return storeCardStateEn(s, e.item, progress);
   const a = e.ally!;
-  if (s.owned.includes(a.id)) return { text: STORE_EN.have, tone: 'on' };
+  if (s.owned.includes(a.id)) return { text: e.dock > 0 ? DOCK_EN.deployed : STORE_EN.have, tone: 'on' };
   if (raidAllyLocked(s.owned, a)) return { text: STORE_EN.after(e.requiresNameJa), tone: 'short' };
   return { text: storePriceEn(a.price), tone: s.points >= a.price ? 'price' : 'short' };
 }
@@ -63,10 +76,12 @@ export function storeEntryActionEn(s: StoreState, e: StoreEntry, progress: { rea
     return { title: on ? STORE_EN.unequip : STORE_EN.equip, sub: on ? STORE_EN.nowEquipped : STORE_EN.nowUnequipped, enabled: true, act: 'toggle' };
   }
   if (e.item?.reward) return { title: STORE_EN.rewardAction, sub: STORE_EN.rewardProgress(progress.done, progress.total), enabled: false, act: 'none' };
+  if (e.dock > 0 && owned) return { title: DOCK_EN.deployed, sub: DOCK_EN.ownedSub, enabled: false, act: 'none' };
   if (e.ally && owned) return { title: STORE_EN.owned, sub: e.ally.kind === 'upgrade' ? STORE_EN.upgradeOwnedSub : STORE_EN.ownedSub, enabled: false, act: 'none' };
-  if (e.ally && raidAllyLocked(s.owned, e.ally)) return { title: STORE_EN.buy, sub: STORE_EN.buyFirst(e.requiresNameJa), enabled: false, act: 'none' };
+  const buy = e.dock > 0 ? DOCK_EN.deploy : STORE_EN.buy;
+  if (e.ally && raidAllyLocked(s.owned, e.ally)) return { title: buy, sub: e.requiresDock > 0 ? DOCK_EN.deployFirst(e.requiresNameJa) : STORE_EN.buyFirst(e.requiresNameJa), enabled: false, act: 'none' };
   const short = e.price - s.points;
-  return { title: STORE_EN.buy, sub: short > 0 ? STORE_EN.shortBy(short, formatPoints(short)) : storePriceEn(e.price), enabled: short <= 0, act: short <= 0 ? 'buy' : 'none' };
+  return { title: buy, sub: short > 0 ? STORE_EN.shortBy(short, formatPoints(short)) : storePriceEn(e.price), enabled: short <= 0, act: short <= 0 ? 'buy' : 'none' };
 }
 
 /** 殴り込みの味方のタブの左下の一言（storeAllyHintJa の英語） */

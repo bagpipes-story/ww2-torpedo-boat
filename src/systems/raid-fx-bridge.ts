@@ -104,7 +104,7 @@ export class RaidFxBridge implements RaidFx, RaidAirFx {
     if (unit < w.boats.length) {
       const sq = w.squads[w.boats[unit]!.squad]!;
       pushRaidEvent(this.events, RAID_EV_BOAT_SUNK, sq.index, raidSquadActive(sq), w.nowS);
-    } else pushRaidEvent(this.events, RAID_EV_ALLY_SUNK, unit - w.boats.length, 0, w.nowS);
+    } else pushRaidEvent(this.events, RAID_EV_ALLY_SUNK, w.allies[unit - w.boats.length]!.dock - 1, 0, w.nowS); // v0.13.1 S1: a＋1 がドックの番号
   }
 
   /** 同じ隊の雷撃の知らせは RAID_LAUNCH_EVENT_GAP_S の内に重ねない（扇の 4 本 × 3 隻） */
@@ -147,7 +147,7 @@ export class RaidFxBridge implements RaidFx, RaidAirFx {
   onAllyTorpedoed(ally: number, x: number, y: number, dud: boolean): void {
     this.out?.torpedoHit(x, y, dud);
     const w = this.w;
-    if (w !== null) pushRaidEvent(this.events, RAID_EV_ALLY_TORPEDOED, ally, dud ? 1 : 0, w.nowS);
+    if (w !== null) pushRaidEvent(this.events, RAID_EV_ALLY_TORPEDOED, w.allies[ally]!.dock - 1, dud ? 1 : 0, w.nowS);
   }
 
   onTorpedoShotDown(ship: number, _torpedo: number, x: number, y: number): void {

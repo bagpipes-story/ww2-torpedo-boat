@@ -143,3 +143,21 @@ export function raidMenuForceRects(group: number): { readonly prev: RaidMenuRect
   const h = RAID_MENU_FORCE_H;
   return { prev: { x: x0, y, w: aw, h }, card: { x: x0 + aw + GAP, y, w: cw, h }, next: { x: x0 + aw + GAP + cw + GAP, y, w: aw, h } };
 }
+
+/**
+ * v0.13.1 S1（ユーザーの要望「4隻を1隻ずつスロットで管理するようにしてください」）: 駆逐艦の数（◀ ▶）の代わりに、ドックごとの入り切り（編成の段の右の組と同じ所＝幅 484 を
+ * ドックの数で分ける・間 12）。題は艦の級（配備していなければ「未配備」で押せない）・2 行目は「ドック N」・選んだドックは枠が太く白い
+ */
+export const RAID_MENU_DOCK_GAP = 12;
+export const RAID_MENU_DOCK_PX = 24;
+export const RAID_MENU_DOCK_SUB_PX = 18;
+/** 入り切りの左右の余白（英語を縮める幅。字は中央揃え） */
+export const RAID_MENU_DOCK_PAD_X = 8;
+export const RAID_MENU_DOCK_SUB_JA = (n: number): string => `ドック ${n}`;
+export function raidMenuDockRect(k: number, docks: number): RaidMenuRect {
+  const g = raidMenuForceRects(1);
+  const x0 = g.prev.x;
+  const x1 = g.next.x + g.next.w;
+  const w = (x1 - x0 - (docks - 1) * RAID_MENU_DOCK_GAP) / docks;
+  return { x: x0 + k * (w + RAID_MENU_DOCK_GAP), y: g.card.y, w, h: g.card.h };
+}

@@ -1,6 +1,7 @@
 // ストア（v0.9.0 S1。spec-v0900 §4.6）の画面の置き方と語: Title の左上の「ストア」・ストアの画面（財布・品の格子・説明・交換の主ボタン）・Briefing の「装備: デフォルト／カスタム」。
 // 論理 px（高さ 720・幅 1280〜1584）。幅は引数で受ける（menu-config・game-config は DOM を読むので import しない＝tests/store-layout が node で読める。title-layout-config と同じ）。
 // ゲームの強さの値ではない（data/store.json の品の値と別）。
+import { STORE_DOCK_GAP_Y, STORE_DOCK_H } from './store-dock-config';
 import { TITLE_SOUND_H, TITLE_SOUND_W, TITLE_SOUND_Y } from './title-layout-config';
 
 /** 画面の縁の余白（game-config の HUD_MARGIN と同じ 24。tests/store-layout がソースを読んで結ぶ） */
@@ -58,7 +59,7 @@ export function storeTabRect(i: number): Rect {
 }
 /** タブのある時の一言（題の代わりに頭に「ストア ・ 」。「← 任務一覧」にかからない長さ） */
 export const STORE_LEAD_TABBED_JA = 'ストア ・ 任務と殴り込みの得点が点として貯まり、装備と味方に交換できる';
-export const STORE_ALLY_LEAD_JA = 'ストア ・ 殴り込みの味方（隊・駆逐艦・補強）を点と交換する';
+export const STORE_ALLY_LEAD_JA = 'ストア ・ 殴り込みの味方（隊・補強）を点と交換し、ドックに友軍艦を配備する'; // v0.13.1 S1: 駆逐艦はドックへ
 /** 編成の画面から開いた時の右上（行き先は編成の画面） */
 export const STORE_BACK_RAID_JA = '← 編成';
 
@@ -119,6 +120,23 @@ export function storeCardRect(i: number, n: number, width: number): Rect {
   const row = Math.floor(i / 2);
   return { x: storeGridLeft(width) + col * (STORE_GRID_COL_W + STORE_GRID_GAP_X), y: STORE_GRID_TOP + row * (h + storeGridGapY(n)), w: STORE_GRID_COL_W, h };
 }
+/**
+ * v0.13.1 S1: 殴り込みのタブ（ドック）: 左の列に札（隊・遠距離雷撃・応急修理＝96 px・間 12）、右の列に 4 つのドック（config/store-dock-config の 72 px・間 8）。
+ * どちらの列も上端 140・3 枚と 4 行で下端 452（説明はその下 24）
+ */
+export function storeAllyCardRect(k: number, width: number): Rect {
+  return { x: storeGridLeft(width), y: STORE_GRID_TOP + k * (STORE_CARD_H + STORE_GRID_GAP_Y), w: STORE_GRID_COL_W, h: STORE_CARD_H };
+}
+export function storeDockRect(d: number, width: number): Rect {
+  return { x: storeGridLeft(width) + STORE_GRID_COL_W + STORE_GRID_GAP_X, y: STORE_GRID_TOP + d * (STORE_DOCK_H + STORE_DOCK_GAP_Y), w: STORE_GRID_COL_W, h: STORE_DOCK_H };
+}
+/** 殴り込みのタブの下端（札 cards 枚とドック docks 行の高い方） */
+export function storeAllyBottom(cards: number, docks: number): number {
+  const c = cards === 0 ? STORE_GRID_TOP : STORE_GRID_TOP + cards * STORE_CARD_H + (cards - 1) * STORE_GRID_GAP_Y;
+  const d = docks === 0 ? STORE_GRID_TOP : STORE_GRID_TOP + docks * STORE_DOCK_H + (docks - 1) * STORE_DOCK_GAP_Y;
+  return Math.max(c, d);
+}
+
 /** 格子の下端 */
 export function storeGridBottom(n: number): number {
   const rows = Math.ceil(n / 2);

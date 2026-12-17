@@ -13,12 +13,13 @@ import {
   RAID_MENU_ARROW_PX, RAID_MENU_BACK_PX, RAID_MENU_CARD_PAD_X, RAID_MENU_DOCTRINE_DESC_PX, RAID_MENU_DOCTRINE_PX, RAID_MENU_FORCE_CARD_W, RAID_MENU_FORCE_PX, RAID_MENU_LABEL_PX, RAID_MENU_LEAD_PX,
   RAID_MENU_LOADOUT_PX, RAID_MENU_LOADOUT_SUB_PX, RAID_MENU_LOADOUT_W, RAID_MENU_SORTIE_PX, RAID_MENU_STAGE_STATE_PX, RAID_MENU_STAGE_SUB_PX, RAID_MENU_STAGE_TITLE_PX, RAID_MENU_STORE_PX, RAID_MENU_STORE_SUB_PX,
   RAID_MENU_TITLE_PX, RAID_MENU_TITLE_X, raidMenuBackRect, raidMenuDescWrap, raidMenuDoctrineRect, raidMenuStageRects, raidMenuStoreRect, raidMenuSortieRect,
+  RAID_MENU_DOCK_PAD_X, RAID_MENU_DOCK_PX, RAID_MENU_DOCK_SUB_PX, raidMenuDockRect,
 } from '../src/config/raid-menu-config';
 import { getRaidAllyCatalogue } from '../src/config/raid-store-data';
 import { getStoreCatalogue } from '../src/config/store-data';
 import {
   STORE_ACTION_PX, STORE_BACK_PX, STORE_CARD_STATE_PX, STORE_CARD_SUB_PX, STORE_CARD_TITLE_PX, STORE_DESC_GAP, STORE_DESC_LINE_GAP, STORE_DESC_PX, STORE_DESC_WRAP, STORE_HINT_PX, STORE_LEAD_PX, STORE_MARGIN,
-  STORE_TAB_PX, STORE_TAB_SUB_PX, STORE_TITLE_PX, STORE_TITLE_X, STORE_WALLET_PX, storeBackRect, storeGridBottom, storeTabRect, storeWalletAnchor,
+  STORE_TAB_PX, STORE_TAB_SUB_PX, STORE_TITLE_PX, STORE_TITLE_X, STORE_WALLET_PX, storeAllyBottom, storeBackRect, storeGridBottom, storeTabRect, storeWalletAnchor,
 } from '../src/config/store-layout-config';
 import { RAID_DOCTRINE_AUTO, RAID_DOCTRINE_IDS, RAID_ROLE_ASSAULT, RAID_ROLE_DECOY, RAID_ROLE_FLANK, RAID_ROLE_STEALTH, raidStageNameJa } from '../src/core/raid-data';
 import { RAID_EV_AIR_RUN_ME, RAID_EV_DOCTRINE, RAID_EV_DOCTRINE_SET, RAID_SHIP_CLASS_IDS } from '../src/core/raid-events';
@@ -30,7 +31,8 @@ import { emptyStoreState, type StoreState } from '../src/core/store';
 import { SeededRng } from '../src/core/rng';
 import { mpsToKt } from '../src/core/units';
 import { GUN_BUTTON_EN, SKILL_LABELS_EN } from '../src/i18n/en/hud';
-import { LOADOUT_EN, RAID_ALLY_EN, STORE_DESC_EN, STORE_EN, STORE_NAME_EN, STORE_SHORT_EN, TORPEDO_SHORT_EN } from '../src/i18n/en/store';
+import { DOCK_EN, LOADOUT_EN, RAID_ALLY_EN, STORE_DESC_EN, STORE_EN, STORE_NAME_EN, STORE_SHORT_EN, TORPEDO_SHORT_EN } from '../src/i18n/en/store';
+import { DOCK_BASIN_W, DOCK_CAISSON_W, DOCK_CHANNEL_W, DOCK_CLASS_PX, DOCK_STATE_PX, DOCK_TEXT_DX, DOCK_TEXT_PAD_R } from '../src/config/store-dock-config';
 import * as RAID from '../src/i18n/en/raid';
 import * as STORE from '../src/i18n/en/store';
 import { setLang } from '../src/i18n/lang';
@@ -42,8 +44,8 @@ import {
 import {
   raidEndLinesEn, raidEndPanelLinesEn, raidEndTitleEn, raidEventEn, raidProgressLineEn, raidSpeedLineEn, raidSquadLineEn, raidStageEn, raidStageNameEn, raidStoreLineEn, raidTopLineEn,
 } from '../src/ui/raid-lines-en';
-import { RAID_DOCTRINE_DESC_JA, raidDestroyersJa, raidEnemyNameJa, raidEscortBattleships, raidOwnedLabelJa, raidSquadsJa, raidStageStateJa, raidStageSubJa } from '../src/ui/raid-menu-texts';
-import { raidDestroyersEn, raidOwnedLabelEn, raidSquadsEn, raidStageStateEn, raidStageSubEn } from '../src/ui/raid-menu-texts-en';
+import { RAID_DOCTRINE_DESC_JA, raidEnemyNameJa, raidEscortBattleships, raidOwnedLabelJa, raidSquadsJa, raidStageStateJa, raidStageSubJa } from '../src/ui/raid-menu-texts';
+import { raidOwnedLabelEn, raidSquadsEn, raidStageStateEn, raidStageSubEn } from '../src/ui/raid-menu-texts-en';
 import { storeAllyHintJa, storeEntriesOf, storeEntryAction, storeEntryState, type StoreEntry } from '../src/ui/store-entries';
 import { storeAllyHintEn, storeEntriesOfEn, storeEntryActionEn, storeEntryStateEn } from '../src/ui/store-entries-en';
 import { loadoutSubEn, walletJa } from '../src/ui/store-texts';
@@ -329,11 +331,14 @@ describe('殴り込みの編成の画面（英語）', () => {
       expect(digits(en)).toEqual(digits(raidSquadsJa(s, 3)));
       expect(fitPx(en, RAID_MENU_FORCE_PX, RAID_MENU_FORCE_CARD_W - 2 * RAID_MENU_CARD_PAD_X), en).toBeGreaterThanOrEqual(16);
     }
-    for (let d = 0; d <= RAID_RULES_EN_DDMAX; d++) {
-      expect(digits(raidDestroyersEn(d))).toEqual(digits(raidDestroyersJa(d)));
-      expect(textWidthPx(raidDestroyersEn(d), RAID_MENU_FORCE_PX)).toBeLessThanOrEqual(RAID_MENU_FORCE_CARD_W - 2 * RAID_MENU_CARD_PAD_X);
-    }
     const M = RAID.RAID_MENU_EN;
+    // v0.13.1 S1: ドックの入り切り（題 24 px・2 行目 18 px）は縮めずに余白の内
+    const dockInner = raidMenuDockRect(0, RAID_RULES_EN_DDMAX).w - 2 * RAID_MENU_DOCK_PAD_X;
+    for (const t of [M.dockClass.dd, M.dockEmpty]) expect(textWidthPx(t, RAID_MENU_DOCK_PX), t).toBeLessThanOrEqual(dockInner);
+    for (let k = 1; k <= RAID_RULES_EN_DDMAX; k++) {
+      clean(M.dockSub(k));
+      expect(textWidthPx(M.dockSub(k), RAID_MENU_DOCK_SUB_PX)).toBeLessThanOrEqual(dockInner);
+    }
     for (let w = W_MIN; w <= 1584; w += 8) {
       expect(RAID_MENU_TITLE_X + textWidthPx(M.lead, RAID_MENU_LEAD_PX), `${w}`).toBeLessThan(raidMenuBackRect(w).x - 24); // 右上の「← Title」にかからない
       expect(RAID_MENU_TITLE_X + textWidthPx(M.title, RAID_MENU_TITLE_PX)).toBeLessThan(raidMenuBackRect(w).x - 24);
@@ -424,6 +429,7 @@ describe('ストアの画面（英語）', () => {
   });
   it('札の題・2 行目と右の状態（どの状態でも）: MenuButton の縮め（0.8 倍まで）で 16 px 以上', () => {
     for (const [, en] of [...GEAR_EN.map((e) => [null, e] as const), ...ALLY]) {
+      if (en.dock > 0) continue; // ドックの行は下の試験
       const states = en.item
         ? [STORE_EN.equipped, STORE_EN.unequipped, en.item.reward ? '13/13' : STORE_EN.price(en.price, en.price.toLocaleString('en-US'))]
         : [STORE_EN.have, STORE_EN.after(en.requiresNameJa), STORE_EN.price(en.price, en.price.toLocaleString('en-US'))];
@@ -436,6 +442,22 @@ describe('ストアの画面（英語）', () => {
       }
     }
   });
+  it('v0.13.1 S1: ドックの行の字（艦の級・空き・配備済み・値段・Dock N の後）は岸壁の字の幅（173 px）に 0.8 倍までの縮めで 16 px 以上・数はドックの番号', () => {
+    const textW = 597 - (DOCK_CHANNEL_W + DOCK_CAISSON_W + DOCK_BASIN_W + DOCK_TEXT_DX + DOCK_TEXT_PAD_R);
+    for (const c of [DOCK_EN.cls.dd, DOCK_EN.empty]) {
+      clean(c);
+      expect(fitPx(c, DOCK_CLASS_PX, textW), c).toBeGreaterThanOrEqual(16);
+    }
+    for (const [ja, en] of ALLY.filter(([j]) => j.dock > 0)) {
+      expect(en.nameJa).toBe(DOCK_EN.name(ja.dock));
+      for (const s of [DOCK_EN.deployed, STORE_EN.after(en.requiresNameJa), STORE_EN.price(en.price, en.price.toLocaleString('en-US'))]) {
+        clean(s);
+        expect(fitPx(s, DOCK_STATE_PX, textW), `${en.id} ${s}`).toBeGreaterThanOrEqual(16);
+      }
+    }
+    for (const t of [DOCK_EN.deploy, DOCK_EN.confirm, DOCK_EN.deployed]) expect(fitPx(t, STORE_ACTION_PX, 320 - 2 * MENU_PAD_X), t).toBeGreaterThanOrEqual(16);
+    for (const t of [DOCK_EN.ownedSub, DOCK_EN.deployFirst('Dock 3')]) expect(textWidthPx(t, 18), t).toBeLessThanOrEqual(320 - 2 * MENU_PAD_X);
+  });
   it('説明（3 行まで）と効く任務・使う所（1 行）が左下の一言（2 行・折り返さない）の上', () => {
     const hints: [string, string, number][] = [[STORE_EN.hint, '', GEAR_EN.length], [storeAllyHintEn(gameData), storeAllyHintJa(gameData), 4]];
     for (const [hint, ja, n] of hints) {
@@ -444,12 +466,14 @@ describe('ストアの画面（英語）', () => {
       expect(hint.split('\n').length).toBe(2);
       for (const l of hint.split('\n')) expect(textWidthPx(l, STORE_HINT_PX), l).toBeLessThanOrEqual(STORE_DESC_WRAP);
       const hintTop = 720 - STORE_MARGIN - 2 * STORE_HINT_PX * LINE_H;
-      const entries = n === 4 ? ALLY.map(([, e]) => e) : GEAR_EN;
+      // v0.13.1 S1: 味方は札 3 枚とドック 4 つの下（配備したドックの説明＝船体のいちばん長い数も）
+      const entries = n === 4 ? [...ALLY.map(([, e]) => e), ...storeEntriesOfEn(gameData, 'ally', ALLY_ALL.map((a) => a.id)).filter((e) => e.dock > 0)] : GEAR_EN;
       for (const e of entries) {
         const lines = wrapLines(e.descJa, STORE_DESC_PX, STORE_DESC_WRAP);
         expect(lines, `${e.id} ${e.descJa}`).toBeLessThanOrEqual(3);
         expect(textWidthPx(e.whereJa, STORE_DESC_PX), e.whereJa).toBeLessThanOrEqual(STORE_DESC_WRAP);
-        const bottom = storeGridBottom(n) + STORE_DESC_GAP + lines * STORE_DESC_PX * LINE_H + STORE_DESC_LINE_GAP + STORE_DESC_PX * LINE_H;
+        const top = n === 4 ? storeAllyBottom(3, 4) : storeGridBottom(n);
+        const bottom = top + STORE_DESC_GAP + lines * STORE_DESC_PX * LINE_H + STORE_DESC_LINE_GAP + STORE_DESC_PX * LINE_H;
         expect(bottom, e.id).toBeLessThan(hintTop);
       }
     }

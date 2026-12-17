@@ -159,7 +159,10 @@ export const RAID_MENU_EN = {
   won: 'Won',
   notWon: 'Not won yet',
   squads: (n: number, boats: number): string => `${count(n, 'squad')} (${boats} boats)`,
-  destroyers: (n: number): string => count(n, 'destroyer'),
+  /** v0.13.1 S1: ドックの入り切り（題は艦の級の記号・2 行目はドックの番号） */
+  dockClass: { dd: 'DD' } as const,
+  dockEmpty: 'Empty',
+  dockSub: (n: number): string => `Dock ${n}`,
   owned: (squads: number, destroyers: number, upgrades: readonly string[]): string =>
     `Setup (owned: ${count(squads, 'squad')}${SEP}${count(destroyers, 'destroyer')}${upgrades.length > 0 ? `${SEP}upgrades: ${upgrades.join(', ')}` : ''})`,
 } as const;

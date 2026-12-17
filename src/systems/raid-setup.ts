@@ -117,6 +117,6 @@ export function buildRaidSetup(data: GameData, stage = 1, checked?: RaidRules): 
 }
 
 /** 編成を語から作る（方針の語は data の doctrines.enabled。省けば自動） */
-export function raidForceOf(squads: number, destroyers: number, doctrine = 'auto'): RaidForce {
-  return { squads, destroyers, doctrine: raidDoctrineIndex(doctrine) };
+export function raidForceOf(squads: number, destroyers: number, doctrine = 'auto', docks?: readonly number[]): RaidForce {
+  return docks === undefined ? { squads, destroyers, doctrine: raidDoctrineIndex(doctrine) } : { squads, destroyers, doctrine: raidDoctrineIndex(doctrine), docks };
 }

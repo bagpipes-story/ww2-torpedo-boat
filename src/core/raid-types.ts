@@ -82,6 +82,11 @@ export interface RaidForce {
   readonly squads: number;
   readonly doctrine: number;
   readonly destroyers: number;
+  /**
+   * v0.13.1 S1: 味方の艦ごとのドックの番号（1 から。並びは艦の順＝出発点は今までどおり艦の順の data の start_x_m）。無ければ 1, 2, …（今までの夜と 1 ビットも同じ）。
+   * 世界は知らせの番号に使うだけ（ユーザーの要望「4隻を1隻ずつスロットで管理」）
+   */
+  readonly docks?: readonly number[];
 }
 
 /** 面の敵（data/raid.json の stages か、6 面からの伸び。systems/raid-setup が記録から組む）: 0 番が旗艦・その後ろが護衛 */
@@ -278,6 +283,8 @@ export interface RaidGunGroup {
 /** 味方の駆逐艦 1 隻（unit 番号は艇の後ろ） */
 export interface RaidAlly {
   readonly unit: number;
+  /** v0.13.1 S1: ドックの番号（1 から。知らせの「N 番艦」。世界の動きは読まない） */
+  readonly dock: number;
   readonly state: BoatState;
   readonly gunnery: GunneryState;
   readonly events: ShellEvents;

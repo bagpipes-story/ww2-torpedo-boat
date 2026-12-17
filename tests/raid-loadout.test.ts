@@ -194,13 +194,13 @@ describe('配線（ソース）', () => {
     const dd = r.indexOf('    const data = DEBUG_RAID_NOAIR ? raidDataNoAir(sortie) : sortie;');
     expect(dd).toBeGreaterThan(sd);
     expect(r.indexOf('    const rules = validateRaid(data);\n')).toBeGreaterThan(dd);
-    expect(r).toContain('raidStartChecked(rules, r0.stage, r0.squads, r0.destroyers, r0.doctrine, r0.seed, r0.reseed, gear, upgrades));');
+    expect(r).toContain('raidStartChecked(rules, r0.stage, r0.squads, r0.destroyers, r0.doctrine, r0.seed, r0.reseed, gear, upgrades, r0.docks));');
     expect(src('scenes/raid-hud-scene.ts')).toContain('    if (isRaidStart(start) && start.gear.length > 0) this.add.text(HUD_HIST_BADGE_X, HUD_MARGIN, pick(HUD_CUSTOM_BADGE_JA, HUD_BADGE_EN.custom),'); // v0.11.0 S6: 英語は今の言語で
     // 編成の画面: ストアが開いていて効く装着中の品がある時だけボタン・選びは出撃の時に覚える
     const m = src('scenes/raid-menu-scene.ts');
     expect(m).toContain('      this.gearIds = raidEffectiveGear(this.data0, equippedStoreItems(this.data0));\n');
     expect(m).toContain('      if (this.gearIds.length > 0) this.loadoutBtn = this.button(');
     // 補強は持っていればいつも出撃の値へ（編成の画面の「装備」の入り切りとは別）
-    expect(m).toContain('reseed: true, gear, upgrades: this.upgradeIds };');
+    expect(m).toContain('reseed: true, gear, upgrades: this.upgradeIds, docks };');
   });
 });

@@ -97,7 +97,7 @@ export const STORE_EN = {
   tabAlly: 'Raid',
   /** 題の代わりの一言（タブのある時） */
   leadTabbed: `Store${SEP}Mission and raid points buy boat gear and allies`,
-  allyLead: `Store${SEP}Trade points for raid allies (squads, destroyers, upgrades)`,
+  allyLead: `Store${SEP}Trade points for raid allies (squads, upgrades) and deploy ships to docks`,
   back: '← Missions',
   backRaid: '← Setup',
   hint: 'Pick "Gear: Custom" in the briefing to use equipped gear (historical too)\nPoints and gear are saved only here (Safari and Home Screen app differ)',
@@ -149,3 +149,19 @@ export const STORE_EN = {
   rewardProgress: (done: number, total: number): string => `Trophies ${done}/${total}`,
   rewardAction: 'Reward',
 } as const;
+
+/** v0.13.1 S1: ストアの殴り込みのタブのドック（日本語は config/store-dock-config） */
+export const DOCK_EN = {
+  name: (n: number): string => `Dock ${n}`,
+  cls: { dd: 'Destroyer' } as const,
+  clsFull: { dd: 'Fletcher-class destroyer' } as const,
+  empty: 'Empty',
+  deployed: 'Deployed',
+  deploy: 'Deploy',
+  confirm: 'Confirm',
+  deployFirst: (name: string): string => `Deploy ${name} first`,
+  ownedSub: 'Choose it in Setup',
+  where: 'Used in: Raid (pick docks in Setup)',
+  deployedDesc: (n: number, cls: string, torpedoes: number, hull: string): string =>
+    `Dock ${n}${SEP}${cls}: ${torpedoes}${NBSP}torpedoes, hull ${hull}. Moves on its own, shelling lit enemy destroyers. Refits (light → heavy cruiser → battleship or seaplane tender) coming soon`,
+};

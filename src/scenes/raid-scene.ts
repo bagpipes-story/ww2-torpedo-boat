@@ -96,13 +96,13 @@ export class RaidScene extends Phaser.Scene {
     const sortie = raidSortieData(base, gear, upgrades);
     const data = DEBUG_RAID_NOAIR ? raidDataNoAir(sortie) : sortie; // v0.10.4 S2: ?debug&raid の &noair は夜の水上機を切った写し
     const rules = validateRaid(data);
-    const s = (this.raidStart = raidStartChecked(rules, r0.stage, r0.squads, r0.destroyers, r0.doctrine, r0.seed, r0.reseed, gear, upgrades));
+    const s = (this.raidStart = raidStartChecked(rules, r0.stage, r0.squads, r0.destroyers, r0.doctrine, r0.seed, r0.reseed, gear, upgrades, r0.docks));
     const setup = buildRaidSetup(data, s.stage, rules);
     ensureRaidTextures(this, data, setup);
     this.inputState = this.registry.get(REGISTRY_KEY_INPUT) as InputState;
     startMissionInput(this.inputState); // 静音と倍速も切る（どの出撃も切れた状態で始まる）
     this.leaving = false;
-    this.battle = new RaidBattle(setup, raidForceOf(s.squads, s.destroyers, s.doctrine), s.seed, this.inputState);
+    this.battle = new RaidBattle(setup, raidForceOf(s.squads, s.destroyers, s.doctrine, s.docks), s.seed, this.inputState);
     const w = this.battle.w;
     this.sea = drawSea(this, setup.bounds);
     this.ships = new RaidShipsView(this, w);
