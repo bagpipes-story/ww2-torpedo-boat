@@ -174,6 +174,6 @@ export const RAID_MENU_EN = {
   dockClass: { dd: 'DD', cl: 'CL', ca: 'CA', bb: 'BB', av: 'AV' } as const,
   dockEmpty: 'Empty',
   dockSub: (n: number): string => `Dock ${n}`,
-  owned: (squads: number, destroyers: number, upgrades: readonly string[]): string =>
-    `Setup (owned: ${count(squads, 'squad')}${SEP}${count(destroyers, 'destroyer')}${upgrades.length > 0 ? `${SEP}upgrades: ${upgrades.join(', ')}` : ''})`,
+  owned: (squads: number, destroyers: number, upgrades: readonly string[], mixed = false): string =>
+    `Setup (owned: ${count(squads, 'squad')}${SEP}${count(destroyers, mixed ? 'ship' : 'destroyer')}${upgrades.length > 0 ? `${SEP}upgrades: ${upgrades.join(', ')}` : ''})`,
 } as const;

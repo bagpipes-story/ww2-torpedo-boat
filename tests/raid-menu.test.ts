@@ -125,6 +125,7 @@ describe('編成の画面の文（ui/raid-menu-texts）', () => {
     expect([raidStageStateJa(1, 2), raidStageStateJa(2, 2)]).toEqual(['勝利済み', '未勝利']);
     expect([raidSquadsJa(2, 3), raidOwnedLabelJa(1, 0), raidTitleSubJa(3)]).toEqual(['2 隊（6 隻）', '編成（手持ち: 隊 1・駆逐艦 0 隻）', '届いた面 3 面']); // v0.13.1 S1: 駆逐艦の数の札はドックの入り切りへ
     expect(raidOwnedLabelJa(4, 3, ['遠距離雷撃', '応急修理'])).toBe('編成（手持ち: 隊 4・駆逐艦 3 隻 ・ 補強: 遠距離雷撃・応急修理）'); // v0.10.3
+    expect(raidOwnedLabelJa(8, 4, [], true)).toBe('編成（手持ち: 隊 8・友軍艦 4 隻）'); // v0.13.1 S2: 改装した艦がいる
     expect(raidEnemyNameJa(gameData, 'ijn_battleship_fuso')).toBe('戦艦（扶桑型）');
     expect(raidEnemyNameJa(gameData, 'no_such_ship')).toBe('no_such_ship');
     expect(RAID_DOCTRINE_DESC_JA.length).toBe(RAID_DOCTRINE_IDS.length);

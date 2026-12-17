@@ -129,15 +129,16 @@ export class RaidMenuScene extends Phaser.Scene {
     // 編成の段: 見出し（手持ちと持っている補強）・隊と駆逐艦（手持ちの内）
     const ups = raidUpgradesOwned(loadStoreState(this.data0).owned, getRaidAllyCatalogue(this.data0).allies);
     this.upgradeIds = ups.map((u) => u.id);
-    const label = isEn() ? raidOwnedLabelEn(this.owned.squads, this.owned.destroyers, this.upgradeIds) : raidOwnedLabelJa(this.owned.squads, this.owned.destroyers, ups.map((u) => u.shortJa));
+    const dmax = this.rules.allies.destroyersMax;
+    this.dockTiers = DEBUG_RAID_TIERS ? [...DEBUG_RAID_TIERS] : raidDockTiers(Array.from({ length: dmax }, (_, k) => k + 1), loadStoreState(this.data0).owned, getRaidAllyCatalogue(this.data0).allies);
+    const mixed = this.dockTiers.some((t, k) => t > 0 && k < this.owned.destroyers); // v0.13.1 S2: 改装した艦がいれば見出しは「友軍艦 N 隻」
+    const label = isEn() ? raidOwnedLabelEn(this.owned.squads, this.owned.destroyers, this.upgradeIds, mixed) : raidOwnedLabelJa(this.owned.squads, this.owned.destroyers, ups.map((u) => u.shortJa), mixed);
     this.add.text(RAID_MENU_TITLE_X, RAID_MENU_FORCE_LABEL_Y, label, hudTextStyle(RAID_MENU_LABEL_PX, HUD_COLOR)).setDepth(DEPTH.hud);
     const fs = raidMenuForceRects(0);
     this.squadPrev = this.button({ ...fs.prev, title: RAID_MENU_ARROW_PREV_JA, titlePx: RAID_MENU_ARROW_PX }, () => this.setSquads(this.squads - 1));
     this.squadCard = this.card(fs.card, RAID_MENU_FORCE_PX, null, null);
     this.squadNext = this.button({ ...fs.next, title: RAID_MENU_ARROW_NEXT_JA, titlePx: RAID_MENU_ARROW_PX }, () => this.setSquads(this.squads + 1));
-    // ドック（v0.13.1 S1）: 配備したドックは艦の級、まだのドックは「未配備」で押せない
-    const dmax = this.rules.allies.destroyersMax;
-    this.dockTiers = DEBUG_RAID_TIERS ? [...DEBUG_RAID_TIERS] : raidDockTiers(Array.from({ length: dmax }, (_, k) => k + 1), loadStoreState(this.data0).owned, getRaidAllyCatalogue(this.data0).allies);
+    // ドック（v0.13.1 S1）: 配備したドックは艦の級、まだのドックは「未配備」で押せない（段は上で読んだ dockTiers）
     for (let k = 0; k < dmax; k++) {
       const on = k < this.owned.destroyers;
       const t = RAID_TIER_IDS[this.dockTiers[k] ?? 0] ?? 'dd'; // v0.13.1 S2: ドックの艦の級（改装の段）
