@@ -210,7 +210,7 @@ export class StoreScene extends Phaser.Scene {
   }
 
   /** 主ボタン: 交換は 2 段押し（3 秒の内にもう一度）。交換・装着の入り切りは保存して作り直す。k＝1 は重巡のドックの 2 つ目（水上機母艦へ改装。v0.13.1 S2） */
-  private onAction(k: 0 | 1): void {
+  private onAction(k: 0 | 1 = 0): void {
     if (this.leaving) return;
     const e = this.entries[this.selected];
     if (!e) return;

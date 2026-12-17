@@ -127,14 +127,14 @@ export const RAID_END_EN = {
   dawn: 'Dawn — The flagship got away',
   spent: 'Out of torpedoes — Flagship afloat',
   wiped: 'Wiped out',
-  flagHits: (a: number, b: number): string => `Flagship hits ${a}/${b}`,
+  /** v0.13.1 S2: 戦艦・重巡の砲の魚雷 1 本ぶんを足して「(N by gunfire)」 */
+  flagHits: (a: number, b: number, gun = 0): string => (gun > 0 ? `Flagship hits ${a + gun}/${b} (${gun} by gunfire)` : `Flagship hits ${a}/${b}`),
   torpedoes: (fired: number, hits: number, shotDown: number): string => `Torpedoes fired ${fired}${SEP}Hits ${hits}${SEP}Destroyed by enemy fire ${shotDown}`,
   escorts: (a: number, b: number): string => `Escorts sunk ${a}/${b}`,
   boats: (a: number, b: number): string => `Boats lost ${a}/${b}`,
   allies: (a: number, b: number, mixed = false): string => `${SEP}${mixed ? 'Ships' : 'Destroyers'} lost ${a}/${b}`,
-  /** v0.13.1 S2: 改装した友軍艦の働きの行 */
-  refit: (gun: number, catRuns: number | null): string =>
-    `Friendly ships: ${[gun > 0 ? `flagship shelling worth ${count(gun, 'torpedo')}` : '', catRuns !== null ? `Black Cat runs ${catRuns}` : ''].filter((x) => x !== '').join(SEP)}`,
+  /** v0.13.1 S2: ブラックキャットの航過（沈んだ艇の行の後ろ） */
+  catRuns: (n: number): string => `${SEP}Black Cat runs ${n}`,
   air: (flares: number, bombs: number, hits: number, downed: number): string => `Floatplanes: ${count(flares, 'flare')}${SEP}${count(bombs, 'bomb')} (${hits} hit)${SEP}${downed} shot down`,
   tail: (stage: string, doctrine: string, clock: string): string => `${stage}${SEP}${doctrine}${SEP}${clock}`,
   /** 面の進みの行（題のすぐ下） */

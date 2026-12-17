@@ -115,15 +115,13 @@ export function raidEndTitleEn(end: number, magazine: boolean): string {
 /** 夜の終わりの板の行（ui/raid-lines の raidEndLinesJa と同じ並び。面の名は英語の名＝c.stageNameJa は使わない） */
 export function raidEndLinesEn(c: RaidEndCounts, nameEn: string): string[] {
   const lines = [
-    RAID_END_EN.flagHits(c.flagHits, c.flagHitsToSink),
+    RAID_END_EN.flagHits(c.flagHits, c.flagHitsToSink, c.flagGun ?? 0),
     RAID_END_EN.torpedoes(c.fired, c.hits, c.shotDown),
     RAID_END_EN.escorts(c.escortsSunk, c.escorts),
-    `${RAID_END_EN.boats(c.boatsSunk, c.boats)}${c.allies > 0 ? RAID_END_EN.allies(c.alliesSunk, c.allies, c.alliesMixed === true) : ''}`,
+    `${RAID_END_EN.boats(c.boatsSunk, c.boats)}${c.allies > 0 ? RAID_END_EN.allies(c.alliesSunk, c.allies, c.alliesMixed === true) : ''}${c.catRuns !== undefined && c.catRuns !== null ? RAID_END_EN.catRuns(c.catRuns) : ''}`,
     RAID_END_EN.tail(raidStageEn(c.stage, nameEn), raidDoctrineLineEn(c.doctrine, c.autoPick), raidClockJa(c.endS)),
   ];
   if (c.air) lines.splice(4, 0, RAID_END_EN.air(c.air.flares, c.air.bombs, c.air.bombHits, c.air.downed)); // 沈んだ艇の行の下
-  const cats = c.catRuns ?? null;
-  if ((c.flagGun ?? 0) > 0 || cats !== null) lines.splice(4, 0, RAID_END_EN.refit(c.flagGun ?? 0, cats)); // v0.13.1 S2
   return lines;
 }
 

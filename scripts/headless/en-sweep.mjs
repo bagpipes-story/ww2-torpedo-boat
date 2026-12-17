@@ -224,8 +224,9 @@ const CASES = [
     storage: { ...REFIT_STORE, ...RAID_REACHED(3) },
     steps: [
       ARMED, 'goto:Store:{"tab":"ally"}', ARMED, 'audit', ...allyAll(),
-      'tapf:Store:docks.2.btn', 'run:2', 'audit', 'tapf:Store:action.alt', 'run:2', 'audit', 'tapf:Store:action.alt', ARMED, 'audit',
-      'tapf:Store:docks.0.btn', 'run:2', 'tapf:Store:action.main', 'run:2', 'audit', 'tapf:Store:action.main', ARMED, 'audit', ...allyAll(),
+      // 重巡のドックを選ぶと主ボタンが 2 つに作り直される（MenuButton は作って 300 ms で押せる＝ARMED を待つ）
+      'tapf:Store:docks.2.btn', ARMED, 'audit', 'tapf:Store:action.alt', 'run:2', 'audit', 'tapf:Store:action.alt', ARMED, 'audit',
+      'tapf:Store:docks.0.btn', ARMED, 'tapf:Store:action.main', 'run:2', 'audit', 'tapf:Store:action.main', ARMED, 'audit', ...allyAll(),
       'tapf:Store:back', ARMED,
     ],
   },

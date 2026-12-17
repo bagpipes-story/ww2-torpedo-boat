@@ -18,7 +18,7 @@ import { createRaidWorld, stepRaidWorld } from '../src/core/raid-world';
 import { raidForceOf } from '../src/systems/raid-setup';
 import { raidStartChecked } from '../src/systems/raid-start';
 import { allyClassJa, raidEndLinesJa, raidEventJa, type RaidEndCounts } from '../src/ui/raid-lines';
-import { raidEventEn } from '../src/ui/raid-lines-en';
+import { raidEndLinesEn, raidEventEn } from '../src/ui/raid-lines-en';
 import { storeEntriesOf, storeEntryAction, storeEntryState } from '../src/ui/store-entries';
 import { storeEntriesOfEn, storeEntryActionEn } from '../src/ui/store-entries-en';
 import { RAID_RULES, RAID_SETUP, raidSetup } from './raid-kit';
@@ -210,8 +210,12 @@ describe('出撃の値と知らせ', () => {
       alliesMixed: true, flagGun: 4, catRuns: 3,
     };
     const lines = raidEndLinesJa(c);
-    expect(lines[3]).toContain('友軍艦 1/2 隻');
-    expect(lines).toContain('友軍艦: 旗艦への砲撃 魚雷 4 本ぶん ・ ブラックキャットの航過 3 回');
-    expect(raidEndLinesJa({ ...c, alliesMixed: false, flagGun: 0, catRuns: null }).some((l) => l.startsWith('友軍艦'))).toBe(false);
+    // 板の高さは駆逐艦だけの夜と同じ（改装の働きは前の行へ入れる＝幅の広い画面で右下の速さの字に重ならない）
+    expect(lines).toHaveLength(raidEndLinesJa({ ...c, alliesMixed: false, flagGun: 0, catRuns: null }).length);
+    expect(lines[0]).toBe('旗艦への命中 16/12（うち砲撃 4 本ぶん）');
+    expect(lines[3]).toBe('沈んだ艇 0/3 隻 ・ 友軍艦 1/2 隻 ・ ブラックキャットの航過 3 回');
+    expect(raidEndLinesJa({ ...c, alliesMixed: false, flagGun: 0, catRuns: null })[0]).toBe('旗艦への命中 12/12');
+    expect(raidEndLinesEn(c, 'x')[0]).toBe('Flagship hits 16/12 (4 by gunfire)');
+    expect(raidEndLinesEn(c, 'x')[3]).toBe('Boats lost 0/3 · Ships lost 1/2 · Black Cat runs 3');
   });
 });

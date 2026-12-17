@@ -158,18 +158,18 @@ export function allyClassJa(tier: number): string {
 
 /** 夜の終わりの板の行 */
 export function raidEndLinesJa(c: RaidEndCounts): string[] {
+  // v0.13.1 S2: 改装した友軍艦の働きは前の行へ入れる（板の高さを変えない＝幅の広い画面で右下の速さの字に重ならない）。旗艦への砲撃は命中の数に足して「うち砲撃」・
+  // ブラックキャットの航過は沈んだ艇の行の後ろ。どちらも無い夜（駆逐艦だけ）は今の板のまま
+  const gun = c.flagGun ?? 0;
+  const cats = c.catRuns !== undefined && c.catRuns !== null ? ` ・ ブラックキャットの航過 ${c.catRuns} 回` : '';
   const lines = [
-    `旗艦への命中 ${c.flagHits}/${c.flagHitsToSink}`,
+    gun > 0 ? `旗艦への命中 ${c.flagHits + gun}/${c.flagHitsToSink}（うち砲撃 ${gun} 本ぶん）` : `旗艦への命中 ${c.flagHits}/${c.flagHitsToSink}`,
     `撃った魚雷 ${c.fired} 本 ・ 命中 ${c.hits} 本 ・ 敵の銃撃で爆発 ${c.shotDown} 本`,
     `撃沈した護衛 ${c.escortsSunk}/${c.escorts} 隻`,
-    `沈んだ艇 ${c.boatsSunk}/${c.boats} 隻${c.allies > 0 ? ` ・ ${c.alliesMixed ? '友軍艦' : '味方の駆逐艦'} ${c.alliesSunk}/${c.allies} 隻` : ''}`,
+    `沈んだ艇 ${c.boatsSunk}/${c.boats} 隻${c.allies > 0 ? ` ・ ${c.alliesMixed ? '友軍艦' : '味方の駆逐艦'} ${c.alliesSunk}/${c.allies} 隻` : ''}${cats}`,
     `${raidStageJa(c.stage, c.stageNameJa)} ・ 方針 ${raidDoctrineLineJa(c.doctrine, c.autoPick)} ・ ${raidClockJa(c.endS)}`,
   ];
   if (c.air) lines.splice(4, 0, raidEndAirLineJa(c.air)); // 沈んだ艇の行の下
-  // v0.13.1 S2: 改装した友軍艦の働き（旗艦への砲撃の魚雷の本数ぶん・ブラックキャットの航過。どちらも無ければ出さない＝駆逐艦だけの夜は今の板のまま）
-  const gun = c.flagGun ?? 0;
-  const refit = [gun > 0 ? `旗艦への砲撃 魚雷 ${gun} 本ぶん` : '', c.catRuns !== undefined && c.catRuns !== null ? `ブラックキャットの航過 ${c.catRuns} 回` : ''].filter((x) => x !== '');
-  if (refit.length > 0) lines.splice(4, 0, `友軍艦: ${refit.join(' ・ ')}`);
   return lines;
 }
 
