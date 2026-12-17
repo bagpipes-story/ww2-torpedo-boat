@@ -936,7 +936,7 @@
           "light_cruiser",
           "seaplane_tender"
         ],
-        "target_bias": 0.7
+        "target_bias": 0.5
       },
       "ca": {
         "enemy_id": "us_cruiser_new_orleans",
@@ -952,7 +952,7 @@
           "seaplane_tender",
           "heavy_cruiser"
         ],
-        "target_bias": 0.65
+        "target_bias": 0.5
       },
       "bb": {
         "enemy_id": "us_battleship_north_carolina",

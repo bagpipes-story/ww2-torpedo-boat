@@ -41,6 +41,8 @@ export interface RaidCats {
   onStation: number;
   /** 航過の数（照明弾と爆弾を落とした数） */
   runs: number;
+  /** 母艦 1 隻の機の数（艦隊の見張りの倍率を母艦ごとに重ねる数え方。v0.13.1 S2） */
+  readonly perTender: number;
   readonly rng: SeededRng;
 }
 
@@ -57,7 +59,7 @@ export function createRaidCats(setup: RaidSetup, allies: readonly RaidAlly[], se
     }
   }
   if (cats.length === 0) return null;
-  return { cats, onStation: 0, runs: 0, rng: new SeededRng((seed + RAID_SEED_BLACK_CAT) >>> 0) };
+  return { cats, onStation: 0, runs: 0, perTender: per, rng: new SeededRng((seed + RAID_SEED_BLACK_CAT) >>> 0) };
 }
 
 /** (x, y) から (tx, ty) へ step m 進む。着けば true */
@@ -161,12 +163,16 @@ export function stepRaidCats(w: RaidWorld, dt: number): void {
   }
 }
 
-/** 艦 s が艇を見つける距離の倍率（ブラックキャットのいる夜だけ呼ぶ。輪に着いた機がいれば艦隊の倍率・嫌がらせの間はさらに distract の倍率） */
+/**
+ * 艦 s が艇を見つける距離の倍率（ブラックキャットのいる夜だけ呼ぶ。輪に着いた機がいれば艦隊の倍率・嫌がらせの間はさらに distract の倍率）。
+ * 艦隊の倍率は母艦ごとに重ねる（輪に着いた機の数 ÷ 母艦 1 隻の機の数の切り上げ乗。母艦 1 隻なら今までと同じ＝2 隻目の母艦も効く。v0.13.1 S2 の較正）
+ */
 export function raidCatLookoutFactor(w: RaidWorld, shipIndex: number): number {
   const cs = w.cats;
   if (cs === null) return 1;
   const bc = w.setup.blackCat;
-  let f = cs.onStation > 0 ? bc.fleetLookoutFactor : 1;
+  const n = cs.onStation > 0 ? Math.ceil(cs.onStation / cs.perTender) : 0;
+  let f = n > 0 ? Math.pow(bc.fleetLookoutFactor, n) : 1;
   if (w.ships[shipIndex]!.distractUntilS > w.nowS) f *= bc.distractLookoutFactor;
   return f;
 }

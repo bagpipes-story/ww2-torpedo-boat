@@ -165,6 +165,17 @@ describe('世界（段ごとの艦・旗艦への砲撃・ブラックキャッ�
     const f = raidCatLookoutFactor(w, RAID_FLAGSHIP);
     expect([bc.fleetLookoutFactor, bc.fleetLookoutFactor * bc.distractLookoutFactor]).toContain(f);
   });
+  it('艦隊の見張りの倍率は母艦ごとに重なる（2 隻目の母艦の機が着けば 2 乗。母艦 1 隻は今までと同じ）', () => {
+    const w = createRaidWorld(RAID_SETUP, raidForceOf(2, 2, 'auto', [1, 2], [RAID_TIER_AV, RAID_TIER_AV]), 5);
+    const fl = RAID_SETUP.blackCat.fleetLookoutFactor;
+    expect(w.cats!.cats).toHaveLength(4);
+    const k = 1; // 嫌がらせを受けていない艦
+    const at = (n: number): number => {
+      w.cats!.onStation = n;
+      return raidCatLookoutFactor(w, k);
+    };
+    expect([at(0), at(1), at(2), at(3), at(4)]).toEqual([1, fl, fl, fl * fl, fl * fl]);
+  });
 });
 
 describe('出撃の値と知らせ', () => {
