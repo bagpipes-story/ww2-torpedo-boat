@@ -84,6 +84,7 @@ ww2-torpedo-boat/
       raid-endless-data.ts    殴り込みの 11 面からの艦の変化（endless.steps）の Boot の検査 V-G10（手作りの面の艦だけ・水上機とレーダーの艦は替えない・class_max と ships_max・面の検査・2 倍の絵の位置の間隔 raidStageSpacing・待ち伏せの弧の余白 raidStageCorridorMargin は 10 面以上・sim.endless の補強）。v0.10.4 S3
       raid-loadout.ts         殴り込みの出撃の data（ストアの艇の装備のうち殴り込みの艇に効く 3 品＝機関・煙幕・魚雷の型〔v0.10.3 IP1 で魚雷の本数を外した＝4 本固定〕と、駆逐艦の補強＝照らされている時の撃つ距離・船体を写しに当てる raidSortieData。艇の直しは任務と同じ custom-loadout の boatWithStoreEffect・無ければ base そのもの）と帯を測る装備の写し raidSimData（raid.json の sim.gear）。v0.10.3
       store-dock-config.ts    ストアの殴り込みのタブのドックの見せ方の定数と日本語の語（行の高さ・水路・扉船・渠・縮尺・色。何も import しない）。v0.13.1 S1
+      ally-tier-art-config.ts 殴り込みの友軍艦の段（駆逐艦・軽巡・重巡・戦艦・水上機母艦）の絵の鍵とブラックキャットの絵の鍵（何も import しない）と、米の 4 艦の絵の細部の置き方（ally-capital-art-config＝クリーブランド級・ニューオーリンズ級・ノースカロライナ級・カーチス。位置は推定）。v0.13.1 S2
       store-data.ts ほか      ストアの data の検査（store-data＝V-S1〜S4。効きの形は v0.9.1 で重い砲 boat_gun_heavy・機関 boat_engine を足した。V-S3 は足し算の形なら同じ鍵を重ねてよい）・カスタムの足し込み（custom-loadout＝sortieGameData。デフォルトは base そのもの）・ストアの画面の置き方と文（store-layout-config）・達成の表示の語と置き方（achieved-config。何も import しない）・`?debug&achieved`（debug-achieved）・金の杯の大きさと Briefing の置き方とご褒美の語（trophy-config。何も import しない）。v0.9.0
       transport-mg-data.ts ほか 輸送船の近くの機銃（close_guns の検査と読み出し）と中破の煙の絵の定数（damage-smoke-art-config。何も import しない）。v0.9.1 IP2
       raid-data.ts            殴り込みの data の Boot の検査（V-G1〜V-G7。面ごと。形は core/raid-data）・味方の駆逐艦が面の艦の主砲 2〜3 発で沈むかの検査 validateRaidAllyHits（V-G8。v0.10.3 IP3。Boot と tests が補強の無い base の data で 1 回）・hull_hp の読み出し・魚雷への射撃の値 getTorpedoDefenseParams と雷跡が見えるか torpedoWakeVisible。v0.10.0 S0・S0b。夜の水上機の検査 V-G9・機の値 getRaidAirPlane・水上機を切った写し raidDataNoAir（v0.10.4 S2a）
@@ -126,6 +127,7 @@ ww2-torpedo-boat/
       control-toggles.ts      静音（SilentThrottle＝速度の指令を静音の上限まで縮める）と倍速（boostedFrames＝1 フレームに世界の 1 回分を 2 回・命中スローの間は 1 回）。v0.8.3
       raid-allies.ts          殴り込みの味方の規則（手持ち＝squads_start ＋ 隊の品・駆逐艦の品・前の品の鎖・交換・殴り込みの夜の点 raidNightScore＝ユーザーの決め U-A7）。v0.10.2。駆逐艦の補強 raidUpgradesOwned（v0.10.3）・ストアの殴り込みのタブの札 raidAllyCards（種類ごとに次の品 1 枚。v0.10.3 IP1）
       raid-docks.ts           殴り込みの友軍艦のドック（第 N ドック＝駆逐艦 N 番艦の品・配備・艦の級。v0.13.1 S1。ユーザーの要望「4隻を1隻ずつスロットで管理」）
+      raid-refit.ts ほか      殴り込みの友軍艦の改装の段（raid-refit＝段の番号 dd・cl・ca・bb・av と data の allies.refits の形と検査＝砲の的の艦種・待つ距離・見つかりやすさ・的の引き寄せ target_bias・九三式で沈む本数）とブラックキャット（raid-blackcat＝水上機母艦の 2 機が旗艦の上を回り、照明弾と爆弾で艦の見張りを引きつけ・照らし・味方の艦の砲の散布を狭める。seed+65）。v0.13.1 S2（ユーザーの決め U-A19・U-A20）
       store.ts ほか           ストアの規則（store＝点の倍率・開く条件・買う・装着・達成の規則 sortieAchieved・切り替えを出す条件・ご褒美 grantRewards）と達成の記録（achieved-record＝8 つの形のビット・読み書き・前の配列の読み替え・史実×デフォルトの判定・?debug の形）。v0.9.0
       rescue.ts ほか          生存者を拾う・移す・砲弾で失う（rescue）・群と機雷の配置（rescue-field。seed+47）・機雷が見える・触れる（minefield）・S ボートがフィッチの砲火で退く（sboat-cover）・記録（rescue-telemetry）。v0.8.5
       column-screen.ts ほか   列の見張りが離れて戻る（column-screen）・報告の段と無線と中継（recon-report。seed+45）・弾薬庫の誘爆（magazine-detonation。seed+44。core/magazine は機銃の弾倉）。v0.8.2
@@ -147,8 +149,10 @@ ww2-torpedo-boat/
       transport-gunfire.ts    輸送船への重い組の命中を規則へ渡す（ArmsStep の tgun。沈む口は world-arms の sinkTransportByGun＝魚雷と同じ沈み方）。v0.9.1 IP1
       damage-smoke-fx.ts      中破の煙の持ち主（world-art が作る。玉 48 のプール）。v0.9.1 IP2
       raid-setup.ts ほか      殴り込みの 1 夜の設定を data から組む（raid-setup＝buildRaidSetup(data, 面)・raidStageSetup・raidForceOf(隊, 駆逐艦, 方針)）と模擬の行と帯（raid-calibration＝面 × 方針 × 編成の行と ✓/✗。面の狙いは標準の戦力 raidStandardForce＝4 隊＋駆逐艦 2〔v0.10.3 IP1〕。ゲームは import しない）。v0.10.0 S0
+      raid-ally-setup.ts      殴り込みの友軍艦の段ごとの kit（記録の砲・船体・寸法）と段の値・面ごとの砲の的のビット（駆逐艦の段は前の gun_target_ids そのもの）・旗艦への砲の命中を魚雷 1 本に換える値。v0.13.1 S2
       raid-battle.ts ほか     殴り込みの戦闘の世界の持ち主（raid-battle＝模擬と同じ stepRaidWorld を固定ステップ・倍速・乗り換えと入力。Phaser 非依存）・世界の見た目と音の口（raid-fx-bridge）・出撃の値（raid-start）・絵（raid-art＝任務の演出を読み口 raid-art-views で・raid-ships-view・raid-boats-view・raid-torpedo-view・raid-mg-view＝閃光の艇の機銃の曳光弾）。v0.10.1 S1a
       raid-air-view.ts        殴り込みの夜の水上機の絵（機・照明弾の光・落ちる爆弾。core/raid-air の状態を読むだけ・発進ごとに作る時だけ確保）と着弾の見た目。v0.10.4 S2a
+      raid-cat-view.ts        殴り込みのブラックキャットの絵（黒い PBY・落下傘の照明弾の光と芯・艦の脇の水柱・照明弾の音。core/raid-blackcat を読むだけ）。v0.13.1 S2
       raid-flag-label.ts      殴り込みの旗艦の札「旗艦」（旗艦と同じ艦＝武蔵が護衛にいる面だけ作る・ズームに依らず同じ大きさ・沈み始めたら隠す。見た目だけ）。v0.10.4 S3（ユーザーの決め U-A16）
       raid-storage.ts ほか    殴り込みの面の進みの保存（raid-storage＝night-hunters.raid・出撃と勝った夜だけ書く・?debug の上書きは写し）と入口・手持ちの読み口（raid-entry）。v0.10.1 S1b
       lang-storage.ts         言語の保存と起動の時の決め（initLang＝Boot の create の最初・chooseLang＝言語のボタン。night-hunters.lang・?debug&lang は保存しない・?debug の時は Boot の前に isEn・pick を呼んだ数を window.__langEarly に）。v0.11.0 S1
@@ -168,6 +172,7 @@ ww2-torpedo-boat/
       objective-*.ts          上中央 4 行目の任務の行「［任務］…」（objective-line＝板なしの Text 1 つ・キーが変わった時だけ setText、objective-specs＝任務ごとの key・text・tone。成否の数のある任務だけ。置き場所と色は config/objective-hud-config）。v0.8.5 IP7
       store-dock.ts           ストアのドックの 1 行（水を張った渠か艦・番号・艦の級・状態・押すと選ぶ枠。v0.13.1 S1）
       store-entries.ts        ストアの画面の 1 枚の中身と主ボタン（タブ「艇の装備」と「殴り込み」の札を同じ形に。v0.9 の主ボタンの決めもここ）と殴り込みのタブの左下の一言。v0.10.2
+      store-actions.ts        ストアの右下の主ボタン（ふだん 1 つ・重巡のドックだけ 2 つ＝戦艦へ改装・水上機母艦へ改装。並びが替わる時だけ作り直す）。v0.13.1 S2
       store-texts.ts ほか     ストアの文（store-texts）・Briefing の装備「デフォルト／カスタム」（briefing-loadout）・達成の印の文（achieved-texts）・Title の行の印（title-achieved。create で 1 回）・Briefing の金の杯（briefing-trophy）・Result の杯（result-trophy。IP5）。v0.9.0
       raid-*.ts               殴り込みの戦闘の HUD（raid-lines＝文・raid-hud＝上中央の 2〜4 行目と右下の速さ・raid-panel＝魚雷・機銃・煙幕・見張り・［切替］・raid-markers＝端の印・raid-end-panel＝夜の終わりの板）。v0.10.1 S1a
       edge-pack.ts            画面の端の印を縁に沿って並べ直す（周の順・隣どうしをラベルの幅＋隙間・元の点からのずれが最小・右下の角と角の両脇と左上の一時停止の塊を避ける。動かさない印は重みを大きく）。ui/raid-markers が使い、置き直しは EdgeMarker.moveTo。v0.10.3 IP2
@@ -188,6 +193,7 @@ ww2-torpedo-boat/
       damage-smoke-art.ts     中破の煙の玉（初めて使う時に 1 回 generateTexture。v0.9.1 IP2）
       dock-art.ts             ストアのドックの岸壁の絵と水を張った渠（ストアの画面の create で 1 回 Canvas に。v0.13.1 S1）
       raid-ship-art.ts        殴り込みの艦と艇の絵の用意（任務の絵の鍵を使う。無い鍵だけ同じ描き方で 1 回）。v0.10.1 S1a。v0.10.4 S1 から殴り込みだけの 4 艦の絵（tex-battleship-kongo ほか）をその面の戦闘の始めに作る（Boot は作らない）
+      ally-tier-art.ts        殴り込みの友軍艦の段の絵（軽巡・重巡・戦艦・水上機母艦）とブラックキャットの絵（初めて使う時に 1 回＝ストアのドック・殴り込みの戦闘の始め。Boot は作らない）。v0.13.1 S2
   public/                     PWA manifest・アイコン
   capacitor.config.json       iOS アプリ（Capacitor 8）の設定（appId〔仮〕・名・webDir dist。v0.12.0 S0）
   ios/                        Capacitor の iOS の器（`npx cap add ios` を Linux で作って commit。Info.plist は横持ちだけ・状態バーなし・暗号の申告・iPhone だけ。ビルドしたゲームの写しは入れない＝機械で `npm run build`＋`npx cap sync ios`。アイコンと起動画面は scripts/make-icons が書く。v0.12.0 S0）
