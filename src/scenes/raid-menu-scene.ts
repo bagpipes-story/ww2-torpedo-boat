@@ -1,14 +1,11 @@
 // 殴り込みモード（v0.10.1 S1b。CLAUDE.md §2「殴り込みモード」）の編成の画面: 面（届いた面の内を ◀ ▶ で）・全体方針（5 つ。ユーザーの決め U-A3。出撃の後も一時停止の画面で替えられる＝U-A2）・
-// 隊と駆逐艦の数（手持ちの内。何も買っていない手持ちは 1 隊・駆逐艦 0＝ユーザーの要望「初期は絶対に勝てない…ストアで味方を追加してようやくクリア」。味方の品はストアの後の版）・右下の「出撃」・
-// 右上の「← タイトルへ」。Title の「殴り込み」と結果の板の「編成へ」・一時停止の「出撃をやめる」から来る。
-// 出撃は選びを覚えて（systems/raid-storage の recordRaidChoice。1 回の setItem）新しい夜（seed は sortieSeed）で Raid へ。曲は Title と同じメニューの曲（戦闘では systems/raid-art が止める）。
-// v0.10.2: 手持ちはストアの味方の品の分を足す（systems/raid-entry）。右下の「出撃」の左に「味方を足す」（ストアが開いている端末だけ）＝ストアの味方のタブで開き、戻ると編成の画面。
-// v0.10.3: 左下に「装備: デフォルト／カスタム」（ユーザーの決め U1。ストアが開いていて殴り込みで効く装着中の品＝config/raid-loadout がある時だけ。押すと入れ替わるだけで、選びは出撃の時に
-//   night-hunters.raid に覚える）。出撃の値の gear はカスタムの時だけ効く品の id（デフォルトは []）。
-//   v0.10.3 S2（ユーザーの決め U-A9）: 持っている駆逐艦の補強（遠距離雷撃・応急修理）はいつも出撃の値の upgrades へ・編成の見出しに「補強: …」。
+// 隊と駆逐艦の数（手持ちの内。何も買っていない手持ちは 1 隊・駆逐艦 0＝ユーザーの要望「初期は絶対に勝てない…ストアで味方を追加してようやくクリア」）・右下の「出撃」・右上の「← タイトルへ」。
+// Title の「殴り込み」と結果の板の「編成へ」・一時停止の「出撃をやめる」から来る。出撃は選びを覚えて（systems/raid-storage の recordRaidChoice。1 回の setItem）新しい夜（seed は sortieSeed）で Raid へ。
+// 曲は Title と同じメニューの曲（戦闘では systems/raid-art が止める）。v0.10.2: 手持ちはストアの味方の品の分を足す（systems/raid-entry）。「出撃」の左に「味方を足す」（ストアの味方のタブへ）。
+// v0.10.3: 左下に「装備: デフォルト／カスタム」（ユーザーの決め U1。殴り込みで効く装着中の品＝config/raid-loadout がある時だけ。選びは出撃の時に night-hunters.raid へ。gear はカスタムの時だけ）。
+//   S2（U-A9）: 持っている駆逐艦の補強はいつも出撃の値の upgrades へ・見出しに「補強: …」。v0.11.0 S6: 英語（ui/raid-menu-texts-en・i18n/en/raid。英語だけ札の中に縮める＝fitTextEn）。
 // 静的な画面（§7）: 物は create で 1 回だけ作り、update は持たない。押した時だけ変わった字を setText（値を覚えて同じなら書かない）・矢印の setEnabled・方針の setSelected。
-// v0.11.0 S6: 英語（文は ui/raid-menu-texts-en・ui/raid-lines-en、語は i18n/en/raid の RAID_MENU_EN）。札の字は英語だけ札の中に縮める（ui/menu-ui の fitTextEn）。
-// v0.13.1 S1（ユーザーの要望「4隻を1隻ずつスロットで管理するように」）: 駆逐艦の数の代わりにドックの入り切り（配備したドックだけ）。選びはドックのビット→出撃の docks。
+// v0.13.1 S1（「4隻を1隻ずつスロットで管理するように」）: 駆逐艦の数の代わりにドックの入り切り（配備したドックだけ）→出撃の docks。S2: 題は改装の段の級（軽巡・重巡…）→出撃の dockTiers。
 import Phaser from 'phaser';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, REGISTRY_KEY_DATA, RENDER_SCALE, SCENE_KEYS, sortieSeed } from '../config/game-config';
 import { getGameData, type GameData } from '../config/game-data';
@@ -28,6 +25,7 @@ import { getStoreCatalogue, storeItemById } from '../config/store-data';
 import { HUD_COLOR, HUD_COLOR_STRONG, hudTextStyle } from '../config/ui-config';
 import { RAID_DOCTRINE_IDS, raidStageNameJa, type RaidRules } from '../core/raid-data';
 import { raidDocksOf, raidMenuInitial, type RaidLoadout, type RaidOwned } from '../core/raid-progress';
+import { raidDockTiers } from '../core/raid-docks'; import { RAID_TIER_IDS } from '../core/raid-refit'; import { DEBUG_RAID_TIERS } from '../config/debug-raid'; // v0.13.1 S2
 import { raidUpgradesOwned } from '../core/raid-allies';
 import { getRaidAllyCatalogue } from '../config/raid-store-data';
 import { mpsToKt } from '../core/units';
@@ -80,10 +78,9 @@ export class RaidMenuScene extends Phaser.Scene {
   private gearIds: string[] = [];
   private loadout: RaidLoadout = 'custom';
   private loadoutBtn?: MenuButton;
-  /** 持っている駆逐艦の補強の id（v0.10.3 S2。いつも出撃の値へ） */
-  private upgradeIds: string[] = [];
-  /** 二重遷移の防止 */
-  private leaving = false;
+  private upgradeIds: string[] = []; // 持っている駆逐艦の補強の id（v0.10.3 S2。いつも出撃の値へ）
+  private dockTiers: number[] = []; // ドックごとの段（v0.13.1 S2。core/raid-refit の RAID_TIER_*。ストアの改装か ?debug&tiers）
+  private leaving = false; // 二重遷移の防止
 
   constructor() {
     super(SCENE_KEYS.raidMenu);
@@ -140,9 +137,11 @@ export class RaidMenuScene extends Phaser.Scene {
     this.squadNext = this.button({ ...fs.next, title: RAID_MENU_ARROW_NEXT_JA, titlePx: RAID_MENU_ARROW_PX }, () => this.setSquads(this.squads + 1));
     // ドック（v0.13.1 S1）: 配備したドックは艦の級、まだのドックは「未配備」で押せない
     const dmax = this.rules.allies.destroyersMax;
+    this.dockTiers = DEBUG_RAID_TIERS ? [...DEBUG_RAID_TIERS] : raidDockTiers(Array.from({ length: dmax }, (_, k) => k + 1), loadStoreState(this.data0).owned, getRaidAllyCatalogue(this.data0).allies);
     for (let k = 0; k < dmax; k++) {
       const on = k < this.owned.destroyers;
-      const title = on ? pick(DOCK_CLASS_JA.dd, RAID_MENU_EN.dockClass.dd) : pick(DOCK_EMPTY_JA, RAID_MENU_EN.dockEmpty);
+      const t = RAID_TIER_IDS[this.dockTiers[k] ?? 0] ?? 'dd'; // v0.13.1 S2: ドックの艦の級（改装の段）
+      const title = on ? pick(DOCK_CLASS_JA[t], RAID_MENU_EN.dockClass[t]) : pick(DOCK_EMPTY_JA, RAID_MENU_EN.dockEmpty);
       const b = this.button(
         { ...raidMenuDockRect(k, dmax), title, titlePx: RAID_MENU_DOCK_PX, sub: isEn() ? RAID_MENU_EN.dockSub(k + 1) : RAID_MENU_DOCK_SUB_JA(k + 1), subPx: RAID_MENU_DOCK_SUB_PX, padX: RAID_MENU_DOCK_PAD_X, name: `dock-${k + 1}` },
         () => this.setDocks(this.docks ^ (1 << k)),
@@ -281,7 +280,7 @@ export class RaidMenuScene extends Phaser.Scene {
     recordRaidChoice(this.stage, this.doctrine, this.squads, this.docks, this.owned, this.loadout);
     const gear = this.loadoutBtn && this.loadout === 'custom' ? this.gearIds : [];
     const docks = raidDocksOf(this.docks);
-    const start: RaidStart = { stage: this.stage, squads: this.squads, destroyers: docks.length, doctrine: this.doctrine, seed: sortieSeed(), reseed: true, gear, upgrades: this.upgradeIds, docks };
+    const start: RaidStart = { stage: this.stage, squads: this.squads, destroyers: docks.length, doctrine: this.doctrine, seed: sortieSeed(), reseed: true, gear, upgrades: this.upgradeIds, docks, dockTiers: this.dockTiers };
     this.leave(start);
   }
 

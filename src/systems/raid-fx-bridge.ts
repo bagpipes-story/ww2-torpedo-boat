@@ -8,7 +8,7 @@
 // v0.10.1 IP3（ユーザーの要望 2026-12-06「戦艦の主砲の水柱はもっと大きく差別化してください。」）: 主砲の着弾は撃った砲の id（組の params の guns[gunIndex]）を絵へ渡す（絵が砲で水柱と直撃の大きさを選ぶ）。
 import { RAID_LAUNCH_EVENT_GAP_S } from '../config/raid-hud-config';
 import {
-  RAID_EV_AIR_BOMB_HIT, RAID_EV_AIR_DOWN, RAID_EV_AIR_FLARE, RAID_EV_AIR_FLARE_ME, RAID_EV_AIR_GROUNDED, RAID_EV_AIR_LAUNCH, RAID_EV_AIR_RUN_ME, RAID_EV_ALLY_SUNK, RAID_EV_ALLY_TORPEDOED, RAID_EV_BOAT_SUNK, RAID_EV_ENEMY_TORPEDO, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_HIT, RAID_EV_ESCORT_SUNK, RAID_EV_FLAG_DUD, RAID_EV_FLAG_HIT, RAID_EV_FLAG_SUNK,
+  RAID_EV_AIR_BOMB_HIT, RAID_EV_AIR_DOWN, RAID_EV_AIR_FLARE, RAID_EV_AIR_FLARE_ME, RAID_EV_AIR_GROUNDED, RAID_EV_AIR_LAUNCH, RAID_EV_AIR_RUN_ME, RAID_EV_ALLY_SUNK, RAID_EV_ALLY_TORPEDOED, RAID_EV_BOAT_SUNK, RAID_EV_CAT_ARRIVE, RAID_EV_ENEMY_TORPEDO, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_HIT, RAID_EV_ESCORT_SUNK, RAID_EV_FLAG_DUD, RAID_EV_FLAG_HIT, RAID_EV_FLAG_SUNK,
   RAID_EV_LAUNCH, RAID_EV_SHOT_DOWN, pushRaidEvent, type RaidEventLog,
 } from '../core/raid-events';
 import type { RaidAirFx } from '../core/raid-air';
@@ -104,7 +104,10 @@ export class RaidFxBridge implements RaidFx, RaidAirFx {
     if (unit < w.boats.length) {
       const sq = w.squads[w.boats[unit]!.squad]!;
       pushRaidEvent(this.events, RAID_EV_BOAT_SUNK, sq.index, raidSquadActive(sq), w.nowS);
-    } else pushRaidEvent(this.events, RAID_EV_ALLY_SUNK, w.allies[unit - w.boats.length]!.dock - 1, 0, w.nowS); // v0.13.1 S1: a＋1 がドックの番号
+    } else {
+      const al = w.allies[unit - w.boats.length]!;
+      pushRaidEvent(this.events, RAID_EV_ALLY_SUNK, al.dock - 1, al.tier, w.nowS); // v0.13.1 S1: a＋1 がドックの番号・S2: b は段
+    }
   }
 
   /** 同じ隊の雷撃の知らせは RAID_LAUNCH_EVENT_GAP_S の内に重ねない（扇の 4 本 × 3 隻） */
@@ -140,14 +143,22 @@ export class RaidFxBridge implements RaidFx, RaidAirFx {
     const w = this.w;
     if (w === null || w.nowS - this.lastEnemyLaunchS < RAID_LAUNCH_EVENT_GAP_S) return;
     this.lastEnemyLaunchS = w.nowS;
-    pushRaidEvent(this.events, RAID_EV_ENEMY_TORPEDO, ship, 0, w.nowS);
+    let mixed = 0; // v0.13.1 S2: 駆逐艦でない味方の艦がいる夜は「味方の艦へ」
+    for (let i = 0; i < w.allies.length; i++) if (w.allies[i]!.tier !== 0) mixed = 1;
+    pushRaidEvent(this.events, RAID_EV_ENEMY_TORPEDO, ship, mixed, w.nowS);
   }
 
   /** v0.10.1 IP2: 敵の魚雷が味方の駆逐艦に当たった（不発は小さい版） */
   onAllyTorpedoed(ally: number, x: number, y: number, dud: boolean): void {
     this.out?.torpedoHit(x, y, dud);
     const w = this.w;
-    if (w !== null) pushRaidEvent(this.events, RAID_EV_ALLY_TORPEDOED, w.allies[ally]!.dock - 1, dud ? 1 : 0, w.nowS);
+    if (w !== null) pushRaidEvent(this.events, RAID_EV_ALLY_TORPEDOED, w.allies[ally]!.dock - 1, (dud ? 1 : 0) + w.allies[ally]!.tier * 2, w.nowS);
+  }
+
+  /** v0.13.1 S2（U-A20）: 最初のブラックキャットが敵艦隊の上空に着いた（夜に 1 回の知らせ） */
+  onCatArrive(cat: number): void {
+    const w = this.w;
+    if (w !== null && cat === 0) pushRaidEvent(this.events, RAID_EV_CAT_ARRIVE, 0, 0, w.nowS);
   }
 
   onTorpedoShotDown(ship: number, _torpedo: number, x: number, y: number): void {

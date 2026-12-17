@@ -6,6 +6,8 @@ import type { DamageParams, DamageState, GunneryParams, GunneryState, HitOutcome
 import type { MagazineLog, MagazinePlan } from './magazine-detonation';
 import type { RaidAir, RaidAirSetup } from './raid-air';
 import type { RaidRules } from './raid-data';
+import type { RaidBlackCatRule } from './raid-refit';
+import type { RaidCats } from './raid-blackcat';
 import type { TorpedoDefenseParams, TorpedoDefenseState } from './torpedo-defense';
 import type { SeededRng } from './rng';
 import type { ShipAiParams, ShipAiState } from './ship-ai';
@@ -31,6 +33,8 @@ export const RAID_SEED_AIR = 62;
 export const RAID_SEED_AIR_DODGE = 63;
 /** v0.10.4 S2b: 乗っている隊の機銃で水上機を撃つ（撃った 1 発に 1 回。core/raid-air の stepAa） */
 export const RAID_SEED_AIR_AA = 64;
+/** v0.13.1 S2（ユーザーの決め U-A20）: ブラックキャットの航過の的（水上機母艦のいる夜だけ引く＝core/raid-blackcat） */
+export const RAID_SEED_BLACK_CAT = 65;
 
 /** 隊の段 */
 export const RAID_PH_APPROACH = 0;
@@ -87,6 +91,11 @@ export interface RaidForce {
    * 世界は知らせの番号に使うだけ（ユーザーの要望「4隻を1隻ずつスロットで管理」）
    */
   readonly docks?: readonly number[];
+  /**
+   * v0.13.1 S2: 味方の艦ごとの段（core/raid-refit の RAID_TIER_*。並びは艦の順＝docks と同じ）。無ければみな駆逐艦（今までの夜と 1 ビットも同じ）。
+   * ユーザーの要望「１スロットずつ軽巡→重巡→戦艦or水上機母艦とグレードアップできるように」
+   */
+  readonly tiers?: readonly number[];
 }
 
 /** 面の敵（data/raid.json の stages か、6 面からの伸び。systems/raid-setup が記録から組む）: 0 番が旗艦・その後ろが護衛 */
@@ -112,6 +121,32 @@ export interface RaidStageSetup {
   readonly engagements: readonly number[];
   /** v0.10.3 IP3: 味方の駆逐艦の砲が撃つ艦（kits と同じ並び。data の allies.gun_target_ids の艦だけ真・旗艦はいつも偽＝core/raid-ally） */
   readonly allyGunTargets: readonly boolean[];
+  /**
+   * v0.13.1 S2（ユーザーの決め U-A19「口径で広がる・戦艦は旗艦にも」）: 艦ごとに、撃ってよい味方の段のビット（1 << 段。駆逐艦のビットは allyGunTargets と同じ・
+   * 軽巡から上は raid.json の allies.refits の gun_target_classes の艦種の艦＝旗艦も艦種で決まる）
+   */
+  readonly allyTargetMask: readonly number[];
+  /** v0.13.1 S2: 旗艦への砲の被害のうち魚雷 1 本ぶん（旗艦の記録の hull_hp ÷ torpedo_hits_to_sink × allies.refits.flagship_gun_factor） */
+  readonly flagGunPerTorpedo: number;
+}
+
+/** v0.13.1 S2: 味方の艦の段ごとの値（段の番号で引く。駆逐艦の段は allies の今の値＝1 ビットも同じ夜） */
+export interface RaidAllyTier {
+  readonly holdRangeM: number;
+  readonly gunRangeM: number;
+  readonly sightM: number;
+  readonly detectFactor: number;
+  readonly shellPool: number;
+  /** 魚雷の本数（駆逐艦の段だけ allies.torpedoes。ほかは 0） */
+  readonly torpedoes: number;
+  /** 護衛の九三式で沈む本数 */
+  readonly torpedoHitsToSink: number;
+  /** 出発点に残って動かず撃たない（水上機母艦＝ユーザーの決め U-A20） */
+  readonly stayBack: boolean;
+  /** ブラックキャットの数（水上機母艦の段だけ。ほかは 0） */
+  readonly blackCats: number;
+  /** 敵が目標を選ぶ時にこの段の艦を何倍の距離として比べるか（1 未満は選ばれやすい＝砲火を引きつける。駆逐艦の段は 1） */
+  readonly targetBias: number;
 }
 
 /** 1 夜の設定（data と面から。夜ごとに変わるのは seed と編成だけ） */
@@ -140,6 +175,11 @@ export interface RaidSetup {
   readonly stage: RaidStageSetup;
   /** 味方の駆逐艦（us_destroyer の記録）と、その魚雷 */
   readonly ally: RaidShipKit;
+  /** v0.13.1 S2: 段ごとの味方の艦の記録の値（段の番号で引く。0 は ally と同じ物）と段の値・ブラックキャットの散布の写し（観測の倍率を掛けた砲） */
+  readonly allyKits: readonly RaidShipKit[];
+  readonly allyTiers: readonly RaidAllyTier[];
+  readonly allySpotted: readonly GunneryParams[];
+  readonly blackCat: RaidBlackCatRule;
   readonly allyTorpedo: TorpedoParams;
   readonly allyReliability: TorpedoReliability;
   readonly allyErraticBiasDeg: number;
@@ -265,6 +305,10 @@ export interface RaidShip {
   torpedoesLeft: number;
   torpedoGapS: number;
   salvosFired: number;
+  /** v0.13.1 S2: 味方の艦の砲が旗艦に与えた被害のうち、まだ魚雷 1 本ぶんに満たない分（旗艦だけ使う）・ブラックキャットの嫌がらせで見張りが落ちている／照明弾の光の中の終わりの秒 */
+  gunTorpedoAcc: number;
+  distractUntilS: number;
+  flareUntilS: number;
 }
 
 /** v0.10.1 IP2: 味方の駆逐艦がいる夜の艦の砲の組 1 つ（params の砲だけの弾のプール・出来事・目標。core/raid-enemy-guns） */
@@ -308,6 +352,10 @@ export interface RaidAlly {
   gone: boolean;
   /** v0.10.1 IP2: このステップにどれかの艦の光（探照灯か星弾）の中にいる（照らした的は見えて届く艦がみな撃つ＝core/raid-enemy-guns） */
   lit: boolean;
+  /** v0.13.1 S2: 段（core/raid-refit の RAID_TIER_*）・記録の値・満ちた船体（主砲のほかの砲が削れる下限はこの割合） */
+  readonly tier: number;
+  readonly kit: RaidShipKit;
+  readonly maxHp: number;
 }
 
 /** 見た目と音の口（Phaser の世界が渡す。模擬は null）。呼ばれる所は core/raid-* の出来事の瞬間だけ */
@@ -326,6 +374,10 @@ export interface RaidFx {
   /** v0.10.1 IP2: 護衛が味方の駆逐艦へ斉射した（ship は艦の番号）・敵の魚雷が味方の駆逐艦に当たった（ally は味方の駆逐艦の番号。dud は不発） */
   onEnemyTorpedoLaunch(ship: number): void;
   onAllyTorpedoed(ally: number, x: number, y: number, dud: boolean): void;
+  /** v0.13.1 S2（ユーザーの決め U-A20）: ブラックキャットが飛び立った・輪に着いた・航過で照明弾と爆弾を落とした（cat は機の番号・ship は的の艦）。無くてもよい（模擬と tests） */
+  onCatLaunch?(cat: number): void;
+  onCatArrive?(cat: number): void;
+  onCatDrop?(cat: number, ship: number, x: number, y: number): void;
 }
 
 export interface RaidWorld {
@@ -386,6 +438,10 @@ export interface RaidWorld {
   allyTorpedoHits: number;
   /** v0.10.4 S2: 夜の水上機（setup.air のある面だけ。無い面は null＝新しい乱数 +62・+63 を引かない） */
   readonly air: RaidAir | null;
+  /** v0.13.1 S2（ユーザーの決め U-A20）: ブラックキャット（水上機母艦のいる夜だけ。無い夜は null＝新しい乱数 +65 を引かない） */
+  readonly cats: RaidCats | null;
+  /** v0.13.1 S2（U-A19）: 味方の艦の砲が旗艦へ与えた魚雷の本数ぶん（旗艦の沈む本数に数えた分） */
+  flagGunTorpedoes: number;
 }
 /** 旗艦（0 番） */
 export const RAID_FLAGSHIP = 0;

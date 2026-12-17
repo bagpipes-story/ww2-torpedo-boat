@@ -5,13 +5,16 @@
 // v0.10.3（ユーザーの決め U-A9）: 駆逐艦の補強（kind upgrade。遠距離雷撃〔v0.10.3 IP1 で遠い雷撃から〕・応急修理）。持っていればいつも効く（効きを data の写しに当てるのは config/raid-loadout）。3 番艦は kind destroyer の 3 つ目。
 // v0.13.0 IP1（ユーザーの要望「駆逐艦の耐久力も1.5倍ずつ増えるように追加購入できるように…上限は5段階」）: 同じ効きの補強は段の鎖（応急修理 Lv1〜Lv5）。
 //   効くのは持っている一番上の段だけ（raidUpgradesOwned が鎖ごとに一番上の段を返す・重ねて掛けない）・ストアの札は鎖ごとに次の段 1 枚（raidAllyCards）。
+// v0.13.1 S2（ユーザーの要望「１スロットずつ軽巡→重巡→戦艦or水上機母艦とグレードアップできるようにしてください」）: kind refit はドックの艦の改装（dock・tier。core/raid-docks）。
+//   札には出ない（ドックの行が出す）・最終段の戦艦と水上機母艦はどちらか 1 つ（片方を持てばもう片方は交換できない＝purchaseAlly の locked）。
+import { RAID_FINAL_TIERS, type RaidTierId } from './raid-refit';
 import type { RaidOwned } from './raid-progress';
 import { RAID_END_WIN } from './raid-types';
 import type { PurchaseRefusal, StoreState } from './store';
 
-/** 味方の品の種類: squad は隊（raid.json の player.squads_start に足す）・destroyer は味方の駆逐艦・upgrade は駆逐艦の補強（v0.10.3） */
-export type RaidAllyKind = 'squad' | 'destroyer' | 'upgrade';
-export const RAID_ALLY_KINDS: readonly RaidAllyKind[] = ['squad', 'destroyer', 'upgrade'];
+/** 味方の品の種類: squad は隊（raid.json の player.squads_start に足す）・destroyer は味方の駆逐艦・upgrade は駆逐艦の補強（v0.10.3）・refit はドックの艦の改装（v0.13.1 S2） */
+export type RaidAllyKind = 'squad' | 'destroyer' | 'upgrade' | 'refit';
+export const RAID_ALLY_KINDS: readonly RaidAllyKind[] = ['squad', 'destroyer', 'upgrade', 'refit'];
 /** 数を足す種類（全部買うとちょうど全戦力＝config/raid-store-data の V-S6） */
 export const RAID_ALLY_COUNT_KINDS: readonly RaidAllyKind[] = ['squad', 'destroyer'];
 
@@ -35,6 +38,9 @@ export interface RaidAlly {
   readonly shortJa: string;
   /** 補強の効き（v0.10.3。隊と駆逐艦は null） */
   readonly effect: RaidAllyEffect | null;
+  /** 改装（v0.13.1 S2）のドックの番号（1 から）と段。ほかの品は 0 と null */
+  readonly dock: number;
+  readonly tier: RaidTierId | null;
 }
 
 /** 殴り込みの夜の点（data/store.json の raid_points。倍率の前の 1 つあたり） */
@@ -127,9 +133,17 @@ export function raidAllyCards(owned: readonly string[], allies: readonly RaidAll
   return out;
 }
 
-/** 前の品をまだ持っていない（交換できない） */
-export function raidAllyLocked(owned: readonly string[], a: RaidAlly): boolean {
-  return a.requires !== null && !owned.includes(a.requires);
+/** 同じドックのもう一方の最終段の改装（v0.13.1 S2。戦艦なら水上機母艦。最終段でなければ undefined） */
+export function raidRefitRival(a: RaidAlly, allies: readonly RaidAlly[]): RaidAlly | undefined {
+  if (a.kind !== 'refit' || a.tier === null || !RAID_FINAL_TIERS.includes(a.tier)) return undefined;
+  return allies.find((b) => b.kind === 'refit' && b.dock === a.dock && b.id !== a.id && b.tier !== null && RAID_FINAL_TIERS.includes(b.tier));
+}
+
+/** 前の品をまだ持っていない（交換できない）。v0.13.1 S2: 最終段は同じドックのもう一方を持っていても交換できない（allies を渡した時だけ見る） */
+export function raidAllyLocked(owned: readonly string[], a: RaidAlly, allies?: readonly RaidAlly[]): boolean {
+  if (a.requires !== null && !owned.includes(a.requires)) return true;
+  const rival = allies === undefined ? undefined : raidRefitRival(a, allies);
+  return rival !== undefined && owned.includes(rival.id);
 }
 
 export type RaidAllyRefusal = PurchaseRefusal | 'locked';
@@ -138,10 +152,10 @@ export type RaidAllyRefusal = PurchaseRefusal | 'locked';
  * 交換: 表にある・まだ持っていない・前の品を持っている・点が足りる品だけ。成り立てば点を引いて持ち物に足す（off は触らない＝装着の入り切りは無い）。
  * 新しい物を返す（s は変えない。点を引くのと持ち物に足すのは systems/store-storage が 1 回の setItem で書く）
  */
-export function purchaseAlly(s: StoreState, a: RaidAlly | undefined): { ok: true; state: StoreState } | { ok: false; reason: RaidAllyRefusal } {
+export function purchaseAlly(s: StoreState, a: RaidAlly | undefined, allies?: readonly RaidAlly[]): { ok: true; state: StoreState } | { ok: false; reason: RaidAllyRefusal } {
   if (!a) return { ok: false, reason: 'unknown' };
   if (s.owned.includes(a.id)) return { ok: false, reason: 'owned' };
-  if (raidAllyLocked(s.owned, a)) return { ok: false, reason: 'locked' };
+  if (raidAllyLocked(s.owned, a, allies)) return { ok: false, reason: 'locked' };
   if (s.points < a.price) return { ok: false, reason: 'short' };
   return { ok: true, state: { ...s, points: s.points - a.price, owned: [...s.owned, a.id], off: s.off.slice() } };
 }

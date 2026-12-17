@@ -3,6 +3,7 @@
 // ほかの記録（艇・魚雷・艦）との突き合わせ（V-G2〜V-G6）は config/raid-data。例外は鍵を名指す日本語（ほかの *-data と同じ作法）。
 import { RAID_AIR_SORTIES_MAX, raidAirRuleFromData, raidFloatplanesFromData, raidFloatplanesGrow, type RaidAirRule, type RaidDataReader, type RaidFloatplaneGrowth, type RaidFloatplaneRule } from './raid-air-data';
 import { RAID_ENDLESS_SHIP_KEYS, raidEndlessEscorts, raidEndlessHitsAdd, raidEndlessNameJa, raidEndlessShipsFromData, raidEndlessSimFromData, raidEndlessTailK, type RaidEndlessShips, type RaidEndlessSim } from './raid-endless';
+import { raidRefitsFromData, type RaidRefitRules } from './raid-refit';
 import { isMoonPhase, type MoonPhase } from './visibility';
 
 /**
@@ -113,6 +114,8 @@ export interface RaidRules {
     readonly tubeArcDeg: readonly [number, number]; readonly tubePositions: readonly number[];
     /** v0.10.3 IP3（ユーザーの要望 2026-12-08「主砲での攻撃対象は敵駆逐艦（旗艦以外）としてください」）: 砲で撃つ艦の記録の id（旗艦は id に依らず撃たない。core/raid-ally） */
     readonly gunTargetIds: readonly string[];
+    /** v0.13.1 S2: 友軍艦の改装の段（軽巡・重巡・戦艦・水上機母艦とブラックキャット。core/raid-refit。駆逐艦の段は上の値のまま） */
+    readonly refits: RaidRefitRules;
   };
   readonly bands: readonly RaidBand[];
   /**
@@ -144,7 +147,7 @@ const KEYS = {
   torpedoAttack: ['ship_ids', 'torpedo_id', 'torpedoes', 'salvo', 'salvo_gap_s', 'fire_range_m', 'spread_deg', 'aim_error_deg', 'tube_arc_deg', 'tube_positions', 'hits_to_sink_ally', 'source'],
   stage: ['id', 'name_ja', 'flagship', 'escorts', 'fleet_speed_kt', 'zigzag_deg', 'zigzag_s', 'detection_multiplier', 'engaged_lookout_factor', 'radar_picket', 'duration_s', 'torpedo_defense_factor', 'target_win_pct', 'floatplanes', 'source'],
   endless: ['detection_multiplier_add', 'detection_multiplier_max', 'fleet_speed_add_kt', 'fleet_speed_max_kt', 'zigzag_s_factor', 'zigzag_s_min', 'torpedo_defense_factor_add', 'torpedo_defense_factor_max', 'flagship_hits_add', 'floatplane_sorties_add', 'floatplane_sorties_max', 'floatplane_airborne_every', 'floatplane_airborne_max', ...RAID_ENDLESS_SHIP_KEYS, 'source'],
-  allies: ['destroyers_max', 'enemy_id', 'torpedo_id', 'torpedoes', 'torpedo_range_m', 'lit_torpedo_range_m', 'torpedo_spread_deg', 'gun_range_m', 'sight_m', 'hold_range_m', 'detect_factor', 'start_x_m', 'start_y_m', 'shell_pool', 'aim_error_deg', 'tube_arc_deg', 'tube_positions', 'gun_target_ids', 'source'],
+  allies: ['destroyers_max', 'enemy_id', 'torpedo_id', 'torpedoes', 'torpedo_range_m', 'lit_torpedo_range_m', 'torpedo_spread_deg', 'gun_range_m', 'sight_m', 'hold_range_m', 'detect_factor', 'start_x_m', 'start_y_m', 'shell_pool', 'aim_error_deg', 'tube_arc_deg', 'tube_positions', 'gun_target_ids', 'refits', 'source'],
   sim: ['gear', 'bands', 'endless', 'source'],
 } as const;
 
@@ -340,6 +343,7 @@ export function raidRulesFromData(raw: unknown): RaidRules {
       destroyersMax: num(al, 'destroyers_max', 'allies', 0, 4, true), enemyId: str(al, 'enemy_id', 'allies'), torpedoId: str(al, 'torpedo_id', 'allies'), torpedoes: num(al, 'torpedoes', 'allies', 0, 16, true), torpedoRangeM: pos(al, 'torpedo_range_m', 'allies'), litTorpedoRangeM: pos(al, 'lit_torpedo_range_m', 'allies'), torpedoSpreadDeg: num(al, 'torpedo_spread_deg', 'allies', 0, 30),
       gunRangeM: pos(al, 'gun_range_m', 'allies'), sightM: pos(al, 'sight_m', 'allies'), holdRangeM: pos(al, 'hold_range_m', 'allies'), detectFactor: pos(al, 'detect_factor', 'allies'), startXM: nums(al, 'start_x_m', 'allies'), startYM: num(al, 'start_y_m', 'allies', 0), shellPool: num(al, 'shell_pool', 'allies', 1, 256, true), aimErrorDeg: num(al, 'aim_error_deg', 'allies', 0, 45),
       tubeArcDeg: tubeArc(al, 'tube_arc_deg', 'allies'), tubePositions: tubePositions(al, 'tube_positions', 'allies'), gunTargetIds: strs(al, 'gun_target_ids', 'allies'),
+      refits: raidRefitsFromData(READER, al),
     },
     bands,
     simGear: gearRaw as string[],

@@ -13,6 +13,7 @@ import { applyShellHit, updateGuns, updateIllumination, type ShellEvents } from 
 import { RAID_FLAGSHIP, type RaidShip, type RaidWorld } from './raid-types';
 import { stepRaidShipGroups } from './raid-enemy-guns';
 import { raidEnemyTorpedoAttack } from './raid-enemy-torpedoes';
+import { raidCatLookoutFactor } from './raid-blackcat';
 import { raidSinkAlly, raidSinkBoat, raidSmokeBlocked, raidUnitState } from './raid-units';
 import { bearingDeg, steerShip, turnRateFor, updateShipAi } from './ship-ai';
 import { stepTorpedoDefenseShip } from './torpedo-defense';
@@ -57,7 +58,7 @@ export class RaidShipEvents implements ShellEvents {
       if (this.group === 2) a.hp -= gun.damage;
       else {
         // 主砲のほかの組: 船体 × ally_floor_ratio（補強の応急修理の船体なら延びた船体の割合）より下へは削れない
-        const floor = w.setup.ally.hullHp * w.setup.rules.enemy.shipFire.allyFloorRatio;
+        const floor = a.maxHp * w.setup.rules.enemy.shipFire.allyFloorRatio; // v0.13.1 S2: 段の船体（駆逐艦は今の値）
         if (a.hp > floor) a.hp = Math.max(floor, a.hp - gun.damage);
       }
       if (a.hp <= 0) raidSinkAlly(w, a);
@@ -65,9 +66,9 @@ export class RaidShipEvents implements ShellEvents {
   }
 }
 
-/** unit u を艦が見つける距離の速力の係数（艇は速力帯・味方の駆逐艦は data の detect_factor） */
+/** unit u を艦が見つける距離の速力の係数（艇は速力帯・味方の艦は段の detect_factor＝駆逐艦は data の allies.detect_factor） */
 function unitDetectFactor(w: RaidWorld, u: number): number {
-  return u < w.boats.length ? speedFactorForBand(w.boats[u]!.band, w.setup.vis.speedFactor) : w.setup.rules.allies.detectFactor;
+  return u < w.boats.length ? speedFactorForBand(w.boats[u]!.band, w.setup.vis.speedFactor) : w.setup.allyTiers[w.allies[u - w.boats.length]!.tier]!.detectFactor;
 }
 
 /** 見つける: 艦 s の seenLeftS を進め、見えている unit のうち最も近いものと今の目標の距離の二乗から目標を決める */
@@ -79,6 +80,8 @@ function lookAndChoose(w: RaidWorld, s: RaidShip, realDt: number): void {
   const air = w.air;
   const base = s.kit.baseDetectM * vis.moonFactor * vis.detectionMultiplier * sg.detectionMultiplier;
   const engaged = s.target >= 0;
+  // v0.13.1 S2（U-A20）: ブラックキャットのいる夜だけ、艇を見つける距離に空の陽動と嫌がらせの倍率（いない夜は掛けない＝1 ビットも同じ）
+  const catF = w.cats === null ? 1 : raidCatLookoutFactor(w, s.index);
   let near = -1;
   let near2 = Infinity;
   let cur2 = Infinity;
@@ -92,6 +95,7 @@ function lookAndChoose(w: RaidWorld, s: RaidShip, realDt: number): void {
     const dy = st.y - s.state.y;
     const d2 = dx * dx + dy * dy;
     let range = base * unitDetectFactor(w, u) * (engaged && u !== s.target ? sg.engagedLookoutFactor : 1);
+    if (catF !== 1 && u < w.boats.length) range *= catF;
     if (u < w.boats.length && w.boats[u]!.flashLeftS > 0 && range < flashM) range = flashM;
     let seen = d2 <= range * range;
     if (seen && raidSmokeBlocked(w, s.state.x, s.state.y, st.x, st.y)) {
@@ -105,9 +109,12 @@ function lookAndChoose(w: RaidWorld, s: RaidShip, realDt: number): void {
     if (seen) s.seenLeftS[u] = vis.detectHoldS;
     else if (s.seenLeftS[u]! > 0) s.seenLeftS[u]! -= realDt;
     if (s.seenLeftS[u]! > 0) {
-      if (u === s.target) cur2 = d2;
-      if (d2 < near2) {
-        near2 = d2;
+      // v0.13.1 S2: 大きい味方の艦（軽巡から上）は目標に選ばれやすい（段の target_bias 倍の距離として比べる。駆逐艦と艇は 1＝今の比べ）
+      const bias = u < w.boats.length ? 1 : w.setup.allyTiers[w.allies[u - w.boats.length]!.tier]!.targetBias;
+      const t2 = bias === 1 ? d2 : d2 * bias * bias;
+      if (u === s.target) cur2 = t2;
+      if (t2 < near2) {
+        near2 = t2;
         near = u;
       }
     }
@@ -247,8 +254,8 @@ export function stepRaidEnemy(w: RaidWorld, dt: number, realDt: number): void {
         b.lit = true;
         w.squads[b.squad]!.lit = true;
       }
-      const halfL = isBoat ? su.boatHalfLengthM : su.ally.lengthM / 2;
-      const halfB = isBoat ? su.boatHalfBeamM : su.ally.beamM / 2;
+      const halfL = isBoat ? su.boatHalfLengthM : w.allies[s.target - boats.length]!.kit.lengthM / 2;
+      const halfB = isBoat ? su.boatHalfBeamM : w.allies[s.target - boats.length]!.kit.beamM / 2;
       updateGuns(g, s.state, tgt, true, halfL, halfB, gp, w.rng.enemyGun, realDt, dt, s.events);
     }
   }

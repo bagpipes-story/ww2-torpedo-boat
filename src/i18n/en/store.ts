@@ -153,8 +153,8 @@ export const STORE_EN = {
 /** v0.13.1 S1: ストアの殴り込みのタブのドック（日本語は config/store-dock-config） */
 export const DOCK_EN = {
   name: (n: number): string => `Dock ${n}`,
-  cls: { dd: 'Destroyer' } as const,
-  clsFull: { dd: 'Fletcher-class destroyer' } as const,
+  cls: { dd: 'Destroyer', cl: 'Light cruiser', ca: 'Heavy cruiser', bb: 'Battleship', av: 'Seaplane tender' } as const,
+  clsFull: { dd: 'Fletcher-class destroyer', cl: 'Cleveland-class light cruiser', ca: 'New Orleans-class heavy cruiser', bb: 'North Carolina-class battleship', av: 'Seaplane tender Curtiss' } as const,
   empty: 'Empty',
   deployed: 'Deployed',
   deploy: 'Deploy',
@@ -162,6 +162,26 @@ export const DOCK_EN = {
   deployFirst: (name: string): string => `Deploy ${name} first`,
   ownedSub: 'Choose it in Setup',
   where: 'Used in: Raid (pick docks in Setup)',
-  deployedDesc: (n: number, cls: string, torpedoes: number, hull: string): string =>
-    `Dock ${n}${SEP}${cls}: ${torpedoes}${NBSP}torpedoes, hull ${hull}. Moves on its own, shelling lit enemy destroyers. Refits (light → heavy cruiser → battleship or seaplane tender) coming soon`,
+  /** v0.13.1 S2: 配備したドックの説明（今の艦の値と働き＋次の改装の行） */
+  deployedDesc: (n: number, cls: string, stats: string, role: string, next: string): string => `Dock ${n}${SEP}${cls}: ${stats}. ${role}\n${next}`,
+  stats: (ship: 'dd' | 'cl' | 'ca' | 'bb' | 'av', torpedoes: number, hull: string): string =>
+    ship === 'dd' ? `${torpedoes}${NBSP}torpedoes, hull ${hull}` : ship === 'cl' ? `6-inch guns, hull ${hull}` : ship === 'ca' ? `8-inch guns, hull ${hull}` : ship === 'bb' ? `16-inch guns, hull ${hull}` : `2${NBSP}Black Cats, hull ${hull}`,
+  role: {
+    dd: 'Moves on its own, shelling lit enemy destroyers.',
+    cl: 'No torpedoes; shells enemy destroyers, light cruisers and tenders from its ring.',
+    ca: 'Shells cruisers too, and the flagship on stages led by a heavy cruiser.',
+    bb: 'Shells battleships and the flagship; flagship hits cut the torpedoes still needed.',
+    av: 'Stays back; its Black Cats drop flares and bombs to draw enemy lookouts and spot for your ships.',
+  } as const,
+  next: {
+    dd: 'Next refit: Cleveland-class light cruiser',
+    cl: 'Next refit: New Orleans-class heavy cruiser',
+    ca: 'Next refit: battleship or seaplane tender. Pick one; it cannot be changed',
+    bb: 'Final refit (no more refits)',
+    av: 'Final refit (no more refits)',
+  } as const,
+  refitted: 'Refitted',
+  refitConfirm: 'Confirm refit',
+  refitTitle: (cls: string): string => `Refit: ${cls}`,
+  refitState: (price: string): string => `Refit ${price}${NBSP}pts`,
 };

@@ -6,6 +6,7 @@
 //   無ければ駆逐艦の数 n から 1〜n（?debug&raid の直行・前の版の値）。destroyers はいつも docks の数。
 // Phaser 非依存・window を読まない（tests が node で読む）。
 import { RAID_DOCTRINE_IDS, type RaidRules } from '../core/raid-data';
+import { RAID_TIER_AV } from '../core/raid-refit';
 
 export interface RaidStart {
   /** 面（1 以上の整数。6 面からは伸び） */
@@ -23,6 +24,9 @@ export interface RaidStart {
   readonly upgrades: readonly string[];
   /** 選んだドックの番号（v0.13.1 S1。1 から・昇順。raidStartChecked の後はいつもある） */
   readonly docks?: readonly number[];
+  /** v0.13.1 S2: ドックごとの段（番号 − 1 で引く。core/raid-refit の RAID_TIER_*。無ければみな駆逐艦）と、それを艦の順に並べた段（raidStartChecked の後はいつもある） */
+  readonly dockTiers?: readonly number[];
+  readonly tiers?: readonly number[];
 }
 
 const isStrList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
@@ -33,7 +37,8 @@ export function isRaidStart(v: unknown): v is RaidStart {
   const r = v as Record<string, unknown>;
   return (
     typeof r['stage'] === 'number' && typeof r['squads'] === 'number' && typeof r['destroyers'] === 'number' && typeof r['doctrine'] === 'string' && typeof r['seed'] === 'number' &&
-    typeof r['reseed'] === 'boolean' && isStrList(r['gear']) && isStrList(r['upgrades']) && (r['docks'] === undefined || isNumList(r['docks']))
+    typeof r['reseed'] === 'boolean' && isStrList(r['gear']) && isStrList(r['upgrades']) && (r['docks'] === undefined || isNumList(r['docks'])) &&
+    (r['dockTiers'] === undefined || isNumList(r['dockTiers']))
   );
 }
 
@@ -45,6 +50,7 @@ export function isRaidStart(v: unknown): v is RaidStart {
 export function raidStartChecked(
   rules: RaidRules, stage: number, squads: number, destroyers: number, doctrine: string | null, seed: number, reseed: boolean, gear: readonly string[] = [], upgrades: readonly string[] = [],
   docks?: readonly number[],
+  dockTiers?: readonly number[],
 ): RaidStart {
   const pl = rules.player;
   const al = rules.allies;
@@ -62,5 +68,11 @@ export function raidStartChecked(
     gear: [...new Set(gear)],
     upgrades: [...new Set(upgrades)],
     docks: ds,
+    // v0.13.1 S2: 段は 0〜4 の整数だけ（ほかは駆逐艦）。艦の順は docks の順。dockTiers はもう一度・次の面へ持ち越す
+    ...(dockTiers !== undefined ? { dockTiers: [...dockTiers] } : {}),
+    tiers: ds.map((n) => {
+      const t = dockTiers?.[n - 1] ?? 0;
+      return Number.isInteger(t) && t >= 0 && t <= RAID_TIER_AV ? t : 0;
+    }),
   };
 }

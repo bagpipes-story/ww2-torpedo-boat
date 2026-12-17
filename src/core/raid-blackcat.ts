@@ -1,0 +1,172 @@
+// 殴り込みの水上機母艦のブラックキャット（v0.13.1 S2。ユーザーの決め U-A20〔2026-12-17。問い「殴り込みのドックの最終段で「水上機母艦」を選んだ時、その艦は夜に何をしますか？」への答え
+// 「照明弾と嫌がらせ（推奨）」＝その案の言葉「母艦は後ろに残って戦わない（沈みにくい）。ブラックキャット 2 機が敵艦隊の上を回り、照明弾と爆弾で敵の見張りと砲を引きつける＝味方の隊が
+// 見つかりにくくなる（空の陽動）。味方の艦の砲の観測もして命中が上がる。史実の働きどおり（戦艦の艦隊を相手にするのだけゲームの想定）。」〕）。
+// 水上機母艦（段 RAID_TIER_AV）1 隻ごとに black_cats 機が、夜の launch_s の後に stagger_s おきに母艦から飛び立ち、旗艦の周りの orbit_m の輪へ向かう（往き）→ 輪を回る →
+// harass_gap_s おきに護衛か旗艦の 1 隻へ航過（drop_m の内で照明弾と爆弾を落とす＝爆弾は当てない。その艦の見張りは distract_s の間 distract_lookout_factor 倍・照明弾の光は flare_s の間）
+// → 輪へ戻る。1 機でも輪に着いた後は、敵の艦がみな艇を見つける距離 × fleet_lookout_factor（core/raid-enemy）・味方の艦の砲の散布 × spot_dispersion_factor（core/raid-ally）。
+// 機は撃ち落とされない（史実で夜の PBY の損失はまれ）・母艦が飛び立つ前に沈めば機は出ない。乱数は seed+65（航過の的。水上機母艦のいる夜だけ＝ほかの夜は 1 ビットも同じ）。
+// 速さは世界の m/s（dt は game の秒）・時刻は実秒。Phaser 非依存・毎ステップ確保しない。
+import { SeededRng } from './rng';
+import { RAID_TIER_AV } from './raid-refit';
+import { RAID_FLAGSHIP, RAID_SEED_BLACK_CAT, type RaidAlly, type RaidSetup, type RaidWorld } from './raid-types';
+
+/** 機の段: 0＝まだ母艦の上・1＝輪へ向かう・2＝輪を回る・3＝航過 */
+export const CAT_PH_WAIT = 0;
+export const CAT_PH_TRANSIT = 1;
+export const CAT_PH_ORBIT = 2;
+export const CAT_PH_RUN = 3;
+
+export interface RaidCat {
+  /** 母艦（味方の艦の番号） */
+  readonly tender: number;
+  /** 飛び立つ実秒 */
+  readonly launchS: number;
+  phase: number;
+  x: number;
+  y: number;
+  headingDeg: number;
+  /** 輪の上の角（旗艦から見た方位のラジアン） */
+  angle: number;
+  /** 航過の的の艦（無ければ -1） */
+  target: number;
+  /** 次の航過の実秒 */
+  nextRunS: number;
+  /** 一度でも輪に着いた */
+  arrived: boolean;
+}
+
+export interface RaidCats {
+  readonly cats: RaidCat[];
+  /** 輪に着いた機の数（着いた後は航過・戻りの間も数える） */
+  onStation: number;
+  /** 航過の数（照明弾と爆弾を落とした数） */
+  runs: number;
+  readonly rng: SeededRng;
+}
+
+/** 水上機母艦のいる夜だけ作る（いなければ null＝乱数 +65 を引かない）。機は母艦の順・母艦ごとに black_cats 機 */
+export function createRaidCats(setup: RaidSetup, allies: readonly RaidAlly[], seed: number): RaidCats | null {
+  const per = setup.allyTiers[RAID_TIER_AV]?.blackCats ?? 0;
+  const bc = setup.blackCat;
+  const cats: RaidCat[] = [];
+  for (let i = 0; i < allies.length; i++) {
+    const a = allies[i]!;
+    if (a.tier !== RAID_TIER_AV) continue;
+    for (let k = 0; k < per; k++) {
+      cats.push({ tender: i, launchS: bc.launchS + cats.length * bc.staggerS, phase: CAT_PH_WAIT, x: a.state.x, y: a.state.y, headingDeg: a.state.headingDeg, angle: 0, target: -1, nextRunS: 0, arrived: false });
+    }
+  }
+  if (cats.length === 0) return null;
+  return { cats, onStation: 0, runs: 0, rng: new SeededRng((seed + RAID_SEED_BLACK_CAT) >>> 0) };
+}
+
+/** (x, y) から (tx, ty) へ step m 進む。着けば true */
+function moveToward(c: RaidCat, tx: number, ty: number, step: number): boolean {
+  const dx = tx - c.x;
+  const dy = ty - c.y;
+  const d = Math.sqrt(dx * dx + dy * dy);
+  if (d > 1e-6) c.headingDeg = (Math.atan2(dx, -dy) * 180) / Math.PI;
+  if (d <= step) {
+    c.x = tx;
+    c.y = ty;
+    return true;
+  }
+  c.x += (dx / d) * step;
+  c.y += (dy / d) * step;
+  return false;
+}
+
+/** 航過の的（沈み始めていない艦から一様に 1 隻。無ければ -1）。乱数は 1 回 */
+function pickTarget(w: RaidWorld, rng: SeededRng): number {
+  let n = 0;
+  for (let i = 0; i < w.ships.length; i++) if (!w.ships[i]!.sinking) n++;
+  if (n === 0) return -1;
+  let k = Math.floor(rng.next() * n);
+  for (let i = 0; i < w.ships.length; i++) {
+    if (w.ships[i]!.sinking) continue;
+    if (k === 0) return i;
+    k--;
+  }
+  return -1;
+}
+
+/** ブラックキャットの 1 ステップ（味方の艦の後・敵の艦隊の前。dt は game の秒・realDt は実秒） */
+export function stepRaidCats(w: RaidWorld, dt: number): void {
+  const cs = w.cats;
+  if (cs === null) return;
+  const bc = w.setup.blackCat;
+  const f = w.ships[RAID_FLAGSHIP]!.state;
+  const step = bc.speedMps * dt;
+  for (let i = 0; i < cs.cats.length; i++) {
+    const c = cs.cats[i]!;
+    if (c.phase === CAT_PH_WAIT) {
+      if (w.nowS < c.launchS) continue;
+      const t = w.allies[c.tender]!;
+      if (!t.afloat) continue; // 母艦が飛び立つ前に沈めば出ない（WAIT のまま）
+      c.x = t.state.x;
+      c.y = t.state.y;
+      c.phase = CAT_PH_TRANSIT;
+      w.fx?.onCatLaunch?.(i);
+    }
+    if (c.phase === CAT_PH_TRANSIT) {
+      // 輪の上の、旗艦から見て今の機の方位の点へ
+      const dx = c.x - f.x;
+      const dy = c.y - f.y;
+      const d = Math.sqrt(dx * dx + dy * dy);
+      const ux = d > 1e-6 ? dx / d : 0;
+      const uy = d > 1e-6 ? dy / d : -1;
+      if (moveToward(c, f.x + ux * bc.orbitM, f.y + uy * bc.orbitM, step)) {
+        c.phase = CAT_PH_ORBIT;
+        c.angle = Math.atan2(ux, -uy);
+        if (!c.arrived) {
+          c.arrived = true;
+          cs.onStation++;
+          c.nextRunS = w.nowS + bc.harassGapS;
+          w.fx?.onCatArrive?.(i);
+        }
+      }
+      continue;
+    }
+    if (c.phase === CAT_PH_ORBIT) {
+      c.angle += step / bc.orbitM;
+      c.x = f.x + Math.sin(c.angle) * bc.orbitM;
+      c.y = f.y - Math.cos(c.angle) * bc.orbitM;
+      c.headingDeg = (c.angle * 180) / Math.PI + 90;
+      if (w.nowS >= c.nextRunS) {
+        c.target = pickTarget(w, cs.rng);
+        if (c.target >= 0) c.phase = CAT_PH_RUN;
+        else c.nextRunS = w.nowS + bc.harassGapS;
+      }
+      continue;
+    }
+    // 航過: 的の艦の上へ。drop_m の内で照明弾と爆弾（見張りが落ち、照明弾の光の中＝味方の艦の砲が見て撃てる）
+    const s = w.ships[c.target]!;
+    if (s.sinking) {
+      c.phase = CAT_PH_TRANSIT;
+      c.target = -1;
+      continue;
+    }
+    const ddx = s.state.x - c.x;
+    const ddy = s.state.y - c.y;
+    moveToward(c, s.state.x, s.state.y, step);
+    if (ddx * ddx + ddy * ddy <= bc.dropM * bc.dropM) {
+      s.distractUntilS = w.nowS + bc.distractS;
+      s.flareUntilS = w.nowS + bc.flareS;
+      cs.runs++;
+      w.fx?.onCatDrop?.(i, c.target, c.x, c.y);
+      c.target = -1;
+      c.nextRunS = w.nowS + bc.harassGapS;
+      c.phase = CAT_PH_TRANSIT;
+    }
+  }
+}
+
+/** 艦 s が艇を見つける距離の倍率（ブラックキャットのいる夜だけ呼ぶ。輪に着いた機がいれば艦隊の倍率・嫌がらせの間はさらに distract の倍率） */
+export function raidCatLookoutFactor(w: RaidWorld, shipIndex: number): number {
+  const cs = w.cats;
+  if (cs === null) return 1;
+  const bc = w.setup.blackCat;
+  let f = cs.onStation > 0 ? bc.fleetLookoutFactor : 1;
+  if (w.ships[shipIndex]!.distractUntilS > w.nowS) f *= bc.distractLookoutFactor;
+  return f;
+}

@@ -12,6 +12,11 @@
 //   （補強「遠距離雷撃」が延ばす。買っていない夜は torpedo_range_m と同じ）。照らされているかは前のステップの lit（core/raid-enemy が付ける）。
 // v0.10.3 IP3（ユーザーの要望 2026-12-08「味方駆逐艦は雷撃後は主砲で攻撃しますが、主砲での攻撃対象は敵駆逐艦（旗艦以外）としてください」）: 砲で撃つのは data の allies.gun_target_ids の艦
 //   （護衛の駆逐艦）だけ＝旗艦は撃たない（面の設定の allyGunTargets。雷撃の前も同じ・高角砲と機銃も同じ目標。撃てる艦がいなければ撃たない）。
+// v0.13.1 S2（ユーザーの要望 2026-12-17「１スロットずつ軽巡→重巡→戦艦or水上機母艦とグレードアップできるように」）: 味方の艦ごとの段（a.tier）で、輪・砲の距離・見る距離は
+//   setup.allyTiers・砲と船体は a.kit（駆逐艦の段は今の値＝1 ビットも同じ夜）。魚雷を撃つのは駆逐艦の段だけ（ほかは本数 0）。撃ってよい艦は面の allyTargetMask の段のビット
+//   （ユーザーの決め U-A19「口径で広がる・戦艦は旗艦にも」）で、旗艦を撃てる段は見えている旗艦を先に撃つ。旗艦への砲の被害は flagGunPerTorpedo ごとに魚雷 1 本ぶん沈む本数へ数える。
+//   水上機母艦（stayBack）は出発点に残って動かず撃たない（ユーザーの決め U-A20。機は core/raid-blackcat）。ブラックキャットが輪に着いた後は砲の散布が観測の写し（allySpotted）で、
+//   照明弾の光の中の艦は gun_range_m の内で見える（駆逐艦の段も）。
 // Phaser 非依存・毎ステップ確保しない。
 import { clampToBounds } from './boat-motion';
 import { updateGuns, type ShellEvents } from './gunnery';
@@ -41,7 +46,19 @@ export class RaidAllyEvents implements ShellEvents {
     const s = w.ships[a.target]!;
     if (s.sinking) return;
     a.gunHits++;
-    s.hullHp -= w.setup.ally.gunnery.guns[gunIndex]!.damage;
+    const dmg = a.kit.gunnery.guns[gunIndex]!.damage;
+    if (s.index === RAID_FLAGSHIP) {
+      // v0.13.1 S2（U-A19「旗艦への命中は残りの魚雷の本数を削る」）: 旗艦の船体は削らず、魚雷 1 本ぶんの被害ごとに沈む本数へ数える（駆逐艦・軽巡は旗艦を撃たない＝今までの夜は通らない）
+      s.gunTorpedoAcc += dmg / w.setup.stage.flagGunPerTorpedo;
+      while (s.gunTorpedoAcc >= 1 && !s.sinking) {
+        s.gunTorpedoAcc -= 1;
+        s.hitsTaken++;
+        w.flagGunTorpedoes++;
+        if (s.hitsTaken >= s.kit.hitsToSink) raidSinkShip(w, s, false);
+      }
+      return;
+    }
+    s.hullHp -= dmg;
     if (s.hullHp <= 0) {
       raidSinkShip(w, s, false);
       raidRefreshHull(s);
@@ -54,24 +71,28 @@ export class RaidAllyEvents implements ShellEvents {
  * sight_m の内の艦の最も近い 1 隻（無ければ -1）
  */
 function chooseGunTarget(w: RaidWorld, a: RaidAlly): number {
-  const al = w.setup.rules.allies;
-  const targets = w.setup.stage.allyGunTargets;
+  const tr = w.setup.allyTiers[a.tier]!;
+  const mask = w.setup.stage.allyTargetMask;
+  const bit = 1 << a.tier;
   const flashS = w.setup.rules.doctrines.decoy.flashHoldS;
-  const sight2 = al.sightM * al.sightM;
-  const gun2 = al.gunRangeM * al.gunRangeM;
+  const sight2 = tr.sightM * tr.sightM;
+  const gun2 = tr.gunRangeM * tr.gunRangeM;
+  const cats = w.cats !== null;
   let best = -1;
   let best2 = Infinity;
   for (let i = 0; i < w.ships.length; i++) {
     const s = w.ships[i]!;
-    if (s.sinking || !targets[i]) continue;
+    if (s.sinking || (mask[i]! & bit) === 0) continue;
     const dx = s.state.x - a.state.x;
     const dy = s.state.y - a.state.y;
     const d2 = dx * dx + dy * dy;
+    const seen = d2 <= sight2 || (d2 <= gun2 && (s.gunnery.light.on || w.nowS - s.firedS <= flashS || (cats && s.flareUntilS > w.nowS)));
+    if (!seen) continue;
+    // v0.13.1 S2: 旗艦を撃てる段は見えている旗艦を先に（U-A19「戦艦は旗艦にも」。ワシントンが霧島を狙った形）
+    if (i === RAID_FLAGSHIP) return i;
     if (d2 >= best2) continue;
-    if (d2 <= sight2 || (d2 <= gun2 && (s.gunnery.light.on || w.nowS - s.firedS <= flashS))) {
-      best = i;
-      best2 = d2;
-    }
+    best = i;
+    best2 = d2;
   }
   return best;
 }
@@ -79,7 +100,13 @@ function chooseGunTarget(w: RaidWorld, a: RaidAlly): number {
 function stepAlly(w: RaidWorld, a: RaidAlly, dt: number, realDt: number): void {
   const su = w.setup;
   const al = su.rules.allies;
-  const kit = su.ally;
+  const tr = su.allyTiers[a.tier]!;
+  const kit = a.kit;
+  if (tr.stayBack) {
+    // 水上機母艦（U-A20）: 出発点に残る（止まったまま・撃たない）
+    steerShip(a.state, a.state.headingDeg, 0, kit.ai.turnRateDegS, kit.ai.accelMps2, dt);
+    return;
+  }
   const f = w.ships[RAID_FLAGSHIP]!.state;
   const dx = f.x - a.state.x;
   const dy = f.y - a.state.y;
@@ -89,7 +116,7 @@ function stepAlly(w: RaidWorld, a: RaidAlly, dt: number, realDt: number): void {
   // 居場所は陽動と同じ（攻める隊の反対側の正横）の hold_range_m の輪。輪の外なら旗艦へ寄り、輪の上は loiter_arc_deg の内を行き来する
   const side = wrapDeg180(raidDecoySide(w, null) - (toF + 180));
   if (a.orbitSign === 0 || Math.abs(side) > de.loiterArcDeg) a.orbitSign = side > 0 ? -1 : 1;
-  let heading = d > al.holdRangeM + de.orbitBandM ? toF : toF + a.orbitSign * (90 - clamp((d - al.holdRangeM) / de.orbitBandM, -1, 1) * de.orbitCorrectDeg);
+  let heading = d > tr.holdRangeM + de.orbitBandM ? toF : toF + a.orbitSign * (90 - clamp((d - tr.holdRangeM) / de.orbitBandM, -1, 1) * de.orbitCorrectDeg);
   if (a.salvoLeft > 0) {
     // 斉射の間は針路を保ち、salvo_interval_s おきに 1 本（発射管 2 基を交互に・舷側の発射点から見越し ± 扇）
     heading = a.state.headingDeg;
@@ -119,14 +146,16 @@ function stepAlly(w: RaidWorld, a: RaidAlly, dt: number, realDt: number): void {
   clampToBounds(a.state, su.bounds, kit.boundsMarginM);
   a.target = chooseGunTarget(w, a);
   const g = a.gunnery;
+  // ブラックキャットが輪に着いた後は観測の写し（散布 × spot_dispersion_factor。U-A20）。いない夜は記録の砲のまま
+  const gp = w.cats !== null && w.cats.onStation > 0 ? su.allySpotted[a.tier]! : kit.gunnery;
   if (a.target < 0) {
     g.illuminated = false;
-    updateGuns(g, a.state, w.scratch.far, false, 0, 0, kit.gunnery, w.rng.allyGun, realDt, dt, a.events);
+    updateGuns(g, a.state, w.scratch.far, false, 0, 0, gp, w.rng.allyGun, realDt, dt, a.events);
     return;
   }
   const s = w.ships[a.target]!;
   g.illuminated = true;
-  updateGuns(g, a.state, s.state, true, s.kit.lengthM / 2, s.kit.beamM / 2, kit.gunnery, w.rng.allyGun, realDt, dt, a.events);
+  updateGuns(g, a.state, s.state, true, s.kit.lengthM / 2, s.kit.beamM / 2, gp, w.rng.allyGun, realDt, dt, a.events);
 }
 
 /** 味方の駆逐艦の 1 ステップ（隊の後・敵の艦隊の前） */

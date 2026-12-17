@@ -62,10 +62,6 @@ export function stepRaidEnemyTorpedoes(w: RaidWorld, dt: number, realDt: number)
   const su = w.setup;
   const tp = su.enemyTorpedo;
   const pool = w.enemyTorpedoes;
-  const k = su.ally;
-  const halfL = (k.lengthM * k.hitScale) / 2;
-  const halfB = (k.beamM * k.hitScale) / 2;
-  const sink = su.rules.enemy.torpedoAttack.hitsToSinkAlly;
   for (let i = 0; i < pool.length; i++) {
     const t = pool[i]!;
     if (!t.active) continue;
@@ -77,13 +73,15 @@ export function stepRaidEnemyTorpedoes(w: RaidWorld, dt: number, realDt: number)
     if (!isArmed(t, tp)) continue;
     for (let j = 0; j < w.allies.length; j++) {
       const a = w.allies[j]!;
-      if (!a.afloat || a.gone || !pointNearBoat(t.x, t.y, a.state, halfL, halfB)) continue;
+      // v0.13.1 S2: 段の船体の大きさと九三式で沈む本数（駆逐艦は今の値＝ally・hits_to_sink_ally）
+      const k = a.kit;
+      if (!a.afloat || a.gone || !pointNearBoat(t.x, t.y, a.state, (k.lengthM * k.hitScale) / 2, (k.beamM * k.hitScale) / 2)) continue;
       t.active = false;
       w.fx?.onAllyTorpedoed(j, t.x, t.y, t.dud);
       if (t.dud) break;
       a.torpedoHitsTaken++;
       w.allyTorpedoHits++;
-      if (a.torpedoHitsTaken >= sink) raidSinkAlly(w, a);
+      if (a.torpedoHitsTaken >= su.allyTiers[a.tier]!.torpedoHitsToSink) raidSinkAlly(w, a);
       break;
     }
   }

@@ -11,7 +11,7 @@
 //   ?debug&raid の直行は &custom=<品の id>|all（任務の ?debug&custom と同じ語）で当てる。
 import Phaser from 'phaser';
 import { CAMERA_FOLLOW_LERP, DEBUG_CUSTOM_ALL, DEBUG_CUSTOM_ITEMS, REGISTRY_KEY_DATA, REGISTRY_KEY_INPUT, RENDER_SCALE, SCENE_KEYS, sortieSeed } from '../config/game-config';
-import { DEBUG_RAID_AIRNOW, DEBUG_RAID_DOCTRINE, DEBUG_RAID_FORCE, DEBUG_RAID_NOAIR, DEBUG_RAID_SEED, DEBUG_RAID_STAGE } from '../config/debug-raid';
+import { DEBUG_RAID_AIRNOW, DEBUG_RAID_DOCTRINE, DEBUG_RAID_FORCE, DEBUG_RAID_NOAIR, DEBUG_RAID_SEED, DEBUG_RAID_STAGE, DEBUG_RAID_TIERS } from '../config/debug-raid';
 import { getGameData, type GameData } from '../config/game-data';
 import { raidDataNoAir, validateRaid } from '../config/raid-data';
 import { raidEffectiveGear, raidSortieData, raidUpgradeIds } from '../config/raid-loadout';
@@ -83,7 +83,10 @@ export class RaidScene extends Phaser.Scene {
     if (isRaidStart(data)) this.raidStart = data;
     else {
       const custom = DEBUG_CUSTOM_ITEMS ?? [];
-      this.raidStart = { stage: DEBUG_RAID_STAGE, squads: DEBUG_RAID_FORCE[0], destroyers: DEBUG_RAID_FORCE[1], doctrine: DEBUG_RAID_DOCTRINE ?? 'auto', seed: DEBUG_RAID_SEED, reseed: false, gear: custom, upgrades: custom };
+      this.raidStart = {
+        stage: DEBUG_RAID_STAGE, squads: DEBUG_RAID_FORCE[0], destroyers: DEBUG_RAID_FORCE[1], doctrine: DEBUG_RAID_DOCTRINE ?? 'auto', seed: DEBUG_RAID_SEED, reseed: false, gear: custom, upgrades: custom,
+        ...(DEBUG_RAID_TIERS !== null ? { dockTiers: DEBUG_RAID_TIERS } : {}),
+      };
     }
   }
 
@@ -96,13 +99,13 @@ export class RaidScene extends Phaser.Scene {
     const sortie = raidSortieData(base, gear, upgrades);
     const data = DEBUG_RAID_NOAIR ? raidDataNoAir(sortie) : sortie; // v0.10.4 S2: ?debug&raid の &noair は夜の水上機を切った写し
     const rules = validateRaid(data);
-    const s = (this.raidStart = raidStartChecked(rules, r0.stage, r0.squads, r0.destroyers, r0.doctrine, r0.seed, r0.reseed, gear, upgrades, r0.docks));
+    const s = (this.raidStart = raidStartChecked(rules, r0.stage, r0.squads, r0.destroyers, r0.doctrine, r0.seed, r0.reseed, gear, upgrades, r0.docks, r0.dockTiers));
     const setup = buildRaidSetup(data, s.stage, rules);
     ensureRaidTextures(this, data, setup);
     this.inputState = this.registry.get(REGISTRY_KEY_INPUT) as InputState;
     startMissionInput(this.inputState); // 静音と倍速も切る（どの出撃も切れた状態で始まる）
     this.leaving = false;
-    this.battle = new RaidBattle(setup, raidForceOf(s.squads, s.destroyers, s.doctrine, s.docks), s.seed, this.inputState);
+    this.battle = new RaidBattle(setup, raidForceOf(s.squads, s.destroyers, s.doctrine, s.docks, s.tiers), s.seed, this.inputState);
     const w = this.battle.w;
     this.sea = drawSea(this, setup.bounds);
     this.ships = new RaidShipsView(this, w);

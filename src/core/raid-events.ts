@@ -28,6 +28,9 @@ export const RAID_EV_AIR_GROUNDED = 22; // a＝飛べずに終わった機の数
 export const RAID_EV_AIR_DOWN = 23; // 乗っている隊の機銃が水上機を撃墜した
 export const RAID_EV_AIR_FLARE_ME = 24; // 乗っている隊が照明弾で照らされた（「照明弾！」）
 export const RAID_EV_AIR_RUN_ME = 25; // 乗っている隊が爆撃進路に入られた（「爆撃進路！ 転舵でかわせ」）
+// v0.13.1 S2（ユーザーの決め U-A20）: ブラックキャット。RAID_EV_ALLY_SUNK の b は艦の段（core/raid-refit の RAID_TIER_*。駆逐艦 0＝今までの知らせ）・RAID_EV_ALLY_TORPEDOED の b は
+//   不発 1 ＋ 段 × 2・RAID_EV_ENEMY_TORPEDO の b は駆逐艦でない味方の艦がいる夜 1（「味方の艦へ」）
+export const RAID_EV_CAT_ARRIVE = 26; // 最初のブラックキャットが敵艦隊の上空に着いた（夜に 1 回）
 
 /** v0.10.4 S0: 護衛の知らせの艦種（記録の ship_class。番号が出来事の値＝駆逐艦は 0 で今までの知らせと同じ。ほかの艦種の記録は駆逐艦の扱い）。水上機母艦は v0.10.4 S2c（末尾＝前の番号は同じ） */
 export const RAID_SHIP_CLASS_IDS = ['destroyer', 'light_cruiser', 'heavy_cruiser', 'battleship', 'seaplane_tender'] as const;

@@ -53,8 +53,8 @@ export const DOCK_NUMBER_COLOR = '#d9dee4';
 
 /** 語（日本語。英語は i18n/en/store の DOCK_EN） */
 export const DOCK_NAME_JA = (n: number): string => `第 ${n} ドック`;
-export const DOCK_CLASS_JA = { dd: '駆逐艦' } as const;
-export const DOCK_CLASS_FULL_JA = { dd: '駆逐艦（フレッチャー級）' } as const;
+export const DOCK_CLASS_JA = { dd: '駆逐艦', cl: '軽巡', ca: '重巡', bb: '戦艦', av: '水上機母艦' } as const;
+export const DOCK_CLASS_FULL_JA = { dd: '駆逐艦（フレッチャー級）', cl: '軽巡（クリーブランド級）', ca: '重巡（ニューオーリンズ級）', bb: '戦艦（ノースカロライナ級）', av: '水上機母艦（カーチス）' } as const;
 export const DOCK_EMPTY_JA = '未配備';
 export const DOCK_DEPLOYED_JA = '配備済み';
 export const DOCK_DEPLOY_JA = '配備する';
@@ -62,5 +62,27 @@ export const DOCK_CONFIRM_JA = '本当に配備';
 export const DOCK_OWNED_SUB_JA = '編成の画面で選べる';
 export const DOCK_WHERE_JA = '使う所: 殴り込み（編成の画面でドックを選んで出す）';
 /** 配備したドックの説明（艦の級・魚雷・船体は data から。改装の道は S2・S3 で作る） */
-export const dockDeployedDescJa = (n: number, cls: string, torpedoes: number, hull: string): string =>
-  `${DOCK_NAME_JA(n)} ・ ${cls}: 魚雷 ${torpedoes} 本・船体 ${hull}。 自動で動き、照らされた敵の駆逐艦を砲で撃つ。 改装（軽巡 → 重巡 → 戦艦か水上機母艦）は準備中`;
+/** v0.13.1 S2: 配備したドックの説明（今の艦の値と働き＋次の改装の行） */
+export const dockDeployedDescJa = (n: number, cls: string, stats: string, role: string, next: string): string => `${DOCK_NAME_JA(n)} ・ ${cls}: ${stats}。 ${role}\n${next}`;
+/** 段ごとの値（魚雷と船体の数は data から）と働き（ユーザーの決め U-A19・U-A20） */
+export const dockStatsJa = (ship: 'dd' | 'cl' | 'ca' | 'bb' | 'av', torpedoes: number, hull: string): string =>
+  ship === 'dd' ? `魚雷 ${torpedoes} 本・船体 ${hull}` : ship === 'cl' ? `6 インチ砲・船体 ${hull}` : ship === 'ca' ? `8 インチ砲・船体 ${hull}` : ship === 'bb' ? `16 インチ砲・船体 ${hull}` : `ブラックキャット 2 機・船体 ${hull}`;
+export const DOCK_ROLE_JA = {
+  dd: '自動で動き、照らされた敵の駆逐艦を砲で撃つ。',
+  cl: '魚雷は積まず、輪の上から敵の駆逐艦・軽巡・水上機母艦を砲で撃つ。',
+  ca: '巡洋艦まで砲で撃ち、旗艦が重巡の面は旗艦にも効く。',
+  bb: '戦艦と旗艦まで砲で撃ち、旗艦への命中は沈むまでの魚雷の本数を削る。',
+  av: '後ろに残って撃たず、ブラックキャットが照明弾と爆弾で敵の見張りを引きつけ、味方の艦の砲を観測する。',
+} as const;
+/** 次の改装の行（最終段は「最終段」） */
+export const DOCK_NEXT_JA = {
+  dd: '次の改装: 軽巡（クリーブランド級）',
+  cl: '次の改装: 重巡（ニューオーリンズ級）',
+  ca: '次の改装: 戦艦（ノースカロライナ級）か水上機母艦（カーチス）。 どちらか 1 つで、選んだら替えられない',
+  bb: '最終段（これ以上の改装は無い）',
+  av: '最終段（これ以上の改装は無い）',
+} as const;
+export const DOCK_REFITTED_JA = '改装済み';
+export const DOCK_REFIT_CONFIRM_JA = '本当に改装';
+export const dockRefitTitleJa = (cls: string): string => `${cls}へ改装`;
+export const dockRefitStateJa = (price: string): string => `改装 ${price} 点`;

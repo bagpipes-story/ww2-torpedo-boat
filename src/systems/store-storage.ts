@@ -154,7 +154,8 @@ export function purchaseStoreItem(data: GameData, id: string): { ok: true; state
 
 /** 殴り込みの味方の交換（v0.10.2。ストアの画面の「殴り込みの味方」）: 成り立てば保存する（点を引くのと持ち物に足すのを 1 回の setItem で） */
 export function purchaseStoreAlly(data: GameData, id: string): { ok: true; state: StoreState; saved: boolean } | { ok: false; reason: RaidAllyRefusal } {
-  const r = purchaseAlly(loadStoreState(data), raidAllyById(getRaidAllyCatalogue(data), id));
+  const cat = getRaidAllyCatalogue(data);
+  const r = purchaseAlly(loadStoreState(data), raidAllyById(cat, id), cat.allies);
   if (!r.ok) return r;
   return { ok: true, state: r.state, saved: saveStoreState(r.state) };
 }

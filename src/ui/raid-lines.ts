@@ -2,12 +2,14 @@
 // 右下の速さ・夜の終わりの板の題と行。文は値が変わった時だけ組む（呼ぶ側の ui/raid-hud が鍵を比べる）。実在の人物は出さない（CLAUDE.md §11）。
 import { RAID_DOCTRINE_AUTO, RAID_ROLE_ASSAULT, RAID_ROLE_DECOY, RAID_ROLE_FLANK, RAID_ROLE_STEALTH } from '../core/raid-data';
 import {
-  RAID_EV_AIR_BOMB_HIT, RAID_EV_AIR_DOWN, RAID_EV_AIR_FLARE, RAID_EV_AIR_FLARE_ME, RAID_EV_AIR_GROUNDED, RAID_EV_AIR_LAUNCH, RAID_EV_AIR_RUN_ME, RAID_EV_ALLY_SUNK, RAID_EV_ALLY_TORPEDOED, RAID_EV_AUTO, RAID_EV_BOARD, RAID_EV_BOAT_SUNK, RAID_EV_DAWN_RUSH, RAID_EV_DOCTRINE, RAID_EV_DOCTRINE_SET, RAID_EV_ENEMY_TORPEDO, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_HIT, RAID_EV_ESCORT_SUNK,
+  RAID_EV_AIR_BOMB_HIT, RAID_EV_AIR_DOWN, RAID_EV_AIR_FLARE, RAID_EV_AIR_FLARE_ME, RAID_EV_AIR_GROUNDED, RAID_EV_AIR_LAUNCH, RAID_EV_AIR_RUN_ME, RAID_EV_ALLY_SUNK, RAID_EV_ALLY_TORPEDOED, RAID_EV_AUTO, RAID_EV_CAT_ARRIVE, RAID_EV_BOARD, RAID_EV_BOAT_SUNK, RAID_EV_DAWN_RUSH, RAID_EV_DOCTRINE, RAID_EV_DOCTRINE_SET, RAID_EV_ENEMY_TORPEDO, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_HIT, RAID_EV_ESCORT_SUNK,
   RAID_EV_FLAG_DUD, RAID_EV_FLAG_HIT, RAID_EV_FLAG_SUNK, RAID_EV_LAUNCH, RAID_EV_MANUAL, RAID_EV_SHOT_DOWN,
 } from '../core/raid-events';
 import type { RaidEndNote } from '../core/raid-progress';
 import type { RaidStoreNote } from '../core/raid-allies';
 import { formatPoints } from './store-texts';
+import { DOCK_CLASS_JA } from '../config/store-dock-config';
+import { RAID_TIER_IDS } from '../core/raid-refit';
 import { RAID_END_DAWN, RAID_END_SPENT, RAID_END_WIN, RAID_END_WIPED, RAID_FLAGSHIP, RAID_PH_ATTACK, RAID_PH_GONE, RAID_PH_LOST, RAID_PH_WITHDRAW, type RaidWorld } from '../core/raid-types';
 
 /** 全体方針の名（RAID_DOCTRINE_* の順＝data の doctrines.enabled） */
@@ -77,15 +79,16 @@ export function raidEventJa(kind: number, a: number, b: number): string {
     case RAID_EV_ESCORT_SUNK: return `${a % 2 === 1 ? '弾薬庫が誘爆！ ' : ''}護衛の${escortNounJa(a >> 1)}を撃沈`;
     case RAID_EV_FLAG_SUNK: return a === 1 ? '弾薬庫が誘爆！ 旗艦撃沈' : '旗艦撃沈！';
     case RAID_EV_BOAT_SUNK: return `第 ${a + 1} 隊の艇が沈没（残り ${b} 隻）`;
-    case RAID_EV_ALLY_SUNK: return `味方の駆逐艦 ${a + 1} 番艦が沈没`;
+    case RAID_EV_ALLY_SUNK: return `味方の${allyClassJa(b)} ${a + 1} 番艦が沈没`;
     case RAID_EV_SHOT_DOWN: return '魚雷が敵の銃撃で爆発';
     case RAID_EV_LAUNCH: return a < 0 ? '味方の駆逐艦が雷撃' : `第 ${a + 1} 隊が雷撃`;
     case RAID_EV_BOARD: return `第 ${a + 1} 隊に乗った（スティックか魚雷で操縦）`;
     case RAID_EV_MANUAL: return `第 ${a + 1} 隊を操縦`;
     case RAID_EV_AUTO: return `第 ${a + 1} 隊を方針に戻した`;
     case RAID_EV_DOCTRINE: return `自動: ${RAID_DOCTRINE_JA[a] ?? ''}へ切り替え`;
-    case RAID_EV_ENEMY_TORPEDO: return '敵の駆逐艦が味方の駆逐艦へ雷撃';
-    case RAID_EV_ALLY_TORPEDOED: return b === 1 ? `味方の駆逐艦 ${a + 1} 番艦に魚雷（不発）` : `味方の駆逐艦 ${a + 1} 番艦に魚雷が命中`;
+    case RAID_EV_ENEMY_TORPEDO: return b === 1 ? '敵の駆逐艦が味方の艦へ雷撃' : '敵の駆逐艦が味方の駆逐艦へ雷撃';
+    case RAID_EV_ALLY_TORPEDOED: return (b & 1) === 1 ? `味方の${allyClassJa(b >> 1)} ${a + 1} 番艦に魚雷（不発）` : `味方の${allyClassJa(b >> 1)} ${a + 1} 番艦に魚雷が命中`;
+    case RAID_EV_CAT_ARRIVE: return 'ブラックキャットが敵艦隊の上空へ（照明弾と嫌がらせ）';
     case RAID_EV_DOCTRINE_SET: return `方針を${RAID_DOCTRINE_JA[a] ?? ''}に替えた（寄る前の隊から）`;
     case RAID_EV_DAWN_RUSH: return '夜明けが近い: 待っていた隊が突撃';
     case RAID_EV_AIR_LAUNCH: return '敵の水上機が発進（航跡を狙う）';
@@ -102,7 +105,7 @@ export function raidEventJa(kind: number, a: number, b: number): string {
 /** 出来事の調子 */
 export function raidEventTone(kind: number): number {
   switch (kind) {
-    case RAID_EV_FLAG_HIT: case RAID_EV_ESCORT_HIT: case RAID_EV_ESCORT_SUNK: case RAID_EV_FLAG_SUNK: case RAID_EV_AIR_GROUNDED: case RAID_EV_AIR_DOWN: return RAID_TONE_GOOD;
+    case RAID_EV_FLAG_HIT: case RAID_EV_ESCORT_HIT: case RAID_EV_ESCORT_SUNK: case RAID_EV_FLAG_SUNK: case RAID_EV_AIR_GROUNDED: case RAID_EV_AIR_DOWN: case RAID_EV_CAT_ARRIVE: return RAID_TONE_GOOD;
     case RAID_EV_BOAT_SUNK: case RAID_EV_ALLY_SUNK: case RAID_EV_SHOT_DOWN: case RAID_EV_ENEMY_TORPEDO: case RAID_EV_ALLY_TORPEDOED: case RAID_EV_AIR_FLARE: case RAID_EV_AIR_BOMB_HIT: case RAID_EV_AIR_FLARE_ME: case RAID_EV_AIR_RUN_ME: return RAID_TONE_BAD;
     default: return RAID_TONE_INFO;
   }
@@ -137,11 +140,20 @@ export interface RaidEndCounts {
   readonly allies: number;
   /** v0.10.4 S2b: 夜の水上機（水上機のいない面は null）＝照明弾・投下した爆弾・艇に当たった爆弾・撃墜 */
   readonly air?: { readonly flares: number; readonly bombs: number; readonly bombHits: number; readonly downed: number } | null;
+  /** v0.13.1 S2: 駆逐艦でない味方の艦がいる（「友軍艦」）・旗艦への砲撃の魚雷の本数ぶん・ブラックキャットの航過（水上機母艦のいない夜は null）。古い数（tests）は省ける */
+  readonly alliesMixed?: boolean;
+  readonly flagGun?: number;
+  readonly catRuns?: number | null;
 }
 
 /** v0.10.4 S2b: 夜の終わりの板の水上機の行（ユーザーの答え「結果の板も入れてください」） */
 export function raidEndAirLineJa(a: { readonly flares: number; readonly bombs: number; readonly bombHits: number; readonly downed: number }): string {
   return `敵の水上機: 照明弾 ${a.flares} 発 ・ 爆弾 ${a.bombs} 発（命中 ${a.bombHits}）・ 撃墜 ${a.downed} 機`;
+}
+
+/** v0.13.1 S2: 味方の艦の段の名（段の番号 → 駆逐艦・軽巡・重巡・戦艦・水上機母艦。知らない番号は駆逐艦＝今までの知らせ） */
+export function allyClassJa(tier: number): string {
+  return DOCK_CLASS_JA[RAID_TIER_IDS[tier] ?? 'dd'];
 }
 
 /** 夜の終わりの板の行 */
@@ -150,10 +162,14 @@ export function raidEndLinesJa(c: RaidEndCounts): string[] {
     `旗艦への命中 ${c.flagHits}/${c.flagHitsToSink}`,
     `撃った魚雷 ${c.fired} 本 ・ 命中 ${c.hits} 本 ・ 敵の銃撃で爆発 ${c.shotDown} 本`,
     `撃沈した護衛 ${c.escortsSunk}/${c.escorts} 隻`,
-    `沈んだ艇 ${c.boatsSunk}/${c.boats} 隻${c.allies > 0 ? ` ・ 味方の駆逐艦 ${c.alliesSunk}/${c.allies} 隻` : ''}`,
+    `沈んだ艇 ${c.boatsSunk}/${c.boats} 隻${c.allies > 0 ? ` ・ ${c.alliesMixed ? '友軍艦' : '味方の駆逐艦'} ${c.alliesSunk}/${c.allies} 隻` : ''}`,
     `${raidStageJa(c.stage, c.stageNameJa)} ・ 方針 ${raidDoctrineLineJa(c.doctrine, c.autoPick)} ・ ${raidClockJa(c.endS)}`,
   ];
   if (c.air) lines.splice(4, 0, raidEndAirLineJa(c.air)); // 沈んだ艇の行の下
+  // v0.13.1 S2: 改装した友軍艦の働き（旗艦への砲撃の魚雷の本数ぶん・ブラックキャットの航過。どちらも無ければ出さない＝駆逐艦だけの夜は今の板のまま）
+  const gun = c.flagGun ?? 0;
+  const refit = [gun > 0 ? `旗艦への砲撃 魚雷 ${gun} 本ぶん` : '', c.catRuns !== undefined && c.catRuns !== null ? `ブラックキャットの航過 ${c.catRuns} 回` : ''].filter((x) => x !== '');
+  if (refit.length > 0) lines.splice(4, 0, `友軍艦: ${refit.join(' ・ ')}`);
   return lines;
 }
 
@@ -195,6 +211,7 @@ export function raidEndCountsOf(w: RaidWorld, stageNameJa: string): RaidEndCount
   return {
     stage: w.setup.stage.n, stageNameJa, doctrine: w.doctrine, autoPick: w.autoPick, endS: w.endS, flagHits: flag.hitsTaken, flagHitsToSink: flag.kit.hitsToSink, fired: w.torpedoesFired, hits: w.torpedoHits,
     shotDown: w.torpedoesShotDown, escortsSunk: w.escortsSunk, escorts: w.ships.length - 1, boatsSunk, boats: w.boats.length, alliesSunk, allies: w.allies.length,
+    alliesMixed: w.allies.some((a) => a.tier !== 0), flagGun: w.flagGunTorpedoes, catRuns: w.cats === null ? null : w.cats.runs,
     air: w.air === null ? null : { flares: w.air.flares, bombs: w.air.bombsDropped, bombHits: w.air.bombsHitting, downed: w.air.downed },
   };
 }

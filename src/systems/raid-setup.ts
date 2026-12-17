@@ -19,12 +19,13 @@ import { torpedoParamsFromData, torpedoReliabilityFromData } from '../core/torpe
 import { torpedoDefenseEngagements } from '../core/torpedo-defense';
 import { ktToMps } from '../core/units';
 import { destroyerSetup } from './destroyer-setup';
+import { raidAllySetups, raidAllyTargetMask, raidFlagGunPerTorpedo } from './raid-ally-setup';
 
 /**
  * 艦 1 種の値。v0.10.1 IP2: 味方の駆逐艦がいる夜の砲の組（light＝priority_gun_ids でない砲・priority＝priority_gun_ids の砲・main＝記録の ship_guns）と、
  * 雷撃の本数 tubes と発射管の位置（艦首 0・艦尾 1 の割合 → 当たりの船体の中心から艦首へ m）
  */
-function shipKit(data: GameData, rules: RaidRules, enemyId: string, hitsOverride: number | null, tubes: number, tubePositions: readonly number[]): RaidShipKit {
+export function shipKit(data: GameData, rules: RaidRules, enemyId: string, hitsOverride: number | null, tubes: number, tubePositions: readonly number[]): RaidShipKit {
   const d = destroyerSetup(data, [], enemyId, hitsOverride, data.hitRateModel.world.ship_hit_scale, false);
   const prio = rules.enemy.shipFire.priorityGunIds;
   const groupOf = (guns: GunParams[]): GunneryParams | null => (guns.length === 0 ? null : { ...d.gunnery, guns });
@@ -62,12 +63,15 @@ export function raidStageSetup(data: GameData, rules: RaidRules, n: number): Rai
     const f = raidEndlessDefenseFactor(sg.defenseFactor, rules.stages[H - 1]!.defenseFactor, baseMouths, mouths, rules.endless.ships.defenseFleetMaxRatio);
     if (f !== sg.defenseFactor) defense = getTorpedoDefenseParams(data, f);
   }
+  const ddTargets = kits.map((k, i) => i !== RAID_FLAGSHIP && rules.allies.gunTargetIds.includes(k.enemyId));
   return {
     n, durationS: sg.durationS ?? rules.sea.durationS, kits, stationBearingDeg: [0, ...sg.escorts.map((e) => e.station.bearingDeg)], stationRangeM: [0, ...sg.escorts.map((e) => e.station.rangeM)],
     fleetSpeedMps: ktToMps(sg.fleetSpeedKt), zigzagDeg: sg.zigzagDeg, zigzagS: sg.zigzagS, detectionMultiplier: sg.detectionMultiplier, engagedLookoutFactor: sg.engagedLookoutFactor,
     radarShip: sg.radarPicket ? sg.radarPicket.escort : -1, radarRangeM: sg.radarPicket ? sg.radarPicket.rangeM : 0,
     defense, engagements,
-    allyGunTargets: kits.map((k, i) => i !== RAID_FLAGSHIP && rules.allies.gunTargetIds.includes(k.enemyId)),
+    allyGunTargets: ddTargets,
+    allyTargetMask: raidAllyTargetMask(data, rules, kits, ddTargets),
+    flagGunPerTorpedo: raidFlagGunPerTorpedo(data, rules, kits),
   };
 }
 
@@ -102,6 +106,7 @@ export function buildRaidSetup(data: GameData, stage = 1, checked?: RaidRules): 
   if (!smoke) throw new Error(`raid.json: ${rules.player.boatId} に煙幕が無い`);
   const halfL = (boat.length_m * world.hit_scale) / 2;
   const halfB = (boat.beam_m * world.hit_scale) / 2;
+  const ally = shipKit(data, rules, rules.allies.enemyId, null, rules.allies.torpedoes, rules.allies.tubePositions);
   return {
     rules, bounds: { width: rules.sea.widthM, height: rules.sea.heightM }, timeScale: world.time_scale, stepS: FIXED_STEP_S,
     boat: boatParamsFromData(boat), boatHalfLengthM: halfL, boatHalfBeamM: halfB, boatMarginM: (boat.length_m * world.sprite_scale) / 2,
@@ -110,13 +115,14 @@ export function buildRaidSetup(data: GameData, stage = 1, checked?: RaidRules): 
     torpedoWakeVisible: torpedoWakeVisible(data, rules.player.torpedoId), allyTorpedoWakeVisible: torpedoWakeVisible(data, rules.allies.torpedoId),
     salvoIntervalS: launch.salvo_interval_s, salvoSpacingDeg: launch.salvo_spacing_deg, launchOffsetM: boat.beam_m / 2,
     vis: getVisibilityParams(data, rules.sea.moon, false), stage: raidStageSetup(data, rules, stage),
-    ally: shipKit(data, rules, rules.allies.enemyId, null, rules.allies.torpedoes, rules.allies.tubePositions), allyTorpedo: torpedoParamsFromData(allyTorp, launch.arming_distance_m, launch.erratic_period_s), allyReliability: torpedoReliabilityFromData(allyTorp), allyErraticBiasDeg: allyTorp.reliability.jitter_deg,
+    ally, ...raidAllySetups(rules, ally, (id) => shipKit(data, rules, id, null, 0, rules.allies.tubePositions)), blackCat: rules.allies.refits.blackCat, allyTorpedo: torpedoParamsFromData(allyTorp, launch.arming_distance_m, launch.erratic_period_s), allyReliability: torpedoReliabilityFromData(allyTorp), allyErraticBiasDeg: allyTorp.reliability.jitter_deg,
     enemyTorpedo: torpedoParamsFromData(enemyTorp, launch.arming_distance_m, launch.erratic_period_s), enemyReliability: torpedoReliabilityFromData(enemyTorp), enemyErraticBiasDeg: enemyTorp.reliability.jitter_deg,
     air: raidAirSetup(data, rules, stage, world.time_scale, { silentMaxKt: boat.speed_bands_kt.silent_max, halfLengthM: halfL, halfBeamM: halfB }),
   };
 }
 
-/** 編成を語から作る（方針の語は data の doctrines.enabled。省けば自動） */
-export function raidForceOf(squads: number, destroyers: number, doctrine = 'auto', docks?: readonly number[]): RaidForce {
-  return docks === undefined ? { squads, destroyers, doctrine: raidDoctrineIndex(doctrine) } : { squads, destroyers, doctrine: raidDoctrineIndex(doctrine), docks };
+/** 編成を語から作る（方針の語は data の doctrines.enabled。省けば自動）。v0.13.1 S2: tiers は艦ごとの段（core/raid-refit の RAID_TIER_*。省けばみな駆逐艦） */
+export function raidForceOf(squads: number, destroyers: number, doctrine = 'auto', docks?: readonly number[], tiers?: readonly number[]): RaidForce {
+  const base: RaidForce = docks === undefined ? { squads, destroyers, doctrine: raidDoctrineIndex(doctrine) } : { squads, destroyers, doctrine: raidDoctrineIndex(doctrine), docks };
+  return tiers === undefined ? base : { ...base, tiers };
 }

@@ -157,6 +157,19 @@ export const STORE_CONFIRM_MS = 3000;
 export function storeActionRect(width: number): Rect {
   return { x: width - STORE_MARGIN - PRIMARY_W, y: SCREEN_H - STORE_MARGIN - PRIMARY_H, w: PRIMARY_W, h: PRIMARY_H };
 }
+/**
+ * v0.13.1 S2: 重巡のドックの主ボタン 2 つ（戦艦へ改装・水上機母艦へ改装。最終段はどちらか 1 つ）: 主ボタンと同じ x・幅で縦に 2 つ（下端は主ボタンと同じ・高さ 80・間 8＝
+ * 主ボタンより 56 px 上へ伸びる。右の列のドックの下端 452 より下・左の説明〔幅 832〕の右）
+ */
+export const STORE_ACTION_PAIR_H = 80;
+export const STORE_ACTION_PAIR_GAP = 8;
+export const STORE_ACTION_PAIR_PX = 26;
+export function storeActionPairRect(width: number, k: 0 | 1): Rect {
+  const base = storeActionRect(width);
+  const bottom = base.y + base.h;
+  const y = bottom - (2 - k) * STORE_ACTION_PAIR_H - (1 - k) * STORE_ACTION_PAIR_GAP;
+  return { x: base.x, y, w: base.w, h: STORE_ACTION_PAIR_H };
+}
 export const STORE_BUY_JA = '交換する';
 export const STORE_CONFIRM_JA = '本当に交換';
 export const STORE_UNEQUIP_JA = '外す';

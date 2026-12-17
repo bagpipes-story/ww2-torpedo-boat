@@ -176,6 +176,15 @@ export function validateRaid(data: GameData): RaidRules {
   torpedoWakeVisible(data, r.allies.torpedoId);
   getEnemyRecord(data, r.allies.enemyId);
   raidHullHp(data, r.allies.enemyId);
+  // v0.13.1 S2: 改装の段の記録（艦種は段の名と同じ＝軽巡は light_cruiser…・砲がある・船体がある）
+  const rf = r.allies.refits;
+  for (const [tier, cls] of [['cl', 'light_cruiser'], ['ca', 'heavy_cruiser'], ['bb', 'battleship'], ['av', 'seaplane_tender']] as const) {
+    const id = rf[tier].enemyId;
+    getEnemyRecord(data, id);
+    raidHullHp(data, id);
+    const got = (data.enemies.enemies as readonly Rec[]).find((e) => e['id'] === id)?.['ship_class'];
+    if (got !== cls) bad('V-G2', `allies.refits.${tier}.enemy_id ${id} の ship_class は ${cls}（${String(got)}）`);
+  }
   const ta = r.enemy.torpedoAttack;
   const taTorp = getTorpedoRecord(data, ta.torpedoId);
   for (const id of ta.shipIds) getEnemyRecord(data, id);

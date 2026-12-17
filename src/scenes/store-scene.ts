@@ -11,15 +11,16 @@ import Phaser from 'phaser';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, REGISTRY_KEY_DATA, RENDER_SCALE, SCENE_KEYS } from '../config/game-config';
 import { getEnemyRecord, getGameData } from '../config/game-data';
 import {
-  STORE_ACTION_PX, STORE_ALLY_LEAD_JA, STORE_BACK_JA, STORE_BACK_PX, STORE_BACK_RAID_JA, STORE_BUY_JA, STORE_CARD_STATE_PX, STORE_CARD_SUB_PX, STORE_CARD_TITLE_PX, STORE_CONFIRM_JA, STORE_CONFIRM_MS, STORE_DESC_GAP,
+  STORE_ALLY_LEAD_JA, STORE_BACK_JA, STORE_BACK_PX, STORE_BACK_RAID_JA, STORE_CARD_STATE_PX, STORE_CARD_SUB_PX, STORE_CARD_TITLE_PX, STORE_CONFIRM_JA, STORE_CONFIRM_MS, STORE_DESC_GAP,
   STORE_DESC_LINE_GAP, STORE_DESC_PX, STORE_DESC_WRAP, STORE_HINT_JA, STORE_HINT_PX, STORE_LEAD_JA, STORE_LEAD_PX, STORE_LEAD_TABBED_JA, STORE_LEAD_TABS_Y, STORE_LEAD_Y, STORE_MARGIN, STORE_SAVE_FAILED_JA, STORE_TAB_ALLY_JA,
-  STORE_TAB_GEAR_JA, STORE_TAB_PX, STORE_TAB_SELECTED_SUB_JA, STORE_TAB_SUB_JA, STORE_TAB_SUB_PX, STORE_TITLE_JA, STORE_TITLE_PX, STORE_TITLE_X, STORE_TITLE_Y, STORE_WALLET_PX, storeActionRect, storeBackRect,
+  STORE_TAB_GEAR_JA, STORE_TAB_PX, STORE_TAB_SELECTED_SUB_JA, STORE_TAB_SUB_JA, STORE_TAB_SUB_PX, STORE_TITLE_JA, STORE_TITLE_PX, STORE_TITLE_X, STORE_TITLE_Y, STORE_WALLET_PX, storeBackRect,
   storeAllyBottom, storeAllyCardRect, storeCardPadY, storeCardRect, storeDockRect, storeGridBottom, storeGridLeft, storeTabRect, storeWalletAnchor,
 } from '../config/store-layout-config';
 import { HOME_COLOR_TEXT, HUD_COLOR, HUD_COLOR_STRONG, HUD_COLOR_WARN, hudTextStyle } from '../config/ui-config';
 import { getRaidRules } from '../config/raid-data';
-import { DOCK_CLASS_JA, DOCK_CONFIRM_JA, DOCK_EMPTY_JA, STORE_DOCK_GAP_Y, STORE_DOCK_H } from '../config/store-dock-config';
-import { RESCUE_TEX_ALLY_SHIP } from '../config/rescue-art-config';
+import { DOCK_CLASS_JA, DOCK_CONFIRM_JA, DOCK_EMPTY_JA, DOCK_REFIT_CONFIRM_JA, STORE_DOCK_GAP_Y, STORE_DOCK_H } from '../config/store-dock-config';
+import { allyTierTextureKey } from '../config/ally-tier-art-config';
+import { StoreActions } from '../ui/store-actions';
 import { DOCK_PANEL_KEY, ensureDockTextures } from '../assets/dock-art';
 import { StoreDockRow } from '../ui/store-dock';
 import { DOCK_EN } from '../i18n/en/store';
@@ -27,8 +28,8 @@ import type { StoreState } from '../core/store';
 import { raidIsOpen } from '../systems/raid-entry';
 import { loadStoreState, purchaseStoreAlly, purchaseStoreItem, setStoreItemEquipped } from '../systems/store-storage';
 import { MenuButton, addBuildLabel, menuWrapStyle } from '../ui/menu-ui';
-import { STORE_TABS, storeAllyHintJa, storeEntriesOf, storeEntryAction, storeEntryState, type StoreEntry, type StoreTab } from '../ui/store-entries';
-import { storeAllyHintEn, storeEntriesOfEn, storeEntryActionEn, storeEntryStateEn } from '../ui/store-entries-en';
+import { STORE_TABS, storeAllyHintJa, storeEntriesOf, storeEntryAction, storeEntryState, storeRefitAction, type StoreEntry, type StoreTab } from '../ui/store-entries';
+import { storeAllyHintEn, storeEntriesOfEn, storeEntryActionEn, storeEntryStateEn, storeRefitActionEn } from '../ui/store-entries-en';
 import { formatPoints, walletJa, type StoreCardTone } from '../ui/store-texts';
 import { walletEn } from '../ui/store-texts-en';
 import { rewardProgress } from '../systems/sortie-loadout';
@@ -54,7 +55,9 @@ export class StoreScene extends Phaser.Scene {
   private picks: { setSelected(v: boolean): void }[] = [];
   private dockPanel?: Phaser.GameObjects.Image;
   private tabs: MenuButton[] = [];
-  private action?: MenuButton;
+  private action?: StoreActions;
+  /** 2 回押しの 1 回目を押したボタン（0＝上か 1 つ・1＝重巡のドックの下＝水上機母艦） */
+  private confirmK: 0 | 1 = 0;
   private back?: MenuButton;
   private desc?: Phaser.GameObjects.Text;
   private missions?: Phaser.GameObjects.Text;
@@ -152,7 +155,7 @@ export class StoreScene extends Phaser.Scene {
     const hint = isEn() ? (this.tab === 'ally' ? storeAllyHintEn(data) : STORE_EN.hint) : this.tab === 'ally' ? storeAllyHintJa(data) : STORE_HINT_JA;
     this.add.text(left, GAME_HEIGHT - STORE_MARGIN, hint, menuWrapStyle(STORE_HINT_PX, HUD_COLOR, STORE_DESC_WRAP)).setOrigin(0, 1).setDepth(DEPTH.hud);
 
-    this.action = new MenuButton(this, { ...storeActionRect(GAME_WIDTH), title: pick(STORE_BUY_JA, STORE_EN.buy), titlePx: STORE_ACTION_PX, sub: '', align: 'center' }, () => this.onAction());
+    this.action = new StoreActions(this, GAME_WIDTH, (k) => this.onAction(k));
     const backJa = isEn() ? (this.backKey === SCENE_KEYS.raidMenu ? STORE_EN.backRaid : STORE_EN.back) : this.backKey === SCENE_KEYS.raidMenu ? STORE_BACK_RAID_JA : STORE_BACK_JA;
     this.back = new MenuButton(this, { ...storeBackRect(GAME_WIDTH), title: backJa, titlePx: STORE_BACK_PX, align: 'center' }, () => this.leave());
     this.select(this.selected);
@@ -193,39 +196,45 @@ export class StoreScene extends Phaser.Scene {
     this.resetAction();
   }
 
-  /** 主ボタンを選んだ品の今の状態に（中身は ui/store-entries の storeEntryAction） */
+  /** 主ボタンを選んだ品の今の状態に（中身は ui/store-entries の storeEntryAction。重巡のドックは 2 つ目＝水上機母艦へ改装 も。v0.13.1 S2） */
   private resetAction(): void {
     this.confirm?.remove(false);
     this.confirm = undefined;
     const e = this.entries[this.selected];
     const a = this.action;
     if (!e || !a) return;
-    const v = isEn() ? storeEntryActionEn(this.state, e, this.progress) : storeEntryAction(this.state, e, this.progress);
-    a.setTitle(v.title);
-    a.setSub(v.sub);
-    a.setEnabled(v.enabled);
+    a.layout(e.alt !== null);
+    a.set(0, isEn() ? storeEntryActionEn(this.state, e, this.progress) : storeEntryAction(this.state, e, this.progress));
+    if (e.alt) a.set(1, isEn() ? storeRefitActionEn(this.state, e.alt) : storeRefitAction(this.state, e.alt));
   }
 
-  /** 主ボタン: 交換は 2 段押し（3 秒の内にもう一度）。交換・装着の入り切りは保存して作り直す */
-  private onAction(): void {
+  /** 主ボタン: 交換は 2 段押し（3 秒の内にもう一度）。交換・装着の入り切りは保存して作り直す。k＝1 は重巡のドックの 2 つ目（水上機母艦へ改装。v0.13.1 S2） */
+  private onAction(k: 0 | 1): void {
     if (this.leaving) return;
     const e = this.entries[this.selected];
     if (!e) return;
     const data = getGameData(this.registry, REGISTRY_KEY_DATA);
-    const v = isEn() ? storeEntryActionEn(this.state, e, this.progress) : storeEntryAction(this.state, e, this.progress); // 言語で同じ act（英語は文だけ替わる）
+    const alt = k === 1 ? e.alt : null;
+    if (k === 1 && !alt) return;
+    const v = alt ? (isEn() ? storeRefitActionEn(this.state, alt) : storeRefitAction(this.state, alt)) : isEn() ? storeEntryActionEn(this.state, e, this.progress) : storeEntryAction(this.state, e, this.progress); // 言語で同じ act
     if (v.act === 'toggle') {
       setStoreItemEquipped(data, e.id, this.state.off.includes(e.id));
       this.rebuild('');
       return;
     }
     if (v.act !== 'buy') return; // ご褒美・交換済み・前の品がまだ・点が足りない（主ボタンは押せない）
-    if (!this.confirm) {
-      this.action?.setTitle(e.dock > 0 ? pick(DOCK_CONFIRM_JA, DOCK_EN.confirm) : pick(STORE_CONFIRM_JA, STORE_EN.confirm));
-      this.action?.setSub(isEn() ? STORE_EN.confirmSub(e.price, formatPoints(e.price)) : `${formatPoints(e.price)} 点 ・ もう一度押す`);
+    const id = alt ? alt.id : e.id;
+    const price = alt ? alt.price : e.price;
+    if (!this.confirm || this.confirmK !== k) {
+      this.resetAction();
+      const refit = e.ship !== null;
+      const title = e.dock > 0 ? (refit ? pick(DOCK_REFIT_CONFIRM_JA, DOCK_EN.refitConfirm) : pick(DOCK_CONFIRM_JA, DOCK_EN.confirm)) : pick(STORE_CONFIRM_JA, STORE_EN.confirm);
+      this.action?.confirm(k, title, isEn() ? STORE_EN.confirmSub(price, formatPoints(price)) : `${formatPoints(price)} 点 ・ もう一度押す`);
+      this.confirmK = k;
       this.confirm = this.time.delayedCall(STORE_CONFIRM_MS, () => this.resetAction());
       return;
     }
-    const r = e.ally ? purchaseStoreAlly(data, e.id) : purchaseStoreItem(data, e.id);
+    const r = e.ally ? purchaseStoreAlly(data, id) : purchaseStoreItem(data, id);
     this.rebuild(r.ok && !r.saved ? pick(STORE_SAVE_FAILED_JA, STORE_EN.saveFailed) : '');
   }
 
@@ -237,19 +246,20 @@ export class StoreScene extends Phaser.Scene {
     this.dockPanel = this.add.image(r0.x + r0.w / 2, r0.y + h / 2, DOCK_PANEL_KEY).setScale(1 / RENDER_SCALE).setDepth(DEPTH.hud - 2);
   }
 
-  /** ドックの 1 行（配備した艦は味方の青いフレッチャー級の絵を同じ縮尺で） */
+  /** ドックの 1 行（配備した艦は今の段の味方の青い絵を同じ縮尺で。v0.13.1 S2: 改装で艦が替わる） */
   private addDock(data: ReturnType<typeof getGameData>, e: StoreEntry, state: string, color: string, onTap: () => void): StoreDockRow {
-    const deployed = this.state.owned.includes(e.id);
-    const rec = getEnemyRecord(data, getRaidRules(data).allies.enemyId);
+    const ship = e.ship;
+    const al = getRaidRules(data).allies;
+    const rec = getEnemyRecord(data, ship === null || ship === 'dd' ? al.enemyId : al.refits[ship].enemyId);
     return new StoreDockRow(
       this,
       {
         rect: storeDockRect(e.dock - 1, GAME_WIDTH),
         n: e.dock,
-        cls: deployed ? pick(DOCK_CLASS_JA.dd, DOCK_EN.cls.dd) : pick(DOCK_EMPTY_JA, DOCK_EN.empty),
+        cls: ship !== null ? pick(DOCK_CLASS_JA[ship], DOCK_EN.cls[ship]) : pick(DOCK_EMPTY_JA, DOCK_EN.empty),
         state,
         stateColor: color,
-        ship: deployed ? { key: RESCUE_TEX_ALLY_SHIP, lengthM: rec.length_m, beamM: rec.beam_m } : null,
+        ship: ship !== null ? { key: allyTierTextureKey(ship), lengthM: rec.length_m, beamM: rec.beam_m } : null,
         spriteScale: data.hitRateModel.world.sprite_scale,
       },
       onTap,
