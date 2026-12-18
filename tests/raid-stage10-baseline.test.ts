@@ -57,7 +57,11 @@ describe('殴り込みの 11 面からの伸び（v0.10.4 S3）の前の指紋: 
   }, 60_000);
   it('1〜10 面の 1 夜の敵の設定（艦・位置・速さ・見張り・魚雷への射撃）が S3 の前と同じ', () => {
     const all: unknown[] = [];
-    for (let n = 1; n <= 10; n++) all.push(plain(raidStageSetup(gameData, RAID_RULES, n)));
+    // v0.13.1 S2: 改装の段の欄（撃ってよい段のビット・旗艦への砲撃の割り）は足しただけ＝指紋の外（駆逐艦のビットは allyGunTargets と同じ＝tests/raid-refit）
+    for (let n = 1; n <= 10; n++) {
+      const { allyTargetMask: _m, flagGunPerTorpedo: _f, ...rest } = raidStageSetup(gameData, RAID_RULES, n);
+      all.push(plain(rest));
+    }
     expect(sha(JSON.stringify(all))).toBe(BEFORE.setups);
   });
   it('10 面の夜の水上機の設定が S3 の前と同じ', () => {

@@ -42,11 +42,16 @@ afterEach(() => {
 
 describe('形と読み（core/raid-progress）', () => {
   it('何も無い・壊れた・形の違う保存は既定（1 面だけ・自動・1 隊・駆逐艦なし）', () => {
-    expect(RAID_PROGRESS_DEFAULT).toEqual({ reached: 1, stage: 1, doctrine: 'auto', squads: 1, destroyers: 0, chosen: false, ownedSquads: 1, ownedDestroyers: 0, loadout: 'custom' });
+    expect(RAID_PROGRESS_DEFAULT).toEqual({ reached: 1, stage: 1, doctrine: 'auto', squads: 1, docks: 0, chosen: false, ownedSquads: 1, ownedDestroyers: 0, loadout: 'custom' });
     for (const j of [null, '', '{', '[]', '"x"', '7', 'null']) expect(parseRaidProgress(j), String(j)).toEqual(RAID_PROGRESS_DEFAULT);
   });
   it('項目ごとに壊れた値だけ既定・届いた面より先の面は届いた面へ・天井 999', () => {
-    expect(parseRaidProgress(JSON.stringify({ reached: 3, stage: 2, doctrine: 'envelop', squads: 2, destroyers: 1, chosen: true }))).toEqual({ reached: 3, stage: 2, doctrine: 'envelop', squads: 2, destroyers: 1, chosen: true, ownedSquads: 1, ownedDestroyers: 0, loadout: 'custom' });
+    // v0.13.1 S1: 前の版の destroyers（駆逐艦の数 n）は第 1〜n ドック（ビット）へ
+    expect(parseRaidProgress(JSON.stringify({ reached: 3, stage: 2, doctrine: 'envelop', squads: 2, destroyers: 1, chosen: true }))).toEqual({ reached: 3, stage: 2, doctrine: 'envelop', squads: 2, docks: 0b1, chosen: true, ownedSquads: 1, ownedDestroyers: 0, loadout: 'custom' });
+    expect(parseRaidProgress(JSON.stringify({ destroyers: 3 })).docks).toBe(0b111);
+    expect(parseRaidProgress(JSON.stringify({ docks: 0b1010, destroyers: 4 })).docks).toBe(0b1010); // docks があれば docks
+    expect(parseRaidProgress(JSON.stringify({ docks: -1, destroyers: 2 })).docks).toBe(0b11); // 壊れた docks は destroyers から
+    expect(parseRaidProgress(JSON.stringify({ docks: 1.5 })).docks).toBe(0);
     // v0.10.3: 「装備」の選びは default だけを読み、ほかの値と無い保存はカスタム
     expect([parseRaidProgress(JSON.stringify({ loadout: 'default' })).loadout, parseRaidProgress(JSON.stringify({ loadout: 'x' })).loadout, parseRaidProgress(JSON.stringify({})).loadout]).toEqual(['default', 'custom', 'custom']);
     expect(parseRaidProgress(JSON.stringify({ reached: 3, ownedSquads: 4, ownedDestroyers: 2 }))).toMatchObject({ ownedSquads: 4, ownedDestroyers: 2 }); // v0.10.2
@@ -57,9 +62,10 @@ describe('形と読み（core/raid-progress）', () => {
     expect(parseRaidProgress(JSON.stringify({ reached: RAID_STAGE_CAP })).reached).toBe(RAID_STAGE_CAP);
   });
   it('書いて読めば同じ（形の版つき）', () => {
-    const p = { reached: 4, stage: 3, doctrine: 'waves', squads: 3, destroyers: 2, chosen: true, ownedSquads: 4, ownedDestroyers: 2, loadout: 'default' as const };
+    const p = { reached: 4, stage: 3, doctrine: 'waves', squads: 3, docks: 0b101, chosen: true, ownedSquads: 4, ownedDestroyers: 3, loadout: 'default' as const };
     const j = serializeRaidProgress(p);
     expect(JSON.parse(j).v).toBe(1);
+    expect(JSON.parse(j).destroyers).toBe(2); // 前の版のために選んだドックの数も書く
     expect(parseRaidProgress(j)).toEqual(p);
   });
   it('勝った夜: 届いた面の面を勝てば次の面が開く・前の面を勝っても開かない・天井で止まる', () => {
@@ -72,9 +78,9 @@ describe('形と読み（core/raid-progress）', () => {
     expect(raidProgressAfterWin({ ...RAID_PROGRESS_DEFAULT, reached: RAID_STAGE_CAP }, RAID_STAGE_CAP).opened).toBe(false);
   });
   it('出撃の選びとその時の手持ちを覚える（届いた面は変えない・先の面は届いた面へ）', () => {
-    const p = raidProgressWithChoice({ ...RAID_PROGRESS_DEFAULT, reached: 2 }, 5, 'assault', 4, 2, { squads: 4, destroyers: 2 });
-    expect(p).toEqual({ reached: 2, stage: 2, doctrine: 'assault', squads: 4, destroyers: 2, chosen: true, ownedSquads: 4, ownedDestroyers: 2, loadout: 'custom' });
-    expect(raidProgressWithChoice(p, 2, 'assault', 4, 2, { squads: 4, destroyers: 2 }, 'default').loadout).toBe('default'); // v0.10.3
+    const p = raidProgressWithChoice({ ...RAID_PROGRESS_DEFAULT, reached: 2 }, 5, 'assault', 4, 0b10, { squads: 4, destroyers: 2 });
+    expect(p).toEqual({ reached: 2, stage: 2, doctrine: 'assault', squads: 4, docks: 0b10, chosen: true, ownedSquads: 4, ownedDestroyers: 2, loadout: 'custom' });
+    expect(raidProgressWithChoice(p, 2, 'assault', 4, 0b11, { squads: 4, destroyers: 2 }, 'default').loadout).toBe('default'); // v0.10.3
   });
   it('「次の面へ」は次の面まで届いている時だけ', () => {
     const n = (stage: number, reached: number): RaidEndNote => ({ won: false, stage, reached, opened: false, memory: false, saveFailed: false });
@@ -101,7 +107,7 @@ describe('保存（systems/raid-storage）', () => {
   it('出撃の選びを覚える（届いた面はそのまま）', () => {
     recordRaidNight(1, true);
     expect(recordRaidChoice(2, 'envelop', 1, 0, { squads: 2, destroyers: 1 }, 'default')).toBe(true);
-    expect(loadRaidProgress()).toEqual({ reached: 2, stage: 2, doctrine: 'envelop', squads: 1, destroyers: 0, chosen: true, ownedSquads: 2, ownedDestroyers: 1, loadout: 'default' });
+    expect(loadRaidProgress()).toEqual({ reached: 2, stage: 2, doctrine: 'envelop', squads: 1, docks: 0, chosen: true, ownedSquads: 2, ownedDestroyers: 1, loadout: 'default' });
   });
   it('?debug の写し: 保存の値から始め、勝っても localStorage は書かない（写しの中では開く）', () => {
     store.map.set(KEY, serializeRaidProgress({ ...RAID_PROGRESS_DEFAULT, reached: 2 }));

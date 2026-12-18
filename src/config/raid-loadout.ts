@@ -85,18 +85,25 @@ export function raidUpgradeIds(data: GameData, ids: readonly string[]): string[]
   return getRaidAllyCatalogue(data).allies.filter((a) => a.kind === 'upgrade' && ids.includes(a.id)).map((a) => a.id);
 }
 
-/** 補強を当てた data（補強が無ければ base そのもの）。base は書き換えない */
+/**
+ * 補強を当てた data（補強が無ければ base そのもの）。base は書き換えない。
+ * v0.13.0 IP1: 同じ効きの段（応急修理 Lv1〜Lv5）は一番強い段だけ（重ねて掛けない＝factor は base の船体からの倍率）。船体は四捨五入（300 × 3.375 → 1,013）
+ */
 export function applyRaidUpgrades(base: GameData, ids: readonly string[]): GameData {
   const ups = getRaidAllyCatalogue(base).allies.filter((a) => a.kind === 'upgrade' && ids.includes(a.id));
   if (ups.length === 0) return base;
   const raid0 = base.raid as unknown as Rec;
   let allies: Rec = raid0['allies'] as Rec;
   let enemies: readonly Rec[] = base.enemies.enemies as readonly Rec[];
+  let rangeM = 0;
+  let factor = 1;
   for (const u of ups) {
     const e = u.effect!;
-    if (e.kind === 'ally_torpedo_range') allies = { ...allies, lit_torpedo_range_m: e.rangeM };
-    else enemies = enemies.map((r) => (r['id'] === allies['enemy_id'] ? { ...r, hull_hp: (r['hull_hp'] as number) * e.factor } : r));
+    if (e.kind === 'ally_torpedo_range') rangeM = Math.max(rangeM, e.rangeM);
+    else factor = Math.max(factor, e.factor);
   }
+  if (rangeM > 0) allies = { ...allies, lit_torpedo_range_m: rangeM };
+  if (factor > 1) enemies = enemies.map((r) => (r['id'] === allies['enemy_id'] ? { ...r, hull_hp: Math.round((r['hull_hp'] as number) * factor) } : r));
   return { ...base, raid: { ...raid0, allies }, enemies: { ...base.enemies, enemies } } as unknown as GameData;
 }
 

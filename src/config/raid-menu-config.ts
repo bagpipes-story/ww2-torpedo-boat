@@ -143,3 +143,33 @@ export function raidMenuForceRects(group: number): { readonly prev: RaidMenuRect
   const h = RAID_MENU_FORCE_H;
   return { prev: { x: x0, y, w: aw, h }, card: { x: x0 + aw + GAP, y, w: cw, h }, next: { x: x0 + aw + GAP + cw + GAP, y, w: aw, h } };
 }
+
+/**
+ * v0.13.1 S1（ユーザーの要望「4隻を1隻ずつスロットで管理するようにしてください」）: 駆逐艦の数（◀ ▶）の代わりに、ドックごとの入り切り（編成の段の右の組と同じ所＝幅 484 を
+ * ドックの数で分ける・間 12）。題は艦の級（配備していなければ「未配備」で押せない）・2 行目は「ドック N」・選んだドックは枠が太く白い
+ */
+export const RAID_MENU_DOCK_GAP = 12;
+export const RAID_MENU_DOCK_PX = 24;
+export const RAID_MENU_DOCK_SUB_PX = 18;
+/** 入り切りの左右の余白（英語を縮める幅。字は中央揃え） */
+export const RAID_MENU_DOCK_PAD_X = 8;
+export const RAID_MENU_DOCK_SUB_JA = (n: number): string => `ドック ${n}`;
+export function raidMenuDockRect(k: number, docks: number): RaidMenuRect {
+  const g = raidMenuForceRects(1);
+  const x0 = g.prev.x;
+  const x1 = g.next.x + g.next.w;
+  const w = (x1 - x0 - (docks - 1) * RAID_MENU_DOCK_GAP) / docks;
+  return { x: x0 + k * (w + RAID_MENU_DOCK_GAP), y: g.card.y, w, h: g.card.h };
+}
+/** 入り切りの題の大きさの下限（px） */
+export const RAID_MENU_DOCK_MIN_PX = 16;
+/**
+ * v0.13.1 IP1（ユーザーの S2 の実機の感想「編成画面で水上機母艦のドッグ内の文字が見切れてます」）: 題が入り切りの内（幅 − 左右の余白）に収まる大きさ（RAID_MENU_DOCK_PX まで・
+ * 下限 RAID_MENU_DOCK_MIN_PX）。字の幅は等幅の見積もり（全角 1 字＝px・半角＝0.602 px）＝「駆逐艦」「未配備」「戦艦」は今の 24 px のまま・「水上機母艦」だけ縮む
+ */
+export function raidMenuDockTitlePx(title: string, k: number, docks: number): number {
+  let units = 0;
+  for (const ch of title) units += ch.charCodeAt(0) < 0x2000 ? 0.602 : 1;
+  const inner = raidMenuDockRect(k, docks).w - 2 * RAID_MENU_DOCK_PAD_X;
+  return Math.max(RAID_MENU_DOCK_MIN_PX, Math.min(RAID_MENU_DOCK_PX, Math.floor(inner / Math.max(units, 1))));
+}

@@ -39,6 +39,17 @@ export const DEBUG_RAID_SEED: number = (() => {
   return Number.isInteger(n) && n >= 1 ? n >>> 0 : 1;
 })();
 
+/**
+ * v0.13.1 S2: &tiers=dd,cl,ca,bb（ドックの順の段。ユーザーの要望「１スロットずつ軽巡→重巡→戦艦or水上機母艦とグレードアップ」を買わずに試す）。直行の夜と編成の画面の段の写し
+ * （保存しない）。読めない語は駆逐艦。無ければ null＝ストアの持ち物のまま
+ */
+export const DEBUG_RAID_TIERS: readonly number[] | null = (() => {
+  const v = QUERY ? QUERY.get('tiers') : null;
+  if (v === null) return null;
+  const ids = ['dd', 'cl', 'ca', 'bb', 'av'];
+  return v.split(',').map((t) => Math.max(0, ids.indexOf(t.trim())));
+})();
+
 /** v0.10.4 S2: &noair（直行の夜の水上機を切る）・&airnow（最初の接近を待たない） */
 export const DEBUG_RAID_NOAIR: boolean = Number.isFinite(DEBUG_RAID_STAGE) && QUERY !== null && QUERY.has('noair');
 export const DEBUG_RAID_AIRNOW: boolean = Number.isFinite(DEBUG_RAID_STAGE) && QUERY !== null && QUERY.has('airnow');

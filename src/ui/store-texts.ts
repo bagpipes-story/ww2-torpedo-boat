@@ -17,6 +17,11 @@ export function formatPoints(n: number): string {
   return s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
+/** 倍率の短い字（小数 2 桁まで・末の 0 を落とす: 1.5・2.25・3.375 → 3.38。v0.13.0 IP1 の応急修理の段） */
+export function formatFactor(f: number): string {
+  return String(Math.round(f * 100) / 100);
+}
+
 /** 財布「所持 12,345 点」 */
 export function walletJa(points: number): string {
   return `所持 ${formatPoints(points)} 点`;

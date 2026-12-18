@@ -14,6 +14,7 @@
  * v0.10.4 S1（殴り込みの新しい艦。config/raid-capital-art-config。扶桑型・最上には無い欄＝今の絵は同じ）: style 主砲の描き方（無ければ連装）・aftTower 後部の上部構造の段の表（無ければ fusoAft）・
  * sec 中心線の副砲塔（大和型の 15.5 cm 三連装: at [位置, 砲身の向き, 段]・size [幅（B 倍）, 長さ, 砲身（L の割合）, 太さ, 間隔（単位）]・ears）・wing 舷側の単装の主砲 [位置, x, 向き]（長良型の 3・4 番）・
  * funnel 'plain' は煙突を台なしの楕円に（探照灯の台を描かない）・trunks 煙突ごとの傾いた太い形か（無ければ stack の 3 つ目。真の煙突は自分の大きさで、偽は stack の台つき）
+ * v0.13.1 S2（殴り込みの米の友軍艦。config/ally-capital-art-config）: style 'single5' 密閉の単装の主砲（水上機母艦の 5 インチ）・sec.style 'twin' 中心線の連装の副砲塔（米の 5 インチ連装）・haStyle 'single5' 舷の単装の副砲（重巡の 5 インチ単装）
  */
 export interface CapitalDetail {
   readonly turret: readonly [number, number, number, number];
@@ -38,15 +39,17 @@ export interface CapitalDetail {
   readonly boatSize: readonly [number, number];
   readonly lockers: readonly (readonly [number, number])[];
   readonly yardHalfB: number;
-  readonly style?: 'triple' | 'single12';
+  readonly style?: 'triple' | 'single12' | 'single5';
   readonly aftTower?: CapitalTowerName;
-  readonly sec?: { readonly at: readonly (readonly [number, 1 | -1, number])[]; readonly size: readonly [number, number, number, number, number]; readonly ears: number };
+  readonly sec?: { readonly at: readonly (readonly [number, 1 | -1, number])[]; readonly size: readonly [number, number, number, number, number]; readonly ears: number; readonly style?: 'twin' };
+  readonly haStyle?: 'single5';
   readonly wing?: readonly (readonly [number, number, 1 | -1])[];
   readonly funnel?: 'plain';
   readonly trunks?: readonly boolean[];
 }
-/** 塔の段の表の名（扶桑型・最上はここの CAPITAL_TOWER_ROWS、v0.10.4 S1 の殴り込みの艦は raid-capital-art-config の RAID_TOWER_ROWS） */
-export type CapitalTowerName = 'fuso' | 'fusoAft' | 'mogami' | 'kongo' | 'kongoAft' | 'yamato' | 'yamatoAft' | 'myoko' | 'nagara' | 'nisshin' | 'nisshinGantry';
+/** 塔の段の表の名（扶桑型・最上はここの CAPITAL_TOWER_ROWS、v0.10.4 S1 の殴り込みの艦は raid-capital-art-config の RAID_TOWER_ROWS、v0.13.1 S2 の米の友軍艦は ally-capital-art-config の ALLY_TOWER_ROWS） */
+export type CapitalTowerName = 'fuso' | 'fusoAft' | 'mogami' | 'kongo' | 'kongoAft' | 'yamato' | 'yamatoAft' | 'myoko' | 'nagara' | 'nisshin' | 'nisshinGantry'
+  | 'cleveland' | 'clevelandAft' | 'baltimore' | 'baltimoreAft' | 'northcarolina' | 'northcarolinaAft' | 'curtiss' | 'curtissHangar';
 const pair = (f: number, x: number): [number, number][] => [[f, x], [f, -x]];
 export const CAPITAL_DETAILS: Readonly<Record<'fuso' | 'mogami', CapitalDetail>> = {
   // 山城（1944 年）: 主砲塔 1・2（2 が背負い式で 1 の上へ）・塔の艦橋・3（後ろ向き・高い台）・煙突と探照灯の台・4（後ろ向き）・後部の上部構造と後檣とデリック・5（背負い式）・6、

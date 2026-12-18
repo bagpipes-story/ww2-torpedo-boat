@@ -59,14 +59,14 @@ export function buildRaidArtViews(w: RaidWorld, hulls: readonly Img[], allyHulls
     get out() { return s.sinking; },
     spec: { hitsToSink: s.kit.hitsToSink, lengthM: s.kit.lengthM, beamM: s.kit.beamM },
   }));
-  const allyHp = w.setup.ally.hullHp;
+  // v0.13.1 S2: 味方の艦は段ごとの記録の寸法と満ちた船体（駆逐艦の段は今までの ally と同じ値）
   const allies: ShipProbe[] = w.allies.map((a, i) => ({
     sprite: allyHulls[i]!,
     state: a.state,
-    get hitsTaken() { return a.hp < allyHp ? 1 : 0; },
+    get hitsTaken() { return a.hp < a.maxHp ? 1 : 0; },
     get sinking() { return !a.afloat; },
     get out() { return !a.afloat; },
-    spec: { hitsToSink: 1, lengthM: w.setup.ally.lengthM, beamM: w.setup.ally.beamM },
+    spec: { hitsToSink: 1, lengthM: a.kit.lengthM, beamM: a.kit.beamM },
   }));
   const ships = [...enemy, ...allies];
   const boats: BoatProbe[] = w.boats.map((b) => ({

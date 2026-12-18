@@ -10,6 +10,7 @@ import { createDamageState, createGunneryState, type GunneryParams } from './gun
 import { createMagazineLog } from './magazine-detonation';
 import { createRaidAir, stepRaidAir } from './raid-air';
 import { RaidAllyEvents, stepRaidAllies } from './raid-ally';
+import { createRaidCats, stepRaidCats } from './raid-blackcat';
 import { RAID_ROLE_ASSAULT } from './raid-data';
 import { raidCheckDoctrine, raidSetDoctrine, stepRaidDoctrine } from './raid-doctrine';
 import { RaidShipEvents, raidRefreshHull, stepRaidEnemy } from './raid-enemy';
@@ -35,6 +36,14 @@ export function raidCheckForce(setup: RaidSetup, force: RaidForce): void {
   const r = setup.rules;
   if (!(Number.isInteger(force.squads) && force.squads >= 1 && force.squads <= r.player.squadsMax)) throw new Error(`殴り込みの隊の数（${force.squads}）は 1〜${r.player.squadsMax}`);
   if (!(Number.isInteger(force.destroyers) && force.destroyers >= 0 && force.destroyers <= r.allies.destroyersMax)) throw new Error(`殴り込みの味方の駆逐艦（${force.destroyers}）は 0〜${r.allies.destroyersMax}`);
+  const d = force.docks;
+  if (d !== undefined && (d.length !== force.destroyers || d.some((k, i) => !(Number.isInteger(k) && k >= 1 && k <= r.allies.destroyersMax) || d.indexOf(k) !== i))) {
+    throw new Error(`殴り込みのドック（${d.join(',')}）は味方の艦の数だけ・1〜${r.allies.destroyersMax}・重ならない`);
+  }
+  const t = force.tiers;
+  if (t !== undefined && (t.length !== force.destroyers || t.some((k) => !(Number.isInteger(k) && k >= 0 && k < setup.allyTiers.length)))) {
+    throw new Error(`殴り込みの味方の艦の段（${t.join(',')}）は味方の艦の数だけ・0〜${setup.allyTiers.length - 1}`);
+  }
   raidCheckDoctrine(force.doctrine);
 }
 
@@ -57,6 +66,7 @@ function makeShip(w: { units: number; split: boolean }, setup: RaidSetup, index:
     gunnery: createGunneryState(gunParams, setup.rules.enemy.shellPool, start.headingDeg), circles: createCircles(kit.hullCircles), stationBearingDeg, stationRangeM,
     seenLeftS: new Float32Array(w.units), events: new RaidShipEvents(index, 0), target: -1, hitsTaken: 0, hullHp: kit.hullHp, sinking: false, sinkStartS: NaN, firedS: -Infinity,
     gunParams, priority: group(kit.priorityGunnery, 1, true), main: group(kit.mainGunnery, 2, false), torpedoesLeft: w.split ? kit.torpedoTubes : 0, torpedoGapS: 0, salvosFired: 0,
+    gunTorpedoAcc: 0, distractUntilS: -Infinity, flareUntilS: -Infinity,
   };
   raidRefreshHull(s);
   return s;
@@ -101,10 +111,15 @@ export function createRaidWorld(setup: RaidSetup, force: RaidForce, seed: number
   }
   const allies: RaidAlly[] = [];
   for (let i = 0; i < force.destroyers; i++) {
+    // v0.13.1 S2: 段（無ければ駆逐艦＝今までの夜と同じ値）ごとの記録の値・弾のプール・船体・魚雷の本数
+    const tier = force.tiers?.[i] ?? 0;
+    const kit = setup.allyKits[tier]!;
+    const tr = setup.allyTiers[tier]!;
     allies.push({
-      unit: boats.length + i, state: { x: r.allies.startXM[i]!, y: r.allies.startYM, headingDeg: pl.startHeadingDeg, speedMps: 0 },
-      gunnery: createGunneryState(setup.ally.gunnery, r.allies.shellPool, pl.startHeadingDeg), events: new RaidAllyEvents(i), hp: setup.ally.hullHp, afloat: true, torpedoesLeft: r.allies.torpedoes,
-      salvoLeft: 0, salvoCount: 0, salvoTimerS: 0, salvoHeadingDeg: 0, aimErrDeg: NaN, target: -1, orbitSign: 0, sunkAtS: NaN, gunHits: 0, salvoSide: 1, torpedoHitsTaken: 0, gone: false, lit: false,
+      unit: boats.length + i, dock: force.docks?.[i] ?? i + 1, state: { x: r.allies.startXM[i]!, y: r.allies.startYM, headingDeg: pl.startHeadingDeg, speedMps: 0 },
+      gunnery: createGunneryState(kit.gunnery, tr.shellPool, pl.startHeadingDeg), events: new RaidAllyEvents(i), hp: kit.hullHp, afloat: true, torpedoesLeft: tr.torpedoes,
+      salvoLeft: 0, salvoCount: 0, salvoTimerS: 0, salvoHeadingDeg: 0, aimErrDeg: NaN, target: -1, orbitSign: 0, tenderWp: -1, sunkAtS: NaN, gunHits: 0, salvoSide: 1, torpedoHitsTaken: 0, gone: false, lit: false,
+      tier, kit, maxHp: kit.hullHp,
     });
   }
   const split = force.destroyers > 0;
@@ -129,6 +144,7 @@ export function createRaidWorld(setup: RaidSetup, force: RaidForce, seed: number
     scratch: { input: { headingDeg: NaN, speed01: 0 }, vel: { x: 0, y: 0 }, hit: { destroyed: false, startedFire: false, engineHit: false }, far: { x: -1e9, y: -1e9, headingDeg: 0, speedMps: 0 }, pt: { x: 0, y: 0 } },
     units, zigSign, zigLeftS, doctrine: force.doctrine, autoPick: 0, flankReadyS: NaN, waveLastS: -Infinity, dawnRushS: NaN, nowS: 0, steps: 0, dawn: false, end: RAID_END_NONE, endS: NaN, torpedoesFired: 0, torpedoHits: 0, flagshipHits: 0, escortsSunk: 0, magazineBoom: false, torpedoesShotDown: 0,
     enemyTorpedoesFired: 0, allyTorpedoHits: 0, air: setup.air === null ? null : createRaidAir(setup.air, units, force.squads, ships.length, seed),
+    cats: createRaidCats(setup, allies, seed), flagGunTorpedoes: 0,
   };
   raidSetDoctrine(w, force.doctrine);
   for (const s of ships) {
@@ -147,6 +163,9 @@ function canStillFire(w: RaidWorld): boolean {
     if (raidBoatActive(b) && b.torpedoesLeft > 0) return true;
   }
   for (let i = 0; i < w.allies.length; i++) if (w.allies[i]!.afloat && w.allies[i]!.torpedoesLeft > 0) return true;
+  // v0.13.1 S2（U-A19）: 旗艦を砲で撃てる段の味方の艦（重巡の旗艦の面の重巡・戦艦）が浮いていれば夜は続く（駆逐艦・軽巡・水上機母艦は旗艦を撃てない＝今までの夜と同じ）
+  const flagMask = w.setup.stage.allyTargetMask[RAID_FLAGSHIP]!;
+  for (let i = 0; i < w.allies.length; i++) if (w.allies[i]!.afloat && (flagMask & (1 << w.allies[i]!.tier)) !== 0) return true;
   return false;
 }
 
@@ -165,6 +184,7 @@ export function stepRaidWorld(w: RaidWorld): number {
   stepRaidDoctrine(w, realDt);
   stepRaidSquads(w, dt, realDt);
   stepRaidAllies(w, dt, realDt);
+  if (w.cats !== null) stepRaidCats(w, dt); // v0.13.1 S2（U-A20）: ブラックキャット（水上機母艦のいる夜だけ。航過の嫌がらせが同じステップの敵の見張りに効く）
   if (w.air !== null) stepRaidAir(w, realDt); // v0.10.4 S2: 夜の水上機（水上機のいる面だけ。照明弾の表が同じステップの敵の見張りに効く）
   stepRaidEnemy(w, dt, realDt);
   stepRaidTorpedoes(w, dt, realDt);
