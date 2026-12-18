@@ -44,7 +44,7 @@ import {
 import {
   raidEndLinesEn, raidEndPanelLinesEn, raidEndTitleEn, raidEventEn, raidProgressLineEn, raidSpeedLineEn, raidSquadLineEn, raidStageEn, raidStageNameEn, raidStoreLineEn, raidTopLineEn,
 } from '../src/ui/raid-lines-en';
-import { RAID_DOCTRINE_DESC_JA, raidEnemyNameJa, raidEscortBattleships, raidOwnedLabelJa, raidSquadsJa, raidStageStateJa, raidStageSubJa } from '../src/ui/raid-menu-texts';
+import { RAID_DOCTRINE_DESC_JA, raidEnemyNameJa, raidEscortBattleships, raidLabelUpgrades, raidOwnedLabelJa, raidSquadsJa, raidStageStateJa, raidStageSubJa } from '../src/ui/raid-menu-texts';
 import { raidOwnedLabelEn, raidSquadsEn, raidStageStateEn, raidStageSubEn } from '../src/ui/raid-menu-texts-en';
 import { storeAllyHintJa, storeEntriesOf, storeEntryAction, storeEntryState, storeRefitAction, type StoreEntry } from '../src/ui/store-entries';
 import { storeAllyHintEn, storeEntriesOfEn, storeEntryActionEn, storeEntryStateEn, storeRefitActionEn } from '../src/ui/store-entries-en';
@@ -313,7 +313,8 @@ describe('殴り込みの編成の画面（英語）', () => {
   it('編成の札・見出し・ボタン: 同じ数の並び・枠の中', () => {
     const allies = getRaidAllyCatalogue(gameData).allies;
     // 編成の画面が出すのは鎖ごとに一番上の段だけ（core/raid-allies の raidUpgradesOwned。v0.13.0 IP1 の応急修理 Lv1〜5）
-    const sets = [[], raidUpgradesOwned(['raid_dd_far'], allies), raidUpgradesOwned(['raid_destroyer_1', 'raid_dd_far', 'raid_dd_repair', 'raid_dd_repair_2', 'raid_dd_repair_3'], allies), raidUpgradesOwned(allies.map((a) => a.id), allies)];
+    // v0.13.1 IP3: 見出しに出すのは駆逐艦の段の補強だけ（raidLabelUpgrades。艦級の補強は出撃には入る）
+    const sets = [[], raidUpgradesOwned(['raid_dd_far'], allies), raidUpgradesOwned(['raid_destroyer_1', 'raid_dd_far', 'raid_dd_repair', 'raid_dd_repair_2', 'raid_dd_repair_3'], allies), raidUpgradesOwned(allies.map((a) => a.id), allies)].map(raidLabelUpgrades);
     expect(sets[3]!.map((x) => x.id)).toEqual(['raid_dd_far', 'raid_dd_repair_5']);
     for (let s = 1; s <= 8; s++)
       for (let d = 0; d <= RAID_RULES_EN_DDMAX; d++)
@@ -413,7 +414,8 @@ describe('ストアの画面（英語）', () => {
     expect(items.filter((it) => !(it.id in STORE_NAME_EN) || !(it.id in STORE_DESC_EN)).map((it) => it.id)).toEqual([]);
     expect(ALLY_ALL.filter((a) => !(a.id in RAID_ALLY_EN)).map((a) => a.id)).toEqual([]);
     for (const it of items) if (it.effect.kind === 'mission_torpedo') expect(TORPEDO_SHORT_EN[it.effect.torpedoId], it.id).toBeDefined();
-    expect(ALLY.map(([j]) => j.id).sort()).toEqual(ALLY_ALL.map((a) => a.id).sort());
+    // v0.13.1 IP3（一時）: 艦級の補強はストアの艦級の行（次の段）まで札に出ない
+    expect(ALLY.map(([j]) => j.id).sort()).toEqual(ALLY_ALL.filter((a) => a.kind !== 'upgrade' || a.tier === 'dd').map((a) => a.id).sort());
   });
   it('札（艇の装備と味方）: 同じ id・値段・並び。名・2 行目・説明・効く任務が英語で、数は日本語と同じ（説明は日本語の数を全部含む）', () => {
     expect(GEAR_EN.map((e) => [e.id, e.price])).toEqual(GEAR_JA.map((e) => [e.id, e.price]));

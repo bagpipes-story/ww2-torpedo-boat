@@ -56,18 +56,25 @@ const allies = (s: Record<string, unknown>) => s['allies'] as Record<string, unk
 describe('ストアの殴り込みのタブの札（v0.10.3 IP1: 種類ごとに次の品 1 枚）', () => {
   it('隊と駆逐艦は鎖の順で最初に持っていない品（みな持っていれば最後の品）・補強は段の鎖ごとに次の段（v0.13.0 IP1）・並びは 隊 → 駆逐艦 → 補強', () => {
     const ids = (owned: readonly string[]) => raidAllyCards(owned, CAT.allies).map((a) => a.id);
-    expect(ids([])).toEqual(['raid_squad_2', 'raid_destroyer_1', 'raid_dd_far', 'raid_dd_repair']);
-    expect(ids(['raid_squad_2', 'raid_squad_3', 'raid_destroyer_1', 'raid_dd_far'])).toEqual(['raid_squad_4', 'raid_destroyer_2', 'raid_dd_far', 'raid_dd_repair']);
-    expect(ids(['raid_squad_2', 'raid_squad_3', 'raid_squad_4', 'raid_squad_5', 'raid_squad_6', 'raid_squad_7'])).toEqual(['raid_squad_8', 'raid_destroyer_1', 'raid_dd_far', 'raid_dd_repair']);
-    expect(ids(['raid_destroyer_1', 'raid_dd_repair', 'raid_dd_repair_2'])).toEqual(['raid_squad_2', 'raid_destroyer_2', 'raid_dd_far', 'raid_dd_repair_3']);
-    expect(ids(CAT.allies.map((a) => a.id))).toEqual(['raid_squad_8', 'raid_destroyer_4', 'raid_dd_far', 'raid_dd_repair_5']); // v0.13.0 IP2: 駆逐艦 4 番艦
+    // v0.13.1 IP3（ユーザーの決め U-A22・U-A23）: 艦級の補強の鎖が後ろに 8 本（軽巡 速射・応急修理 → 重巡 → 戦艦 → 水上機母艦）
+    const CLASS = ['raid_cl_rapid', 'raid_cl_repair', 'raid_ca_shell', 'raid_ca_repair', 'raid_bb_radar', 'raid_bb_repair', 'raid_av_cats', 'raid_av_repair'];
+    expect(ids([])).toEqual(['raid_squad_2', 'raid_destroyer_1', 'raid_dd_far', 'raid_dd_repair', ...CLASS]);
+    expect(ids(['raid_squad_2', 'raid_squad_3', 'raid_destroyer_1', 'raid_dd_far'])).toEqual(['raid_squad_4', 'raid_destroyer_2', 'raid_dd_far', 'raid_dd_repair', ...CLASS]);
+    expect(ids(['raid_squad_2', 'raid_squad_3', 'raid_squad_4', 'raid_squad_5', 'raid_squad_6', 'raid_squad_7'])).toEqual(['raid_squad_8', 'raid_destroyer_1', 'raid_dd_far', 'raid_dd_repair', ...CLASS]);
+    expect(ids(['raid_destroyer_1', 'raid_dd_repair', 'raid_dd_repair_2'])).toEqual(['raid_squad_2', 'raid_destroyer_2', 'raid_dd_far', 'raid_dd_repair_3', ...CLASS]);
+    expect(ids(['raid_cl_repair', 'raid_cl_repair_2', 'raid_av_cats'])).toEqual(['raid_squad_2', 'raid_destroyer_1', 'raid_dd_far', 'raid_dd_repair', 'raid_cl_rapid', 'raid_cl_repair_3', 'raid_ca_shell', 'raid_ca_repair', 'raid_bb_radar', 'raid_bb_repair', 'raid_av_cats_2', 'raid_av_repair']);
+    expect(ids(CAT.allies.map((a) => a.id))).toEqual([
+      'raid_squad_8', 'raid_destroyer_4', 'raid_dd_far', 'raid_dd_repair_5', // v0.13.0 IP2: 駆逐艦 4 番艦
+      'raid_cl_rapid_3', 'raid_cl_repair_5', 'raid_ca_shell_3', 'raid_ca_repair_5', 'raid_bb_radar_3', 'raid_bb_repair_5', 'raid_av_cats_5', 'raid_av_repair_5',
+    ]);
     expect(raidAllyCards([], [])).toEqual([]);
   });
 });
 
 describe('表（data/store.json の allies・raid_points）', () => {
-  it('33 品（v0.13.1 S2 で改装 16 品）: v0.10.3 の 8 品・応急修理の Lv2〜5（v0.13.0 IP1）・第 5〜8 隊（v0.10.3 IP1）・駆逐艦 4 番艦（v0.13.0 IP2）。値段は最初の品（第 2 隊・駆逐艦 1 番艦・補強）がそのままで次の品から +3,000 ずつ（v0.13.0 IP1 のユーザーの要望「伸び率を現在の60％」）・前の品の鎖・夜の点は 命中 100・護衛の撃沈 300・勝利 1,000', () => {
-    expect(CAT.allies.map((a) => [a.id, a.kind, a.nameJa, a.price, a.requires])).toEqual([
+  it('67 品（v0.13.1 S2 で改装 16 品・v0.13.1 IP3 で艦級の補強 34 品＝tests/raid-class-upgrades）: v0.10.3 の 8 品・応急修理の Lv2〜5（v0.13.0 IP1）・第 5〜8 隊（v0.10.3 IP1）・駆逐艦 4 番艦（v0.13.0 IP2）。値段は最初の品（第 2 隊・駆逐艦 1 番艦・補強）がそのままで次の品から +3,000 ずつ（v0.13.0 IP1 のユーザーの要望「伸び率を現在の60％」）・前の品の鎖・夜の点は 命中 100・護衛の撃沈 300・勝利 1,000', () => {
+    expect(CAT.allies.length).toBe(67);
+    expect(CAT.allies.slice(0, 33).map((a) => [a.id, a.kind, a.nameJa, a.price, a.requires])).toEqual([
       ['raid_squad_2', 'squad', '第 2 隊', 7500, null],
       ['raid_destroyer_1', 'destroyer', '駆逐艦 1 番艦', 12500, null],
       ['raid_squad_3', 'squad', '第 3 隊', 10500, 'raid_squad_2'],
@@ -110,8 +117,9 @@ describe('表（data/store.json の allies・raid_points）', () => {
     }
     const sum = (ids: readonly string[]) => CAT.allies.filter((a) => ids.includes(a.id)).reduce((s, a) => s + a.price, 0);
     expect(sum(CAT.allies.filter((a) => a.kind !== 'upgrade' && a.kind !== 'refit').map((a) => a.id))).toBe(183500); // v0.10.3 IP1 の 210,000 → IP1 の 162,000 ＋ 4 番艦 21,500
-    expect(CAT.allies.reduce((s, a) => s + a.price, 0)).toBe(709500); // ＋遠距離雷撃 10,000 ＋応急修理 Lv1〜5 80,000 ＋改装の表 4 ドック × 109,000（v0.13.1 IP2 のユーザーの決め 12,000・25,000・42,000・30,000。最終段はどちらか 1 つ＝戦艦の道で 1 ドック 79,000）
-    expect(CAT.allies.filter((a) => a.kind !== 'refit').map((a) => [a.shortJa, a.effect])).toEqual([
+    expect(CAT.allies.slice(0, 33).reduce((s, a) => s + a.price, 0)).toBe(709500); // ＋遠距離雷撃 10,000 ＋応急修理 Lv1〜5 80,000 ＋改装の表 4 ドック × 109,000（v0.13.1 IP2 のユーザーの決め 12,000・25,000・42,000・30,000。最終段はどちらか 1 つ＝戦艦の道で 1 ドック 79,000）
+    expect(CAT.allies.reduce((s, a) => s + a.price, 0)).toBe(1234500); // v0.13.1 IP3: ＋艦級の補強 525,000（設計の既定）
+    expect(CAT.allies.filter((a) => a.kind !== 'refit' && (a.tier ?? 'dd') === 'dd').map((a) => [a.shortJa, a.effect])).toEqual([
       ['第 2 隊', null], ['駆逐艦 1 番艦', null], ['第 3 隊', null], ['駆逐艦 2 番艦', null], ['第 4 隊', null], ['駆逐艦 3 番艦', null],
       ['遠距離雷撃', { kind: 'ally_torpedo_range', rangeM: 3800 }],
       ['応急修理 Lv1', { kind: 'ally_hull_factor', factor: 1.5 }],
@@ -195,7 +203,10 @@ describe('規則（core/raid-allies）', () => {
     // 応急修理の段（v0.13.0 IP1）: 鎖ごとに持っている一番上の段だけ（効くのはその段）
     const lv = ['raid_destroyer_1', 'raid_dd_repair', 'raid_dd_repair_2', 'raid_dd_repair_3', 'raid_dd_far'];
     expect(raidUpgradesOwned(lv, CAT.allies).map((a) => a.id)).toEqual(['raid_dd_far', 'raid_dd_repair_3']);
-    expect(raidUpgradesOwned(CAT.allies.map((a) => a.id), CAT.allies).map((a) => a.shortJa)).toEqual(['遠距離雷撃', '応急修理 Lv5']);
+    // v0.13.1 IP3: 艦級ごとの 2 本の鎖（駆逐艦 → 軽巡 → 重巡 → 戦艦 → 水上機母艦）
+    expect(raidUpgradesOwned(CAT.allies.map((a) => a.id), CAT.allies).map((a) => a.shortJa)).toEqual([
+      '遠距離雷撃', '応急修理 Lv5', '軽巡 速射 Lv3', '軽巡 応急修理 Lv5', '重巡 超重量弾 Lv3', '重巡 応急修理 Lv5', '戦艦 射撃レーダー Lv3', '戦艦 応急修理 Lv5', '水上機母艦 搭載機数 Lv5', '水上機母艦 応急修理 Lv5',
+    ]);
   });
   it('交換: 表に無い・持っている・前の品がまだ・点が足りない品は断る。成り立てば点を引いて持ち物に足す（装着の入り切り off は触らない）', () => {
     const s = { ...emptyStoreState(), points: 10000, owned: ['fuel_tank'], off: ['fuel_tank'] };

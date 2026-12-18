@@ -1,6 +1,7 @@
 // 殴り込みモード（v0.10.1 S1b）の編成の画面と Title の入口の文（scenes/raid-menu-scene・title-scene が読む）。Phaser 非依存・何も確保し続けない（tests/raid-menu）。
 // 方針の説明は CLAUDE.md §2「殴り込みモード」の全体方針（ユーザーの決め U-A3）と core/raid-doctrine の動き（自動の選びは data の doctrines.auto）を短くした物。
 import type { GameData } from '../config/game-data';
+import type { RaidAlly } from '../core/raid-allies';
 import { RAID_DOCTRINE_AUTO, RAID_DOCTRINE_IDS } from '../core/raid-data';
 import { RAID_SHIP_CLASS_IDS } from '../core/raid-events';
 import type { RaidStageSetup } from '../core/raid-types';
@@ -60,6 +61,9 @@ export function raidOwnedLabelJa(squads: number, destroyers: number, upgradesJa:
   // v0.13.1 S2: ドックに改装した艦（軽巡・重巡・戦艦・水上機母艦）がいれば「友軍艦」（駆逐艦だけなら前のまま）
   return `編成（手持ち: 隊 ${squads}・${mixed ? '友軍艦' : '駆逐艦'} ${destroyers} 隻${up}）`;
 }
+
+/** 見出しに出す補強（v0.13.1 IP3: 駆逐艦の段だけ＝艦級の補強 10 本の段は見出しの幅に収まらない。出撃にはみな入る＝raid-menu-scene の upgradeIds） */
+export const raidLabelUpgrades = (ups: readonly RaidAlly[]): RaidAlly[] => ups.filter((u) => u.tier === 'dd');
 
 /** Title の入口の 2 行目: 「届いた面 2 面」 */
 export function raidTitleSubJa(reached: number): string {

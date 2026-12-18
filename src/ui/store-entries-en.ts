@@ -22,6 +22,7 @@ function allySubEn(data: GameData, a: RaidAlly, rank: number): string {
   if (a.kind === 'destroyer') return STORE_EN.destroyerSub(r.allies.torpedoes, rank);
   const e = a.effect!;
   if (e.kind === 'ally_torpedo_range') return STORE_EN.rangeSub(formatPoints(e.rangeM));
+  if (e.kind !== 'ally_hull_factor') return ''; // v0.13.1 IP3: 艦級の補強はまだ札に出さない
   const hp = raidHullHp(data, r.allies.enemyId);
   return STORE_EN.hullSub(formatFactor(e.factor), formatPoints(hp), formatPoints(Math.round(hp * e.factor)));
 }
@@ -42,7 +43,7 @@ export function storeEntriesOfEn(data: GameData, tab: StoreTab, owned: readonly 
   }
   const allies = getRaidAllyCatalogue(data).allies;
   const cards = raidAllyCards(owned, allies)
-    .filter((a) => a.kind !== 'destroyer') // v0.13.1 S1: 駆逐艦はドックへ
+    .filter((a) => a.kind !== 'destroyer' && (a.tier === null || a.tier === 'dd')) // v0.13.1 S1: 駆逐艦はドックへ。v0.13.1 IP3: 艦級の補強はまだ札に出さない
     .map((a): StoreEntry => {
       const rank = allies.filter((x) => x.kind === a.kind).indexOf(a) + 1;
       const req = a.requires === null ? undefined : allies.find((x) => x.id === a.requires);

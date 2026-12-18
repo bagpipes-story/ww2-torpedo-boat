@@ -130,7 +130,8 @@ describe('殴り込みの味方のタブ（17 品。v0.13.1 S1 から 札 3 枚�
     expect(hint.split('\n')[1]).toBe(STORE_HINT_JA.split('\n')[1]!.replace('点と装備は', '点と味方は')); // 保存の場所の制約は艇の装備のタブと同じ語
     const hintTop = 720 - STORE_MARGIN - 2 * STORE_HINT_PX * LINE_H;
     // v0.13.1 S2: 重巡のドックの水上機母艦は主ボタンの 2 つ目（alt）＝札の品の id には出ない
-    expect([...EVERY.map((e) => e.id), ...EVERY.flatMap((e) => (e.alt ? [e.alt.id] : []))].sort()).toEqual(ALLY_ALL.map((a) => a.id).sort());
+    // v0.13.1 IP3（一時）: 艦級の補強はストアの艦級の行（次の段）まで札に出ない
+    expect([...EVERY.map((e) => e.id), ...EVERY.flatMap((e) => (e.alt ? [e.alt.id] : []))].sort()).toEqual(ALLY_ALL.filter((a) => a.kind !== 'upgrade' || a.tier === 'dd').map((a) => a.id).sort());
     for (const e of EVERY) {
       const lines = e.descJa.split('\n').reduce((n, para) => n + phaserWrapLines(para, STORE_DESC_PX, STORE_DESC_WRAP), 0); // ドックは今の艦の行＋次の改装の行（v0.13.1 S2）
       expect(lines, e.id).toBeLessThanOrEqual(e.dock > 0 ? 5 : 3);
@@ -304,6 +305,6 @@ describe('配線（ソース）', () => {
     expect(boot.indexOf('    if (DEBUG_RAID_MEMORY && !storeMemoryOn()) enableStoreMemory(gameData, null); //')).toBeGreaterThan(boot.indexOf('    debugStoreMemory(gameData); //'));
     // 味方の表は任務の世界に入らない: custom-loadout・store-data は味方の表を読まない
     for (const f of ['config/custom-loadout.ts', 'config/store-data.ts', 'systems/sortie-loadout.ts']) expect(src(f), f).not.toContain('raid-store-data');
-    expect(getRaidAllyCatalogue(gameData).allies.length).toBe(33); // v0.13.0 IP1: 応急修理 Lv2〜5・IP2: 駆逐艦 4 番艦・v0.13.1 S2: 改装 16 品
+    expect(getRaidAllyCatalogue(gameData).allies.length).toBe(67); // v0.13.0 IP1: 応急修理 Lv2〜5・IP2: 駆逐艦 4 番艦・v0.13.1 S2: 改装 16 品・v0.13.1 IP3: 艦級の補強 34 品
   });
 });

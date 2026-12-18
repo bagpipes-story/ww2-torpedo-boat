@@ -42,7 +42,7 @@ import { walletEn } from '../ui/store-texts-en';
 import { MenuButton, addBuildLabel, fitTextEn, menuWrapStyle } from '../ui/menu-ui';
 import { RAID_DOCTRINE_JA, raidStageJa } from '../ui/raid-lines';
 import { raidStageEn, raidStageNameEn } from '../ui/raid-lines-en';
-import { RAID_DOCTRINE_DESC_JA, raidEnemyNameJa, raidEscortBattleships, raidOwnedLabelJa, raidSquadsJa, raidStageStateJa, raidStageSubJa } from '../ui/raid-menu-texts';
+import { RAID_DOCTRINE_DESC_JA, raidEnemyNameJa, raidEscortBattleships, raidLabelUpgrades, raidOwnedLabelJa, raidSquadsJa, raidStageStateJa, raidStageSubJa } from '../ui/raid-menu-texts';
 import { raidOwnedLabelEn, raidSquadsEn, raidStageStateEn, raidStageSubEn } from '../ui/raid-menu-texts-en';
 import { isEn, pick } from '../i18n/lang';
 import { RAID_DOCTRINE_DESC_EN, RAID_DOCTRINE_EN, RAID_MENU_EN } from '../i18n/en/raid';
@@ -132,7 +132,7 @@ export class RaidMenuScene extends Phaser.Scene {
     const dmax = this.rules.allies.destroyersMax;
     this.dockTiers = DEBUG_RAID_TIERS ? [...DEBUG_RAID_TIERS] : raidDockTiers(Array.from({ length: dmax }, (_, k) => k + 1), loadStoreState(this.data0).owned, getRaidAllyCatalogue(this.data0).allies);
     const mixed = this.dockTiers.some((t, k) => t > 0 && k < this.owned.destroyers); // v0.13.1 S2: 改装した艦がいれば見出しは「友軍艦 N 隻」
-    const label = isEn() ? raidOwnedLabelEn(this.owned.squads, this.owned.destroyers, this.upgradeIds, mixed) : raidOwnedLabelJa(this.owned.squads, this.owned.destroyers, ups.map((u) => u.shortJa), mixed);
+    const label = isEn() ? raidOwnedLabelEn(this.owned.squads, this.owned.destroyers, raidLabelUpgrades(ups).map((u) => u.id), mixed) : raidOwnedLabelJa(this.owned.squads, this.owned.destroyers, raidLabelUpgrades(ups).map((u) => u.shortJa), mixed);
     this.add.text(RAID_MENU_TITLE_X, RAID_MENU_FORCE_LABEL_Y, label, hudTextStyle(RAID_MENU_LABEL_PX, HUD_COLOR)).setDepth(DEPTH.hud);
     const fs = raidMenuForceRects(0);
     this.squadPrev = this.button({ ...fs.prev, title: RAID_MENU_ARROW_PREV_JA, titlePx: RAID_MENU_ARROW_PX }, () => this.setSquads(this.squads - 1));

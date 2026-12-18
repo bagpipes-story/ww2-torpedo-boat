@@ -9,25 +9,32 @@
 //      （config/raid-loadout の applyRaidUpgrades。300 × 3.375 = 1,012.5 → 1,013）なので「整数」の決まりは「hull_hp × factor が hull_hp より大きい有限の数」に替えた。
 // v0.13.1 S2（ユーザーの要望「１スロットずつ軽巡→重巡→戦艦or水上機母艦とグレードアップできるようにしてください」）: kind refit（ドックの艦の改装）は鍵に dock・tier を足す。
 //      V-S9 改装（ドックごとにちょうど cl・ca・bb・av の 4 品・dock は 1〜destroyers_max・前の品は cl が駆逐艦 dock 番艦・ca が cl・bb と av がどちらも ca＝最終段はどちらか 1 つ）。
+// v0.13.1 IP3（ユーザーの決め U-A22・U-A23）: 補強は鍵に tier（効く艦級 dd・cl・ca・bb・av）を足す。V-S8 は (艦級, 効きの形) が RAID_TIER_UPGRADE_KINDS にあり、効きの値は
+//      その艦級の記録（駆逐艦は allies.enemy_id・ほかは allies.refits.<段>.enemy_id）に照らす（砲の効きは記録の guns にある gun_id・倍率の値が今より強くなる・機の数は
+//      今の black_cats より多く RAID_BLACK_CATS_MAX 以下）。鎖の最初の段の前の品は駆逐艦は駆逐艦の品・ほかは null（その艦級へ届けば交換できる）。
+//      V-S10 艦級ごとの鎖の並びはちょうど RAID_TIER_UPGRADE_KINDS（特別の強化 → 応急修理）・1 本は RAID_UPGRADE_LEVELS_MAX 段まで。
 // 任務の装備の検査（V-S1〜V-S4）と組み立て（config/custom-loadout）はこの表を読まない＝任務の世界は変わらない。window を読まない（tests と scripts から読める）。
 import type { GameData } from './game-data';
 import { getTorpedoRecord } from './game-data';
 import { getRaidRules, raidHullHp } from './raid-data';
 import { getStoreCatalogue } from './store-data';
-import { RAID_REFIT_TIERS, RAID_TIER_BEFORE, type RaidTierId } from '../core/raid-refit';
+import { RAID_BLACK_CATS_MAX, RAID_REFIT_TIERS, RAID_TIER_BEFORE, RAID_TIER_IDS, type RaidTierId } from '../core/raid-refit';
 import {
-  RAID_ALLY_COUNT_KINDS, RAID_ALLY_EFFECT_KINDS, RAID_ALLY_KINDS, raidUpgradeChains, raidUpgradeStrength, type RaidAlly, type RaidAllyCatalogue, type RaidAllyEffect, type RaidAllyKind, type RaidPointsRule,
+  RAID_ALLY_COUNT_KINDS, RAID_ALLY_EFFECT_KINDS, RAID_ALLY_KINDS, RAID_TIER_UPGRADE_KINDS, RAID_UPGRADE_LEVELS_MAX, raidUpgradeChains, raidUpgradeStrength, type RaidAlly, type RaidAllyCatalogue, type RaidAllyEffect,
+  type RaidAllyKind, type RaidPointsRule,
 } from '../core/raid-allies';
 
 type Rec = Record<string, unknown>;
 
 const ALLY_KEYS = ['id', 'kind', 'name_ja', 'desc_ja', 'price', 'requires', 'source'] as const;
-/** 補強（kind upgrade。v0.10.3）は短い名と効きも持つ */
-const UPGRADE_KEYS = [...ALLY_KEYS, 'short_ja', 'effect'] as const;
+/** 補強（kind upgrade。v0.10.3）は短い名と効きも持つ。v0.13.1 IP3: 効く艦級 tier も */
+const UPGRADE_KEYS = [...ALLY_KEYS, 'short_ja', 'effect', 'tier'] as const;
 /** 改装（kind refit。v0.13.1 S2）はドックの番号と段も持つ */
 const REFIT_KEYS = [...ALLY_KEYS, 'dock', 'tier'] as const;
 /** 効きの形ごとの鍵（kind を除く） */
-const EFFECT_KEYS: Readonly<Record<RaidAllyEffect['kind'], readonly string[]>> = { ally_torpedo_range: ['range_m'], ally_hull_factor: ['factor'] };
+const EFFECT_KEYS: Readonly<Record<RaidAllyEffect['kind'], readonly string[]>> = {
+  ally_torpedo_range: ['range_m'], ally_hull_factor: ['factor'], ally_gun_rate: ['gun_id', 'factor'], ally_gun_damage: ['gun_id', 'factor'], ally_gun_dispersion: ['gun_id', 'factor'], ally_black_cats: ['count'],
+};
 const POINT_KEYS = ['hit', 'escort_sunk', 'win', 'source'] as const;
 
 const isObj = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -46,14 +53,41 @@ function exactKeys(r: Rec, keys: readonly string[], at: string, code: string): v
   if (extra.length > 0 || missing.length > 0) bad(code, `${at} の鍵はちょうど ${keys.join('・')}（余り ${extra.join('・') || 'なし'}・欠け ${missing.join('・') || 'なし'}）`);
 }
 
-/** 補強の効き（V-S8。範囲は data の今の値に照らす） */
-function readEffect(data: GameData, raw: unknown, L: string): RaidAllyEffect {
+/** 艦級の記録の砲 1 門（gun_id）。無ければ V-S8 */
+function recordGun(data: GameData, enemyId: string, gunId: unknown, L: string): Rec {
+  const rec = (data.enemies.enemies as readonly Rec[]).find((e) => e['id'] === enemyId);
+  const guns = rec?.['guns'];
+  const g = Array.isArray(guns) ? (guns as unknown[]).find((x): x is Rec => isObj(x) && x['id'] === gunId) : undefined;
+  return g ?? bad('V-S8', `${L}.effect.gun_id（${String(gunId)}）は ${enemyId} の guns の砲`);
+}
+
+/** 補強の効き（V-S8。範囲は data の今の値に照らす。v0.13.1 IP3: 効きの形は艦級ごとの 2 つ・値はその艦級の記録に照らす） */
+function readEffect(data: GameData, raw: unknown, L: string, tier: RaidTierId): RaidAllyEffect {
   if (!isObj(raw)) return bad('V-S8', `${L}.effect は object`);
   const kind = raw['kind'];
   if (!(RAID_ALLY_EFFECT_KINDS as readonly unknown[]).includes(kind)) return bad('V-S8', `${L}.effect.kind は ${RAID_ALLY_EFFECT_KINDS.join('・')}（${String(kind)}）`);
   const k = kind as RaidAllyEffect['kind'];
+  if (!RAID_TIER_UPGRADE_KINDS[tier].includes(k)) bad('V-S8', `${L}.effect.kind は ${tier} の ${RAID_TIER_UPGRADE_KINDS[tier].join('・')}（${k}）`);
   exactKeys(raw, ['kind', ...EFFECT_KEYS[k]], `${L}.effect`, 'V-S8');
   const al = getRaidRules(data).allies;
+  const enemyId = tier === 'dd' ? al.enemyId : al.refits[tier].enemyId;
+  if (k === 'ally_black_cats') {
+    const c = raw['count'];
+    const now = al.refits.av.blackCats;
+    if (!(isNonNegInt(c) && c > now && c <= RAID_BLACK_CATS_MAX)) bad('V-S8', `${L}.effect.count は今の allies.refits.av.black_cats（${now}）より多く ${RAID_BLACK_CATS_MAX} 以下の整数`);
+    return { kind: k, count: c as number };
+  }
+  if (k === 'ally_gun_rate' || k === 'ally_gun_damage' || k === 'ally_gun_dispersion') {
+    const g = recordGun(data, enemyId, raw['gun_id'], L);
+    const f = raw['factor'];
+    const ok = typeof f === 'number' && Number.isFinite(f);
+    if (k === 'ally_gun_rate' && !(ok && f > 1 && f <= 3)) bad('V-S8', `${L}.effect.factor は 1 より大きく 3 以下（毎分の発の倍率）`);
+    const dmg = g['damage'] as number;
+    if (k === 'ally_gun_damage' && !(ok && f > 1 && f <= 3 && Math.round(dmg * f) > dmg)) bad('V-S8', `${L}.effect.factor は 1 より大きく 3 以下で、damage（${dmg}）× factor の四捨五入が damage より大きい`);
+    const disp = g['dispersion_m'] as number;
+    if (k === 'ally_gun_dispersion' && !(ok && f > 0 && f < 1 && Math.round(disp * f) < disp)) bad('V-S8', `${L}.effect.factor は 0 より大きく 1 より小さく、dispersion_m（${disp}）× factor の四捨五入が dispersion_m より小さい`);
+    return { kind: k, gunId: raw['gun_id'] as string, factor: f as number };
+  }
   if (k === 'ally_torpedo_range') {
     const torp = getTorpedoRecord(data, al.torpedoId);
     const maxM = torp.settings[torp.default_setting]!.range_m;
@@ -62,7 +96,7 @@ function readEffect(data: GameData, raw: unknown, L: string): RaidAllyEffect {
     return { kind: k, rangeM: r as number };
   }
   const f = raw['factor'];
-  const hp = raidHullHp(data, al.enemyId);
+  const hp = raidHullHp(data, enemyId);
   if (!(typeof f === 'number' && Number.isFinite(f) && f > 1 && Math.round(hp * f) > hp)) bad('V-S8', `${L}.effect.factor は 1 より大きく、hull_hp（${hp}）× factor の四捨五入が hull_hp より大きい`);
   return { kind: k, factor: f as number };
 }
@@ -90,10 +124,12 @@ function readAlly(data: GameData, raw: unknown, i: number, seen: Set<string>, it
   const dmax = getRaidRules(data).allies.destroyersMax;
   if (refit && !(isNonNegInt(raw['dock']) && raw['dock'] >= 1 && raw['dock'] <= dmax)) bad('V-S9', `${L}.dock は 1〜${dmax}（raid.json の allies.destroyers_max）の整数`);
   if (refit && !(RAID_REFIT_TIERS as readonly unknown[]).includes(raw['tier'])) bad('V-S9', `${L}.tier は ${RAID_REFIT_TIERS.join('・')}`);
+  if (upgrade && !(RAID_TIER_IDS as readonly unknown[]).includes(raw['tier'])) bad('V-S8', `${L}.tier は ${RAID_TIER_IDS.join('・')}（効く艦級。v0.13.1 IP3）`);
+  const tier = refit || upgrade ? (raw['tier'] as RaidTierId) : null;
   return {
     id, kind: kind as RaidAllyKind, nameJa: raw['name_ja'] as string, descJa: raw['desc_ja'] as string, price: raw['price'] as number, requires: req as string | null,
-    shortJa: upgrade ? (raw['short_ja'] as string) : (raw['name_ja'] as string), effect: upgrade ? readEffect(data, raw['effect'], L) : null,
-    dock: refit ? (raw['dock'] as number) : 0, tier: refit ? (raw['tier'] as RaidTierId) : null,
+    shortJa: upgrade ? (raw['short_ja'] as string) : (raw['name_ja'] as string), effect: upgrade ? readEffect(data, raw['effect'], L, tier!) : null,
+    dock: refit ? (raw['dock'] as number) : 0, tier,
   };
 }
 
@@ -105,7 +141,10 @@ function readPoints(raw: unknown): RaidPointsRule {
   return { hit: raw['hit'] as number, escortSunk: raw['escort_sunk'] as number, win: raw['win'] as number };
 }
 
-/** V-S6: 数を足す種類ごとの数（全部買うとちょうど全戦力）と 1 本の鎖（最初は null・次は同じ種類の 1 つ前）。その後に V-S8: 補強は効きの形ごとに 1 本の段の鎖（v0.13.0 IP1） */
+/**
+ * V-S6: 数を足す種類ごとの数（全部買うとちょうど全戦力）と 1 本の鎖（最初は null・次は同じ種類の 1 つ前）。その後に V-S8: 補強は (艦級, 効きの形) ごとに 1 本の段の鎖
+ * （v0.13.0 IP1・v0.13.1 IP3。最初の段の前の品は駆逐艦は駆逐艦の品・ほかは null）と V-S10: 艦級ごとの鎖の並び（RAID_TIER_UPGRADE_KINDS）と段の数
+ */
 function checkChains(allies: readonly RaidAlly[], want: Readonly<Partial<Record<RaidAllyKind, number>>>): void {
   for (const kind of RAID_ALLY_COUNT_KINDS) {
     const list = allies.filter((a) => a.kind === kind);
@@ -115,8 +154,13 @@ function checkChains(allies: readonly RaidAlly[], want: Readonly<Partial<Record<
       if (a.requires !== prev) bad('V-S6', `allies.${a.id}.requires は ${prev === null ? 'null（最初の品）' : `${prev}（同じ種類の 1 つ前）`}（${String(a.requires)}）`);
     });
   }
-  for (const chain of raidUpgradeChains(allies)) {
+  const chains = raidUpgradeChains(allies);
+  for (const chain of chains) {
     chain.forEach((u, k) => {
+      if (k === 0 && u.tier !== 'dd') {
+        if (u.requires !== null) bad('V-S8', `allies.${u.id}.requires は null（${u.tier} の最初の段＝その艦級へ改装すれば交換できる。今 ${String(u.requires)}）`);
+        return;
+      }
       if (k === 0) {
         const req = allies.find((a) => a.id === u.requires);
         if (!req || req.kind !== 'destroyer') bad('V-S8', `allies.${u.id}.requires は駆逐艦の品（${String(u.requires)}）`);
@@ -124,9 +168,16 @@ function checkChains(allies: readonly RaidAlly[], want: Readonly<Partial<Record<
       }
       const prev = chain[k - 1]!;
       if (u.requires !== prev.id) bad('V-S8', `allies.${u.id}.requires は同じ効き（${u.effect!.kind}）の 1 つ前の段 ${prev.id}（${String(u.requires)}）`);
-      if (!(raidUpgradeStrength(u) > raidUpgradeStrength(prev))) bad('V-S8', `allies.${u.id} は 1 つ前の段 ${prev.id} より強い（range_m・factor が増える）`);
+      if (!(raidUpgradeStrength(u) > raidUpgradeStrength(prev))) bad('V-S8', `allies.${u.id} は 1 つ前の段 ${prev.id} より強い（range_m・count・factor が増える・散布の factor は減る）`);
     });
   }
+  // V-S10（v0.13.1 IP3）: 艦級ごとにちょうど 2 本（特別の強化 → 応急修理の順）・1 本は RAID_UPGRADE_LEVELS_MAX 段まで
+  for (const t of RAID_TIER_IDS) {
+    const kinds = chains.filter((c) => c[0]!.tier === t).map((c) => c[0]!.effect!.kind);
+    const want = RAID_TIER_UPGRADE_KINDS[t];
+    if (!(kinds.length === want.length && kinds.every((k, i) => k === want[i]))) bad('V-S10', `${t} の補強の鎖はちょうど ${want.join(' → ')} の順（今 ${kinds.join(' → ') || 'なし'}）`);
+  }
+  for (const chain of chains) if (chain.length > RAID_UPGRADE_LEVELS_MAX) bad('V-S10', `allies.${chain[0]!.id} の鎖は ${RAID_UPGRADE_LEVELS_MAX} 段まで（今 ${chain.length} 段）`);
 }
 
 /** V-S9: ドックごとにちょうど cl・ca・bb・av の 4 品（v0.13.1 S2）。前の品は段の前（cl は駆逐艦 dock 番艦＝ドックの配備・ca は cl・bb と av は ca） */

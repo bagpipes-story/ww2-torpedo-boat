@@ -69,6 +69,7 @@ function allySubJa(data: GameData, a: RaidAlly, rank: number): string {
   const e = a.effect!;
   // v0.10.3 IP1: 遠距離雷撃は照らされた時だけ効く（今の距離は説明に。右の「駆逐艦 1 番艦の後」と並べて収まる長さ）
   if (e.kind === 'ally_torpedo_range') return `照らされたら ${formatPoints(e.rangeM)} m から雷撃`;
+  if (e.kind !== 'ally_hull_factor') return ''; // v0.13.1 IP3: 艦級の補強はまだ札に出さない（ストアの艦級の行は次の段）
   const hp = raidHullHp(data, r.allies.enemyId);
   return `船体 ×${formatFactor(e.factor)}（${formatPoints(hp)} → ${formatPoints(Math.round(hp * e.factor))}）`;
 }
@@ -89,7 +90,7 @@ export function storeEntriesOf(data: GameData, tab: StoreTab, owned: readonly st
   }
   const allies = getRaidAllyCatalogue(data).allies;
   const cards = raidAllyCards(owned, allies)
-    .filter((a) => a.kind !== 'destroyer') // v0.13.1 S1: 駆逐艦はドックへ
+    .filter((a) => a.kind !== 'destroyer' && (a.tier === null || a.tier === 'dd')) // v0.13.1 S1: 駆逐艦はドックへ。v0.13.1 IP3: 艦級の補強はまだ札に出さない（ストアの艦級の行は次の段）
     .map((a): StoreEntry => {
       const rank = allies.filter((x) => x.kind === a.kind).indexOf(a) + 1;
       const req = a.requires === null ? undefined : allies.find((x) => x.id === a.requires);
@@ -129,7 +130,7 @@ export function raidDockShipHull(data: GameData, owned: readonly string[], allie
 export function raidDockHull(data: GameData, owned: readonly string[], allies: readonly RaidAlly[], rules: RaidRules = getRaidRules(data)): number {
   const hp = raidHullHp(data, rules.allies.enemyId);
   let f = 1;
-  for (const u of raidUpgradesOwned(owned, allies)) if (u.effect?.kind === 'ally_hull_factor') f = Math.max(f, u.effect.factor);
+  for (const u of raidUpgradesOwned(owned, allies)) if (u.tier === 'dd' && u.effect?.kind === 'ally_hull_factor') f = Math.max(f, u.effect.factor); // v0.13.1 IP3: 艦級の応急修理は駆逐艦に効かない
   return Math.round(hp * f);
 }
 

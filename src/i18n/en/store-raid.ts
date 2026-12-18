@@ -1,0 +1,60 @@
+// 殴り込みのストアの艦級の補強の英語（v0.13.1 IP3。ユーザーの決め U-A22・U-A23）: data/store.json の allies の軽巡・重巡・戦艦・水上機母艦の補強 34 品の名と説明（id ごと）。
+// 数は data の desc_ja と同じ（表の値を字で持つ＝日本語と同じ作法。tests/raid-class-upgrades が日本語の数を全部含むかを見る）。値の import は ./format だけ（R8）。
+import { NBSP } from './format';
+
+type AllyRowEn = { readonly name: string; readonly short: string; readonly desc: string };
+
+const CLS = { cl: 'Light cruiser', ca: 'Heavy cruiser', bb: 'Battleship', av: 'Tender' } as const;
+const CLS_LOWER = { cl: 'light cruiser', ca: 'heavy cruiser', bb: 'battleship', av: 'seaplane tender' } as const;
+const TAIL = 'Always active once owned';
+/** 2 段目からの「Lv{k-1} 」（Lv1 は空） */
+const lv = (k: number): string => (k === 1 ? '' : `Lv${k - 1} `);
+
+/** 応急修理の段（倍率と船体。data の desc_ja と同じ数） */
+const FACTOR = ['1.5', '2', '2.5', '3', '3.5'];
+const HULLS = {
+  cl: ['900', '1,350', '1,800', '2,250', '2,700', '3,150'],
+  ca: ['1,100', '1,650', '2,200', '2,750', '3,300', '3,850'],
+  bb: ['2,200', '3,300', '4,400', '5,500', '6,600', '7,700'],
+  av: ['800', '1,200', '1,600', '2,000', '2,400', '2,800'],
+} as const;
+/** 九三式で沈む本数 */
+const SINK = { cl: 2, ca: 2, bb: 3, av: 2 } as const;
+/** 速射（毎分の発/門）・超重量弾（威力）・射撃レーダー（散布 m）・搭載機数（機）の段の値（0 番目が今） */
+const ROF = ['8', '9', '10', '12'];
+const DAMAGE = ['95', '105', '114', '124'];
+const SPREAD = ['300', '270', '240', '210'];
+const CATS = ['2', '3', '4', '5', '6', '7'];
+
+const DESC = {
+  repair: (t: keyof typeof CLS, k: number): string =>
+    `Every ${CLS_LOWER[t]} in your docks: hull ×${FACTOR[k - 1]} of stock (${lv(k)}${HULLS[t][k - 1]} → ${HULLS[t][k]}). ${SINK[t]} Type 93 torpedoes still sink one. ${TAIL}`,
+  rapid: (k: number): string =>
+    `Every light cruiser in your docks loads its 6-inch guns faster (${lv(k)}${ROF[k - 1]} → ${ROF[k]} rounds/min per gun), sinking enemy destroyers, light cruisers and tenders sooner. ${TAIL}`,
+  shell: (k: number): string => `Every heavy cruiser in your docks fires 8-inch super-heavy shells (${lv(k)}damage ${DAMAGE[k - 1]} → ${DAMAGE[k]}), sinking ships sooner (a CA flagship too). ${TAIL}`,
+  radar: (k: number): string =>
+    `Every battleship in your docks lays its 16-inch guns by radar (${lv(k)}spread ${SPREAD[k - 1]} → ${SPREAD[k]}${NBSP}m): more flagship hits cut the torpedoes still needed. ${TAIL}`,
+  cats: (k: number): string => `Every seaplane tender in your docks carries 1 more Black Cat (${lv(k)}${CATS[k - 1]} → ${CATS[k]}, launched closer together): more flare and bomb runs. ${TAIL}`,
+} as const;
+
+/** 1 本の鎖の行（id は data と同じ: 1 段目は raid_<段>_<鍵>・2 段目から _<k>） */
+function track(out: Record<string, AllyRowEn>, t: keyof typeof CLS, key: string, trackName: string, levels: number, desc: (k: number) => string): void {
+  for (let k = 1; k <= levels; k++) {
+    const name = `${CLS[t]} ${trackName} Lv${k}`;
+    out[k === 1 ? `raid_${t}_${key}` : `raid_${t}_${key}_${k}`] = { name, short: name, desc: desc(k) };
+  }
+}
+
+/** 艦級の補強の 34 行（i18n/en/store の RAID_ALLY_EN に足す） */
+export function classUpgradeRowsEn(): Record<string, AllyRowEn> {
+  const out: Record<string, AllyRowEn> = {};
+  track(out, 'cl', 'rapid', 'rapid fire', 3, DESC.rapid);
+  track(out, 'cl', 'repair', 'damage control', 5, (k) => DESC.repair('cl', k));
+  track(out, 'ca', 'shell', 'super-heavy shells', 3, DESC.shell);
+  track(out, 'ca', 'repair', 'damage control', 5, (k) => DESC.repair('ca', k));
+  track(out, 'bb', 'radar', 'fire-control radar', 3, DESC.radar);
+  track(out, 'bb', 'repair', 'damage control', 5, (k) => DESC.repair('bb', k));
+  track(out, 'av', 'cats', 'Black Cats', 5, DESC.cats);
+  track(out, 'av', 'repair', 'damage control', 5, (k) => DESC.repair('av', k));
+  return out;
+}

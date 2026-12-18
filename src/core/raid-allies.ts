@@ -7,6 +7,8 @@
 //   効くのは持っている一番上の段だけ（raidUpgradesOwned が鎖ごとに一番上の段を返す・重ねて掛けない）・ストアの札は鎖ごとに次の段 1 枚（raidAllyCards）。
 // v0.13.1 S2（ユーザーの要望「１スロットずつ軽巡→重巡→戦艦or水上機母艦とグレードアップできるようにしてください」）: kind refit はドックの艦の改装（dock・tier。core/raid-docks）。
 //   札には出ない（ドックの行が出す）・最終段の戦艦と水上機母艦はどちらか 1 つ（片方を持てばもう片方は交換できない＝purchaseAlly の locked）。
+// v0.13.1 IP3（ユーザーの決め U-A22・U-A23）: 補強は艦級ごと（tier。駆逐艦 dd・軽巡 cl・重巡 ca・戦艦 bb・水上機母艦 av）に 2 本の段の鎖（特別の強化と応急修理。RAID_TIER_UPGRADE_KINDS）。
+//   鎖は (tier, 効きの形) で分ける・軽巡から上の Lv1 は前の品が null で、その艦級へ 1 度でも改装していれば交換できる（raidTierReached。開くだけで閉じない）。
 import { RAID_FINAL_TIERS, type RaidTierId } from './raid-refit';
 import type { RaidOwned } from './raid-progress';
 import { RAID_END_WIN } from './raid-types';
@@ -19,11 +21,28 @@ export const RAID_ALLY_KINDS: readonly RaidAllyKind[] = ['squad', 'destroyer', '
 export const RAID_ALLY_COUNT_KINDS: readonly RaidAllyKind[] = ['squad', 'destroyer'];
 
 /**
- * 補強の効き（v0.10.3）: ally_torpedo_range＝味方の駆逐艦が撃つ距離（raid.json の allies.torpedo_range_m を替える）・ally_hull_factor＝味方の駆逐艦の船体
- * （enemies.json の allies.enemy_id の hull_hp に掛ける）
+ * 補強の効き（v0.10.3）: ally_torpedo_range＝味方の駆逐艦が撃つ距離（raid.json の allies.torpedo_range_m を替える）・ally_hull_factor＝味方の艦級の船体
+ * （enemies.json の艦級の記録＝駆逐艦は allies.enemy_id・ほかは allies.refits.<段>.enemy_id の hull_hp に掛ける）。
+ * v0.13.1 IP3（U-A22）: ally_gun_rate・ally_gun_damage・ally_gun_dispersion＝艦級の記録の砲 gunId の毎分の発・1 発の被害・散布に掛ける・ally_black_cats＝母艦 1 隻のブラックキャットの数
  */
-export type RaidAllyEffect = { readonly kind: 'ally_torpedo_range'; readonly rangeM: number } | { readonly kind: 'ally_hull_factor'; readonly factor: number };
-export const RAID_ALLY_EFFECT_KINDS: readonly RaidAllyEffect['kind'][] = ['ally_torpedo_range', 'ally_hull_factor'];
+export type RaidAllyEffect =
+  | { readonly kind: 'ally_torpedo_range'; readonly rangeM: number }
+  | { readonly kind: 'ally_hull_factor'; readonly factor: number }
+  | { readonly kind: 'ally_gun_rate' | 'ally_gun_damage' | 'ally_gun_dispersion'; readonly gunId: string; readonly factor: number }
+  | { readonly kind: 'ally_black_cats'; readonly count: number };
+export type RaidAllyEffectKind = RaidAllyEffect['kind'];
+export const RAID_ALLY_EFFECT_KINDS: readonly RaidAllyEffectKind[] = ['ally_torpedo_range', 'ally_hull_factor', 'ally_gun_rate', 'ally_gun_damage', 'ally_gun_dispersion', 'ally_black_cats'];
+
+/** 艦級ごとの 2 本の鎖の効きの形（並びが鎖の並び＝特別の強化 → 応急修理。V-S10。v0.13.1 IP3・ユーザーの決め U-A22。数でなく表の形） */
+export const RAID_TIER_UPGRADE_KINDS: Readonly<Record<RaidTierId, readonly [RaidAllyEffectKind, RaidAllyEffectKind]>> = {
+  dd: ['ally_torpedo_range', 'ally_hull_factor'],
+  cl: ['ally_gun_rate', 'ally_hull_factor'],
+  ca: ['ally_gun_damage', 'ally_hull_factor'],
+  bb: ['ally_gun_dispersion', 'ally_hull_factor'],
+  av: ['ally_black_cats', 'ally_hull_factor'],
+};
+/** 1 本の鎖の段の上限（V-S10。応急修理 Lv1〜5・搭載機数 Lv1〜5） */
+export const RAID_UPGRADE_LEVELS_MAX = 5;
 
 export interface RaidAlly {
   readonly id: string;
@@ -38,7 +57,7 @@ export interface RaidAlly {
   readonly shortJa: string;
   /** 補強の効き（v0.10.3。隊と駆逐艦は null） */
   readonly effect: RaidAllyEffect | null;
-  /** 改装（v0.13.1 S2）のドックの番号（1 から）と段。ほかの品は 0 と null */
+  /** 改装（v0.13.1 S2）のドックの番号（1 から）と段。補強（v0.13.1 IP3）は効く艦級の段・dock 0。隊と駆逐艦は 0 と null */
   readonly dock: number;
   readonly tier: RaidTierId | null;
 }
@@ -75,12 +94,15 @@ export function raidOwnedFromAllies(
   };
 }
 
-/** 補強の段の鎖（v0.13.0 IP1）: 効きの形ごとに表の順で並べる（鎖の並びは効きの形が表に初めて出る順）。確保は呼ぶ時だけ（検査・ストアの画面の create・編成の画面の create） */
+/**
+ * 補強の段の鎖（v0.13.0 IP1）: 艦級と効きの形ごと（v0.13.1 IP3）に表の順で並べる（鎖の並びは (艦級, 効きの形) が表に初めて出る順）。
+ * 確保は呼ぶ時だけ（検査・ストアの画面の create・編成の画面の create）
+ */
 export function raidUpgradeChains(allies: readonly RaidAlly[]): RaidAlly[][] {
   const out: RaidAlly[][] = [];
   for (const a of allies) {
     if (a.kind !== 'upgrade' || !a.effect) continue;
-    const chain = out.find((c) => c[0]!.effect!.kind === a.effect!.kind);
+    const chain = out.find((c) => c[0]!.tier === a.tier && c[0]!.effect!.kind === a.effect!.kind);
     if (chain) chain.push(a);
     else out.push([a]);
   }
@@ -97,11 +119,13 @@ export function raidUpgradePrevLevel(a: RaidAlly, req: RaidAlly, allies: readonl
   return 0;
 }
 
-/** 補強の段の強さ（同じ効きの鎖で比べる数＝撃つ距離か船体の倍率） */
+/** 補強の段の強さ（同じ効きの鎖で比べる数＝撃つ距離・機の数・倍率。散布は小さいほど強い＝1 ÷ 倍率。v0.13.1 IP3） */
 export function raidUpgradeStrength(a: RaidAlly): number {
   const e = a.effect;
   if (!e) return 0;
-  return e.kind === 'ally_torpedo_range' ? e.rangeM : e.factor;
+  if (e.kind === 'ally_torpedo_range') return e.rangeM;
+  if (e.kind === 'ally_black_cats') return e.count;
+  return e.kind === 'ally_gun_dispersion' ? 1 / e.factor : e.factor;
 }
 
 /** 持っている補強（鎖ごとに持っている一番上の段だけ＝効く段。鎖の順。v0.10.3・v0.13.0 IP1） */
@@ -139,10 +163,27 @@ export function raidRefitRival(a: RaidAlly, allies: readonly RaidAlly[]): RaidAl
   return allies.find((b) => b.kind === 'refit' && b.dock === a.dock && b.id !== a.id && b.tier !== null && RAID_FINAL_TIERS.includes(b.tier));
 }
 
-/** 前の品をまだ持っていない（交換できない）。v0.13.1 S2: 最終段は同じドックのもう一方を持っていても交換できない（allies を渡した時だけ見る） */
+/**
+ * その艦級へ 1 度でも届いた（v0.13.1 IP3）: 駆逐艦は駆逐艦の品のどれかを持つ・ほかはその段の改装のどれかを持つ（改装は外せない＝開くだけで閉じない。
+ * 重巡へ進んだドックの軽巡の改装も数える）
+ */
+export function raidTierReached(owned: readonly string[], allies: readonly RaidAlly[], tier: RaidTierId): boolean {
+  for (const a of allies) {
+    if (!owned.includes(a.id)) continue;
+    if (tier === 'dd' ? a.kind === 'destroyer' : a.kind === 'refit' && a.tier === tier) return true;
+  }
+  return false;
+}
+
+/**
+ * 前の品をまだ持っていない（交換できない）。v0.13.1 S2: 最終段は同じドックのもう一方を持っていても交換できない（allies を渡した時だけ見る）。
+ * v0.13.1 IP3: 艦級の補強の Lv1（前の品が null）はその艦級へまだ届いていなければ交換できない（allies を渡した時だけ見る）
+ */
 export function raidAllyLocked(owned: readonly string[], a: RaidAlly, allies?: readonly RaidAlly[]): boolean {
   if (a.requires !== null && !owned.includes(a.requires)) return true;
-  const rival = allies === undefined ? undefined : raidRefitRival(a, allies);
+  if (allies === undefined) return false;
+  if (a.kind === 'upgrade' && a.requires === null && a.tier !== null && !raidTierReached(owned, allies, a.tier)) return true;
+  const rival = raidRefitRival(a, allies);
   return rival !== undefined && owned.includes(rival.id);
 }
 

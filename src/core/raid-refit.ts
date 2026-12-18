@@ -21,6 +21,9 @@ export const RAID_FINAL_TIERS: readonly RaidTierId[] = ['bb', 'av'];
 /** 改装の前の段（cl は駆逐艦の後・ca は cl の後・bb と av はどちらも ca の後） */
 export const RAID_TIER_BEFORE: Readonly<Record<Exclude<RaidTierId, 'dd'>, RaidTierId>> = { cl: 'dd', ca: 'cl', bb: 'ca', av: 'ca' };
 
+/** 母艦 1 隻のブラックキャットの数の上限（検査の範囲。ストアの搭載機数 Lv5 の 7 機の上。v0.13.1 IP3） */
+export const RAID_BLACK_CATS_MAX = 8;
+
 /** 艦種（記録の ship_class）の列。砲の段の gun_target_classes が使ってよい値 */
 export const RAID_TARGET_CLASSES = ['destroyer', 'light_cruiser', 'seaplane_tender', 'heavy_cruiser', 'battleship'] as const;
 
@@ -126,7 +129,7 @@ export function raidRefitsFromData(R: RaidDataReader, allies: Rec): RaidRefitRul
   const avr = R.block(root, 'av', ['enemy_id', 'detect_factor', 'torpedo_hits_to_sink', 'black_cats', 'speed_factor'], 'allies.refits.av');
   const av: RaidTenderRule = {
     enemyId: R.str(avr, 'enemy_id', 'allies.refits.av'), detectFactor: R.pos(avr, 'detect_factor', 'allies.refits.av'),
-    torpedoHitsToSink: R.num(avr, 'torpedo_hits_to_sink', 'allies.refits.av', 1, 8, true), blackCats: R.num(avr, 'black_cats', 'allies.refits.av', 1, 4, true),
+    torpedoHitsToSink: R.num(avr, 'torpedo_hits_to_sink', 'allies.refits.av', 1, 8, true), blackCats: R.num(avr, 'black_cats', 'allies.refits.av', 1, RAID_BLACK_CATS_MAX, true),
     speedFactor: R.num(avr, 'speed_factor', 'allies.refits.av', 0.1, 1),
   };
   const c = R.block(root, 'black_cat', CAT_KEYS, 'allies.refits.black_cat');
