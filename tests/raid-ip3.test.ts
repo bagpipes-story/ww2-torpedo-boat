@@ -260,8 +260,10 @@ describe('絵の層の作り（systems/raid-art）', () => {
     expect(s).toContain('this.mainColumns.update(realDt);');
     expect(s).toContain('this.mainColumns.destroy();');
     const ctor = s.slice(s.indexOf('  constructor('), s.indexOf('  muzzle('));
-    expect(ctor.split('new TorpedoColumnFx(').length - 1).toBe(1);
-    expect(s.split('new TorpedoColumnFx(').length - 1).toBe(1);
+    // v0.13.1 IP3: 2 つ目はブラックキャットの爆弾の外れの白い水柱（水上機母艦のいる夜だけ）
+    expect(s).toContain('this.bombColumns = w.cats !== null ? new TorpedoColumnFx(scene, RAID_BOMB_COLUMN_SLOTS) : null;');
+    expect(ctor.split('new TorpedoColumnFx(').length - 1).toBe(2);
+    expect(s.split('new TorpedoColumnFx(').length - 1).toBe(2);
   });
   it('splash-pool は IP2 の前（大きさの倍の引数なし）に戻した', () => {
     expect(code('src/systems/splash-pool.ts')).toContain('splash(x: number, y: number, hit: boolean): void {');

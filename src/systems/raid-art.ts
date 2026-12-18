@@ -6,11 +6,13 @@
 // v0.10.1 IP2: 扶桑型・最上の主砲（味方の駆逐艦がいる夜の main の組）は閃光を config/raid-art-config の倍で大きく（閃光の大きさは置くたびに書く。水柱は IP3 で下の柱に）。
 // v0.10.1 IP3（ユーザーの要望 2026-12-06「戦艦の主砲の水柱はもっと大きく差別化してください。」）: 主砲の外れ弾は魚雷の命中と同じ高い水柱（systems/torpedo-column-fx の 2 つ目・
 //   枠 RAID_MAIN_COLUMN_SLOTS）を砲ごとの大きさで（35.6 cm は 0.6 倍・20.3 cm は 0.4 倍・v0.10.4 S0 の大和型の 46 cm は 0.75 倍）立てて大きい水柱の音、直撃は爆発の大きい版を砲ごとの大きさで（近ければ揺らす）。
+// v0.13.1 IP3（ユーザーの言葉 2026-12-18「ブラックキャットの爆撃が外れても…爆発のグラフィックが表示されている」）: ブラックキャットの爆弾の外れは白い水柱（torpedo-column-fx の 3 つ目の使い手＝
+//   枠 RAID_BOMB_COLUMN_SLOTS。水上機母艦のいる夜だけ作る）と大きい水柱の音（前は水柱のプールの橙の命中の飛沫＝爆発に見えた）。
 // v0.10.1 S1b: 殴り込みに曲は無い（S1a の設計の既定）＝作る時にメニューの曲を止める（Title → 編成の画面から来ると鳴っている。戻る編成の画面がまたメニューの曲を頼む）。
 import type Phaser from 'phaser';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
 import {
-  RAID_BOMB_BLAST_SIZE, RAID_MAIN_COLUMN_SLOTS, RAID_PLANE_DOWN_SIZE, RAID_MAIN_MUZZLE_SCALE, RAID_MAIN_SHELL_ART, RAID_MAIN_SHELL_ART_FALLBACK, RAID_MUZZLE_POOL, RAID_SHAKE_NEAR_M, RAID_SPLASH_POOL,
+  RAID_BOMB_BLAST_SIZE, RAID_BOMB_COLUMN_SLOTS, RAID_MAIN_COLUMN_SLOTS, RAID_PLANE_DOWN_SIZE, RAID_MAIN_MUZZLE_SCALE, RAID_MAIN_SHELL_ART, RAID_MAIN_SHELL_ART_FALLBACK, RAID_MUZZLE_POOL, RAID_SHAKE_NEAR_M, RAID_SPLASH_POOL,
 } from '../config/raid-art-config';
 import { HIT_SHAKE_INTENSITY, HIT_SHAKE_MS, MUZZLE_FLASH_LIFETIME_S, MUZZLE_FLASH_SCALE, MUZZLE_FLASH_TINT, SPLASH_SCALE_HIT, SPLASH_SCALE_MISS } from '../config/ui-config';
 import type { RaidWorld } from '../core/raid-types';
@@ -53,6 +55,8 @@ export class RaidArt implements RaidFxOut {
   private readonly tdef: TorpedoDefenseFx | null;
   /** v0.10.1 IP3: 主砲の外れ弾の高い水柱 */
   private readonly mainColumns: TorpedoColumnFx;
+  /** v0.13.1 IP3: ブラックキャットの爆弾の外れの白い水柱（水上機母艦のいない夜は null） */
+  private readonly bombColumns: TorpedoColumnFx | null;
   private readonly views: RaidArtViews;
   private readonly flashes: Phaser.GameObjects.Image[] = [];
   private readonly flashAge = new Float32Array(RAID_MUZZLE_POOL).fill(Infinity);
@@ -75,6 +79,7 @@ export class RaidArt implements RaidFxOut {
     this.magazine = MagazineFx.of(this.explosions, this.views.magazine);
     this.tdef = TorpedoDefenseFx.of(scene, this.explosions, this.views.tdef);
     this.mainColumns = new TorpedoColumnFx(scene, RAID_MAIN_COLUMN_SLOTS);
+    this.bombColumns = w.cats !== null ? new TorpedoColumnFx(scene, RAID_BOMB_COLUMN_SLOTS) : null;
     for (let i = 0; i < RAID_MUZZLE_POOL; i++) this.flashes.push(scene.add.image(0, 0, TEXTURE_KEYS.muzzleFlash).setTint(MUZZLE_FLASH_TINT).setScale(MUZZLE_FLASH_SCALE / RENDER_SCALE).setDepth(DEPTH.effects).setVisible(false));
     registerSfxListener(this.listener); // 音の聞き手はカメラが追う点（乗っている隊の隊長艇。読むだけ）
     sfxMusic(MUSIC_CTX_NONE); // 殴り込みに曲は無い（v0.10.1 S1b。編成の画面から来た時のメニューの曲を止める）
@@ -117,6 +122,12 @@ export class RaidArt implements RaidFxOut {
   bombBurst(x: number, y: number): void {
     this.explosions.play(x, y, false, false, RAID_BOMB_BLAST_SIZE);
     this.shakeNear(x, y);
+  }
+
+  /** v0.13.1 IP3: ブラックキャットの爆弾の外れ（的の艦の脇に白い水柱と大きい水柱の音。systems/raid-cat-view から） */
+  bombColumn(x: number, y: number, size: number): void {
+    (this.bombColumns ?? this.mainColumns).play(x, y, size);
+    sfxAt('splash_l', x, y);
   }
 
   /** v0.10.4 S2b: 照明弾が開いた音・爆弾の落ちる音（任務と同じ flare_pop・bomb_fall と冷却。systems/raid-air-view から） */
@@ -173,6 +184,7 @@ export class RaidArt implements RaidFxOut {
     this.magazine?.update(realDt);
     this.tdef?.update(realDt);
     this.mainColumns.update(realDt);
+    this.bombColumns?.update(realDt);
     this.damageSmoke?.update(realDt);
     this.fire.update(realDt);
     this.sink.update(realDt);
@@ -205,6 +217,7 @@ export class RaidArt implements RaidFxOut {
     this.sparks.destroy();
     this.tdef?.destroy();
     this.mainColumns.destroy();
+    this.bombColumns?.destroy();
     for (const f of this.flashes) f.destroy();
     this.flashes.length = 0;
   }

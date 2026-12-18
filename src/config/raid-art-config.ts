@@ -75,6 +75,13 @@ export const RAID_ENEMY_WAKE_DOT_POOL = 120;
  */
 export const RAID_FLARE_ALPHA_FACTOR = 0.7;
 export const RAID_BOMB_BLAST_SIZE = 0.5;
+/**
+ * v0.13.1 IP3（ユーザーの言葉 2026-12-18「ブラックキャットの爆撃が外れても水面で水柱ではなく爆発のグラフィックが表示されているような気がします」）: ブラックキャット（味方の水上機母艦の機）の
+ * 爆弾の外れは的の艦の脇に白い水柱（systems/torpedo-column-fx。魚雷の命中の柱＝高さ 190 m の倍＝約 86 m。主砲の 35.6 cm の 0.6 より小さい）。当たりは今までどおり RAID_BOMB_BLAST_SIZE の爆発。
+ * 柱の枠は水上機母艦のいる夜だけ作る（尽きれば一番古い枠を使い直す）。設計の既定（画面写しで確かめた見え方）
+ */
+export const RAID_CAT_BOMB_COLUMN = 0.45;
+export const RAID_BOMB_COLUMN_SLOTS = 8;
 
 /** v0.10.4 S2b: 撃墜した水上機の空中の爆発（大きい爆発の倍。小さめ） */
 export const RAID_PLANE_DOWN_SIZE = 0.35;

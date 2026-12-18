@@ -1,7 +1,8 @@
 // 殴り込みの水上機母艦のブラックキャットの絵（v0.13.1 S2。ユーザーの決め U-A20「照明弾と嫌がらせ（推奨）」。core/raid-blackcat の状態を読むだけ＝世界は 1 ビットも変えない・乱数を引かない）。
 // 機（黒い PBY の絵 1 枚＝assets/ally-tier-art。母艦の上で待つ間は隠す）・投下の瞬間（systems/raid-fx-bridge の catOut の口）に落下傘の照明弾の光（敵の水上機の照明弾と同じ星弾の絵を
 // 白っぽい色で。芯の小さな光が機の向きへ漂い、flare_s の間に薄れる）と照明弾の音。v0.13.1 IP2（ユーザーの言葉「爆撃するように」）: 投下で爆弾が機の点から的の艦の脇へ落ちていき
-// （敵の水上機の爆弾と同じ灰色の輪が大きくなる・落ちる音）、着いた時（core の onCatBomb）に当たれば艦の上で爆発・外れは艦の脇の水柱。照明弾と爆弾の枠は機 1 機ぶんを作る時だけ確保し、
+// （敵の水上機の爆弾と同じ灰色の輪が大きくなる・落ちる音）、着いた時（core の onCatBomb）に当たれば艦の上で爆発・外れは艦の脇の白い水柱（v0.13.1 IP3。前は水柱のプールの橙の
+// 命中の飛沫＝爆発に見えた）。照明弾と爆弾の枠は機 1 機ぶんを作る時だけ確保し、
 // 投下では古い枠から使い回す。毎フレームは位置・向き・濃さと、見える・見えないが変わった時だけ setVisible。水上機母艦のいない夜は作らない（raid-scene）。
 import type Phaser from 'phaser';
 import { ensureBlackCatTexture } from '../assets/ally-tier-art';
@@ -10,7 +11,7 @@ import {
   BLACK_CAT_TEX_DENSITY,
 } from '../config/ally-tier-art-config';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
-import { RAID_FLARE_ALPHA_FACTOR } from '../config/raid-art-config';
+import { RAID_CAT_BOMB_COLUMN, RAID_FLARE_ALPHA_FACTOR } from '../config/raid-art-config';
 import { BOMB_SCALE_FROM, BOMB_SCALE_TO, BOMB_TINT, STARSHELL_ALPHA, STARSHELL_TEX_RADIUS_UNITS } from '../config/ui-config';
 import { CAT_PH_WAIT } from '../core/raid-blackcat';
 import type { RaidWorld } from '../core/raid-types';
@@ -19,7 +20,7 @@ import type { RaidCatOut } from './raid-fx-bridge';
 
 /** 投下の見た目と音の口（systems/raid-art） */
 export interface RaidCatArt {
-  splash(x: number, y: number, hit: boolean): void;
+  bombColumn(x: number, y: number, size: number): void;
   bombBurst(x: number, y: number): void;
   flareSound(x: number, y: number): void;
   bombFallSound(x: number, y: number): void;
@@ -98,11 +99,11 @@ export class RaidCatView implements RaidCatOut {
 
   private readonly pt = { x: 0, y: 0 };
 
-  /** v0.13.1 IP2: 爆弾が着いた（当たれば艦の上で爆発・外れは艦の脇の大きい水柱）。落ちていく絵を隠す */
+  /** v0.13.1 IP2: 爆弾が着いた（当たれば艦の上で爆発・外れは艦の脇の白い水柱＝v0.13.1 IP3）。落ちていく絵を隠す */
   catBomb(cat: number, ship: number, bomb: number, hit: boolean): void {
     this.aim(cat, ship, bomb, hit ? BLACK_CAT_BOMB_HIT_SPREAD : 1, this.pt);
     if (hit) this.art.bombBurst(this.pt.x, this.pt.y);
-    else this.art.splash(this.pt.x, this.pt.y, true);
+    else this.art.bombColumn(this.pt.x, this.pt.y, RAID_CAT_BOMB_COLUMN);
     const img = this.bombs[cat * this.perCat + bomb];
     if (img) img.setVisible(false);
     if (bomb === this.perCat - 1) this.dropAt[cat] = NaN;
@@ -111,7 +112,7 @@ export class RaidCatView implements RaidCatOut {
   /** 発進（systems/raid-fx-bridge から）: 絵は毎フレームの update が段を見て出す */
   catLaunch(_cat: number): void {}
 
-  /** 投下: 落下傘の照明弾（古い枠から）・的の艦の脇の水柱 2 つ・照明弾の音 */
+  /** 投下: 落下傘の照明弾（古い枠から）・爆弾が落ち始める（着弾は catBomb）・照明弾と落ちる音 */
   catDrop(cat: number, ship: number, x: number, y: number): void {
     const n = this.flareOn.length;
     if (n === 0) return;
