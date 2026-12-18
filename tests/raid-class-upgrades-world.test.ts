@@ -24,15 +24,15 @@ const FROZEN = deepFreeze(JSON.parse(JSON.stringify(gameData)) as GameData);
 
 describe('出撃の写し（config/raid-class-upgrades・raid-loadout の applyRaidUpgrades）', () => {
   const hullOf = (ids: readonly string[], t: RaidTierId): number => raidHullHp(applyRaidUpgrades(FROZEN, ids), raidTierRecordId(RULES, t));
-  it('応急修理 Lv1〜5 は艦級の記録の船体（元の 1.5〜3.5 倍・四捨五入）。駆逐艦には効かない', () => {
-    const want: Record<Exclude<RaidTierId, 'dd'>, number[]> = { cl: [1350, 1800, 2250, 2700, 3150], ca: [1650, 2200, 2750, 3300, 3850], bb: [3300, 4400, 5500, 6600, 7700], av: [1200, 1600, 2000, 2400, 2800] };
+  it('応急修理 Lv1〜5 は艦級の記録の船体（軽巡・重巡・戦艦は元の 1.2〜2 倍・水上機母艦は 1.5〜3.5 倍＝v0.13.1 IP3-3 の較正・四捨五入）。駆逐艦には効かない', () => {
+    const want: Record<Exclude<RaidTierId, 'dd'>, number[]> = { cl: [1080, 1260, 1440, 1620, 1800], ca: [1320, 1540, 1760, 1980, 2200], bb: [2640, 3080, 3520, 3960, 4400], av: [1200, 1600, 2000, 2400, 2800] };
     for (const t of ['cl', 'ca', 'bb', 'av'] as const) {
       expect(lvIds(`raid_${t}_repair`, 5).map((id) => hullOf([id], t)), t).toEqual(want[t]);
       expect(hullOf(lvIds(`raid_${t}_repair`, 5), t), t).toBe(want[t][4]); // 重ねて掛けない
       expect(hullOf(lvIds(`raid_${t}_repair`, 5), 'dd'), t).toBe(300); // v0.13.1 IP3 の前は us_destroyer に掛かっていた
     }
     expect(hullOf(['raid_dd_repair_3', 'raid_cl_repair_5'], 'dd')).toBe(750);
-    expect(hullOf(['raid_dd_repair_3', 'raid_cl_repair_5'], 'cl')).toBe(3150);
+    expect(hullOf(['raid_dd_repair_3', 'raid_cl_repair_5'], 'cl')).toBe(1800);
   });
   it('速射・超重量弾・射撃レーダー・搭載機数（ほかの砲と値はそのまま）', () => {
     const rof = (id: string, gun: string) => gunOf(applyRaidUpgrades(FROZEN, [id]), 'us_cruiser_cleveland', gun)['rof_per_min'];
@@ -41,7 +41,7 @@ describe('出撃の写し（config/raid-class-upgrades・raid-loadout の applyR
     const dmg = (id: string) => gunOf(applyRaidUpgrades(FROZEN, [id]), 'us_cruiser_baltimore', 'main_203mm')['damage'];
     expect(lvIds('raid_ca_shell', 3).map(dmg)).toEqual([105, 114, 124]);
     const disp = (id: string) => gunOf(applyRaidUpgrades(FROZEN, [id]), 'us_battleship_north_carolina', 'main_406mm')['dispersion_m'];
-    expect(lvIds('raid_bb_radar', 3).map(disp)).toEqual([270, 240, 210]);
+    expect(lvIds('raid_bb_radar', 3).map(disp)).toEqual([276, 258, 240]); // v0.13.1 IP3-3 の較正（270・240・210 から）
     expect(gunOf(applyRaidUpgrades(FROZEN, ['raid_bb_radar_3']), 'us_battleship_north_carolina', 'main_406mm')['damage']).toBe(150);
     for (const [k, id] of lvIds('raid_av_cats', 5).entries()) {
       const r = getRaidRules(applyRaidUpgrades(FROZEN, [id])).allies.refits;
@@ -50,10 +50,10 @@ describe('出撃の写し（config/raid-class-upgrades・raid-loadout の applyR
     }
     // 値の読み口（ストアの行が使う）
     expect([raidUpgradeBase(gameData, RULES, ally('raid_cl_rapid')), raidUpgradeValue(gameData, RULES, ally('raid_cl_rapid_2'))]).toEqual([8, 10]);
-    expect([raidUpgradeBase(gameData, RULES, ally('raid_bb_radar')), raidUpgradeValue(gameData, RULES, ally('raid_bb_radar_3'))]).toEqual([300, 210]);
+    expect([raidUpgradeBase(gameData, RULES, ally('raid_bb_radar')), raidUpgradeValue(gameData, RULES, ally('raid_bb_radar_3'))]).toEqual([300, 240]);
     expect([raidUpgradeBase(gameData, RULES, ally('raid_av_cats')), raidUpgradeValue(gameData, RULES, ally('raid_av_cats_5'))]).toEqual([2, 7]);
     expect([raidUpgradeBase(gameData, RULES, ally('raid_dd_far')), raidUpgradeValue(gameData, RULES, ally('raid_dd_far'))]).toEqual([3300, 3800]);
-    expect([raidUpgradeBase(gameData, RULES, ally('raid_ca_repair')), raidUpgradeValue(gameData, RULES, ally('raid_ca_repair_5'))]).toEqual([1100, 3850]);
+    expect([raidUpgradeBase(gameData, RULES, ally('raid_ca_repair')), raidUpgradeValue(gameData, RULES, ally('raid_ca_repair_5'))]).toEqual([1100, 2200]);
   });
   it('copy-on-write: base（深く freeze）は書き換えない・替えない記録は同じ物・駆逐艦の補強が無ければ us_destroyer も同じ物・検査を通る', () => {
     const d = applyRaidUpgrades(FROZEN, CLASS_IDS);
@@ -116,18 +116,18 @@ describe('出撃の写し（config/raid-class-upgrades・raid-loadout の applyR
 });
 
 describe('夜の設定と世界（世界のコードは変えない）', () => {
-  it('軽巡の主砲は毎分 12 発/門・戦艦の主砲の散布 210 m（観測の下 157.5 m）・母艦 1 隻の機 7・軽巡の船体 3,150', () => {
+  it('軽巡の主砲は毎分 12 発/門・戦艦の主砲の散布 240 m（観測の下 180 m）・母艦 1 隻の機 7・軽巡の船体 1,800', () => {
     const d = applyRaidUpgrades(gameData, ['raid_cl_rapid_3', 'raid_bb_radar_3', 'raid_av_cats_5', 'raid_cl_repair_5']);
     const s = buildRaidSetup(d, 1);
     const g = (k: number, id: string) => s.allyKits[k]!.gunnery.guns.find((x) => x.id === id)!;
     expect([g(RAID_TIER_CL, 'main_152mm').roundsPerMinPerGun, g(RAID_TIER_CL, 'sec_127mm').roundsPerMinPerGun]).toEqual([12, 10]);
-    expect(g(RAID_TIER_BB, 'main_406mm').dispersionM).toBe(210);
-    expect(s.allySpotted[RAID_TIER_BB]!.guns.find((x) => x.id === 'main_406mm')!.dispersionM).toBeCloseTo(157.5, 9);
+    expect(g(RAID_TIER_BB, 'main_406mm').dispersionM).toBe(240);
+    expect(s.allySpotted[RAID_TIER_BB]!.guns.find((x) => x.id === 'main_406mm')!.dispersionM).toBeCloseTo(180, 9);
     expect(g(RAID_TIER_CA, 'main_203mm').damage).toBe(95);
     expect(s.allyTiers[RAID_TIER_AV]!.blackCats).toBe(7);
-    expect(s.allyKits[RAID_TIER_CL]!.hullHp).toBe(3150);
+    expect(s.allyKits[RAID_TIER_CL]!.hullHp).toBe(1800);
     const w = createRaidWorld(s, raidForceOf(1, 1, 'auto', [1], [RAID_TIER_CL]), 1);
-    expect(w.allies[0]!.maxHp).toBe(3150);
+    expect(w.allies[0]!.maxHp).toBe(1800);
   });
   it('搭載機数 Lv5: 母艦 1 隻は 20 + k·24/7 秒・母艦 t の最初の機は今と同じ 20 + 24t 秒', () => {
     const s = buildRaidSetup(applyRaidUpgrades(gameData, ['raid_av_cats_5']), 1);
@@ -146,7 +146,7 @@ describe('夜の設定と世界（世界のコードは変えない）', () => {
     for (const stage of [1, 10, 18]) {
       const a = buildRaidSetup(gameData, stage);
       const b = buildRaidSetup(d, stage);
-      expect([b.allyKits[RAID_TIER_CL]!.hullHp, b.allyTiers[RAID_TIER_AV]!.blackCats, b.allyKits[0]!.hullHp]).toEqual([3150, 7, a.allyKits[0]!.hullHp]); // 写しは替わっている（駆逐艦の段だけ同じ）
+      expect([b.allyKits[RAID_TIER_CL]!.hullHp, b.allyTiers[RAID_TIER_AV]!.blackCats, b.allyKits[0]!.hullHp]).toEqual([1800, 7, a.allyKits[0]!.hullHp]); // 写しは替わっている（駆逐艦の段だけ同じ）
       for (const [sq, dd] of [[4, 2], [8, 4]] as const) {
         const force = raidForceOf(sq, dd, 'auto', Array.from({ length: dd }, (_, k) => k + 1), Array.from({ length: dd }, () => 0));
         for (const seed of [1, 2, 3]) expect(JSON.stringify(runRaidNight(b, force, seed)), `${stage} ${sq}+${dd} ${seed}`).toBe(JSON.stringify(runRaidNight(a, force, seed)));

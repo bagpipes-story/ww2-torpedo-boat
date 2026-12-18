@@ -1,7 +1,7 @@
 // 殴り込みの艦級の補強（v0.13.1 IP3。ユーザーの決め U-A22「艦級ごとの改良」＝軽巡 速射・重巡 超重量弾・戦艦 射撃レーダー・水上機母艦 搭載機数 Lv1〜5、どの艦級も応急修理。
 // U-A23「艦級ごと」＝1 回買えばその艦級のどのドックの艦にも効く）: data/store.json の 34 品（値・値段・鎖）・壊れた表の検査（V-S8・V-S10）・鎖と強さ・艦級へ届いたかの門。
 // 出撃の写し・ストアの説明の値・夜の設定と世界は tests/raid-class-upgrades-world、説明の数は tests/raid-class-levels（道具は tests/raid-class-kit。v0.13.1 IP3 の見直しで分けた）。
-// 値段と倍率は設計の既定（CLAUDE.md §2「殴り込みモード」。v0.13.1 IP3 の較正で替われば data と一緒にここも替える）。
+// 値段と倍率は設計の既定（CLAUDE.md §2「殴り込みモード」。v0.13.1 IP3-3 の較正で値段・応急修理の倍率・射撃レーダーの倍率を替えた）。
 import { describe, expect, it } from 'vitest';
 import { gameData, type GameData } from '../src/config/game-data';
 import { getRaidAllyCatalogue } from '../src/config/raid-store-data';
@@ -51,34 +51,36 @@ function wrapLines(text: string, px: number, width: number): number {
 const digits = (s: string): string[] => (s.match(/\d[\d,.]*\d|\d/g) ?? []).sort();
 
 describe('表（data/store.json の艦級の補強 34 品）', () => {
-  it('並び・艦級・名・値段・前の品・効き（値段と倍率は設計の既定）。全部で 67 品・計 1,234,500 点', () => {
+  it('並び・艦級・名・値段・前の品・効き（値段と倍率は設計の既定）。全部で 67 品・計 1,282,500 点', () => {
     const rows = ALLIES.filter((a) => a.kind === 'upgrade' && a.tier !== 'dd');
     expect(rows.map((a) => [a.id, a.tier, a.price, a.requires])).toEqual([
-      ['raid_cl_rapid', 'cl', 9000, null], ['raid_cl_rapid_2', 'cl', 12000, 'raid_cl_rapid'], ['raid_cl_rapid_3', 'cl', 15000, 'raid_cl_rapid_2'],
-      ['raid_cl_repair', 'cl', 6000, null], ['raid_cl_repair_2', 'cl', 9000, 'raid_cl_repair'], ['raid_cl_repair_3', 'cl', 12000, 'raid_cl_repair_2'],
-      ['raid_cl_repair_4', 'cl', 15000, 'raid_cl_repair_3'], ['raid_cl_repair_5', 'cl', 18000, 'raid_cl_repair_4'],
-      ['raid_ca_shell', 'ca', 12000, null], ['raid_ca_shell_2', 'ca', 15000, 'raid_ca_shell'], ['raid_ca_shell_3', 'ca', 18000, 'raid_ca_shell_2'],
-      ['raid_ca_repair', 'ca', 9000, null], ['raid_ca_repair_2', 'ca', 12000, 'raid_ca_repair'], ['raid_ca_repair_3', 'ca', 15000, 'raid_ca_repair_2'],
-      ['raid_ca_repair_4', 'ca', 18000, 'raid_ca_repair_3'], ['raid_ca_repair_5', 'ca', 21000, 'raid_ca_repair_4'],
-      ['raid_bb_radar', 'bb', 15000, null], ['raid_bb_radar_2', 'bb', 18000, 'raid_bb_radar'], ['raid_bb_radar_3', 'bb', 21000, 'raid_bb_radar_2'],
-      ['raid_bb_repair', 'bb', 12000, null], ['raid_bb_repair_2', 'bb', 15000, 'raid_bb_repair'], ['raid_bb_repair_3', 'bb', 18000, 'raid_bb_repair_2'],
-      ['raid_bb_repair_4', 'bb', 21000, 'raid_bb_repair_3'], ['raid_bb_repair_5', 'bb', 24000, 'raid_bb_repair_4'],
+      ['raid_cl_rapid', 'cl', 15000, null], ['raid_cl_rapid_2', 'cl', 18000, 'raid_cl_rapid'], ['raid_cl_rapid_3', 'cl', 21000, 'raid_cl_rapid_2'],
+      ['raid_cl_repair', 'cl', 12000, null], ['raid_cl_repair_2', 'cl', 15000, 'raid_cl_repair'], ['raid_cl_repair_3', 'cl', 18000, 'raid_cl_repair_2'],
+      ['raid_cl_repair_4', 'cl', 21000, 'raid_cl_repair_3'], ['raid_cl_repair_5', 'cl', 24000, 'raid_cl_repair_4'],
+      ['raid_ca_shell', 'ca', 14000, null], ['raid_ca_shell_2', 'ca', 17000, 'raid_ca_shell'], ['raid_ca_shell_3', 'ca', 20000, 'raid_ca_shell_2'],
+      ['raid_ca_repair', 'ca', 11000, null], ['raid_ca_repair_2', 'ca', 14000, 'raid_ca_repair'], ['raid_ca_repair_3', 'ca', 17000, 'raid_ca_repair_2'],
+      ['raid_ca_repair_4', 'ca', 20000, 'raid_ca_repair_3'], ['raid_ca_repair_5', 'ca', 23000, 'raid_ca_repair_4'],
+      ['raid_bb_radar', 'bb', 13000, null], ['raid_bb_radar_2', 'bb', 16000, 'raid_bb_radar'], ['raid_bb_radar_3', 'bb', 19000, 'raid_bb_radar_2'],
+      ['raid_bb_repair', 'bb', 10000, null], ['raid_bb_repair_2', 'bb', 13000, 'raid_bb_repair'], ['raid_bb_repair_3', 'bb', 16000, 'raid_bb_repair_2'],
+      ['raid_bb_repair_4', 'bb', 19000, 'raid_bb_repair_3'], ['raid_bb_repair_5', 'bb', 22000, 'raid_bb_repair_4'],
       ['raid_av_cats', 'av', 12000, null], ['raid_av_cats_2', 'av', 15000, 'raid_av_cats'], ['raid_av_cats_3', 'av', 18000, 'raid_av_cats_2'],
       ['raid_av_cats_4', 'av', 21000, 'raid_av_cats_3'], ['raid_av_cats_5', 'av', 24000, 'raid_av_cats_4'],
       ['raid_av_repair', 'av', 9000, null], ['raid_av_repair_2', 'av', 12000, 'raid_av_repair'], ['raid_av_repair_3', 'av', 15000, 'raid_av_repair_2'],
       ['raid_av_repair_4', 'av', 18000, 'raid_av_repair_3'], ['raid_av_repair_5', 'av', 21000, 'raid_av_repair_4'],
     ]);
     const f = (head: string, n: number, e: (k: number) => object) => lvIds(head, n).map((id, k) => [id, e(k)]);
-    const hull = [1.5, 2, 2.5, 3, 3.5];
+    // 応急修理の 1 段の足し: 軽巡・重巡・戦艦は元の船体の 0.2 倍・水上機母艦は駆逐艦と同じ 0.5 倍（v0.13.1 IP3-3 の較正）
+    const hull = [1.2, 1.4, 1.6, 1.8, 2];
+    const hullAv = [1.5, 2, 2.5, 3, 3.5];
     expect(rows.map((a) => [a.id, a.effect])).toEqual([
       ...f('raid_cl_rapid', 3, (k) => ({ kind: 'ally_gun_rate', gunId: 'main_152mm', factor: [1.125, 1.25, 1.5][k] })),
       ...f('raid_cl_repair', 5, (k) => ({ kind: 'ally_hull_factor', factor: hull[k] })),
       ...f('raid_ca_shell', 3, (k) => ({ kind: 'ally_gun_damage', gunId: 'main_203mm', factor: [1.1, 1.2, 1.3][k] })),
       ...f('raid_ca_repair', 5, (k) => ({ kind: 'ally_hull_factor', factor: hull[k] })),
-      ...f('raid_bb_radar', 3, (k) => ({ kind: 'ally_gun_dispersion', gunId: 'main_406mm', factor: [0.9, 0.8, 0.7][k] })),
+      ...f('raid_bb_radar', 3, (k) => ({ kind: 'ally_gun_dispersion', gunId: 'main_406mm', factor: [0.92, 0.86, 0.8][k] })),
       ...f('raid_bb_repair', 5, (k) => ({ kind: 'ally_hull_factor', factor: hull[k] })),
       ...f('raid_av_cats', 5, (k) => ({ kind: 'ally_black_cats', count: k + 3 })),
-      ...f('raid_av_repair', 5, (k) => ({ kind: 'ally_hull_factor', factor: hull[k] })),
+      ...f('raid_av_repair', 5, (k) => ({ kind: 'ally_hull_factor', factor: hullAv[k] })),
     ]);
     // 名「軽巡の速射 Lv1」・短い名「軽巡 速射 Lv1」・dock 0
     expect([ally('raid_cl_rapid').nameJa, ally('raid_cl_rapid').shortJa, ally('raid_av_cats_5').nameJa, ally('raid_bb_radar_3').shortJa]).toEqual(['軽巡の速射 Lv1', '軽巡 速射 Lv1', '水上機母艦の搭載機数 Lv5', '戦艦 射撃レーダー Lv3']);
@@ -86,8 +88,8 @@ describe('表（data/store.json の艦級の補強 34 品）', () => {
     // 駆逐艦の補強 6 品は tier dd
     expect(ALLIES.filter((a) => a.tier === 'dd').map((a) => a.id)).toEqual(DD_UPS);
     expect(ALLIES.length).toBe(67);
-    expect(rows.reduce((s, a) => s + a.price, 0)).toBe(525000);
-    expect(ALLIES.reduce((s, a) => s + a.price, 0)).toBe(1234500);
+    expect(rows.reduce((s, a) => s + a.price, 0)).toBe(573000); // v0.13.1 IP3-3 の較正（525,000 から）
+    expect(ALLIES.reduce((s, a) => s + a.price, 0)).toBe(1282500);
     expect(ALLIES.filter((a) => a.kind !== 'upgrade' && a.kind !== 'refit').reduce((s, a) => s + a.price, 0)).toBe(183500);
     // 1 段ごとの値上がりは +3,000（設計の既定）・特別の強化は同じ艦級の応急修理 Lv2 の値段から
     for (const chain of raidUpgradeChains(ALLIES).filter((c) => c[0]!.tier !== 'dd')) for (let k = 1; k < chain.length; k++) expect(chain[k]!.price - chain[k - 1]!.price, chain[k]!.id).toBe(3000);
@@ -110,8 +112,8 @@ describe('表（data/store.json の艦級の補強 34 品）', () => {
       }
       expect(digits(en!.name), id).toEqual(digits(ally(id).nameJa));
     }
-    expect(RAID_ALLY_EN['raid_cl_repair_2']!.desc).toBe('Every light cruiser in your docks: hull ×2 of stock (Lv1 1,350 → 1,800). 2 Type 93 torpedoes still sink one. Always active once owned');
-    expect(ally('raid_cl_repair_2').descJa).toBe('ドックの軽巡の船体を元の 2 倍にする（Lv1 の 1,350 → 1,800）。 九三式は今と同じく 2 本で沈む。 どのドックの軽巡にも効く・持っていればいつも効く');
+    expect(RAID_ALLY_EN['raid_cl_repair_2']!.desc).toBe('Every light cruiser in your docks: hull ×1.4 of stock (Lv1 1,080 → 1,260). 2 Type 93 torpedoes still sink one. Always active once owned');
+    expect(ally('raid_cl_repair_2').descJa).toBe('ドックの軽巡の船体を元の 1.4 倍にする（Lv1 の 1,080 → 1,260）。 九三式は今と同じく 2 本で沈む。 どのドックの軽巡にも効く・持っていればいつも効く');
   });
 });
 
@@ -139,9 +141,9 @@ describe('壊れた表は Boot で止まる（V-S5・V-S8・V-S10）', () => {
       ['V-S8', (l) => void (eff(l, 'raid_av_repair')['factor'] = 1)],
       ['V-S8', (l) => void (row(l, 'raid_cl_repair')['requires'] = 'raid_destroyer_1')], // 軽巡から上の最初の段は null
       ['V-S8', (l) => void (row(l, 'raid_cl_repair_3')['requires'] = 'raid_cl_repair')],
-      ['V-S8', (l) => void (eff(l, 'raid_bb_radar_2')['factor'] = 0.95)], // 散布が Lv1（0.9）より広い＝弱い
+      ['V-S8', (l) => void (eff(l, 'raid_bb_radar_2')['factor'] = 0.95)], // 散布が Lv1（0.92）より広い＝弱い
       ['V-S8', (l) => void (eff(l, 'raid_av_cats_3')['count'] = 4)],
-      ['V-S8', (l) => void (eff(l, 'raid_ca_repair_5')['factor'] = 3)],
+      ['V-S8', (l) => void (eff(l, 'raid_ca_repair_5')['factor'] = 1.7)], // Lv4（1.8）より弱い
     ];
     for (const [code, mut] of cases) expect(() => getRaidAllyCatalogue(withAllies(mut)), `${code} ${mut.toString()}`).toThrow(code);
   });
@@ -151,8 +153,8 @@ describe('壊れた表は Boot で止まる（V-S5・V-S8・V-S10）', () => {
       ['と同じ砲 main_152mm', (l) => void (eff(l, 'raid_cl_rapid_2')['gun_id'] = 'sec_127mm')],
       ['と同じ砲 main_406mm', (l) => void (eff(l, 'raid_bb_radar_3')['gun_id'] = 'sec_127mm')],
       ['の値 105 は 1 つ前の段 raid_ca_shell の 105 より強い', (l) => void (eff(l, 'raid_ca_shell_2')['factor'] = 1.101)], // 95 × 1.1・1.101 はどちらも 105
-      ['の値 1350 は 1 つ前の段 raid_cl_repair の 1350 より強い', (l) => void (eff(l, 'raid_cl_repair_2')['factor'] = 1.5005)], // 900 × 1.5005 = 1,350.45
-      ['の値 270 は 1 つ前の段 raid_bb_radar の 270 より強い', (l) => void (eff(l, 'raid_bb_radar_2')['factor'] = 0.899)], // 300 × 0.899 = 269.7
+      ['の値 1080 は 1 つ前の段 raid_cl_repair の 1080 より強い', (l) => void (eff(l, 'raid_cl_repair_2')['factor'] = 1.2005)], // 900 × 1.2005 = 1,080.45
+      ['の値 276 は 1 つ前の段 raid_bb_radar の 276 より強い', (l) => void (eff(l, 'raid_bb_radar_2')['factor'] = 0.919)], // 300 × 0.919 = 275.7
     ];
     for (const [msg, mut] of cases) expect(() => getRaidAllyCatalogue(withAllies(mut)), mut.toString()).toThrow(msg);
     // 今の表はどの鎖も同じ砲で、四捨五入の値が段ごとに強い（Boot が通る）
@@ -200,7 +202,7 @@ describe('鎖と強さ・艦級へ届いたかの門（core/raid-allies・core/r
     expect(raidAllyLocked(s.owned, ally('raid_av_cats'), ALLIES)).toBe(true);
     const s2 = { ...s, owned: [...s.owned, 'raid_dock_2_cl'] };
     const r = purchaseAlly(s2, cl, ALLIES);
-    expect(r.ok && [r.state.points, r.state.owned.includes('raid_cl_repair')]).toEqual([94000, true]);
+    expect(r.ok && [r.state.points, r.state.owned.includes('raid_cl_repair')]).toEqual([88000, true]); // 軽巡の応急修理 Lv1 は 12,000 点（v0.13.1 IP3-3 の較正）
     const s3 = { ...s, owned: [...s2.owned, 'raid_dock_2_ca'] };
     expect(raidAllyLocked(s3.owned, cl, ALLIES)).toBe(false); // 軽巡のドックが無くなっても開いたまま
     expect(raidAllyLocked(s3.owned, ally('raid_ca_shell'), ALLIES)).toBe(false);

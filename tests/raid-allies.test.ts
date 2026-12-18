@@ -118,7 +118,7 @@ describe('表（data/store.json の allies・raid_points）', () => {
     const sum = (ids: readonly string[]) => CAT.allies.filter((a) => ids.includes(a.id)).reduce((s, a) => s + a.price, 0);
     expect(sum(CAT.allies.filter((a) => a.kind !== 'upgrade' && a.kind !== 'refit').map((a) => a.id))).toBe(183500); // v0.10.3 IP1 の 210,000 → IP1 の 162,000 ＋ 4 番艦 21,500
     expect(CAT.allies.slice(0, 33).reduce((s, a) => s + a.price, 0)).toBe(709500); // ＋遠距離雷撃 10,000 ＋応急修理 Lv1〜5 80,000 ＋改装の表 4 ドック × 109,000（v0.13.1 IP2 のユーザーの決め 12,000・25,000・42,000・30,000。最終段はどちらか 1 つ＝戦艦の道で 1 ドック 79,000）
-    expect(CAT.allies.reduce((s, a) => s + a.price, 0)).toBe(1234500); // v0.13.1 IP3: ＋艦級の補強 525,000（設計の既定）
+    expect(CAT.allies.reduce((s, a) => s + a.price, 0)).toBe(1282500); // v0.13.1 IP3: ＋艦級の補強 573,000（設計の既定。IP3-3 の較正で 525,000 から）
     expect(CAT.allies.filter((a) => a.kind !== 'refit' && (a.tier ?? 'dd') === 'dd').map((a) => [a.shortJa, a.effect])).toEqual([
       ['第 2 隊', null], ['駆逐艦 1 番艦', null], ['第 3 隊', null], ['駆逐艦 2 番艦', null], ['第 4 隊', null], ['駆逐艦 3 番艦', null],
       ['遠距離雷撃', { kind: 'ally_torpedo_range', rangeM: 3800 }],

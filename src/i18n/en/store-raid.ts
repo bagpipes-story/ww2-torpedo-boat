@@ -10,12 +10,17 @@ const TAIL = 'Always active once owned';
 /** 2 段目からの「Lv{k-1} 」（Lv1 は空） */
 const lv = (k: number): string => (k === 1 ? '' : `Lv${k - 1} `);
 
-/** 応急修理の段（倍率と船体。data の desc_ja と同じ数） */
-const FACTOR = ['1.5', '2', '2.5', '3', '3.5'];
+/** 応急修理の段（倍率と船体。data の desc_ja と同じ数。v0.13.1 IP3-3 の較正で軽巡・重巡・戦艦は 1 段 0.2 倍・水上機母艦は駆逐艦と同じ 0.5 倍） */
+const FACTOR = {
+  cl: ['1.2', '1.4', '1.6', '1.8', '2'],
+  ca: ['1.2', '1.4', '1.6', '1.8', '2'],
+  bb: ['1.2', '1.4', '1.6', '1.8', '2'],
+  av: ['1.5', '2', '2.5', '3', '3.5'],
+} as const;
 const HULLS = {
-  cl: ['900', '1,350', '1,800', '2,250', '2,700', '3,150'],
-  ca: ['1,100', '1,650', '2,200', '2,750', '3,300', '3,850'],
-  bb: ['2,200', '3,300', '4,400', '5,500', '6,600', '7,700'],
+  cl: ['900', '1,080', '1,260', '1,440', '1,620', '1,800'],
+  ca: ['1,100', '1,320', '1,540', '1,760', '1,980', '2,200'],
+  bb: ['2,200', '2,640', '3,080', '3,520', '3,960', '4,400'],
   av: ['800', '1,200', '1,600', '2,000', '2,400', '2,800'],
 } as const;
 /** 九三式で沈む本数 */
@@ -23,12 +28,12 @@ const SINK = { cl: 2, ca: 2, bb: 3, av: 2 } as const;
 /** 速射（毎分の発/門）・超重量弾（威力）・射撃レーダー（散布 m）・搭載機数（機）の段の値（0 番目が今） */
 const ROF = ['8', '9', '10', '12'];
 const DAMAGE = ['95', '105', '114', '124'];
-const SPREAD = ['300', '270', '240', '210'];
+const SPREAD = ['300', '276', '258', '240'];
 const CATS = ['2', '3', '4', '5', '6', '7'];
 
 const DESC = {
   repair: (t: keyof typeof CLS, k: number): string =>
-    `Every ${CLS_LOWER[t]} in your docks: hull ×${FACTOR[k - 1]} of stock (${lv(k)}${HULLS[t][k - 1]} → ${HULLS[t][k]}). ${SINK[t]} Type 93 torpedoes still sink one. ${TAIL}`,
+    `Every ${CLS_LOWER[t]} in your docks: hull ×${FACTOR[t][k - 1]} of stock (${lv(k)}${HULLS[t][k - 1]} → ${HULLS[t][k]}). ${SINK[t]} Type 93 torpedoes still sink one. ${TAIL}`,
   rapid: (k: number): string =>
     `Every light cruiser in your docks loads its 6-inch guns faster (${lv(k)}${ROF[k - 1]} → ${ROF[k]} rounds/min per gun), sinking enemy destroyers, light cruisers and tenders sooner. ${TAIL}`,
   shell: (k: number): string => `Every heavy cruiser in your docks fires 8-inch super-heavy shells (${lv(k)}damage ${DAMAGE[k - 1]} → ${DAMAGE[k]}), sinking ships sooner (a CA flagship too). ${TAIL}`,
