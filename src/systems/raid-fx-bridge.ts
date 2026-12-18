@@ -48,6 +48,8 @@ export interface RaidCatOut {
   catLaunch(cat: number): void;
   /** 的の艦 ship の上で照明弾と爆弾を落とした（(x, y) は機の位置） */
   catDrop(cat: number, ship: number, x: number, y: number): void;
+  /** v0.13.1 IP2: 爆弾 bomb が着いた（hit＝的の艦に当たった） */
+  catBomb(cat: number, ship: number, bomb: number, hit: boolean): void;
 }
 
 /** 砲口の点の口（systems/raid-ships-view が満たす）: (x, y) にいる艦の出たばかりの弾の砲口を out へ（無ければ (x, y)） */
@@ -171,9 +173,14 @@ export class RaidFxBridge implements RaidFx, RaidAirFx {
     this.catOut?.catLaunch(cat);
   }
 
-  /** v0.13.1 S2（U-A20）: 航過で照明弾と爆弾を落とした（落下傘の照明弾の光と艦の脇の水柱 2 つ＝絵だけ。爆弾は当てない） */
+  /** v0.13.1 S2（U-A20）: 航過で照明弾と爆弾を落とした（落下傘の照明弾の光と落ちていく爆弾＝絵だけ。当たりは onCatBomb） */
   onCatDrop(cat: number, ship: number, x: number, y: number): void {
     this.catOut?.catDrop(cat, ship, x, y);
+  }
+
+  /** v0.13.1 IP2: ブラックキャットの爆弾が着いた（当たれば爆発・外れは水柱＝絵だけ） */
+  onCatBomb(cat: number, ship: number, bomb: number, hit: boolean): void {
+    this.catOut?.catBomb(cat, ship, bomb, hit);
   }
 
   /** v0.13.1 S2（U-A20）: 最初のブラックキャットが敵艦隊の上空に着いた（夜に 1 回の知らせ。どの機でも最初の 1 機＝1 番目の母艦が発進の前に沈んでも出る） */

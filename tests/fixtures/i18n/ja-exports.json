@@ -134,11 +134,11 @@
    "DOCK_DEPLOYED_JA": "9bc91de50046ea6a",
    "DOCK_DEPLOY_JA": "cb02e98a7ceb6afd",
    "DOCK_EMPTY_JA": "93b7abf6312ddbed",
-   "DOCK_NEXT_JA": "917fa4a71f4f3ceb",
+   "DOCK_NEXT_JA": "0344bf11d8859c2c",
    "DOCK_OWNED_SUB_JA": "8779485bd467057b",
    "DOCK_REFITTED_JA": "6ca8bc1aa0fbfe1e",
    "DOCK_REFIT_CONFIRM_JA": "e774128b72ef43dc",
-   "DOCK_ROLE_JA": "5601a5b706eee3db",
+   "DOCK_ROLE_JA": "5e7af353499de7ec",
    "DOCK_WHERE_JA": "acd738232c863bf3"
   },
   "config/store-layout-config.ts": {

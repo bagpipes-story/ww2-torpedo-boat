@@ -48,7 +48,7 @@ describe('data（raid.json の allies.refits・store.json の改装の品・enem
     for (let n = 1; n <= 4; n++) {
       const of = (t: string) => refits.find((a) => a.dock === n && a.tier === t)!;
       expect([of('cl').requires, of('ca').requires, of('bb').requires, of('av').requires]).toEqual([DDS[n - 1], of('cl').id, of('ca').id, of('ca').id]);
-      expect([of('cl').price, of('ca').price, of('bb').price, of('av').price]).toEqual([12000, 28000, 45000, 35000]); // v0.13.1 IP1（ユーザーの感想「重巡、戦艦への改装費用はもっと高くていいです」）
+      expect([of('cl').price, of('ca').price, of('bb').price, of('av').price]).toEqual([12000, 25000, 42000, 30000]); // v0.13.1 IP2（ユーザーの決め「重巡は25000、戦艦は42000、水上機母艦は30000にしてください」）
     }
     expect(raidAllyCards(DDS, ALLIES).some((a) => a.kind === 'refit')).toBe(false);
   });
@@ -100,8 +100,8 @@ describe('段ごとの値と撃ってよい段（U-A19）', () => {
     const al = RAID_RULES.allies;
     expect([t.holdRangeM, t.gunRangeM, t.sightM, t.detectFactor, t.shellPool, t.torpedoes, t.targetBias, t.stayBack]).toEqual([al.holdRangeM, al.gunRangeM, al.sightM, al.detectFactor, al.shellPool, al.torpedoes, 1, false]);
     expect(RAID_SETUP.allyKits[RAID_TIER_DD]).toBe(RAID_SETUP.ally);
-    // v0.13.1 IP1（ユーザーの感想「重巡と軽巡は雷撃して欲しい」）: 軽巡と重巡は allies.refits の本数（駆逐艦の本数以下＝魚雷のプールに収まる）・戦艦と母艦は 0。縁を避けるのは改装した段だけ
-    expect([RAID_TIER_CL, RAID_TIER_CA, RAID_TIER_BB, RAID_TIER_AV].map((k) => RAID_SETUP.allyTiers[k]!.torpedoes)).toEqual([8, 8, 0, 0]);
+    // v0.13.1 IP2（ユーザーの言葉「アメリカの重巡、軽巡からは魚雷外してください」。IP1 の 8 本をやめた）: 改装した段はみな 0（駆逐艦の本数以下＝魚雷のプールに収まる）。縁を避けるのは改装した段だけ
+    expect([RAID_TIER_CL, RAID_TIER_CA, RAID_TIER_BB, RAID_TIER_AV].map((k) => RAID_SETUP.allyTiers[k]!.torpedoes)).toEqual([0, 0, 0, 0]);
     expect(Math.max(RAID_RULES.allies.refits.cl.torpedoes, RAID_RULES.allies.refits.ca.torpedoes)).toBeLessThanOrEqual(al.torpedoes);
     expect([RAID_TIER_DD, RAID_TIER_CL, RAID_TIER_CA, RAID_TIER_BB, RAID_TIER_AV].map((k) => RAID_SETUP.allyTiers[k]!.edgeMarginM > 0)).toEqual([false, true, true, true, true]);
   });
@@ -166,8 +166,39 @@ describe('世界（段ごとの艦・旗艦への砲撃・ブラックキャッ�
     expect(w.cats!.onStation).toBeGreaterThan(0);
     expect(w.cats!.runs).toBeGreaterThan(0);
     const bc = RAID_SETUP.blackCat;
+    // v0.13.1 IP2（ユーザーの言葉「照明弾だけでなく、爆撃するように」）: 航過ごとに bombs 発の爆弾を落とし、bomb_fall_s の後に着く
+    expect([bc.bombs, bc.bombHitP > 0, bc.bombDamage > 0, bc.bombFallS > 0]).toEqual([2, true, true, true]);
     const f = raidCatLookoutFactor(w, RAID_FLAGSHIP);
     expect([bc.fleetLookoutFactor, bc.fleetLookoutFactor * bc.distractLookoutFactor]).toContain(f);
+  });
+  it('v0.13.1 IP2: ブラックキャットの爆弾は bomb_fall_s の後に着き、当たれば的の艦に被害（護衛は船体・旗艦は魚雷の本数へ）。当たらなければ被害なし', () => {
+    const bc = RAID_SETUP.blackCat;
+    for (const p of [1, 0]) {
+      const setup = { ...RAID_SETUP, blackCat: { ...bc, bombHitP: p } };
+      const w = createRaidWorld(setup, raidForceOf(2, 1, 'auto', [1], [RAID_TIER_AV]), 5);
+      const hull0 = w.ships.map((x) => x.hullHp);
+      const flag0 = w.ships[RAID_FLAGSHIP]!.gunTorpedoAcc + w.ships[RAID_FLAGSHIP]!.hitsTaken;
+      let dropS = NaN;
+      let landS = NaN;
+      let ship = -1;
+      for (let i = 0; i < 60 * 200 && landS !== landS && stepRaidWorld(w) === RAID_END_NONE; i++) {
+        for (const c of w.cats!.cats) {
+          if (dropS !== dropS && c.bombAtS === c.bombAtS) {
+            dropS = w.nowS;
+            ship = c.bombShip;
+          }
+        }
+        if (dropS === dropS && w.cats!.cats.every((c) => c.bombAtS !== c.bombAtS || c.bombShip !== ship)) landS = w.nowS;
+      }
+      expect(ship, `p ${p}`).toBeGreaterThanOrEqual(0);
+      expect(landS - dropS).toBeGreaterThanOrEqual(bc.bombFallS - 0.05);
+      expect(landS - dropS).toBeLessThan(bc.bombFallS + 0.1);
+      expect(w.cats!.bombHits).toBe(p === 1 ? bc.bombs : 0);
+      const s1 = w.ships[ship]!;
+      if (p === 0) expect(s1.hullHp).toBe(hull0[ship]);
+      else if (ship === RAID_FLAGSHIP) expect(s1.gunTorpedoAcc + s1.hitsTaken).toBeGreaterThan(flag0);
+      else expect(s1.hullHp < hull0[ship]! || s1.sinking).toBe(true);
+    }
   });
   it('嫌がらせを受けている艦は機へ撃ち、艇と味方の艦を目標にしない（U-A20「見張りと砲を引きつける」。終われば戻る）', () => {
     const w = createRaidWorld(RAID_SETUP, raidForceOf(4, 1, 'auto', [1], [RAID_TIER_AV]), 5);
@@ -210,15 +241,18 @@ describe('出撃の値と知らせ', () => {
     expect(raidEventEn(RAID_EV_ALLY_SUNK, 0, 1)).toBe('Friendly light cruiser 1 sunk');
     const c: RaidEndCounts = {
       stage: 1, stageNameJa: 'x', doctrine: 0, autoPick: 0, endS: 100, flagHits: 12, flagHitsToSink: 12, fired: 10, hits: 5, shotDown: 0, escortsSunk: 1, escorts: 4, boatsSunk: 0, boats: 3, alliesSunk: 1, allies: 2,
-      alliesMixed: true, flagGun: 4, catRuns: 3,
+      alliesMixed: true, flagGun: 4, catRuns: 3, catBombHits: 1,
     };
     const lines = raidEndLinesJa(c);
     // 板の高さは駆逐艦だけの夜と同じ（改装の働きは前の行へ入れる＝幅の広い画面で右下の速さの字に重ならない）
     expect(lines).toHaveLength(raidEndLinesJa({ ...c, alliesMixed: false, flagGun: 0, catRuns: null }).length);
-    expect(lines[0]).toBe('旗艦への命中 16/12（うち砲撃 4 本ぶん）');
-    expect(lines[3]).toBe('沈んだ艇 0/3 隻 ・ 友軍艦 1/2 隻 ・ ブラックキャットの航過 3 回');
+    // v0.13.1 IP2: ブラックキャットのいる夜は旗艦の行が「砲爆撃」・航過の後ろに爆弾の命中
+    expect(lines[0]).toBe('旗艦への命中 16/12（うち砲爆撃 4 本ぶん）');
+    expect(raidEndLinesJa({ ...c, catRuns: null })[0]).toBe('旗艦への命中 16/12（うち砲撃 4 本ぶん）');
+    expect(lines[3]).toBe('沈んだ艇 0/3 隻 ・ 友軍艦 1/2 隻 ・ ブラックキャットの航過 3 回・命中 1');
     expect(raidEndLinesJa({ ...c, alliesMixed: false, flagGun: 0, catRuns: null })[0]).toBe('旗艦への命中 12/12');
-    expect(raidEndLinesEn(c, 'x')[0]).toBe('Flagship hits 16/12 (4 by gunfire)');
-    expect(raidEndLinesEn(c, 'x')[3]).toBe('Boats lost 0/3 · Ships lost 1/2 · Black Cat runs 3');
+    expect(raidEndLinesEn(c, 'x')[0]).toBe('Flagship hits 16/12 (4 by guns/bombs)');
+    expect(raidEndLinesEn({ ...c, catRuns: null }, 'x')[0]).toBe('Flagship hits 16/12 (4 by gunfire)');
+    expect(raidEndLinesEn(c, 'x')[3]).toBe('Boats lost 0/3 · Ships lost 1/2 · Black Cat runs 3 (1 hit)');
   });
 });

@@ -69,18 +69,18 @@ export const DOCK_WHERE_JA = '使う所: 殴り込み（編成の画面でドッ
 export const dockDeployedDescJa = (n: number, cls: string, stats: string, role: string, next: string): string => `${DOCK_NAME_JA(n)} ・ ${cls}: ${stats}。 ${role}\n${next}`;
 /** 段ごとの値（魚雷と船体の数は data から）と働き（ユーザーの決め U-A19・U-A20） */
 export const dockStatsJa = (ship: 'dd' | 'cl' | 'ca' | 'bb' | 'av', torpedoes: number, hull: string): string =>
-  ship === 'dd' ? `魚雷 ${torpedoes} 本・船体 ${hull}` : ship === 'cl' ? `6 インチ砲・魚雷 ${torpedoes} 本・船体 ${hull}` : ship === 'ca' ? `8 インチ砲・魚雷 ${torpedoes} 本・船体 ${hull}` : ship === 'bb' ? `16 インチ砲・船体 ${hull}` : `ブラックキャット 2 機・船体 ${hull}`;
+  ship === 'dd' ? `魚雷 ${torpedoes} 本・船体 ${hull}` : ship === 'cl' ? `6 インチ砲・船体 ${hull}` : ship === 'ca' ? `8 インチ砲・船体 ${hull}` : ship === 'bb' ? `16 インチ砲・船体 ${hull}` : `ブラックキャット 2 機・船体 ${hull}`;
 export const DOCK_ROLE_JA = {
   dd: '自動で動き、照らされた敵の駆逐艦を砲で撃つ。',
-  cl: '魚雷の後は敵の駆逐艦・軽巡・水上機母艦を砲で撃つ。',
-  ca: '魚雷の後は巡洋艦まで砲で撃つ（旗艦が重巡の面は旗艦にも）。',
+  cl: '敵の駆逐艦・軽巡・水上機母艦を砲で撃つ。魚雷なし。',
+  ca: '巡洋艦まで砲で撃つ（旗艦が重巡の面は旗艦にも）。魚雷なし。',
   bb: '戦艦と旗艦まで砲で撃ち、旗艦への命中は沈むまでの魚雷の本数を削る。',
   av: '撃たずに戦域を遠巻きに回り、 ブラックキャットが照明弾と爆弾で敵の見張りを引きつけ、 味方の艦の砲を観測する。',
 } as const;
 /** 次の改装の行（改装した艦の働きを短く。重巡は 2 つのどちらか 1 つ・最終段は「最終段」） */
 const NEXT_ROLE_JA = {
-  cl: '軽巡（クリーブランド級）＝魚雷と 6 インチ砲で駆逐艦・軽巡を撃つ',
-  ca: '重巡（バルチモア級）＝魚雷と 8 インチ砲で巡洋艦まで撃つ',
+  cl: '軽巡（クリーブランド級）＝6 インチ砲で駆逐艦・軽巡を撃つ',
+  ca: '重巡（バルチモア級）＝8 インチ砲で巡洋艦まで撃つ',
   bb: '戦艦（ノースカロライナ級）＝16 インチ砲で戦艦と旗艦まで撃つ',
   av: '水上機母艦（カーチス）＝ブラックキャットが見張りを引きつける',
 } as const;

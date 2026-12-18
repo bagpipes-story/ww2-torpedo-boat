@@ -386,6 +386,8 @@ export interface RaidFx {
   onCatLaunch?(cat: number): void;
   onCatArrive?(cat: number): void;
   onCatDrop?(cat: number, ship: number, x: number, y: number): void;
+  /** v0.13.1 IP2: ブラックキャットの爆弾 k が着いた（hit＝的の艦に当たった） */
+  onCatBomb?(cat: number, ship: number, bomb: number, hit: boolean): void;
 }
 
 export interface RaidWorld {

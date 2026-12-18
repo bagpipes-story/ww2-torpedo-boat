@@ -2,14 +2,13 @@
 // また、戦艦が隅っこを船首こすりながら進んでいるのは挙動としてしょうがないのかな？」）の世界:
 // - 縁の回避（core/raid-edge の raidEdgeHeading）: 縁から余白の内で外へ向かう分を捨てて縁に沿う・海の中では針路そのまま・真っ直ぐ縁へ向いていれば中心へ。
 // - 水上機母艦の巡回点（raidTenderWaypoint・raidTenderNext）: 縁の内の角と辺の中点のうち旗艦から遠い点を巡る（v0.13.1 IP1 の見直しで standoff の輪から替えた）。
-// - 世界: 軽巡と重巡が段の輪の上から魚雷を撃つ（知らせは艦級）・母艦は動いて旗艦から離れている・改装した艦が縁に押し付けられない（駆逐艦の段は今までのまま＝tests/raid-stage10-baseline）。
+// - 世界: 軽巡と重巡は魚雷を撃たない（v0.13.1 IP2）・母艦は動いて旗艦から離れている・改装した艦が縁に押し付けられない（駆逐艦の段は今までのまま＝tests/raid-stage10-baseline）。
 import { describe, expect, it } from 'vitest';
-import { createRaidEventLog, RAID_EV_LAUNCH } from '../src/core/raid-events';
+import { RAID_EV_LAUNCH } from '../src/core/raid-events';
 import { EDGE_INWARD, raidEdgeHeading, raidEdgeMargin, raidTenderNext, raidTenderWaypoint, TENDER_WAYPOINTS } from '../src/core/raid-edge';
 import { RAID_TIER_AV, RAID_TIER_BB, RAID_TIER_CA, RAID_TIER_CL } from '../src/core/raid-refit';
 import { RAID_END_NONE, RAID_FLAGSHIP, type RaidWorld } from '../src/core/raid-types';
 import { createRaidWorld, stepRaidWorld } from '../src/core/raid-world';
-import { RaidFxBridge } from '../src/systems/raid-fx-bridge';
 import { raidForceOf } from '../src/systems/raid-setup';
 import { raidEventJa } from '../src/ui/raid-lines';
 import { raidEventEn } from '../src/ui/raid-lines-en';
@@ -72,23 +71,17 @@ const run = (w: RaidWorld, steps: number, each?: (w: RaidWorld) => void): RaidWo
 };
 
 describe('世界（v0.13.1 IP1）', () => {
-  it('軽巡と重巡は魚雷を段の輪の上から段の torpedo_range_m で撃つ（駆逐艦の輪まで寄らない）。駆逐艦の段は allies.torpedo_range_m のまま。知らせは「味方の軽巡が雷撃」', () => {
-    const rf = RAID_SETUP.rules.allies.refits;
-    expect([RAID_SETUP.allyTiers[0]!.torpedoRangeM, RAID_SETUP.allyTiers[RAID_TIER_CL]!.torpedoRangeM, RAID_SETUP.allyTiers[RAID_TIER_CA]!.torpedoRangeM]).toEqual([RAID_SETUP.rules.allies.torpedoRangeM, rf.cl.torpedoRangeM, rf.ca.torpedoRangeM]);
-    for (const t of [rf.cl, rf.ca]) expect(t.torpedoRangeM).toBeGreaterThan(t.holdRangeM); // 輪の上で届く
+  it('v0.13.1 IP2（ユーザーの言葉「アメリカの重巡、軽巡からは魚雷外してください」）: 軽巡と重巡は魚雷を積まず、夜の間に 1 本も撃たない。駆逐艦の段は allies.torpedo_range_m のまま', () => {
+    expect(RAID_SETUP.allyTiers[0]!.torpedoRangeM).toBe(RAID_SETUP.rules.allies.torpedoRangeM);
     for (const tier of [RAID_TIER_CL, RAID_TIER_CA]) {
+      expect(RAID_SETUP.allyTiers[tier]!.torpedoes).toBe(0);
       const w = createRaidWorld(RAID_SETUP, raidForceOf(1, 1, 'auto', [1], [tier]), 7);
-      const left0 = w.allies[0]!.torpedoesLeft;
-      expect(left0).toBe(RAID_SETUP.allyTiers[tier]!.torpedoes);
-      run(w, 60 * 240);
-      expect(w.allies[0]!.torpedoesLeft, `tier ${tier}`).toBeLessThan(left0);
-      // 知らせ: 味方の艦の雷撃は b に段
-      const log = createRaidEventLog(8);
-      const fx = new RaidFxBridge(log, 1);
-      fx.w = w;
-      fx.onTorpedoLaunch(w.allies[0]!.unit);
-      expect([log.kind[0], log.a[0], log.b[0]], `tier ${tier}`).toEqual([RAID_EV_LAUNCH, -1, tier]);
+      expect(w.allies[0]!.torpedoesLeft).toBe(0);
+      let launched = 0;
+      run(w, 60 * 240, (x) => { if (x.allies[0]!.salvoLeft > 0) launched++; });
+      expect(launched, `tier ${tier}`).toBe(0);
     }
+    // 知らせの文（段ごと。今は駆逐艦の段だけが撃つ）
     expect(raidEventJa(RAID_EV_LAUNCH, -1, RAID_TIER_CL)).toBe('味方の軽巡が雷撃');
     expect(raidEventJa(RAID_EV_LAUNCH, -1, 0)).toBe('味方の駆逐艦が雷撃');
     expect(raidEventEn(RAID_EV_LAUNCH, -1, RAID_TIER_CA)).toBe('Friendly heavy cruiser fires torpedoes');

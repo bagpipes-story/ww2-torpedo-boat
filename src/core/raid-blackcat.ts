@@ -4,9 +4,12 @@
 // 水上機母艦（段 RAID_TIER_AV）1 隻ごとに black_cats 機が、夜の launch_s の後に stagger_s おきに母艦から飛び立ち、旗艦の周りの orbit_m の輪へ向かう（往き）→ 輪を回る →
 // harass_gap_s おきに護衛か旗艦の 1 隻へ航過（drop_m の内で照明弾と爆弾を落とす＝爆弾は当てない。その艦の見張りは distract_s の間 distract_lookout_factor 倍・照明弾の光は flare_s の間）
 // → 輪へ戻る。1 機でも輪に着いた後は、敵の艦がみな艇を見つける距離 × fleet_lookout_factor（core/raid-enemy）・味方の艦の砲の散布 × spot_dispersion_factor（core/raid-ally）。
+// v0.13.1 IP2（ユーザーの言葉「ブラックキャットは照明弾だけでなく、爆撃するようにしてください」）: 航過ごとに bombs 発の爆弾を落とし、bomb_fall_s の後に 1 発ずつ bomb_hit_p で
+// 的の艦に当たる（被害 bomb_damage＝core/raid-ally の raidAllyDamageShip。旗艦は魚雷の本数へ）。当たりの乱数も seed+65 の続き（照明弾の後に引く）。
 // 機は撃ち落とされない（史実で夜の PBY の損失はまれ）・母艦が飛び立つ前に沈めば機は出ない。乱数は seed+65（航過の的。水上機母艦のいる夜だけ＝ほかの夜は 1 ビットも同じ）。
 // 速さは世界の m/s（dt は game の秒）・時刻は実秒。Phaser 非依存・毎ステップ確保しない。
 import { SeededRng } from './rng';
+import { raidAllyDamageShip } from './raid-ally';
 import { RAID_TIER_AV } from './raid-refit';
 import { RAID_FLAGSHIP, RAID_SEED_BLACK_CAT, type RaidAlly, type RaidSetup, type RaidWorld } from './raid-types';
 
@@ -33,6 +36,9 @@ export interface RaidCat {
   nextRunS: number;
   /** 一度でも輪に着いた */
   arrived: boolean;
+  /** v0.13.1 IP2: 落とした爆弾が着く実秒（落ちていなければ NaN）と的の艦 */
+  bombAtS: number;
+  bombShip: number;
 }
 
 export interface RaidCats {
@@ -41,6 +47,8 @@ export interface RaidCats {
   onStation: number;
   /** 航過の数（照明弾と爆弾を落とした数） */
   runs: number;
+  /** v0.13.1 IP2: 敵の艦に当たった爆弾の数 */
+  bombHits: number;
   /** 母艦 1 隻の機の数（艦隊の見張りの倍率を母艦ごとに重ねる数え方。v0.13.1 S2） */
   readonly perTender: number;
   readonly rng: SeededRng;
@@ -55,11 +63,11 @@ export function createRaidCats(setup: RaidSetup, allies: readonly RaidAlly[], se
     const a = allies[i]!;
     if (a.tier !== RAID_TIER_AV) continue;
     for (let k = 0; k < per; k++) {
-      cats.push({ tender: i, launchS: bc.launchS + cats.length * bc.staggerS, phase: CAT_PH_WAIT, x: a.state.x, y: a.state.y, headingDeg: a.state.headingDeg, angle: 0, target: -1, nextRunS: 0, arrived: false });
+      cats.push({ tender: i, launchS: bc.launchS + cats.length * bc.staggerS, phase: CAT_PH_WAIT, x: a.state.x, y: a.state.y, headingDeg: a.state.headingDeg, angle: 0, target: -1, nextRunS: 0, arrived: false, bombAtS: NaN, bombShip: -1 });
     }
   }
   if (cats.length === 0) return null;
-  return { cats, onStation: 0, runs: 0, perTender: per, rng: new SeededRng((seed + RAID_SEED_BLACK_CAT) >>> 0) };
+  return { cats, onStation: 0, runs: 0, bombHits: 0, perTender: per, rng: new SeededRng((seed + RAID_SEED_BLACK_CAT) >>> 0) };
 }
 
 /** (x, y) から (tx, ty) へ step m 進む。着けば true */
@@ -92,6 +100,22 @@ function pickTarget(w: RaidWorld, rng: SeededRng): number {
   return -1;
 }
 
+/** v0.13.1 IP2: 落とした爆弾が着いた（1 発ずつ当たりを引く。的が沈み始めていれば外れ＝乱数は同じ数だけ引く） */
+function landBombs(w: RaidWorld, cs: RaidCats, i: number, c: RaidCat): void {
+  const bc = w.setup.blackCat;
+  const s = w.ships[c.bombShip]!;
+  for (let k = 0; k < bc.bombs; k++) {
+    const hit = cs.rng.next() < bc.bombHitP && !s.sinking;
+    if (hit) {
+      cs.bombHits++;
+      raidAllyDamageShip(w, s, bc.bombDamage);
+    }
+    w.fx?.onCatBomb?.(i, c.bombShip, k, hit);
+  }
+  c.bombAtS = NaN;
+  c.bombShip = -1;
+}
+
 /** ブラックキャットの 1 ステップ（味方の艦の後・敵の艦隊の前。dt は game の秒・realDt は実秒） */
 export function stepRaidCats(w: RaidWorld, dt: number): void {
   const cs = w.cats;
@@ -101,6 +125,7 @@ export function stepRaidCats(w: RaidWorld, dt: number): void {
   const step = bc.speedMps * dt;
   for (let i = 0; i < cs.cats.length; i++) {
     const c = cs.cats[i]!;
+    if (c.bombAtS <= w.nowS) landBombs(w, cs, i, c);
     if (c.phase === CAT_PH_WAIT) {
       if (w.nowS < c.launchS) continue;
       const t = w.allies[c.tender]!;
@@ -156,6 +181,8 @@ export function stepRaidCats(w: RaidWorld, dt: number): void {
       s.flareUntilS = w.nowS + bc.flareS;
       cs.runs++;
       w.fx?.onCatDrop?.(i, c.target, c.x, c.y);
+      c.bombAtS = w.nowS + bc.bombFallS;
+      c.bombShip = c.target;
       c.target = -1;
       c.nextRunS = w.nowS + bc.harassGapS;
       c.phase = CAT_PH_TRANSIT;

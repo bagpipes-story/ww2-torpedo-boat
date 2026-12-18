@@ -51,23 +51,30 @@ export class RaidAllyEvents implements ShellEvents {
     const s = w.ships[a.target]!;
     if (s.sinking) return;
     a.gunHits++;
-    const dmg = a.kit.gunnery.guns[gunIndex]!.damage;
-    if (s.index === RAID_FLAGSHIP) {
-      // v0.13.1 S2（U-A19「旗艦への命中は残りの魚雷の本数を削る」）: 旗艦の船体は削らず、魚雷 1 本ぶんの被害ごとに沈む本数へ数える（駆逐艦・軽巡は旗艦を撃たない＝今までの夜は通らない）
-      s.gunTorpedoAcc += dmg / w.setup.stage.flagGunPerTorpedo;
-      while (s.gunTorpedoAcc >= 1 && !s.sinking) {
-        s.gunTorpedoAcc -= 1;
-        s.hitsTaken++;
-        w.flagGunTorpedoes++;
-        if (s.hitsTaken >= s.kit.hitsToSink) raidSinkShip(w, s, false);
-      }
-      return;
+    raidAllyDamageShip(w, s, a.kit.gunnery.guns[gunIndex]!.damage);
+  }
+}
+
+/**
+ * 味方の艦の砲弾とブラックキャットの爆弾（v0.13.1 IP2）が敵の艦 s に当たった被害 dmg。旗艦の船体は削らず、魚雷 1 本ぶんの被害ごとに沈む本数へ数える（v0.13.1 S2。
+ * U-A19「旗艦への命中は残りの魚雷の本数を削る」。駆逐艦・軽巡の砲は旗艦を撃たない＝今までの夜は通らない）。ほかの艦は船体を削り、0 で沈む
+ */
+export function raidAllyDamageShip(w: RaidWorld, s: RaidWorld['ships'][number], dmg: number): void {
+  if (s.sinking) return;
+  if (s.index === RAID_FLAGSHIP) {
+    s.gunTorpedoAcc += dmg / w.setup.stage.flagGunPerTorpedo;
+    while (s.gunTorpedoAcc >= 1 && !s.sinking) {
+      s.gunTorpedoAcc -= 1;
+      s.hitsTaken++;
+      w.flagGunTorpedoes++;
+      if (s.hitsTaken >= s.kit.hitsToSink) raidSinkShip(w, s, false);
     }
-    s.hullHp -= dmg;
-    if (s.hullHp <= 0) {
-      raidSinkShip(w, s, false);
-      raidRefreshHull(s);
-    }
+    return;
+  }
+  s.hullHp -= dmg;
+  if (s.hullHp <= 0) {
+    raidSinkShip(w, s, false);
+    raidRefreshHull(s);
   }
 }
 

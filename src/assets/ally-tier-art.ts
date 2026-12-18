@@ -4,7 +4,7 @@
 // 初めて使う時に 1 回だけ（ストアの殴り込みのタブのドックと、殴り込みの戦闘の始め＝その夜の段だけ）。Boot は作らない（13 任務の起動は同じ）。毎フレームは呼ばない。
 import type Phaser from 'phaser';
 import { RENDER_SCALE } from '../config/game-config';
-import { ALLY_TIER_TEX, BLACK_CAT_COLORS, BLACK_CAT_LENGTH_M, BLACK_CAT_SPAN_M, BLACK_CAT_TEX, BLACK_CAT_TEX_DENSITY, type AllyTierArtId } from '../config/ally-tier-art-config';
+import { ALLY_TIER_TEX, BLACK_CAT_COLORS, BLACK_CAT_RIM_UNITS, BLACK_CAT_LENGTH_M, BLACK_CAT_SPAN_M, BLACK_CAT_TEX, BLACK_CAT_TEX_DENSITY, type AllyTierArtId } from '../config/ally-tier-art-config';
 import { getEnemyRecord, type GameData } from '../config/game-data';
 import { getRaidRules } from '../config/raid-data';
 import { paintAllyCapitalTexture, paintAllyFletcherTexture } from './destroyer-art';
@@ -69,7 +69,7 @@ function paintBlackCat(ctx: CanvasRenderingContext2D, span: number, len: number)
   const C = BLACK_CAT_COLORS;
   const cx = span / 2;
   const u = len / 39; // 寸法は全長 39 単位（19.5 m × 2）を基準に
-  const rim = 1.1 * u;
+  const rim = BLACK_CAT_RIM_UNITS * u;
   // 水平尾翼（全長の 86〜93%・翼幅 16 単位）と垂直尾翼（中心線の細い板）
   sym(ctx, cx, [[0, 0.855 * len], [7.6 * u, 0.88 * len], [8 * u, 0.905 * len], [7.6 * u, 0.93 * len], [0, 0.935 * len]]);
   fillRim(ctx, C.body, rim);

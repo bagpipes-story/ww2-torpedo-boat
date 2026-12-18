@@ -144,6 +144,8 @@ export interface RaidEndCounts {
   readonly alliesMixed?: boolean;
   readonly flagGun?: number;
   readonly catRuns?: number | null;
+  /** v0.13.1 IP2: ブラックキャットの爆弾が敵の艦に当たった数（水上機母艦のいない夜は省く） */
+  readonly catBombHits?: number;
 }
 
 /** v0.10.4 S2b: 夜の終わりの板の水上機の行（ユーザーの答え「結果の板も入れてください」） */
@@ -161,9 +163,10 @@ export function raidEndLinesJa(c: RaidEndCounts): string[] {
   // v0.13.1 S2: 改装した友軍艦の働きは前の行へ入れる（板の高さを変えない＝幅の広い画面で右下の速さの字に重ならない）。旗艦への砲撃は命中の数に足して「うち砲撃」・
   // ブラックキャットの航過は沈んだ艇の行の後ろ。どちらも無い夜（駆逐艦だけ）は今の板のまま
   const gun = c.flagGun ?? 0;
-  const cats = c.catRuns !== undefined && c.catRuns !== null ? ` ・ ブラックキャットの航過 ${c.catRuns} 回` : '';
+  const catOn = c.catRuns !== undefined && c.catRuns !== null;
+  const cats = catOn ? ` ・ ブラックキャットの航過 ${c.catRuns} 回・命中 ${c.catBombHits ?? 0}` : '';
   const lines = [
-    gun > 0 ? `旗艦への命中 ${c.flagHits + gun}/${c.flagHitsToSink}（うち砲撃 ${gun} 本ぶん）` : `旗艦への命中 ${c.flagHits}/${c.flagHitsToSink}`,
+    gun > 0 ? `旗艦への命中 ${c.flagHits + gun}/${c.flagHitsToSink}（うち${catOn ? '砲爆撃' : '砲撃'} ${gun} 本ぶん）` : `旗艦への命中 ${c.flagHits}/${c.flagHitsToSink}`,
     `撃った魚雷 ${c.fired} 本 ・ 命中 ${c.hits} 本 ・ 敵の銃撃で爆発 ${c.shotDown} 本`,
     `撃沈した護衛 ${c.escortsSunk}/${c.escorts} 隻`,
     `沈んだ艇 ${c.boatsSunk}/${c.boats} 隻${c.allies > 0 ? ` ・ ${c.alliesMixed ? '友軍艦' : '味方の駆逐艦'} ${c.alliesSunk}/${c.allies} 隻` : ''}${cats}`,
@@ -211,7 +214,7 @@ export function raidEndCountsOf(w: RaidWorld, stageNameJa: string): RaidEndCount
   return {
     stage: w.setup.stage.n, stageNameJa, doctrine: w.doctrine, autoPick: w.autoPick, endS: w.endS, flagHits: flag.hitsTaken, flagHitsToSink: flag.kit.hitsToSink, fired: w.torpedoesFired, hits: w.torpedoHits,
     shotDown: w.torpedoesShotDown, escortsSunk: w.escortsSunk, escorts: w.ships.length - 1, boatsSunk, boats: w.boats.length, alliesSunk, allies: w.allies.length,
-    alliesMixed: w.allies.some((a) => a.tier !== 0), flagGun: w.flagGunTorpedoes, catRuns: w.cats === null ? null : w.cats.runs,
+    alliesMixed: w.allies.some((a) => a.tier !== 0), flagGun: w.flagGunTorpedoes, catRuns: w.cats === null ? null : w.cats.runs, catBombHits: w.cats === null ? 0 : w.cats.bombHits,
     air: w.air === null ? null : { flares: w.air.flares, bombs: w.air.bombsDropped, bombHits: w.air.bombsHitting, downed: w.air.downed },
   };
 }

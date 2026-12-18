@@ -65,6 +65,11 @@ export interface RaidBlackCatRule {
   readonly fleetLookoutFactor: number;
   readonly flareS: number;
   readonly spotDispersionFactor: number;
+  /** v0.13.1 IP2（ユーザーの言葉「ブラックキャットは照明弾だけでなく、爆撃するように」）: 航過ごとの爆弾の数・1 発が的の艦に当たる確率・被害・落ちる実秒 */
+  readonly bombs: number;
+  readonly bombHitP: number;
+  readonly bombDamage: number;
+  readonly bombFallS: number;
 }
 
 export interface RaidRefitRules {
@@ -84,6 +89,7 @@ type Rec = Record<string, unknown>;
 const GUN_KEYS = ['enemy_id', 'hold_range_m', 'gun_range_m', 'sight_m', 'detect_factor', 'shell_pool', 'torpedo_hits_to_sink', 'gun_target_classes', 'target_bias', 'torpedoes', 'torpedo_range_m'] as const;
 const CAT_KEYS = [
   'launch_s', 'stagger_s', 'speed_mps', 'orbit_m', 'harass_gap_s', 'drop_m', 'distract_s', 'distract_lookout_factor', 'fleet_lookout_factor', 'flare_s', 'spot_dispersion_factor',
+  'bombs', 'bomb_hit_p', 'bomb_damage', 'bomb_fall_s',
 ] as const;
 export const RAID_REFIT_KEYS = ['cl', 'ca', 'bb', 'av', 'black_cat', 'flagship_gun_factor', 'edge_margin_m', 'source'] as const;
 
@@ -130,6 +136,7 @@ export function raidRefitsFromData(R: RaidDataReader, allies: Rec): RaidRefitRul
     launchS: R.num(c, 'launch_s', P, 0), staggerS: R.num(c, 'stagger_s', P, 0), speedMps: R.pos(c, 'speed_mps', P), orbitM: R.pos(c, 'orbit_m', P), harassGapS: R.pos(c, 'harass_gap_s', P),
     dropM: R.pos(c, 'drop_m', P), distractS: R.pos(c, 'distract_s', P), distractLookoutFactor: factor('distract_lookout_factor'), fleetLookoutFactor: factor('fleet_lookout_factor'),
     flareS: R.pos(c, 'flare_s', P), spotDispersionFactor: factor('spot_dispersion_factor'),
+    bombs: R.num(c, 'bombs', P, 1, 4, true), bombHitP: R.num(c, 'bomb_hit_p', P, 0, 1), bombDamage: R.pos(c, 'bomb_damage', P), bombFallS: R.pos(c, 'bomb_fall_s', P),
   };
   return { cl, ca, bb, av, blackCat, flagshipGunFactor: R.pos(root, 'flagship_gun_factor', 'allies.refits'), edgeMarginM: R.num(root, 'edge_margin_m', 'allies.refits', 0, 3000) };
 }

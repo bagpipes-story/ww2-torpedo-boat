@@ -55,7 +55,7 @@ const n = Number(env('N') ?? 100);
 for (const st of stages) {
   const setup = buildRaidSetup(data, st, rules);
   const force = raidForceOf(sq, tiers.length, env('DOC') ?? 'auto', tiers.map((_, i) => i + 1), tiers);
-  let win = 0, gunT = 0, allySunk = 0, endS = 0, runs = 0, escorts = 0, hits = 0, boatsSunk = 0;
+  let win = 0, gunT = 0, allySunk = 0, endS = 0, runs = 0, escorts = 0, hits = 0, boatsSunk = 0, bombHits = 0;
   for (let i = 0; i < n; i++) {
     const w = createRaidWorld(setup, force, 1 + i);
     while (stepRaidWorld(w) === RAID_END_NONE);
@@ -67,6 +67,7 @@ for (const st of stages) {
     for (const a of w.allies) if (!a.afloat) allySunk++;
     for (const b of w.boats) if (!b.afloat) boatsSunk++;
     runs += w.cats?.runs ?? 0;
+    bombHits += w.cats?.bombHits ?? 0;
   }
-  console.log(`stage ${st} tiers [${tiers.join(',')}] sq ${sq}: win ${((100 * win) / n).toFixed(1)}% · flag torp hits ${(hits / n).toFixed(1)} + gun ${(gunT / n).toFixed(2)} (need ${setup.stage.kits[0]!.hitsToSink}) · escorts sunk ${(escorts / n).toFixed(2)} · allies sunk ${(allySunk / n).toFixed(2)}/${tiers.length} · boats sunk ${(boatsSunk / n).toFixed(1)} · end ${(endS / n).toFixed(0)} s · cat runs ${(runs / n).toFixed(1)}`);
+  console.log(`stage ${st} tiers [${tiers.join(',')}] sq ${sq}: win ${((100 * win) / n).toFixed(1)}% · flag torp hits ${(hits / n).toFixed(1)} + gun ${(gunT / n).toFixed(2)} (need ${setup.stage.kits[0]!.hitsToSink}) · escorts sunk ${(escorts / n).toFixed(2)} · allies sunk ${(allySunk / n).toFixed(2)}/${tiers.length} · boats sunk ${(boatsSunk / n).toFixed(1)} · end ${(endS / n).toFixed(0)} s · cat runs ${(runs / n).toFixed(1)} bomb hits ${(bombHits / n).toFixed(2)}`);
 }
