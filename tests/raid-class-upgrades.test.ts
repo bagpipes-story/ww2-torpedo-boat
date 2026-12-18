@@ -145,6 +145,19 @@ describe('壊れた表は Boot で止まる（V-S5・V-S8・V-S10）', () => {
     ];
     for (const [code, mut] of cases) expect(() => getRaidAllyCatalogue(withAllies(mut)), `${code} ${mut.toString()}`).toThrow(code);
   });
+  it('鎖の段はみな同じ砲・ゲームが使う四捨五入の値で 1 つ前より強い（V-S8。IP3-2c の規則の見直し）', () => {
+    const cases: [string, (l: Rec[]) => void][] = [
+      // 効くのは一番上の段だけ＝Lv2 が副砲なら主砲の Lv1 の速射が消える（readEffect は通る・倍率は強い）
+      ['と同じ砲 main_152mm', (l) => void (eff(l, 'raid_cl_rapid_2')['gun_id'] = 'sec_127mm')],
+      ['と同じ砲 main_406mm', (l) => void (eff(l, 'raid_bb_radar_3')['gun_id'] = 'sec_127mm')],
+      ['の値 105 は 1 つ前の段 raid_ca_shell の 105 より強い', (l) => void (eff(l, 'raid_ca_shell_2')['factor'] = 1.101)], // 95 × 1.1・1.101 はどちらも 105
+      ['の値 1350 は 1 つ前の段 raid_cl_repair の 1350 より強い', (l) => void (eff(l, 'raid_cl_repair_2')['factor'] = 1.5005)], // 900 × 1.5005 = 1,350.45
+      ['の値 270 は 1 つ前の段 raid_bb_radar の 270 より強い', (l) => void (eff(l, 'raid_bb_radar_2')['factor'] = 0.899)], // 300 × 0.899 = 269.7
+    ];
+    for (const [msg, mut] of cases) expect(() => getRaidAllyCatalogue(withAllies(mut)), mut.toString()).toThrow(msg);
+    // 今の表はどの鎖も同じ砲で、四捨五入の値が段ごとに強い（Boot が通る）
+    expect(() => getRaidAllyCatalogue(withAllies(() => undefined))).not.toThrow();
+  });
   it('艦級ごとの鎖はちょうど 特別の強化 → 応急修理 の 2 本・1 本は 5 段まで（V-S10）', () => {
     const cases: ((l: Rec[]) => Rec[] | void)[] = [
       (l) => l.filter((a) => !String(a['id']).startsWith('raid_cl_rapid')), // 軽巡の鎖が 1 本

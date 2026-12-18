@@ -2,6 +2,8 @@
 // STAGES（面の , 区切り）・TIERS（味方の艦ごとの段 0〜4 の , 区切り。空で艦なし）・SQ（隊の数・既定 8）・N（夜の数・既定 100）・SET（raid.json の上書き＝鍵=値 の , 区切り）
 // v0.13.1 IP3: UPS（補強の id の , 区切り。既定 raid_dd_far,raid_dd_repair＝sim.endless と同じ。艦級の補強の id もそのまま測れる＝表に無い id は止まる）・
 //   UPS=none で補強なし・列 pts（1 夜の殴り込みの点の平均＝倍率の前。core/raid-allies の raidNightScore）。SET・SETJ・SETE の鍵が無ければ止まる（scripts/raid-sim と同じ）
+//   IP3-2c: 列 pts+gun（旗艦への砲と爆弾の魚雷 1 本ぶん w.flagGunTorpedoes も命中として数えた時の点＝今の規則〔U-A7。魚雷の命中だけ〕では数えない。射撃レーダーと
+//   ブラックキャットは旗艦の撃沈を魚雷から砲へ移すので pts が下がりうる＝値段の帯を pts で決める時に、数えるかをユーザーに聞く材料）
 import { gameData, type GameData } from '../src/config/game-data';
 import { validateRaid } from '../src/config/raid-data';
 import { applyRaidGear, applyRaidUpgrades, raidSimGear, raidUpgradeIds } from '../src/config/raid-loadout';
@@ -89,5 +91,5 @@ for (const st of stages) {
     bombHits += w.cats?.bombHits ?? 0;
     pts += raidNightScore(pointsRule, raidNightCountsOf(w));
   }
-  console.log(`stage ${st} tiers [${tiers.join(',')}] sq ${sq}: win ${((100 * win) / n).toFixed(1)}% · flag torp hits ${(hits / n).toFixed(1)} + gun ${(gunT / n).toFixed(2)} (need ${setup.stage.kits[0]!.hitsToSink}) · escorts sunk ${(escorts / n).toFixed(2)} · allies sunk ${(allySunk / n).toFixed(2)}/${tiers.length} · boats sunk ${(boatsSunk / n).toFixed(1)} · end ${(endS / n).toFixed(0)} s · cat runs ${(runs / n).toFixed(1)} bomb hits ${(bombHits / n).toFixed(2)} · pts ${(pts / n).toFixed(0)}`);
+  console.log(`stage ${st} tiers [${tiers.join(',')}] sq ${sq}: win ${((100 * win) / n).toFixed(1)}% · flag torp hits ${(hits / n).toFixed(1)} + gun ${(gunT / n).toFixed(2)} (need ${setup.stage.kits[0]!.hitsToSink}) · escorts sunk ${(escorts / n).toFixed(2)} · allies sunk ${(allySunk / n).toFixed(2)}/${tiers.length} · boats sunk ${(boatsSunk / n).toFixed(1)} · end ${(endS / n).toFixed(0)} s · cat runs ${(runs / n).toFixed(1)} bomb hits ${(bombHits / n).toFixed(2)} · pts ${(pts / n).toFixed(0)} (pts+gun ${((pts + gunT * pointsRule.hit) / n).toFixed(0)})`);
 }

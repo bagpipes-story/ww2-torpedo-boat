@@ -13,11 +13,14 @@
 //      その艦級の記録（駆逐艦は allies.enemy_id・ほかは allies.refits.<段>.enemy_id）に照らす（砲の効きは記録の guns にある gun_id・倍率の値が今より強くなる・機の数は
 //      今の black_cats より多く RAID_BLACK_CATS_MAX 以下）。鎖の最初の段の前の品は駆逐艦は駆逐艦の品・ほかは null（その艦級へ届けば交換できる）。
 //      V-S10 艦級ごとの鎖の並びはちょうど RAID_TIER_UPGRADE_KINDS（特別の強化 → 応急修理）・1 本は RAID_UPGRADE_LEVELS_MAX 段まで。
+//      IP3-2c（規則の見直し）: 効くのは鎖の一番上の段だけ（config/raid-class-upgrades）なので、砲の鎖の段はみな同じ gun_id（違えば上の段を買うと下の段の砲の効きが消える）、
+//      段の値はゲームが使う値（raidUpgradeValue＝船体・被害・散布は四捨五入）で 1 つ前の段より強い（同じ値に丸まる段は値段だけ高く何も効かない）。
 // 任務の装備の検査（V-S1〜V-S4）と組み立て（config/custom-loadout）はこの表を読まない＝任務の世界は変わらない。window を読まない（tests と scripts から読める）。
 import type { GameData } from './game-data';
 import { getTorpedoRecord } from './game-data';
 import { getRaidRules, raidHullHp } from './raid-data';
 import { getStoreCatalogue } from './store-data';
+import { raidUpgradeValue } from './raid-class-upgrades';
 import { RAID_BLACK_CATS_MAX, RAID_REFIT_TIERS, RAID_TIER_BEFORE, RAID_TIER_IDS, type RaidTierId } from '../core/raid-refit';
 import {
   RAID_ALLY_COUNT_KINDS, RAID_ALLY_EFFECT_KINDS, RAID_ALLY_KINDS, RAID_TIER_UPGRADE_KINDS, RAID_UPGRADE_LEVELS_MAX, raidUpgradeChains, raidUpgradeStrength, type RaidAlly, type RaidAllyCatalogue, type RaidAllyEffect,
@@ -145,7 +148,7 @@ function readPoints(raw: unknown): RaidPointsRule {
  * V-S6: 数を足す種類ごとの数（全部買うとちょうど全戦力）と 1 本の鎖（最初は null・次は同じ種類の 1 つ前）。その後に V-S8: 補強は (艦級, 効きの形) ごとに 1 本の段の鎖
  * （v0.13.0 IP1・v0.13.1 IP3。最初の段の前の品は駆逐艦は駆逐艦の品・ほかは null）と V-S10: 艦級ごとの鎖の並び（RAID_TIER_UPGRADE_KINDS）と段の数
  */
-function checkChains(allies: readonly RaidAlly[], want: Readonly<Partial<Record<RaidAllyKind, number>>>): void {
+function checkChains(data: GameData, allies: readonly RaidAlly[], want: Readonly<Partial<Record<RaidAllyKind, number>>>): void {
   for (const kind of RAID_ALLY_COUNT_KINDS) {
     const list = allies.filter((a) => a.kind === kind);
     if (list.length !== want[kind]) bad('V-S6', `${kind} の品は ${want[kind]} 個（raid.json の上限まで。今 ${list.length} 個）`);
@@ -155,6 +158,7 @@ function checkChains(allies: readonly RaidAlly[], want: Readonly<Partial<Record<
     });
   }
   const chains = raidUpgradeChains(allies);
+  const rules = getRaidRules(data);
   for (const chain of chains) {
     chain.forEach((u, k) => {
       if (k === 0 && u.tier !== 'dd') {
@@ -168,7 +172,14 @@ function checkChains(allies: readonly RaidAlly[], want: Readonly<Partial<Record<
       }
       const prev = chain[k - 1]!;
       if (u.requires !== prev.id) bad('V-S8', `allies.${u.id}.requires は同じ効き（${u.effect!.kind}）の 1 つ前の段 ${prev.id}（${String(u.requires)}）`);
+      const e = u.effect!;
+      const e0 = chain[0]!.effect!;
+      if ('gunId' in e && 'gunId' in e0 && e.gunId !== e0.gunId) bad('V-S8', `allies.${u.id}.effect.gun_id は鎖の最初の段 ${chain[0]!.id} と同じ砲 ${e0.gunId}（効くのは一番上の段だけ＝違う砲なら下の段の効きが消える。今 ${e.gunId}）`);
       if (!(raidUpgradeStrength(u) > raidUpgradeStrength(prev))) bad('V-S8', `allies.${u.id} は 1 つ前の段 ${prev.id} より強い（range_m・count・factor が増える・散布の factor は減る）`);
+      const v = raidUpgradeValue(data, rules, u);
+      const v0 = raidUpgradeValue(data, rules, prev);
+      const disp = e.kind === 'ally_gun_dispersion';
+      if (!(disp ? v < v0 : v > v0)) bad('V-S8', `allies.${u.id} の値 ${v} は 1 つ前の段 ${prev.id} の ${v0} より強い（散布は小さく・ほかは大きく。船体・被害・散布は四捨五入した値で比べる）`);
     });
   }
   // V-S10（v0.13.1 IP3）: 艦級ごとにちょうど 2 本（特別の強化 → 応急修理の順）・1 本は RAID_UPGRADE_LEVELS_MAX 段まで
@@ -210,7 +221,7 @@ export function getRaidAllyCatalogue(data: GameData): RaidAllyCatalogue {
   const seen = new Set<string>();
   const allies = list.map((x, i) => readAlly(data, x, i, seen, itemIds));
   const pl = getRaidRules(data).player;
-  checkChains(allies, { squad: pl.squadsMax - pl.squadsStart, destroyer: getRaidRules(data).allies.destroyersMax });
+  checkChains(data, allies, { squad: pl.squadsMax - pl.squadsStart, destroyer: getRaidRules(data).allies.destroyersMax });
   checkRefits(allies, getRaidRules(data).allies.destroyersMax);
   const cat: RaidAllyCatalogue = { allies, points: readPoints(raw['raid_points']) };
   cache = { src: raw, cat };
