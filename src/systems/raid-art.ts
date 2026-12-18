@@ -7,14 +7,18 @@
 // v0.10.1 IP3（ユーザーの要望 2026-12-06「戦艦の主砲の水柱はもっと大きく差別化してください。」）: 主砲の外れ弾は魚雷の命中と同じ高い水柱（systems/torpedo-column-fx の 2 つ目・
 //   枠 RAID_MAIN_COLUMN_SLOTS）を砲ごとの大きさで（35.6 cm は 0.6 倍・20.3 cm は 0.4 倍・v0.10.4 S0 の大和型の 46 cm は 0.75 倍）立てて大きい水柱の音、直撃は爆発の大きい版を砲ごとの大きさで（近ければ揺らす）。
 // v0.13.1 IP3（ユーザーの言葉 2026-12-18「ブラックキャットの爆撃が外れても…爆発のグラフィックが表示されている」）: ブラックキャットの爆弾の外れは白い水柱（torpedo-column-fx の 3 つ目の使い手＝
-//   枠 RAID_BOMB_COLUMN_SLOTS。水上機母艦のいる夜だけ作る）と大きい水柱の音（前は水柱のプールの橙の命中の飛沫＝爆発に見えた）。
+//   枠は柱が見えている間に着きうる爆弾の数＝core/raid-blackcat の raidCatBombsWithin・上限 RAID_BOMB_COLUMN_SLOTS_MAX。水上機母艦のいる夜だけ作る）と大きい水柱の音
+//   （前は水柱のプールの橙の命中の飛沫＝爆発に見えた）。
 // v0.10.1 S1b: 殴り込みに曲は無い（S1a の設計の既定）＝作る時にメニューの曲を止める（Title → 編成の画面から来ると鳴っている。戻る編成の画面がまたメニューの曲を頼む）。
 import type Phaser from 'phaser';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
 import {
-  RAID_BOMB_BLAST_SIZE, RAID_BOMB_COLUMN_SLOTS, RAID_MAIN_COLUMN_SLOTS, RAID_PLANE_DOWN_SIZE, RAID_MAIN_MUZZLE_SCALE, RAID_MAIN_SHELL_ART, RAID_MAIN_SHELL_ART_FALLBACK, RAID_MUZZLE_POOL, RAID_SHAKE_NEAR_M, RAID_SPLASH_POOL,
+  RAID_BOMB_BLAST_SIZE, RAID_BOMB_COLUMN_SLOTS_MAX, RAID_MAIN_COLUMN_SLOTS, RAID_PLANE_DOWN_SIZE, RAID_MAIN_MUZZLE_SCALE, RAID_MAIN_SHELL_ART, RAID_MAIN_SHELL_ART_FALLBACK, RAID_MUZZLE_POOL, RAID_SHAKE_NEAR_M, RAID_SPLASH_POOL,
 } from '../config/raid-art-config';
 import { HIT_SHAKE_INTENSITY, HIT_SHAKE_MS, MUZZLE_FLASH_LIFETIME_S, MUZZLE_FLASH_SCALE, MUZZLE_FLASH_TINT, SPLASH_SCALE_HIT, SPLASH_SCALE_MISS } from '../config/ui-config';
+import { COLUMN_FALL_END_S } from '../config/column-art-config';
+import { TIME_BOOST_FACTOR } from '../config/control-toggle-config';
+import { raidCatBombsWithin } from '../core/raid-blackcat';
 import type { RaidWorld } from '../core/raid-types';
 import { DamageSmokeFx } from './damage-smoke-fx';
 import { ExplosionFx } from './explosion-fx';
@@ -79,7 +83,9 @@ export class RaidArt implements RaidFxOut {
     this.magazine = MagazineFx.of(this.explosions, this.views.magazine);
     this.tdef = TorpedoDefenseFx.of(scene, this.explosions, this.views.tdef);
     this.mainColumns = new TorpedoColumnFx(scene, RAID_MAIN_COLUMN_SLOTS);
-    this.bombColumns = w.cats !== null ? new TorpedoColumnFx(scene, RAID_BOMB_COLUMN_SLOTS) : null;
+    // 柱が見えている実秒（崩れ終わるまで）に着きうる爆弾の数（倍速は世界の秒が 2 倍）＝見えている柱を使い直さない。上限 RAID_BOMB_COLUMN_SLOTS_MAX
+    const cats = w.cats;
+    this.bombColumns = cats !== null ? new TorpedoColumnFx(scene, Math.max(1, Math.min(RAID_BOMB_COLUMN_SLOTS_MAX, raidCatBombsWithin(cats.cats.length, w.setup.blackCat, COLUMN_FALL_END_S * TIME_BOOST_FACTOR)))) : null;
     for (let i = 0; i < RAID_MUZZLE_POOL; i++) this.flashes.push(scene.add.image(0, 0, TEXTURE_KEYS.muzzleFlash).setTint(MUZZLE_FLASH_TINT).setScale(MUZZLE_FLASH_SCALE / RENDER_SCALE).setDepth(DEPTH.effects).setVisible(false));
     registerSfxListener(this.listener); // 音の聞き手はカメラが追う点（乗っている隊の隊長艇。読むだけ）
     sfxMusic(MUSIC_CTX_NONE); // 殴り込みに曲は無い（v0.10.1 S1b。編成の画面から来た時のメニューの曲を止める）

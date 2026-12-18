@@ -10,7 +10,7 @@
 // 速さは世界の m/s（dt は game の秒）・時刻は実秒。Phaser 非依存・毎ステップ確保しない。
 import { SeededRng } from './rng';
 import { raidAllyDamageShip } from './raid-ally';
-import { RAID_TIER_AV } from './raid-refit';
+import { RAID_TIER_AV, type RaidBlackCatRule } from './raid-refit';
 import { RAID_FLAGSHIP, RAID_SEED_BLACK_CAT, type RaidAlly, type RaidSetup, type RaidWorld } from './raid-types';
 
 /** 機の段: 0＝まだ母艦の上・1＝輪へ向かう・2＝輪を回る・3＝航過 */
@@ -202,4 +202,13 @@ export function raidCatLookoutFactor(w: RaidWorld, shipIndex: number): number {
   let f = n > 0 ? Math.pow(bc.fleetLookoutFactor, n) : 1;
   if (w.ships[shipIndex]!.distractUntilS > w.nowS) f *= bc.distractLookoutFactor;
   return f;
+}
+
+/**
+ * 窓 windowS（世界の秒）の内に着きうる爆弾の数の上限（v0.13.1 IP3 の見直し: systems/raid-art が爆弾の外れの水柱の枠を夜ごとにこの数で作る＝見えている柱を使い直さない）。
+ * 1 機の投下は harass_gap_s より密にならない（投下の後の航過は nextRunS＝投下 ＋ harass_gap_s から・着くのはいつも投下の bomb_fall_s 後）ので、半開きの窓の内の 1 機の着弾は
+ * ceil(windowS ÷ harass_gap_s) 回まで・1 回に bombs 発。機がみな同じ時に落とす夜も含む上限（外れも当たりも数える）。乱数を引かない
+ */
+export function raidCatBombsWithin(cats: number, bc: RaidBlackCatRule, windowS: number): number {
+  return cats * bc.bombs * Math.ceil(windowS / bc.harassGapS);
 }

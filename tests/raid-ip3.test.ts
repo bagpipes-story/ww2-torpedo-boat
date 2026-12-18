@@ -261,7 +261,7 @@ describe('絵の層の作り（systems/raid-art）', () => {
     expect(s).toContain('this.mainColumns.destroy();');
     const ctor = s.slice(s.indexOf('  constructor('), s.indexOf('  muzzle('));
     // v0.13.1 IP3: 2 つ目はブラックキャットの爆弾の外れの白い水柱（水上機母艦のいる夜だけ）
-    expect(s).toContain('this.bombColumns = w.cats !== null ? new TorpedoColumnFx(scene, RAID_BOMB_COLUMN_SLOTS) : null;');
+    expect(s).toContain('this.bombColumns = cats !== null ? new TorpedoColumnFx(scene, Math.max(1, Math.min(RAID_BOMB_COLUMN_SLOTS_MAX, raidCatBombsWithin(');
     expect(ctor.split('new TorpedoColumnFx(').length - 1).toBe(2);
     expect(s.split('new TorpedoColumnFx(').length - 1).toBe(2);
   });
