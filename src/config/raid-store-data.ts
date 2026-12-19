@@ -15,13 +15,16 @@
 //      V-S10 艦級ごとの鎖の並びはちょうど RAID_TIER_UPGRADE_KINDS（特別の強化 → 応急修理）・1 本は RAID_UPGRADE_LEVELS_MAX 段まで。
 //      IP3-2c（規則の見直し）: 効くのは鎖の一番上の段だけ（config/raid-class-upgrades）なので、砲の鎖の段はみな同じ gun_id（違えば上の段を買うと下の段の砲の効きが消える）、
 //      段の値はゲームが使う値（raidUpgradeValue＝船体・被害・散布は四捨五入）で 1 つ前の段より強い（同じ値に丸まる段は値段だけ高く何も効かない）。
+// v0.13.1 IP3-3b（ユーザーの決め U-A25「魚雷にも耐える」）: 軽巡から上の段の応急修理（ally_hull_factor）は effect に torpedo_hits_to_sink（その段の艦を沈める九三式の本数）を
+//      持てる（V-S8: 駆逐艦の段は持てない・今の allies.refits.<段>.torpedo_hits_to_sink 以上 RAID_TORPEDO_HITS_MAX 以下の整数・鎖の全部の段に置き、段が上がって減らず、
+//      一番上の段は今の本数より多い）。今は水上機母艦の鎖だけ（2・2・3・3・4 本）。
 // 任務の装備の検査（V-S1〜V-S4）と組み立て（config/custom-loadout）はこの表を読まない＝任務の世界は変わらない。window を読まない（tests と scripts から読める）。
 import type { GameData } from './game-data';
 import { getTorpedoRecord } from './game-data';
 import { getRaidRules, raidHullHp } from './raid-data';
 import { getStoreCatalogue } from './store-data';
 import { raidUpgradeValue } from './raid-class-upgrades';
-import { RAID_BLACK_CATS_MAX, RAID_REFIT_TIERS, RAID_TIER_BEFORE, RAID_TIER_IDS, type RaidTierId } from '../core/raid-refit';
+import { RAID_BLACK_CATS_MAX, RAID_REFIT_TIERS, RAID_TIER_BEFORE, RAID_TIER_IDS, RAID_TORPEDO_HITS_MAX, type RaidTierId } from '../core/raid-refit';
 import {
   RAID_ALLY_COUNT_KINDS, RAID_ALLY_EFFECT_KINDS, RAID_ALLY_KINDS, RAID_TIER_UPGRADE_KINDS, RAID_UPGRADE_LEVELS_MAX, raidUpgradeChains, raidUpgradeStrength, type RaidAlly, type RaidAllyCatalogue, type RaidAllyEffect,
   type RaidAllyKind, type RaidPointsRule,
@@ -71,7 +74,9 @@ function readEffect(data: GameData, raw: unknown, L: string, tier: RaidTierId): 
   if (!(RAID_ALLY_EFFECT_KINDS as readonly unknown[]).includes(kind)) return bad('V-S8', `${L}.effect.kind は ${RAID_ALLY_EFFECT_KINDS.join('・')}（${String(kind)}）`);
   const k = kind as RaidAllyEffect['kind'];
   if (!RAID_TIER_UPGRADE_KINDS[tier].includes(k)) bad('V-S8', `${L}.effect.kind は ${tier} の ${RAID_TIER_UPGRADE_KINDS[tier].join('・')}（${k}）`);
-  exactKeys(raw, ['kind', ...EFFECT_KEYS[k]], `${L}.effect`, 'V-S8');
+  // v0.13.1 IP3-3b（U-A25）: 応急修理だけは九三式の本数 torpedo_hits_to_sink を持ってよい（無ければ今の本数）
+  const opt = k === 'ally_hull_factor' && 'torpedo_hits_to_sink' in raw ? ['torpedo_hits_to_sink'] : [];
+  exactKeys(raw, ['kind', ...EFFECT_KEYS[k], ...opt], `${L}.effect`, 'V-S8');
   const al = getRaidRules(data).allies;
   const enemyId = tier === 'dd' ? al.enemyId : al.refits[tier].enemyId;
   if (k === 'ally_black_cats') {
@@ -101,7 +106,24 @@ function readEffect(data: GameData, raw: unknown, L: string, tier: RaidTierId): 
   const f = raw['factor'];
   const hp = raidHullHp(data, enemyId);
   if (!(typeof f === 'number' && Number.isFinite(f) && f > 1 && Math.round(hp * f) > hp)) bad('V-S8', `${L}.effect.factor は 1 より大きく、hull_hp（${hp}）× factor の四捨五入が hull_hp より大きい`);
-  return { kind: k, factor: f as number };
+  if (opt.length === 0) return { kind: k, factor: f as number };
+  if (tier === 'dd') return bad('V-S8', `${L}.effect.torpedo_hits_to_sink は軽巡から上の段だけ（駆逐艦を沈める九三式の本数は raid.json の enemy.torpedo_attack）`);
+  const th = raw['torpedo_hits_to_sink'];
+  const now = al.refits[tier].torpedoHitsToSink;
+  if (!(isNonNegInt(th) && th >= now && th <= RAID_TORPEDO_HITS_MAX)) bad('V-S8', `${L}.effect.torpedo_hits_to_sink は今の allies.refits.${tier}.torpedo_hits_to_sink（${now}）以上 ${RAID_TORPEDO_HITS_MAX} 以下の整数`);
+  return { kind: k, factor: f as number, torpedoHitsToSink: th as number };
+}
+
+/** 応急修理の鎖の九三式の本数（V-S8。v0.13.1 IP3-3b・U-A25）: 置くなら全部の段・段が上がって減らない・一番上の段は今の本数より多い */
+function checkTorpedoHits(data: GameData, chain: readonly RaidAlly[]): void {
+  const hits = chain.map((u) => (u.effect?.kind === 'ally_hull_factor' ? u.effect.torpedoHitsToSink : undefined));
+  if (hits.every((h) => h === undefined)) return;
+  const head = chain[0]!;
+  const miss = chain.find((_, k) => hits[k] === undefined);
+  if (miss) bad('V-S8', `allies.${miss.id}.effect.torpedo_hits_to_sink が無い（${head.id} の鎖は全部の段に置く＝効くのは一番上の段だけ）`);
+  for (let k = 1; k < chain.length; k++) if (hits[k]! < hits[k - 1]!) bad('V-S8', `allies.${chain[k]!.id}.effect.torpedo_hits_to_sink（${hits[k]!}）は 1 つ前の段の ${hits[k - 1]!} 以上`);
+  const now = getRaidRules(data).allies.refits[head.tier as Exclude<RaidTierId, 'dd'>].torpedoHitsToSink;
+  if (!(hits[hits.length - 1]! > now)) bad('V-S8', `${head.id} の鎖の torpedo_hits_to_sink は一番上の段で今の本数（${now}）より多い（全部同じなら置かない）`);
 }
 
 function readAlly(data: GameData, raw: unknown, i: number, seen: Set<string>, itemIds: ReadonlySet<string>): RaidAlly {
@@ -160,6 +182,7 @@ function checkChains(data: GameData, allies: readonly RaidAlly[], want: Readonly
   const chains = raidUpgradeChains(allies);
   const rules = getRaidRules(data);
   for (const chain of chains) {
+    checkTorpedoHits(data, chain);
     chain.forEach((u, k) => {
       if (k === 0 && u.tier !== 'dd') {
         if (u.requires !== null) bad('V-S8', `allies.${u.id}.requires は null（${u.tier} の最初の段＝その艦級へ改装すれば交換できる。今 ${String(u.requires)}）`);

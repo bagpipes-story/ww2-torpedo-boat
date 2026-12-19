@@ -1,6 +1,6 @@
 // 殴り込みの味方（v0.10.2。CLAUDE.md §2「殴り込みモード」・ユーザーの要望「ストアで味方の魚雷艇や駆逐艦などを追加してようやくクリアできる」）の純粋な規則:
 // ストアの別の表 allies（data/store.json。第 2〜4 隊・駆逐艦 1〜2 番艦）の手持ちへの足し方・前の品の後でしか交換できない・交換（財布は任務の装備と同じ 1 つ＝core/store の StoreState）・
-// 殴り込みの夜の点（ユーザーの決め U-A7「殴り込みでも貯める」。命中・撃沈した護衛・勝ち）。表の読み出しと検査は config/raid-store-data（V-S5〜V-S7）、保存は systems/store-storage。
+// 殴り込みの夜の点（ユーザーの決め U-A7「殴り込みでも貯める」。命中・撃沈した護衛・勝ち。v0.13.1 IP3-3b の U-A24 で旗艦への砲と爆弾の魚雷 1 本ぶんも命中に）。表の読み出しと検査は config/raid-store-data（V-S5〜V-S7）、保存は systems/store-storage。
 // 味方の品は持ち物 owned に入るが、装着の入り切り off は使わない（編成の画面で数を選ぶ）。任務の装備の規則（効きの形・Briefing の切り替え）は読まない。Phaser 非依存・乱数なし（tests/raid-allies）。
 // v0.10.3（ユーザーの決め U-A9）: 駆逐艦の補強（kind upgrade。遠距離雷撃〔v0.10.3 IP1 で遠い雷撃から〕・応急修理）。持っていればいつも効く（効きを data の写しに当てるのは config/raid-loadout）。3 番艦は kind destroyer の 3 つ目。
 // v0.13.0 IP1（ユーザーの要望「駆逐艦の耐久力も1.5倍ずつ増えるように追加購入できるように…上限は5段階」）: 同じ効きの補強は段の鎖（応急修理 Lv1〜Lv5）。
@@ -23,11 +23,13 @@ export const RAID_ALLY_COUNT_KINDS: readonly RaidAllyKind[] = ['squad', 'destroy
 /**
  * 補強の効き（v0.10.3）: ally_torpedo_range＝味方の駆逐艦が撃つ距離（raid.json の allies.torpedo_range_m を替える）・ally_hull_factor＝味方の艦級の船体
  * （enemies.json の艦級の記録＝駆逐艦は allies.enemy_id・ほかは allies.refits.<段>.enemy_id の hull_hp に掛ける）。
- * v0.13.1 IP3（U-A22）: ally_gun_rate・ally_gun_damage・ally_gun_dispersion＝艦級の記録の砲 gunId の毎分の発・1 発の被害・散布に掛ける・ally_black_cats＝母艦 1 隻のブラックキャットの数
+ * v0.13.1 IP3（U-A22）: ally_gun_rate・ally_gun_damage・ally_gun_dispersion＝艦級の記録の砲 gunId の毎分の発・1 発の被害・散布に掛ける・ally_black_cats＝母艦 1 隻のブラックキャットの数。
+ * v0.13.1 IP3-3b（ユーザーの決め U-A25「魚雷にも耐える」）: 応急修理の torpedoHitsToSink＝その段の艦を沈める九三式の本数（raid.json の allies.refits.<段>.torpedo_hits_to_sink を替える。
+ * 軽巡から上の段だけ・無ければ今の本数＝今は水上機母艦の鎖だけが持つ。検査は config/raid-store-data の V-S8）
  */
 export type RaidAllyEffect =
   | { readonly kind: 'ally_torpedo_range'; readonly rangeM: number }
-  | { readonly kind: 'ally_hull_factor'; readonly factor: number }
+  | { readonly kind: 'ally_hull_factor'; readonly factor: number; readonly torpedoHitsToSink?: number }
   | { readonly kind: 'ally_gun_rate' | 'ally_gun_damage' | 'ally_gun_dispersion'; readonly gunId: string; readonly factor: number }
   | { readonly kind: 'ally_black_cats'; readonly count: number };
 export type RaidAllyEffectKind = RaidAllyEffect['kind'];
@@ -203,15 +205,20 @@ export function purchaseAlly(s: StoreState, a: RaidAlly | undefined, allies?: re
 
 /** 1 夜の数（世界の記録から。結果の板と同じ数） */
 export interface RaidNightCounts {
-  /** 味方の魚雷が敵の艦に当たった本数（艇と味方の駆逐艦） */
+  /** 味方の魚雷が敵の艦に当たった本数（艇と味方の駆逐艦。結果の板の「命中 N 本」） */
   readonly hits: number;
+  /**
+   * v0.13.1 IP3-3b（ユーザーの決め U-A24「砲撃と爆弾も数える」）: 味方の艦の砲とブラックキャットの爆弾が旗艦へ与えた魚雷 1 本ぶんの数（整数。世界の flagGunTorpedoes＝
+   * 結果の板の「うち砲爆撃 K 本ぶん」）。駆逐艦だけの夜は 0（駆逐艦の砲は旗艦を撃たず、ブラックキャットは水上機母艦のいる夜だけ）
+   */
+  readonly gunHits: number;
   readonly escortsSunk: number;
   readonly won: boolean;
 }
 
-/** 世界の記録から 1 夜の数（決着の後に 1 回。結果の板の「命中」「撃沈した護衛」と同じ数＝不発は数えない） */
-export function raidNightCountsOf(w: { readonly torpedoHits: number; readonly escortsSunk: number; readonly end: number }): RaidNightCounts {
-  return { hits: w.torpedoHits, escortsSunk: w.escortsSunk, won: w.end === RAID_END_WIN };
+/** 世界の記録から 1 夜の数（決着の後に 1 回。結果の板の「命中」「うち砲爆撃 K 本ぶん」「撃沈した護衛」と同じ数＝不発は数えない） */
+export function raidNightCountsOf(w: { readonly torpedoHits: number; readonly flagGunTorpedoes: number; readonly escortsSunk: number; readonly end: number }): RaidNightCounts {
+  return { hits: w.torpedoHits, gunHits: w.flagGunTorpedoes, escortsSunk: w.escortsSunk, won: w.end === RAID_END_WIN };
 }
 
 /** 殴り込みの夜にストアへ足した記録（systems/store-storage の recordStoreRaid。結果の板の「ストア +N（計 T 点）」） */
@@ -226,8 +233,11 @@ export interface RaidStoreNote {
   readonly memory: boolean;
 }
 
-/** 1 夜の得点（倍率の前）: 命中 × hit ＋ 撃沈した護衛 × escortSunk ＋ 勝てば win。負・NaN の数は 0 として数える */
+/**
+ * 1 夜の得点（倍率の前）: （魚雷の命中 ＋ 旗艦への砲と爆弾の魚雷 1 本ぶん〔v0.13.1 IP3-3b・U-A24〕）× hit ＋ 撃沈した護衛 × escortSunk ＋ 勝てば win。
+ * 負・NaN の数は 0 として数える（駆逐艦だけの夜は gunHits 0＝前と同じ点）
+ */
 export function raidNightScore(rule: RaidPointsRule, c: RaidNightCounts): number {
   const n = (v: number): number => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
-  return n(c.hits) * rule.hit + n(c.escortsSunk) * rule.escortSunk + (c.won ? rule.win : 0);
+  return (n(c.hits) + n(c.gunHits)) * rule.hit + n(c.escortsSunk) * rule.escortSunk + (c.won ? rule.win : 0);
 }

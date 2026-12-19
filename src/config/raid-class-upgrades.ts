@@ -2,6 +2,7 @@
 // U-A23「艦級ごと」＝1 回買えばその艦級のどのドックの艦にも効く）を出撃の data の写しに当てる。効くのは (艦級, 効きの形) ごとに一番強い段だけ（重ねて掛けない）。
 // 当てる所: 艦級の記録（raid.json の allies.refits.<段>.enemy_id の enemies.json の記録）の hull_hp・砲 gun_id の rof_per_min・damage・dispersion_m と、
 // 搭載機数は allies.refits.av.black_cats と allies.refits.black_cat.stagger_s（stagger × 今の機数 ÷ 新しい機数＝母艦ごとの最初の機は今と同じ秒に飛ぶ）。
+// v0.13.1 IP3-3b（ユーザーの決め U-A25）: 応急修理の torpedo_hits_to_sink は allies.refits.<段>.torpedo_hits_to_sink（今は水上機母艦の鎖だけ）。
 // 世界のコードは変えない（systems/raid-ally-setup が写しの記録から kit・観測の砲・母艦の機の数を組む）。駆逐艦の段（tier dd）は config/raid-loadout の今の当て方のまま。
 // base は書き換えない（copy-on-write。替えない記録は同じ物）。window を読まない（tests と scripts から読める）。呼ぶのは出撃の時とストアの画面の create だけ。
 import type { GameData } from './game-data';
@@ -102,8 +103,15 @@ export function applyRaidClassUpgrades(d: GameData, ups: readonly RaidAlly[]): G
     const id = raidTierRecordId(rules, u.tier!);
     const r0 = recs.get(id) ?? recordOf(d, id);
     const v = raidUpgradeValue(d, rules, u);
-    if (e.kind === 'ally_hull_factor') recs.set(id, { ...r0, hull_hp: v });
-    else {
+    if (e.kind === 'ally_hull_factor') {
+      recs.set(id, { ...r0, hull_hp: v });
+      // v0.13.1 IP3-3b（U-A25「魚雷にも耐える」）: 段の艦を沈める九三式の本数（今と同じ値なら raid.json は同じ物のまま）
+      const refits = allies['refits'] as Rec;
+      const tr = u.tier === 'dd' ? undefined : (refits[u.tier!] as Rec);
+      if (tr !== undefined && e.torpedoHitsToSink !== undefined && e.torpedoHitsToSink !== tr['torpedo_hits_to_sink']) {
+        allies = { ...allies, refits: { ...refits, [u.tier!]: { ...tr, torpedo_hits_to_sink: e.torpedoHitsToSink } } };
+      }
+    } else {
       const field = GUN_FIELD[e.kind];
       recs.set(id, { ...r0, guns: (r0['guns'] as readonly Rec[]).map((g) => (g['id'] === e.gunId ? { ...g, [field]: v } : g)) });
     }

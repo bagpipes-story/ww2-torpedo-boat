@@ -51,22 +51,22 @@ function wrapLines(text: string, px: number, width: number): number {
 const digits = (s: string): string[] => (s.match(/\d[\d,.]*\d|\d/g) ?? []).sort();
 
 describe('表（data/store.json の艦級の補強 34 品）', () => {
-  it('並び・艦級・名・値段・前の品・効き（値段と倍率は設計の既定）。全部で 67 品・計 1,282,500 点', () => {
+  it('並び・艦級・名・値段・前の品・効き（値段と倍率は設計の既定）。全部で 67 品・計 1,388,500 点', () => {
     const rows = ALLIES.filter((a) => a.kind === 'upgrade' && a.tier !== 'dd');
     expect(rows.map((a) => [a.id, a.tier, a.price, a.requires])).toEqual([
       ['raid_cl_rapid', 'cl', 15000, null], ['raid_cl_rapid_2', 'cl', 18000, 'raid_cl_rapid'], ['raid_cl_rapid_3', 'cl', 21000, 'raid_cl_rapid_2'],
       ['raid_cl_repair', 'cl', 12000, null], ['raid_cl_repair_2', 'cl', 15000, 'raid_cl_repair'], ['raid_cl_repair_3', 'cl', 18000, 'raid_cl_repair_2'],
       ['raid_cl_repair_4', 'cl', 21000, 'raid_cl_repair_3'], ['raid_cl_repair_5', 'cl', 24000, 'raid_cl_repair_4'],
-      ['raid_ca_shell', 'ca', 14000, null], ['raid_ca_shell_2', 'ca', 17000, 'raid_ca_shell'], ['raid_ca_shell_3', 'ca', 20000, 'raid_ca_shell_2'],
-      ['raid_ca_repair', 'ca', 11000, null], ['raid_ca_repair_2', 'ca', 14000, 'raid_ca_repair'], ['raid_ca_repair_3', 'ca', 17000, 'raid_ca_repair_2'],
-      ['raid_ca_repair_4', 'ca', 20000, 'raid_ca_repair_3'], ['raid_ca_repair_5', 'ca', 23000, 'raid_ca_repair_4'],
-      ['raid_bb_radar', 'bb', 13000, null], ['raid_bb_radar_2', 'bb', 16000, 'raid_bb_radar'], ['raid_bb_radar_3', 'bb', 19000, 'raid_bb_radar_2'],
-      ['raid_bb_repair', 'bb', 10000, null], ['raid_bb_repair_2', 'bb', 13000, 'raid_bb_repair'], ['raid_bb_repair_3', 'bb', 16000, 'raid_bb_repair_2'],
-      ['raid_bb_repair_4', 'bb', 19000, 'raid_bb_repair_3'], ['raid_bb_repair_5', 'bb', 22000, 'raid_bb_repair_4'],
-      ['raid_av_cats', 'av', 12000, null], ['raid_av_cats_2', 'av', 15000, 'raid_av_cats'], ['raid_av_cats_3', 'av', 18000, 'raid_av_cats_2'],
-      ['raid_av_cats_4', 'av', 21000, 'raid_av_cats_3'], ['raid_av_cats_5', 'av', 24000, 'raid_av_cats_4'],
-      ['raid_av_repair', 'av', 9000, null], ['raid_av_repair_2', 'av', 12000, 'raid_av_repair'], ['raid_av_repair_3', 'av', 15000, 'raid_av_repair_2'],
-      ['raid_av_repair_4', 'av', 18000, 'raid_av_repair_3'], ['raid_av_repair_5', 'av', 21000, 'raid_av_repair_4'],
+      ['raid_ca_shell', 'ca', 16000, null], ['raid_ca_shell_2', 'ca', 19000, 'raid_ca_shell'], ['raid_ca_shell_3', 'ca', 22000, 'raid_ca_shell_2'],
+      ['raid_ca_repair', 'ca', 13000, null], ['raid_ca_repair_2', 'ca', 16000, 'raid_ca_repair'], ['raid_ca_repair_3', 'ca', 19000, 'raid_ca_repair_2'],
+      ['raid_ca_repair_4', 'ca', 22000, 'raid_ca_repair_3'], ['raid_ca_repair_5', 'ca', 25000, 'raid_ca_repair_4'],
+      ['raid_bb_radar', 'bb', 18000, null], ['raid_bb_radar_2', 'bb', 21000, 'raid_bb_radar'], ['raid_bb_radar_3', 'bb', 24000, 'raid_bb_radar_2'],
+      ['raid_bb_repair', 'bb', 15000, null], ['raid_bb_repair_2', 'bb', 18000, 'raid_bb_repair'], ['raid_bb_repair_3', 'bb', 21000, 'raid_bb_repair_2'],
+      ['raid_bb_repair_4', 'bb', 24000, 'raid_bb_repair_3'], ['raid_bb_repair_5', 'bb', 27000, 'raid_bb_repair_4'],
+      ['raid_av_cats', 'av', 17000, null], ['raid_av_cats_2', 'av', 20000, 'raid_av_cats'], ['raid_av_cats_3', 'av', 23000, 'raid_av_cats_2'],
+      ['raid_av_cats_4', 'av', 26000, 'raid_av_cats_3'], ['raid_av_cats_5', 'av', 29000, 'raid_av_cats_4'],
+      ['raid_av_repair', 'av', 14000, null], ['raid_av_repair_2', 'av', 17000, 'raid_av_repair'], ['raid_av_repair_3', 'av', 20000, 'raid_av_repair_2'],
+      ['raid_av_repair_4', 'av', 23000, 'raid_av_repair_3'], ['raid_av_repair_5', 'av', 26000, 'raid_av_repair_4'],
     ]);
     const f = (head: string, n: number, e: (k: number) => object) => lvIds(head, n).map((id, k) => [id, e(k)]);
     // 応急修理の 1 段の足し: 軽巡・重巡・戦艦は元の船体の 0.2 倍・水上機母艦は駆逐艦と同じ 0.5 倍（v0.13.1 IP3-3 の較正）
@@ -80,7 +80,7 @@ describe('表（data/store.json の艦級の補強 34 品）', () => {
       ...f('raid_bb_radar', 3, (k) => ({ kind: 'ally_gun_dispersion', gunId: 'main_406mm', factor: [0.92, 0.86, 0.8][k] })),
       ...f('raid_bb_repair', 5, (k) => ({ kind: 'ally_hull_factor', factor: hull[k] })),
       ...f('raid_av_cats', 5, (k) => ({ kind: 'ally_black_cats', count: k + 3 })),
-      ...f('raid_av_repair', 5, (k) => ({ kind: 'ally_hull_factor', factor: hullAv[k] })),
+      ...f('raid_av_repair', 5, (k) => ({ kind: 'ally_hull_factor', factor: hullAv[k], torpedoHitsToSink: [2, 2, 3, 3, 4][k] })), // 九三式の本数は v0.13.1 IP3-3b のユーザーの決め U-A25
     ]);
     // 名「軽巡の速射 Lv1」・短い名「軽巡 速射 Lv1」・dock 0
     expect([ally('raid_cl_rapid').nameJa, ally('raid_cl_rapid').shortJa, ally('raid_av_cats_5').nameJa, ally('raid_bb_radar_3').shortJa]).toEqual(['軽巡の速射 Lv1', '軽巡 速射 Lv1', '水上機母艦の搭載機数 Lv5', '戦艦 射撃レーダー Lv3']);
@@ -88,12 +88,22 @@ describe('表（data/store.json の艦級の補強 34 品）', () => {
     // 駆逐艦の補強 6 品は tier dd
     expect(ALLIES.filter((a) => a.tier === 'dd').map((a) => a.id)).toEqual(DD_UPS);
     expect(ALLIES.length).toBe(67);
-    expect(rows.reduce((s, a) => s + a.price, 0)).toBe(573000); // v0.13.1 IP3-3 の較正（525,000 から）
-    expect(ALLIES.reduce((s, a) => s + a.price, 0)).toBe(1282500);
+    expect(rows.reduce((s, a) => s + a.price, 0)).toBe(679000); // v0.13.1 IP3-3b（IP3-3 の 573,000 から。U-A24 で艦級の順に）
+    expect(ALLIES.reduce((s, a) => s + a.price, 0)).toBe(1388500);
     expect(ALLIES.filter((a) => a.kind !== 'upgrade' && a.kind !== 'refit').reduce((s, a) => s + a.price, 0)).toBe(183500);
     // 1 段ごとの値上がりは +3,000（設計の既定）・特別の強化は同じ艦級の応急修理 Lv2 の値段から
     for (const chain of raidUpgradeChains(ALLIES).filter((c) => c[0]!.tier !== 'dd')) for (let k = 1; k < chain.length; k++) expect(chain[k]!.price - chain[k - 1]!.price, chain[k]!.id).toBe(3000);
     for (const [sp, rep] of [['raid_cl_rapid', 'raid_cl_repair_2'], ['raid_ca_shell', 'raid_ca_repair_2'], ['raid_bb_radar', 'raid_bb_repair_2'], ['raid_av_cats', 'raid_av_repair_2']] as const) expect(ally(sp).price).toBe(ally(rep).price);
+    // v0.13.1 IP3-3b（ユーザーの決め U-A24 の案の言葉「強化の値段を、上の艦級ほど高い並びに直す」）: 同じ段は 軽巡 ＜ 重巡 ＜ 水上機母艦 ＜ 戦艦
+    for (const [key, n] of [['repair', 5], ['special', 3]] as const) {
+      for (let k = 0; k < n; k++) {
+        const price = (t: string): number => {
+          const head = key === 'repair' ? `raid_${t}_repair` : `raid_${t}_${{ cl: 'rapid', ca: 'shell', bb: 'radar', av: 'cats' }[t]}`;
+          return ally(lvIds(head, n)[k]!).price;
+        };
+        expect([price('cl') < price('ca'), price('ca') < price('av'), price('av') < price('bb')], `${key} Lv${k + 1}`).toEqual([true, true, true]);
+      }
+    }
   });
   it('説明: 日本語は 3 行まで（22 px・832 px）・英語の表に全部あり、日本語の数を全部含み 3 行まで・英語の字だけ', () => {
     for (const id of CLASS_IDS) {

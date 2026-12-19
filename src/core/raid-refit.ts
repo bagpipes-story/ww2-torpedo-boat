@@ -23,6 +23,8 @@ export const RAID_TIER_BEFORE: Readonly<Record<Exclude<RaidTierId, 'dd'>, RaidTi
 
 /** 母艦 1 隻のブラックキャットの数の上限（検査の範囲。ストアの搭載機数 Lv5 の 7 機の上。v0.13.1 IP3） */
 export const RAID_BLACK_CATS_MAX = 8;
+/** 段の艦を沈める九三式の本数の上限（検査の範囲。ストアの応急修理の torpedo_hits_to_sink も。v0.13.1 IP3-3b） */
+export const RAID_TORPEDO_HITS_MAX = 8;
 
 /** 艦種（記録の ship_class）の列。砲の段の gun_target_classes が使ってよい値 */
 export const RAID_TARGET_CLASSES = ['destroyer', 'light_cruiser', 'seaplane_tender', 'heavy_cruiser', 'battleship'] as const;
@@ -107,7 +109,7 @@ function gunTier(R: RaidDataReader, root: Rec, key: 'cl' | 'ca' | 'bb', maxTorpe
   if (Number(r['torpedoes']) > 0 && !(Number(r['torpedo_range_m']) > Number(r['hold_range_m']))) R.bad(`${path}.torpedo_range_m は hold_range_m より大きい（輪の上から撃つ）`);
   return {
     enemyId: R.str(r, 'enemy_id', path), holdRangeM: R.pos(r, 'hold_range_m', path), gunRangeM: R.pos(r, 'gun_range_m', path), sightM: R.pos(r, 'sight_m', path),
-    detectFactor: R.pos(r, 'detect_factor', path), shellPool: R.num(r, 'shell_pool', path, 1, 256, true), torpedoHitsToSink: R.num(r, 'torpedo_hits_to_sink', path, 1, 8, true),
+    detectFactor: R.pos(r, 'detect_factor', path), shellPool: R.num(r, 'shell_pool', path, 1, 256, true), torpedoHitsToSink: R.num(r, 'torpedo_hits_to_sink', path, 1, RAID_TORPEDO_HITS_MAX, true),
     gunTargetClasses: cls as string[], targetBias: R.num(r, 'target_bias', path, 0.1, 1), torpedoes: R.num(r, 'torpedoes', path, 0, maxTorpedoes, true),
     torpedoRangeM: R.pos(r, 'torpedo_range_m', path),
   };
@@ -129,7 +131,7 @@ export function raidRefitsFromData(R: RaidDataReader, allies: Rec): RaidRefitRul
   const avr = R.block(root, 'av', ['enemy_id', 'detect_factor', 'torpedo_hits_to_sink', 'black_cats', 'speed_factor'], 'allies.refits.av');
   const av: RaidTenderRule = {
     enemyId: R.str(avr, 'enemy_id', 'allies.refits.av'), detectFactor: R.pos(avr, 'detect_factor', 'allies.refits.av'),
-    torpedoHitsToSink: R.num(avr, 'torpedo_hits_to_sink', 'allies.refits.av', 1, 8, true), blackCats: R.num(avr, 'black_cats', 'allies.refits.av', 1, RAID_BLACK_CATS_MAX, true),
+    torpedoHitsToSink: R.num(avr, 'torpedo_hits_to_sink', 'allies.refits.av', 1, RAID_TORPEDO_HITS_MAX, true), blackCats: R.num(avr, 'black_cats', 'allies.refits.av', 1, RAID_BLACK_CATS_MAX, true),
     speedFactor: R.num(avr, 'speed_factor', 'allies.refits.av', 0.1, 1),
   };
   const c = R.block(root, 'black_cat', CAT_KEYS, 'allies.refits.black_cat');

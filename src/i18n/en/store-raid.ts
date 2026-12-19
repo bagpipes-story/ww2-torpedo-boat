@@ -26,8 +26,14 @@ const HULLS = {
   bb: ['2,200', '2,640', '3,080', '3,520', '3,960', '4,400'],
   av: ['800', '1,200', '1,600', '2,000', '2,400', '2,800'],
 } as const;
-/** 九三式で沈む本数 */
-const SINK = { cl: 2, ca: 2, bb: 3, av: 2 } as const;
+/** 九三式で沈む本数（0 番目が今・k 番目が応急修理 Lv{k}。水上機母艦は v0.13.1 IP3-3b のユーザーの決め U-A25「魚雷にも耐える」で Lv3・4 は 3 本・Lv5 は 4 本） */
+const SINK = { cl: [2, 2, 2, 2, 2, 2], ca: [2, 2, 2, 2, 2, 2], bb: [3, 3, 3, 3, 3, 3], av: [2, 2, 2, 3, 3, 4] } as const;
+/** 応急修理 Lv{k} の九三式の句（本数が前の段と同じなら「still」・増えれば「now」と前の段まで） */
+function sinkEn(t: keyof typeof CLS, k: number): string {
+  const [was, now] = [SINK[t][k - 1]!, SINK[t][k]!];
+  if (now === was) return `${now} Type 93 torpedoes still sink one.`;
+  return `It now takes ${now} Type 93 torpedoes to sink one (${k === 1 ? 'stock' : `Lv${k - 1}`}: ${was}).`;
+}
 /** 速射（毎分の発/門）・超重量弾（威力）・射撃レーダー（散布 m）・搭載機数（機）の段の値（0 番目が今） */
 const ROF = ['8', '9', '10', '12'];
 const DAMAGE = ['95', '105', '114', '124'];
@@ -36,7 +42,7 @@ const CATS = ['2', '3', '4', '5', '6', '7'];
 
 const DESC = {
   repair: (t: keyof typeof CLS, k: number): string =>
-    `Every ${CLS_LOWER[t]} in your docks: hull ×${FACTOR[t][k - 1]} of stock (${lv(k)}${HULLS[t][k - 1]} → ${HULLS[t][k]}). ${SINK[t]} Type 93 torpedoes still sink one. ${TAIL}`,
+    `Every ${CLS_LOWER[t]} in your docks: hull ×${FACTOR[t][k - 1]} of stock (${lv(k)}${HULLS[t][k - 1]} → ${HULLS[t][k]}). ${sinkEn(t, k)} ${TAIL}`,
   rapid: (k: number): string =>
     `Every light cruiser in your docks loads its 6-inch guns faster (${lv(k)}${ROF[k - 1]} → ${ROF[k]} rounds/min per gun), sinking enemy destroyers, light cruisers and tenders sooner. ${TAIL}`,
   shell: (k: number): string => `Every heavy cruiser in your docks fires 8-inch super-heavy shells (${lv(k)}damage ${DAMAGE[k - 1]} → ${DAMAGE[k]}), sinking ships sooner (a CA flagship too). ${TAIL}`,

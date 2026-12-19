@@ -118,7 +118,7 @@ describe('表（data/store.json の allies・raid_points）', () => {
     const sum = (ids: readonly string[]) => CAT.allies.filter((a) => ids.includes(a.id)).reduce((s, a) => s + a.price, 0);
     expect(sum(CAT.allies.filter((a) => a.kind !== 'upgrade' && a.kind !== 'refit').map((a) => a.id))).toBe(183500); // v0.10.3 IP1 の 210,000 → IP1 の 162,000 ＋ 4 番艦 21,500
     expect(CAT.allies.slice(0, 33).reduce((s, a) => s + a.price, 0)).toBe(709500); // ＋遠距離雷撃 10,000 ＋応急修理 Lv1〜5 80,000 ＋改装の表 4 ドック × 109,000（v0.13.1 IP2 のユーザーの決め 12,000・25,000・42,000・30,000。最終段はどちらか 1 つ＝戦艦の道で 1 ドック 79,000）
-    expect(CAT.allies.reduce((s, a) => s + a.price, 0)).toBe(1282500); // v0.13.1 IP3: ＋艦級の補強 573,000（設計の既定。IP3-3 の較正で 525,000 から）
+    expect(CAT.allies.reduce((s, a) => s + a.price, 0)).toBe(1388500); // v0.13.1 IP3: ＋艦級の補強 679,000（設計の既定。IP3-3 の較正で 525,000 から 573,000・IP3-3b で艦級の順に）
     expect(CAT.allies.filter((a) => a.kind !== 'refit' && (a.tier ?? 'dd') === 'dd').map((a) => [a.shortJa, a.effect])).toEqual([
       ['第 2 隊', null], ['駆逐艦 1 番艦', null], ['第 3 隊', null], ['駆逐艦 2 番艦', null], ['第 4 隊', null], ['駆逐艦 3 番艦', null],
       ['遠距離雷撃', { kind: 'ally_torpedo_range', rangeM: 3800 }],
@@ -227,11 +227,18 @@ describe('規則（core/raid-allies）', () => {
   });
   it('夜の点: 命中 × 100 ＋ 撃沈した護衛 × 300 ＋ 勝てば 1,000（負・NaN は 0）。世界の数は結果の板と同じ（命中・撃沈・勝ち）', () => {
     const p = CAT.points;
-    expect(raidNightScore(p, { hits: 7, escortsSunk: 1, won: true })).toBe(700 + 300 + 1000);
-    expect(raidNightScore(p, { hits: 1, escortsSunk: 0, won: false })).toBe(100);
-    expect(raidNightScore(p, { hits: -3, escortsSunk: Number.NaN, won: false })).toBe(0);
-    expect(raidNightCountsOf({ torpedoHits: 4, escortsSunk: 2, end: RAID_END_WIN })).toEqual({ hits: 4, escortsSunk: 2, won: true });
-    expect(raidNightCountsOf({ torpedoHits: 4, escortsSunk: 2, end: RAID_END_DAWN }).won).toBe(false);
+    expect(raidNightScore(p, { hits: 7, gunHits: 0, escortsSunk: 1, won: true })).toBe(700 + 300 + 1000);
+    expect(raidNightScore(p, { hits: 1, gunHits: 0, escortsSunk: 0, won: false })).toBe(100);
+    expect(raidNightScore(p, { hits: -3, gunHits: Number.NaN, escortsSunk: Number.NaN, won: false })).toBe(0);
+    expect(raidNightCountsOf({ torpedoHits: 4, flagGunTorpedoes: 0, escortsSunk: 2, end: RAID_END_WIN })).toEqual({ hits: 4, gunHits: 0, escortsSunk: 2, won: true });
+    expect(raidNightCountsOf({ torpedoHits: 4, flagGunTorpedoes: 0, escortsSunk: 2, end: RAID_END_DAWN }).won).toBe(false);
+  });
+  it('v0.13.1 IP3-3b（ユーザーの決め U-A24「砲撃と爆弾も数える」）: 旗艦への砲と爆弾の魚雷 1 本ぶんも 1 命中 100 点（結果の板の「うち砲爆撃 K 本ぶん」と同じ数）', () => {
+    const p = CAT.points;
+    expect(raidNightScore(p, { hits: 7, gunHits: 5, escortsSunk: 1, won: true })).toBe(1200 + 300 + 1000);
+    expect(raidNightScore(p, { hits: 0, gunHits: 3, escortsSunk: 0, won: false })).toBe(300);
+    expect(raidNightScore(p, { hits: 2, gunHits: -1, escortsSunk: 0, won: false })).toBe(200);
+    expect(raidNightCountsOf({ torpedoHits: 9, flagGunTorpedoes: 6, escortsSunk: 1, end: RAID_END_DAWN })).toEqual({ hits: 9, gunHits: 6, escortsSunk: 1, won: false });
   });
 });
 
@@ -251,11 +258,11 @@ describe('保存（systems/store-storage）', () => {
   });
   it('殴り込みの夜の点: 足して 1 回の setItem（倍率は normal＝1）。書けなければ saved false で例外を出さない', () => {
     ls.map.set('night-hunters.store', serializeStoreState({ ...emptyStoreState(), points: 500, granted: true }));
-    const n = recordStoreRaid(gameData, { hits: 3, escortsSunk: 1, won: false });
+    const n = recordStoreRaid(gameData, { hits: 3, gunHits: 0, escortsSunk: 1, won: false });
     expect(n).toEqual({ credited: 600, granted: 0, total: 1100, saved: true, memory: false });
     expect(ls.writes).toBe(1);
     ls.failWrites = true;
-    expect(recordStoreRaid(gameData, { hits: 0, escortsSunk: 0, won: true })).toEqual({ credited: 1000, granted: 0, total: 2100, saved: false, memory: false });
+    expect(recordStoreRaid(gameData, { hits: 0, gunHits: 0, escortsSunk: 0, won: true })).toEqual({ credited: 1000, granted: 0, total: 2100, saved: false, memory: false });
     expect(loadStoreState(gameData).points).toBe(1100);
   });
   it('?debug の財布の写し（Boot の殴り込みの試し）: 足しても localStorage は書かない・memory の印', () => {
@@ -263,7 +270,7 @@ describe('保存（systems/store-storage）', () => {
     expect(storeMemoryOn()).toBe(false);
     enableStoreMemory(gameData, null);
     expect(storeMemoryOn()).toBe(true);
-    expect(recordStoreRaid(gameData, { hits: 1, escortsSunk: 0, won: false })).toEqual({ credited: 100, granted: 0, total: 600, saved: true, memory: true });
+    expect(recordStoreRaid(gameData, { hits: 1, gunHits: 0, escortsSunk: 0, won: false })).toEqual({ credited: 100, granted: 0, total: 600, saved: true, memory: true });
     expect(purchaseStoreAlly(gameData, 'raid_squad_2')).toMatchObject({ ok: false, reason: 'short' });
     expect(ls.writes).toBe(0);
     clearStoreMemory();

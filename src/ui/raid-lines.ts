@@ -127,6 +127,7 @@ export interface RaidEndCounts {
   readonly doctrine: number;
   readonly autoPick: number;
   readonly endS: number;
+  /** 旗艦への魚雷の命中（v0.13.1 IP3-3b: 砲と爆弾の魚雷 1 本ぶん flagGun は含まない＝板の「旗艦への命中」は flagHits ＋ flagGun） */
   readonly flagHits: number;
   readonly flagHitsToSink: number;
   readonly fired: number;
@@ -211,8 +212,9 @@ export function raidEndCountsOf(w: RaidWorld, stageNameJa: string): RaidEndCount
   let alliesSunk = 0;
   for (const a of w.allies) if (!a.afloat) alliesSunk++;
   const flag = w.ships[RAID_FLAGSHIP]!;
+  // v0.13.1 IP3-3b: flagHits は魚雷の命中だけ（旗艦の hitsTaken は砲と爆弾の魚雷 1 本ぶんも数える＝板の行は flagHits ＋ flagGun で hitsTaken。前は hitsTaken に砲爆撃を 2 度足していた）
   return {
-    stage: w.setup.stage.n, stageNameJa, doctrine: w.doctrine, autoPick: w.autoPick, endS: w.endS, flagHits: flag.hitsTaken, flagHitsToSink: flag.kit.hitsToSink, fired: w.torpedoesFired, hits: w.torpedoHits,
+    stage: w.setup.stage.n, stageNameJa, doctrine: w.doctrine, autoPick: w.autoPick, endS: w.endS, flagHits: flag.hitsTaken - w.flagGunTorpedoes, flagHitsToSink: flag.kit.hitsToSink, fired: w.torpedoesFired, hits: w.torpedoHits,
     shotDown: w.torpedoesShotDown, escortsSunk: w.escortsSunk, escorts: w.ships.length - 1, boatsSunk, boats: w.boats.length, alliesSunk, allies: w.allies.length,
     alliesMixed: w.allies.some((a) => a.tier !== 0), flagGun: w.flagGunTorpedoes, catRuns: w.cats === null ? null : w.cats.runs, catBombHits: w.cats === null ? 0 : w.cats.bombHits,
     air: w.air === null ? null : { flares: w.air.flares, bombs: w.air.bombsDropped, bombHits: w.air.bombsHitting, downed: w.air.downed },

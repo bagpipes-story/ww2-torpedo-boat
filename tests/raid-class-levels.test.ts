@@ -3,6 +3,7 @@
 // 段 k の「前 → 今」: 前は Lv1 なら補強の無い値（config/raid-class-upgrades の raidUpgradeBase）・Lv2 からは 1 つ前の段の値（raidUpgradeValue）、今はその段の値。
 // 数の書き方は formatPoints（毎分の発だけは formatFactor＝小数を丸めない）。英語の数も日本語の字でなく data の値と比べる（表の字を写し違えても通らない）。
 // 応急修理の「九三式は今と同じく N 本で沈む」は raid.json の allies.refits.<段>.torpedo_hits_to_sink。値は出撃の写し（applyRaidUpgrades）の値とも同じ。
+// v0.13.1 IP3-3b（ユーザーの決め U-A25）: 段の effect.torpedo_hits_to_sink が本数を増やす段は「九三式は N 本で沈む（Lv{k-1} までは M 本）」（英語 It now takes N … (Lv{k-1}: M)）。
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
 import { raidTierRecordId, raidUpgradeBase, raidUpgradeValue } from '../src/config/raid-class-upgrades';
@@ -68,23 +69,34 @@ describe('艦級の補強の説明の数（v0.13.1 IP3。駆逐艦の段は test
     }
   });
 
-  it('応急修理: 元の倍率と、九三式で沈む本数は raid.json の allies.refits の段の値（日本語と英語）', () => {
+  it('応急修理: 元の倍率と、九三式で沈む本数（段の effect.torpedo_hits_to_sink・無ければ raid.json の allies.refits の段の値）は日本語と英語の説明と出撃の写しと同じ', () => {
     const repairs = chains.filter((c) => c[0]!.effect!.kind === 'ally_hull_factor');
     expect(repairs.map((c) => c[0]!.tier)).toEqual(['cl', 'ca', 'bb', 'av']);
     for (const chain of repairs) {
       const tier = chain[0]!.tier as 'cl' | 'ca' | 'bb' | 'av';
-      const n = RULES.allies.refits[tier].torpedoHitsToSink;
-      for (const a of chain) {
+      const base = RULES.allies.refits[tier].torpedoHitsToSink;
+      // v0.13.1 IP3-3b（ユーザーの決め U-A25「魚雷にも耐える」）: 段の本数（無ければ今の本数）
+      const hits = chain.map((a) => (a.effect!.kind === 'ally_hull_factor' ? (a.effect!.torpedoHitsToSink ?? base) : base));
+      chain.forEach((a, k) => {
         const e = a.effect!;
         const f = e.kind === 'ally_hull_factor' ? String(e.factor) : '';
         const en = RAID_ALLY_EN[a.id]!.desc;
+        const [was, n] = [k === 0 ? base : hits[k - 1]!, hits[k]!];
+        expect(getRaidRules(applyRaidUpgrades(gameData, [a.id])).allies.refits[tier].torpedoHitsToSink, a.id).toBe(n);
         expect(a.descJa, a.id).toContain(`元の ${f} 倍`);
-        expect(a.descJa, a.id).toContain(`九三式は今と同じく ${n} 本で沈む`);
         expect(en, a.id).toContain(`hull ×${f} of stock`);
-        expect(en, a.id).toContain(`${n} Type 93 torpedoes still sink one`);
-      }
+        if (n === was) {
+          expect(a.descJa, a.id).toContain(`九三式は今と同じく ${n} 本で沈む`);
+          expect(en, a.id).toContain(`${n} Type 93 torpedoes still sink one`);
+        } else {
+          expect(a.descJa, a.id).toContain(`九三式は ${n} 本で沈む（${k === 0 ? '今は' : `Lv${k} までは`} ${was} 本）`);
+          expect(en, a.id).toContain(`It now takes ${n} Type 93 torpedoes to sink one (${k === 0 ? 'stock' : `Lv${k}`}: ${was})`);
+        }
+        expect(a.descJa.split('九三式').length - 1, a.id).toBe(1);
+      });
     }
     expect((['cl', 'ca', 'bb', 'av'] as const).map((t) => RULES.allies.refits[t].torpedoHitsToSink)).toEqual([2, 2, 3, 2]);
+    expect(repairs[3]!.map((a) => (a.effect!.kind === 'ally_hull_factor' ? a.effect!.torpedoHitsToSink : 0))).toEqual([2, 2, 3, 3, 4]); // U-A25
     // 特別の強化の説明は九三式を書かない
     for (const chain of chains.filter((c) => c[0]!.effect!.kind !== 'ally_hull_factor')) for (const a of chain) expect(a.descJa, a.id).not.toContain('九三式');
   });

@@ -240,19 +240,20 @@ describe('出撃の値と知らせ', () => {
     expect(raidEventJa(RAID_EV_CAT_ARRIVE, 0, 0)).toContain('ブラックキャット');
     expect(raidEventEn(RAID_EV_ALLY_SUNK, 0, 1)).toBe('Friendly light cruiser 1 sunk');
     const c: RaidEndCounts = {
-      stage: 1, stageNameJa: 'x', doctrine: 0, autoPick: 0, endS: 100, flagHits: 12, flagHitsToSink: 12, fired: 10, hits: 5, shotDown: 0, escortsSunk: 1, escorts: 4, boatsSunk: 0, boats: 3, alliesSunk: 1, allies: 2,
+      stage: 1, stageNameJa: 'x', doctrine: 0, autoPick: 0, endS: 100, flagHits: 8, flagHitsToSink: 12, fired: 10, hits: 5, shotDown: 0, escortsSunk: 1, escorts: 4, boatsSunk: 0, boats: 3, alliesSunk: 1, allies: 2,
       alliesMixed: true, flagGun: 4, catRuns: 3, catBombHits: 1,
     };
     const lines = raidEndLinesJa(c);
     // 板の高さは駆逐艦だけの夜と同じ（改装の働きは前の行へ入れる＝幅の広い画面で右下の速さの字に重ならない）
     expect(lines).toHaveLength(raidEndLinesJa({ ...c, alliesMixed: false, flagGun: 0, catRuns: null }).length);
     // v0.13.1 IP2: ブラックキャットのいる夜は旗艦の行が「砲爆撃」・航過の後ろに爆弾の命中
-    expect(lines[0]).toBe('旗艦への命中 16/12（うち砲爆撃 4 本ぶん）');
-    expect(raidEndLinesJa({ ...c, catRuns: null })[0]).toBe('旗艦への命中 16/12（うち砲撃 4 本ぶん）');
+    // v0.13.1 IP3-3b: flagHits は魚雷の命中だけ（板の旗艦への命中は魚雷 ＋ 砲爆撃＝旗艦の命中。tests/raid-refit-ip33b に本当の夜）
+    expect(lines[0]).toBe('旗艦への命中 12/12（うち砲爆撃 4 本ぶん）');
+    expect(raidEndLinesJa({ ...c, catRuns: null })[0]).toBe('旗艦への命中 12/12（うち砲撃 4 本ぶん）');
     expect(lines[3]).toBe('沈んだ艇 0/3 隻 ・ 友軍艦 1/2 隻 ・ ブラックキャットの航過 3 回・命中 1');
-    expect(raidEndLinesJa({ ...c, alliesMixed: false, flagGun: 0, catRuns: null })[0]).toBe('旗艦への命中 12/12');
-    expect(raidEndLinesEn(c, 'x')[0]).toBe('Flagship hits 16/12 (4 by guns/bombs)');
-    expect(raidEndLinesEn({ ...c, catRuns: null }, 'x')[0]).toBe('Flagship hits 16/12 (4 by gunfire)');
+    expect(raidEndLinesJa({ ...c, alliesMixed: false, flagGun: 0, catRuns: null })[0]).toBe('旗艦への命中 8/12');
+    expect(raidEndLinesEn(c, 'x')[0]).toBe('Flagship hits 12/12 (4 by guns/bombs)');
+    expect(raidEndLinesEn({ ...c, catRuns: null }, 'x')[0]).toBe('Flagship hits 12/12 (4 by gunfire)');
     expect(raidEndLinesEn(c, 'x')[3]).toBe('Boats lost 0/3 · Ships lost 1/2 · Black Cat runs 3 (1 hit)');
   });
 });
