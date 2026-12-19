@@ -46,8 +46,8 @@ export function raidTierDocks(docks: readonly RaidDock[], t: RaidTierId): number
   return out;
 }
 
-/** ストアの艦級のタブの初め（配備したドックの一番上の艦級。どこも配備していなければ駆逐艦） */
-export function raidStoreDefaultTier(docks: readonly RaidDock[]): RaidTierId {
+/** ストアの艦級のタブの初め（配備したドックの一番上の艦級。どこも配備していなければ駆逐艦。読むのは ship だけ＝ストアのドックの札も渡せる） */
+export function raidStoreDefaultTier(docks: readonly Pick<RaidDock, 'ship'>[]): RaidTierId {
   let best = 0;
   for (const d of docks) if (d.ship !== null) best = Math.max(best, RAID_TIER_IDS.indexOf(d.ship));
   return RAID_TIER_IDS[best]!;

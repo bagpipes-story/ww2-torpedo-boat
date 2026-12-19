@@ -7,6 +7,7 @@
 // v0.11.0 S6: 英語（札は ui/store-entries-en、語は i18n/en/store の STORE_EN）。言語は Title でしか替わらない＝札は create の 1 回だけ組む（今の言語で）。
 // v0.13.1 S1（ユーザーの要望「4隻を1隻ずつスロットで管理…スロットの見た目はドック風に」）: 殴り込みのタブは 左の列に札 3 枚（隊・遠距離雷撃・応急修理）・右の列に 4 つのドック
 // （岸壁の絵 assets/dock-art の 1 枚の上に ui/store-dock の行。配備した艦を同じ縮尺で据える）。主ボタンは ドックなら 配備する → 本当に配備。
+// v0.13.1 IP3-4（ユーザーの決め U-A22・U-A23・ストアの UI の改修）: 殴り込みのタブの左の列は 隊の札・艦級のタブ 5 つ・見出し・強化の 2 行（ui/store-raid-panel。品の順の選べる物の代わりを入れる）。
 import Phaser from 'phaser';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, REGISTRY_KEY_DATA, RENDER_SCALE, SCENE_KEYS } from '../config/game-config';
 import { getEnemyRecord, getGameData } from '../config/game-data';
@@ -14,7 +15,7 @@ import {
   STORE_ALLY_LEAD_JA, STORE_BACK_JA, STORE_BACK_PX, STORE_BACK_RAID_JA, STORE_CARD_STATE_PX, STORE_CARD_SUB_PX, STORE_CARD_TITLE_PX, STORE_CONFIRM_JA, STORE_CONFIRM_MS, STORE_DESC_GAP,
   STORE_DESC_LINE_GAP, STORE_DESC_PX, STORE_DESC_WRAP, STORE_HINT_JA, STORE_HINT_PX, STORE_LEAD_JA, STORE_LEAD_PX, STORE_LEAD_TABBED_JA, STORE_LEAD_TABS_Y, STORE_LEAD_Y, STORE_MARGIN, STORE_SAVE_FAILED_JA, STORE_TAB_ALLY_JA,
   STORE_TAB_GEAR_JA, STORE_TAB_PX, STORE_TAB_SELECTED_SUB_JA, STORE_TAB_SUB_JA, STORE_TAB_SUB_PX, STORE_TITLE_JA, STORE_TITLE_PX, STORE_TITLE_X, STORE_TITLE_Y, STORE_WALLET_PX, storeBackRect,
-  storeAllyBottom, storeAllyCardRect, storeCardPadY, storeCardRect, storeDockRect, storeGridBottom, storeGridLeft, storeTabRect, storeWalletAnchor,
+  storeCardPadY, storeCardRect, storeDockRect, storeGridBottom, storeGridLeft, storeTabRect, storeWalletAnchor,
 } from '../config/store-layout-config';
 import { HOME_COLOR_TEXT, HUD_COLOR, HUD_COLOR_STRONG, HUD_COLOR_WARN, hudTextStyle } from '../config/ui-config';
 import { getRaidRules } from '../config/raid-data';
@@ -24,6 +25,8 @@ import { ensureAllyTierTextures } from '../assets/ally-tier-art';
 import { StoreActions } from '../ui/store-actions';
 import { DOCK_PANEL_KEY, ensureDockTextures } from '../assets/dock-art';
 import { StoreDockRow } from '../ui/store-dock';
+import { StoreRaidPanel } from '../ui/store-raid-panel';
+import { STORE_RAID_SQUAD_PAD_Y, storeRaidBottom, storeRaidSquadRect } from '../config/store-raid-config';
 import { DOCK_EN } from '../i18n/en/store';
 import type { StoreState } from '../core/store';
 import { raidIsOpen } from '../systems/raid-entry';
@@ -55,6 +58,8 @@ export class StoreScene extends Phaser.Scene {
   private docks: StoreDockRow[] = [];
   private picks: { setSelected(v: boolean): void }[] = [];
   private dockPanel?: Phaser.GameObjects.Image;
+  /** v0.13.1 IP3-4: 殴り込みのタブの艦級のタブと強化の行 */
+  private raid?: StoreRaidPanel;
   private tabs: MenuButton[] = [];
   private action?: StoreActions;
   /** 2 回押しの 1 回目を押したボタン（0＝上か 1 つ・1＝重巡のドックの下＝水上機母艦） */
@@ -90,6 +95,7 @@ export class StoreScene extends Phaser.Scene {
     this.picks = [];
     this.tabs = [];
     this.confirm = undefined;
+    this.raid = undefined;
   }
 
   create(): void {
@@ -125,23 +131,26 @@ export class StoreScene extends Phaser.Scene {
 
     // 品の格子（1 枚に 題・効きの短い文・右に状態）。押すと選ぶ（説明と主ボタンだけ変わる）。殴り込みのタブは 左の列に札・右の列にドック（v0.13.1 S1）
     const ally = this.tab === 'ally';
-    const nCards = this.entries.filter((e) => e.dock === 0).length;
-    const nDocks = n - nCards;
+    const nDocks = this.entries.filter((e) => e.dock > 0).length;
     if (ally && nDocks > 0) this.addDockPanel(data, nDocks, this.entries.flatMap((e): AllyTierArtId[] => (e.dock > 0 && e.ship !== null ? [e.ship] : [])));
+    if (ally) this.raid = new StoreRaidPanel(this, data, GAME_WIDTH, this.entries, (i) => this.select(i));
     const padY = storeCardPadY(n); // 7 品から 10・9 品から 5（v0.9.2）
-    let k = 0;
     this.entries.forEach((e, i) => {
       const st = isEn() ? storeEntryStateEn(this.state, e, this.progress) : storeEntryState(this.state, e, this.progress);
       if (e.dock > 0) {
         const row = this.addDock(data, e, st.text, TONE_COLOR[st.tone], () => this.select(i));
         this.docks.push(row);
-        this.picks.push(row);
+        this.picks.push(this.raid ? this.raid.dockPick(row, e) : row);
         return;
       }
-      const r = ally ? storeAllyCardRect(k++, GAME_WIDTH) : storeCardRect(i, n, GAME_WIDTH);
+      if (e.track && this.raid) {
+        this.picks.push(this.raid.trackPick(i, e, st.text, TONE_COLOR[st.tone]));
+        return;
+      }
+      const r = ally ? storeRaidSquadRect(GAME_WIDTH) : storeCardRect(i, n, GAME_WIDTH);
       const card = new MenuButton(
         this,
-        { ...r, title: e.nameJa, titlePx: STORE_CARD_TITLE_PX, sub: e.subJa, subPx: STORE_CARD_SUB_PX, ...(padY !== undefined && !ally ? { padY } : {}), right: st.text, rightPx: STORE_CARD_STATE_PX, rightColor: TONE_COLOR[st.tone], align: 'left' },
+        { ...r, title: e.nameJa, titlePx: STORE_CARD_TITLE_PX, sub: e.subJa, subPx: STORE_CARD_SUB_PX, ...(ally ? { padY: STORE_RAID_SQUAD_PAD_Y } : padY !== undefined ? { padY } : {}), right: st.text, rightPx: STORE_CARD_STATE_PX, rightColor: TONE_COLOR[st.tone], align: 'left' },
         () => this.select(i),
       );
       this.cards.push(card);
@@ -150,7 +159,7 @@ export class StoreScene extends Phaser.Scene {
 
     // 下の帯: 説明（格子の下）・効く任務（味方は使う所）・保存できなかった一言・左下の一言
     const left = storeGridLeft(GAME_WIDTH);
-    const bottom = ally ? storeAllyBottom(nCards, nDocks) : storeGridBottom(n);
+    const bottom = ally ? storeRaidBottom(nDocks) : storeGridBottom(n);
     this.desc = this.add.text(left, bottom + STORE_DESC_GAP, '', menuWrapStyle(STORE_DESC_PX, HUD_COLOR_STRONG, STORE_DESC_WRAP)).setDepth(DEPTH.hud);
     this.missions = this.add.text(left, 0, '', menuWrapStyle(STORE_DESC_PX, HUD_COLOR, STORE_DESC_WRAP)).setDepth(DEPTH.hud);
     const hint = isEn() ? (this.tab === 'ally' ? storeAllyHintEn(data) : STORE_EN.hint) : this.tab === 'ally' ? storeAllyHintJa(data) : STORE_HINT_JA;
@@ -175,6 +184,8 @@ export class StoreScene extends Phaser.Scene {
       this.docks = [];
       this.picks = [];
       this.dockPanel = undefined;
+      this.raid?.destroy();
+      this.raid = undefined;
       this.tabs = [];
       this.action?.destroy();
       this.action = undefined;

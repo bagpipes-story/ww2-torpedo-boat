@@ -1,6 +1,9 @@
 // 殴り込みのストアの艦級の補強の英語（v0.13.1 IP3。ユーザーの決め U-A22・U-A23）: data/store.json の allies の軽巡・重巡・戦艦・水上機母艦の補強 34 品の名と説明（id ごと）。
 // 数は data の desc_ja と同じ（表の値を字で持つ＝日本語と同じ作法。tests/raid-class-upgrades が日本語の数を全部含むかを見る）。値の import は ./format だけ（R8）。
-import { NBSP } from './format';
+// v0.13.1 IP3-4: ストアの殴り込みのタブの艦級のタブ・見出し・強化の行・説明の 2 行目の語（STORE_RAID_EN。日本語は config/store-raid-config）。
+import type { RaidAllyEffectKind } from '../../core/raid-allies';
+import type { RaidTierId } from '../../core/raid-refit';
+import { NBSP, SEP } from './format';
 
 type AllyRowEn = { readonly name: string; readonly short: string; readonly desc: string };
 
@@ -63,3 +66,46 @@ export function classUpgradeRowsEn(): Record<string, AllyRowEn> {
   track(out, 'av', 'repair', 'damage control', 5, (k) => DESC.repair('av', k));
   return out;
 }
+
+/** ドックの番号の並び（1 つは「Dock 2」・2 つから「Docks 2, 3」） */
+const docksEn = (docks: readonly number[]): string => (docks.length === 1 ? `Dock ${docks[0]}` : `Docks ${docks.join(', ')}`);
+/** 値の頭と尾（日本語の UNIT_JA と同じ分かれ） */
+const UNIT: Readonly<Record<RaidAllyEffectKind, readonly [string, string]>> = {
+  ally_torpedo_range: ['Range', `${NBSP}m`],
+  ally_hull_factor: ['Hull', ''],
+  ally_gun_rate: ['Rate', `${NBSP}per min`],
+  ally_gun_damage: ['Damage', ''],
+  ally_gun_dispersion: ['Spread', `${NBSP}m`],
+  ally_black_cats: ['Planes', ''],
+};
+
+const SHIP = { dd: 'Fletcher class', cl: 'Cleveland class', ca: 'Baltimore class', bb: 'North Carolina class', av: 'Curtiss (tender)' } as const;
+
+/** ストアの殴り込みのタブの艦級と強化の行（v0.13.1 IP3-4。日本語は config/store-raid-config） */
+export const STORE_RAID_EN = {
+  /** 艦級のタブの題（113 px のタブ。20 px で 0.8 倍まで縮める） */
+  cls: { dd: 'Destroyer', cl: 'Lt cruiser', ca: 'Hv cruiser', bb: 'Battleship', av: 'Tender' } as const,
+  ship: SHIP,
+  locked: 'Locked',
+  chipSub: (level: number, levels: number): string => `Lv ${level}/${levels}`,
+  header: (t: RaidTierId, open: boolean, docks: readonly number[]): string => {
+    const ship = SHIP[t];
+    if (!open) return `${ship}${SEP}${t === 'dd' ? 'Deploy to unlock' : 'Refit to unlock'}`;
+    return docks.length === 0 ? `${ship}${SEP}None in docks` : `${ship}${SEP}${docksEn(docks)}`;
+  },
+  track: {
+    ally_torpedo_range: 'Long-range attack',
+    ally_hull_factor: 'Damage control',
+    ally_gun_rate: 'Rapid fire',
+    ally_gun_damage: 'Super-heavy shells',
+    ally_gun_dispersion: 'Fire-control radar',
+    ally_black_cats: 'Black Cats',
+  } as const satisfies Readonly<Record<RaidAllyEffectKind, string>>,
+  delta: (kind: RaidAllyEffectKind, now: string, next: string | null): string => {
+    const [pre, suf] = UNIT[kind];
+    return next === null ? `${pre} ${now}${suf} (max)` : `${pre} ${now} → ${next}${suf}`;
+  },
+  where: (kind: RaidAllyEffectKind, docks: readonly number[], ladder: readonly string[]): string =>
+    `${docks.length === 0 ? 'Docks: none now' : docksEn(docks)}${SEP}Levels: ${ladder.join('/')}${UNIT[kind][1]}`,
+  needs: (t: RaidTierId): string => (t === 'dd' ? 'Deploy Dock 1 first' : `Needs a ${CLS_LOWER[t]}`),
+};
