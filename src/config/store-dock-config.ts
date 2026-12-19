@@ -33,6 +33,8 @@ export const DOCK_STATE_PX = 20;
 /** 字の縦の中心（行の上端から） */
 export const DOCK_CLASS_DY = 24;
 export const DOCK_STATE_DY = 50;
+/** 次の改装の影（v0.13.1 IP3-4b。選んだドックに次の段の艦を同じ縮尺・青で薄く＝改装で艦が大きくなるのが先に見える）の α */
+export const DOCK_GHOST_ALPHA = 0.5;
 /** 岸壁の継ぎ目（間） */
 export const DOCK_JOINT_PITCH = 56;
 

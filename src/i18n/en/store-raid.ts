@@ -3,7 +3,7 @@
 // v0.13.1 IP3-4: ストアの殴り込みのタブの艦級のタブ・見出し・強化の行・説明の 2 行目の語（STORE_RAID_EN。日本語は config/store-raid-config）。
 import type { RaidAllyEffectKind } from '../../core/raid-allies';
 import type { RaidTierId } from '../../core/raid-refit';
-import { NBSP, SEP } from './format';
+import { NBSP, SEP, pts } from './format';
 
 type AllyRowEn = { readonly name: string; readonly short: string; readonly desc: string };
 
@@ -108,4 +108,9 @@ export const STORE_RAID_EN = {
   where: (kind: RaidAllyEffectKind, docks: readonly number[], ladder: readonly string[]): string =>
     `${docks.length === 0 ? 'Docks: none now' : docksEn(docks)}${SEP}Levels: ${ladder.join('/')}${UNIT[kind][1]}`,
   needs: (t: RaidTierId): string => (t === 'dd' ? 'Deploy Dock 1 first' : `Needs a ${CLS_LOWER[t]}`),
+  /** IP3-4b: 最大の段・まだ届いていない艦級の主ボタン・財布の下の引いた点と交換の後の点 */
+  max: 'Max',
+  goto: (n: number): string => `Go to Dock ${n}`,
+  spent: (n: number, f: string): string => `−${pts(n, f)}`,
+  after: (n: number, f: string): string => `→ ${pts(n, f)}`,
 };

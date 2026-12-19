@@ -52,3 +52,16 @@ export function raidStoreDefaultTier(docks: readonly Pick<RaidDock, 'ship'>[]): 
   for (const d of docks) if (d.ship !== null) best = Math.max(best, RAID_TIER_IDS.indexOf(d.ship));
   return RAID_TIER_IDS[best]!;
 }
+
+/** 艦級へ進む前の段（近い順。v0.13.1 IP3-4b） */
+const TIER_PATH: Readonly<Record<RaidTierId, readonly RaidTierId[]>> = { dd: [], cl: ['dd'], ca: ['cl', 'dd'], bb: ['ca', 'cl', 'dd'], av: ['ca', 'cl', 'dd'] };
+
+/**
+ * まだ届いていない艦級 t へ進むドック（v0.13.1 IP3-4b。ストアの主ボタン「第 N ドックへ」）: t の前の段のうち一番近い段の艦がいるドック（番号の小さい方）・
+ * いなければ配備していない最初のドック（駆逐艦は配備して進む）・どれも無ければ 0（ドックがみな別の最終段＝t へ進めない）。読むのは n と ship だけ
+ */
+export function raidTierPathDock(docks: readonly Pick<RaidDock, 'n' | 'ship'>[], t: RaidTierId): number {
+  for (const p of TIER_PATH[t]) for (const d of docks) if (d.ship === p) return d.n;
+  for (const d of docks) if (d.ship === null) return d.n;
+  return 0;
+}

@@ -236,7 +236,8 @@ const CASES = [
   { name: 'store/plain', query: 'title&lang=en&unlock&store=1&points=5000&seed=1', steps: [ARMED, 'goto:Store:{}', ARMED, 'audit', ...cardsAll(9)] },
   { name: 'store/owned', query: 'title&lang=en&unlock&store=1&points=100000&raidopen&seed=1', storage: GEAR_STORE, steps: [ARMED, 'goto:Store:{}', ARMED, 'audit', ...cardsAll(9), 'tapf:Store:cards.2', 'run:2', 'tapf:Store:action.main', ARMED, 'audit'] },
   // 点が 0 の店（殴り込みのタブ）と、編成の画面の「Add allies」から来た店（右上は「← Setup」→ 編成の画面）
-  { name: 'store/poor', query: 'title&lang=en&unlock&store=1&points=0&raidopen&seed=1', steps: [ARMED, 'goto:Store:{"tab":"ally"}', ARMED, 'audit', ...allyAll(), 'tapf:Store:tabs.0', ARMED, 'audit', ...cardsAll(9)] },
+  // v0.13.1 IP3-4b: まだ届いていない艦級の行の主ボタン「Go to Dock N」（押すとそのドックを選ぶ）
+  { name: 'store/poor', query: 'title&lang=en&unlock&store=1&points=0&raidopen&seed=1', steps: [ARMED, 'goto:Store:{"tab":"ally"}', ARMED, 'audit', ...allyAll(), 'tapf:Store:raid.chips.3', 'run:2', 'tapf:Store:action.main', 'run:2', 'audit', 'tapf:Store:tabs.0', ARMED, 'audit', ...cardsAll(9)] },
   // v0.13.1 S2: 改装（第 1 ドック 駆逐艦 → 軽巡へ・第 3 ドック 重巡 → 戦艦へ／水上機母艦へ の 2 つの主ボタン・2 回押し・改装済み）と、改装した艦の並ぶ編成の画面
   {
     name: 'store/refits',
@@ -257,7 +258,7 @@ const CASES = [
     storage: { ...CLASS_STORE, ...RAID_REACHED(3) },
     steps: [
       ARMED, 'goto:Store:{"tab":"ally"}', ARMED, 'audit', ...allyAll(),
-      'tapf:Store:raid.chips.1', 'run:2', 'tapf:Store:raid.rows.1.btn', ARMED, 'tapf:Store:action.main', 'run:2', 'audit', 'tapf:Store:action.main', ARMED, 'audit', ...allyAll(),
+      'tapf:Store:raid.chips.1', 'run:2', 'tapf:Store:raid.rows.1.btn', ARMED, 'tapf:Store:action.main', 'run:2', 'audit', 'tapf:Store:action.main', 'run:8', 'audit', ARMED, 'audit', ...allyAll(),
       'tapf:Store:back', ARMED, 'audit',
     ],
   },

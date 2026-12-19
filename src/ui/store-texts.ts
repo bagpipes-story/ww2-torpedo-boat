@@ -60,7 +60,8 @@ export function storeEffectJa(data: GameData, item: StoreItem): string {
   }
 }
 
-export type StoreCardTone = 'price' | 'short' | 'on' | 'off';
+/** 右の状態の色の種類（v0.13.1 IP3-4b: 殴り込みのタブだけ poor＝足りない値段〔赤〕・max＝みな持っている鎖〔金〕。艇の装備は今の 4 つ） */
+export type StoreCardTone = 'price' | 'short' | 'on' | 'off' | 'poor' | 'max';
 
 /**
  * 格子の 1 枚の右の状態: 持っていなければ値段（足りなければ short）、持っていれば「装着中」／「外している」。

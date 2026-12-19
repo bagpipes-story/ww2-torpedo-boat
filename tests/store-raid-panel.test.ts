@@ -5,26 +5,29 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
-import { raidTierRecordId } from '../src/config/raid-class-upgrades';
 import { getRaidRules } from '../src/config/raid-data';
 import { getRaidAllyCatalogue } from '../src/config/raid-store-data';
-import { DOCK_CLASS_JA, DOCK_EMPTY_JA, DOCK_TEXT_PAD_R } from '../src/config/store-dock-config';
-import { STORE_DESC_PX, STORE_DESC_WRAP, STORE_GRID_COL_W, STORE_MARGIN, storeDockRect, storeGridLeft, type Rect } from '../src/config/store-layout-config';
+import { DOCK_CLASS_JA, DOCK_EMPTY_JA } from '../src/config/store-dock-config';
+import {
+  STORE_ACTION_PX, STORE_DESC_PX, STORE_DESC_WRAP, STORE_GRID_COL_W, STORE_LEAD_PX, STORE_LEAD_TABS_Y, STORE_ALLY_LEAD_JA, STORE_MARGIN, STORE_TITLE_X, storeActionRect, storeDockRect, storeGridLeft, storeWalletAnchor, type Rect,
+} from '../src/config/store-layout-config';
 import {
   STORE_RAID_CHIP_GAP, STORE_RAID_CHIP_H, STORE_RAID_CHIP_PAD_X, STORE_RAID_CHIP_PX, STORE_RAID_CHIP_SUB_PX, STORE_RAID_CHIP_W, STORE_RAID_HEADER_DX, STORE_RAID_HEADER_PX, STORE_RAID_HEADER_W, STORE_RAID_HEADER_Y,
-  STORE_RAID_LINE_H, STORE_RAID_LINE_Y, STORE_RAID_LOCKED_JA, STORE_RAID_MARK_DX, STORE_RAID_MARK_DY, STORE_RAID_MARK_W, STORE_RAID_PIPS, STORE_RAID_PIP_DX, STORE_RAID_PIP_PITCH, STORE_RAID_PIP_SIZE,
-  STORE_RAID_ROW_DELTA_DY, STORE_RAID_ROW_NAME_DY, STORE_RAID_ROW_PAD_X, STORE_RAID_ROW_STATE_W, STORE_RAID_ROW_TEXT_W, STORE_RAID_SIL_DX, STORE_RAID_SIL_PX_PER_M, storeRaidBottom, storeRaidChipRect, storeRaidChipSubJa,
-  storeRaidHeaderJa, storeRaidRowRect, storeRaidSquadRect, storeTrackNeedsJa,
+  STORE_RAID_LOCKED_JA, STORE_RAID_MAX_JA, STORE_RAID_PIPS, STORE_RAID_PIP_DX, STORE_RAID_PIP_PITCH, STORE_RAID_PIP_SIZE, STORE_RAID_ROW_DELTA_DY, STORE_RAID_ROW_NAME_DY, STORE_RAID_ROW_PAD_X, STORE_RAID_ROW_STATE_PX,
+  STORE_RAID_ROW_STATE_W, STORE_RAID_ROW_TEXT_W, STORE_RAID_SPENT_DY, STORE_RAID_SPENT_PX, STORE_RAID_SPENT_RISE, storeRaidAfterJa, storeRaidBottom, storeRaidChipRect, storeRaidChipSubJa, storeRaidDotRect, storeRaidHeaderJa,
+  storeRaidPageRect, storeRaidRowRect, storeRaidSpentJa, storeRaidSquadRect, storeTrackGotoJa, storeTrackNeedsJa,
 } from '../src/config/store-raid-config';
 import { RAID_UPGRADE_LEVELS_MAX, raidTierReached } from '../src/core/raid-allies';
 import { raidDocksOfStore } from '../src/core/raid-docks';
 import { RAID_TIER_IDS, type RaidTierId } from '../src/core/raid-refit';
 import { SeededRng } from '../src/core/rng';
-import { raidTierDocks, raidUpgradeTracks } from '../src/core/raid-upgrade-tracks';
+import { emptyStoreState, type StoreState } from '../src/core/store';
+import { raidTierDocks, raidTierPathDock, raidUpgradeTracks } from '../src/core/raid-upgrade-tracks';
 import { STORE_RAID_EN } from '../src/i18n/en/store-raid';
+import { STORE_EN } from '../src/i18n/en/store';
 import { setLang } from '../src/i18n/lang';
-import { storeEntriesOf } from '../src/ui/store-entries';
-import { storeEntriesOfEn } from '../src/ui/store-entries-en';
+import { storeDockArtTiers, storeDockGhostTier, storeEntriesOf, storeEntryAction, storeEntryBuyable, storeEntryState, storeRefitAction } from '../src/ui/store-entries';
+import { storeEntriesOfEn, storeEntryActionEn, storeEntryStateEn } from '../src/ui/store-entries-en';
 import { textWidthPx } from './pt-ui-kit';
 
 const src = (f: string): string => readFileSync(join(__dirname, '..', 'src', f), 'utf8');
@@ -54,7 +57,7 @@ function allDocks(t: RaidTierId): string[] {
 afterEach(() => setLang('ja'));
 
 describe('置き方（論理幅 1,280〜1,584 の 8 刻み）', () => {
-  it('艦級のタブ 5 つは左の列の幅にちょうど・隊の札・タブ・線・見出し・2 行・ドックが重ならない・2 行の下端 448・下端 452', () => {
+  it('艦級のタブ 5 つは左の列の幅にちょうど・隊の札・タブ・見出し・2 行・ドックが重ならない・頁の枠は見出しと 2 行を囲みタブの下端から・2 行の下端 448・下端 452', () => {
     expect(5 * STORE_RAID_CHIP_W + 4 * STORE_RAID_CHIP_GAP).toBe(STORE_GRID_COL_W);
     expect(RAID_TIER_IDS.length).toBe(5);
     expect(storeRaidRowRect(1, 1280).y + storeRaidRowRect(1, 1280).h).toBe(448);
@@ -67,23 +70,29 @@ describe('置き方（論理幅 1,280〜1,584 の 8 刻み）', () => {
       expect(chips[4]!.x + chips[4]!.w, `${w}`).toBe(L + STORE_GRID_COL_W);
       const sq = storeRaidSquadRect(w);
       const rows = [storeRaidRowRect(0, w), storeRaidRowRect(1, w)];
-      const line: Rect = { x: L, y: STORE_RAID_LINE_Y, w: STORE_RAID_CHIP_W, h: STORE_RAID_LINE_H };
-      const header: Rect = { x: L, y: STORE_RAID_HEADER_Y - STORE_RAID_HEADER_PX * 0.625, w: STORE_GRID_COL_W, h: STORE_RAID_HEADER_PX * 1.25 };
-      const left = [sq, ...chips, line, header, ...rows];
+      const header: Rect = { x: L + STORE_RAID_HEADER_DX, y: STORE_RAID_HEADER_Y - STORE_RAID_HEADER_PX * 0.625, w: STORE_RAID_HEADER_W, h: STORE_RAID_HEADER_PX * 1.25 };
+      const left = [sq, ...chips, header, ...rows];
       for (let a = 0; a < left.length; a++) {
         for (let b = a + 1; b < left.length; b++) expect(overlap(left[a]!, left[b]!), `${w} ${a} ${b}`).toBe(false);
         for (let d = 0; d < 4; d++) expect(overlap(left[a]!, storeDockRect(d, w)), `${w} ${a} dock ${d}`).toBe(false);
       }
-      expect(chips[0]!.y + STORE_RAID_CHIP_H, `${w}`).toBeLessThanOrEqual(STORE_RAID_LINE_Y);
-      // ドックの印: ドックの四角の内・岸壁の字の右端（右の余白 DOCK_TEXT_PAD_R）より右
-      for (let d = 0; d < 4; d++) {
-        const r = storeDockRect(d, w);
-        const m: Rect = { x: r.x + STORE_RAID_MARK_DX, y: r.y + STORE_RAID_MARK_DY, w: STORE_RAID_MARK_W, h: r.h - 2 * STORE_RAID_MARK_DY };
-        expect(m.x, `${w} ${d}`).toBeGreaterThan(r.x + r.w - DOCK_TEXT_PAD_R);
-        expect(m.x + m.w, `${w} ${d}`).toBeLessThanOrEqual(r.x + r.w);
-        expect(m.y >= r.y && m.y + m.h <= r.y + r.h, `${w} ${d}`).toBe(true);
-        expect(r.x + r.w, `${w}`).toBeLessThanOrEqual(w - STORE_MARGIN);
-      }
+      // IP3-4b: 頁の枠はタブの下端から・見出しと 2 行を囲む・隊の札とドックと画面の縁にかからない・下端はドックの下端（説明の場所は今のまま）
+      const page = storeRaidPageRect(w);
+      expect(page.y, `${w}`).toBe(chips[0]!.y + STORE_RAID_CHIP_H);
+      for (const a of [header, ...rows]) expect(a.x >= page.x && a.x + a.w <= page.x + page.w && a.y >= page.y && a.y + a.h <= page.y + page.h, `${w}`).toBe(true);
+      for (const a of [sq, ...chips]) expect(overlap(a, page), `${w}`).toBe(false);
+      for (let d = 0; d < 4; d++) expect(overlap(page, storeDockRect(d, w)), `${w} ${d}`).toBe(false);
+      expect(page.x, `${w}`).toBeGreaterThanOrEqual(STORE_MARGIN / 2);
+      expect(page.y + page.h, `${w}`).toBeLessThanOrEqual(storeRaidBottom(4));
+      // 交換できる点: タブの右上の角（タブの内の右端・隊の札にかからない・題の字の上端〔中心 − 大きさの半分〕より上・隣のタブにかからない）
+      chips.forEach((c, k) => {
+        const dot = storeRaidDotRect(k, w);
+        expect(dot.x >= c.x && dot.x + dot.w <= c.x + c.w, `${w} ${k}`).toBe(true);
+        expect(dot.y, `${w} ${k}`).toBeGreaterThan(sq.y + sq.h);
+        expect(dot.y + dot.h, `${w} ${k}`).toBeLessThanOrEqual(c.y + c.h / 2 - 16 - STORE_RAID_CHIP_PX / 2);
+        chips.forEach((o, j) => j !== k && expect(overlap(dot, o), `${w} ${k} ${j}`).toBe(false));
+      });
+      for (let d = 0; d < 4; d++) expect(storeDockRect(d, w).x + storeDockRect(d, w).w, `${w}`).toBeLessThanOrEqual(w - STORE_MARGIN);
     }
   });
   it('行の中: 題と今 → 次は段の印の左・状態は段の印の右・段の印は 5 つまで（段の上限と同じ）・題と 2 行目は行の内', () => {
@@ -97,15 +106,22 @@ describe('置き方（論理幅 1,280〜1,584 の 8 刻み）', () => {
     expect(STORE_RAID_ROW_DELTA_DY).toBeLessThanOrEqual(r.h - 4);
     expect(STORE_RAID_ROW_PAD_X).toBe(MENU_PAD_X); // 隊の札（MenuButton）の字と揃う
   });
-  it('見出しの艦の絵（0.5 px/m・艦首を左）: どの艦級も左の列の内で見出しの字の左・タブの下の線と 2 行の間', () => {
-    for (const t of RAID_TIER_IDS) {
-      const rec = (gameData.enemies.enemies as readonly Record<string, unknown>[]).find((e) => e['id'] === raidTierRecordId(RULES, t))!;
-      const len = (rec['length_m'] as number) * STORE_RAID_SIL_PX_PER_M;
-      const beam = (rec['beam_m'] as number) * STORE_RAID_SIL_PX_PER_M;
-      expect(STORE_RAID_SIL_DX - len / 2, t).toBeGreaterThanOrEqual(0);
-      expect(STORE_RAID_SIL_DX + len / 2, t).toBeLessThanOrEqual(STORE_RAID_HEADER_DX - 8);
-      expect(STORE_RAID_HEADER_Y - beam / 2, t).toBeGreaterThan(STORE_RAID_LINE_Y + STORE_RAID_LINE_H);
-      expect(STORE_RAID_HEADER_Y + beam / 2, t).toBeLessThan(storeRaidRowRect(0, 1280).y);
+  it('見出し（IP3-4b: 艦の絵はやめた）は頁の上端と 2 行の間・財布の下の一言（−N 点・→ N 点）は一言の行の右・タブとドックの上・財布の字の下端の近く', () => {
+    const page = storeRaidPageRect(1280);
+    expect(STORE_RAID_HEADER_Y - STORE_RAID_HEADER_PX * 0.625).toBeGreaterThan(page.y);
+    expect(STORE_RAID_HEADER_Y + STORE_RAID_HEADER_PX * 0.625).toBeLessThan(storeRaidRowRect(0, 1280).y);
+    for (const w of [1280, 1584]) {
+      const wa = storeWalletAnchor(w);
+      const y = wa.y + STORE_RAID_SPENT_DY;
+      const big = 9_999_999;
+      const f = big.toLocaleString('en-US');
+      for (const s of [storeRaidSpentJa(f), storeRaidAfterJa(f), STORE_RAID_EN.spent(big, f), STORE_RAID_EN.after(big, f)]) {
+        expect(s).toMatch(/9,999,999/);
+        expect(wa.x - textWidthPx(s, STORE_RAID_SPENT_PX), `${w} ${s}`).toBeGreaterThan(STORE_TITLE_X + Math.max(textWidthPx(STORE_ALLY_LEAD_JA, STORE_LEAD_PX), textWidthPx(STORE_EN.allyLead, STORE_LEAD_PX)) + 8);
+      }
+      expect(y + STORE_RAID_SPENT_PX * 0.625, `${w}`).toBeLessThan(storeRaidSquadRect(w).y);
+      expect(y - STORE_RAID_SPENT_RISE - STORE_RAID_SPENT_PX * 0.625, `${w}`).toBeGreaterThan(wa.y); // 昇っても財布の字の中心より下
+      expect(STORE_LEAD_TABS_Y).toBeLessThan(y + STORE_RAID_SPENT_PX); // 一言の行と同じ高さ＝横で避ける（上の検査）
     }
   });
 });
@@ -207,6 +223,86 @@ describe('強化の行の札の中身（ui/store-track-entries）', () => {
   });
 });
 
+describe('IP3-4b: 交換できる点・色・まだの艦級へ進むドック・最大・次の改装の影', () => {
+  const S = (owned: readonly string[], points: number): StoreState => ({ ...emptyStoreState(), owned: [...owned], points });
+  it('交換できるか（storeEntryBuyable）は主ボタンの act が buy か・重巡のドックの 2 つ目の改装が buy かと同じ（乱数の持ち物 400 × 点 3 つ）。艇の装備は false', () => {
+    const r = new SeededRng(47);
+    const ids = ALLIES.map((a) => a.id);
+    const P = { done: 0, total: 0 };
+    for (let n = 0; n < 400; n++) {
+      const owned = ids.filter(() => r.next() < 0.35);
+      for (const points of [0, 15_000, 999_999]) {
+        const st = S(owned, points);
+        for (const e of storeEntriesOf(gameData, 'ally', owned)) {
+          const want = storeEntryAction(st, e, P).act === 'buy' || (e.alt !== null && storeRefitAction(st, e.alt).act === 'buy');
+          expect(storeEntryBuyable(st, e), `${e.id} ${points}`).toBe(want);
+        }
+      }
+    }
+    for (const e of storeEntriesOf(gameData, 'gear')) expect(storeEntryBuyable(S([], 999_999), e)).toBe(false);
+  });
+  it('足りない値段は poor（赤）・前の品の後とまだの艦級は short（灰）・みな持っている鎖は max（金の「最大」）。英語も同じ色', () => {
+    const P = { done: 0, total: 0 };
+    const r = new SeededRng(53);
+    const ids = ALLIES.map((a) => a.id);
+    for (let n = 0; n < 300; n++) {
+      const owned = ids.filter(() => r.next() < 0.45);
+      const points = Math.floor(r.next() * 60_000);
+      const st = S(owned, points);
+      const ja = storeEntriesOf(gameData, 'ally', owned);
+      const en = storeEntriesOfEn(gameData, 'ally', owned);
+      ja.forEach((e, k) => {
+        const a = storeEntryState(st, e, P);
+        expect(storeEntryStateEn(st, en[k]!, P).tone, e.id).toBe(a.tone);
+        if (a.tone === 'poor') expect(points, e.id).toBeLessThan(e.price);
+        if (e.track && e.track.level === e.track.levels) expect([a.text, a.tone]).toEqual([STORE_RAID_MAX_JA, 'max']);
+        if (e.track && !e.track.open && !owned.includes(e.id)) expect(a.tone, e.id).toBe('short');
+        // 主ボタンも言語で同じ act と行き先
+        const x = storeEntryAction(st, e, P);
+        const y = storeEntryActionEn(st, en[k]!, P);
+        expect([y.act, y.enabled, y.dock], e.id).toEqual([x.act, x.enabled, x.dock]);
+        if (x.act === 'goto') expect(digits(y.title)).toEqual(digits(x.title));
+      });
+    }
+    // 状態の字の幅（最大・値段）
+    for (const s0 of [STORE_RAID_MAX_JA, '99,999 点']) expect(textWidthPx(s0, STORE_RAID_ROW_STATE_PX), s0).toBeLessThanOrEqual(STORE_RAID_ROW_STATE_W);
+    expect(fitPx(STORE_RAID_EN.max, STORE_RAID_ROW_STATE_PX, STORE_RAID_ROW_STATE_W)).toBe(STORE_RAID_ROW_STATE_PX);
+  });
+  it('まだの艦級へ進むドック（raidTierPathDock）: 前の段の一番近い段の艦がいるドック → 配備していない最初のドック → 0。主ボタンは「第 N ドックへ」（押すとそのドックを選ぶ）', () => {
+    const d = (...ship: (RaidTierId | null)[]) => ship.map((x, i) => ({ n: i + 1, ship: x }));
+    expect(raidTierPathDock(d(null, null, null, null), 'dd')).toBe(1);
+    expect(raidTierPathDock(d(null, null, null, null), 'bb')).toBe(1);
+    expect(raidTierPathDock(d('dd', 'cl', null, null), 'bb')).toBe(2);
+    expect(raidTierPathDock(d('dd', 'cl', 'ca', null), 'av')).toBe(3);
+    expect(raidTierPathDock(d('bb', 'dd', 'dd', 'ca'), 'av')).toBe(4);
+    expect(raidTierPathDock(d('av', 'av', 'av', 'av'), 'bb')).toBe(0); // 進めない＝主ボタンは押せないまま
+    expect(raidTierPathDock(d('dd', 'dd', 'dd', 'dd'), 'cl')).toBe(1);
+    // 札: 何も持たない端末の軽巡の行 → 第 1 ドックへ（配備）。駆逐艦 2 隻と軽巡 1 隻の端末の戦艦の行 → 軽巡のドック
+    const early = ['raid_destroyer_1', 'raid_destroyer_2', 'raid_dock_2_cl'];
+    const bb = storeEntriesOf(gameData, 'ally', early).find((e) => e.track?.tier === 'bb')!;
+    expect([bb.track!.open, bb.track!.via]).toEqual([false, 2]);
+    expect(storeEntryAction(S(early, 0), bb, { done: 0, total: 0 })).toEqual({ title: storeTrackGotoJa(2), sub: storeTrackNeedsJa('bb'), enabled: true, act: 'goto', dock: 2 });
+    expect(storeTrackGotoJa(2)).toBe('第 2 ドックへ');
+    expect(STORE_RAID_EN.goto(2)).toBe('Go to Dock 2');
+    const inner = storeActionRect(1280).w - 2 * MENU_PAD_X;
+    for (let n = 1; n <= 4; n++) {
+      expect(textWidthPx(storeTrackGotoJa(n), STORE_ACTION_PX), `${n}`).toBeLessThanOrEqual(inner);
+      expect(fitPx(STORE_RAID_EN.goto(n), STORE_ACTION_PX, inner), `${n}`).toBeGreaterThanOrEqual(16);
+      expect(STORE_RAID_EN.goto(n)).toMatch(ALLOWED);
+    }
+    for (const s0 of [STORE_RAID_EN.max, STORE_RAID_EN.spent(1, '1'), STORE_RAID_EN.after(12345, '12,345')]) expect(s0).toMatch(ALLOWED);
+  });
+  it('次の改装の影の段（storeDockGhostTier）: 未配備は駆逐艦・駆逐艦 → 軽巡・軽巡 → 重巡・重巡 → 戦艦・最終段は無し。開く時に描く段は今の艦と影', () => {
+    const owned = ['raid_destroyer_1', 'raid_destroyer_2', 'raid_destroyer_3', 'raid_dock_2_cl', 'raid_dock_3_cl', 'raid_dock_3_ca'];
+    const docks = storeEntriesOf(gameData, 'ally', owned).filter((e) => e.dock > 0);
+    expect(docks.map((e) => [e.ship, storeDockGhostTier(e)])).toEqual([['dd', 'cl'], ['cl', 'ca'], ['ca', 'bb'], [null, 'dd']]);
+    expect(storeDockArtTiers(storeEntriesOf(gameData, 'ally', owned)).sort()).toEqual(['bb', 'ca', 'cl', 'dd']);
+    const all = storeEntriesOf(gameData, 'ally', ALLIES.map((a) => a.id)).filter((e) => e.dock > 0);
+    expect(all.map((e) => storeDockGhostTier(e))).toEqual([null, null, null, null]);
+    expect(storeEntriesOf(gameData, 'ally', owned).filter((e) => e.dock === 0).map((e) => storeDockGhostTier(e)).every((t) => t === null)).toBe(true);
+  });
+});
+
 describe('配線（ソース）', () => {
   it('左の列は作る時に 1 回だけ（update なし・字は違う時だけ setText・艦級を見せる時に new しない）', () => {
     const panel = src('ui/store-raid-panel.ts');
@@ -220,17 +316,40 @@ describe('配線（ソース）', () => {
     expect(show).not.toMatch(/\bnew |\.map\(|\.filter\(|\[\]|=> /);
     expect(show).toContain('    if (k === this.shown) return;');
     expect(show).toContain('    if (this.header.text !== h) {\n      this.header.setText(h);');
-    expect(panel.match(/setText\(/g)?.length).toBe(1);
+    // IP3-4b: 財布の下の一言の setText は押した時（preview）と交換の後（celebrate）だけ＝毎フレームではない
+    expect(panel.match(/setText\(/g)?.length).toBe(3);
+    for (const fn of ['  preview(price: number, k: 0 | 1): void {', '  private celebrate(i: number, width: number): void {']) {
+      const at = panel.indexOf(fn);
+      expect(at, fn).toBeGreaterThan(0);
+      expect(panel.slice(at, panel.indexOf('\n  }\n', at)), fn).toContain('this.note.setText(isEn() ? STORE_RAID_EN.');
+    }
     expect(row).toContain('    if (t.text === s) return;\n    t.setText(s);');
     expect(row.match(/setText\(/g)?.length).toBe(1);
     expect(row).toContain('      if (code === this.pipCode[j]) continue;');
     // 日本語の字は isEn() ? 英語 : 日本語 の日本語の側（R2・R11 は tests/i18n-literals）
     expect(panel).toContain('const sub = isEn() ? (open ? STORE_RAID_EN.chipSub(level, levels) : STORE_RAID_EN.locked) : open ? storeRaidChipSubJa(level, levels) : t === \'dd\' ? DOCK_EMPTY_JA : STORE_RAID_LOCKED_JA;');
     expect(panel).toContain('this.headers.push(isEn() ? STORE_RAID_EN.header(t, open, where) : storeRaidHeaderJa(t, open, where));');
+    expect(panel).toContain("this.note.setText(isEn() ? STORE_RAID_EN.after(rest, formatPoints(rest)) : storeRaidAfterJa(formatPoints(rest))).setVisible(true);");
+    expect(panel).toContain('this.note.setText(isEn() ? STORE_RAID_EN.spent(p, formatPoints(p)) : storeRaidSpentJa(formatPoints(p)))');
+    // 交換の後の見せ方は registry の値段を作る時に 1 回だけ読んで消す・tween は押した時と交換の後だけ（show・applyFocus は作らない）
+    expect(panel).toContain('    const price: unknown = scene.registry.get(STORE_RAID_FX_KEY);\n    if (typeof price === \'number\') {\n      scene.registry.remove(STORE_RAID_FX_KEY);');
+    const focus = panel.slice(panel.indexOf('  private applyFocus(): void {'), panel.indexOf('\n  }\n', panel.indexOf('  private applyFocus(): void {')));
+    expect(focus).not.toMatch(/\bnew |tweens|setText/);
+    expect(show).not.toMatch(/tweens|ensureAllyTierTextures/);
+    const dock = src('ui/store-dock.ts');
+    expect(dock).toContain('  setFocus(f: number): void {\n    if (f === this.focus) return;');
+    expect(dock).toContain('    if (on !== this.ghostOn) {');
+    for (const s of [panel, row, dock]) expect(s).not.toMatch(/\n  (?:override )?update\(|document\.|window\./);
   });
   it('ストアの画面: 殴り込みのタブだけ左の列を作り、品の順の選べる物に強化の行とドックの代わりを入れる（select と主ボタンと 2 回押しは今のまま）', () => {
     const s = src('scenes/store-scene.ts');
-    expect(s).toContain('    if (ally) this.raid = new StoreRaidPanel(this, data, GAME_WIDTH, this.entries, (i) => this.select(i));\n');
+    expect(s).toContain('    if (ally) this.raid = new StoreRaidPanel(this, data, GAME_WIDTH, this.entries, this.state, this.selected, (i) => this.select(i));\n');
+    // IP3-4b: 交換の後の 1 回（味方の品だけ registry に値段）・1 回目の押しと取り消しの preview・まだの艦級の goto・ドックの影の段は開く時に描く
+    expect(s).toContain('    if (r.ok && e.ally) this.registry.set(STORE_RAID_FX_KEY, price);');
+    expect(s).toContain('      this.raid?.preview(price, k);\n      return;\n');
+    expect(s).toContain('    a.layout(e.alt !== null);\n    this.raid?.preview(-1, 0);\n');
+    expect(s).toContain("    if (v.act === 'goto') return this.select(this.entries.findIndex((x) => x.dock === v.dock));");
+    expect(s).toContain('this.addDockPanel(data, nDocks, storeDockArtTiers(this.entries));');
     expect(s).toContain('        this.picks.push(this.raid ? this.raid.dockPick(row, e) : row);\n');
     expect(s).toContain('      if (e.track && this.raid) {\n        this.picks.push(this.raid.trackPick(i, e, st.text, TONE_COLOR[st.tone]));\n        return;\n      }\n');
     expect(s).toContain('      const r = ally ? storeRaidSquadRect(GAME_WIDTH) : storeCardRect(i, n, GAME_WIDTH);\n');

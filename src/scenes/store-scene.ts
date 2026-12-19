@@ -7,7 +7,7 @@
 // v0.11.0 S6: 英語（札は ui/store-entries-en、語は i18n/en/store の STORE_EN）。言語は Title でしか替わらない＝札は create の 1 回だけ組む（今の言語で）。
 // v0.13.1 S1（ユーザーの要望「4隻を1隻ずつスロットで管理…スロットの見た目はドック風に」）: 殴り込みのタブは 左の列に札 3 枚（隊・遠距離雷撃・応急修理）・右の列に 4 つのドック
 // （岸壁の絵 assets/dock-art の 1 枚の上に ui/store-dock の行。配備した艦を同じ縮尺で据える）。主ボタンは ドックなら 配備する → 本当に配備。
-// v0.13.1 IP3-4（ユーザーの決め U-A22・U-A23・ストアの UI の改修）: 殴り込みのタブの左の列は 隊の札・艦級のタブ 5 つ・見出し・強化の 2 行（ui/store-raid-panel。品の順の選べる物の代わりを入れる）。
+// v0.13.1 IP3-4（ユーザーの決め U-A22・U-A23・ストアの UI の改修）: 殴り込みのタブの左の列は 隊の札・艦級のタブ 5 つ・見出し・強化の 2 行（ui/store-raid-panel。品の順の選べる物の代わりを入れる）。IP3-4b: 交換の後の見せ方は registry の値段・1 回目の押しは preview・まだの艦級は「第 N ドックへ」（goto）。
 import Phaser from 'phaser';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, REGISTRY_KEY_DATA, RENDER_SCALE, SCENE_KEYS } from '../config/game-config';
 import { getEnemyRecord, getGameData } from '../config/game-data';
@@ -21,18 +21,19 @@ import { HOME_COLOR_TEXT, HUD_COLOR, HUD_COLOR_STRONG, HUD_COLOR_WARN, hudTextSt
 import { getRaidRules } from '../config/raid-data';
 import { DOCK_CLASS_JA, DOCK_CONFIRM_JA, DOCK_EMPTY_JA, DOCK_REFIT_CONFIRM_JA, STORE_DOCK_GAP_Y, STORE_DOCK_H } from '../config/store-dock-config';
 import { allyTierTextureKey, type AllyTierArtId } from '../config/ally-tier-art-config';
+import { raidTierRecordId } from '../config/raid-class-upgrades';
 import { ensureAllyTierTextures } from '../assets/ally-tier-art';
 import { StoreActions } from '../ui/store-actions';
 import { DOCK_PANEL_KEY, ensureDockTextures } from '../assets/dock-art';
-import { StoreDockRow } from '../ui/store-dock';
+import { StoreDockRow, type StoreDockShip } from '../ui/store-dock';
 import { StoreRaidPanel } from '../ui/store-raid-panel';
-import { STORE_RAID_SQUAD_PAD_Y, storeRaidBottom, storeRaidSquadRect } from '../config/store-raid-config';
+import { STORE_RAID_FX_KEY, STORE_RAID_MAX_TEXT, STORE_RAID_SQUAD_PAD_Y, storeRaidBottom, storeRaidSquadRect } from '../config/store-raid-config';
 import { DOCK_EN } from '../i18n/en/store';
 import type { StoreState } from '../core/store';
 import { raidIsOpen } from '../systems/raid-entry';
 import { loadStoreState, purchaseStoreAlly, purchaseStoreItem, setStoreItemEquipped } from '../systems/store-storage';
 import { MenuButton, addBuildLabel, menuWrapStyle } from '../ui/menu-ui';
-import { STORE_TABS, storeAllyHintJa, storeEntriesOf, storeEntryAction, storeEntryState, storeRefitAction, type StoreEntry, type StoreTab } from '../ui/store-entries';
+import { STORE_TABS, storeAllyHintJa, storeDockArtTiers, storeDockGhostTier, storeEntriesOf, storeEntryAction, storeEntryState, storeRefitAction, type StoreEntry, type StoreTab } from '../ui/store-entries';
 import { storeAllyHintEn, storeEntriesOfEn, storeEntryActionEn, storeEntryStateEn, storeRefitActionEn } from '../ui/store-entries-en';
 import { formatPoints, walletJa, type StoreCardTone } from '../ui/store-texts';
 import { walletEn } from '../ui/store-texts-en';
@@ -50,7 +51,7 @@ interface StoreInit {
   back?: string;
 }
 
-const TONE_COLOR: Record<StoreCardTone, string> = { price: HUD_COLOR_STRONG, short: HUD_COLOR, on: HOME_COLOR_TEXT, off: HUD_COLOR };
+const TONE_COLOR: Record<StoreCardTone, string> = { price: HUD_COLOR_STRONG, short: HUD_COLOR, on: HOME_COLOR_TEXT, off: HUD_COLOR, poor: HUD_COLOR_WARN, max: STORE_RAID_MAX_TEXT };
 
 export class StoreScene extends Phaser.Scene {
   private cards: MenuButton[] = [];
@@ -132,8 +133,8 @@ export class StoreScene extends Phaser.Scene {
     // 品の格子（1 枚に 題・効きの短い文・右に状態）。押すと選ぶ（説明と主ボタンだけ変わる）。殴り込みのタブは 左の列に札・右の列にドック（v0.13.1 S1）
     const ally = this.tab === 'ally';
     const nDocks = this.entries.filter((e) => e.dock > 0).length;
-    if (ally && nDocks > 0) this.addDockPanel(data, nDocks, this.entries.flatMap((e): AllyTierArtId[] => (e.dock > 0 && e.ship !== null ? [e.ship] : [])));
-    if (ally) this.raid = new StoreRaidPanel(this, data, GAME_WIDTH, this.entries, (i) => this.select(i));
+    if (ally && nDocks > 0) this.addDockPanel(data, nDocks, storeDockArtTiers(this.entries)); // IP3-4b: 次の改装の影の段も開く時に描く
+    if (ally) this.raid = new StoreRaidPanel(this, data, GAME_WIDTH, this.entries, this.state, this.selected, (i) => this.select(i));
     const padY = storeCardPadY(n); // 7 品から 10・9 品から 5（v0.9.2）
     this.entries.forEach((e, i) => {
       const st = isEn() ? storeEntryStateEn(this.state, e, this.progress) : storeEntryState(this.state, e, this.progress);
@@ -216,6 +217,7 @@ export class StoreScene extends Phaser.Scene {
     const a = this.action;
     if (!e || !a) return;
     a.layout(e.alt !== null);
+    this.raid?.preview(-1, 0);
     a.set(0, isEn() ? storeEntryActionEn(this.state, e, this.progress) : storeEntryAction(this.state, e, this.progress));
     if (e.alt) a.set(1, isEn() ? storeRefitActionEn(this.state, e.alt) : storeRefitAction(this.state, e.alt));
   }
@@ -234,6 +236,7 @@ export class StoreScene extends Phaser.Scene {
       this.rebuild('');
       return;
     }
+    if (v.act === 'goto') return this.select(this.entries.findIndex((x) => x.dock === v.dock)); // IP3-4b: まだ届いていない艦級へ進むドック
     if (v.act !== 'buy') return; // ご褒美・交換済み・前の品がまだ・点が足りない（主ボタンは押せない）
     const id = alt ? alt.id : e.id;
     const price = alt ? alt.price : e.price;
@@ -244,9 +247,11 @@ export class StoreScene extends Phaser.Scene {
       this.action?.confirm(k, title, isEn() ? STORE_EN.confirmSub(price, formatPoints(price)) : `${formatPoints(price)} 点 ・ もう一度押す`);
       this.confirmK = k;
       this.confirm = this.time.delayedCall(STORE_CONFIRM_MS, () => this.resetAction());
+      this.raid?.preview(price, k);
       return;
     }
     const r = e.ally ? purchaseStoreAlly(data, id) : purchaseStoreItem(data, id);
+    if (r.ok && e.ally) this.registry.set(STORE_RAID_FX_KEY, price); // IP3-4b: 作り直しの後の 1 回の見せ方（ui/store-raid-panel が読んで消す）
     this.rebuild(r.ok && !r.saved ? pick(STORE_SAVE_FAILED_JA, STORE_EN.saveFailed) : '');
   }
 
@@ -262,21 +267,14 @@ export class StoreScene extends Phaser.Scene {
   /** ドックの 1 行（配備した艦は今の段の味方の青い絵を同じ縮尺で。v0.13.1 S2: 改装で艦が替わる） */
   private addDock(data: ReturnType<typeof getGameData>, e: StoreEntry, state: string, color: string, onTap: () => void): StoreDockRow {
     const ship = e.ship;
-    const al = getRaidRules(data).allies;
-    const rec = getEnemyRecord(data, ship === null || ship === 'dd' ? al.enemyId : al.refits[ship].enemyId);
-    return new StoreDockRow(
-      this,
-      {
-        rect: storeDockRect(e.dock - 1, GAME_WIDTH),
-        n: e.dock,
-        cls: ship !== null ? pick(DOCK_CLASS_JA[ship], DOCK_EN.cls[ship]) : pick(DOCK_EMPTY_JA, DOCK_EN.empty),
-        state,
-        stateColor: color,
-        ship: ship !== null ? { key: allyTierTextureKey(ship), lengthM: rec.length_m, beamM: rec.beam_m } : null,
-        spriteScale: data.hitRateModel.world.sprite_scale,
-      },
-      onTap,
-    );
+    const art = (t: AllyTierArtId | null): StoreDockShip | null => {
+      if (t === null) return null;
+      const rec = getEnemyRecord(data, raidTierRecordId(getRaidRules(data), t));
+      return { key: allyTierTextureKey(t), lengthM: rec.length_m, beamM: rec.beam_m };
+    };
+    const cls = ship !== null ? pick(DOCK_CLASS_JA[ship], DOCK_EN.cls[ship]) : pick(DOCK_EMPTY_JA, DOCK_EN.empty);
+    const spec = { rect: storeDockRect(e.dock - 1, GAME_WIDTH), n: e.dock, cls, state, stateColor: color, ship: art(ship), ghost: art(storeDockGhostTier(e)), spriteScale: data.hitRateModel.world.sprite_scale };
+    return new StoreDockRow(this, spec, onTap); // IP3-4b: 次の改装の影（ghost）も同じ縮尺で
   }
 
   private switchTab(t: StoreTab): void {

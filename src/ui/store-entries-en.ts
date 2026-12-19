@@ -1,6 +1,6 @@
 // ストアの画面の札と主ボタンの英語（v0.11.0 S6。ui/store-entries の日本語と同じ分かれ・同じ規則）。札の欄の名は日本語の型と同じ（nameJa などに英語が入る＝
 // systems/briefing-numbers の *Ja の鍵と同じ作法）。品の名と説明は data の id ごとの表（i18n/en/store）。呼ぶ側（scenes/store-scene）が isEn() ? 英語 : 日本語。
-// v0.13.1 IP3-4: 殴り込みのタブは 隊の札 ＋ 強化の行 10 枚（ui/store-track-entries-en）＋ ドック 4 つ（日本語と同じ 15 枚の並び）。
+// v0.13.1 IP3-4: 殴り込みのタブは 隊の札 ＋ 強化の行 10 枚（ui/store-track-entries-en）＋ ドック 4 つ（日本語と同じ 15 枚の並び）。IP3-4b: 色（poor・max）と「Go to Dock N」も日本語と同じ規則。
 import type { GameData } from '../config/game-data';
 import { raidStoreShipStats } from '../config/raid-class-upgrades';
 import { getRaidRules } from '../config/raid-data';
@@ -71,11 +71,12 @@ export function storeEntryStateEn(s: StoreState, e: StoreEntry, progress: { read
   if (e.item) return storeCardStateEn(s, e.item, progress);
   const a = e.ally!;
   if (e.ship === 'bb' || e.ship === 'av') return { text: DOCK_EN.refitted, tone: 'on' };
-  if (e.ship !== null && a.kind === 'refit') return { text: DOCK_EN.refitState(formatPoints(a.price)), tone: s.points >= a.price ? 'price' : 'short' };
+  if (e.ship !== null && a.kind === 'refit') return { text: DOCK_EN.refitState(formatPoints(a.price)), tone: s.points >= a.price ? 'price' : 'poor' };
+  if (e.track && e.track.level === e.track.levels) return { text: STORE_RAID_EN.max, tone: 'max' };
   if (s.owned.includes(a.id)) return { text: e.dock > 0 ? DOCK_EN.deployed : STORE_EN.have, tone: 'on' };
   if (raidAllyLocked(s.owned, a)) return { text: STORE_EN.after(e.requiresNameJa), tone: 'short' };
-  if (e.track && !e.track.open) return { text: STORE_RAID_EN.locked, tone: 'short' };
-  return { text: storePriceEn(a.price), tone: s.points >= a.price ? 'price' : 'short' };
+  if (e.track && !e.track.open) return { text: storePriceEn(a.price), tone: 'short' };
+  return { text: storePriceEn(a.price), tone: s.points >= a.price ? 'price' : 'poor' };
 }
 
 /** 主ボタン（storeEntryAction の英語。act と enabled は同じ規則） */
@@ -91,6 +92,7 @@ export function storeEntryActionEn(s: StoreState, e: StoreEntry, progress: { rea
   if (e.dock > 0 && owned) return { title: DOCK_EN.deployed, sub: DOCK_EN.ownedSub, enabled: false, act: 'none' };
   if (e.ally && owned) return { title: STORE_EN.owned, sub: e.ally.kind === 'upgrade' ? STORE_EN.upgradeOwnedSub : STORE_EN.ownedSub, enabled: false, act: 'none' };
   const buy = e.dock > 0 ? DOCK_EN.deploy : STORE_EN.buy;
+  if (e.track && e.track.via > 0 && (!e.track.open || raidAllyLocked(s.owned, e.ally!))) return { title: STORE_RAID_EN.goto(e.track.via), sub: STORE_RAID_EN.needs(e.track.tier), enabled: true, act: 'goto', dock: e.track.via };
   if (e.ally && raidAllyLocked(s.owned, e.ally)) return { title: buy, sub: e.requiresDock > 0 ? DOCK_EN.deployFirst(e.requiresNameJa) : STORE_EN.buyFirst(e.requiresNameJa), enabled: false, act: 'none' };
   if (e.track && !e.track.open) return { title: buy, sub: STORE_RAID_EN.needs(e.track.tier), enabled: false, act: 'none' };
   const short = e.price - s.points;

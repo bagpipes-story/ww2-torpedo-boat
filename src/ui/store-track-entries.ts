@@ -9,7 +9,7 @@ import { STORE_TRACK_JA, storeTrackDeltaJa, storeTrackWhereJa } from '../config/
 import { raidUpgradePrevLevel, type RaidAlly, type RaidAllyEffectKind } from '../core/raid-allies';
 import type { RaidRules } from '../core/raid-data';
 import { raidDockOfItem, type RaidDock } from '../core/raid-docks';
-import { raidTierDocks, raidUpgradeTracks, type RaidTrack } from '../core/raid-upgrade-tracks';
+import { raidTierDocks, raidTierPathDock, raidUpgradeTracks, type RaidTrack } from '../core/raid-upgrade-tracks';
 import type { StoreEntry, StoreTrack } from './store-entries';
 import { formatFactor, formatPoints } from './store-texts';
 
@@ -49,7 +49,7 @@ export function storeTrackParts(data: GameData, rules: RaidRules, t: RaidTrack, 
     prevLevel: prev ? raidUpgradePrevLevel(item, prev, allies) : 0,
     prevDock: prev ? raidDockOfItem(prev.id, allies) : 0,
     prev,
-    track: { tier: t.tier, slot: t.slot, level: t.level, levels: t.chain.length, open: t.open, docks: raidTierDocks(docks, t.tier) },
+    track: { tier: t.tier, slot: t.slot, level: t.level, levels: t.chain.length, open: t.open, docks: raidTierDocks(docks, t.tier), via: raidTierPathDock(docks, t.tier) },
   };
 }
 
