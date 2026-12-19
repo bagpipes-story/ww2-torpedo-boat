@@ -118,7 +118,7 @@ export const STORE_EN = {
   tabAlly: 'Raid',
   /** 題の代わりの一言（タブのある時） */
   leadTabbed: `Store${SEP}Mission and raid points buy boat gear and allies`,
-  allyLead: `Store${SEP}Trade points for raid allies (squads, upgrades) and deploy ships to docks`,
+  allyLead: `Store${SEP}Add squads, deploy and refit dock ships, upgrade each class`,
   back: '← Missions',
   backRaid: '← Setup',
   hint: 'Pick "Gear: Custom" in the briefing to use equipped gear (historical too)\nPoints and gear are saved only here (Safari and Home Screen app differ)',
@@ -148,7 +148,6 @@ export const STORE_EN = {
   /** 説明の 2 行目（効く任務・使う所） */
   worksIn: (ids: readonly string[]): string => `Works in: ${ids.join(', ')}`,
   worksInNone: 'Works in: none',
-  usedUpgrade: 'Used in: Raid (all destroyers, on nights you bring them)',
   usedSquad: 'Used in: Raid (squad count in Setup)',
   usedDestroyer: 'Used in: Raid (destroyer count in Setup)',
   /** 札の 2 行目（効き） */
@@ -163,8 +162,6 @@ export const STORE_EN = {
   /** 殴り込みの味方の札の 2 行目 */
   squadSub: (boats: number, upTo: number): string => `${boats} PT boats${SEP}up to ${count(upTo, 'squad')}`,
   destroyerSub: (torps: number, upTo: number): string => `${torps} torpedoes${SEP}up to ${upTo} ${plural(upTo, 'ship')}`,
-  rangeSub: (meters: string): string => `When lit, fires from ${meters}${NBSP}m`,
-  hullSub: (factor: string, hp: string, to: string): string => `Hull ×${factor} (${hp} → ${to})`,
   /** ご褒美（config/trophy-config の storeRewardJa・storeRewardProgressJa・STORE_REWARD_ACTION_JA） */
   rewardCard: (total: number): string => `Reward: all ${total} Hard${SEP}Hist.${SEP}Default`,
   rewardProgress: (done: number, total: number): string => `Trophies ${done}/${total}`,
@@ -185,8 +182,9 @@ export const DOCK_EN = {
   where: 'Used in: Raid (pick docks in Setup)',
   /** v0.13.1 S2: 配備したドックの説明（今の艦の値と働き＋次の改装の行） */
   deployedDesc: (n: number, cls: string, stats: string, role: string, next: string): string => `Dock ${n}${SEP}${cls}: ${stats}. ${role}\n${next}`,
-  stats: (ship: 'dd' | 'cl' | 'ca' | 'bb' | 'av', torpedoes: number, hull: string): string =>
-    ship === 'dd' ? `${torpedoes}${NBSP}torpedoes, hull ${hull}` : ship === 'cl' ? `6-inch guns, hull ${hull}` : ship === 'ca' ? `8-inch guns, hull ${hull}` : ship === 'bb' ? `16-inch guns, hull ${hull}` : `2${NBSP}Black Cats, hull ${hull}`,
+  /** v0.13.1 IP3-4: 船体は艦級の応急修理込み・水上機母艦の機の数は搭載機数込み（日本語の dockStatsJa と同じ） */
+  stats: (ship: 'dd' | 'cl' | 'ca' | 'bb' | 'av', torpedoes: number, hull: string, cats: number): string =>
+    ship === 'dd' ? `${torpedoes}${NBSP}torpedoes, hull ${hull}` : ship === 'cl' ? `6-inch guns, hull ${hull}` : ship === 'ca' ? `8-inch guns, hull ${hull}` : ship === 'bb' ? `16-inch guns, hull ${hull}` : `${cats}${NBSP}Black Cats, hull ${hull}`,
   role: {
     dd: 'Moves on its own, shelling lit enemy destroyers.',
     cl: 'Shells destroyers, light cruisers and tenders. No torpedoes.',

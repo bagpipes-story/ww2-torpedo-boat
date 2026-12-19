@@ -67,9 +67,9 @@ export const DOCK_WHERE_JA = '使う所: 殴り込み（編成の画面でドッ
 /** 配備したドックの説明（艦の級・魚雷・船体は data から。改装の道は S2・S3 で作る） */
 /** v0.13.1 S2: 配備したドックの説明（今の艦の値と働き＋次の改装の行） */
 export const dockDeployedDescJa = (n: number, cls: string, stats: string, role: string, next: string): string => `${DOCK_NAME_JA(n)} ・ ${cls}: ${stats}。 ${role}\n${next}`;
-/** 段ごとの値（魚雷と船体の数は data から）と働き（ユーザーの決め U-A19・U-A20） */
-export const dockStatsJa = (ship: 'dd' | 'cl' | 'ca' | 'bb' | 'av', torpedoes: number, hull: string): string =>
-  ship === 'dd' ? `魚雷 ${torpedoes} 本・船体 ${hull}` : ship === 'cl' ? `6 インチ砲・船体 ${hull}` : ship === 'ca' ? `8 インチ砲・船体 ${hull}` : ship === 'bb' ? `16 インチ砲・船体 ${hull}` : `ブラックキャット 2 機・船体 ${hull}`;
+/** 段ごとの値（魚雷・船体・母艦の機の数は data から。v0.13.1 IP3-4: 船体は艦級の応急修理込み・機の数は搭載機数込み）と働き（ユーザーの決め U-A19・U-A20） */
+export const dockStatsJa = (ship: 'dd' | 'cl' | 'ca' | 'bb' | 'av', torpedoes: number, hull: string, cats: number): string =>
+  ship === 'dd' ? `魚雷 ${torpedoes} 本・船体 ${hull}` : ship === 'cl' ? `6 インチ砲・船体 ${hull}` : ship === 'ca' ? `8 インチ砲・船体 ${hull}` : ship === 'bb' ? `16 インチ砲・船体 ${hull}` : `ブラックキャット ${cats} 機・船体 ${hull}`;
 export const DOCK_ROLE_JA = {
   dd: '自動で動き、照らされた敵の駆逐艦を砲で撃つ。',
   cl: '敵の駆逐艦・軽巡・水上機母艦を砲で撃つ。魚雷なし。',

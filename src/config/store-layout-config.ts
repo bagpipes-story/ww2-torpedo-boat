@@ -59,7 +59,7 @@ export function storeTabRect(i: number): Rect {
 }
 /** タブのある時の一言（題の代わりに頭に「ストア ・ 」。「← 任務一覧」にかからない長さ） */
 export const STORE_LEAD_TABBED_JA = 'ストア ・ 任務と殴り込みの得点が点として貯まり、装備と味方に交換できる';
-export const STORE_ALLY_LEAD_JA = 'ストア ・ 殴り込みの味方（隊・補強）を点と交換し、ドックに友軍艦を配備する'; // v0.13.1 S1: 駆逐艦はドックへ
+export const STORE_ALLY_LEAD_JA = 'ストア ・ 隊を足し、ドックの友軍艦を配備・改装し、艦級ごとに強化する'; // v0.13.1 S1: 駆逐艦はドックへ。v0.13.1 IP3-4: 艦級ごとの強化
 /** 編成の画面から開いた時の右上（行き先は編成の画面） */
 export const STORE_BACK_RAID_JA = '← 編成';
 
@@ -121,20 +121,11 @@ export function storeCardRect(i: number, n: number, width: number): Rect {
   return { x: storeGridLeft(width) + col * (STORE_GRID_COL_W + STORE_GRID_GAP_X), y: STORE_GRID_TOP + row * (h + storeGridGapY(n)), w: STORE_GRID_COL_W, h };
 }
 /**
- * v0.13.1 S1: 殴り込みのタブ（ドック）: 左の列に札（隊・遠距離雷撃・応急修理＝96 px・間 12）、右の列に 4 つのドック（config/store-dock-config の 72 px・間 8）。
- * どちらの列も上端 140・3 枚と 4 行で下端 452（説明はその下 24）
+ * v0.13.1 S1: 殴り込みのタブ（ドック）の右の列に 4 つのドック（config/store-dock-config の 72 px・間 8。上端 140・下端 452）。
+ * v0.13.1 IP3-4: 左の列（隊の札・艦級のタブ・強化の行）と下端は config/store-raid-config
  */
-export function storeAllyCardRect(k: number, width: number): Rect {
-  return { x: storeGridLeft(width), y: STORE_GRID_TOP + k * (STORE_CARD_H + STORE_GRID_GAP_Y), w: STORE_GRID_COL_W, h: STORE_CARD_H };
-}
 export function storeDockRect(d: number, width: number): Rect {
   return { x: storeGridLeft(width) + STORE_GRID_COL_W + STORE_GRID_GAP_X, y: STORE_GRID_TOP + d * (STORE_DOCK_H + STORE_DOCK_GAP_Y), w: STORE_GRID_COL_W, h: STORE_DOCK_H };
-}
-/** 殴り込みのタブの下端（札 cards 枚とドック docks 行の高い方） */
-export function storeAllyBottom(cards: number, docks: number): number {
-  const c = cards === 0 ? STORE_GRID_TOP : STORE_GRID_TOP + cards * STORE_CARD_H + (cards - 1) * STORE_GRID_GAP_Y;
-  const d = docks === 0 ? STORE_GRID_TOP : STORE_GRID_TOP + docks * STORE_DOCK_H + (docks - 1) * STORE_DOCK_GAP_Y;
-  return Math.max(c, d);
 }
 
 /** 格子の下端 */
