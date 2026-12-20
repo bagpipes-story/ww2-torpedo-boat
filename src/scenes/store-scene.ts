@@ -32,7 +32,7 @@ import { raidIsOpen } from '../systems/raid-entry';
 import { loadStoreState, purchaseStoreAlly, purchaseStoreItem, setStoreItemEquipped, switchStoreDock } from '../systems/store-storage';
 import { MenuButton, addBuildLabel, menuWrapStyle } from '../ui/menu-ui';
 import {
-  STORE_TABS, storeAllyHintJa, storeDockArtTiers, storeDockSwitchAction, storeDockSwitchFx, storeEntriesOf, storeEntryAction, storeEntryState, storeRaidFxPrice, storeRefitAction, type StoreEntry, type StoreTab,
+  STORE_TABS, storeAllyHintJa, storeDockArtTiers, storeDockSwitchAction, storeDockSwitchFx, storeEntriesOf, storeEntryAction, storeEntryState, storeRaidFxPrice, storeRaidFxValue, storeRefitAction, type StoreEntry, type StoreTab,
 } from '../ui/store-entries';
 import { storeAllyHintEn, storeDockSwitchActionEn, storeEntriesOfEn, storeEntryActionEn, storeEntryStateEn, storeRefitActionEn } from '../ui/store-entries-en';
 import { formatPoints, walletJa, type StoreCardTone } from '../ui/store-texts';
@@ -275,8 +275,8 @@ export class StoreScene extends Phaser.Scene {
       return;
     }
     const r = e.ally ? purchaseStoreAlly(data, id) : purchaseStoreItem(data, id);
-    const fx = storeRaidFxPrice(r, e, price); // IP3-4b: 作り直しの後の 1 回の見せ方（ui/store-raid-panel が読んで消す）。IP3-4c: 保存できた交換だけ
-    if (fx !== null) this.registry.set(STORE_RAID_FX_KEY, fx);
+    const fx = storeRaidFxPrice(r, e, price); // IP3-4b: 作り直しの後の 1 回の見せ方（ui/store-raid-panel が読んで消す）。IP3-4c: 保存できた交換だけ。IP4-1b: ドックは出ていた艦の級も
+    if (fx !== null) this.registry.set(STORE_RAID_FX_KEY, storeRaidFxValue(fx, e));
     this.rebuild(r.ok && !r.saved ? pick(STORE_SAVE_FAILED_JA, STORE_EN.saveFailed) : '');
   }
 

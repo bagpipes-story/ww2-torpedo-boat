@@ -30,7 +30,7 @@ import {
 import { raidAllyCards, raidAllyLocked, type RaidAlly } from '../core/raid-allies';
 import { raidDocksOfStore, type RaidDock, type RaidDockClass } from '../core/raid-docks';
 import type { RaidRules } from '../core/raid-data';
-import { raidTierTorpedoes, type RaidTierId } from '../core/raid-refit';
+import { RAID_TIER_IDS, raidTierTorpedoes, type RaidTierId } from '../core/raid-refit';
 import type { StoreItem, StoreState } from '../core/store';
 import { formatPoints, storeCardState, storeCardSubJa, storeItemMissionsJa, type StoreCardTone } from './store-texts';
 import { storeTrackEntries } from './store-track-entries';
@@ -193,6 +193,29 @@ export function storeDockSwitchFx(r: { readonly ok: boolean; readonly saved?: bo
 /** ドックの艦を t へ替える主ボタン（IP4-1。「駆逐艦にする」・「第 1 ドック ・ 無料」。1 回押しで替える） */
 export function storeDockSwitchAction(e: StoreEntry, t: RaidTierId): StoreEntryAction {
   return { title: dockSwitchTitleJa(DOCK_CLASS_JA[t]), sub: dockSwitchSubJa(e.dock), enabled: true, act: 'switch', dock: e.dock, tier: t };
+}
+
+/** 作り直しの後の 1 回の見せ方（IP4-1b）: 引いた点（0 は艦を替えた＝無料）と、ドックの艦がその長さから縮む・伸びる前の艦の級（null は改装の前の段） */
+export interface StoreRaidFx {
+  readonly price: number;
+  readonly from: RaidTierId | null;
+}
+
+/**
+ * ドックの交換で registry に置く値（IP4-1b。見直し「下げていたドックを改装すると、出ていた艦でなく前の段の長さから伸びた」）: 出撃していた艦（e.fit）があれば {値段, その艦の級}・ほかは値段の数
+ */
+export function storeRaidFxValue(price: number, e: StoreEntry): number | StoreRaidFx {
+  return e.dock > 0 && e.fit !== null ? { price, from: e.fit } : price;
+}
+
+/** registry の値を読む（ui/store-raid-panel が作る時に 1 回）: 値段の数・替えた前の艦の級の字・{値段, 艦の級}。知らない値は null（読んで消さない） */
+export function storeRaidFxRead(v: unknown): StoreRaidFx | null {
+  const tier = (x: unknown): RaidTierId | undefined => RAID_TIER_IDS.find((t) => t === x);
+  if (typeof v === 'number') return { price: v, from: null };
+  if (typeof v === 'string') return tier(v) === undefined ? null : { price: 0, from: tier(v)! };
+  if (typeof v !== 'object' || v === null) return null;
+  const o = v as { price?: unknown; from?: unknown };
+  return typeof o.price === 'number' && tier(o.from) !== undefined ? { price: o.price, from: tier(o.from)! } : null;
 }
 
 /**

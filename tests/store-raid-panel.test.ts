@@ -341,7 +341,8 @@ describe('配線（ソース）', () => {
     expect(panel).toContain("this.note.setText(isEn() ? STORE_RAID_EN.after(rest, formatPoints(rest)) : storeRaidAfterJa(formatPoints(rest))).setVisible(true);");
     expect(panel).toContain('this.note.setText(isEn() ? STORE_RAID_EN.spent(p, formatPoints(p)) : storeRaidSpentJa(formatPoints(p)))');
     // 交換の後の見せ方は registry の値段を作る時に 1 回だけ読んで消す・tween は押した時と交換の後だけ（show・applyFocus は作らない）
-    expect(panel).toContain('    const price: unknown = scene.registry.get(STORE_RAID_FX_KEY);\n    const from = typeof price === \'string\' ? RAID_TIER_IDS.find((t) => t === price) : undefined;\n    if (typeof price === \'number\' || from !== undefined) {\n      scene.registry.remove(STORE_RAID_FX_KEY);'); // IP4-1: 替えた後は前の艦の級の字
+    expect(panel).toContain('    const fx = storeRaidFxRead(scene.registry.get(STORE_RAID_FX_KEY));'); // IP4-1: 替えた後は前の艦の級の字・IP4-1b: ドックの交換は {値段, 出ていた艦の級}
+    expect(panel).toContain('    if (fx !== null) {\n      scene.registry.remove(STORE_RAID_FX_KEY);');
     const focus = panel.slice(panel.indexOf('  private applyFocus(): void {'), panel.indexOf('\n  }\n', panel.indexOf('  private applyFocus(): void {')));
     expect(focus).not.toMatch(/\bnew |tweens|setText/);
     expect(show).not.toMatch(/tweens|ensureAllyTierTextures/);
@@ -453,7 +454,7 @@ describe('ドックの艦を替える（v0.13.1 IP4-1）の札と主ボタン', 
   });
   it('配線（ソース）: 艦級のタブで替える先・主ボタンの switch は 1 回押しで保存して作り直す・ドックは ui/store-dock-build', () => {
     const p = src('ui/store-raid-panel.ts');
-    expect(p).toContain('    if (e?.fits.includes(t)) {\n      this.swap = t === e.fit ? null : t;');
+    expect(p).toContain('    if (e?.fits.includes(t) && (t !== e.fit || this.swap !== null)) {'); // IP4-1b: 今の艦のタブは取り消しの時だけ
     expect(p).toContain('dock?.setGhost(this.swap === null && !(on && k === 1), on);');
     expect(p).toContain('if (e.dock > 0) this.dockShip[e.dock - 1] = e.fit;');
     const s = src('scenes/store-scene.ts');

@@ -25,7 +25,7 @@ import {
 import { RAID_TIER_IDS, type RaidTierId } from '../src/core/raid-refit';
 import { SeededRng } from '../src/core/rng';
 import { emptyStoreState, type StoreState } from '../src/core/store';
-import { storeDockGhostTier, storeEntriesOf, storeEntryBuyable, storeEntryState, storeRaidFxPrice, type StoreEntry } from '../src/ui/store-entries';
+import { storeDockGhostTier, storeEntriesOf, storeEntryBuyable, storeEntryState, storeRaidFxPrice, storeRaidFxRead, storeRaidFxValue, type StoreEntry } from '../src/ui/store-entries';
 import { storeEntriesOfEn, storeEntryStateEn } from '../src/ui/store-entries-en';
 import { FakeButton, FakeScene, type FakeObj } from './store-fake-scene';
 
@@ -86,7 +86,7 @@ interface Mounted {
   /** select が呼ばれた札の番号（艦級のタブが行を選んだか） */
   readonly picked: number[];
 }
-function mount(owned: readonly string[], points: number, selected = 0, fx?: number | string, off: readonly string[] = []): Mounted {
+function mount(owned: readonly string[], points: number, selected = 0, fx?: unknown, off: readonly string[] = []): Mounted {
   const scene = new FakeScene();
   if (fx !== undefined) scene.registry.set(STORE_RAID_FX_KEY, fx);
   const entries = storeEntriesOf(gameData, 'ally', owned, off);
@@ -277,7 +277,7 @@ describe('交換の後の見せ方（registry の値段・保存できた交換�
     // ストアの画面は保存できた交換だけ registry に置く（見直しの probe: 保存できなかった交換で「−12,000 点」と光が出た）
     const s = readFileSync(join(__dirname, '..', 'src', 'scenes', 'store-scene.ts'), 'utf8');
     expect(s).toContain('    const fx = storeRaidFxPrice(r, e, price);');
-    expect(s).toContain('    if (fx !== null) this.registry.set(STORE_RAID_FX_KEY, fx);');
+    expect(s).toContain('    if (fx !== null) this.registry.set(STORE_RAID_FX_KEY, storeRaidFxValue(fx, e));'); // IP4-1b: ドックは出ていた艦の級も
     // IP4-1: 艦を替えた時も保存できた時だけ（storeDockSwitchFx）＝registry に置くのは交換と替えるの 2 か所
     expect(s).toContain('      const fx = storeDockSwitchFx(r, e.fit);\n      if (fx !== null) this.registry.set(STORE_RAID_FX_KEY, fx);');
     expect(s.match(/registry\.set\(STORE_RAID_FX_KEY/g)?.length).toBe(2);
@@ -421,5 +421,63 @@ describe('ドックの艦を替える艦級のタブ（v0.13.1 IP4-1）', () => 
     const z = mount(OWN, 0, sel, 'zz', off);
     expect(z.scene.registry.has(STORE_RAID_FX_KEY)).toBe(true);
     expect(dockOf(z, 0).art.scale).toBe(dockOf(z, 0).shipScale);
+  });
+
+  it('IP4-1b 見直し: 今の艦のタブは（替える先が無ければ）今までどおり行を選ぶ・駆逐艦だけのドックは前と同じ', () => {
+    const one = mount(['raid_destroyer_1'], 999_999);
+    one.select(dockAt(one, 1));
+    tap(one.panel.chips[0]); // 駆逐艦＝第 1 ドックの今の艦（fits は駆逐艦だけ）
+    expect(one.switches).toEqual([]);
+    expect(one.entries[one.picked[one.picked.length - 1]!]!.track?.tier).toBe('dd'); // 強化の行（遠距離雷撃など）を選ぶ
+    expect(dockOf(one, 0).btn.selected).toBe(false);
+    const m = mount(OWN, 999_999);
+    m.select(dockAt(m, 1));
+    tap(m.panel.chips[2]); // 重巡＝今の艦・替える先なし
+    expect(m.switches).toEqual([]);
+    expect(m.entries[m.picked[m.picked.length - 1]!]!.track?.tier).toBe('ca');
+    m.select(dockAt(m, 1));
+    tap(m.panel.chips[0]); // 駆逐艦へ替える先
+    tap(m.panel.chips[2]); // 今の艦＝取り消しだけ（行を選ばない）
+    expect(m.switches).toEqual(['dd', null]);
+    expect(dockOf(m, 0).btn.selected).toBe(true);
+    const n = m.picked.length;
+    tap(m.panel.chips[2]); // もう一度＝今度は行を選ぶ
+    expect(m.switches).toEqual(['dd', null]);
+    expect(m.picked.length).toBe(n + 1);
+    expect(m.entries[m.picked[n]!]!.track?.tier).toBe('ca');
+  });
+  it('IP4-1b 見直し: 駆逐艦へ下げていたドックを戦艦へ改装 → 出ていた駆逐艦の長さから伸び、「−N 点」は出す', () => {
+    const off = ['raid_dock_1_cl', 'raid_dock_1_ca'];
+    const before = mount(OWN, 999_999, 0, undefined, off);
+    const pre = before.entries[dockAt(before, 1)]!;
+    expect([pre.ship, pre.fit]).toEqual(['ca', 'dd']);
+    const fx = storeRaidFxValue(42_000, pre);
+    expect(fx).toEqual({ price: 42_000, from: 'dd' });
+    const own = [...OWN, 'raid_dock_1_bb'];
+    const sel = dockAt(mount(own, 0, 0, undefined, off), 1);
+    const m = mount(own, 0, sel, fx, off);
+    expect(m.entries[sel]!.fit).toBe('bb'); // 買った改装は off に無い＝出撃する艦
+    expect(m.scene.registry.has(STORE_RAID_FX_KEY)).toBe(false);
+    const d = dockOf(m, 0);
+    const len = (t: RaidTierId): number => getEnemyRecord(gameData, raidTierRecordId(RULES, t)).length_m;
+    expect(d.art.scale / d.shipScale).toBeCloseTo(len('dd') / len('bb'), 6); // 重巡（205 m）でなく駆逐艦から
+    expect(noteOf(m).visible).toBe(true);
+    expect(noteOf(m).text).toBe('−42,000 点');
+    m.scene.advance(STORE_RAID_SPENT_MS + STORE_RAID_ARRIVE_MS + 800);
+    expect(d.art.scale).toBeCloseTo(d.shipScale, 9);
+    expect(m.scene.tweens.alive()).toBe(0);
+  });
+  it('storeRaidFxValue・storeRaidFxRead: ドックの出ていた艦だけ {値段, 艦の級}・読みは 3 つの形と知らない値', () => {
+    const es = storeEntriesOf(gameData, 'ally', OWN);
+    const d1 = es.find((e) => e.dock === 1)!;
+    const d3 = es.find((e) => e.dock === 3)!; // 未配備＝fit null
+    const sq = es.find((e) => e.dock === 0 && !e.track)!;
+    expect(storeRaidFxValue(42_000, d1)).toEqual({ price: 42_000, from: 'ca' });
+    expect(storeRaidFxValue(18_500, d3)).toBe(18_500);
+    expect(storeRaidFxValue(7_500, sq)).toBe(7_500);
+    expect(storeRaidFxRead(7_500)).toEqual({ price: 7_500, from: null });
+    expect(storeRaidFxRead('cl')).toEqual({ price: 0, from: 'cl' });
+    expect(storeRaidFxRead({ price: 42_000, from: 'dd' })).toEqual({ price: 42_000, from: 'dd' });
+    for (const v of [undefined, null, 'zz', {}, { price: 1, from: 'zz' }, { price: '1', from: 'dd' }]) expect(storeRaidFxRead(v)).toBeNull();
   });
 });

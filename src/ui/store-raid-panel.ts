@@ -7,6 +7,7 @@
 // 配備と改装の艦の入渠と伸び・財布の下の「−N 点」（scene が registry に置いた値段を作る時に読んで消す）。
 // v0.13.1 IP4-1（ユーザーの要望「購入済みの艦種を選んだ場合はその艦種にチェンジできるように」）: 選んだドックが持っている艦級のタブは替える先を scene へ渡す（onSwitch・今の艦は null）。
 // ドックの絵と照らしは出撃する艦（fit）。替えた後は registry に前の艦の級の字（その長さから縮む・伸びる・「−N 点」なし）。
+// IP4-1b（見直し）: 今の艦のタブは替える先の取り消しの時だけ替える側・ほかは前と同じく行を選ぶ。下げていたドックの改装は出ていた艦の長さから伸びる（registry の {値段, 艦の級}）。
 // 静的: 物は作る時に 1 回だけ（§7）。艦級を替えるのは押した時だけ（字は違う時だけ setText）。tween は押した時と交換の後に 1 つずつ。update は持たない・DOM は使わない。
 import type Phaser from 'phaser';
 import { DEPTH } from '../config/game-config';
@@ -28,7 +29,7 @@ import { STORE_RAID_EN } from '../i18n/en/store-raid';
 import { isEn } from '../i18n/lang';
 import { MenuButton, fitTextEn } from './menu-ui';
 import { DOCK_FOCUS_DIM, DOCK_FOCUS_NONE, DOCK_FOCUS_ON, type StoreDockRow } from './store-dock';
-import { storeEntryBuyable, type StoreEntry } from './store-entries';
+import { storeEntryBuyable, storeRaidFxRead, type StoreEntry } from './store-entries';
 import { formatPoints } from './store-texts';
 import { storeRaidChipSummary } from './store-track-entries';
 import { StoreTrackRow, type StoreTrackView } from './store-track-row';
@@ -119,13 +120,12 @@ export class StoreRaidPanel {
     this.noteY = wa.y + STORE_RAID_SPENT_DY;
     this.note = scene.add.text(wa.x, this.noteY, '', hudTextStyle(STORE_RAID_SPENT_PX, STORE_RAID_FOCUS_TEXT)).setOrigin(1, 0.5).setDepth(d).setVisible(false);
     // 交換の後（scene が registry に置いた値段。IP4-1: 艦を替えた後は前の艦の級の字）: 作り直しの後も同じ札を選ぶ＝selected がいま交換した品
-    const price: unknown = scene.registry.get(STORE_RAID_FX_KEY);
-    const from = typeof price === 'string' ? RAID_TIER_IDS.find((t) => t === price) : undefined;
-    if (typeof price === 'number' || from !== undefined) {
+    const fx = storeRaidFxRead(scene.registry.get(STORE_RAID_FX_KEY)); // IP4-1b: ドックの交換は出ていた艦の級も（ui/store-entries の storeRaidFxValue）
+    if (fx !== null) {
       scene.registry.remove(STORE_RAID_FX_KEY);
       this.fxI = selected;
-      this.fxPrice = typeof price === 'number' ? price : 0;
-      this.fxFrom = from ?? null;
+      this.fxPrice = fx.price;
+      this.fxFrom = fx.from;
       if (!entries[selected]?.track && !(entries[selected]?.dock ?? 0)) this.celebrate(selected, width); // 隊の札（scene の物）は今
     }
   }
@@ -206,11 +206,11 @@ export class StoreRaidPanel {
     this.applyFocus();
   }
 
-  /** 艦級のタブ: その艦級の行（前の方）を選ぶ。IP4-1: 選んだドックが持っている艦級ならドックを選んだまま見せ、替える先（今の艦は null）を渡す（影は隠す） */
+  /** 艦級のタブ: その艦級の行（前の方）を選ぶ。IP4-1: 選んだドックが持っている艦級ならドックを選んだまま見せ、替える先（今の艦は null＝取り消し）を渡す（影は隠す） */
   private pickTier(k: number): void {
     const t = RAID_TIER_IDS[k]!;
     const e = this.selDock > 0 ? this.entries.find((x) => x.dock === this.selDock) : undefined;
-    if (e?.fits.includes(t)) {
+    if (e?.fits.includes(t) && (t !== e.fit || this.swap !== null)) { // IP4-1b: 今の艦のタブは替える先の取り消しだけ・ほかは今までどおり行を選ぶ
       this.swap = t === e.fit ? null : t;
       this.show(k);
       this.applyFocus();
@@ -274,9 +274,9 @@ export class StoreRaidPanel {
       this.rows[e.track.slot]!.celebrate();
       for (let j = 0; j < this.docks.length; j++) if (this.dockShip[j] === e.track.tier) this.docks[j]?.shine();
     } else if (e.dock > 0) {
-      const prev = this.fxFrom ?? (e.ship === null ? undefined : PREV_TIER[e.ship]); // IP4-1: 替えた後は前の艦の長さから
+      const prev = this.fxFrom ?? (e.ship === null ? undefined : PREV_TIER[e.ship]); // IP4-1: 替えた後・IP4-1b: 下げていたドックの改装も 出ていた艦の長さから
       if (prev !== undefined) this.docks[e.dock - 1]?.arrive(prev === null ? null : getEnemyRecord(this.data, raidTierRecordId(getRaidRules(this.data), prev)).length_m);
-      if (this.fxFrom !== null) return; // 無料＝「−N 点」なし
+      if (this.fxPrice === 0) return; // 替えた＝無料＝「−N 点」なし
     } else {
       const r = storeRaidSquadRect(width);
       const f = this.scene.add.rectangle(r.x, r.y, r.w, r.h, STORE_RAID_ACCENT, STORE_RAID_FLASH_ALPHA).setOrigin(0, 0).setDepth(DEPTH.hud + 0.5);
