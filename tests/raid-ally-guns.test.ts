@@ -24,7 +24,10 @@ function withMogamiDamage(dmg: number): GameData {
 
 /** 1 隊＋駆逐艦 1 隻の世界（砲の着弾を直に起こす・味方の駆逐艦だけを進める） */
 function allyWorld(setup: RaidSetup): RaidWorld {
-  return createRaidWorld(setup, raidForceOf(1, 1, 'assault'), 1);
+  const w = createRaidWorld(setup, raidForceOf(1, 1, 'assault'), 1);
+  // v0.13.1 IP4-4（ユーザーの決め: 開戦 6 秒は艦が撃たない）: 場面は開戦の enemy.open_fire_s 秒の後（その前は味方の艦も撃たない＝tests/raid-open-fire）
+  w.nowS = setup.rules.enemy.openFireS;
+  return w;
 }
 
 /** 艦 ship の組（0 light・1 priority・2 main）の当たりを味方の駆逐艦 0 番艦へ最多 n 発。沈んだ発（1〜）か、沈まなければ 0 */

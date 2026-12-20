@@ -20,6 +20,9 @@
 // v0.13.1 IP1（ユーザーの S2 の実機の感想 2026-12-17）: 「重巡と軽巡は雷撃して欲しい」＝軽巡と重巡は allies.refits の torpedoes 本を駆逐艦と同じ発射管の規則で撃つ（ゲームの想定。
 //   段の輪の上から段の torpedo_range_m で撃つ＝駆逐艦の輪まで寄らない。補強「駆逐艦の遠距離雷撃」は駆逐艦の段だけ）。「水上機母艦が微動だにしない」＝母艦は海の縁の内の
 //   巡回点のうち旗艦から遠い点を巡る（v0.13.1 IP4 で core/raid-tender の周の上の遠巻きの動きに替えた）。「戦艦が隅っこを船首こすりながら」＝改装した艦は縁から edge_margin_m の内で縁に沿う（core/raid-edge。駆逐艦の段は今までのまま）。
+// v0.13.1 IP4-4（ユーザーの答え 2026-12-20「推奨の方式でいいけど、開戦7秒は撃たないに変更してください。」の後の「やっぱり開戦6秒は撃たないで進めてください」＝6 秒）:
+//   w.nowS が enemy.open_fire_s に達するまでは味方の艦も撃たない
+//   （砲の目標 -1・魚雷の斉射を始めない。動きは今のまま。0 なら前の夜と 1 ビットも同じ。敵の艦は core/raid-enemy）。
 // Phaser 非依存・毎ステップ確保しない。
 import { clampToBounds } from './boat-motion';
 import { updateGuns, type ShellEvents } from './gunnery';
@@ -122,6 +125,7 @@ function stepAlly(w: RaidWorld, a: RaidAlly, dt: number, realDt: number): void {
   }
   // v0.13.1 IP1: 改装した艦（軽巡・重巡）は段の輪の上から段の torpedo_range_m で撃つ（駆逐艦の段は tr が allies の値そのもの＝今までの夜のまま）
   const dd = a.tier === RAID_TIER_DD;
+  const open = w.nowS >= su.rules.enemy.openFireS; // v0.13.1 IP4-4: 開戦の open_fire_s 秒は撃たない
   const hold = tr.holdRangeM;
   const f = w.ships[RAID_FLAGSHIP]!.state;
   const dx = f.x - a.state.x;
@@ -145,7 +149,7 @@ function stepAlly(w: RaidWorld, a: RaidAlly, dt: number, realDt: number): void {
       a.torpedoesLeft--;
       a.salvoTimerS += su.salvoIntervalS;
     }
-  } else if (a.torpedoesLeft > 0 && d <= (dd && a.lit ? al.litTorpedoRangeM : tr.torpedoRangeM)) {
+  } else if (open && a.torpedoesLeft > 0 && d <= (dd && a.lit ? al.litTorpedoRangeM : tr.torpedoRangeM)) {
     // 魚雷の距離の内: 見越しの方位が発射管の射界（舷側）にあれば針路はそのまま扇で 1 回。無ければ近い方の正横へ回す
     if (Number.isNaN(a.aimErrDeg)) a.aimErrDeg = (w.rng.torpedo.next() * 2 - 1) * al.aimErrorDeg;
     const aim = raidInterceptDeg(w, a.state.x, a.state.y, su.allyTorpedo.speedMps) + a.aimErrDeg;
@@ -163,7 +167,7 @@ function stepAlly(w: RaidWorld, a: RaidAlly, dt: number, realDt: number): void {
   }
   steerShip(a.state, heading, kit.ai.maxSpeedMps, kit.ai.turnRateDegS, kit.ai.accelMps2, dt);
   clampToBounds(a.state, su.bounds, kit.boundsMarginM);
-  a.target = chooseGunTarget(w, a);
+  a.target = open ? chooseGunTarget(w, a) : -1;
   const g = a.gunnery;
   // ブラックキャットが輪に着いた後は観測の写し（散布 × spot_dispersion_factor。U-A20）。いない夜は記録の砲のまま
   const gp = w.cats !== null && w.cats.onStation > 0 ? su.allySpotted[a.tier]! : kit.gunnery;

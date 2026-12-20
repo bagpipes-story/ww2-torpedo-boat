@@ -78,6 +78,8 @@ export interface RaidRules {
     readonly start: { readonly x: number; readonly y: number; readonly headingDeg: number };
     readonly jitter: { readonly xM: number; readonly yM: number; readonly mirrorChance: number };
     readonly stationGainPerS: number; readonly stationSlackM: number; readonly retargetRatio: number; readonly turnAwayM: number; readonly shellPool: number;
+    /** v0.13.1 IP4-4（ユーザーの答え 2026-12-20「開戦7秒は撃たないに変更してください。」の後の「やっぱり開戦6秒は撃たないで進めてください」＝6）: 夜の始まりから敵の艦も味方の艦も撃たない実秒（w.nowS と比べる。0 なら前の夜のまま） */
+    readonly openFireS: number;
     /** v0.10.1 IP2: 味方の駆逐艦がいる夜の砲の組（主砲は記録の ship_guns・priority_gun_ids の砲は味方の駆逐艦を先に撃つ。core/raid-enemy-guns） */
     readonly shipFire: {
       readonly priorityGunIds: readonly string[]; readonly shellPool: number;
@@ -142,7 +144,7 @@ const KEYS = {
   flank: ['standoff_m', 'fire_range_m', 'envelop_wait_max_s', 'wave_interval_s', 'wave_window_s', 'source'],
   deadline: ['approach_factor', 'margin_s', 'source'],
   auto: ['decoy_min_squads', 'assault_below_s', 'envelop_min_escorts', 'switch_detected_s', 'switch_to', 'source'],
-  enemy: ['start', 'jitter', 'station_gain_per_s', 'station_slack_m', 'retarget_ratio', 'turn_away_m', 'shell_pool', 'ship_fire', 'torpedo_attack', 'air', 'source'],
+  enemy: ['start', 'jitter', 'station_gain_per_s', 'station_slack_m', 'retarget_ratio', 'turn_away_m', 'shell_pool', 'open_fire_s', 'ship_fire', 'torpedo_attack', 'air', 'source'],
   shipFire: ['priority_gun_ids', 'shell_pool', 'ally_floor_ratio', 'ally_main_hits', 'source'],
   torpedoAttack: ['ship_ids', 'torpedo_id', 'torpedoes', 'salvo', 'salvo_gap_s', 'fire_range_m', 'spread_deg', 'aim_error_deg', 'tube_arc_deg', 'tube_positions', 'hits_to_sink_ally', 'source'],
   stage: ['id', 'name_ja', 'flagship', 'escorts', 'fleet_speed_kt', 'zigzag_deg', 'zigzag_s', 'detection_multiplier', 'engaged_lookout_factor', 'radar_picket', 'duration_s', 'torpedo_defense_factor', 'target_win_pct', 'floatplanes', 'source'],
@@ -318,6 +320,7 @@ export function raidRulesFromData(raw: unknown): RaidRules {
       start: { x: num(es, 'x_m', 'enemy.start', 0), y: num(es, 'y_m', 'enemy.start', 0), headingDeg: num(es, 'heading_deg', 'enemy.start', 0, 360) },
       jitter: { xM: num(ej, 'x_m', 'enemy.jitter', 0), yM: num(ej, 'y_m', 'enemy.jitter', 0), mirrorChance: num(ej, 'mirror_chance', 'enemy.jitter', 0, 1) },
       stationGainPerS: pos(en, 'station_gain_per_s', 'enemy'), stationSlackM: num(en, 'station_slack_m', 'enemy', 0), retargetRatio: num(en, 'retarget_ratio', 'enemy', 0, 1), turnAwayM: num(en, 'turn_away_m', 'enemy', 0), shellPool: num(en, 'shell_pool', 'enemy', 1, 256, true),
+      openFireS: num(en, 'open_fire_s', 'enemy', 0),
       shipFire: {
         priorityGunIds: strs(sf, 'priority_gun_ids', 'enemy.ship_fire'), shellPool: num(sf, 'shell_pool', 'enemy.ship_fire', 1, 256, true),
         allyFloorRatio: num(sf, 'ally_floor_ratio', 'enemy.ship_fire', 0, 1), allyMainHits: hitsRange(sf, 'ally_main_hits', 'enemy.ship_fire'),

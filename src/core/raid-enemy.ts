@@ -8,6 +8,9 @@
 // v0.10.4 S2（ユーザーの決め U-A12）: 水上機のいる面は、照明弾の光の中の艇（core/raid-air の lit）を enemy.air.flare_reveal_m まで見つけ（煙幕の内でも）、探照灯なしで照らした扱いで撃つ（煙幕で線が切れていれば撃てない）。
 // v0.10.3 IP3（ユーザーの要望 2026-12-08「味方の駆逐艦が敵の主砲1発で沈むのが理不尽なので2,3発で沈むようにしてください」）: 主砲（main の組）のほかの組の命中は、味方の駆逐艦の HP を
 // 船体 × enemy.ship_fire.ally_floor_ratio より下へ削れない（下限より下なら何も引かない）＝沈めるのは主砲と魚雷。主砲 1 門で 2〜3 発（config/raid-data の V-G8）。
+// v0.13.1 IP4-4（ユーザーの問い 2026-12-20「現在開戦とともに砲撃が始まりますが、敵艦隊の出現位置を上にずらすなどして調整できますか？」・答え「推奨の方式でいいけど、開戦7秒は撃たないに
+//   変更してください。」の後の「やっぱり開戦6秒は撃たないで進めてください」＝6 秒）: w.nowS が enemy.open_fire_s に達するまでは艦が撃たない＝light の組は目標の無い時と同じ（探照灯・星弾・砲を止める）・砲の組と護衛の雷撃は進めない。
+//   見張り・目標の選び・AI・動き・魚雷への射撃は今のまま（open_fire_s 0 なら前の夜と 1 ビットも同じ）。味方の艦は core/raid-ally。
 import { clampToBounds, type BoatState } from './boat-motion';
 import { applyShellHit, updateGuns, updateIllumination, type ShellEvents } from './gunnery';
 import { RAID_FLAGSHIP, type RaidShip, type RaidWorld } from './raid-types';
@@ -229,6 +232,7 @@ export function stepRaidEnemy(w: RaidWorld, dt: number, realDt: number): void {
   }
   scanRadar(w);
   const anyTorpedo = anyTorpedoRunning(w);
+  const open = w.nowS >= su.rules.enemy.openFireS; // v0.13.1 IP4-4: 開戦の open_fire_s 秒は撃たない
   for (let i = 0; i < w.ships.length; i++) {
     const s = w.ships[i]!;
     if (s.sinking) continue;
@@ -247,7 +251,7 @@ export function stepRaidEnemy(w: RaidWorld, dt: number, realDt: number): void {
     // 探照灯と砲（目標の 1 unit へ。煙幕で線が切れていれば照らせず撃てない）
     const g = s.gunnery;
     const gp = s.gunParams;
-    if (tgt === null) {
+    if (tgt === null || !open) {
       updateIllumination(g, s.state, far, false, gp, realDt);
       updateGuns(g, s.state, far, false, 0, 0, gp, w.rng.enemyGun, realDt, dt, s.events);
     } else {
@@ -272,6 +276,7 @@ export function stepRaidEnemy(w: RaidWorld, dt: number, realDt: number): void {
     const s = w.ships[i]!;
     if (!s.sinking && s.target >= boats.length && s.gunnery.illuminated) w.allies[s.target - boats.length]!.lit = true;
   }
+  if (!open) return; // v0.13.1 IP4-4: 開戦の open_fire_s 秒は砲の組も雷撃もしない
   for (let i = 0; i < w.ships.length; i++) {
     const s = w.ships[i]!;
     if (s.sinking) continue;
