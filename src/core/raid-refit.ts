@@ -23,6 +23,8 @@ export const RAID_TIER_BEFORE: Readonly<Record<Exclude<RaidTierId, 'dd'>, RaidTi
 
 /** 母艦 1 隻のブラックキャットの数の上限（検査の範囲。ストアの搭載機数 Lv5 の 7 機の上。v0.13.1 IP3） */
 export const RAID_BLACK_CATS_MAX = 8;
+/** 母艦の先の点の数の上限（検査の範囲・世界の作業用の配列の大きさ。v0.13.1 IP4） */
+export const RAID_TENDER_SAMPLES_MAX = 32;
 /** 段の艦を沈める九三式の本数の上限（検査の範囲。ストアの応急修理の torpedo_hits_to_sink も。v0.13.1 IP3-3b） */
 export const RAID_TORPEDO_HITS_MAX = 8;
 
@@ -53,8 +55,19 @@ export interface RaidTenderRule {
   readonly detectFactor: number;
   readonly torpedoHitsToSink: number;
   readonly blackCats: number;
-  /** 巡回の速さ（記録の最大速力の倍。v0.13.1 IP1。ユーザーの要望「戦域を遠巻きに移動するように」＝旗艦から遠い巡回点を巡る＝core/raid-edge） */
+  /** 巡回の速さ（記録の最大速力の倍。v0.13.1 IP1。ユーザーの要望「戦域を遠巻きに移動するように」） */
   readonly speedFactor: number;
+  /**
+   * v0.13.1 IP4（ユーザーの要望「あくまで遠巻きに動くように見直してください」。core/raid-tender）: 周の 3 つの選びを比べる先の実秒・その間の点の数・選びを替えるのに要る差 m・
+   * 艦から離れ始める距離 m・周の上の向かう点の先 m・とどまる時の速さ（最大速力 × speed_factor の倍）・離れる向きの重み
+   */
+  readonly standoffLookaheadS: number;
+  readonly standoffSamples: number;
+  readonly standoffHysteresisM: number;
+  readonly repelM: number;
+  readonly leadM: number;
+  readonly holdSpeedFactor: number;
+  readonly repelWeight: number;
 }
 
 /** ブラックキャット（U-A20）の値。秒は実秒・速さは世界の m/s（× time_scale は世界の dt） */
@@ -98,6 +111,10 @@ const CAT_KEYS = [
   'launch_s', 'stagger_s', 'speed_mps', 'orbit_m', 'harass_gap_s', 'drop_m', 'distract_s', 'distract_lookout_factor', 'fleet_lookout_factor', 'flare_s', 'spot_dispersion_factor',
   'bombs', 'bomb_hit_p', 'bomb_damage', 'bomb_fall_s', 'rtb_out_m',
 ] as const;
+const AV_KEYS = [
+  'enemy_id', 'detect_factor', 'torpedo_hits_to_sink', 'black_cats', 'speed_factor',
+  'standoff_lookahead_s', 'standoff_samples', 'standoff_hysteresis_m', 'repel_m', 'lead_m', 'hold_speed_factor', 'repel_weight',
+] as const;
 export const RAID_REFIT_KEYS = ['cl', 'ca', 'bb', 'av', 'black_cat', 'flagship_gun_factor', 'edge_margin_m', 'source'] as const;
 
 function gunTier(R: RaidDataReader, root: Rec, key: 'cl' | 'ca' | 'bb', maxTorpedoes: number): RaidGunTierRule {
@@ -130,11 +147,15 @@ export function raidRefitsFromData(R: RaidDataReader, allies: Rec): RaidRefitRul
   };
   widen(cl, ca, 'ca');
   widen(ca, bb, 'bb');
-  const avr = R.block(root, 'av', ['enemy_id', 'detect_factor', 'torpedo_hits_to_sink', 'black_cats', 'speed_factor'], 'allies.refits.av');
+  const AV = 'allies.refits.av';
+  const avr = R.block(root, 'av', AV_KEYS, AV);
   const av: RaidTenderRule = {
-    enemyId: R.str(avr, 'enemy_id', 'allies.refits.av'), detectFactor: R.pos(avr, 'detect_factor', 'allies.refits.av'),
-    torpedoHitsToSink: R.num(avr, 'torpedo_hits_to_sink', 'allies.refits.av', 1, RAID_TORPEDO_HITS_MAX, true), blackCats: R.num(avr, 'black_cats', 'allies.refits.av', 1, RAID_BLACK_CATS_MAX, true),
-    speedFactor: R.num(avr, 'speed_factor', 'allies.refits.av', 0.1, 1),
+    enemyId: R.str(avr, 'enemy_id', AV), detectFactor: R.pos(avr, 'detect_factor', AV),
+    torpedoHitsToSink: R.num(avr, 'torpedo_hits_to_sink', AV, 1, RAID_TORPEDO_HITS_MAX, true), blackCats: R.num(avr, 'black_cats', AV, 1, RAID_BLACK_CATS_MAX, true),
+    speedFactor: R.num(avr, 'speed_factor', AV, 0.1, 1),
+    standoffLookaheadS: R.num(avr, 'standoff_lookahead_s', AV, 1, 600), standoffSamples: R.num(avr, 'standoff_samples', AV, 1, RAID_TENDER_SAMPLES_MAX, true),
+    standoffHysteresisM: R.num(avr, 'standoff_hysteresis_m', AV, 0, 5000), repelM: R.num(avr, 'repel_m', AV, 100, 20000), leadM: R.num(avr, 'lead_m', AV, 100, 10000),
+    holdSpeedFactor: R.num(avr, 'hold_speed_factor', AV, 0, 1), repelWeight: R.num(avr, 'repel_weight', AV, 0, 10),
   };
   const c = R.block(root, 'black_cat', CAT_KEYS, 'allies.refits.black_cat');
   const P = 'allies.refits.black_cat';

@@ -38,15 +38,18 @@ const outside = (w: RaidWorld, x: number, y: number): boolean => x < 0 || y < 0 
 const calmShip = (w: RaidWorld): number => w.ships.findIndex((s) => !s.sinking && s.distractUntilS <= w.nowS);
 
 describe('母艦が沈むとブラックキャットは基地へ帰投（v0.13.1 IP4）', () => {
-  it('1 面・2 隊・母艦 1 隻・seed 5（母艦は 52 秒に九三式で沈む）: 沈む前は輪にいて、沈むと帰り、海の外で消える。見張りの倍率は 1 に戻り航過は増えない', () => {
-    const { w, spy } = worldWithSpy(2, [RAID_TIER_AV], 5);
+  it('1 面・2 隊・母艦 1 隻: 母艦が 2 機とも輪に着いた後・120 秒より前に沈む夜（seed 1〜16 の最初）は、機が帰り、海の外で消える。見張りの倍率は 1 に戻り航過は増えない', () => {
+    let found: ReturnType<typeof worldWithSpy> | null = null;
+    for (let seed = 1; seed <= 16 && found === null; seed++) {
+      const x = worldWithSpy(2, [RAID_TIER_AV], seed);
+      while (x.w.allies[0]!.afloat && stepRaidWorld(x.w) === RAID_END_NONE);
+      if (!x.w.allies[0]!.afloat && x.w.nowS < 120 && x.w.cats!.cats.every((c) => c.arrived)) found = x; // 機が海の外へ着くまで夜が続く
+    }
+    if (found === null) throw new Error('母艦が機の着いた後に沈む夜が無い');
+    const { w, spy } = found;
     const recalls = spy.recalls;
-    while (w.nowS < 45 && stepRaidWorld(w) === RAID_END_NONE);
-    expect(w.allies[0]!.afloat).toBe(true);
-    expect(w.cats!.onStation).toBeGreaterThan(0);
-    while (w.allies[0]!.afloat && stepRaidWorld(w) === RAID_END_NONE);
-    expect(w.nowS).toBeGreaterThan(50);
-    expect(w.nowS).toBeLessThan(55);
+    expect(recalls).toEqual([]);
+    expect(w.cats!.onStation).toBe(2);
     const arrived = w.cats!.cats.filter((c) => c.arrived).length;
     const on0 = w.cats!.onStation;
     expect(arrived).toBe(2);

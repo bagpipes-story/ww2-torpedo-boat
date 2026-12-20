@@ -349,8 +349,8 @@ export interface RaidAlly {
   /** 砲で撃つ艦（無ければ -1）と輪を回る向き */
   target: number;
   orbitSign: number;
-  /** v0.13.1 IP1: 水上機母艦の向かう巡回点（core/raid-edge の TENDER_WAYPOINTS の番号。まだ決めていなければ -1） */
-  tenderWp: number;
+  /** v0.13.1 IP4: 水上機母艦の周の向き（core/raid-tender。−1 反時計回り・0 とどまる・+1 時計回り。初めは 0） */
+  tenderDir: number;
   sunkAtS: number;
   gunHits: number;
   /** v0.10.1 IP2: 斉射を撃つ舷（+1 右舷・−1 左舷。発射管を向けた側）と、受けた敵の魚雷の命中 */
@@ -420,7 +420,11 @@ export interface RaidWorld {
   readonly enemyTorpedoes: TorpedoState[];
   readonly enemyTorpedoOwner: Int16Array;
   /** 使い回しの作業用（毎ステップ確保しない） */
-  readonly scratch: { readonly input: BoatInput; readonly vel: { x: number; y: number }; readonly hit: HitOutcome; readonly far: BoatState; readonly pt: { x: number; y: number } };
+  readonly scratch: {
+    readonly input: BoatInput; readonly vel: { x: number; y: number }; readonly hit: HitOutcome; readonly far: BoatState; readonly pt: { x: number; y: number };
+    /** v0.13.1 IP4: 水上機母艦の先の点（3 つの選び × standoff_samples × 2）と 3 つの選びの一番近づく距離（core/raid-tender。母艦のいない夜も同じ大きさで作る） */
+    readonly tenderPts: Float64Array; readonly tenderScore: Float64Array;
+  };
   /** unit の数（艇 ＋ 味方の駆逐艦） */
   readonly units: number;
   /** 艦隊の之字運動: 今の振りの向き（±1）と次に振るまでの実秒 */

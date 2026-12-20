@@ -19,7 +19,7 @@
 //   照明弾の光の中の艦は gun_range_m の内で見える（駆逐艦の段も）。
 // v0.13.1 IP1（ユーザーの S2 の実機の感想 2026-12-17）: 「重巡と軽巡は雷撃して欲しい」＝軽巡と重巡は allies.refits の torpedoes 本を駆逐艦と同じ発射管の規則で撃つ（ゲームの想定。
 //   段の輪の上から段の torpedo_range_m で撃つ＝駆逐艦の輪まで寄らない。補強「駆逐艦の遠距離雷撃」は駆逐艦の段だけ）。「水上機母艦が微動だにしない」＝母艦は海の縁の内の
-//   巡回点のうち旗艦から遠い点を巡る（core/raid-edge）。「戦艦が隅っこを船首こすりながら」＝改装した艦は縁から edge_margin_m の内で縁に沿う（core/raid-edge。駆逐艦の段は今までのまま）。
+//   巡回点のうち旗艦から遠い点を巡る（v0.13.1 IP4 で core/raid-tender の周の上の遠巻きの動きに替えた）。「戦艦が隅っこを船首こすりながら」＝改装した艦は縁から edge_margin_m の内で縁に沿う（core/raid-edge。駆逐艦の段は今までのまま）。
 // Phaser 非依存・毎ステップ確保しない。
 import { clampToBounds } from './boat-motion';
 import { updateGuns, type ShellEvents } from './gunnery';
@@ -28,7 +28,8 @@ import { raidDecoySide } from './raid-decoy';
 import { raidInterceptDeg } from './raid-policy';
 import { raidLaunchAt, raidSalvoHeading } from './raid-torpedoes';
 import { raidBeamHeading, raidTubePoint, raidTubeSide } from './raid-tubes';
-import { raidEdgeHeading, raidEdgeMargin, raidTenderNext, raidTenderWaypoint } from './raid-edge';
+import { raidEdgeHeading, raidEdgeMargin } from './raid-edge';
+import { stepRaidTender } from './raid-tender';
 import { RAID_TIER_DD } from './raid-refit';
 import { RAID_FLAGSHIP, type RaidAlly, type RaidAllyTier, type RaidWorld } from './raid-types';
 import { bearingDeg, steerShip } from './ship-ai';
@@ -109,29 +110,14 @@ function chooseGunTarget(w: RaidWorld, a: RaidAlly): number {
   return best;
 }
 
-/** 水上機母艦（U-A20・v0.13.1 IP1）: 撃たず、海の縁の内の巡回点のうち旗艦から遠い点を巡る（core/raid-edge の raidTenderNext） */
-function stepTender(w: RaidWorld, a: RaidAlly, tr: RaidAllyTier, dt: number): void {
-  const su = w.setup;
-  const kit = a.kit;
-  const f = w.ships[RAID_FLAGSHIP]!.state;
-  const bw = su.bounds.width;
-  const bh = su.bounds.height;
-  const margin = raidEdgeMargin(kit.boundsMarginM, tr.edgeMarginM, kit.ai.maxSpeedMps * tr.speedFactor, kit.ai.turnRateDegS);
-  const pt = w.scratch.pt;
-  a.tenderWp = raidTenderNext(a.tenderWp, f.x, f.y, a.state.x, a.state.y, bw, bh, margin, pt);
-  raidTenderWaypoint(a.tenderWp, bw, bh, margin, pt);
-  const heading = raidEdgeHeading(a.state.x, a.state.y, bearingDeg(a.state.x, a.state.y, pt.x, pt.y), bw, bh, margin);
-  steerShip(a.state, heading, kit.ai.maxSpeedMps * tr.speedFactor, kit.ai.turnRateDegS, kit.ai.accelMps2, dt);
-  clampToBounds(a.state, su.bounds, kit.boundsMarginM);
-}
-
 function stepAlly(w: RaidWorld, a: RaidAlly, dt: number, realDt: number): void {
   const su = w.setup;
   const al = su.rules.allies;
   const tr = su.allyTiers[a.tier]!;
   const kit = a.kit;
   if (tr.stayBack) {
-    stepTender(w, a, tr, dt);
+    // 水上機母艦（U-A20）: 撃たず、敵艦隊から離れて海の縁の内の周を遠巻きに動く（v0.13.1 IP4。core/raid-tender）
+    stepRaidTender(w, a, tr, dt);
     return;
   }
   // v0.13.1 IP1: 改装した艦（軽巡・重巡）は段の輪の上から段の torpedo_range_m で撃つ（駆逐艦の段は tr が allies の値そのもの＝今までの夜のまま）

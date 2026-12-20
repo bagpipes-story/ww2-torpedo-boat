@@ -1,11 +1,11 @@
 // v0.13.1 IP1（ユーザーの S2 の実機の感想 2026-12-17「重巡と軽巡は雷撃して欲しいですね。…あと戦闘中に水上機母艦が微動だにしないので戦域を遠巻きに移動するようにしてください。
 // また、戦艦が隅っこを船首こすりながら進んでいるのは挙動としてしょうがないのかな？」）の世界:
 // - 縁の回避（core/raid-edge の raidEdgeHeading）: 縁から余白の内で外へ向かう分を捨てて縁に沿う・海の中では針路そのまま・真っ直ぐ縁へ向いていれば中心へ。
-// - 水上機母艦の巡回点（raidTenderWaypoint・raidTenderNext）: 縁の内の角と辺の中点のうち旗艦から遠い点を巡る（v0.13.1 IP1 の見直しで standoff の輪から替えた）。
+// - 水上機母艦の巡回点（IP1 の raidTenderWaypoint・raidTenderNext）は v0.13.1 IP4 で周の上の遠巻きの動き（core/raid-tender）に替えた＝tests/raid-tender。
 // - 世界: 軽巡と重巡は魚雷を撃たない（v0.13.1 IP2）・母艦は動いて旗艦から離れている・改装した艦が縁に押し付けられない（駆逐艦の段は今までのまま＝tests/raid-stage10-baseline）。
 import { describe, expect, it } from 'vitest';
 import { RAID_EV_LAUNCH } from '../src/core/raid-events';
-import { EDGE_INWARD, raidEdgeHeading, raidEdgeMargin, raidTenderNext, raidTenderWaypoint, TENDER_WAYPOINTS } from '../src/core/raid-edge';
+import { EDGE_INWARD, raidEdgeHeading, raidEdgeMargin } from '../src/core/raid-edge';
 import { RAID_TIER_AV, RAID_TIER_BB, RAID_TIER_CA, RAID_TIER_CL } from '../src/core/raid-refit';
 import { RAID_END_NONE, RAID_FLAGSHIP, type RaidWorld } from '../src/core/raid-types';
 import { createRaidWorld, stepRaidWorld } from '../src/core/raid-world';
@@ -40,28 +40,6 @@ describe('縁の回避（raidEdgeHeading）', () => {
   });
   it('避け始める余白は縁を止める余白 ＋ edge_margin_m ＋ 全速の旋回半径', () => {
     expect(raidEdgeMargin(200, 300, 10, 1)).toBeCloseTo(200 + 300 + 10 / (Math.PI / 180), 9);
-  });
-});
-
-describe('母艦の巡回点（raidTenderWaypoint・raidTenderNext）', () => {
-  const out = { x: 0, y: 0 };
-  it('8 つの巡回点は縁から margin の内の長方形の角と辺の中点（0 北西 → 時計回り → 7 西）', () => {
-    const pts = Array.from({ length: TENDER_WAYPOINTS }, (_, k) => (raidTenderWaypoint(k, W, H, 500, out), [out.x, out.y]));
-    expect(pts).toEqual([[500, 500], [6000, 500], [11500, 500], [11500, 5000], [11500, 9500], [6000, 9500], [500, 9500], [500, 5000]]);
-  });
-  it('決めていなければ旗艦から一番遠い点・走っている間は 1.25 倍より遠い点が出るまで替えない・着けば今の点を除いて一番遠い点へ', () => {
-    // 旗艦が西の中ほど → 一番遠いのは東の角（北東か南東）
-    const k0 = raidTenderNext(-1, 2000, 4000, 6000, 9000, W, H, 500, out);
-    expect([2, 4]).toContain(k0);
-    // 旗艦が少し動いても（ほかの点が 1.25 倍遠くならない）今の点のまま
-    expect(raidTenderNext(k0, 2600, 4200, 6000, 9000, W, H, 500, out)).toBe(k0);
-    // 今の点に着けば、今の点を除いて一番遠い点（同じ東の辺の隣）
-    raidTenderWaypoint(k0, W, H, 500, out);
-    const k1 = raidTenderNext(k0, 2000, 4000, out.x, out.y, W, H, 500, { x: 0, y: 0 });
-    expect(k1).not.toBe(k0);
-    expect([2, 3, 4]).toContain(k1);
-    // 旗艦が東の端へ渡れば西の点へ替える
-    expect([0, 6, 7]).toContain(raidTenderNext(k0, 11000, 5000, 6000, 9000, W, H, 500, out));
   });
 });
 
