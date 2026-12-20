@@ -109,6 +109,7 @@ export const RAID_EVENT_EN = {
     return dud ? `Torpedo hit ${who} (dud)` : `Torpedo hit ${who}`;
   },
   catArrive: 'Black Cats over the enemy fleet (flares and harassment)',
+  catRecall: 'Black Cats returning to base',
   doctrineSet: (name: string): string => `Doctrine now ${name} (for squads not yet attacking)`,
   dawnRush: 'Dawn is near: waiting squads attack',
   airLaunch: 'Enemy floatplanes launched (hunting wakes)',

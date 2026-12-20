@@ -36,5 +36,7 @@ export const BLACK_CAT_FLARE_CORE_ALPHA = 0.95;
 export const BLACK_CAT_FLARE_DRIFT_MPS = 6;
 export const BLACK_CAT_SPLASH_OFFSETS_M: readonly (readonly [number, number])[] = [[-38, 30], [32, -26]];
 export const BLACK_CAT_FLARES_PER_CAT = 2;
+/** v0.13.1 IP4: 基地へ帰るブラックキャットの薄れの刻み（25＝4% 刻み。濃さが変わった時だけ setAlpha） */
+export const RAID_CAT_FADE_STEPS = 25;
 /** v0.13.1 IP2: 当たった爆弾の爆発を艦の上に寄せる倍率（外れの水柱のずれ BLACK_CAT_SPLASH_OFFSETS_M × これ） */
 export const BLACK_CAT_BOMB_HIT_SPREAD = 0.2;

@@ -385,6 +385,8 @@ export interface RaidFx {
   /** v0.13.1 S2（ユーザーの決め U-A20）: ブラックキャットが飛び立った・輪に着いた・航過で照明弾と爆弾を落とした（cat は機の番号・ship は的の艦）。無くてもよい（模擬と tests） */
   onCatLaunch?(cat: number): void;
   onCatArrive?(cat: number): void;
+  /** v0.13.1 IP4: 母艦が沈んで、飛んでいたブラックキャットが基地へ帰り始めた（機ごとに 1 回） */
+  onCatRecall?(cat: number): void;
   onCatDrop?(cat: number, ship: number, x: number, y: number): void;
   /** v0.13.1 IP2: ブラックキャットの爆弾 k が着いた（hit＝的の艦に当たった） */
   onCatBomb?(cat: number, ship: number, bomb: number, hit: boolean): void;

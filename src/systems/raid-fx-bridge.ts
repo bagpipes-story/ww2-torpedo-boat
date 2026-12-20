@@ -8,7 +8,7 @@
 // v0.10.1 IP3（ユーザーの要望 2026-12-06「戦艦の主砲の水柱はもっと大きく差別化してください。」）: 主砲の着弾は撃った砲の id（組の params の guns[gunIndex]）を絵へ渡す（絵が砲で水柱と直撃の大きさを選ぶ）。
 import { RAID_LAUNCH_EVENT_GAP_S } from '../config/raid-hud-config';
 import {
-  RAID_EV_AIR_BOMB_HIT, RAID_EV_AIR_DOWN, RAID_EV_AIR_FLARE, RAID_EV_AIR_FLARE_ME, RAID_EV_AIR_GROUNDED, RAID_EV_AIR_LAUNCH, RAID_EV_AIR_RUN_ME, RAID_EV_ALLY_SUNK, RAID_EV_ALLY_TORPEDOED, RAID_EV_BOAT_SUNK, RAID_EV_CAT_ARRIVE, RAID_EV_ENEMY_TORPEDO, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_HIT, RAID_EV_ESCORT_SUNK, RAID_EV_FLAG_DUD, RAID_EV_FLAG_HIT, RAID_EV_FLAG_SUNK,
+  RAID_EV_AIR_BOMB_HIT, RAID_EV_AIR_DOWN, RAID_EV_AIR_FLARE, RAID_EV_AIR_FLARE_ME, RAID_EV_AIR_GROUNDED, RAID_EV_AIR_LAUNCH, RAID_EV_AIR_RUN_ME, RAID_EV_ALLY_SUNK, RAID_EV_ALLY_TORPEDOED, RAID_EV_BOAT_SUNK, RAID_EV_CAT_ARRIVE, RAID_EV_CAT_RECALL, RAID_EV_ENEMY_TORPEDO, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_HIT, RAID_EV_ESCORT_SUNK, RAID_EV_FLAG_DUD, RAID_EV_FLAG_HIT, RAID_EV_FLAG_SUNK,
   RAID_EV_LAUNCH, RAID_EV_SHOT_DOWN, pushRaidEvent, type RaidEventLog,
 } from '../core/raid-events';
 import type { RaidAirFx } from '../core/raid-air';
@@ -77,6 +77,8 @@ export class RaidFxBridge implements RaidFx, RaidAirFx {
   /** v0.10.1 IP2: 護衛の雷撃の最後の知らせの秒（どの護衛でも 1 つ） */
   private lastEnemyLaunchS = -Infinity;
   private catArrived = false; // v0.13.1 S2: ブラックキャットの知らせは夜に 1 回
+  /** v0.13.1 IP4: 基地へ帰る知らせを出した母艦（味方の艦の番号のビット。母艦ごとに 1 回） */
+  private catRecalled = 0;
 
   constructor(private readonly events: RaidEventLog, squads: number) {
     this.lastLaunchS = new Float64Array(squads + 1).fill(-Infinity);
@@ -189,6 +191,17 @@ export class RaidFxBridge implements RaidFx, RaidAirFx {
     if (w === null || this.catArrived) return;
     this.catArrived = true;
     pushRaidEvent(this.events, RAID_EV_CAT_ARRIVE, 0, 0, w.nowS);
+  }
+
+  /** v0.13.1 IP4: 母艦が沈んで、飛んでいた機が基地へ帰り始めた（母艦ごとに 1 回の知らせ「ブラックキャットが基地へ帰投」。絵の薄れは systems/raid-cat-view が状態を読む） */
+  onCatRecall(cat: number): void {
+    const w = this.w;
+    const c = w?.cats?.cats[cat];
+    if (w === null || c === undefined) return;
+    const bit = 1 << c.tender;
+    if ((this.catRecalled & bit) !== 0) return;
+    this.catRecalled |= bit;
+    pushRaidEvent(this.events, RAID_EV_CAT_RECALL, w.allies[c.tender]!.dock - 1, 0, w.nowS);
   }
 
   onTorpedoShotDown(ship: number, _torpedo: number, x: number, y: number): void {

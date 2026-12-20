@@ -160,7 +160,8 @@ describe('世界（段ごとの艦・旗艦への砲撃・ブラックキャッ�
     const w = createRaidWorld(RAID_SETUP, raidForceOf(2, 1, 'auto', [1], [RAID_TIER_AV]), 5);
     const x0 = w.allies[0]!.state.x;
     expect(w.cats!.cats).toHaveLength(2);
-    run(w, 60 * 90);
+    // v0.13.1 IP4: seed 5 は母艦が 52 秒に九三式で沈み、機は基地へ帰る（tests/raid-blackcat-rtb）＝沈む前の 51 秒で見る（前は 90 秒。最初の航過は 50 秒）
+    while (w.nowS < 51 && stepRaidWorld(w) === RAID_END_NONE);
     expect(w.allies[0]!.state.x).not.toBe(x0);
     expect(w.allies[0]!.gunHits).toBe(0);
     expect(w.cats!.onStation).toBeGreaterThan(0);

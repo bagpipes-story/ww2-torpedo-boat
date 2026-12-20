@@ -2,7 +2,7 @@
 // 右下の速さ・夜の終わりの板の題と行。文は値が変わった時だけ組む（呼ぶ側の ui/raid-hud が鍵を比べる）。実在の人物は出さない（CLAUDE.md §11）。
 import { RAID_DOCTRINE_AUTO, RAID_ROLE_ASSAULT, RAID_ROLE_DECOY, RAID_ROLE_FLANK, RAID_ROLE_STEALTH } from '../core/raid-data';
 import {
-  RAID_EV_AIR_BOMB_HIT, RAID_EV_AIR_DOWN, RAID_EV_AIR_FLARE, RAID_EV_AIR_FLARE_ME, RAID_EV_AIR_GROUNDED, RAID_EV_AIR_LAUNCH, RAID_EV_AIR_RUN_ME, RAID_EV_ALLY_SUNK, RAID_EV_ALLY_TORPEDOED, RAID_EV_AUTO, RAID_EV_CAT_ARRIVE, RAID_EV_BOARD, RAID_EV_BOAT_SUNK, RAID_EV_DAWN_RUSH, RAID_EV_DOCTRINE, RAID_EV_DOCTRINE_SET, RAID_EV_ENEMY_TORPEDO, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_HIT, RAID_EV_ESCORT_SUNK,
+  RAID_EV_AIR_BOMB_HIT, RAID_EV_AIR_DOWN, RAID_EV_AIR_FLARE, RAID_EV_AIR_FLARE_ME, RAID_EV_AIR_GROUNDED, RAID_EV_AIR_LAUNCH, RAID_EV_AIR_RUN_ME, RAID_EV_ALLY_SUNK, RAID_EV_ALLY_TORPEDOED, RAID_EV_AUTO, RAID_EV_CAT_ARRIVE, RAID_EV_CAT_RECALL, RAID_EV_BOARD, RAID_EV_BOAT_SUNK, RAID_EV_DAWN_RUSH, RAID_EV_DOCTRINE, RAID_EV_DOCTRINE_SET, RAID_EV_ENEMY_TORPEDO, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_HIT, RAID_EV_ESCORT_SUNK,
   RAID_EV_FLAG_DUD, RAID_EV_FLAG_HIT, RAID_EV_FLAG_SUNK, RAID_EV_LAUNCH, RAID_EV_MANUAL, RAID_EV_SHOT_DOWN,
 } from '../core/raid-events';
 import type { RaidEndNote } from '../core/raid-progress';
@@ -89,6 +89,7 @@ export function raidEventJa(kind: number, a: number, b: number): string {
     case RAID_EV_ENEMY_TORPEDO: return b === 1 ? '敵の駆逐艦が味方の艦へ雷撃' : '敵の駆逐艦が味方の駆逐艦へ雷撃';
     case RAID_EV_ALLY_TORPEDOED: return (b & 1) === 1 ? `味方の${allyClassJa(b >> 1)} ${a + 1} 番艦に魚雷（不発）` : `味方の${allyClassJa(b >> 1)} ${a + 1} 番艦に魚雷が命中`;
     case RAID_EV_CAT_ARRIVE: return 'ブラックキャットが敵艦隊の上空へ（照明弾と嫌がらせ）';
+    case RAID_EV_CAT_RECALL: return 'ブラックキャットが基地へ帰投';
     case RAID_EV_DOCTRINE_SET: return `方針を${RAID_DOCTRINE_JA[a] ?? ''}に替えた（寄る前の隊から）`;
     case RAID_EV_DAWN_RUSH: return '夜明けが近い: 待っていた隊が突撃';
     case RAID_EV_AIR_LAUNCH: return '敵の水上機が発進（航跡を狙う）';

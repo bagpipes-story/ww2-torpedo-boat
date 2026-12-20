@@ -7,17 +7,22 @@
 // v0.13.1 IP2（ユーザーの言葉「ブラックキャットは照明弾だけでなく、爆撃するようにしてください」）: 航過ごとに bombs 発の爆弾を落とし、bomb_fall_s の後に 1 発ずつ bomb_hit_p で
 // 的の艦に当たる（被害 bomb_damage＝core/raid-ally の raidAllyDamageShip。旗艦は魚雷の本数へ）。当たりの乱数も seed+65 の続き（照明弾の後に引く）。
 // 機は撃ち落とされない（史実で夜の PBY の損失はまれ）・母艦が飛び立つ前に沈めば機は出ない。乱数は seed+65（航過の的。水上機母艦のいる夜だけ＝ほかの夜は 1 ビットも同じ）。
+// v0.13.1 IP4（ユーザーの要望 2026-12-20「ブラックキャットは水上機母艦がいなくなったら画面外にフェードアウトするようにしてください。（基地に帰投）」）: 飛んでいる機は母艦が沈むと
+//   嫌がらせをやめて基地へ帰る（段 RTB。旗艦から機への向きの延長が海の縁を出る点の rtb_out_m 先へ＝艦隊の上を越えて帰らない）。輪に着いていた機は onStation から外れ、
+//   その母艦の機がみな帰れば艦隊の見張りと味方の艦の砲の観測の倍率も終わる。落ちている爆弾はそのまま着く・まだ飛び立っていない機は出ない（段 GONE）。乱数は引かない。
 // 速さは世界の m/s（dt は game の秒）・時刻は実秒。Phaser 非依存・毎ステップ確保しない。
 import { SeededRng } from './rng';
 import { raidAllyDamageShip } from './raid-ally';
 import { RAID_TIER_AV, type RaidBlackCatRule } from './raid-refit';
 import { RAID_FLAGSHIP, RAID_SEED_BLACK_CAT, type RaidAlly, type RaidSetup, type RaidWorld } from './raid-types';
 
-/** 機の段: 0＝まだ母艦の上・1＝輪へ向かう・2＝輪を回る・3＝航過 */
+/** 機の段: 0＝まだ母艦の上・1＝輪へ向かう・2＝輪を回る・3＝航過・4＝母艦が沈んで基地へ帰る・5＝帰った（海の外で消えた）か飛ばずに終わった（v0.13.1 IP4） */
 export const CAT_PH_WAIT = 0;
 export const CAT_PH_TRANSIT = 1;
 export const CAT_PH_ORBIT = 2;
 export const CAT_PH_RUN = 3;
+export const CAT_PH_RTB = 4;
+export const CAT_PH_GONE = 5;
 
 export interface RaidCat {
   /** 母艦（味方の艦の番号） */
@@ -39,11 +44,14 @@ export interface RaidCat {
   /** v0.13.1 IP2: 落とした爆弾が着く実秒（落ちていなければ NaN）と的の艦 */
   bombAtS: number;
   bombShip: number;
+  /** v0.13.1 IP4: 基地へ帰る時の行き先（海の縁の外の点。帰り始めるまでは 0） */
+  exitX: number;
+  exitY: number;
 }
 
 export interface RaidCats {
   readonly cats: RaidCat[];
-  /** 輪に着いた機の数（着いた後は航過・戻りの間も数える） */
+  /** 輪に着いた機の数（着いた後は航過・戻りの間も数える。v0.13.1 IP4: 母艦が沈んで基地へ帰る機は外す） */
   onStation: number;
   /** 航過の数（照明弾と爆弾を落とした数） */
   runs: number;
@@ -63,7 +71,7 @@ export function createRaidCats(setup: RaidSetup, allies: readonly RaidAlly[], se
     const a = allies[i]!;
     if (a.tier !== RAID_TIER_AV) continue;
     for (let k = 0; k < per; k++) {
-      cats.push({ tender: i, launchS: bc.launchS + cats.length * bc.staggerS, phase: CAT_PH_WAIT, x: a.state.x, y: a.state.y, headingDeg: a.state.headingDeg, angle: 0, target: -1, nextRunS: 0, arrived: false, bombAtS: NaN, bombShip: -1 });
+      cats.push({ tender: i, launchS: bc.launchS + cats.length * bc.staggerS, phase: CAT_PH_WAIT, x: a.state.x, y: a.state.y, headingDeg: a.state.headingDeg, angle: 0, target: -1, nextRunS: 0, arrived: false, bombAtS: NaN, bombShip: -1, exitX: 0, exitY: 0 });
     }
   }
   if (cats.length === 0) return null;
@@ -116,6 +124,44 @@ function landBombs(w: RaidWorld, cs: RaidCats, i: number, c: RaidCat): void {
   c.bombShip = -1;
 }
 
+/**
+ * v0.13.1 IP4: 母艦が沈んだ機を基地へ帰す（輪に着いていれば onStation から外す・的を捨てる・行き先は旗艦 (fx, fy) から機への向きの延長が海の縁を出る点の
+ * rtb_out_m 先＝もう海の外なら今の点の rtb_out_m 先）。機が旗艦の真上なら今の向きへ
+ */
+function recallCat(w: RaidWorld, cs: RaidCats, i: number, c: RaidCat, fx: number, fy: number): void {
+  if (c.arrived) cs.onStation--;
+  c.target = -1;
+  c.phase = CAT_PH_RTB;
+  let ux = c.x - fx;
+  let uy = c.y - fy;
+  const ul = Math.sqrt(ux * ux + uy * uy);
+  if (ul > 1e-6) {
+    ux /= ul;
+    uy /= ul;
+  } else {
+    const h = (c.headingDeg * Math.PI) / 180;
+    ux = Math.sin(h);
+    uy = -Math.cos(h);
+  }
+  const b = w.setup.bounds;
+  let t = Infinity;
+  if (ux > 1e-9) t = Math.min(t, (b.width - c.x) / ux);
+  else if (ux < -1e-9) t = Math.min(t, -c.x / ux);
+  if (uy > 1e-9) t = Math.min(t, (b.height - c.y) / uy);
+  else if (uy < -1e-9) t = Math.min(t, -c.y / uy);
+  const out = Math.max(0, t) + w.setup.blackCat.rtbOutM;
+  c.exitX = c.x + ux * out;
+  c.exitY = c.y + uy * out;
+  w.fx?.onCatRecall?.(i);
+}
+
+/** v0.13.1 IP4: 基地へ帰る機の濃さ 0〜1（行き先までの残りが outM 以上なら 1・行き先で 0。絵は systems/raid-cat-view が刻む） */
+export function raidCatFade(c: RaidCat, outM: number): number {
+  const dx = c.exitX - c.x;
+  const dy = c.exitY - c.y;
+  return Math.min(1, Math.sqrt(dx * dx + dy * dy) / outM);
+}
+
 /** ブラックキャットの 1 ステップ（味方の艦の後・敵の艦隊の前。dt は game の秒・realDt は実秒） */
 export function stepRaidCats(w: RaidWorld, dt: number): void {
   const cs = w.cats;
@@ -126,10 +172,22 @@ export function stepRaidCats(w: RaidWorld, dt: number): void {
   for (let i = 0; i < cs.cats.length; i++) {
     const c = cs.cats[i]!;
     if (c.bombAtS <= w.nowS) landBombs(w, cs, i, c);
+    if (c.phase === CAT_PH_GONE) continue;
+    if (c.phase !== CAT_PH_RTB && !w.allies[c.tender]!.afloat) {
+      // v0.13.1 IP4: 母艦が沈んだ。飛び立つ前なら出ない（GONE）・飛んでいれば基地へ帰る
+      if (c.phase === CAT_PH_WAIT) {
+        c.phase = CAT_PH_GONE;
+        continue;
+      }
+      recallCat(w, cs, i, c, f.x, f.y);
+    }
+    if (c.phase === CAT_PH_RTB) {
+      if (moveToward(c, c.exitX, c.exitY, step)) c.phase = CAT_PH_GONE;
+      continue;
+    }
     if (c.phase === CAT_PH_WAIT) {
       if (w.nowS < c.launchS) continue;
       const t = w.allies[c.tender]!;
-      if (!t.afloat) continue; // 母艦が飛び立つ前に沈めば出ない（WAIT のまま）
       c.x = t.state.x;
       c.y = t.state.y;
       c.phase = CAT_PH_TRANSIT;
