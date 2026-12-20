@@ -62,6 +62,9 @@ describe('ドックの段と交換（core/raid-docks・core/raid-allies）', () 
     expect(docks.map((d) => d.next.map((a) => a.tier))).toEqual([['ca'], ['bb', 'av'], [], []]);
     expect(raidDocksOfStore(['raid_destroyer_1'], ALLIES).map((d) => [d.ship, d.next.map((a) => a.id)])).toEqual([['dd', ['raid_dock_1_cl']], [null, []], [null, []], [null, []]]);
     expect(raidDockTiers([1, 2, 3, 4], owned, ALLIES)).toEqual([RAID_TIER_CL, RAID_TIER_CA, RAID_TIER_BB, RAID_TIER_AV]);
+    // v0.13.1 IP4-1: off に改装の id があれば出撃する艦はその下（第 3 ドックの戦艦と重巡を外す＝軽巡・第 4 ドックの水上機母艦を外す＝重巡）
+    expect(raidDockTiers([1, 2, 3, 4], owned, ALLIES, ['raid_dock_3_bb', 'raid_dock_3_ca', 'raid_dock_4_av'])).toEqual([RAID_TIER_CL, RAID_TIER_CA, RAID_TIER_CL, RAID_TIER_CA]);
+    expect(raidDockTiers([1, 2], owned, ALLIES, ['raid_dock_1_cl', 'raid_dock_2_cl', 'raid_dock_2_ca'])).toEqual([0, 0]);
     expect(raidDockClassOf(2, ['raid_dock_2_cl'], ALLIES)).toBeNull(); // 配備していないドックは改装を持っていても null
   });
   it('交換: 前の段がまだなら locked・最終段は同じドックのもう一方を持っていれば locked（替えられない）', () => {

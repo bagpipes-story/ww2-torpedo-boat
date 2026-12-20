@@ -14,6 +14,7 @@ import { hardVariantOf } from '../config/mission-data';
 import { ACH_BIT_PLAIN, achievedIdSet, addAchieved, historicalDefaultAll, parseAchievedRecord, serializeAchievedRecord, type AchievedRecord } from '../core/achieved-record';
 import { creditSortie, equippedItemIds, grantRewards, parseStoreState, purchaseItem, serializeStoreState, setItemEquipped, sortieAccrual, storeOpenStatus, type LoadoutMode, type PurchaseRefusal, type StoreState } from '../core/store';
 import { purchaseAlly, raidNightScore, type RaidAllyRefusal, type RaidNightCounts, type RaidStoreNote } from '../core/raid-allies';
+import { raidDockSwitch, type RaidDockClass } from '../core/raid-docks';
 
 const STORE_KEY = 'night-hunters.store';
 const ACHIEVED_KEY = 'night-hunters.achieved';
@@ -158,6 +159,16 @@ export function purchaseStoreAlly(data: GameData, id: string): { ok: true; state
   const r = purchaseAlly(loadStoreState(data), raidAllyById(cat, id), cat.allies);
   if (!r.ok) return r;
   return { ok: true, state: r.state, saved: saveStoreState(r.state) };
+}
+
+/**
+ * ドックの艦を買った艦級へ替える（v0.13.1 IP4-1。ストアの画面の主ボタン「〜にする」。無料・何度でも）: 成り立てば 1 回の setItem で保存する（?debug&points の時は写しへ）。
+ * 配備していない・持っていない艦級・今の艦なら ok: false（何も書かない）
+ */
+export function switchStoreDock(data: GameData, n: number, t: RaidDockClass): { ok: true; state: StoreState; saved: boolean } | { ok: false } {
+  const s = raidDockSwitch(loadStoreState(data), n, t, getRaidAllyCatalogue(data).allies);
+  if (!s) return { ok: false };
+  return { ok: true, state: s, saved: saveStoreState(s) };
 }
 
 /**

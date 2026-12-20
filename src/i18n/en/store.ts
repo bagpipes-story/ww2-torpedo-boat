@@ -204,4 +204,8 @@ export const DOCK_EN = {
   /** 主ボタンの題（「軽巡へ改装」。英語は矢印と艦級＝2 行目が値段。戦艦と水上機母艦は 2 つのボタンの 26 px） */
   refitTitle: (cls: string): string => `→ ${cls}`,
   refitState: (price: string): string => `Refit ${price}${NBSP}pts`,
+  /** v0.13.1 IP4-1: 替える時の主ボタン（「駆逐艦にする」・「第 1 ドック ・ 無料」。艦級は STORE_RAID_EN.cls の短い名）と替えられる艦の行（艦級は編成の画面と同じ DD・CL…＝説明の幅に 4 つ収める） */
+  switchTitle: (cls: string): string => `Use ${cls}`,
+  switchSub: (n: number): string => `Dock ${n}${SEP}free`,
+  fitsWhere: (classes: readonly string[]): string => `Swap via class tabs (free): ${classes.join(SEP)}`,
 };

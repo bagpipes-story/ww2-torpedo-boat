@@ -39,17 +39,17 @@ export function raidUpgradeTracks(owned: readonly string[], allies: readonly Rai
   return out;
 }
 
-/** その艦級の艦がいるドックの番号（表の順） */
-export function raidTierDocks(docks: readonly RaidDock[], t: RaidTierId): number[] {
+/** その艦級の艦がいるドックの番号（表の順。v0.13.1 IP4-1: 出撃する艦の級 fit＝今夜その艦級の強化が効くドック） */
+export function raidTierDocks(docks: readonly Pick<RaidDock, 'n' | 'fit'>[], t: RaidTierId): number[] {
   const out: number[] = [];
-  for (const d of docks) if (d.ship === t) out.push(d.n);
+  for (const d of docks) if (d.fit === t) out.push(d.n);
   return out;
 }
 
-/** ストアの艦級のタブの初め（配備したドックの一番上の艦級。どこも配備していなければ駆逐艦。読むのは ship だけ＝ストアのドックの札も渡せる） */
-export function raidStoreDefaultTier(docks: readonly Pick<RaidDock, 'ship'>[]): RaidTierId {
+/** ストアの艦級のタブの初め（配備したドックの出撃する艦の一番上の艦級。どこも配備していなければ駆逐艦。読むのは fit だけ＝ストアのドックの札も渡せる） */
+export function raidStoreDefaultTier(docks: readonly Pick<RaidDock, 'fit'>[]): RaidTierId {
   let best = 0;
-  for (const d of docks) if (d.ship !== null) best = Math.max(best, RAID_TIER_IDS.indexOf(d.ship));
+  for (const d of docks) if (d.fit !== null) best = Math.max(best, RAID_TIER_IDS.indexOf(d.fit));
   return RAID_TIER_IDS[best]!;
 }
 
@@ -58,7 +58,7 @@ const TIER_PATH: Readonly<Record<RaidTierId, readonly RaidTierId[]>> = { dd: [],
 
 /**
  * まだ届いていない艦級 t へ進むドック（v0.13.1 IP3-4b。ストアの主ボタン「第 N ドックへ」）: t の前の段のうち一番近い段の艦がいるドック（番号の小さい方）・
- * いなければ配備していない最初のドック（駆逐艦は配備して進む）・どれも無ければ 0（ドックがみな別の最終段＝t へ進めない）。読むのは n と ship だけ
+ * いなければ配備していない最初のドック（駆逐艦は配備して進む）・どれも無ければ 0（ドックがみな別の最終段＝t へ進めない）。読むのは n と ship だけ（IP4-1: 改装の進みは持っている一番上）
  */
 export function raidTierPathDock(docks: readonly Pick<RaidDock, 'n' | 'ship'>[], t: RaidTierId): number {
   for (const p of TIER_PATH[t]) for (const d of docks) if (d.ship === p) return d.n;

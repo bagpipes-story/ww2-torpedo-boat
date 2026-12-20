@@ -49,7 +49,9 @@ interface StoreRaidPanel {
   preview(price: number, k: 0 | 1): void;
 }
 const PANEL = (await import(/* @vite-ignore */ ['..', 'src', 'ui', 'store-raid-panel'].join('/'))) as {
-  StoreRaidPanel: new (scene: unknown, data: typeof gameData, width: number, entries: readonly StoreEntry[], state: StoreState, selected: number, onPick: (i: number) => void) => StoreRaidPanel;
+  StoreRaidPanel: new (
+    scene: unknown, data: typeof gameData, width: number, entries: readonly StoreEntry[], state: StoreState, selected: number, onPick: (i: number) => void, onSwitch?: (t: RaidTierId | null) => void,
+  ) => StoreRaidPanel;
 };
 const DOCK = (await import(/* @vite-ignore */ ['..', 'src', 'ui', 'store-dock'].join('/'))) as {
   StoreDockRow: new (scene: unknown, spec: object, onTap: () => void) => StoreDockRow;
@@ -79,21 +81,32 @@ interface Mounted {
   press(k?: 0 | 1): void;
   /** 3 秒が過ぎた（resetAction だけ） */
   lapse(): void;
+  /** IP4-1: 艦級のタブが渡した替える先（scene の armSwitch＝resetAction の preview(−1) も呼ぶ） */
+  readonly switches: (RaidTierId | null)[];
+  /** select が呼ばれた札の番号（艦級のタブが行を選んだか） */
+  readonly picked: number[];
 }
-function mount(owned: readonly string[], points: number, selected = 0, fx?: number): Mounted {
+function mount(owned: readonly string[], points: number, selected = 0, fx?: number | string, off: readonly string[] = []): Mounted {
   const scene = new FakeScene();
   if (fx !== undefined) scene.registry.set(STORE_RAID_FX_KEY, fx);
-  const entries = storeEntriesOf(gameData, 'ally', owned);
-  const state: StoreState = { ...emptyStoreState(), owned: [...owned], points };
+  const entries = storeEntriesOf(gameData, 'ally', owned, off);
+  const state: StoreState = { ...emptyStoreState(), owned: [...owned], off: [...off], points };
+  const switches: (RaidTierId | null)[] = [];
+  const picked: number[] = [];
   const picks: StorePick[] = [];
   const docks: StoreDockRow[] = [];
   let sel = selected;
   const select = (i: number): void => {
     sel = i;
+    picked.push(i);
     picks.forEach((p, k) => p.setSelected(k === i));
     panel.preview(-1, 0);
   };
-  const panel = new PANEL.StoreRaidPanel(scene, gameData, W, entries, state, selected, select);
+  const onSwitch = (t: RaidTierId | null): void => {
+    switches.push(t);
+    panel.preview(-1, 0);
+  };
+  const panel = new PANEL.StoreRaidPanel(scene, gameData, W, entries, state, selected, select, onSwitch);
   const art = (t: RaidTierId | null): StoreDockShip | null => {
     if (t === null) return null;
     const rec = getEnemyRecord(gameData, raidTierRecordId(RULES, t));
@@ -102,7 +115,7 @@ function mount(owned: readonly string[], points: number, selected = 0, fx?: numb
   entries.forEach((e, i) => {
     const st = storeEntryState(state, e, P);
     if (e.dock > 0) {
-      const spec = { rect: storeDockRect(e.dock - 1, W), n: e.dock, cls: String(e.ship), state: st.text, stateColor: '#fff', ship: art(e.ship), ghost: art(storeDockGhostTier(e)), spriteScale: gameData.hitRateModel.world.sprite_scale as number };
+      const spec = { rect: storeDockRect(e.dock - 1, W), n: e.dock, cls: String(e.fit), state: st.text, stateColor: '#fff', ship: art(e.fit), ghost: art(storeDockGhostTier(e)), spriteScale: gameData.hitRateModel.world.sprite_scale as number };
       const row = new DOCK.StoreDockRow(scene, spec, () => select(i));
       docks.push(row);
       picks.push(panel.dockPick(row, e));
@@ -127,10 +140,12 @@ function mount(owned: readonly string[], points: number, selected = 0, fx?: numb
       panel.preview(k === 1 ? e.alt!.price : e.price, k);
     },
     lapse: () => panel.preview(-1, 0),
+    switches,
+    picked,
   };
 }
 type RowView = { blinkJ: number; delta: FakeObj; flash: FakeObj; pips: FakeObj[] };
-type DockView = { focus: number; art: FakeObj; texts: FakeObj[]; cls: FakeObj; ghost: FakeObj | null };
+type DockView = { focus: number; art: FakeObj; texts: FakeObj[]; cls: FakeObj; ghost: FakeObj | null; btn: FakeButton; shipScale: number };
 const rowOf = (m: Mounted, s: number): RowView => m.panel.rows[s] as unknown as RowView;
 const dockOf = (m: Mounted, j: number): DockView => m.docks[j] as unknown as DockView;
 const noteOf = (m: Mounted): FakeObj => (m.panel as unknown as { note: FakeObj }).note;
@@ -263,7 +278,9 @@ describe('交換の後の見せ方（registry の値段・保存できた交換�
     const s = readFileSync(join(__dirname, '..', 'src', 'scenes', 'store-scene.ts'), 'utf8');
     expect(s).toContain('    const fx = storeRaidFxPrice(r, e, price);');
     expect(s).toContain('    if (fx !== null) this.registry.set(STORE_RAID_FX_KEY, fx);');
-    expect(s.match(/registry\.set\(STORE_RAID_FX_KEY/g)?.length).toBe(1);
+    // IP4-1: 艦を替えた時も保存できた時だけ（storeDockSwitchFx）＝registry に置くのは交換と替えるの 2 か所
+    expect(s).toContain('      const fx = storeDockSwitchFx(r, e.fit);\n      if (fx !== null) this.registry.set(STORE_RAID_FX_KEY, fx);');
+    expect(s.match(/registry\.set\(STORE_RAID_FX_KEY/g)?.length).toBe(2);
   });
   it('値段が無ければ何も起きない・あれば作る時に読んで消し、財布の下の「−N 点」は昇って消え tween は残らない', () => {
     const owned = ['raid_destroyer_1', 'raid_dock_1_cl', 'raid_cl_repair'];
@@ -326,5 +343,83 @@ describe('交換できる点・改装の値段の色', () => {
     expect(storeEntryState(st, dock, P).tone).toBe('price');
     expect(storeEntryStateEn(st, storeEntriesOfEn(gameData, 'ally', ca).find((e) => e.dock === 1)!, P).tone).toBe('price');
     expect(storeEntryState({ ...st, points: 29_999 }, dock, P).tone).toBe('poor');
+  });
+});
+
+describe('ドックの艦を替える艦級のタブ（v0.13.1 IP4-1）', () => {
+  const OWN = ['raid_destroyer_1', 'raid_dock_1_cl', 'raid_dock_1_ca', 'raid_destroyer_2'];
+  const fillX = (m: Mounted): number => (m.panel as unknown as { fill: FakeObj }).fill.x;
+  const chipX = (m: Mounted, t: RaidTierId): number => (m.panel.chips[RAID_TIER_IDS.indexOf(t)] as FakeButton).spec.x;
+  it('ドックを選んで持っている艦級のタブ: 替える先を渡し、ドックは選んだまま・塗りはその艦級へ・影は隠れたまま（取り消しの preview の後も）', () => {
+    const m = mount(OWN, 999_999);
+    const d1 = dockAt(m, 1);
+    m.select(d1);
+    expect(dockOf(m, 0).ghost?.visible).toBe(true); // 重巡のドック＝次の改装（戦艦）の影
+    const n = m.picked.length;
+    tap(m.panel.chips[0]); // 駆逐艦
+    expect(m.switches).toEqual(['dd']);
+    expect(m.picked.length).toBe(n); // 行を選ばない（select は呼ばない）
+    expect(dockOf(m, 0).btn.selected).toBe(true);
+    expect(fillX(m)).toBe(chipX(m, 'dd'));
+    expect(dockOf(m, 0).ghost?.visible).toBe(false);
+    expect(dockOf(m, 0).focus).not.toBe(DOCK_FOCUS_DIM); // 選んだドックは薄くしない（駆逐艦の第 2 ドックが青）
+    expect(dockOf(m, 1).focus).toBe(DOCK_FOCUS_ON);
+    tap(m.panel.chips[1]); // 軽巡（持っている）
+    expect(m.switches).toEqual(['dd', 'cl']);
+    expect(dockOf(m, 0).ghost?.visible).toBe(false);
+    tap(m.panel.chips[2]); // 重巡＝今の艦は取り消し
+    expect(m.switches).toEqual(['dd', 'cl', null]);
+    expect(dockOf(m, 0).ghost?.visible).toBe(true);
+    expect(fillX(m)).toBe(chipX(m, 'ca'));
+    expect(m.picked.length).toBe(n);
+  });
+  it('持っていない艦級・ドックを選んでいない・選んでいたドックから行へ移る → 今までどおり行を選ぶ（替える先は消える）', () => {
+    const m = mount(OWN, 999_999);
+    m.select(dockAt(m, 1));
+    tap(m.panel.chips[3]); // 戦艦（第 1 ドックはまだ）
+    expect(m.switches).toEqual([]);
+    expect(m.entries[m.picked[m.picked.length - 1]!]!.track?.tier).toBe('bb');
+    m.select(dockAt(m, 2)); // 第 2 ドック（駆逐艦だけ）で軽巡のタブ＝持っていない
+    tap(m.panel.chips[1]);
+    expect(m.switches).toEqual([]);
+    expect(m.entries[m.picked[m.picked.length - 1]!]!.track?.tier).toBe('cl');
+    m.select(0); // 隊の札
+    tap(m.panel.chips[0]);
+    expect(m.switches).toEqual([]);
+    expect(m.entries[m.picked[m.picked.length - 1]!]!.track?.tier).toBe('dd');
+    m.select(dockAt(m, 1));
+    tap(m.panel.chips[0]);
+    expect(m.switches).toEqual(['dd']);
+    tap(m.panel.rows[1]!.btn); // 行を押すと行を選ぶ＝影はドックを選び直すまで出ない・次のタブは今までどおり
+    expect(m.entries[m.picked[m.picked.length - 1]!]!.track?.tier).toBe('dd');
+    m.select(dockAt(m, 1));
+    expect(dockOf(m, 0).ghost?.visible).toBe(true);
+  });
+  it('出撃する艦（fit）でドックの絵と照らし: 重巡を持っていて軽巡に替えたドックは軽巡の絵', () => {
+    const m = mount(OWN, 0, 0, undefined, ['raid_dock_1_ca']);
+    const e = m.entries[dockAt(m, 1)]!;
+    expect([e.ship, e.fit, e.fits]).toEqual(['ca', 'cl', ['dd', 'cl', 'ca']]);
+    expect(dockOf(m, 0).art.key).toBe(allyTierTextureKey('cl'));
+    m.select(trackAt(m, 'cl', 0));
+    expect(dockOf(m, 0).focus).toBe(DOCK_FOCUS_ON);
+    m.select(trackAt(m, 'ca', 0));
+    expect(dockOf(m, 0).focus).toBe(DOCK_FOCUS_NONE); // 重巡の艦はどのドックにもいない
+  });
+  it('替えた後（registry に前の艦の級の字）: 前の艦の長さから縮み、「−N 点」は出さない・tween は残らない', () => {
+    const off = ['raid_dock_1_cl', 'raid_dock_1_ca'];
+    const sel = dockAt(mount(OWN, 0, 0, undefined, off), 1);
+    const m = mount(OWN, 0, sel, 'ca', off);
+    expect(m.scene.registry.has(STORE_RAID_FX_KEY)).toBe(false);
+    const d = dockOf(m, 0);
+    const k0 = getEnemyRecord(gameData, raidTierRecordId(RULES, 'ca')).length_m / getEnemyRecord(gameData, raidTierRecordId(RULES, 'dd')).length_m;
+    expect(d.art.scale / d.shipScale).toBeCloseTo(k0, 6); // 重巡の長さから駆逐艦へ縮む
+    expect(noteOf(m).visible).toBe(false);
+    m.scene.advance(STORE_RAID_ARRIVE_MS + 800);
+    expect(d.art.scale).toBeCloseTo(d.shipScale, 9);
+    expect(m.scene.tweens.alive()).toBe(0);
+    // 知らない字は何もしない（読んで消すのは値段か艦級の字だけ）
+    const z = mount(OWN, 0, sel, 'zz', off);
+    expect(z.scene.registry.has(STORE_RAID_FX_KEY)).toBe(true);
+    expect(dockOf(z, 0).art.scale).toBe(dockOf(z, 0).shipScale);
   });
 });

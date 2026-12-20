@@ -262,6 +262,20 @@ const CASES = [
       'tapf:Store:back', ARMED, 'audit',
     ],
   },
+  // v0.13.1 IP4-1: ドックの艦を買った艦級へ替える（CLASS_STORE の第 1 ドック＝軽巡・重巡・水上機母艦を持つ）: 第 1 ドックを選んで駆逐艦のタブ（主ボタン「Use Destroyer」）→ 押す
+  // → 第 1 ドックは駆逐艦 → 全部の札 → 第 1 ドックで水上機母艦のタブ → 押して戻す・第 4 ドック（戦艦）で軽巡のタブ（替える先）→ 今の艦のタブで取り消し
+  {
+    name: 'store/switch',
+    query: 'title&lang=en&unlock&store=1&points=300000&raidopen&seed=1',
+    storage: { ...CLASS_STORE, ...RAID_REACHED(3) },
+    steps: [
+      ARMED, 'goto:Store:{"tab":"ally"}', ARMED, 'audit',
+      'tapf:Store:docks.0.btn', ARMED, 'audit', 'tapf:Store:raid.chips.0', ARMED, 'audit', 'tapf:Store:action.main', ARMED, 'audit', ...allyAll(),
+      'tapf:Store:docks.0.btn', ARMED, 'tapf:Store:raid.chips.4', ARMED, 'audit', 'tapf:Store:action.main', ARMED, 'audit',
+      'tapf:Store:docks.3.btn', ARMED, 'tapf:Store:raid.chips.1', ARMED, 'audit', 'tapf:Store:raid.chips.3', ARMED, 'audit',
+      'goto:RaidMenu:{}', ARMED, 'audit',
+    ],
+  },
   // v0.13.1 IP3-4: 艦級の強化を持つ端末の編成の画面（見出しの補強は駆逐艦の段だけ＝ui/raid-menu-texts の raidLabelUpgrades）
   { name: 'raidmenu/class', query: 'title&lang=en&raidopen&store=1&points=0&seed=1', storage: { ...CLASS_STORE, ...RAID_REACHED(3) }, steps: [ARMED, 'goto:RaidMenu:{}', ARMED, 'audit'] },
   { name: 'raidmenu/refits', query: 'title&lang=en&raidopen&store=1&points=0&seed=1', storage: { ...REFIT_STORE, ...RAID_REACHED(3) }, steps: [ARMED, 'goto:RaidMenu:{}', ARMED, 'audit', 'tapf:RaidMenu:dockBtns.3', 'run:1', 'audit'] },

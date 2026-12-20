@@ -26,8 +26,14 @@ import { raidTierDocks, raidTierPathDock, raidUpgradeTracks } from '../src/core/
 import { STORE_RAID_EN } from '../src/i18n/en/store-raid';
 import { STORE_EN } from '../src/i18n/en/store';
 import { setLang } from '../src/i18n/lang';
-import { storeDockArtTiers, storeDockGhostTier, storeEntriesOf, storeEntryAction, storeEntryBuyable, storeEntryState, storeRefitAction } from '../src/ui/store-entries';
-import { storeEntriesOfEn, storeEntryActionEn, storeEntryStateEn } from '../src/ui/store-entries-en';
+import {
+  storeDockArtTiers, storeDockGhostTier, storeDockSwitchAction, storeDockSwitchFx, storeEntriesOf, storeEntryAction, storeEntryBuyable, storeEntryState, storeRefitAction,
+} from '../src/ui/store-entries';
+import { storeDockSwitchActionEn, storeEntriesOfEn, storeEntryActionEn, storeEntryStateEn } from '../src/ui/store-entries-en';
+import { storeRaidChipSummary } from '../src/ui/store-track-entries';
+import { DOCK_EN } from '../src/i18n/en/store';
+import { RAID_MENU_EN } from '../src/i18n/en/raid';
+import { DOCK_CLASS_FULL_JA, DOCK_NEXT_JA, DOCK_ROLE_JA, DOCK_WHERE_JA, dockFitsWhereJa, dockSwitchSubJa, dockSwitchTitleJa } from '../src/config/store-dock-config';
 import { textWidthPx } from './pt-ui-kit';
 
 const src = (f: string): string => readFileSync(join(__dirname, '..', 'src', f), 'utf8');
@@ -335,7 +341,7 @@ describe('配線（ソース）', () => {
     expect(panel).toContain("this.note.setText(isEn() ? STORE_RAID_EN.after(rest, formatPoints(rest)) : storeRaidAfterJa(formatPoints(rest))).setVisible(true);");
     expect(panel).toContain('this.note.setText(isEn() ? STORE_RAID_EN.spent(p, formatPoints(p)) : storeRaidSpentJa(formatPoints(p)))');
     // 交換の後の見せ方は registry の値段を作る時に 1 回だけ読んで消す・tween は押した時と交換の後だけ（show・applyFocus は作らない）
-    expect(panel).toContain('    const price: unknown = scene.registry.get(STORE_RAID_FX_KEY);\n    if (typeof price === \'number\') {\n      scene.registry.remove(STORE_RAID_FX_KEY);');
+    expect(panel).toContain('    const price: unknown = scene.registry.get(STORE_RAID_FX_KEY);\n    const from = typeof price === \'string\' ? RAID_TIER_IDS.find((t) => t === price) : undefined;\n    if (typeof price === \'number\' || from !== undefined) {\n      scene.registry.remove(STORE_RAID_FX_KEY);'); // IP4-1: 替えた後は前の艦の級の字
     const focus = panel.slice(panel.indexOf('  private applyFocus(): void {'), panel.indexOf('\n  }\n', panel.indexOf('  private applyFocus(): void {')));
     expect(focus).not.toMatch(/\bnew |tweens|setText/);
     expect(show).not.toMatch(/tweens|ensureAllyTierTextures/);
@@ -346,13 +352,13 @@ describe('配線（ソース）', () => {
   });
   it('ストアの画面: 殴り込みのタブだけ左の列を作り、品の順の選べる物に強化の行とドックの代わりを入れる（select と主ボタンと 2 回押しは今のまま）', () => {
     const s = src('scenes/store-scene.ts');
-    expect(s).toContain('    if (ally) this.raid = new StoreRaidPanel(this, data, GAME_WIDTH, this.entries, this.state, this.selected, (i) => this.select(i));\n');
+    expect(s).toContain('    if (ally) this.raid = new StoreRaidPanel(this, data, GAME_WIDTH, this.entries, this.state, this.selected, (i) => this.select(i), (t) => this.armSwitch(t));\n'); // IP4-1: 艦級のタブで替える先
     // IP3-4b: 交換の後の 1 回（味方の品だけ registry に値段）・1 回目の押しと取り消しの preview・まだの艦級の goto・ドックの影の段は開く時に描く
     expect(s).toContain('    const fx = storeRaidFxPrice(r, e, price);'); // IP3-4c: 保存できた交換だけ（振る舞いは tests/store-raid-fx）
     expect(s).toContain('      this.raid?.preview(price, k);\n      return;\n');
-    expect(s).toContain('    a.layout(e.alt !== null);\n    this.raid?.preview(-1, 0);\n');
+    expect(s).toContain('    a.layout(sw === null && e.alt !== null);\n    this.raid?.preview(-1, 0);\n'); // IP4-1: 替える先があれば 1 つ
     expect(s).toContain("    if (v.act === 'goto') return this.select(this.entries.findIndex((x) => x.dock === v.dock));");
-    expect(s).toContain('this.addDockPanel(data, nDocks, storeDockArtTiers(this.entries));');
+    expect(s).toContain('this.dockPanel = addStoreDockPanel(this, data, GAME_WIDTH, nDocks, storeDockArtTiers(this.entries));'); // IP4-1: ui/store-dock-build へ移した
     expect(s).toContain('        this.picks.push(this.raid ? this.raid.dockPick(row, e) : row);\n');
     expect(s).toContain('      if (e.track && this.raid) {\n        this.picks.push(this.raid.trackPick(i, e, st.text, TONE_COLOR[st.tone]));\n        return;\n      }\n');
     expect(s).toContain('      const r = ally ? storeRaidSquadRect(GAME_WIDTH) : storeCardRect(i, n, GAME_WIDTH);\n');
@@ -362,5 +368,98 @@ describe('配線（ソース）', () => {
     expect(s).toContain('    const r = e.ally ? purchaseStoreAlly(data, id) : purchaseStoreItem(data, id);\n');
     expect(s).toContain('this.scene.restart({ selected: this.selected, notice, tab: this.tab, back: this.backKey } satisfies StoreInit);'); // 交換の後も同じ行を選ぶ
     expect(s.split('\n').length).toBeLessThanOrEqual(301);
+  });
+});
+
+describe('ドックの艦を替える（v0.13.1 IP4-1）の札と主ボタン', () => {
+  const OWN = ['raid_destroyer_1', 'raid_dock_1_cl', 'raid_dock_1_ca', 'raid_dock_1_bb', 'raid_destroyer_2'];
+  const OFF = ['raid_dock_1_ca', 'raid_dock_1_bb']; // 第 1 ドックは戦艦まで持って軽巡で出る
+  it('説明の 1 行目と絵は出撃する艦（fit）・状態と主ボタンと次の改装の行は持っている一番上（ship）・替えられる艦が 2 つ以上なら 2 行目はその並び', () => {
+    const st: StoreState = { ...emptyStoreState(), owned: OWN, off: OFF, points: 0 };
+    const ja = storeEntriesOf(gameData, 'ally', OWN, OFF).filter((e) => e.dock > 0);
+    const en = storeEntriesOfEn(gameData, 'ally', OWN, OFF).filter((e) => e.dock > 0);
+    const [d1, d2] = [ja[0]!, ja[1]!];
+    expect([d1.ship, d1.fit, d1.fits]).toEqual(['bb', 'cl', ['dd', 'cl', 'ca', 'bb']]);
+    expect(d1.descJa).toContain(`${DOCK_CLASS_FULL_JA.cl}: 6 インチ砲`);
+    expect(d1.descJa).toContain(DOCK_ROLE_JA.cl);
+    expect(d1.descJa).toContain(DOCK_NEXT_JA.bb); // 最終段（これ以上の改装は無い）
+    expect(d1.whereJa).toBe(dockFitsWhereJa(['駆逐艦', '軽巡', '重巡', '戦艦']));
+    expect(d1.whereJa).toBe('左の艦級のタブで替える（無料）: 駆逐艦 ・ 軽巡 ・ 重巡 ・ 戦艦');
+    expect(en[0]!.whereJa).toBe('Swap via class tabs (free): DD · CL · CA · BB'); // 編成の画面と同じ艦級の字
+    expect(en[0]!.descJa).toContain(`${DOCK_EN.clsFull.cl}: 6-inch guns`);
+    expect([d2.fits, d2.whereJa, en[1]!.whereJa]).toEqual([['dd'], DOCK_WHERE_JA, DOCK_EN.where]); // 駆逐艦だけ＝今までの行
+    expect(storeEntryState(st, d1, { done: 0, total: 0 }).text).toBe('改装済み');
+    expect(storeEntryAction(st, d1, { done: 0, total: 0 }).act).toBe('none');
+    expect(storeDockArtTiers(storeEntriesOf(gameData, 'ally', OWN, OFF)).sort()).toEqual(['bb', 'ca', 'cl', 'dd']);
+    // off を渡さなければ前の版と同じ（fit＝ship）
+    expect(storeEntriesOf(gameData, 'ally', OWN).filter((e) => e.dock > 0).map((e) => [e.ship, e.fit])).toEqual([['bb', 'bb'], ['dd', 'dd'], [null, null], [null, null]]);
+  });
+  it('替える主ボタン: 「駆逐艦にする」・「第 1 ドック ・ 無料」・押せる・act switch（英語も同じ act と dock・tier）。見せ方は保存できた時だけ前の艦の級', () => {
+    const d1 = storeEntriesOf(gameData, 'ally', OWN, OFF).find((e) => e.dock === 1)!;
+    const d1en = storeEntriesOfEn(gameData, 'ally', OWN, OFF).find((e) => e.dock === 1)!;
+    for (const t of d1.fits) {
+      const a = storeDockSwitchAction(d1, t);
+      const b = storeDockSwitchActionEn(d1en, t);
+      expect(a).toEqual({ title: dockSwitchTitleJa(DOCK_CLASS_JA[t]), sub: dockSwitchSubJa(1), enabled: true, act: 'switch', dock: 1, tier: t });
+      expect([b.act, b.dock, b.tier, b.enabled]).toEqual(['switch', 1, t, true]);
+      expect(b.title).toBe(`Use ${STORE_RAID_EN.cls[t]}`);
+    }
+    expect(storeDockSwitchAction(d1, 'dd').title).toBe('駆逐艦にする');
+    expect(storeDockSwitchAction(d1, 'dd').sub).toBe('第 1 ドック ・ 無料');
+    expect(storeDockSwitchActionEn(d1en, 'dd').sub).toBe('Dock 1 · free');
+    expect(storeDockSwitchFx({ ok: true, saved: true }, 'ca')).toBe('ca');
+    expect(storeDockSwitchFx({ ok: true, saved: false }, 'ca')).toBeNull();
+    expect(storeDockSwitchFx({ ok: false }, 'ca')).toBeNull();
+  });
+  it('艦級のタブの数（storeRaidChipSummary）は強化の行の和と同じ・効く艦のドックは出撃する艦（乱数の持ち物 200）', () => {
+    const r = new SeededRng(83);
+    const ids = ALLIES.map((a) => a.id);
+    for (let n = 0; n < 200; n++) {
+      const owned = ids.filter(() => r.next() < 0.5);
+      const off = owned.filter((x) => x.startsWith('raid_dock_') && r.next() < 0.5);
+      const st: StoreState = { ...emptyStoreState(), owned, off, points: Math.floor(r.next() * 60_000) };
+      const es = storeEntriesOf(gameData, 'ally', owned, off);
+      const sums = storeRaidChipSummary(es, (e) => storeEntryBuyable(st, e));
+      const docks = raidDocksOfStore(owned, ALLIES, off);
+      RAID_TIER_IDS.forEach((t, k) => {
+        const rows = es.filter((e) => e.track?.tier === t);
+        expect(sums[k]!.level).toBe(rows.reduce((a, e) => a + e.track!.level, 0));
+        expect(sums[k]!.levels).toBe(rows.reduce((a, e) => a + e.track!.levels, 0));
+        expect(sums[k]!.open).toBe(raidTierReached(owned, ALLIES, t));
+        expect(sums[k]!.buy).toBe(rows.some((e) => storeEntryBuyable(st, e)));
+        expect(sums[k]!.where).toEqual(raidTierDocks(docks, t));
+        expect(sums[k]!.where).toEqual(docks.filter((d) => d.fit === t).map((d) => d.n));
+      });
+    }
+  });
+  it('字の幅: 主ボタン（日本語は縮めず・英語は 16 px 以上）と替えられる艦の行（説明の幅の内）', () => {
+    const inner = storeActionRect(1280).w - 2 * MENU_PAD_X;
+    for (const t of RAID_TIER_IDS) {
+      expect(textWidthPx(dockSwitchTitleJa(DOCK_CLASS_JA[t]), STORE_ACTION_PX), t).toBeLessThanOrEqual(inner);
+      expect(fitPx(`Use ${STORE_RAID_EN.cls[t]}`, STORE_ACTION_PX, inner), t).toBeGreaterThanOrEqual(16);
+    }
+    for (let n = 1; n <= 4; n++) {
+      expect(textWidthPx(dockSwitchSubJa(n), MENU_SUB_PX)).toBeLessThanOrEqual(inner);
+      expect(textWidthPx(DOCK_EN.switchSub(n), MENU_SUB_PX)).toBeLessThanOrEqual(inner);
+      expect(DOCK_EN.switchSub(n)).toMatch(ALLOWED);
+    }
+    for (const fin of ['bb', 'av'] as const) {
+      const fits: RaidTierId[] = ['dd', 'cl', 'ca', fin];
+      expect(textWidthPx(dockFitsWhereJa(fits.map((t) => DOCK_CLASS_JA[t])), STORE_DESC_PX), fin).toBeLessThanOrEqual(STORE_DESC_WRAP);
+      const e = DOCK_EN.fitsWhere(fits.map((t) => RAID_MENU_EN.dockClass[t]));
+      expect(textWidthPx(e, STORE_DESC_PX), e).toBeLessThanOrEqual(STORE_DESC_WRAP);
+      expect(e).toMatch(ALLOWED);
+    }
+  });
+  it('配線（ソース）: 艦級のタブで替える先・主ボタンの switch は 1 回押しで保存して作り直す・ドックは ui/store-dock-build', () => {
+    const p = src('ui/store-raid-panel.ts');
+    expect(p).toContain('    if (e?.fits.includes(t)) {\n      this.swap = t === e.fit ? null : t;');
+    expect(p).toContain('dock?.setGhost(this.swap === null && !(on && k === 1), on);');
+    expect(p).toContain('if (e.dock > 0) this.dockShip[e.dock - 1] = e.fit;');
+    const s = src('scenes/store-scene.ts');
+    expect(s).toContain("    if (v.act === 'switch') {\n      const r = switchStoreDock(data, e.dock, v.tier!);");
+    expect(s).toContain('    this.selected = i;\n    this.swapTier = null;\n');
+    expect(src('ui/store-dock-build.ts')).toContain('  const ship = e.fit;\n');
+    for (const f of ['scenes/store-scene.ts', 'ui/store-raid-panel.ts', 'scenes/raid-menu-scene.ts']) expect(src(f).split('\n').length - 1, f).toBeLessThanOrEqual(300);
   });
 });

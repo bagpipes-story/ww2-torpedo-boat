@@ -231,7 +231,7 @@ describe('絵の鍵と寸法（初めて使う時に 1 回）', () => {
   it('Boot は段の絵とブラックキャットの絵を作らない（ストアのドックと殴り込みの戦闘の始めだけ）', () => {
     const boot = readFileSync('src/scenes/boot-scene.ts', 'utf8');
     for (const k of ['ally-tier-art', 'cleveland', 'curtiss', 'BLACK_CAT']) expect(boot).not.toContain(k);
-    expect(readFileSync('src/scenes/store-scene.ts', 'utf8')).toContain('ensureAllyTierTextures(this, data, tiers);');
+    expect(readFileSync('src/ui/store-dock-build.ts', 'utf8')).toContain('ensureAllyTierTextures(scene, data, tiers);'); // v0.13.1 IP4-1: ストアの画面から ui/store-dock-build へ移した
     expect(readFileSync('src/scenes/raid-scene.ts', 'utf8')).toContain('ensureRaidTextures(this, data, setup, s.tiers);');
   });
 });

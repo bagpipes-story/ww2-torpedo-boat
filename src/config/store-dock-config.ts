@@ -97,3 +97,10 @@ export const DOCK_REFITTED_JA = '改装済み';
 export const DOCK_REFIT_CONFIRM_JA = '本当に改装';
 export const dockRefitTitleJa = (cls: string): string => `${cls}へ改装`;
 export const dockRefitStateJa = (price: string): string => `改装 ${price} 点`;
+/**
+ * v0.13.1 IP4-1（ユーザーの要望「特定のドッグを選択中に左側の駆逐艦〜水上機母艦までのボタンのうち、購入済みの艦種を選んだ場合はその艦種にチェンジできるようにしてください」）:
+ * 替える時の主ボタン（「駆逐艦にする」・「第 1 ドック ・ 無料」）と、替えられる艦が 2 つ以上のドックの説明の 2 行目
+ */
+export const dockSwitchTitleJa = (cls: string): string => `${cls}にする`;
+export const dockSwitchSubJa = (n: number): string => `${DOCK_NAME_JA(n)} ・ 無料`;
+export const dockFitsWhereJa = (classes: readonly string[]): string => `左の艦級のタブで替える（無料）: ${classes.join(' ・ ')}`;

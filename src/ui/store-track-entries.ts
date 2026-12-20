@@ -9,6 +9,7 @@ import { STORE_TRACK_JA, storeTrackDeltaJa, storeTrackWhereJa } from '../config/
 import { raidUpgradePrevLevel, type RaidAlly, type RaidAllyEffectKind } from '../core/raid-allies';
 import type { RaidRules } from '../core/raid-data';
 import { raidDockOfItem, type RaidDock } from '../core/raid-docks';
+import { RAID_TIER_IDS } from '../core/raid-refit';
 import { raidTierDocks, raidTierPathDock, raidUpgradeTracks, type RaidTrack } from '../core/raid-upgrade-tracks';
 import type { StoreEntry, StoreTrack } from './store-entries';
 import { formatFactor, formatPoints } from './store-texts';
@@ -62,7 +63,39 @@ export function storeTrackEntries(data: GameData, rules: RaidRules, owned: reado
     const reqName = p.prev ? (p.prevLevel > 0 ? `Lv${p.prevLevel} ` : p.prevDock > 0 ? DOCK_NAME_JA(p.prevDock) : p.prev.nameJa) : '';
     return {
       id: a.id, nameJa: STORE_TRACK_JA[p.kind], subJa: storeTrackDeltaJa(p.kind, p.now, p.next), descJa: a.descJa, whereJa: storeTrackWhereJa(p.kind, p.track.docks, p.ladder), price: a.price, item: null, ally: a,
-      requiresNameJa: reqName, dock: 0, requiresDock: p.prevDock, ship: null, alt: null, track: p.track,
+      requiresNameJa: reqName, dock: 0, requiresDock: p.prevDock, ship: null, alt: null, track: p.track, fit: null, fits: [],
     };
+  });
+}
+
+/** 艦級のタブ 1 つの数（持っている段の和・段の数の和・届いたか・交換できる強化があるか・その艦級のドック） */
+export interface StoreRaidChipSum {
+  readonly level: number;
+  readonly levels: number;
+  readonly open: boolean;
+  readonly buy: boolean;
+  readonly where: readonly number[];
+}
+
+/**
+ * 艦級のタブの数（RAID_TIER_IDS の順。v0.13.1 IP4-1 で ui/store-raid-panel の作る時の数えを移した＝中身は同じ）。buyable は今の点で交換できるか
+ * （ui/store-entries の storeEntryBuyable を呼ぶ側が渡す＝ここから store-entries の値を import しない）
+ */
+export function storeRaidChipSummary(entries: readonly StoreEntry[], buyable: (e: StoreEntry) => boolean): StoreRaidChipSum[] {
+  return RAID_TIER_IDS.map((t) => {
+    let level = 0;
+    let levels = 0;
+    let open = false;
+    let buy = false;
+    let where: readonly number[] = [];
+    for (const e of entries) {
+      if (e.track?.tier !== t) continue;
+      level += e.track.level;
+      levels += e.track.levels;
+      open = e.track.open;
+      where = e.track.docks;
+      if (buyable(e)) buy = true;
+    }
+    return { level, levels, open, buy, where };
   });
 }

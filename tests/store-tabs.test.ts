@@ -347,7 +347,7 @@ describe('配線（ソース）', () => {
     expect(s).toContain('    if (!tabbed) this.add.text(STORE_TITLE_X, STORE_TITLE_Y, pick(STORE_TITLE_JA, STORE_EN.title),'); // タブのある時は題の代わりに一言の頭（v0.11.0 S6: 英語は今の言語で）
     expect(s).toContain('    if (!tabbed) this.tab = \'gear\';\n');
     expect(s).toContain('    const r = e.ally ? purchaseStoreAlly(data, id) : purchaseStoreItem(data, id);\n'); // v0.13.1 S2: id は札の品か 2 つ目の主ボタン（水上機母艦）の品
-    expect(s).toContain('    this.state = loadStoreState(data);\n    this.entries = isEn() ? storeEntriesOfEn(data, this.tab, this.state.owned) : storeEntriesOf(data, this.tab, this.state.owned);'); // v0.10.3 IP1: 味方は種類ごとに次の品（交換の後の組み直しで替わる）
+    expect(s).toContain('    this.state = loadStoreState(data);\n    this.entries = isEn() ? storeEntriesOfEn(data, this.tab, this.state.owned, this.state.off) : storeEntriesOf(data, this.tab, this.state.owned, this.state.off);'); // IP4-1: ドックの艦は off から // v0.10.3 IP1: 味方は種類ごとに次の品（交換の後の組み直しで替わる）
     expect(s).toContain('    if (this.backKey === SCENE_KEYS.raidMenu) this.scene.start(SCENE_KEYS.raidMenu, {});\n    else this.scene.start(SCENE_KEYS.title);\n');
     expect(s).toContain('this.scene.restart({ selected: 0, notice: \'\', tab: t, back: this.backKey } satisfies StoreInit);');
     expect(s).toContain('this.scene.restart({ selected: this.selected, notice, tab: this.tab, back: this.backKey } satisfies StoreInit);');

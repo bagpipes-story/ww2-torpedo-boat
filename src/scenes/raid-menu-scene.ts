@@ -25,13 +25,13 @@ import { getStoreCatalogue, storeItemById } from '../config/store-data';
 import { HUD_COLOR, HUD_COLOR_STRONG, hudTextStyle } from '../config/ui-config';
 import { RAID_DOCTRINE_IDS, raidStageNameJa, type RaidRules } from '../core/raid-data';
 import { raidDocksOf, raidMenuInitial, type RaidLoadout, type RaidOwned } from '../core/raid-progress';
-import { raidDockTiers } from '../core/raid-docks'; import { RAID_TIER_IDS } from '../core/raid-refit'; import { DEBUG_RAID_TIERS } from '../config/debug-raid'; // v0.13.1 S2
+import { RAID_TIER_IDS } from '../core/raid-refit'; import { DEBUG_RAID_TIERS } from '../config/debug-raid'; // v0.13.1 S2
 import { raidUpgradesOwned } from '../core/raid-allies';
 import { getRaidAllyCatalogue } from '../config/raid-store-data';
 import { mpsToKt } from '../core/units';
 import { sfxMusic } from '../systems/sfx-bus';
 import { MUSIC_CTX_MENU } from '../config/sfx-music-config';
-import { raidOwned } from '../systems/raid-entry';
+import { raidDockTiersStored, raidOwned } from '../systems/raid-entry';
 import { raidStageSetup } from '../systems/raid-setup';
 import type { RaidStart } from '../systems/raid-start';
 import { loadRaidProgress, recordRaidChoice } from '../systems/raid-storage';
@@ -130,7 +130,7 @@ export class RaidMenuScene extends Phaser.Scene {
     const ups = raidUpgradesOwned(loadStoreState(this.data0).owned, getRaidAllyCatalogue(this.data0).allies);
     this.upgradeIds = ups.map((u) => u.id);
     const dmax = this.rules.allies.destroyersMax;
-    this.dockTiers = DEBUG_RAID_TIERS ? [...DEBUG_RAID_TIERS] : raidDockTiers(Array.from({ length: dmax }, (_, k) => k + 1), loadStoreState(this.data0).owned, getRaidAllyCatalogue(this.data0).allies);
+    this.dockTiers = DEBUG_RAID_TIERS ? [...DEBUG_RAID_TIERS] : raidDockTiersStored(this.data0, dmax); // v0.13.1 IP4-1: ストアで替えた艦
     const mixed = this.dockTiers.some((t, k) => t > 0 && k < this.owned.destroyers); // v0.13.1 S2: 改装した艦がいれば見出しは「友軍艦 N 隻」
     const label = isEn() ? raidOwnedLabelEn(this.owned.squads, this.owned.destroyers, raidLabelUpgrades(ups).map((u) => u.id), mixed) : raidOwnedLabelJa(this.owned.squads, this.owned.destroyers, raidLabelUpgrades(ups).map((u) => u.shortJa), mixed);
     this.add.text(RAID_MENU_TITLE_X, RAID_MENU_FORCE_LABEL_Y, label, hudTextStyle(RAID_MENU_LABEL_PX, HUD_COLOR)).setDepth(DEPTH.hud);

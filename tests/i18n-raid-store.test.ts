@@ -48,7 +48,8 @@ import {
 import { RAID_DOCTRINE_DESC_JA, raidEnemyNameJa, raidEscortBattleships, raidLabelUpgrades, raidOwnedLabelJa, raidSquadsJa, raidStageStateJa, raidStageSubJa } from '../src/ui/raid-menu-texts';
 import { raidOwnedLabelEn, raidSquadsEn, raidStageStateEn, raidStageSubEn } from '../src/ui/raid-menu-texts-en';
 import { storeAllyHintJa, storeEntriesOf, storeEntryAction, storeEntryState, storeRefitAction, type StoreEntry } from '../src/ui/store-entries';
-import { storeAllyHintEn, storeEntriesOfEn, storeEntryActionEn, storeEntryStateEn, storeRefitActionEn } from '../src/ui/store-entries-en';
+import { storeAllyHintEn, storeDockSwitchActionEn, storeEntriesOfEn, storeEntryActionEn, storeEntryStateEn, storeRefitActionEn } from '../src/ui/store-entries-en';
+import { storeDockSwitchAction } from '../src/ui/store-entries';
 import { loadoutSubEn, walletJa } from '../src/ui/store-texts';
 import { walletEn } from '../src/ui/store-texts-en';
 import { textWidthPx } from './pt-ui-kit';
@@ -593,8 +594,9 @@ describe('英語の表（i18n/en/raid・store）と呼ぶ側', () => {
     expect(src('ui/raid-panel.ts')).toContain('pick(GUN_BUTTON_LABEL, GUN_BUTTON_EN)');
     expect(src('systems/raid-flag-label.ts')).toContain('pick(RAID_FLAG_LABEL_JA, RAID_MARK_EN.flagship)');
     const store = src('scenes/store-scene.ts');
-    expect(store).toContain('a.set(0, isEn() ? storeEntryActionEn(this.state, e, this.progress) : storeEntryAction(this.state, e, this.progress));');
-    expect(store).toContain('if (e.alt) a.set(1, isEn() ? storeRefitActionEn(this.state, e.alt) : storeRefitAction(this.state, e.alt));');
+    expect(store).toContain('return isEn() ? storeEntryActionEn(this.state, e, this.progress) : storeEntryAction(this.state, e, this.progress);'); // v0.13.1 IP4-1: 上の主ボタンは mainAction
+    expect(store).toContain('if (t !== null) return isEn() ? storeDockSwitchActionEn(e, t) : storeDockSwitchAction(e, t);');
+    expect(store).toContain('if (sw === null && e.alt) a.set(1, isEn() ? storeRefitActionEn(this.state, e.alt) : storeRefitAction(this.state, e.alt));');
     expect(store).toContain('const st = isEn() ? storeEntryStateEn(this.state, e, this.progress) : storeEntryState(this.state, e, this.progress);');
     const menu = src('scenes/raid-menu-scene.ts');
     expect(menu).toContain('isEn() ? raidStageEn(v, raidStageNameEn(this.rules, v)) : raidStageJa(v, raidStageNameJa(this.rules, v))');
@@ -603,5 +605,41 @@ describe('英語の表（i18n/en/raid・store）と呼ぶ側', () => {
     expect(Object.keys(storeEntriesOfEn(gameData, 'gear')[0]!).sort()).toEqual(Object.keys(storeEntriesOf(gameData, 'gear')[0]!).sort());
     expect(RAID.RAID_EN_KEYS.flagships.length).toBeGreaterThanOrEqual(5);
     expect(HUD_MARGIN).toBe(24);
+  });
+});
+
+describe('ドックの艦を替える（v0.13.1 IP4-1）の英語', () => {
+  const OWN = ['raid_destroyer_1', 'raid_dock_1_cl', 'raid_dock_1_ca', 'raid_dock_1_av', 'raid_destroyer_2', 'raid_dock_2_cl'];
+  it('主ボタンと替えられる艦の行: 日本語と同じ数・英語の字だけ・同じ act・主ボタンの中に収まる（2 行目 18 px）', () => {
+    for (const off of [[], ['raid_dock_1_av'], ['raid_dock_1_av', 'raid_dock_1_ca', 'raid_dock_1_cl', 'raid_dock_2_cl']]) {
+      const ja = storeEntriesOf(gameData, 'ally', OWN, off).filter((e) => e.dock > 0);
+      const en = storeEntriesOfEn(gameData, 'ally', OWN, off).filter((e) => e.dock > 0);
+      ja.forEach((e, k) => {
+        const f = en[k]!;
+        expect([f.fit, f.fits, f.ship, f.id]).toEqual([e.fit, e.fits, e.ship, e.id]);
+        clean(f.whereJa);
+        clean(f.descJa);
+        expect(f.whereJa).toMatch(ALLOWED);
+        expect(digits(f.whereJa)).toEqual(digits(e.whereJa));
+        for (const t of e.fits) {
+          const a = storeDockSwitchAction(e, t);
+          const b = storeDockSwitchActionEn(f, t);
+          expect([b.act, b.dock, b.tier, b.enabled]).toEqual([a.act, a.dock, a.tier, a.enabled]);
+          for (const x of [b.title, b.sub]) {
+            expect(x).toMatch(ALLOWED);
+            clean(x);
+          }
+          expect(digits(b.sub)).toEqual(digits(a.sub));
+          expect(fitPx(b.title, 32, 320 - 2 * MENU_PAD_X), b.title).toBeGreaterThanOrEqual(16);
+          expect(textWidthPx(b.sub, MENU_SUB_PX), b.sub).toBeLessThanOrEqual(320 - 2 * MENU_PAD_X);
+        }
+      });
+    }
+  });
+  it('呼ぶ側: 主ボタンと替えられる艦の行は isEn() ? 英語 : 日本語（scenes/store-scene・ui/store-entries の対）', () => {
+    const store = src('scenes/store-scene.ts');
+    expect(store).toContain('if (t !== null) return isEn() ? storeDockSwitchActionEn(e, t) : storeDockSwitchAction(e, t);');
+    expect(src('ui/store-entries-en.ts')).toContain('DOCK_EN.fitsWhere(d.fits.map((t) => RAID_MENU_EN.dockClass[t]))');
+    expect(src('ui/store-dock-build.ts')).toContain('pick(DOCK_CLASS_JA[ship], DOCK_EN.cls[ship])');
   });
 });
