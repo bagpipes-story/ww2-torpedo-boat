@@ -13,7 +13,7 @@ import { raidTierTorpedoes } from '../core/raid-refit';
 import type { StoreState } from '../core/store';
 import { DOCK_EN, RAID_ALLY_EN, STORE_DESC_EN, STORE_EN, STORE_NAME_EN } from '../i18n/en/store';
 import { STORE_RAID_EN } from '../i18n/en/store-raid';
-import { dockItemOf, type StoreEntry, type StoreEntryAction, type StoreTab } from './store-entries';
+import { dockItemOf, storeRefitTone, type StoreEntry, type StoreEntryAction, type StoreTab } from './store-entries';
 import { formatPoints, type StoreCardTone } from './store-texts';
 import { storeCardStateEn, storeCardSubEn, storeItemMissionsEn, storePriceEn } from './store-texts-en';
 import { storeTrackEntriesEn } from './store-track-entries-en';
@@ -71,7 +71,7 @@ export function storeEntryStateEn(s: StoreState, e: StoreEntry, progress: { read
   if (e.item) return storeCardStateEn(s, e.item, progress);
   const a = e.ally!;
   if (e.ship === 'bb' || e.ship === 'av') return { text: DOCK_EN.refitted, tone: 'on' };
-  if (e.ship !== null && a.kind === 'refit') return { text: DOCK_EN.refitState(formatPoints(a.price)), tone: s.points >= a.price ? 'price' : 'poor' };
+  if (e.ship !== null && a.kind === 'refit') return { text: DOCK_EN.refitState(formatPoints(a.price)), tone: storeRefitTone(s, e, a) };
   if (e.track && e.track.level === e.track.levels) return { text: STORE_RAID_EN.max, tone: 'max' };
   if (s.owned.includes(a.id)) return { text: e.dock > 0 ? DOCK_EN.deployed : STORE_EN.have, tone: 'on' };
   if (raidAllyLocked(s.owned, a)) return { text: STORE_EN.after(e.requiresNameJa), tone: 'short' };

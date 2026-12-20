@@ -3,6 +3,7 @@
 // 静的: create で 1 回だけ作る（§7）。選んだ枠は setSelected だけ。
 // v0.13.1 IP3-4b: 照らし（setFocus＝見ている艦級の艦がいなければ薄く・いれば級の字を青く。替わる時だけ）・次の改装の影（ghost＝次の段の艦を同じ縮尺で艦首をそろえ、青く薄く艦の下へ。
 // 選んでいる間だけ・1 回目の押しで点滅）・交換の後の 1 回（arrive＝配備は水路から渠へ・改装は前の段の長さから伸びる・shine＝白く光る）。tween は押した時と交換の後に 1 つずつ。
+// IP3-4c: 入渠の α は照らしの α × 進み（入渠の途中に艦級を替えても艦が字と同じ薄さ）・影の点滅は影の現れを止めてから。
 import type Phaser from 'phaser';
 import { DEPTH, RENDER_SCALE, artImageScale } from '../config/game-config';
 import type { Rect } from '../config/store-layout-config';
@@ -11,7 +12,8 @@ import {
   DOCK_STATE_PX, DOCK_TEXT_DX, DOCK_TEXT_PAD_R,
 } from '../config/store-dock-config';
 import {
-  STORE_RAID_ACCENT, STORE_RAID_ARRIVE_FROM, STORE_RAID_ARRIVE_MS, STORE_RAID_BLINK_ALPHA, STORE_RAID_BLINK_MS, STORE_RAID_DIM_SHIP_ALPHA, STORE_RAID_DIM_TEXT_ALPHA, STORE_RAID_FOCUS_TEXT, STORE_RAID_TINT_MS,
+  STORE_RAID_ACCENT, STORE_RAID_ARRIVE_FROM, STORE_RAID_ARRIVE_MS, STORE_RAID_BLINK_ALPHA, STORE_RAID_BLINK_MS, STORE_RAID_DIM_SHIP_ALPHA, STORE_RAID_DIM_TEXT_ALPHA, STORE_RAID_FOCUS_TEXT, STORE_RAID_SHINE_TINT,
+  STORE_RAID_TINT_MS,
 } from '../config/store-raid-config';
 import { HUD_COLOR_STRONG, hudTextStyle } from '../config/ui-config';
 import { DOCK_BASIN_H, DOCK_WATER_KEY } from '../assets/dock-art';
@@ -59,6 +61,8 @@ export class StoreDockRow {
   private readonly bowX: number;
   private readonly shipScale: number = 1;
   private focus = DOCK_FOCUS_NONE;
+  /** 配備の入渠の見え方（0 → 1。艦の α は照らしの α × これ＝入渠の途中に照らしが替わっても艦が字と同じ薄さになる。IP3-4c） */
+  private readonly fade = { v: 1 };
   private ghostOn = false;
   private blink: Phaser.Tweens.Tween | null = null;
 
@@ -110,7 +114,7 @@ export class StoreDockRow {
     if (f === this.focus) return;
     this.focus = f;
     const a = f === DOCK_FOCUS_DIM ? STORE_RAID_DIM_TEXT_ALPHA : 1;
-    this.art.setAlpha(f === DOCK_FOCUS_DIM ? STORE_RAID_DIM_SHIP_ALPHA : 1);
+    this.art.setAlpha(this.shipAlpha());
     for (const t of this.texts) t.setAlpha(a);
     this.cls.setColor(f === DOCK_FOCUS_ON ? STORE_RAID_FOCUS_TEXT : HUD_COLOR_STRONG);
   }
@@ -129,13 +133,18 @@ export class StoreDockRow {
       this.blink.remove();
       this.blink = null;
       g.setAlpha(DOCK_GHOST_ALPHA);
-    } else this.blink = this.scene.tweens.add({ targets: g, alpha: DOCK_GHOST_ALPHA * STORE_RAID_BLINK_ALPHA, duration: STORE_RAID_BLINK_MS, yoyo: true, repeat: -1 });
+      return;
+    }
+    // IP3-4c: 配備の後の影の現れ（arrive）の途中なら止めて、点滅はいつもの α から
+    this.scene.tweens.killTweensOf(g);
+    g.setAlpha(DOCK_GHOST_ALPHA);
+    this.blink = this.scene.tweens.add({ targets: g, alpha: DOCK_GHOST_ALPHA * STORE_RAID_BLINK_ALPHA, duration: STORE_RAID_BLINK_MS, yoyo: true, repeat: -1 });
   }
 
   /** 交換の後に 1 回: 艦が白く光る */
   shine(): void {
     if (this.spec.ship === null) return;
-    this.art.setTintFill(0xffffff);
+    this.art.setTintFill(STORE_RAID_SHINE_TINT);
     this.scene.time.delayedCall(STORE_RAID_TINT_MS, () => this.art.clearTint());
   }
 
@@ -155,8 +164,12 @@ export class StoreDockRow {
       this.scene.tweens.add({ targets: this.ghost, alpha: DOCK_GHOST_ALPHA, delay: STORE_RAID_ARRIVE_MS, duration: STORE_RAID_BLINK_MS });
     }
     if (prevM === null) {
-      img.setX(x0 - STORE_RAID_ARRIVE_FROM * len).setAlpha(0);
-      this.scene.tweens.add({ targets: img, x: x0, alpha: 1, duration: STORE_RAID_ARRIVE_MS, ease: 'Cubic.easeOut' });
+      // IP3-4c: α は照らしの α × 入渠の進み（艦の α を直に 1 へ運ぶと、途中で照らしが薄くしても艦だけ明るく残った）
+      const from = x0 - STORE_RAID_ARRIVE_FROM * len;
+      const fade = this.fade;
+      fade.v = 0;
+      img.setX(from).setAlpha(0);
+      this.scene.tweens.add({ targets: fade, v: 1, duration: STORE_RAID_ARRIVE_MS, ease: 'Cubic.easeOut', onUpdate: () => img.setX(from + (x0 - from) * fade.v).setAlpha(this.shipAlpha()) });
       return;
     }
     const k = { v: prevM / ship.lengthM };
@@ -165,6 +178,11 @@ export class StoreDockRow {
     };
     put();
     this.scene.tweens.add({ targets: k, v: 1, duration: STORE_RAID_ARRIVE_MS, ease: 'Cubic.easeOut', onUpdate: put });
+  }
+
+  /** 艦の α（照らし × 入渠の進み） */
+  private shipAlpha(): number {
+    return (this.focus === DOCK_FOCUS_DIM ? STORE_RAID_DIM_SHIP_ALPHA : 1) * this.fade.v;
   }
 
   destroy(): void {

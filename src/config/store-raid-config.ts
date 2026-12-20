@@ -28,10 +28,14 @@ export const STORE_RAID_PAGE_OUT = 6;
 export const STORE_RAID_PAGE_PAD_B = 4;
 export const STORE_RAID_PAGE_STROKE = 2;
 export const STORE_RAID_PAGE_ALPHA = 0.5;
-/** 交換できる強化のある艦級のタブの点（丸。タブの右上の角に乗せる＝題の字にかからない・中心は右端から 10・上端から 2。縁は海の色で枠から浮かせる） */
-export const STORE_RAID_DOT_R = 6;
+/**
+ * 交換できる強化のある艦級のタブの点（丸。タブの右上の角に乗せる＝題の字にかからない・中心は右端から 10・上端から −1＝タブの上の縁の上。縁は海の色で枠から浮かせる。
+ * IP3-4c: 半径 6・上端から 2 では、幅いっぱいの題〔水上機母艦・Destroyer〕の字の箱に 2 px かかった＝半径 5・−1 で字の箱から 2 px・隊の札の下端から 2 px あける）
+ */
+export const STORE_RAID_DOT_R = 5;
 export const STORE_RAID_DOT_DX = 10;
-export const STORE_RAID_DOT_DY = 2;
+export const STORE_RAID_DOT_DY = -1;
+export const STORE_RAID_DOT_STROKE = 2;
 export const STORE_RAID_DOT_EDGE = 0x0b1020;
 /** 見出し（20 px）: 縦の中心・左端（頁の内の 24）と幅（左右とも 24 あける） */
 export const STORE_RAID_HEADER_Y = 296;
@@ -88,6 +92,8 @@ export const STORE_RAID_FLASH_MS = 450;
 export const STORE_RAID_POP_SCALE = 1.8;
 export const STORE_RAID_POP_MS = 220;
 export const STORE_RAID_TINT_MS = 120;
+/** ドックの艦の白い光の色（IP3-4c: store-dock の shine に書いていた 0xffffff を名に） */
+export const STORE_RAID_SHINE_TINT = 0xffffff;
 export const STORE_RAID_ARRIVE_MS = 600;
 export const STORE_RAID_ARRIVE_FROM = 0.6;
 export const STORE_RAID_SPENT_DY = 40;

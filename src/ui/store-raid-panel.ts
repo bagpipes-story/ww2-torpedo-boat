@@ -14,7 +14,7 @@ import { getRaidRules } from '../config/raid-data';
 import { DOCK_CLASS_JA, DOCK_EMPTY_JA } from '../config/store-dock-config';
 import { storeGridLeft, storeWalletAnchor } from '../config/store-layout-config';
 import {
-  STORE_RAID_ACCENT, STORE_RAID_CHIP_FILL_ALPHA, STORE_RAID_CHIP_PAD_X, STORE_RAID_CHIP_PX, STORE_RAID_CHIP_SUB_PX, STORE_RAID_DOT_EDGE, STORE_RAID_FLASH_ALPHA, STORE_RAID_FLASH_MS, STORE_RAID_FOCUS_TEXT, STORE_RAID_FX_KEY,
+  STORE_RAID_ACCENT, STORE_RAID_CHIP_FILL_ALPHA, STORE_RAID_CHIP_PAD_X, STORE_RAID_CHIP_PX, STORE_RAID_CHIP_SUB_PX, STORE_RAID_DOT_EDGE, STORE_RAID_DOT_STROKE, STORE_RAID_FLASH_ALPHA, STORE_RAID_FLASH_MS, STORE_RAID_FOCUS_TEXT, STORE_RAID_FX_KEY,
   STORE_RAID_HEADER_DX, STORE_RAID_HEADER_PX, STORE_RAID_HEADER_W, STORE_RAID_HEADER_Y, STORE_RAID_LOCKED_JA, STORE_RAID_PAGE_ALPHA, STORE_RAID_PAGE_STROKE, STORE_RAID_SPENT_DY, STORE_RAID_SPENT_MS, STORE_RAID_SPENT_PX,
   STORE_RAID_SPENT_RISE, storeRaidAfterJa, storeRaidChipRect, storeRaidChipSubJa, storeRaidDotRect, storeRaidHeaderJa, storeRaidPageRect, storeRaidRowRect, storeRaidSpentJa, storeRaidSquadRect,
 } from '../config/store-raid-config';
@@ -113,7 +113,7 @@ export class StoreRaidPanel {
       this.headers.push(isEn() ? STORE_RAID_EN.header(t, open, where) : storeRaidHeaderJa(t, open, where));
       // 交換できる強化のある艦級（今の点で・前の段の後で・届いた艦級）の点
       const dot = storeRaidDotRect(k, width);
-      if (buy) this.objs.push(scene.add.circle(dot.x + dot.w / 2, dot.y + dot.h / 2, dot.w / 2, STORE_RAID_ACCENT, 1).setStrokeStyle(2, STORE_RAID_DOT_EDGE, 1).setDepth(d).setName(`class-dot-${t}`));
+      if (buy) this.objs.push(scene.add.circle(dot.x + dot.w / 2, dot.y + dot.h / 2, dot.w / 2, STORE_RAID_ACCENT, 1).setStrokeStyle(STORE_RAID_DOT_STROKE, STORE_RAID_DOT_EDGE, 1).setDepth(d).setName(`class-dot-${t}`));
     });
     const c0 = storeRaidChipRect(this.defaultTier, width);
     this.fill = scene.add.rectangle(c0.x, c0.y, c0.w, c0.h, STORE_RAID_ACCENT, STORE_RAID_CHIP_FILL_ALPHA).setOrigin(0, 0).setDepth(DEPTH.hud);
@@ -166,7 +166,9 @@ export class StoreRaidPanel {
    */
   preview(price: number, k: 0 | 1): void {
     const on = price >= 0;
-    if (this.sel >= 0) this.rows[this.entries[this.sel]!.track!.slot]!.preview(on);
+    // IP3-4c: 取り消しは 2 行とも戻す（選びが同じ艦級のもう一方の行・隊の札・ドックへ移った後は sel が前の行を指さない）
+    const slot = on && this.sel >= 0 ? this.entries[this.sel]!.track!.slot : -1;
+    for (let s = 0; s < this.rows.length; s++) this.rows[s]!.preview(s === slot);
     const dock = this.selDock > 0 ? this.docks[this.selDock - 1] : undefined;
     dock?.setGhost(!(on && k === 1), on);
     if (!on && !this.noteAfter) return;
@@ -226,11 +228,16 @@ export class StoreRaidPanel {
     if (this.shown < 0) this.show(this.defaultTier);
   }
 
-  /** 照らし: 行かドックを選んでいて、見ている艦級の艦がドックにいる時だけ、いないドックを薄く・いるドックの級を青く */
+  /**
+   * 照らし: 行かドックを選んでいて、見ている艦級の艦がドックにいる時だけ、いないドックを薄く・いるドックの級を青く。
+   * IP3-4c: 選んでいるドックは薄くしない（未配備のドックを選ぶと駆逐艦を見せる＝ほかのドックに駆逐艦がいると、選んだ自分が薄くなっていた）
+   */
   private applyFocus(): void {
     const t = this.shown >= 0 ? RAID_TIER_IDS[this.shown]! : null;
     const any = (this.sel >= 0 || this.selDock > 0) && this.dockShip.includes(t);
-    for (let j = 0; j < this.docks.length; j++) this.docks[j]?.setFocus(!any ? DOCK_FOCUS_NONE : this.dockShip[j] === t ? DOCK_FOCUS_ON : DOCK_FOCUS_DIM);
+    for (let j = 0; j < this.docks.length; j++) {
+      this.docks[j]?.setFocus(!any ? DOCK_FOCUS_NONE : this.dockShip[j] === t ? DOCK_FOCUS_ON : j === this.selDock - 1 ? DOCK_FOCUS_NONE : DOCK_FOCUS_DIM);
+    }
   }
 
   /** 艦級 k を見せる（替わった時だけ）: タブの塗り・見出し・2 行 */
@@ -251,16 +258,19 @@ export class StoreRaidPanel {
     }
   }
 
-  /** 交換の後に 1 回（札 i）: 隊の札は光・強化の行は光と段の印の跳ねとその艦級のドックの光・ドックは入渠か伸び。財布の下に「−N 点」 */
+  /**
+   * 交換の後に 1 回（札 i）: 隊の札は光・強化の行は光と段の印の跳ねとその艦級のドックの光・ドックは入渠か伸び。財布の下に「−N 点」。
+   * IP3-4c: 隊の札の光は隊の札だけ（未配備のドック＝配備の後なら艦がいるはず＝で光らせない）
+   */
   private celebrate(i: number, width: number): void {
     this.fxI = -1;
     const e = this.entries[i]!;
     if (e.track) {
       this.rows[e.track.slot]!.celebrate();
       for (let j = 0; j < this.docks.length; j++) if (this.dockShip[j] === e.track.tier) this.docks[j]?.shine();
-    } else if (e.dock > 0 && e.ship !== null) {
-      const prev = PREV_TIER[e.ship];
-      this.docks[e.dock - 1]?.arrive(prev === null ? null : getEnemyRecord(this.data, raidTierRecordId(getRaidRules(this.data), prev)).length_m);
+    } else if (e.dock > 0) {
+      const prev = e.ship === null ? undefined : PREV_TIER[e.ship];
+      if (prev !== undefined) this.docks[e.dock - 1]?.arrive(prev === null ? null : getEnemyRecord(this.data, raidTierRecordId(getRaidRules(this.data), prev)).length_m);
     } else {
       const r = storeRaidSquadRect(width);
       const f = this.scene.add.rectangle(r.x, r.y, r.w, r.h, STORE_RAID_ACCENT, STORE_RAID_FLASH_ALPHA).setOrigin(0, 0).setDepth(DEPTH.hud + 0.5);

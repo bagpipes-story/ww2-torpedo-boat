@@ -1,0 +1,330 @@
+// ストアの殴り込みのタブの見せ方の振る舞い（v0.13.1 IP3-4c。見直し「IP3-4b の動き〔点・照らし・影・点滅・交換の瞬間〕はソースの pin だけで、壊れても試験が通る」の直し）:
+// ui/store-raid-panel・store-track-row・store-dock を偽のシーン（tests/store-fake-scene）で動かし、scenes/store-scene の選び（品の順の選べる物へ setSelected・主ボタンの取り消し preview(−1)）と
+// 1 回目の押し（preview(値段)）を同じ順で呼ぶ。押す枠（ui/menu-ui の MenuButton＝Phaser を読む）は FakeButton に置き換える。
+// 見る物: 取り消しで 2 行とも点滅と青が戻る（繰り返しの tween が 0）・選んだドックは薄くならない（照らしの規則を乱数の持ち物で）・入渠の途中に照らしが替わっても艦が字と同じ薄さ・
+// 交換の後の見せ方は registry の値段を作る時に読んで消し、保存できた交換だけ（storeRaidFxPrice）・隊の札の光は隊の札だけ・点のあるタブは交換できる艦級と同じ・改装の値段の色。
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../src/ui/menu-ui', async () => {
+  const kit = await import('./store-fake-scene');
+  return { MenuButton: kit.FakeButton, fitTextEn: (): void => undefined };
+});
+
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { allyTierTextureKey } from '../src/config/ally-tier-art-config';
+import { gameData, getEnemyRecord } from '../src/config/game-data';
+import { raidTierRecordId } from '../src/config/raid-class-upgrades';
+import { getRaidRules } from '../src/config/raid-data';
+import { getRaidAllyCatalogue } from '../src/config/raid-store-data';
+import { DOCK_GHOST_ALPHA } from '../src/config/store-dock-config';
+import { storeDockRect } from '../src/config/store-layout-config';
+import {
+  STORE_RAID_ARRIVE_MS, STORE_RAID_BLINK_ALPHA, STORE_RAID_DIM_SHIP_ALPHA, STORE_RAID_DIM_TEXT_ALPHA, STORE_RAID_FOCUS_TEXT, STORE_RAID_FX_KEY, STORE_RAID_SHINE_TINT, STORE_RAID_SPENT_MS, STORE_RAID_SQUAD_H, storeRaidSquadRect,
+} from '../src/config/store-raid-config';
+import { RAID_TIER_IDS, type RaidTierId } from '../src/core/raid-refit';
+import { SeededRng } from '../src/core/rng';
+import { emptyStoreState, type StoreState } from '../src/core/store';
+import { storeDockGhostTier, storeEntriesOf, storeEntryBuyable, storeEntryState, storeRaidFxPrice, type StoreEntry } from '../src/ui/store-entries';
+import { storeEntriesOfEn, storeEntryStateEn } from '../src/ui/store-entries-en';
+import { FakeButton, FakeScene, type FakeObj } from './store-fake-scene';
+
+// 左の列とドックの行は game-config・menu-ui（DOM と import.meta.env）を読む＝tsconfig.node.json の型検査に入れないよう、名を組んで動的に読む（tests/ally-tier-art と同じ作法）
+interface StorePick {
+  setSelected(v: boolean): void;
+}
+interface StoreDockShip {
+  readonly key: string;
+  readonly lengthM: number;
+  readonly beamM: number;
+}
+interface StoreDockRow {
+  setFocus(f: number): void;
+}
+interface StoreRaidPanel {
+  readonly chips: unknown[];
+  readonly rows: { readonly btn: unknown }[];
+  trackPick(i: number, e: StoreEntry, state: string, stateColor: string): StorePick;
+  dockPick(row: StoreDockRow, e: StoreEntry): StorePick;
+  preview(price: number, k: 0 | 1): void;
+}
+const PANEL = (await import(/* @vite-ignore */ ['..', 'src', 'ui', 'store-raid-panel'].join('/'))) as {
+  StoreRaidPanel: new (scene: unknown, data: typeof gameData, width: number, entries: readonly StoreEntry[], state: StoreState, selected: number, onPick: (i: number) => void) => StoreRaidPanel;
+};
+const DOCK = (await import(/* @vite-ignore */ ['..', 'src', 'ui', 'store-dock'].join('/'))) as {
+  StoreDockRow: new (scene: unknown, spec: object, onTap: () => void) => StoreDockRow;
+  DOCK_FOCUS_NONE: number;
+  DOCK_FOCUS_DIM: number;
+  DOCK_FOCUS_ON: number;
+};
+const { DOCK_FOCUS_NONE, DOCK_FOCUS_DIM, DOCK_FOCUS_ON } = DOCK;
+
+const W = 1280;
+const P = { done: 0, total: 0 };
+const RULES = getRaidRules(gameData);
+const ALLIES = getRaidAllyCatalogue(gameData).allies;
+const IDS = ALLIES.map((a) => a.id);
+/** 字のふだんの色（config/ui-config は game-config〔DOM〕を読む＝型検査に入れないようソースから） */
+const HUD_COLOR = /export const HUD_COLOR = '([^']+)';/.exec(readFileSync(join(__dirname, '..', 'src', 'config', 'ui-config.ts'), 'utf8'))![1]!;
+
+/** 偽のシーンに殴り込みのタブを組む（scenes/store-scene の create・select・resetAction・onAction の 1 回目と同じ順） */
+interface Mounted {
+  readonly scene: FakeScene;
+  readonly panel: StoreRaidPanel;
+  readonly entries: readonly StoreEntry[];
+  readonly docks: StoreDockRow[];
+  /** 品を選ぶ（select: 全部へ setSelected → 主ボタンの取り消し preview(−1)） */
+  select(i: number): void;
+  /** 主ボタンの 1 回目（resetAction → preview(値段)） */
+  press(k?: 0 | 1): void;
+  /** 3 秒が過ぎた（resetAction だけ） */
+  lapse(): void;
+}
+function mount(owned: readonly string[], points: number, selected = 0, fx?: number): Mounted {
+  const scene = new FakeScene();
+  if (fx !== undefined) scene.registry.set(STORE_RAID_FX_KEY, fx);
+  const entries = storeEntriesOf(gameData, 'ally', owned);
+  const state: StoreState = { ...emptyStoreState(), owned: [...owned], points };
+  const picks: StorePick[] = [];
+  const docks: StoreDockRow[] = [];
+  let sel = selected;
+  const select = (i: number): void => {
+    sel = i;
+    picks.forEach((p, k) => p.setSelected(k === i));
+    panel.preview(-1, 0);
+  };
+  const panel = new PANEL.StoreRaidPanel(scene, gameData, W, entries, state, selected, select);
+  const art = (t: RaidTierId | null): StoreDockShip | null => {
+    if (t === null) return null;
+    const rec = getEnemyRecord(gameData, raidTierRecordId(RULES, t));
+    return { key: allyTierTextureKey(t), lengthM: rec.length_m, beamM: rec.beam_m };
+  };
+  entries.forEach((e, i) => {
+    const st = storeEntryState(state, e, P);
+    if (e.dock > 0) {
+      const spec = { rect: storeDockRect(e.dock - 1, W), n: e.dock, cls: String(e.ship), state: st.text, stateColor: '#fff', ship: art(e.ship), ghost: art(storeDockGhostTier(e)), spriteScale: gameData.hitRateModel.world.sprite_scale as number };
+      const row = new DOCK.StoreDockRow(scene, spec, () => select(i));
+      docks.push(row);
+      picks.push(panel.dockPick(row, e));
+      return;
+    }
+    if (e.track) {
+      picks.push(panel.trackPick(i, e, st.text, '#fff'));
+      return;
+    }
+    picks.push(new FakeButton(scene, { ...storeRaidSquadRect(W), name: 'squad' }, () => select(i)));
+  });
+  select(selected);
+  return {
+    scene,
+    panel,
+    entries,
+    docks,
+    select,
+    press: (k: 0 | 1 = 0) => {
+      const e = entries[sel]!;
+      panel.preview(-1, 0);
+      panel.preview(k === 1 ? e.alt!.price : e.price, k);
+    },
+    lapse: () => panel.preview(-1, 0),
+  };
+}
+type RowView = { blinkJ: number; delta: FakeObj; flash: FakeObj; pips: FakeObj[] };
+type DockView = { focus: number; art: FakeObj; texts: FakeObj[]; cls: FakeObj; ghost: FakeObj | null };
+const rowOf = (m: Mounted, s: number): RowView => m.panel.rows[s] as unknown as RowView;
+const dockOf = (m: Mounted, j: number): DockView => m.docks[j] as unknown as DockView;
+const noteOf = (m: Mounted): FakeObj => (m.panel as unknown as { note: FakeObj }).note;
+const tap = (b: unknown): void => (b as FakeButton).tap();
+const trackAt = (m: Mounted, t: RaidTierId, slot: number): number => m.entries.findIndex((e) => e.track?.tier === t && e.track.slot === slot);
+const dockAt = (m: Mounted, n: number): number => m.entries.findIndex((e) => e.dock === n);
+
+describe('確かめる前の見せ方（1 回目の押し）は取り消しで 2 行とも戻る', () => {
+  const CL = ['raid_destroyer_1', 'raid_destroyer_2', 'raid_dock_1_cl'];
+  const cleared = (m: Mounted, why: string): void => {
+    for (const s of [0, 1]) {
+      expect(rowOf(m, s).blinkJ, `${why} 行 ${s}`).toBe(-1);
+      expect(rowOf(m, s).delta.color, `${why} 行 ${s}`).toBe(HUD_COLOR);
+    }
+    expect(m.scene.tweens.alive(true), `${why} 繰り返しの tween`).toBe(0);
+    expect(noteOf(m).visible, `${why} 財布の下`).toBe(false);
+  };
+  it('同じ艦級のもう一方の行・隊の札・同じ艦級のドック・別の艦級のタブ・3 秒の後（見直しの probe: 前の行の点滅が残り続けた）', () => {
+    const m = mount(CL, 200_000);
+    const cl0 = trackAt(m, 'cl', 0);
+    const cl1 = trackAt(m, 'cl', 1);
+    m.select(cl0);
+    m.press();
+    expect(rowOf(m, 0).blinkJ).toBe(0);
+    expect(rowOf(m, 0).delta.color).toBe(STORE_RAID_FOCUS_TEXT);
+    expect(m.scene.tweens.alive(true)).toBe(1);
+    expect(noteOf(m).visible).toBe(true);
+    tap(m.panel.rows[1]!.btn); // 同じ艦級のもう一方の行
+    expect(m.entries[cl1]!.track!.slot).toBe(1);
+    cleared(m, 'もう一方の行');
+    m.scene.advance(5_000);
+    cleared(m, '5 秒の後');
+    m.press(); // 行 1 の 1 回目 → 隊の札
+    expect(rowOf(m, 1).blinkJ).toBe(0);
+    m.select(0);
+    cleared(m, '隊の札');
+    m.select(cl0);
+    m.press(); // → 同じ艦級（軽巡）のドック
+    m.select(dockAt(m, 1));
+    cleared(m, '同じ艦級のドック');
+    m.select(cl0);
+    m.press(); // → 別の艦級のタブ
+    tap(m.panel.chips[0]);
+    cleared(m, '駆逐艦のタブ');
+    m.select(cl0);
+    m.press();
+    m.lapse(); // 3 秒が過ぎた
+    cleared(m, '3 秒の後');
+  });
+  it('ドックの影の点滅も選びを替えると止まる（配備の後の影の現れの途中に押しても、点滅はいつもの α から）', () => {
+    const m = mount(CL, 200_000, dockAt(mount(CL, 0), 2), 15_500);
+    expect(dockOf(m, 1).ghost?.visible).toBe(true);
+    m.scene.advance(100); // 影の現れ（delay 600）の途中＝影の α は 0
+    m.press();
+    expect(m.scene.tweens.alive(true)).toBe(1);
+    let lo = 1;
+    for (let k = 0; k < 40; k++) {
+      m.scene.advance(50);
+      lo = Math.min(lo, dockOf(m, 1).ghost!.alpha);
+    }
+    expect(lo).toBeGreaterThanOrEqual(DOCK_GHOST_ALPHA * STORE_RAID_BLINK_ALPHA - 1e-9); // 点滅はいつもの α から（0 からではない）
+    m.select(0);
+    expect(m.scene.tweens.alive(true)).toBe(0);
+    expect(dockOf(m, 1).ghost?.visible).toBe(false);
+  });
+});
+
+describe('照らし: 選んだドックは薄くならない', () => {
+  const expectFocus = (m: Mounted, i: number, why: string): void => {
+    const e = m.entries[i]!;
+    const ships = m.entries.filter((x) => x.dock > 0).map((x) => x.ship);
+    const picked = e.track !== null || e.dock > 0;
+    const t: RaidTierId = e.track ? e.track.tier : e.ship ?? 'dd';
+    const any = picked && ships.includes(t);
+    ships.forEach((s, j) => {
+      const want = !any ? DOCK_FOCUS_NONE : s === t ? DOCK_FOCUS_ON : e.dock === j + 1 ? DOCK_FOCUS_NONE : DOCK_FOCUS_DIM;
+      const d = dockOf(m, j);
+      expect(d.focus, `${why} ドック ${j + 1}`).toBe(want);
+      expect(d.art.alpha, `${why} ドック ${j + 1} の艦`).toBe(want === DOCK_FOCUS_DIM ? STORE_RAID_DIM_SHIP_ALPHA : 1);
+      for (const x of d.texts) expect(x.alpha, `${why} ドック ${j + 1} の字`).toBe(want === DOCK_FOCUS_DIM ? STORE_RAID_DIM_TEXT_ALPHA : 1);
+      if (e.dock === j + 1) expect(d.focus, `${why} 選んだドック`).not.toBe(DOCK_FOCUS_DIM);
+    });
+  };
+  it('第 1 ドックに駆逐艦・第 2 ドックを押す（見直しの probe: 選んだ第 2 ドックが α 0.4 になった）', () => {
+    const m = mount(['raid_destroyer_1'], 0);
+    m.select(dockAt(m, 2));
+    expect(dockOf(m, 1).focus).toBe(DOCK_FOCUS_NONE);
+    expect(dockOf(m, 1).art.alpha).toBe(1);
+    expect(dockOf(m, 0).focus).toBe(DOCK_FOCUS_ON);
+    expect([dockOf(m, 2).focus, dockOf(m, 3).focus]).toEqual([DOCK_FOCUS_DIM, DOCK_FOCUS_DIM]);
+  });
+  it('乱数の持ち物 60 × どの札を選んでも規則のとおり（隊の札は元のまま・その艦級がドックにいなければ元のまま）', () => {
+    const r = new SeededRng(61);
+    for (let n = 0; n < 60; n++) {
+      const owned = IDS.filter(() => r.next() < 0.45);
+      const m = mount(owned, 50_000);
+      for (let i = 0; i < m.entries.length; i++) {
+        m.select(i);
+        expectFocus(m, i, `${n} ${m.entries[i]!.id}`);
+      }
+    }
+  });
+  it('配備の入渠の途中に艦級を替えても、艦は字と同じ薄さになる（見直しの probe: 入渠の tween が α を 1 へ運び、薄い字の横で艦だけ明るく残った）', () => {
+    const owned = ['raid_destroyer_1', 'raid_destroyer_2', 'raid_dock_1_cl'];
+    const m = mount(owned, 50_000, dockAt(mount(owned, 0), 2), 15_500);
+    expect(m.scene.registry.has(STORE_RAID_FX_KEY)).toBe(false);
+    m.scene.advance(100);
+    expect(dockOf(m, 1).art.alpha).toBeGreaterThan(0);
+    expect(dockOf(m, 1).art.alpha).toBeLessThan(1);
+    m.select(trackAt(m, 'cl', 0)); // 軽巡を見る: 第 1 ドック（軽巡）が青・第 2 ドック（いま入った駆逐艦）は薄く
+    expect(dockOf(m, 1).focus).toBe(DOCK_FOCUS_DIM);
+    m.scene.advance(STORE_RAID_ARRIVE_MS + 400);
+    expect(dockOf(m, 1).art.alpha).toBeCloseTo(STORE_RAID_DIM_SHIP_ALPHA, 6);
+    expect(dockOf(m, 1).texts.map((x) => x.alpha)).toEqual([STORE_RAID_DIM_TEXT_ALPHA, STORE_RAID_DIM_TEXT_ALPHA, STORE_RAID_DIM_TEXT_ALPHA]);
+    m.select(trackAt(m, 'dd', 0));
+    expect(dockOf(m, 1).art.alpha).toBe(1);
+    expect(m.scene.tweens.alive()).toBe(0);
+  });
+});
+
+describe('交換の後の見せ方（registry の値段・保存できた交換だけ）', () => {
+  it('storeRaidFxPrice: 味方の品を交換して保存できた時だけ値段・保存できない・断られた・艇の装備は null', () => {
+    const ally = storeEntriesOf(gameData, 'ally', [])[0]!;
+    const gear = storeEntriesOf(gameData, 'gear')[0]!;
+    expect(storeRaidFxPrice({ ok: true, saved: true }, ally, 7_500)).toBe(7_500);
+    expect(storeRaidFxPrice({ ok: true, saved: false }, ally, 7_500)).toBeNull();
+    expect(storeRaidFxPrice({ ok: false }, ally, 7_500)).toBeNull();
+    expect(storeRaidFxPrice({ ok: true, saved: true }, gear, 3_000)).toBeNull();
+    // ストアの画面は保存できた交換だけ registry に置く（見直しの probe: 保存できなかった交換で「−12,000 点」と光が出た）
+    const s = readFileSync(join(__dirname, '..', 'src', 'scenes', 'store-scene.ts'), 'utf8');
+    expect(s).toContain('    const fx = storeRaidFxPrice(r, e, price);');
+    expect(s).toContain('    if (fx !== null) this.registry.set(STORE_RAID_FX_KEY, fx);');
+    expect(s.match(/registry\.set\(STORE_RAID_FX_KEY/g)?.length).toBe(1);
+  });
+  it('値段が無ければ何も起きない・あれば作る時に読んで消し、財布の下の「−N 点」は昇って消え tween は残らない', () => {
+    const owned = ['raid_destroyer_1', 'raid_dock_1_cl', 'raid_cl_repair'];
+    const plain = mount(owned, 0, trackAt(mount(owned, 0), 'cl', 1));
+    expect(noteOf(plain).visible).toBe(false);
+    expect(rowOf(plain, 1).flash.visible).toBe(false);
+    expect(plain.scene.tweens.list.length).toBe(0);
+    const m = mount(owned, 0, trackAt(mount(owned, 0), 'cl', 1), 12_000);
+    expect(m.scene.registry.has(STORE_RAID_FX_KEY)).toBe(false);
+    expect(noteOf(m).visible).toBe(true);
+    expect(noteOf(m).text).toBe('−12,000 点');
+    expect(rowOf(m, 1).flash.visible).toBe(true);
+    expect(rowOf(m, 1).pips[0]!.scale).toBeGreaterThan(1); // 持った段（Lv1）の印が跳ねる
+    expect(dockOf(m, 0).art.tint).toBe(STORE_RAID_SHINE_TINT); // 軽巡のドックが光る
+    m.scene.advance(STORE_RAID_SPENT_MS + 200);
+    expect([noteOf(m).visible, rowOf(m, 1).flash.visible, dockOf(m, 0).art.tint, rowOf(m, 1).pips[0]!.scale]).toEqual([false, false, null, 1]);
+    expect(m.scene.tweens.alive()).toBe(0);
+  });
+  it('隊の札の光は隊の札だけ（見直しの probe: 未配備のドックに値段が付くと、幅 0 の隊の札の四角が画面の外 x −609 に光った）', () => {
+    const squad = mount([], 0, 0, 7_500);
+    const flashes = (m: Mounted): FakeObj[] => m.scene.objects.filter((o) => o.kind === 'rect' && o.h === STORE_RAID_SQUAD_H && o.y === storeRaidSquadRect(W).y); // 強化の行の光も 64 px
+    expect(flashes(squad).map((o) => [o.x, o.y])).toEqual([[storeRaidSquadRect(W).x, storeRaidSquadRect(W).y]]);
+    const m = mount(['raid_destroyer_1'], 0, dockAt(mount(['raid_destroyer_1'], 0), 2), 15_500);
+    expect(m.entries[dockAt(m, 2)]!.ship).toBeNull();
+    expect(flashes(m)).toEqual([]);
+    expect(m.scene.objects.every((o) => o.x >= 0)).toBe(true);
+  });
+});
+
+describe('交換できる点・改装の値段の色', () => {
+  it('点のあるタブは、その艦級の強化の行のどれかが今の点で交換できる艦級と同じ（乱数の持ち物 120 × 点 3 つ）', () => {
+    const r = new SeededRng(67);
+    for (let n = 0; n < 120; n++) {
+      const owned = IDS.filter(() => r.next() < 0.4);
+      for (const points of [0, 14_000, 999_999]) {
+        const m = mount(owned, points);
+        const st: StoreState = { ...emptyStoreState(), owned: [...owned], points };
+        const want = RAID_TIER_IDS.filter((t) => m.entries.some((e) => e.track?.tier === t && storeEntryBuyable(st, e)));
+        const got = RAID_TIER_IDS.filter((t) => m.scene.named(`class-dot-${t}`) !== undefined);
+        expect(got, `${n} ${points}`).toEqual(want);
+      }
+    }
+  });
+  it('値段の色が赤（poor）なら交換できず、値段の色（price）なら交換できる（日本語と英語・乱数の持ち物 300）。重巡のドックは水上機母艦が交換できれば赤にしない', () => {
+    const r = new SeededRng(71);
+    for (let n = 0; n < 300; n++) {
+      const owned = IDS.filter(() => r.next() < 0.45);
+      const st: StoreState = { ...emptyStoreState(), owned: [...owned], points: Math.floor(r.next() * 60_000) };
+      const en = storeEntriesOfEn(gameData, 'ally', owned);
+      storeEntriesOf(gameData, 'ally', owned).forEach((e, k) => {
+        for (const tone of [storeEntryState(st, e, P).tone, storeEntryStateEn(st, en[k]!, P).tone]) {
+          if (tone === 'price' || tone === 'poor') expect(tone === 'price', `${e.id} ${st.points}`).toBe(storeEntryBuyable(st, e));
+        }
+      });
+    }
+    const ca = ['raid_destroyer_1', 'raid_dock_1_cl', 'raid_dock_1_ca'];
+    const st: StoreState = { ...emptyStoreState(), owned: ca, points: 35_000 };
+    const dock = storeEntriesOf(gameData, 'ally', ca).find((e) => e.dock === 1)!;
+    expect([dock.ship, dock.price, dock.alt?.price]).toEqual(['ca', 42_000, 30_000]);
+    expect(storeEntryState(st, dock, P).tone).toBe('price');
+    expect(storeEntryStateEn(st, storeEntriesOfEn(gameData, 'ally', ca).find((e) => e.dock === 1)!, P).tone).toBe('price');
+    expect(storeEntryState({ ...st, points: 29_999 }, dock, P).tone).toBe('poor');
+  });
+});

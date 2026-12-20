@@ -12,7 +12,7 @@ import {
   STORE_ACTION_PX, STORE_DESC_PX, STORE_DESC_WRAP, STORE_GRID_COL_W, STORE_LEAD_PX, STORE_LEAD_TABS_Y, STORE_ALLY_LEAD_JA, STORE_MARGIN, STORE_TITLE_X, storeActionRect, storeDockRect, storeGridLeft, storeWalletAnchor, type Rect,
 } from '../src/config/store-layout-config';
 import {
-  STORE_RAID_CHIP_GAP, STORE_RAID_CHIP_H, STORE_RAID_CHIP_PAD_X, STORE_RAID_CHIP_PX, STORE_RAID_CHIP_SUB_PX, STORE_RAID_CHIP_W, STORE_RAID_HEADER_DX, STORE_RAID_HEADER_PX, STORE_RAID_HEADER_W, STORE_RAID_HEADER_Y,
+  STORE_RAID_CHIP_GAP, STORE_RAID_CHIP_H, STORE_RAID_CHIP_PAD_X, STORE_RAID_CHIP_PX, STORE_RAID_CHIP_SUB_PX, STORE_RAID_CHIP_W, STORE_RAID_DOT_STROKE, STORE_RAID_HEADER_DX, STORE_RAID_HEADER_PX, STORE_RAID_HEADER_W, STORE_RAID_HEADER_Y,
   STORE_RAID_LOCKED_JA, STORE_RAID_MAX_JA, STORE_RAID_PIPS, STORE_RAID_PIP_DX, STORE_RAID_PIP_PITCH, STORE_RAID_PIP_SIZE, STORE_RAID_ROW_DELTA_DY, STORE_RAID_ROW_NAME_DY, STORE_RAID_ROW_PAD_X, STORE_RAID_ROW_STATE_PX,
   STORE_RAID_ROW_STATE_W, STORE_RAID_ROW_TEXT_W, STORE_RAID_SPENT_DY, STORE_RAID_SPENT_PX, STORE_RAID_SPENT_RISE, storeRaidAfterJa, storeRaidBottom, storeRaidChipRect, storeRaidChipSubJa, storeRaidDotRect, storeRaidHeaderJa,
   storeRaidPageRect, storeRaidRowRect, storeRaidSpentJa, storeRaidSquadRect, storeTrackGotoJa, storeTrackNeedsJa,
@@ -41,6 +41,7 @@ const digits = (s: string): string[] => s.match(/\d+/g) ?? [];
 const MIN_SCALE = Number(/EN_FIT_MIN_SCALE = ([\d.]+);/.exec(src('config/lang-config.ts'))![1]);
 const MENU_PAD_X = Number(/MENU_PAD_X = (\d+);/.exec(src('config/menu-config.ts'))![1]);
 const MENU_SUB_PX = Number(/MENU_SUB_PX = (\d+);/.exec(src('config/menu-config.ts'))![1]);
+const MENU_TWO_LINE_DY = Number(/MENU_TWO_LINE_DY = (\d+);/.exec(src('config/menu-config.ts'))![1]);
 /** 英語の縮め（fitTextEn）: 幅 w に入れた時の字の大きさ（入らなければ 0） */
 function fitPx(s: string, px: number, w: number): number {
   const tw = textWidthPx(s, px);
@@ -84,12 +85,14 @@ describe('置き方（論理幅 1,280〜1,584 の 8 刻み）', () => {
       for (let d = 0; d < 4; d++) expect(overlap(page, storeDockRect(d, w)), `${w} ${d}`).toBe(false);
       expect(page.x, `${w}`).toBeGreaterThanOrEqual(STORE_MARGIN / 2);
       expect(page.y + page.h, `${w}`).toBeLessThanOrEqual(storeRaidBottom(4));
-      // 交換できる点: タブの右上の角（タブの内の右端・隊の札にかからない・題の字の上端〔中心 − 大きさの半分〕より上・隣のタブにかからない）
+      // 交換できる点: タブの右上の角（タブの内の右端・縁の線を入れて隊の札にかからない・題の字の箱〔Text の高さ＝大きさの 1.2 倍。中心はタブの中心 − 2 行の間〕の上端から 2 px 以上・隣のタブにかからない）。
+      // IP3-4c: 前は字の上端を「中心 − 大きさの半分」と見て、幅いっぱいの題（水上機母艦・Destroyer）の字の箱に 2 px かかっていた
       chips.forEach((c, k) => {
         const dot = storeRaidDotRect(k, w);
+        const titleTop = c.y + c.h / 2 - MENU_TWO_LINE_DY - (1.2 * STORE_RAID_CHIP_PX) / 2;
         expect(dot.x >= c.x && dot.x + dot.w <= c.x + c.w, `${w} ${k}`).toBe(true);
-        expect(dot.y, `${w} ${k}`).toBeGreaterThan(sq.y + sq.h);
-        expect(dot.y + dot.h, `${w} ${k}`).toBeLessThanOrEqual(c.y + c.h / 2 - 16 - STORE_RAID_CHIP_PX / 2);
+        expect(dot.y - STORE_RAID_DOT_STROKE / 2, `${w} ${k}`).toBeGreaterThan(sq.y + sq.h);
+        expect(dot.y + dot.h + 2, `${w} ${k}`).toBeLessThanOrEqual(titleTop);
         chips.forEach((o, j) => j !== k && expect(overlap(dot, o), `${w} ${k} ${j}`).toBe(false));
       });
       for (let d = 0; d < 4; d++) expect(storeDockRect(d, w).x + storeDockRect(d, w).w, `${w}`).toBeLessThanOrEqual(w - STORE_MARGIN);
@@ -345,7 +348,7 @@ describe('配線（ソース）', () => {
     const s = src('scenes/store-scene.ts');
     expect(s).toContain('    if (ally) this.raid = new StoreRaidPanel(this, data, GAME_WIDTH, this.entries, this.state, this.selected, (i) => this.select(i));\n');
     // IP3-4b: 交換の後の 1 回（味方の品だけ registry に値段）・1 回目の押しと取り消しの preview・まだの艦級の goto・ドックの影の段は開く時に描く
-    expect(s).toContain('    if (r.ok && e.ally) this.registry.set(STORE_RAID_FX_KEY, price);');
+    expect(s).toContain('    const fx = storeRaidFxPrice(r, e, price);'); // IP3-4c: 保存できた交換だけ（振る舞いは tests/store-raid-fx）
     expect(s).toContain('      this.raid?.preview(price, k);\n      return;\n');
     expect(s).toContain('    a.layout(e.alt !== null);\n    this.raid?.preview(-1, 0);\n');
     expect(s).toContain("    if (v.act === 'goto') return this.select(this.entries.findIndex((x) => x.dock === v.dock));");

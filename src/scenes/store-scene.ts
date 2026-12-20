@@ -33,7 +33,7 @@ import type { StoreState } from '../core/store';
 import { raidIsOpen } from '../systems/raid-entry';
 import { loadStoreState, purchaseStoreAlly, purchaseStoreItem, setStoreItemEquipped } from '../systems/store-storage';
 import { MenuButton, addBuildLabel, menuWrapStyle } from '../ui/menu-ui';
-import { STORE_TABS, storeAllyHintJa, storeDockArtTiers, storeDockGhostTier, storeEntriesOf, storeEntryAction, storeEntryState, storeRefitAction, type StoreEntry, type StoreTab } from '../ui/store-entries';
+import { STORE_TABS, storeAllyHintJa, storeDockArtTiers, storeDockGhostTier, storeEntriesOf, storeEntryAction, storeEntryState, storeRaidFxPrice, storeRefitAction, type StoreEntry, type StoreTab } from '../ui/store-entries';
 import { storeAllyHintEn, storeEntriesOfEn, storeEntryActionEn, storeEntryStateEn, storeRefitActionEn } from '../ui/store-entries-en';
 import { formatPoints, walletJa, type StoreCardTone } from '../ui/store-texts';
 import { walletEn } from '../ui/store-texts-en';
@@ -251,7 +251,8 @@ export class StoreScene extends Phaser.Scene {
       return;
     }
     const r = e.ally ? purchaseStoreAlly(data, id) : purchaseStoreItem(data, id);
-    if (r.ok && e.ally) this.registry.set(STORE_RAID_FX_KEY, price); // IP3-4b: 作り直しの後の 1 回の見せ方（ui/store-raid-panel が読んで消す）
+    const fx = storeRaidFxPrice(r, e, price); // IP3-4b: 作り直しの後の 1 回の見せ方（ui/store-raid-panel が読んで消す）。IP3-4c: 保存できた交換だけ
+    if (fx !== null) this.registry.set(STORE_RAID_FX_KEY, fx);
     this.rebuild(r.ok && !r.saved ? pick(STORE_SAVE_FAILED_JA, STORE_EN.saveFailed) : '');
   }
 

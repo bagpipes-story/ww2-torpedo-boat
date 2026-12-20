@@ -156,12 +156,28 @@ export function storeEntryState(s: StoreState, e: StoreEntry, progress: { readon
   const a = e.ally!;
   // v0.13.1 S2: 配備したドックは 改装済み（最終段）か 改装 N 点（足りなければ short）
   if (e.ship === 'bb' || e.ship === 'av') return { text: DOCK_REFITTED_JA, tone: 'on' };
-  if (e.ship !== null && a.kind === 'refit') return { text: dockRefitStateJa(formatPoints(a.price)), tone: s.points >= a.price ? 'price' : 'poor' };
+  if (e.ship !== null && a.kind === 'refit') return { text: dockRefitStateJa(formatPoints(a.price)), tone: storeRefitTone(s, e, a) };
   if (e.track && e.track.level === e.track.levels) return { text: STORE_RAID_MAX_JA, tone: 'max' }; // IP3-4b: みな持っている鎖は金の「最大」
   if (s.owned.includes(a.id)) return { text: e.dock > 0 ? DOCK_DEPLOYED_JA : STORE_ALLY_HAVE_JA, tone: 'on' };
   if (raidAllyLocked(s.owned, a)) return { text: `${e.requiresNameJa}の後`, tone: 'short' };
   if (e.track && !e.track.open) return { text: `${formatPoints(a.price)} 点`, tone: 'short' }; // v0.13.1 IP3-4b: まだ届いていない艦級は値段を灰で（先の計画が立つ）
   return { text: `${formatPoints(a.price)} 点`, tone: s.points >= a.price ? 'price' : 'poor' }; // IP3-4b: 足りない値段は赤（灰は「前の品の後」「まだ届いていない」）
+}
+
+/**
+ * 配備したドックの改装の値段の色（IP3-4c）: どちらかの改装が今の点で交換できれば値段の色・どちらも足りなければ赤（重巡のドックは 2 つ目＝水上機母艦の改装も見る。
+ * 戦艦 42,000 が足りなくても水上機母艦 30,000 が交換できる間は赤にしない＝主ボタンの 2 つ目が押せる）
+ */
+export function storeRefitTone(s: StoreState, e: StoreEntry, a: RaidAlly): StoreCardTone {
+  return s.points >= Math.min(a.price, e.alt?.price ?? a.price) ? 'price' : 'poor';
+}
+
+/**
+ * 交換の後の見せ方の値段（IP3-4b の registry の値。IP3-4c: 味方の品を交換して保存できた時だけ＝保存できなかった交換は何も起きていない〔作り直すと持ち物も財布も前のまま〕ので、
+ * 「−N 点」・光・入渠を見せない）。無ければ null
+ */
+export function storeRaidFxPrice(r: { readonly ok: boolean; readonly saved?: boolean }, e: StoreEntry, price: number): number | null {
+  return r.ok && r.saved === true && e.ally !== null ? price : null;
 }
 
 /**
