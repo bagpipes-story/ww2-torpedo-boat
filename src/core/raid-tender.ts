@@ -6,7 +6,10 @@
 //   先の standoff_lookahead_s 実秒の間に敵の艦（沈み始めていない全部）へ一番近づく距離で比べ、今の選びより standoff_hysteresis_m 以上遠い選びがある時だけ替える。
 //   艦の先の位置は今の速さと向きのまま（世界と同じ秒＝実秒 × time_scale の世界の秒で進む）・母艦は周の上を最大速力 × speed_factor で進む。
 //   周の上の lead_m 先の点へ向かい、repel_m の内の艦から離れる向き（重み ((repel − d) ÷ repel)²）へ逆らう分を捨てて repel_weight 倍を足す（core/raid-edge の縁の回避はその後）。
-//   とどまる時は hold_speed_factor の速さ（艦が repel_m の内にいれば全速）。出発の向きは艇と同じ（艦隊から離れる向きで出す案は、鏡の夜に南東の角へ入って
+//   とどまる時は hold_speed_factor の速さ。とどまる時に艦が repel_m の内にいれば、離れる向きだけ（縁の外へ向かう分を捨てた向き。raidTenderFleeDeg）へ全速で
+//   （艦首がまだ艦の側を向いている間は hold_speed_factor の速さで小さく回る）、
+//   捨てた後に何も残らない（角で追い詰められた）なら止まる（見直しの指摘: 前は今の向き ＋ 離れる向き ＋ 縁の内寄せで、向かう向きが今の向きに戻らず全速で回り続け、
+//   角の近くで離れるはずの艦へ艇首を向けた。選びの比べはとどまるを止まった母艦で数えるので、動きは比べより悪くならない＝離れるか止まる）。出発の向きは艇と同じ（艦隊から離れる向きで出す案は、鏡の夜に南東の角へ入って
 //   角で追い詰められ、18 面で母艦の沈む夜が 25 → 36%・勝ちが 29 → 19% に悪くなったのでやめた。N 100 の探り）。
 import { clampToBounds } from './boat-motion';
 import { raidEdgeHeading, raidEdgeMargin } from './raid-edge';
@@ -14,6 +17,7 @@ import type { RaidTenderRule } from './raid-refit';
 import type { BoatState } from './boat-motion';
 import type { RaidAlly, RaidAllyTier, RaidWorld } from './raid-types';
 import { steerShip } from './ship-ai';
+import { wrapDeg360 } from './units';
 
 /** 周の向き: −1 反時計回り・0 とどまる・+1 時計回り（画面は y が下＝北の辺を東へ・東の辺を南へ・南の辺を西へ・西の辺を北へが時計回り） */
 export const TENDER_DIRS = 3;
@@ -112,6 +116,17 @@ export function raidRepelSteer(ux: number, uy: number, rx: number, ry: number, w
 }
 
 /**
+ * とどまる時に repel_m の内に艦がいる時の向き（度。0＝北・時計回り）: 離れる向き (rx, ry) の、縁から margin の内で外へ向かう分を捨てた向き。
+ * 捨てた後に何も残らなければ（角で追い詰められ、どの向きも艦へ寄る）NaN＝止まる。縁の外へ向かう分が無いので core/raid-edge の縁の回避（内寄せ）を通さない
+ */
+export function raidTenderFleeDeg(x: number, y: number, rx: number, ry: number, w: number, h: number, margin: number): number {
+  if ((x < margin && rx < 0) || (x > w - margin && rx > 0)) rx = 0;
+  if ((y < margin && ry < 0) || (y > h - margin && ry > 0)) ry = 0;
+  if (rx * rx + ry * ry < 1e-12) return NaN;
+  return wrapDeg360((Math.atan2(rx, -ry) * 180) / Math.PI);
+}
+
+/**
  * 3 つの選びの先の一番近づく距離 m を out[0..2]（反時計回り・とどまる・時計回り）へ。pts は母艦の先の点（選び × samples × 2）の作業用。
  * 艦の速度は艦ごとに 1 回（三角関数）
  */
@@ -161,8 +176,16 @@ export function raidTenderScores(
   for (let d = 0; d < TENDER_DIRS; d++) out[d] = Math.sqrt(out[d]!);
 }
 
-/** 水上機母艦の 1 ステップ（撃たない。core/raid-ally の stayBack の段） */
-export function stepRaidTender(w: RaidWorld, a: RaidAlly, tr: RaidAllyTier, dt: number): void {
+/** 母艦の向かう針路（度）と速さ m/s（raidTenderCommand の出口。w.scratch.tenderCmd） */
+export interface RaidTenderCmd {
+  headingDeg: number;
+  speedMps: number;
+}
+
+/**
+ * 今の周の向き a.tenderDir での母艦の向かう針路と速さを out へ（縁の回避の後＝steerShip へ渡す値）。世界は変えない（tests が世界のどの状態でも確かめる）
+ */
+export function raidTenderCommand(w: RaidWorld, a: RaidAlly, tr: RaidAllyTier, out: RaidTenderCmd): void {
   const su = w.setup;
   const kit = a.kit;
   const rule = su.rules.allies.refits.av;
@@ -172,9 +195,6 @@ export function stepRaidTender(w: RaidWorld, a: RaidAlly, tr: RaidAllyTier, dt: 
   const margin = raidEdgeMargin(kit.boundsMarginM, tr.edgeMarginM, v, kit.ai.turnRateDegS);
   const st = a.state;
   const s0 = raidPerimS(st.x, st.y, bw, bh, margin);
-  const sc = w.scratch.tenderScore;
-  raidTenderScores(w, st.x, st.y, s0, v, margin, rule, w.scratch.tenderPts, sc);
-  a.tenderDir = raidTenderPick(a.tenderDir, sc[0]!, sc[1]!, sc[2]!, rule.standoffHysteresisM);
   // 周の上の lead_m 先の点（とどまる時は周の上の今の点）へ
   const pt = w.scratch.pt;
   raidPerimPoint(s0 + a.tenderDir * rule.leadM, bw, bh, margin, pt);
@@ -205,10 +225,41 @@ export function stepRaidTender(w: RaidWorld, a: RaidAlly, tr: RaidAllyTier, dt: 
     ry += (ey / d) * k;
   }
   const near = rx !== 0 || ry !== 0;
+  out.speedMps = v;
+  if (a.tenderDir === 0 && near) {
+    // とどまる時に艦が近い: 離れる向きだけへ全速（角で追い詰められたら止まる）
+    out.headingDeg = raidTenderFleeDeg(st.x, st.y, rx, ry, bw, bh, margin);
+    if (Number.isNaN(out.headingDeg)) {
+      out.headingDeg = st.headingDeg;
+      out.speedMps = 0;
+    } else if (Math.sin((st.headingDeg * Math.PI) / 180) * rx - Math.cos((st.headingDeg * Math.PI) / 180) * ry < 0) {
+      // 艦首がまだ艦の側を向いている間は hold_speed_factor の速さで小さく回る（全速の大きな輪で艦へ寄らない）
+      out.speedMps = v * rule.holdSpeedFactor;
+    }
+    return;
+  }
   raidRepelSteer(ux, uy, rx, ry, rule.repelWeight, pt);
-  let heading = Math.abs(pt.x) + Math.abs(pt.y) < 1e-6 ? st.headingDeg : (Math.atan2(pt.x, -pt.y) * 180) / Math.PI;
-  heading = raidEdgeHeading(st.x, st.y, heading, bw, bh, margin);
-  const speed = a.tenderDir === 0 && !near ? v * rule.holdSpeedFactor : v;
-  steerShip(st, heading, speed, kit.ai.turnRateDegS, kit.ai.accelMps2, dt);
+  const heading = Math.abs(pt.x) + Math.abs(pt.y) < 1e-6 ? st.headingDeg : (Math.atan2(pt.x, -pt.y) * 180) / Math.PI;
+  out.headingDeg = raidEdgeHeading(st.x, st.y, heading, bw, bh, margin);
+  if (a.tenderDir === 0) out.speedMps = v * rule.holdSpeedFactor;
+}
+
+/** 水上機母艦の 1 ステップ（撃たない。core/raid-ally の stayBack の段） */
+export function stepRaidTender(w: RaidWorld, a: RaidAlly, tr: RaidAllyTier, dt: number): void {
+  const su = w.setup;
+  const kit = a.kit;
+  const rule = su.rules.allies.refits.av;
+  const bw = su.bounds.width;
+  const bh = su.bounds.height;
+  const v = kit.ai.maxSpeedMps * tr.speedFactor;
+  const margin = raidEdgeMargin(kit.boundsMarginM, tr.edgeMarginM, v, kit.ai.turnRateDegS);
+  const st = a.state;
+  const s0 = raidPerimS(st.x, st.y, bw, bh, margin);
+  const sc = w.scratch.tenderScore;
+  raidTenderScores(w, st.x, st.y, s0, v, margin, rule, w.scratch.tenderPts, sc);
+  a.tenderDir = raidTenderPick(a.tenderDir, sc[0]!, sc[1]!, sc[2]!, rule.standoffHysteresisM);
+  const cmd = w.scratch.tenderCmd;
+  raidTenderCommand(w, a, tr, cmd);
+  steerShip(st, cmd.headingDeg, cmd.speedMps, kit.ai.turnRateDegS, kit.ai.accelMps2, dt);
   clampToBounds(st, su.bounds, kit.boundsMarginM);
 }

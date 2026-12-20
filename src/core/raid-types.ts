@@ -424,6 +424,8 @@ export interface RaidWorld {
     readonly input: BoatInput; readonly vel: { x: number; y: number }; readonly hit: HitOutcome; readonly far: BoatState; readonly pt: { x: number; y: number };
     /** v0.13.1 IP4: 水上機母艦の先の点（3 つの選び × standoff_samples × 2）と 3 つの選びの一番近づく距離（core/raid-tender。母艦のいない夜も同じ大きさで作る） */
     readonly tenderPts: Float64Array; readonly tenderScore: Float64Array;
+    /** v0.13.1 IP4 の見直し: 水上機母艦の向かう針路と速さ（core/raid-tender の raidTenderCommand の出口） */
+    readonly tenderCmd: { headingDeg: number; speedMps: number };
   };
   /** unit の数（艇 ＋ 味方の駆逐艦） */
   readonly units: number;
