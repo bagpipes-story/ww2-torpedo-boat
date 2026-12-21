@@ -50,19 +50,19 @@ const BEFORE: Readonly<Record<number, string>> = {
   10: 'f06dd2f47f0c8b7a',
 };
 
-/** v0.13.1 IP4-4 の後の指紋（今の data＝開戦 6 秒は艦が撃たない・3 面と 4 面の旗艦の沈む本数 7・23。面 → 3 つの編成 × 2 つの seed の記録の写し・1 と 9 面の位置の跡） */
+/** v0.13.1 IP4-4 の後の指紋（今の data＝開戦 6 秒は艦が撃たない・3 面と 4 面の旗艦の沈む本数 7・23。IP4-4b で取り直した＝撃たない間も探照灯の点灯遅れを数える・8 面の沈む本数 10。面 → 3 つの編成 × 2 つの seed の記録の写し・1 と 9 面の位置の跡） */
 const NOW: Readonly<Record<number, string>> = {
-  1: '0b9f08790d46d8af',
-  2: '16e053866f3522e5',
-  3: '012152ce84bf468a',
-  4: 'ff286649d4e4465d',
-  5: '543c6feb44e3df71',
-  6: 'e5221b7885992275',
-  7: '8e5ec7f685d0d255',
-  8: '9ad32432ded1d06a',
-  9: '13157b33c90365bd',
+  1: '9c786008c0937dfa',
+  2: '58c5d5fbce2c7128',
+  3: 'dcb1272c3ed09942',
+  4: '62211be36c5ba025',
+  5: 'a904999934032034',
+  6: '1f77affea67282fc',
+  7: '2b02512dc75eb305',
+  8: '6c4ac55d1a85e955',
+  9: '0c745a51e7c138c7',
 };
-const NOW_TRACE: Readonly<Record<number, string>> = { 1: '6573e5af3407fee6', 9: '76b7d724d81683d5' };
+const NOW_TRACE: Readonly<Record<number, string>> = { 1: '4cded01380d8a953', 9: '657295a7f4c4c551' };
 
 function traceHash(setup: RaidSetup): string {
   const w = raidWorld(4, 2, 'auto', 7, setup);

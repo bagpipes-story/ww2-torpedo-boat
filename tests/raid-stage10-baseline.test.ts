@@ -47,8 +47,8 @@ const DATA0 = raidDataWith(raidBeforeOpenFire);
 const RULES0 = validateRaid(DATA0);
 const SETUP10_0 = buildRaidSetup(DATA0, 10, RULES0);
 
-/** v0.13.1 IP4-4 の後の指紋（今の data＝開戦 6 秒は艦が撃たない） */
-const NOW = { nights: 'ed14da780cc1fd97', trace: 'f26dc07ecc61979d' };
+/** v0.13.1 IP4-4 の後の指紋（今の data＝開戦 6 秒は艦が撃たない。IP4-4b で取り直した＝撃たない間も探照灯の点灯遅れを数える） */
+const NOW = { nights: '63036348088eaa2e', trace: '1d7e2509dfc9eab5' };
 
 function nightsHash(setup: RaidSetup): string {
   const rows: unknown[] = [];

@@ -12,25 +12,32 @@ import { RAID_RULES, raidDataWith } from './raid-kit';
 const OPEN = RAID_RULES.enemy.openFireS;
 
 /** 艦の撃った秒の記録（艇の魚雷は unit が艇の数より小さい＝数えない） */
-interface Shots { ship: number[]; boatTorpedo: number[]; light: number[] }
+interface Shots { ship: number[]; boatTorpedo: number[]; light: number[]; enemyShell: number[]; enemyLight: number[]; enemyTargetAt: number[]; stepsAt: number[] }
 
 function runOpening(stage: number, squads: number, tiers: readonly number[], seed: number, untilS: number): Shots {
   const setup = buildRaidSetup(gameData, stage, RAID_RULES);
   const force = raidForceOf(squads, tiers.length, 'auto', tiers.map((_, i) => i + 1), tiers);
-  const out: Shots = { ship: [], boatTorpedo: [], light: [] };
+  const out: Shots = { ship: [], boatTorpedo: [], light: [], enemyShell: [], enemyLight: [], enemyTargetAt: [], stepsAt: [] };
   // 撃った秒はステップの中の w.nowS（core/raid-world が進めた後＝規則が比べる秒）
   let w: RaidWorld | null = null;
   const now = (): number => w!.nowS;
   let boats = 0;
   const fx: RaidFx = {
-    onShellFire: () => out.ship.push(now()),
+    onShellFire: (x, y) => {
+      out.ship.push(now());
+      // 敵の艦の砲（撃った艦の中心＝位置で見分ける。味方の艦の砲も同じ口を通る）
+      for (const s of w!.ships) if (s.state.x === x && s.state.y === y) out.enemyShell.push(now());
+    },
     onShellImpact: () => {},
     onTorpedoHit: () => {},
     onShipSinking: () => {},
     onUnitSunk: () => {},
     onTorpedoLaunch: (u) => (u >= boats ? out.ship : out.boatTorpedo).push(now()),
     onTorpedoShotDown: () => {},
-    onGroupFire: () => out.ship.push(now()),
+    onGroupFire: () => {
+      out.ship.push(now());
+      out.enemyShell.push(now()); // 敵の艦の砲の組（主砲・副砲が照らされた味方の駆逐艦を先に）
+    },
     onGroupImpact: () => {},
     onEnemyTorpedoLaunch: () => out.ship.push(now()),
     onAllyTorpedoed: () => {},
@@ -41,6 +48,10 @@ function runOpening(stage: number, squads: number, tiers: readonly number[], see
   while (world.nowS < untilS) {
     if (stepRaidWorld(world) !== RAID_END_NONE) break;
     for (const s of world.ships) if (!s.sinking && (s.gunnery.light.on || s.gunnery.illuminated)) out.light.push(world.nowS);
+    for (const s of world.ships) if (!s.sinking && (s.gunnery.light.on || s.gunnery.star.leftS > 0)) out.enemyLight.push(world.nowS);
+    // 敵の艦が目標を持っている秒（探照灯の点灯遅れ 2.5 秒が開戦の前に明けているかを見る）
+    if (world.ships.some((s) => !s.sinking && s.target >= 0)) out.enemyTargetAt.push(world.nowS);
+    out.stepsAt.push(world.nowS);
     for (const a of world.allies) if (a.afloat && a.target >= 0) out.light.push(world.nowS);
   }
   return out;
@@ -64,6 +75,25 @@ describe('殴り込みの開戦（v0.13.1 IP4-4。ユーザーの決め: 開戦 
       expect(o.light.filter((t) => t < OPEN), `seed ${seed} の照らした秒`).toEqual([]);
       expect(o.ship.length, `seed ${seed}: 40 秒までに艦が撃つ`).toBeGreaterThan(0);
     }
+  });
+  it.each([1, 4, 10])('%i 面: 開戦の前に見つけていれば、敵の探照灯・星弾・砲は open_fire_s のすぐ後から（点灯遅れは撃たない間も数える。v0.13.1 IP4-4b）', (stage) => {
+    let checked = 0;
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const o = runOpening(stage, 4, [0, 0], seed, 30);
+      // 開戦の 3 秒前から目標を持ち続けた夜だけ（点灯遅れ 2.5 秒が開戦の前に明ける）
+      if (o.enemyTargetAt.filter((t) => t >= OPEN - 3 && t < OPEN).length < o.stepsAt.filter((t) => t >= OPEN - 3 && t < OPEN).length) continue;
+      checked++;
+      expect(o.enemyLight.filter((t) => t < OPEN), `seed ${seed}: 開戦の前は灯さない`).toEqual([]);
+      expect(o.enemyLight[0]!, `seed ${seed}: 最初の探照灯か星弾（前は open_fire_s ＋ 2.5 秒）`).toBeLessThan(OPEN + 0.1);
+      expect(o.enemyShell.length, `seed ${seed}: 敵の砲`).toBeGreaterThan(0);
+      expect(o.enemyShell[0]!, `seed ${seed}: 最初の敵の砲（前は open_fire_s ＋ 2.5 秒）`).toBeLessThan(OPEN + 0.1);
+      expect(o.enemyShell[0]!).toBeGreaterThanOrEqual(OPEN);
+    }
+    expect(checked, '開戦の前から見つけている夜がある').toBeGreaterThan(0);
+  });
+  it('open_fire_s は一番短い夜明け（4 面 109 秒）より短い（以上なら検査で止まる。v0.13.1 IP4-4b）', () => {
+    expect(() => validateRaid(raidDataWith((raid) => ((raid['enemy'] as Record<string, unknown>)['open_fire_s'] = 109)))).toThrow(/open_fire_s/);
+    expect(validateRaid(raidDataWith((raid) => ((raid['enemy'] as Record<string, unknown>)['open_fire_s'] = 108))).enemy.openFireS).toBe(108);
   });
   it('open_fire_s 0 の写しでは、1 面の 4 隊＋駆逐艦 2 の艦が開戦の 6 秒の内に撃つ（前の夜＝この規則が無かった）', () => {
     const data = raidDataWith((raid) => ((raid['enemy'] as Record<string, unknown>)['open_fire_s'] = 0));

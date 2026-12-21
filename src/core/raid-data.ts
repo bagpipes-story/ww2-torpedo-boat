@@ -284,7 +284,10 @@ export function raidRulesFromData(raw: unknown): RaidRules {
   const stagesRaw = root['stages'];
   if (!(Array.isArray(stagesRaw) && stagesRaw.length === RAID_HANDMADE_STAGES)) return bad(`stages は手作りの ${RAID_HANDMADE_STAGES} 面`);
   const stages = stagesRaw.map(stageFromData);
-  const el = block(root, 'endless', KEYS.endless, 'endless');
+  // v0.13.1 IP4-4b: 開戦の撃たない秒は一番短い夜明けより前（以上なら夜明けまで誰も撃たない面ができる。見直しで判明。11 面からは 10 面の夜の長さ）
+  const openFireS = num(en, 'open_fire_s', 'enemy', 0);
+  for (const sg of stages) if (!(openFireS < (sg.durationS ?? pos(sea, 'duration_s', 'sea')))) bad(`enemy.open_fire_s（${openFireS}）は ${sg.id} 面の夜明けまでの秒より短い`);
+  const el =block(root, 'endless', KEYS.endless, 'endless');
   const al = block(root, 'allies', KEYS.allies, 'allies');
   const sim = block(root, 'sim', KEYS.sim, 'sim');
   const gearRaw = sim['gear'];
@@ -320,7 +323,7 @@ export function raidRulesFromData(raw: unknown): RaidRules {
       start: { x: num(es, 'x_m', 'enemy.start', 0), y: num(es, 'y_m', 'enemy.start', 0), headingDeg: num(es, 'heading_deg', 'enemy.start', 0, 360) },
       jitter: { xM: num(ej, 'x_m', 'enemy.jitter', 0), yM: num(ej, 'y_m', 'enemy.jitter', 0), mirrorChance: num(ej, 'mirror_chance', 'enemy.jitter', 0, 1) },
       stationGainPerS: pos(en, 'station_gain_per_s', 'enemy'), stationSlackM: num(en, 'station_slack_m', 'enemy', 0), retargetRatio: num(en, 'retarget_ratio', 'enemy', 0, 1), turnAwayM: num(en, 'turn_away_m', 'enemy', 0), shellPool: num(en, 'shell_pool', 'enemy', 1, 256, true),
-      openFireS: num(en, 'open_fire_s', 'enemy', 0),
+      openFireS,
       shipFire: {
         priorityGunIds: strs(sf, 'priority_gun_ids', 'enemy.ship_fire'), shellPool: num(sf, 'shell_pool', 'enemy.ship_fire', 1, 256, true),
         allyFloorRatio: num(sf, 'ally_floor_ratio', 'enemy.ship_fire', 0, 1), allyMainHits: hitsRange(sf, 'ally_main_hits', 'enemy.ship_fire'),

@@ -30,7 +30,7 @@ export function raidDataWith(f: (raid: Rec) => void): GameData {
 }
 
 /**
- * v0.13.1 IP4-4 の前の data の写し: enemy.open_fire_s 0（開戦から撃つ）と、IP4-4 で較正し直した旗艦の沈む本数を前の値に（3 面 7 → 8・4 面 23 → 24）。
+ * v0.13.1 IP4-4 の前の data の写し: enemy.open_fire_s 0（開戦から撃つ）と、IP4-4 で較正し直した旗艦の沈む本数を前の値に（3 面 7 → 8・4 面 23 → 24・IP4-4b の 8 面 10 → 9）。
  * 前の指紋の試験（raid-air-baseline・raid-stage10-baseline）が「open_fire_s 0 なら前の夜と 1 ビットも同じ」を見る
  */
 export function raidBeforeOpenFire(raid: Rec): void {
@@ -38,6 +38,7 @@ export function raidBeforeOpenFire(raid: Rec): void {
   const st = raid['stages'] as Rec[];
   (st[2]!['flagship'] as Rec)['torpedo_hits_to_sink'] = 8;
   (st[3]!['flagship'] as Rec)['torpedo_hits_to_sink'] = 24;
+  (st[7]!['flagship'] as Rec)['torpedo_hits_to_sink'] = 9; // v0.13.1 IP4-4b で 9 → 10
 }
 
 /** 編成と全体方針の語から世界を作る */

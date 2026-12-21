@@ -252,7 +252,11 @@ export function stepRaidEnemy(w: RaidWorld, dt: number, realDt: number): void {
     const g = s.gunnery;
     const gp = s.gunParams;
     if (tgt === null || !open) {
+      // v0.13.1 IP4-4b: 撃たない間も目標を見つけていれば探照灯の点灯遅れは数える（開戦の秒に灯して撃つ＝敵の砲も open_fire_s から。
+      // 数えないと open_fire_s ＋ 点灯遅れ 2.5 秒＝8.5 秒まで敵の砲だけが黙った。見直しで判明）。目標が無ければ今までどおり遅れを戻す
+      const delayLeftS = g.light.onDelayLeftS;
       updateIllumination(g, s.state, far, false, gp, realDt);
+      if (tgt !== null) g.light.onDelayLeftS = Math.max(delayLeftS - realDt, 0);
       updateGuns(g, s.state, far, false, 0, 0, gp, w.rng.enemyGun, realDt, dt, s.events);
     } else {
       const isBoat = s.target < boats.length;
