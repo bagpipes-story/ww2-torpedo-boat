@@ -10,6 +10,8 @@
 // v0.13.1 IP5: near と <2km は着いていく間（友軍艦が尽きて砲撃に向かう前）だけ。列 follow-sunk（着いていく間に沈んだ母艦）・attack（砲撃に向かった母艦 %・その後に沈んだ母艦・撃った弾の命中）・
 //   in-threat（着いていく間に、どれかの艦の脅威の輪〔core/raid-tender の raidShipThreatM〕の内にいた時間の割合 %）・clr（着いていく間の脅威の輪への一番近い距離の平均 m。負は輪の内）・
 //   corner（着いていく間に縁の内の長方形の角から 1 km の内にいた時間の割合 %）
+// v0.13.1 IP5b（ユーザーの決め U-A27「友軍の近くを優先」）: 列 t-near（着いていく間の敵の艦への一番近い距離の時間の平均 m）・min（全部の夜の一番近い距離の最小 m）・
+//   anc（着いていく間の友軍の錨〔core/raid-tender の raidTenderAnchor〕への距離の時間の平均 m）
 import { gameData, type GameData } from '../src/config/game-data';
 import { validateRaid } from '../src/config/raid-data';
 import { applyRaidGear, applyRaidUpgrades, raidSimGear, raidUpgradeIds } from '../src/config/raid-loadout';
@@ -17,7 +19,7 @@ import { getRaidAllyCatalogue } from '../src/config/raid-store-data';
 import { raidNightCountsOf, raidNightScore } from '../src/core/raid-allies';
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { RAID_TIER_AV } from '../src/core/raid-refit';
-import { raidTenderMargin } from '../src/core/raid-tender';
+import { raidTenderAnchor, raidTenderMargin } from '../src/core/raid-tender';
 import { raidShipThreatM } from '../src/core/raid-tender-risk';
 import { createRaidWorld, stepRaidWorld } from '../src/core/raid-world';
 import { RAID_END_NONE, RAID_END_WIN, type RaidWorld } from '../src/core/raid-types';
@@ -85,7 +87,8 @@ const sq = Number(env('SQ') ?? 8);
 const n = Number(env('N') ?? 100);
 const dump = env('DUMP');
 /** 着いていく間の母艦の数え（IP5）: 浮いて着いていくステップ・脅威の輪の内のステップ・角から 1 km の内のステップ */
-const follow = { steps: 0, inThreat: 0, corner: 0 };
+const follow = { steps: 0, inThreat: 0, corner: 0, nearSum: 0, nearMin: Infinity, ancSum: 0, ancN: 0 };
+const anc = { x: 0, y: 0 };
 /** 母艦ごとの敵の艦への一番近い距離 m と脅威の輪への一番近い距離 m（着いていく間・沈み始めていない艦）を near・clr へ */
 function trackTenders(w: RaidWorld, near: Float64Array, clr: Float64Array): void {
   for (let j = 0; j < w.allies.length; j++) {
@@ -93,15 +96,25 @@ function trackTenders(w: RaidWorld, near: Float64Array, clr: Float64Array): void
     if (a.tier !== RAID_TIER_AV || !a.afloat || a.tenderAttack) continue;
     follow.steps++;
     let inside = false;
+    let nearNow = Infinity;
     for (const s of w.ships) {
       if (s.sinking) continue;
       const d = Math.hypot(s.state.x - a.state.x, s.state.y - a.state.y);
+      if (d < nearNow) nearNow = d;
       if (d < near[j]!) near[j] = d;
       const c = d - raidShipThreatM(w, s);
       if (c < clr[j]!) clr[j] = c;
       if (c < 0) inside = true;
     }
     if (inside) follow.inThreat++;
+    if (nearNow < Infinity) {
+      follow.nearSum += nearNow;
+      if (nearNow < follow.nearMin) follow.nearMin = nearNow;
+    }
+    if (raidTenderAnchor(w, anc)) {
+      follow.ancSum += Math.hypot(anc.x - a.state.x, anc.y - a.state.y);
+      follow.ancN++;
+    }
     const m = raidTenderMargin(a, w.setup.allyTiers[a.tier]!);
     const cx = Math.max(0, Math.min(a.state.x - m, w.setup.bounds.width - m - a.state.x));
     const cy = Math.max(0, Math.min(a.state.y - m, w.setup.bounds.height - m - a.state.y));
@@ -117,6 +130,10 @@ for (const st of stages) {
   follow.steps = 0;
   follow.inThreat = 0;
   follow.corner = 0;
+  follow.nearSum = 0;
+  follow.nearMin = Infinity;
+  follow.ancSum = 0;
+  follow.ancN = 0;
   const near = new Float64Array(tiers.length);
   const clr = new Float64Array(tiers.length);
   for (let i = 0; i < n; i++) {
@@ -163,7 +180,7 @@ for (const st of stages) {
   const tn = n * avN;
   const fs = Math.max(1, follow.steps);
   const tender = avN > 0
-    ? ` · tender sunk ${(avSunk / n).toFixed(2)}/${avN} near ${(nearSum / tn).toFixed(0)} m <2km ${((100 * near2) / tn).toFixed(0)}% · follow-sunk ${((100 * avFollowSunk) / tn).toFixed(0)}% in-threat ${((100 * follow.inThreat) / fs).toFixed(0)}% clr ${(clrSum / tn).toFixed(0)} m corner ${((100 * follow.corner) / fs).toFixed(1)}% · attack ${((100 * avAttack) / tn).toFixed(0)}% (sunk ${avAttackSunk} hits ${avGunHits})`
+    ? ` · tender sunk ${(avSunk / n).toFixed(2)}/${avN} near ${(nearSum / tn).toFixed(0)} m <2km ${((100 * near2) / tn).toFixed(0)}% · follow-sunk ${((100 * avFollowSunk) / tn).toFixed(0)}% in-threat ${((100 * follow.inThreat) / fs).toFixed(0)}% clr ${(clrSum / tn).toFixed(0)} m corner ${((100 * follow.corner) / fs).toFixed(1)}% t-near ${(follow.nearSum / fs).toFixed(0)} m min ${follow.nearMin.toFixed(0)} m anc ${(follow.ancSum / Math.max(1, follow.ancN)).toFixed(0)} m · attack ${((100 * avAttack) / tn).toFixed(0)}% (sunk ${avAttackSunk} hits ${avGunHits})`
     : '';
   console.log(`stage ${st} tiers [${tiers.join(',')}] sq ${sq}: win ${((100 * win) / n).toFixed(1)}% · flag torp hits ${(hits / n).toFixed(1)} + gun ${(gunT / n).toFixed(2)} (need ${setup.stage.kits[0]!.hitsToSink}) · escorts sunk ${(escorts / n).toFixed(2)} · allies sunk ${(allySunk / n).toFixed(2)}/${tiers.length}${tender} · boats sunk ${(boatsSunk / n).toFixed(1)} · end ${(endS / n).toFixed(0)} s · cat runs ${(runs / n).toFixed(1)} bomb hits ${(bombHits / n).toFixed(2)} · pts ${(pts / n).toFixed(0)} (torp-only ${(ptsT / n).toFixed(0)})`);
 }

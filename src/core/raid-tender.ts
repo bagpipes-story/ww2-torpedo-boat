@@ -18,6 +18,10 @@
 //     （角は逃げる向きが 2 つしか無く、艦隊が来れば艦隊の側へしか逃げられない＝IP4 の罠。艦隊が離れていく角は逃げ場）
 //   - 動き: 点へ真っ直ぐ向かい、slow_m の内は距離に比べて遅く（今いる所が危うい間は全速）・点が艦首の向きに無ければ遅く小さく回り、arrive_m の内は止まる（点の周りを回らない）。点は縁の余白の内なので縁の回避（core/raid-edge）は通さない
 //   - 友軍艦が尽きたら（錨が無くなれば。母艦だけの夜は戦える艇が無くなれば）tenderAttack を立てて知らせ、core/raid-ally が駆逐艦と同じ輪と 5 インチ砲で撃ちに行く（戻らない）
+// v0.13.1 IP5b（ユーザーの決め U-A27。問い「殴り込みの水上機母艦は、味方と敵の向きがちょうど逆になる夜に、まだ右下の角の近くで待つことがあります（12 × 10 km の海では、敵の主砲と九三式魚雷が
+//   届かない所がほぼ角しか無いため。敵へは突っ込みません）。どちらを優先しますか？」への答え「友軍の近くを優先」）: 望む点から leash_m より遠い候補は、内の候補にいつも負ける（安全でも＝輪の外が角しか
+//   無い夜も角で待たない）。母艦が望む点から遠い間は、今より leash_m 以上望む点へ近づく候補も内に数える（真っ直ぐ望む点の近くへ向かわずに、危うさの小さい回り道を選べる）。輪の内で着いていく分、
+//   九三式の的になって沈む夜は増える（ユーザーの決めの代わり）
 import { clampToBounds } from './boat-motion';
 import type { RaidTenderRule } from './raid-refit';
 import { raidTenderCornerCost, raidTenderPathRisk, raidTenderPrepShips } from './raid-tender-risk';
@@ -27,6 +31,8 @@ import { bearingDeg, steerShip } from './ship-ai';
 
 /** 安全な候補を安全でない候補より必ず先にする足し（m。海の広さよりずっと大きい） */
 const UNSAFE_COST = 1e9;
+/** 望む点から leash_m の内の候補を外の候補より必ず先にする足し（m。UNSAFE_COST ＋ 足りない分よりずっと大きい。IP5b） */
+const LEASH_COST = 1e12;
 
 /** 夜の初めから母艦でない味方の艦がいるか（ドックがみな母艦の夜は偽） */
 export function raidTenderHasShips(w: RaidWorld): boolean {
@@ -91,7 +97,8 @@ export function raidTenderWant(
 }
 
 /**
- * 候補の点 (px, py) の値 m（小さいほどよい）: 安全なら望む点 want からの距離 ＋ 角の重み・安全でなければ UNSAFE_COST ＋ 余裕の足りない分の平均 ＋ 望む点からの距離 × unsafe_follow_weight ＋ 角の重み
+ * 候補の点 (px, py) の値 m（小さいほどよい）: 望む点から leash_m の外（IP5b）なら LEASH_COST ＋ 望む点からの距離・
+ * 内で安全なら望む点 want からの距離 ＋ 角の重み・安全でなければ UNSAFE_COST ＋ 余裕の足りない分の平均 ＋ 望む点からの距離 × unsafe_follow_weight ＋ 角の重み
  * （安全でない時の比べは道の上の平均の危うさ＝今いる所の危うさはどの候補も同じなので、一番小さい余裕では比べられない）
  */
 function candidateCost(w: RaidWorld, a: RaidAlly, px: number, py: number, v: number, margin: number, rule: RaidTenderRule): number {
@@ -107,6 +114,10 @@ function candidateCost(w: RaidWorld, a: RaidAlly, px: number, py: number, v: num
   const pen = closing ? raidTenderCornerCost(px, py, bw, bh, margin, rule.cornerM, rule.cornerWeight) : 0;
   // 望む点は錨の斜め後ろの左右 2 つ（近い方への距離）
   const dw = Math.min(Math.hypot(px - want[0]!, py - want[1]!), Math.hypot(px - want[2]!, py - want[3]!));
+  // IP5b（U-A27「友軍の近くを優先」）: 望む点から leash_m より遠い候補は、内の候補にいつも負ける（外どうしは望む点に近い方。望む点はいつも候補＝内の候補はいつもある）。
+  // 母艦が望む点から遠い間（錨が旗艦の向こうへ回った時など）は、今より leash_m 以上望む点へ近づく候補も内に数える（真っ直ぐ望む点の近くへ向かわずに、危うさの小さい回り道を選べる）
+  const dn = Math.min(Math.hypot(a.state.x - want[0]!, a.state.y - want[1]!), Math.hypot(a.state.x - want[2]!, a.state.y - want[3]!));
+  if (dw > rule.leashM && dw > dn - rule.leashM) return LEASH_COST + dw;
   if (risk.min >= 0) return dw + pen;
   return UNSAFE_COST + risk.exposure + dw * rule.unsafeFollowWeight + pen;
 }

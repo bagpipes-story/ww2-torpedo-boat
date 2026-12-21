@@ -6,6 +6,9 @@
 // - 世界: 1・10・18 面 × 駆逐艦 3 隻 ＋ 母艦・軽巡・重巡・戦艦 ＋ 母艦（seed 1〜6）で、着いていく間に敵の艦へ 2 km の内まで寄らない・角の 1 km の内にいる時間は IP4 より短い・着いていく間に沈む夜は少ない
 //   （艦隊が離れていく角は逃げ場＝角の重みは旗艦がその側へ進む時だけ。艦隊が真ん中にいる間は輪の外がほぼ角しか無い）
 // - 砲撃に向かうのは友軍艦が尽きた時だけ・向かえば撃つ・知らせは夜に 1 回・母艦だけの夜は隊に着いていく
+// v0.13.1 IP5b（ユーザーの決め U-A27「友軍の近くを優先」）: 望む点から leash_m より遠い点は選ばない（母艦が遠い間は今より leash_m 以上近づく点も選べる）＝輪の外が角しか無い夜も角で待たない。
+// - 世界の着いていく試験の角の 1 km の内を 65% 未満 → CORNER_MAX 未満に・錨への距離の平均を足し、敵へ寄る下限（2 km → MIN_NEAR）と沈む夜の上限を測った値に合わせた（着いていく間に沈む母艦は増える＝ユーザーの決めの代わり）
+// - 鏡の夜（10 面・駆逐艦 3 ＋ 母艦・seed 1・2）は角の 1 km の内に入らず、錨の follow_m ＋ leash_m の内に着いていく
 import { describe, expect, it } from 'vitest';
 import type { BoatState } from '../src/core/boat-motion';
 import { RAID_EV_TENDER_ATTACK, createRaidEventLog, raidEventIndex, type RaidEventLog } from '../src/core/raid-events';
@@ -121,12 +124,13 @@ describe('望む点と角の重み（core/raid-tender）', () => {
 });
 
 /** 着いていく間の母艦の数え */
-interface FollowStats { nights: number; followSunk: number; minNear: number; minClear: number; cornerSteps: number; steps: number; attacks: number }
+interface FollowStats { nights: number; followSunk: number; minNear: number; minClear: number; cornerSteps: number; steps: number; attacks: number; ancSum: number; ancSteps: number }
 
-function followStats(su: RaidSetup, tiers: readonly number[], seeds: number): FollowStats {
-  const st: FollowStats = { nights: 0, followSunk: 0, minNear: Infinity, minClear: Infinity, cornerSteps: 0, steps: 0, attacks: 0 };
+function followStats(su: RaidSetup, tiers: readonly number[], seedList: readonly number[]): FollowStats {
+  const st: FollowStats = { nights: 0, followSunk: 0, minNear: Infinity, minClear: Infinity, cornerSteps: 0, steps: 0, attacks: 0, ancSum: 0, ancSteps: 0 };
   const ti = tiers.indexOf(RAID_TIER_AV);
-  for (let seed = 1; seed <= seeds; seed++) {
+  const anc = { x: 0, y: 0 };
+  for (const seed of seedList) {
     const w = createRaidWorld(su, raidForceOf(8, tiers.length, 'auto', tiers.map((_, i) => i + 1), [...tiers]), seed);
     const a = w.allies[ti]!;
     const m = raidTenderMargin(a, su.allyTiers[RAID_TIER_AV]!);
@@ -142,6 +146,10 @@ function followStats(su: RaidSetup, tiers: readonly number[], seeds: number): Fo
       const cx = Math.max(0, Math.min(a.state.x - m, W - m - a.state.x));
       const cy = Math.max(0, Math.min(a.state.y - m, H - m - a.state.y));
       if (Math.hypot(cx, cy) < 1000) st.cornerSteps++;
+      if (raidTenderAnchor(w, anc)) {
+        st.ancSum += Math.hypot(anc.x - a.state.x, anc.y - a.state.y);
+        st.ancSteps++;
+      }
     }
     st.nights++;
     if (a.tenderAttack) st.attacks++;
@@ -150,19 +158,66 @@ function followStats(su: RaidSetup, tiers: readonly number[], seeds: number): Fo
   return st;
 }
 
-describe('世界: 着いていく（v0.13.1 IP5）', () => {
-  // 12 × 10 km の海で、艦隊が真ん中にいる間は主砲（6 km）と九三式（5 km）の輪の外はほぼ角しか無い＝輪の外にいつも居られるわけではない（一番近い艦への距離と輪への余裕を数えて見る）
+/** 着いていく間の敵の艦への一番近い距離の下限 m（IP5 は 2,000〔一番近いのは出発の時の 3,394／2,683 m〕。IP5b は輪の内でも友軍の近く＝艦隊の脇を艦が抜ける夜がある。seed 1〜6 で 732〜2,844 m） */
+const MIN_NEAR = 500;
+/** 着いていく間の角の 1 km の内の時間の上限（IP5 は 65% 未満〔21〜59%〕。IP5b の U-A27 で角で待たない。seed 1〜6 で 0%・探り N 100 で 0〜9.4%） */
+const CORNER_MAX = 0.1;
+/** seed 1〜6 で着いていく間に沈む母艦の上限（IP5 は 1 以下〔0〕。IP5b は友軍のすぐ後ろ＝九三式の的になりやすい。seed 1〜6 で 0〜3 隻・探り N 100 で 0〜15%） */
+const FOLLOW_SUNK_MAX = 3;
+
+describe('世界: 着いていく（v0.13.1 IP5・IP5b）', () => {
+  // 12 × 10 km の海で、艦隊が真ん中にいる間は主砲（6 km）と九三式（5 km）の輪の外はほぼ角しか無い＝IP5b（U-A27）は輪の内でも友軍の近くを選ぶ（一番近い艦への距離と輪への余裕を数えて見る）
   for (const stage of [1, 10, 18]) {
     for (const [name, tiers] of [['dd,dd,dd,av', [RAID_TIER_DD, RAID_TIER_DD, RAID_TIER_DD, RAID_TIER_AV]], ['cl,ca,bb,av', [RAID_TIER_CL, RAID_TIER_CA, RAID_TIER_BB, RAID_TIER_AV]]] as const) {
-      it(`${stage} 面・8 隊・${name}・seed 1〜6: 着いていく間に敵の艦へ 2 km の内まで寄らない・角の 1 km の内は 65% 未満（IP4 の周の上の動きは 77〜90%）・沈む夜は 1 以下`, () => {
-        const st = followStats(raidSimSetup(stage), tiers, 6);
-        console.log(`IP5 follow ${stage} ${name}: near ${st.minNear.toFixed(0)} m · clear ${st.minClear.toFixed(0)} m · corner ${((100 * st.cornerSteps) / st.steps).toFixed(1)}% · follow-sunk ${st.followSunk}/${st.nights} · attack ${st.attacks}`);
-        expect(st.minNear).toBeGreaterThan(2000);
-        expect(st.cornerSteps / st.steps).toBeLessThan(0.65);
-        expect(st.followSunk).toBeLessThanOrEqual(1);
+      it(`${stage} 面・8 隊・${name}・seed 1〜6: 着いていく間に敵の艦へ ${MIN_NEAR} m の内まで寄らない・角の 1 km の内は ${100 * CORNER_MAX}% 未満・錨への距離の平均は follow_m ＋ leash_m の内・沈む夜は ${FOLLOW_SUNK_MAX} 以下`, () => {
+        const st = followStats(raidSimSetup(stage), tiers, [1, 2, 3, 4, 5, 6]);
+        const anc = st.ancSum / st.ancSteps;
+        console.log(`IP5b follow ${stage} ${name}: near ${st.minNear.toFixed(0)} m · clear ${st.minClear.toFixed(0)} m · corner ${((100 * st.cornerSteps) / st.steps).toFixed(1)}% · anchor ${anc.toFixed(0)} m · follow-sunk ${st.followSunk}/${st.nights} · attack ${st.attacks}`);
+        expect(st.minNear).toBeGreaterThan(MIN_NEAR);
+        expect(st.cornerSteps / st.steps).toBeLessThan(CORNER_MAX);
+        expect(anc).toBeLessThan(AV.followM + AV.leashM);
+        expect(st.followSunk).toBeLessThanOrEqual(FOLLOW_SUNK_MAX);
       });
     }
   }
+  it('鏡の夜（10 面・駆逐艦 3 ＋ 母艦・seed 1・2）: 角の 1 km の内に入らない・錨の follow_m ＋ leash_m の内に着いていく（IP5 は南東の角の近くで止まって待った）', () => {
+    for (const seed of [1, 2]) {
+      const st = followStats(raidSimSetup(10), [RAID_TIER_DD, RAID_TIER_DD, RAID_TIER_DD, RAID_TIER_AV], [seed]);
+      const anc = st.ancSum / st.ancSteps;
+      console.log(`IP5b mirror seed ${seed}: corner ${st.cornerSteps}/${st.steps} · anchor ${anc.toFixed(0)} m · near ${st.minNear.toFixed(0)} m`);
+      expect(st.cornerSteps).toBe(0);
+      expect(anc).toBeLessThan(AV.followM + AV.leashM);
+    }
+  });
+  it('点を選び直すたび、向かう点は望む点から leash_m の内（母艦が遠い間は今より leash_m 以上近い点も）＝角で待たない（IP5b・1／10 面・3 つの編成・seed 1〜3）', () => {
+    let plans = 0;
+    for (const stage of [1, 10]) {
+      for (const tiers of [[RAID_TIER_DD, RAID_TIER_DD, RAID_TIER_DD, RAID_TIER_AV], [RAID_TIER_CL, RAID_TIER_CA, RAID_TIER_BB, RAID_TIER_AV], [RAID_TIER_AV]]) {
+        for (let seed = 1; seed <= 3; seed++) {
+          const su = raidSimSetup(stage);
+          const w = createRaidWorld(su, raidForceOf(8, tiers.length, 'auto', tiers.map((_, i) => i + 1), tiers), seed);
+          const a = w.allies[tiers.indexOf(RAID_TIER_AV)]!;
+          const want = w.scratch.tenderWant;
+          let x0 = a.state.x;
+          let y0 = a.state.y;
+          let planS = a.tenderPlanS;
+          while (stepRaidWorld(w) === RAID_END_NONE && a.afloat && !a.tenderAttack) {
+            if (a.tenderPlanS !== planS) {
+              // 点は母艦がこのステップの初めにいた所 (x0, y0) で選んだ
+              const dn = Math.min(Math.hypot(x0 - want[0]!, y0 - want[1]!), Math.hypot(x0 - want[2]!, y0 - want[3]!));
+              const dg = Math.min(Math.hypot(a.tenderGoalX - want[0]!, a.tenderGoalY - want[1]!), Math.hypot(a.tenderGoalX - want[2]!, a.tenderGoalY - want[3]!));
+              expect(dg).toBeLessThanOrEqual(Math.max(AV.leashM, dn - AV.leashM) + 1e-6);
+              plans++;
+            }
+            planS = a.tenderPlanS;
+            x0 = a.state.x;
+            y0 = a.state.y;
+          }
+        }
+      }
+    }
+    expect(plans).toBeGreaterThan(1000);
+  });
 });
 
 /** 砲撃に向かう知らせを数える本当の口 */

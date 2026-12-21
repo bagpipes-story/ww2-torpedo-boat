@@ -66,7 +66,8 @@ export interface RaidTenderRule {
    * 先の lookahead_s 実秒の間の samples 点で比べる・replan_s 実秒ごとに点を選び直す・候補は望む点の周りの rings 重の輪（ring_step_m おき・ring_dirs 方向）・
    * 選びを替えるのに要る差 hysteresis_m・海の角から corner_m の内の候補は角へ 1 m 寄るごとに corner_weight m の重み・点から arrive_m の内は止まり、slow_m の内は距離に比べて遅く・
    * 安全な候補が無い時に望む点からの距離に掛ける重み unsafe_follow_weight・slow_m の内で点が艦首の向きに無い時の速さの下限（全速の倍）turn_speed_factor・
-   * 今いる所の周りの逃げ場の候補の輪の半径 escape_m
+   * 今いる所の周りの逃げ場の候補の輪の半径 escape_m。
+   * v0.13.1 IP5b（ユーザーの決め U-A27「友軍の近くを優先」）: 望む点から leash_m より遠い候補は、leash_m の内の候補にいつも負ける（安全でも＝輪の外が角しか無い夜も角で待たない）
    */
   readonly followM: number;
   readonly followSideDeg: number;
@@ -85,6 +86,7 @@ export interface RaidTenderRule {
   readonly unsafeFollowWeight: number;
   readonly turnSpeedFactor: number;
   readonly escapeM: number;
+  readonly leashM: number;
 }
 
 /** ブラックキャット（U-A20）の値。秒は実秒・速さは世界の m/s（× time_scale は世界の dt） */
@@ -130,7 +132,7 @@ const CAT_KEYS = [
 ] as const;
 const AV_KEYS = [
   'enemy_id', 'detect_factor', 'torpedo_hits_to_sink', 'black_cats', 'speed_factor',
-  'follow_m', 'follow_side_deg', 'threat_margin_m', 'lookahead_s', 'samples', 'replan_s', 'rings', 'ring_step_m', 'ring_dirs', 'hysteresis_m', 'corner_m', 'corner_weight', 'arrive_m', 'slow_m', 'unsafe_follow_weight', 'turn_speed_factor', 'escape_m',
+  'follow_m', 'follow_side_deg', 'threat_margin_m', 'lookahead_s', 'samples', 'replan_s', 'rings', 'ring_step_m', 'ring_dirs', 'hysteresis_m', 'corner_m', 'corner_weight', 'arrive_m', 'slow_m', 'unsafe_follow_weight', 'turn_speed_factor', 'escape_m', 'leash_m',
 ] as const;
 export const RAID_REFIT_KEYS = ['cl', 'ca', 'bb', 'av', 'black_cat', 'flagship_gun_factor', 'edge_margin_m', 'source'] as const;
 
@@ -176,6 +178,7 @@ export function raidRefitsFromData(R: RaidDataReader, allies: Rec): RaidRefitRul
     hysteresisM: R.num(avr, 'hysteresis_m', AV, 0, 5000), cornerM: R.num(avr, 'corner_m', AV, 0, 6000), cornerWeight: R.num(avr, 'corner_weight', AV, 0, 10),
     arriveM: R.pos(avr, 'arrive_m', AV), slowM: R.pos(avr, 'slow_m', AV), unsafeFollowWeight: R.num(avr, 'unsafe_follow_weight', AV, 0, 1),
     turnSpeedFactor: R.num(avr, 'turn_speed_factor', AV, 0.05, 1), escapeM: R.num(avr, 'escape_m', AV, 100, 10000),
+    leashM: R.num(avr, 'leash_m', AV, 100, 10000),
   };
   // v0.13.1 IP5: 止まる距離は遅くし始める距離より内（止まる手前で遅くなる）
   if (!(av.arriveM < av.slowM)) R.bad(`${AV}.arrive_m は slow_m より小さい`);
