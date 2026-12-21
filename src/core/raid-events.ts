@@ -33,6 +33,8 @@ export const RAID_EV_AIR_RUN_ME = 25; // 乗っている隊が爆撃進路に入
 export const RAID_EV_CAT_ARRIVE = 26; // 最初のブラックキャットが敵艦隊の上空に着いた（夜に 1 回）
 // v0.13.1 IP4（ユーザーの要望 2026-12-20「水上機母艦がいなくなったら画面外にフェードアウト（基地に帰投）」）
 export const RAID_EV_CAT_RECALL = 27; // 母艦が沈み、飛んでいたブラックキャットが基地へ帰り始めた（母艦ごとに 1 回）・a＝母艦のドックの番号 − 1
+// v0.13.1 IP5（ユーザーの要望 2026-12-21「最終的に友軍艦が全滅したら水上機母艦自身も主砲で攻撃しにいくようにしてください。」）
+export const RAID_EV_TENDER_ATTACK = 28; // 友軍艦が尽きて水上機母艦が砲撃に向かった（夜に 1 回）・a＝母艦のドックの番号 − 1
 
 /** v0.10.4 S0: 護衛の知らせの艦種（記録の ship_class。番号が出来事の値＝駆逐艦は 0 で今までの知らせと同じ。ほかの艦種の記録は駆逐艦の扱い）。水上機母艦は v0.10.4 S2c（末尾＝前の番号は同じ） */
 export const RAID_SHIP_CLASS_IDS = ['destroyer', 'light_cruiser', 'heavy_cruiser', 'battleship', 'seaplane_tender'] as const;

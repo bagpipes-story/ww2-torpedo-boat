@@ -19,10 +19,13 @@
 //   照明弾の光の中の艦は gun_range_m の内で見える（駆逐艦の段も）。
 // v0.13.1 IP1（ユーザーの S2 の実機の感想 2026-12-17）: 「重巡と軽巡は雷撃して欲しい」＝軽巡と重巡は allies.refits の torpedoes 本を駆逐艦と同じ発射管の規則で撃つ（ゲームの想定。
 //   段の輪の上から段の torpedo_range_m で撃つ＝駆逐艦の輪まで寄らない。補強「駆逐艦の遠距離雷撃」は駆逐艦の段だけ）。「水上機母艦が微動だにしない」＝母艦は海の縁の内の
-//   巡回点のうち旗艦から遠い点を巡る（v0.13.1 IP4 で core/raid-tender の周の上の遠巻きの動きに替えた）。「戦艦が隅っこを船首こすりながら」＝改装した艦は縁から edge_margin_m の内で縁に沿う（core/raid-edge。駆逐艦の段は今までのまま）。
+//   巡回点のうち旗艦から遠い点を巡る（v0.13.1 IP4 で core/raid-tender の周の上の遠巻きの動きに、IP5 で友軍の後ろに着いていく動きに替えた）。「戦艦が隅っこを船首こすりながら」＝改装した艦は縁から edge_margin_m の内で縁に沿う（core/raid-edge。駆逐艦の段は今までのまま）。
 // v0.13.1 IP4-4（ユーザーの答え 2026-12-20「推奨の方式でいいけど、開戦7秒は撃たないに変更してください。」の後の「やっぱり開戦6秒は撃たないで進めてください」＝6 秒）:
 //   w.nowS が enemy.open_fire_s に達するまでは味方の艦も撃たない
 //   （砲の目標 -1・魚雷の斉射を始めない。動きは今のまま。0 なら前の夜と 1 ビットも同じ。敵の艦は core/raid-enemy）。
+// v0.13.1 IP5（ユーザーの要望 2026-12-21「…最終的に友軍艦が全滅したら水上機母艦自身も主砲で攻撃しにいくようにしてください。」）: 友軍艦が尽きた水上機母艦（a.tenderAttack。core/raid-tender）は
+//   この段を駆逐艦と同じ輪・砲の距離・見る距離（setup.allyTiers の母艦の段＝駆逐艦の値。カーチスの 5 インチ 38 口径は駆逐艦と同じ砲）で走り、撃つ艦は面の allyTargetMask の母艦のビット
+//   （駆逐艦のビットと同じ＝U-A19 の口径の段: 5 インチは護衛の駆逐艦）。魚雷は積まない（本数 0）。
 // Phaser 非依存・毎ステップ確保しない。
 import { clampToBounds } from './boat-motion';
 import { updateGuns, type ShellEvents } from './gunnery';
@@ -113,14 +116,14 @@ function chooseGunTarget(w: RaidWorld, a: RaidAlly): number {
   return best;
 }
 
-function stepAlly(w: RaidWorld, a: RaidAlly, dt: number, realDt: number): void {
+function stepAlly(w: RaidWorld, a: RaidAlly, index: number, dt: number, realDt: number): void {
   const su = w.setup;
   const al = su.rules.allies;
   const tr = su.allyTiers[a.tier]!;
   const kit = a.kit;
-  if (tr.stayBack) {
-    // 水上機母艦（U-A20）: 撃たず、敵艦隊から離れて海の縁の内の周を遠巻きに動く（v0.13.1 IP4。core/raid-tender）
-    stepRaidTender(w, a, tr, dt);
+  if (tr.stayBack && !a.tenderAttack) {
+    // 水上機母艦（U-A20）: 撃たず、友軍の後ろを敵の脅威の輪の外で着いていく（v0.13.1 IP5。core/raid-tender）。友軍艦が尽きれば次のステップから下の段で撃ちに行く
+    stepRaidTender(w, a, index, tr, dt);
     return;
   }
   // v0.13.1 IP1: 改装した艦（軽巡・重巡）は段の輪の上から段の torpedo_range_m で撃つ（駆逐艦の段は tr が allies の値そのもの＝今までの夜のまま）
@@ -185,6 +188,6 @@ function stepAlly(w: RaidWorld, a: RaidAlly, dt: number, realDt: number): void {
 export function stepRaidAllies(w: RaidWorld, dt: number, realDt: number): void {
   for (let i = 0; i < w.allies.length; i++) {
     const a = w.allies[i]!;
-    if (a.afloat && !a.gone) stepAlly(w, a, dt, realDt);
+    if (a.afloat && !a.gone) stepAlly(w, a, i, dt, realDt);
   }
 }

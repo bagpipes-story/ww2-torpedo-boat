@@ -7,6 +7,9 @@
 //   IP3-3b（ユーザーの決め U-A24「砲撃と爆弾も数える」）: 列 pts は新しい点（raidNightScore が旗艦への砲と爆弾の魚雷 1 本ぶんも命中に数える）・比べの列 torp-only は
 //   前の点（魚雷の命中だけ）。列 tender sunk は沈んだ水上機母艦（U-A25 の応急修理の段の効き）。DUMP（ファイルの道）で 1 夜ずつの行（seed・勝ち・点・前の点・沈んだ味方・沈んだ母艦）を書く
 // v0.13.1 IP4: 水上機母艦のいる夜は列 tender near（母艦ごとの、浮いている間の敵の艦〔沈み始めていない〕への一番近い距離の平均 m と、2 km の内へ入った母艦の割合 %）
+// v0.13.1 IP5: near と <2km は着いていく間（友軍艦が尽きて砲撃に向かう前）だけ。列 follow-sunk（着いていく間に沈んだ母艦）・attack（砲撃に向かった母艦 %・その後に沈んだ母艦・撃った弾の命中）・
+//   in-threat（着いていく間に、どれかの艦の脅威の輪〔core/raid-tender の raidShipThreatM〕の内にいた時間の割合 %）・clr（着いていく間の脅威の輪への一番近い距離の平均 m。負は輪の内）・
+//   corner（着いていく間に縁の内の長方形の角から 1 km の内にいた時間の割合 %）
 import { gameData, type GameData } from '../src/config/game-data';
 import { validateRaid } from '../src/config/raid-data';
 import { applyRaidGear, applyRaidUpgrades, raidSimGear, raidUpgradeIds } from '../src/config/raid-loadout';
@@ -14,6 +17,8 @@ import { getRaidAllyCatalogue } from '../src/config/raid-store-data';
 import { raidNightCountsOf, raidNightScore } from '../src/core/raid-allies';
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { RAID_TIER_AV } from '../src/core/raid-refit';
+import { raidTenderMargin } from '../src/core/raid-tender';
+import { raidShipThreatM } from '../src/core/raid-tender-risk';
 import { createRaidWorld, stepRaidWorld } from '../src/core/raid-world';
 import { RAID_END_NONE, RAID_END_WIN, type RaidWorld } from '../src/core/raid-types';
 import { buildRaidSetup, raidForceOf } from '../src/systems/raid-setup';
@@ -79,16 +84,28 @@ const tiers = (process.env['TIERS'] ?? '0,0,0,0').split(',').filter((x) => x !==
 const sq = Number(env('SQ') ?? 8);
 const n = Number(env('N') ?? 100);
 const dump = env('DUMP');
-/** 母艦ごとの敵の艦への一番近い距離 m（浮いている間・沈み始めていない艦）を near へ */
-function trackTenders(w: RaidWorld, near: Float64Array): void {
+/** 着いていく間の母艦の数え（IP5）: 浮いて着いていくステップ・脅威の輪の内のステップ・角から 1 km の内のステップ */
+const follow = { steps: 0, inThreat: 0, corner: 0 };
+/** 母艦ごとの敵の艦への一番近い距離 m と脅威の輪への一番近い距離 m（着いていく間・沈み始めていない艦）を near・clr へ */
+function trackTenders(w: RaidWorld, near: Float64Array, clr: Float64Array): void {
   for (let j = 0; j < w.allies.length; j++) {
     const a = w.allies[j]!;
-    if (a.tier !== RAID_TIER_AV || !a.afloat) continue;
+    if (a.tier !== RAID_TIER_AV || !a.afloat || a.tenderAttack) continue;
+    follow.steps++;
+    let inside = false;
     for (const s of w.ships) {
       if (s.sinking) continue;
       const d = Math.hypot(s.state.x - a.state.x, s.state.y - a.state.y);
       if (d < near[j]!) near[j] = d;
+      const c = d - raidShipThreatM(w, s);
+      if (c < clr[j]!) clr[j] = c;
+      if (c < 0) inside = true;
     }
+    if (inside) follow.inThreat++;
+    const m = raidTenderMargin(a, w.setup.allyTiers[a.tier]!);
+    const cx = Math.max(0, Math.min(a.state.x - m, w.setup.bounds.width - m - a.state.x));
+    const cy = Math.max(0, Math.min(a.state.y - m, w.setup.bounds.height - m - a.state.y));
+    if (Math.hypot(cx, cy) < 1000) follow.corner++;
   }
 }
 if (dump) writeFileSync(dump, 'stage,seed,win,pts,torp_only,allies_sunk,tender_sunk\n'); // 面の全部の行を 1 つのファイルへ
@@ -96,15 +113,28 @@ for (const st of stages) {
   const setup = buildRaidSetup(data, st, rules);
   const force = raidForceOf(sq, tiers.length, env('DOC') ?? 'auto', tiers.map((_, i) => i + 1), tiers);
   let win = 0, gunT = 0, allySunk = 0, avSunk = 0, endS = 0, runs = 0, escorts = 0, hits = 0, boatsSunk = 0, bombHits = 0, pts = 0, ptsT = 0, nearSum = 0, near2 = 0;
+  let avFollowSunk = 0, avAttack = 0, avAttackSunk = 0, avGunHits = 0, clrSum = 0;
+  follow.steps = 0;
+  follow.inThreat = 0;
+  follow.corner = 0;
   const near = new Float64Array(tiers.length);
+  const clr = new Float64Array(tiers.length);
   for (let i = 0; i < n; i++) {
     const w = createRaidWorld(setup, force, 1 + i);
     near.fill(Infinity);
-    while (stepRaidWorld(w) === RAID_END_NONE) trackTenders(w, near);
+    clr.fill(Infinity);
+    while (stepRaidWorld(w) === RAID_END_NONE) trackTenders(w, near, clr);
     for (let j = 0; j < tiers.length; j++) {
       if (tiers[j] !== RAID_TIER_AV) continue;
       nearSum += near[j]!;
+      clrSum += clr[j]!;
       if (near[j]! < 2000) near2++;
+      const a = w.allies[j]!;
+      if (a.tenderAttack) {
+        avAttack++;
+        avGunHits += a.gunHits;
+        if (!a.afloat) avAttackSunk++;
+      } else if (!a.afloat) avFollowSunk++;
     }
     if (w.end === RAID_END_WIN) win++;
     gunT += w.flagGunTorpedoes;
@@ -130,6 +160,10 @@ for (const st of stages) {
     if (dump) appendFileSync(dump, `${st},${1 + i},${w.end === RAID_END_WIN ? 1 : 0},${p},${pT},${sunk},${avs}\n`);
   }
   const avN = tiers.filter((t) => t === RAID_TIER_AV).length;
-  const tender = avN > 0 ? ` · tender sunk ${(avSunk / n).toFixed(2)}/${avN} near ${(nearSum / (n * avN)).toFixed(0)} m <2km ${((100 * near2) / (n * avN)).toFixed(0)}%` : '';
+  const tn = n * avN;
+  const fs = Math.max(1, follow.steps);
+  const tender = avN > 0
+    ? ` · tender sunk ${(avSunk / n).toFixed(2)}/${avN} near ${(nearSum / tn).toFixed(0)} m <2km ${((100 * near2) / tn).toFixed(0)}% · follow-sunk ${((100 * avFollowSunk) / tn).toFixed(0)}% in-threat ${((100 * follow.inThreat) / fs).toFixed(0)}% clr ${(clrSum / tn).toFixed(0)} m corner ${((100 * follow.corner) / fs).toFixed(1)}% · attack ${((100 * avAttack) / tn).toFixed(0)}% (sunk ${avAttackSunk} hits ${avGunHits})`
+    : '';
   console.log(`stage ${st} tiers [${tiers.join(',')}] sq ${sq}: win ${((100 * win) / n).toFixed(1)}% · flag torp hits ${(hits / n).toFixed(1)} + gun ${(gunT / n).toFixed(2)} (need ${setup.stage.kits[0]!.hitsToSink}) · escorts sunk ${(escorts / n).toFixed(2)} · allies sunk ${(allySunk / n).toFixed(2)}/${tiers.length}${tender} · boats sunk ${(boatsSunk / n).toFixed(1)} · end ${(endS / n).toFixed(0)} s · cat runs ${(runs / n).toFixed(1)} bomb hits ${(bombHits / n).toFixed(2)} · pts ${(pts / n).toFixed(0)} (torp-only ${(ptsT / n).toFixed(0)})`);
 }

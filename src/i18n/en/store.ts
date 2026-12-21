@@ -67,7 +67,7 @@ const REFIT_DESC_EN = {
   cl: (n: number): string => `Refits Dock ${n}'s destroyer as a Cleveland-class light cruiser (no torpedoes): 6-inch guns vs enemy destroyers, light cruisers and tenders. Hull 900; 2 Type 93 torpedoes sink it`,
   ca: (n: number): string => `Refits Dock ${n}'s light cruiser as a Baltimore-class heavy cruiser (no torpedoes): 8-inch guns up to cruisers, and the flagship on stages where it is a heavy cruiser. Hull 1,100; 2 Type 93 torpedoes sink it`,
   bb: (n: number): string => `Refits Dock ${n}'s heavy cruiser as a North Carolina-class battleship: 16-inch guns up to battleships and the flagship; flagship hits cut the torpedoes still needed. Hull 2,200; 3 Type 93 torpedoes sink it. Pick 1: this or the seaplane tender`,
-  av: (n: number): string => `Refits Dock ${n}'s heavy cruiser as the seaplane tender Curtiss: it circles the battle at a distance while 2 Black Cats drop flares and bombs to draw enemy lookouts and spot for your ships' guns. Pick 1: this or the battleship`,
+  av: (n: number): string => `Refits Dock ${n}'s heavy cruiser as the seaplane tender Curtiss: it trails your ships at a safe distance (and moves in with its 5-inch guns once they are gone) while 2 Black Cats drop flares and bombs to draw enemy lookouts and spot for your ships' guns. Pick 1: this or the battleship`,
 } as const;
 const refitRows = (): Record<string, { readonly name: string; readonly short: string; readonly desc: string }> => {
   const out: Record<string, { readonly name: string; readonly short: string; readonly desc: string }> = {};
@@ -190,7 +190,7 @@ export const DOCK_EN = {
     cl: 'Shells destroyers, light cruisers and tenders. No torpedoes.',
     ca: 'Shells up to cruisers (and a CA flagship). No torpedoes.',
     bb: 'Shells battleships and the flagship; flagship hits cut the torpedoes still needed.',
-    av: 'Circles the battle at a distance; its Black Cats drop flares and bomb enemy ships, drawing their lookouts and spotting for your ships.',
+    av: 'Trails your ships at a safe distance (moves in to fire once they are gone); its Black Cats drop flares and bomb enemy ships, drawing their lookouts and spotting for your ships.',
   } as const,
   next: {
     dd: 'Next refit: Cleveland-class light cruiser = 6-inch guns vs destroyers and light cruisers',

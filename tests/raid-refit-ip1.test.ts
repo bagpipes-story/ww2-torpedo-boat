@@ -1,7 +1,7 @@
 // v0.13.1 IP1（ユーザーの S2 の実機の感想 2026-12-17「重巡と軽巡は雷撃して欲しいですね。…あと戦闘中に水上機母艦が微動だにしないので戦域を遠巻きに移動するようにしてください。
 // また、戦艦が隅っこを船首こすりながら進んでいるのは挙動としてしょうがないのかな？」）の世界:
 // - 縁の回避（core/raid-edge の raidEdgeHeading）: 縁から余白の内で外へ向かう分を捨てて縁に沿う・海の中では針路そのまま・真っ直ぐ縁へ向いていれば中心へ。
-// - 水上機母艦の巡回点（IP1 の raidTenderWaypoint・raidTenderNext）は v0.13.1 IP4 で周の上の遠巻きの動き（core/raid-tender）に替えた＝tests/raid-tender。
+// - 水上機母艦の巡回点（IP1 の raidTenderWaypoint・raidTenderNext）は v0.13.1 IP4 で周の上の遠巻きの動き（core/raid-tender）に、IP5 で友軍の後ろに着いていく動きに替えた＝tests/raid-tender。
 // - 世界: 軽巡と重巡は魚雷を撃たない（v0.13.1 IP2）・母艦は動いて旗艦から離れている・改装した艦が縁に押し付けられない（駆逐艦の段は今までのまま＝tests/raid-stage10-baseline）。
 import { describe, expect, it } from 'vitest';
 import { RAID_EV_LAUNCH } from '../src/core/raid-events';

@@ -42,8 +42,9 @@ export function raidAllySetups(rules: RaidRules, ally: RaidShipKit, kitOf: (enem
   allyTiers[RAID_TIER_CL] = gunTier(rf.cl, rf.edgeMarginM);
   allyTiers[RAID_TIER_CA] = gunTier(rf.ca, rf.edgeMarginM);
   allyTiers[RAID_TIER_BB] = gunTier(rf.bb, rf.edgeMarginM);
+  // v0.13.1 IP5: 母艦は友軍艦が尽きると 5 インチ 38 口径（駆逐艦と同じ砲）で撃ちに行く＝輪・砲の距離・見る距離・弾のプールは駆逐艦の段の値（core/raid-ally。魚雷は 0）
   allyTiers[RAID_TIER_AV] = {
-    holdRangeM: 0, gunRangeM: 0, sightM: 0, detectFactor: rf.av.detectFactor, shellPool: 1, torpedoes: 0, torpedoHitsToSink: rf.av.torpedoHitsToSink, stayBack: true, blackCats: rf.av.blackCats,
+    holdRangeM: al.holdRangeM, gunRangeM: al.gunRangeM, sightM: al.sightM, detectFactor: rf.av.detectFactor, shellPool: al.shellPool, torpedoes: 0, torpedoHitsToSink: rf.av.torpedoHitsToSink, stayBack: true, blackCats: rf.av.blackCats,
     targetBias: 1, speedFactor: rf.av.speedFactor, edgeMarginM: rf.edgeMarginM, torpedoRangeM: 0,
   };
   const spot = rf.blackCat.spotDispersionFactor;
@@ -53,13 +54,14 @@ export function raidAllySetups(rules: RaidRules, ally: RaidShipKit, kitOf: (enem
 
 /**
  * 面の艦ごとに撃ってよい味方の段のビット（1 << 段）: 駆逐艦の段は今の allyGunTargets（allies.gun_target_ids の艦・旗艦は撃たない）・軽巡から上は記録の艦種が
- * allies.refits の gun_target_classes にある艦（旗艦も艦種で決まる＝重巡の旗艦は重巡から・戦艦の旗艦は戦艦から。U-A19）・水上機母艦は撃たない
+ * allies.refits の gun_target_classes にある艦（旗艦も艦種で決まる＝重巡の旗艦は重巡から・戦艦の旗艦は戦艦から。U-A19）・水上機母艦は駆逐艦の段と同じ（友軍艦が尽きた後だけ撃つ。v0.13.1 IP5）
  */
 export function raidAllyTargetMask(data: GameData, rules: RaidRules, kits: readonly RaidShipKit[], ddTargets: readonly boolean[]): number[] {
   const rf = rules.allies.refits;
   return kits.map((k, i) => {
     const cls = shipClassOf(data, k.enemyId);
-    let m = ddTargets[i] ? 1 << RAID_TIER_DD : 0;
+    // v0.13.1 IP5: 母艦の 5 インチ砲（駆逐艦と同じ口径＝U-A19）は駆逐艦の段と同じ艦を撃つ
+    let m = ddTargets[i] ? (1 << RAID_TIER_DD) | (1 << RAID_TIER_AV) : 0;
     if (rf.cl.gunTargetClasses.includes(cls)) m |= 1 << RAID_TIER_CL;
     if (rf.ca.gunTargetClasses.includes(cls)) m |= 1 << RAID_TIER_CA;
     if (rf.bb.gunTargetClasses.includes(cls)) m |= 1 << RAID_TIER_BB;

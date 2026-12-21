@@ -2,7 +2,8 @@
 // 友軍艦をストアで育てていく体験をユーザーに持たせられるようにしたいです。」）の段の番号と data/raid.json の allies.refits の形（検査 V-G1 の続き）。
 // 段: 駆逐艦（今の味方の駆逐艦。値は allies の上の段）→ 軽巡 → 重巡 → 戦艦か水上機母艦（最終段はどちらか 1 つ）。
 // 砲の段（軽巡・重巡・戦艦）は記録の砲で輪から撃ち、撃てる艦は艦種で広がる（ユーザーの決め U-A19「口径で広がる・戦艦は旗艦にも」）。
-// 水上機母艦は出発点に残り、ブラックキャットが照明弾と嫌がらせ（ユーザーの決め U-A20「照明弾と嫌がらせ」＝core/raid-blackcat）。Phaser 非依存・乱数なし。
+// 水上機母艦は撃たずに友軍の後ろに着いていき、ブラックキャットが照明弾と嫌がらせ（ユーザーの決め U-A20「照明弾と嫌がらせ」＝core/raid-blackcat）。友軍艦が尽きれば 5 インチ砲で撃ちに行く
+// （v0.13.1 IP5＝core/raid-tender）。Phaser 非依存・乱数なし。
 import type { RaidDataReader } from './raid-air-data';
 
 /** 段の番号（世界の RaidAlly.tier・出撃の RaidForce.tiers）。0 は今の味方の駆逐艦（1 ビットも同じ夜） */
@@ -23,8 +24,10 @@ export const RAID_TIER_BEFORE: Readonly<Record<Exclude<RaidTierId, 'dd'>, RaidTi
 
 /** 母艦 1 隻のブラックキャットの数の上限（検査の範囲。ストアの搭載機数 Lv5 の 7 機の上。v0.13.1 IP3） */
 export const RAID_BLACK_CATS_MAX = 8;
-/** 母艦の先の点の数の上限（検査の範囲・世界の作業用の配列の大きさ。v0.13.1 IP4） */
+/** 母艦の先の点の数の上限（検査の範囲。v0.13.1 IP4）と、候補の輪の重なりと方向の上限（v0.13.1 IP5。1 回の選びの仕事の上限） */
 export const RAID_TENDER_SAMPLES_MAX = 32;
+export const RAID_TENDER_RINGS_MAX = 8;
+export const RAID_TENDER_DIRS_MAX = 36;
 /** 段の艦を沈める九三式の本数の上限（検査の範囲。ストアの応急修理の torpedo_hits_to_sink も。v0.13.1 IP3-3b） */
 export const RAID_TORPEDO_HITS_MAX = 8;
 
@@ -55,19 +58,33 @@ export interface RaidTenderRule {
   readonly detectFactor: number;
   readonly torpedoHitsToSink: number;
   readonly blackCats: number;
-  /** 巡回の速さ（記録の最大速力の倍。v0.13.1 IP1。ユーザーの要望「戦域を遠巻きに移動するように」） */
+  /** 走る速さ（記録の最大速力の倍。v0.13.1 IP1。ユーザーの要望「戦域を遠巻きに移動するように」） */
   readonly speedFactor: number;
   /**
-   * v0.13.1 IP4（ユーザーの要望「あくまで遠巻きに動くように見直してください」。core/raid-tender）: 周の 3 つの選びを比べる先の実秒・その間の点の数・選びを替えるのに要る差 m・
-   * 艦から離れ始める距離 m・周の上の向かう点の先 m・とどまる時の速さ（最大速力 × speed_factor の倍）・離れる向きの重み
+   * v0.13.1 IP5（ユーザーの要望 2026-12-21「出来るだけ友軍の後方に位置しつつ、敵の砲撃を受けない距離感で友軍にそれとなく着いていき最終的に友軍艦が全滅したら水上機母艦自身も主砲で攻撃しにいくようにしてください。」。
+   * core/raid-tender）: 友軍の錨の斜め後ろ（旗艦から錨への向きを左右へ follow_side_deg 回した向き）follow_m の点へ向かう・敵の艦の脅威の輪（砲の夜の有効射程と、雷撃の残る艦の撃つ距離）の外 threat_margin_m を安全とする・
+   * 先の lookahead_s 実秒の間の samples 点で比べる・replan_s 実秒ごとに点を選び直す・候補は望む点の周りの rings 重の輪（ring_step_m おき・ring_dirs 方向）・
+   * 選びを替えるのに要る差 hysteresis_m・海の角から corner_m の内の候補は角へ 1 m 寄るごとに corner_weight m の重み・点から arrive_m の内は止まり、slow_m の内は距離に比べて遅く・
+   * 安全な候補が無い時に望む点からの距離に掛ける重み unsafe_follow_weight・slow_m の内で点が艦首の向きに無い時の速さの下限（全速の倍）turn_speed_factor・
+   * 今いる所の周りの逃げ場の候補の輪の半径 escape_m
    */
-  readonly standoffLookaheadS: number;
-  readonly standoffSamples: number;
-  readonly standoffHysteresisM: number;
-  readonly repelM: number;
-  readonly leadM: number;
-  readonly holdSpeedFactor: number;
-  readonly repelWeight: number;
+  readonly followM: number;
+  readonly followSideDeg: number;
+  readonly threatMarginM: number;
+  readonly lookaheadS: number;
+  readonly samples: number;
+  readonly replanS: number;
+  readonly rings: number;
+  readonly ringStepM: number;
+  readonly ringDirs: number;
+  readonly hysteresisM: number;
+  readonly cornerM: number;
+  readonly cornerWeight: number;
+  readonly arriveM: number;
+  readonly slowM: number;
+  readonly unsafeFollowWeight: number;
+  readonly turnSpeedFactor: number;
+  readonly escapeM: number;
 }
 
 /** ブラックキャット（U-A20）の値。秒は実秒・速さは世界の m/s（× time_scale は世界の dt） */
@@ -113,7 +130,7 @@ const CAT_KEYS = [
 ] as const;
 const AV_KEYS = [
   'enemy_id', 'detect_factor', 'torpedo_hits_to_sink', 'black_cats', 'speed_factor',
-  'standoff_lookahead_s', 'standoff_samples', 'standoff_hysteresis_m', 'repel_m', 'lead_m', 'hold_speed_factor', 'repel_weight',
+  'follow_m', 'follow_side_deg', 'threat_margin_m', 'lookahead_s', 'samples', 'replan_s', 'rings', 'ring_step_m', 'ring_dirs', 'hysteresis_m', 'corner_m', 'corner_weight', 'arrive_m', 'slow_m', 'unsafe_follow_weight', 'turn_speed_factor', 'escape_m',
 ] as const;
 export const RAID_REFIT_KEYS = ['cl', 'ca', 'bb', 'av', 'black_cat', 'flagship_gun_factor', 'edge_margin_m', 'source'] as const;
 
@@ -153,10 +170,15 @@ export function raidRefitsFromData(R: RaidDataReader, allies: Rec): RaidRefitRul
     enemyId: R.str(avr, 'enemy_id', AV), detectFactor: R.pos(avr, 'detect_factor', AV),
     torpedoHitsToSink: R.num(avr, 'torpedo_hits_to_sink', AV, 1, RAID_TORPEDO_HITS_MAX, true), blackCats: R.num(avr, 'black_cats', AV, 1, RAID_BLACK_CATS_MAX, true),
     speedFactor: R.num(avr, 'speed_factor', AV, 0.1, 1),
-    standoffLookaheadS: R.num(avr, 'standoff_lookahead_s', AV, 1, 600), standoffSamples: R.num(avr, 'standoff_samples', AV, 1, RAID_TENDER_SAMPLES_MAX, true),
-    standoffHysteresisM: R.num(avr, 'standoff_hysteresis_m', AV, 0, 5000), repelM: R.num(avr, 'repel_m', AV, 100, 20000), leadM: R.num(avr, 'lead_m', AV, 100, 10000),
-    holdSpeedFactor: R.num(avr, 'hold_speed_factor', AV, 0, 1), repelWeight: R.num(avr, 'repel_weight', AV, 0, 10),
+    followM: R.num(avr, 'follow_m', AV, 0, 10000), followSideDeg: R.num(avr, 'follow_side_deg', AV, 0, 90), threatMarginM: R.num(avr, 'threat_margin_m', AV, 0, 5000),
+    lookaheadS: R.num(avr, 'lookahead_s', AV, 1, 600), samples: R.num(avr, 'samples', AV, 1, RAID_TENDER_SAMPLES_MAX, true), replanS: R.num(avr, 'replan_s', AV, 0.05, 30),
+    rings: R.num(avr, 'rings', AV, 0, RAID_TENDER_RINGS_MAX, true), ringStepM: R.num(avr, 'ring_step_m', AV, 50, 5000), ringDirs: R.num(avr, 'ring_dirs', AV, 4, RAID_TENDER_DIRS_MAX, true),
+    hysteresisM: R.num(avr, 'hysteresis_m', AV, 0, 5000), cornerM: R.num(avr, 'corner_m', AV, 0, 6000), cornerWeight: R.num(avr, 'corner_weight', AV, 0, 10),
+    arriveM: R.pos(avr, 'arrive_m', AV), slowM: R.pos(avr, 'slow_m', AV), unsafeFollowWeight: R.num(avr, 'unsafe_follow_weight', AV, 0, 1),
+    turnSpeedFactor: R.num(avr, 'turn_speed_factor', AV, 0.05, 1), escapeM: R.num(avr, 'escape_m', AV, 100, 10000),
   };
+  // v0.13.1 IP5: 止まる距離は遅くし始める距離より内（止まる手前で遅くなる）
+  if (!(av.arriveM < av.slowM)) R.bad(`${AV}.arrive_m は slow_m より小さい`);
   const c = R.block(root, 'black_cat', CAT_KEYS, 'allies.refits.black_cat');
   const P = 'allies.refits.black_cat';
   const factor = (k: string): number => R.num(c, k, P, 0.05, 1);

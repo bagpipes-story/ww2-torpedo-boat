@@ -116,7 +116,8 @@ describe('段ごとの値と撃ってよい段（U-A19）', () => {
       expect((flag & (1 << RAID_TIER_BB)) !== 0).toBe(true);
       expect((flag & (1 << RAID_TIER_CA)) !== 0).toBe(n === 3 || n === 8);
       expect((flag & (1 << RAID_TIER_CL)) !== 0).toBe(false);
-      expect(sg.allyTargetMask.every((m) => (m & (1 << RAID_TIER_AV)) === 0)).toBe(true);
+      // v0.13.1 IP5: 母艦の 5 インチ砲（友軍艦が尽きた後だけ撃つ）は駆逐艦の段と同じ艦（U-A19 の口径）
+      expect(sg.allyTargetMask.map((m) => (m & (1 << RAID_TIER_AV)) !== 0)).toEqual(sg.allyGunTargets);
       expect(sg.flagGunPerTorpedo).toBeGreaterThan(0);
     }
   });
@@ -159,7 +160,7 @@ describe('世界（段ごとの艦・旗艦への砲撃・ブラックキャッ�
     expect(boomAfter(0)).toBe(true);
     expect(boomAfter(2)).toBe(false);
   });
-  it('水上機母艦は撃たず（v0.13.1 IP1 から戦域を遠巻きに回る＝tests/raid-refit-ip1）・ブラックキャットが輪に着いて航過し、見張りを落とす', () => {
+  it('水上機母艦は撃たず（v0.13.1 IP5 から友軍の後ろに着いていき、友軍艦が尽きれば撃ちに行く＝tests/raid-tender）・ブラックキャットが輪に着いて航過し、見張りを落とす', () => {
     // v0.13.1 IP4: 母艦が沈めば機は基地へ帰る（tests/raid-blackcat-rtb）＝母艦が夜の終わりまで浮いている seed 1 で見る（前は seed 5＝IP1 から 52 秒に九三式で沈む）
     const w = createRaidWorld(RAID_SETUP, raidForceOf(2, 1, 'auto', [1], [RAID_TIER_AV]), 1);
     const x0 = w.allies[0]!.state.x;

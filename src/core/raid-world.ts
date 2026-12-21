@@ -16,7 +16,6 @@ import { raidCheckDoctrine, raidSetDoctrine, stepRaidDoctrine } from './raid-doc
 import { RaidShipEvents, raidRefreshHull, stepRaidEnemy } from './raid-enemy';
 import { stepRaidEnemyTorpedoes } from './raid-enemy-torpedoes';
 import { stepRaidSquads } from './raid-squads';
-import { TENDER_DIRS } from './raid-tender';
 import { raidTorpedoesRunning, stepRaidTorpedoes } from './raid-torpedoes';
 import {
   RAID_END_DAWN, RAID_END_NONE, RAID_END_SPENT, RAID_END_WIN, RAID_END_WIPED, RAID_FLAGSHIP, RAID_PH_APPROACH, RAID_PH_LOST, RAID_SEED_ALLY_GUN, RAID_SEED_BOAT_HIT, RAID_SEED_ENEMY_GUN,
@@ -119,7 +118,7 @@ export function createRaidWorld(setup: RaidSetup, force: RaidForce, seed: number
     allies.push({
       unit: boats.length + i, dock: force.docks?.[i] ?? i + 1, state: { x: r.allies.startXM[i]!, y: r.allies.startYM, headingDeg: pl.startHeadingDeg, speedMps: 0 },
       gunnery: createGunneryState(kit.gunnery, tr.shellPool, pl.startHeadingDeg), events: new RaidAllyEvents(i), hp: kit.hullHp, afloat: true, torpedoesLeft: tr.torpedoes,
-      salvoLeft: 0, salvoCount: 0, salvoTimerS: 0, salvoHeadingDeg: 0, aimErrDeg: NaN, target: -1, orbitSign: 0, tenderDir: 0, sunkAtS: NaN, gunHits: 0, salvoSide: 1, torpedoHitsTaken: 0, gone: false, lit: false,
+      salvoLeft: 0, salvoCount: 0, salvoTimerS: 0, salvoHeadingDeg: 0, aimErrDeg: NaN, target: -1, orbitSign: 0, tenderGoalX: NaN, tenderGoalY: NaN, tenderPlanS: 0, tenderAttack: false, tenderHurry: false, sunkAtS: NaN, gunHits: 0, salvoSide: 1, torpedoHitsTaken: 0, gone: false, lit: false,
       tier, kit, maxHp: kit.hullHp,
     });
   }
@@ -143,7 +142,7 @@ export function createRaidWorld(setup: RaidSetup, force: RaidForce, seed: number
       shipGun: rngOf(RAID_SEED_SHIP_GUN), enemyTorpedo: rngOf(RAID_SEED_ENEMY_TORPEDO) },
     split, enemyTorpedoes, enemyTorpedoOwner: new Int16Array(enemyTorpedoes.length).fill(-1),
     scratch: { input: { headingDeg: NaN, speed01: 0 }, vel: { x: 0, y: 0 }, hit: { destroyed: false, startedFire: false, engineHit: false }, far: { x: -1e9, y: -1e9, headingDeg: 0, speedMps: 0 }, pt: { x: 0, y: 0 },
-      tenderPts: new Float64Array(2 * TENDER_DIRS * r.allies.refits.av.standoffSamples), tenderScore: new Float64Array(TENDER_DIRS), tenderCmd: { headingDeg: 0, speedMps: 0 } },
+      tenderShips: new Float64Array(4 * ships.length), tenderAllies: new Float64Array(4 * allies.length), tenderAnchor: { x: 0, y: 0 }, tenderWant: new Float64Array(4), tenderRisk: { min: 0, exposure: 0 }, tenderCmd: { headingDeg: 0, speedMps: 0 } },
     units, zigSign, zigLeftS, doctrine: force.doctrine, autoPick: 0, flankReadyS: NaN, waveLastS: -Infinity, dawnRushS: NaN, nowS: 0, steps: 0, dawn: false, end: RAID_END_NONE, endS: NaN, torpedoesFired: 0, torpedoHits: 0, flagshipHits: 0, escortsSunk: 0, magazineBoom: false, torpedoesShotDown: 0,
     enemyTorpedoesFired: 0, allyTorpedoHits: 0, air: setup.air === null ? null : createRaidAir(setup.air, units, force.squads, ships.length, seed),
     cats: createRaidCats(setup, allies, seed), flagGunTorpedoes: 0,

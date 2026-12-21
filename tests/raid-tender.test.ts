@@ -1,235 +1,259 @@
-// v0.13.1 IP4（ユーザーの要望 2026-12-20「水上機母艦の挙動ですが、ブラックキャットが一度爆撃し終わったタイミングくらいで敵艦隊に突っ込んでいくようです。
-// あくまで遠巻きに動くように見直してください。」）: 水上機母艦は海の縁の内の周の上を、先の敵の艦への一番近づく距離で向きを選んで動く（core/raid-tender）。
-// - 周の点と弧長・向かう点は縁の余白の内
-// - 艦の先の位置は世界と同じ秒（実秒 × time_scale）で進む＝standoff_lookahead_s 実秒の後の本当の位置（前の探りでは time_scale を掛け忘れて 12 実秒しか見ていなかった）
-// - 向きの選びの粘り（standoff_hysteresis_m）・repel_m の内の艦へ向かわない
-// - 10 面・8 隊（帯を測る装備）・駆逐艦 3 隻 ＋ 母艦・seed 1〜16: 母艦が敵の艦へ 2 km の内まで寄らない夜が 12 以上・沈む夜は 4 以下
-// - 見直しの指摘（とどまる時に艦が repel_m の内にいると、今の向き ＋ 離れる向き ＋ 縁の内寄せで全速で回り続け、角の近くで離れるはずの艦へ向いた）:
-//   とどまる時に艦が近ければ離れる向きだけ（縁の外へ向かう分を捨てる）へ全速（艦首が艦の側の間は遅く小さく回る）・角で追い詰められたら止まる。
-//   縁の回避の後の針路で、世界のどの状態でも確かめる
+// v0.13.1 IP5（ユーザーの要望 2026-12-21「水上機母艦が開始から右下隅へ向かい、隅でしばらく停止してその後敵が近づいてきたからか北上して敵に突っ込んで行きました。
+// 出来るだけ友軍の後方に位置しつつ、敵の砲撃を受けない距離感で友軍にそれとなく着いていき最終的に友軍艦が全滅したら水上機母艦自身も主砲で攻撃しにいくようにしてください。」）:
+// 水上機母艦は友軍の錨の斜め後ろを、敵の艦の脅威の輪の外を選んで着いていき（core/raid-tender・raid-tender-risk）、友軍艦が尽きたら 5 インチ砲で撃ちに行く（core/raid-ally）。
+// - 艦の先の位置は世界と同じ秒（実秒 × time_scale）で進む（IP4 の探りでは time_scale を掛け忘れて 12 実秒しか見ていなかった）
+// - 望む点は旗艦から見て錨の後ろ（斜め後ろの左右）・角の重み・雷撃の輪は見えているほかの味方の艦が近ければ数えない
+// - 世界: 1・10・18 面 × 駆逐艦 3 隻 ＋ 母艦・軽巡・重巡・戦艦 ＋ 母艦（seed 1〜6）で、着いていく間に敵の艦へ 2 km の内まで寄らない・角の 1 km の内にいる時間は IP4 より短い・着いていく間に沈む夜は少ない
+//   （艦隊が離れていく角は逃げ場＝角の重みは旗艦がその側へ進む時だけ。艦隊が真ん中にいる間は輪の外がほぼ角しか無い）
+// - 砲撃に向かうのは友軍艦が尽きた時だけ・向かえば撃つ・知らせは夜に 1 回・母艦だけの夜は隊に着いていく
 import { describe, expect, it } from 'vitest';
 import type { BoatState } from '../src/core/boat-motion';
-import { raidEdgeMargin } from '../src/core/raid-edge';
-import { RAID_TIER_AV, RAID_TIER_DD } from '../src/core/raid-refit';
-import {
-  raidPerimLength, raidPerimPoint, raidPerimS, raidRepelSteer, raidShipAhead, raidTenderCommand, raidTenderFleeDeg, raidTenderPick, stepRaidTender, TENDER_HOLD_NEAR_M,
-  type RaidTenderCmd,
-} from '../src/core/raid-tender';
-import { RAID_END_NONE } from '../src/core/raid-types';
+import { RAID_EV_TENDER_ATTACK, createRaidEventLog, raidEventIndex, type RaidEventLog } from '../src/core/raid-events';
+import { RAID_TIER_AV, RAID_TIER_BB, RAID_TIER_CA, RAID_TIER_CL, RAID_TIER_DD } from '../src/core/raid-refit';
+import { raidTenderAnchor, raidTenderHasShips, raidTenderMargin, raidTenderWant } from '../src/core/raid-tender';
+import { raidShipAhead, raidShipThreatM, raidTenderCornerCost, raidTenderPathRisk, raidTenderPrepShips } from '../src/core/raid-tender-risk';
+import { RAID_END_NONE, type RaidSetup } from '../src/core/raid-types';
+import { raidBoatActive, raidSinkAlly } from '../src/core/raid-units';
 import { createRaidWorld, stepRaidWorld } from '../src/core/raid-world';
 import { steerShip } from '../src/core/ship-ai';
+import { RaidAllyEvents } from '../src/core/raid-ally';
+import { RaidFxBridge } from '../src/systems/raid-fx-bridge';
 import { raidForceOf } from '../src/systems/raid-setup';
-import { RAID_RULES, RAID_SETUP, raidSetup, raidSimSetup } from './raid-kit';
+import { raidEventJa } from '../src/ui/raid-lines';
+import { raidEventEn } from '../src/ui/raid-lines-en';
+import { RAID_RULES, RAID_SETUP, raidSimSetup } from './raid-kit';
 
 const AV = RAID_RULES.allies.refits.av;
 const W = RAID_SETUP.bounds.width;
 const H = RAID_SETUP.bounds.height;
 
-describe('周の上の点（raidPerimPoint・raidPerimS）', () => {
-  const m = 900;
-  const out = { x: 0, y: 0 };
-  it('弧長 0 は北西の角・時計回りに北の辺 → 東の辺 → 南の辺 → 西の辺・周の長さで回る', () => {
-    const L = raidPerimLength(W, H, m);
-    expect(L).toBe(2 * (W - 2 * m + (H - 2 * m)));
-    const at = (s: number): number[] => (raidPerimPoint(s, W, H, m, out), [Math.round(out.x), Math.round(out.y)]);
-    expect(at(0)).toEqual([m, m]);
-    expect(at(W - 2 * m)).toEqual([W - m, m]);
-    expect(at(W - 2 * m + (H - 2 * m))).toEqual([W - m, H - m]);
-    expect(at(2 * (W - 2 * m) + (H - 2 * m))).toEqual([m, H - m]);
-    expect(at(L)).toEqual(at(0));
-    expect(at(-100)).toEqual([m, m + 100]);
-  });
-  it('向かう点（どの弧長でも）は縁の余白の内・周の上の点の弧長は元へ戻る', () => {
-    const L = raidPerimLength(W, H, m);
-    for (let s = -3 * L; s < 3 * L; s += 377) {
-      raidPerimPoint(s, W, H, m, out);
-      expect(out.x).toBeGreaterThanOrEqual(m - 1e-9);
-      expect(out.x).toBeLessThanOrEqual(W - m + 1e-9);
-      expect(out.y).toBeGreaterThanOrEqual(m - 1e-9);
-      expect(out.y).toBeLessThanOrEqual(H - m + 1e-9);
-      const s1 = raidPerimS(out.x, out.y, W, H, m);
-      const r = ((s % L) + L) % L;
-      // 角は 2 つの辺の両方の弧長（0 と L）になりうる
-      expect(Math.min(Math.abs(s1 - r), L - Math.abs(s1 - r))).toBeLessThan(1e-6);
-    }
-    // 長方形の外の点は一番近い辺へ寄せる（南の縁の外 → 南の辺）
-    raidPerimPoint(raidPerimS(6000, 9800, W, H, m), W, H, m, out);
-    expect([out.x, out.y]).toEqual([6000, H - m]);
-  });
-});
-
-describe('艦の先の位置（raidShipAhead）', () => {
-  it('今の速さと向きのまま進む艦は standoff_lookahead_s 実秒の後に予測の位置にいる（世界の秒＝実秒 × time_scale）', () => {
+describe('艦の先の位置と脅威の輪（core/raid-tender-risk）', () => {
+  it('今の速さと向きのまま進む艦は lookahead_s 実秒の後に予測の位置にいる（世界の秒＝実秒 × time_scale）', () => {
     const su = RAID_SETUP;
     const st: BoatState = { x: 3000, y: 4000, headingDeg: 117, speedMps: su.stage.fleetSpeedMps };
     const pred = { x: 0, y: 0 };
-    raidShipAhead(st, AV.standoffLookaheadS, su.timeScale, pred);
-    const steps = Math.round(AV.standoffLookaheadS / su.stepS);
+    raidShipAhead(st, AV.lookaheadS, su.timeScale, pred);
+    const steps = Math.round(AV.lookaheadS / su.stepS);
     for (let i = 0; i < steps; i++) steerShip(st, st.headingDeg, st.speedMps, 1, 1, su.stepS * su.timeScale);
     expect(Math.hypot(st.x - pred.x, st.y - pred.y)).toBeLessThan(1e-6);
     // time_scale を掛け忘れた予測は 12 実秒先（60 ÷ 5）にしか届かない
     const wrong = { x: 0, y: 0 };
-    raidShipAhead({ x: 3000, y: 4000, headingDeg: 117, speedMps: su.stage.fleetSpeedMps }, AV.standoffLookaheadS, 1, wrong);
+    raidShipAhead({ x: 3000, y: 4000, headingDeg: 117, speedMps: su.stage.fleetSpeedMps }, AV.lookaheadS, 1, wrong);
     expect(Math.hypot(st.x - wrong.x, st.y - wrong.y)).toBeGreaterThan(1000);
   });
+  it('脅威の輪は砲の夜の有効射程の最大（旗艦は主砲の組）と、雷撃の残る護衛は撃つ距離', () => {
+    const w = createRaidWorld(RAID_SETUP, raidForceOf(2, 2, 'auto', [1, 2], [RAID_TIER_DD, RAID_TIER_AV]), 1);
+    const fire = RAID_RULES.enemy.torpedoAttack.fireRangeM;
+    for (const s of w.ships) {
+      let gun = Math.max(...s.gunParams.guns.map((g) => g.effectiveM));
+      if (s.main) gun = Math.max(gun, s.main.reachM);
+      expect(raidShipThreatM(w, s)).toBe(Math.max(gun, s.torpedoesLeft > 0 ? fire : 0));
+    }
+    expect(w.ships.some((s) => s.torpedoesLeft > 0 && raidShipThreatM(w, s) === fire)).toBe(true);
+    // 点の選びの速度の写し（raidTenderPrepShips）で進めた艦の位置は raidShipAhead と同じ（実秒 × time_scale）
+    for (let i = 0; i < 60 / RAID_SETUP.stepS; i++) stepRaidWorld(w);
+    raidTenderPrepShips(w, w.allies[1]!);
+    const sh = w.scratch.tenderShips;
+    const p = { x: 0, y: 0 };
+    for (const s of w.ships) {
+      raidShipAhead(s.state, AV.lookaheadS, RAID_SETUP.timeScale, p);
+      expect(Math.hypot(s.state.x + sh[4 * s.index]! * AV.lookaheadS - p.x, s.state.y + sh[4 * s.index + 1]! * AV.lookaheadS - p.y)).toBeLessThan(1e-6);
+    }
+  });
 });
 
-describe('向きの選び（raidTenderPick）と離れる向き（raidRepelSteer）', () => {
-  const hy = AV.standoffHysteresisM;
-  it('今の選びより standoff_hysteresis_m 以上遠い選びがある時だけ替える（299 m では替えず 301 m で替える）', () => {
-    expect(hy).toBe(300);
-    expect(raidTenderPick(1, 3299, 1000, 3000, hy)).toBe(1);
-    expect(raidTenderPick(1, 3301, 1000, 3000, hy)).toBe(-1);
-    expect(raidTenderPick(0, 1000, 2500, 2799, hy)).toBe(0);
-    expect(raidTenderPick(0, 1000, 2500, 2801, hy)).toBe(1);
-    expect(raidTenderPick(-1, 2000, 2301, 1000, hy)).toBe(0);
-  });
-  it('repel_m の内の艦 1 隻へは向かわない（向かう点がどの向きでも、離れる向きに逆らう分を捨てて足す）', () => {
+describe('望む点と角の重み（core/raid-tender）', () => {
+  it('望む点は旗艦から見て錨の後ろ follow_m（斜め後ろ follow_side_deg の左右）', () => {
     const out = { x: 0, y: 0 };
-    for (let sd = 0; sd < 360; sd += 15) {
-      for (const d of [200, 1500, 3000, AV.repelM - 1]) {
-        // 母艦は原点・艦は方位 sd の d m
-        const sx = Math.sin((sd * Math.PI) / 180) * d;
-        const sy = -Math.cos((sd * Math.PI) / 180) * d;
-        const k = ((AV.repelM - d) / AV.repelM) ** 2;
-        const rx = (-sx / d) * k;
-        const ry = (-sy / d) * k;
-        for (let ud = 0; ud < 360; ud += 10) {
-          raidRepelSteer(Math.sin((ud * Math.PI) / 180), -Math.cos((ud * Math.PI) / 180), rx, ry, AV.repelWeight, out);
-          expect(out.x * sx + out.y * sy, `ship ${sd}° ${d} m · carrot ${ud}°`).toBeLessThan(0);
-        }
+    for (let deg = 0; deg < 360; deg += 30) {
+      const ux = Math.sin((deg * Math.PI) / 180);
+      const uy = -Math.cos((deg * Math.PI) / 180);
+      const fx = 6000;
+      const fy = 5000;
+      const ax = fx + ux * 4000;
+      const ay = fy + uy * 4000;
+      for (const side of [AV.followSideDeg, -AV.followSideDeg, 0]) {
+        raidTenderWant(fx, fy, ax, ay, 0, 0, AV.followM, side, out);
+        expect(Math.hypot(out.x - ax, out.y - ay)).toBeCloseTo(AV.followM, 6);
+        // 錨から望む点への向きは旗艦から錨への向きと side 度（後ろ＝内積が正）
+        const dot = ((out.x - ax) * ux + (out.y - ay) * uy) / AV.followM;
+        expect(dot).toBeCloseTo(Math.cos((side * Math.PI) / 180), 6);
+        expect(Math.hypot(out.x - fx, out.y - fy)).toBeGreaterThan(4000);
       }
     }
+    // 錨が旗艦に重なれば旗艦から母艦への向き
+    raidTenderWant(100, 100, 100, 100, 100, 600, 1000, 0, out);
+    expect([out.x, out.y]).toEqual([100, 1100]);
   });
-  it('とどまる時に周の点の近くなら今の向きのまま（向かい直して回らない）の距離', () => {
-    expect(TENDER_HOLD_NEAR_M).toBeGreaterThan(0);
+  it('角の重みは角から corner_m の内だけ・角へ寄るほど大きい・辺の中は 0', () => {
+    const m = 500;
+    const c = (x: number, y: number): number => raidTenderCornerCost(x, y, W, H, m, AV.cornerM, AV.cornerWeight);
+    expect(c(m, m)).toBeCloseTo(AV.cornerM * AV.cornerWeight, 6);
+    expect(c(W / 2, m)).toBe(0);
+    expect(c(m + AV.cornerM, m)).toBe(0);
+    expect(c(m + 500, m + 500)).toBeLessThan(c(m + 100, m + 100));
+  });
+  it('雷撃の輪は、その艦が見ているほかの味方の艦が母艦より近ければ数えない（護衛は一番近い味方の艦へ撃つ）', () => {
+    const w = createRaidWorld(RAID_SETUP, raidForceOf(2, 2, 'auto', [1, 2], [RAID_TIER_DD, RAID_TIER_AV]), 1);
+    const k = w.ships.findIndex((s) => s.torpedoesLeft > 0);
+    const s = w.ships[k]!;
+    for (let i = 0; i < w.ships.length; i++) if (i !== k) w.ships[i]!.sinking = true;
+    s.state.speedMps = 0;
+    const tender = w.allies[1]!;
+    const dd = w.allies[0]!;
+    tender.state.x = s.state.x + 4500;
+    tender.state.y = s.state.y;
+    tender.state.speedMps = 0;
+    dd.state.x = s.state.x + 2000;
+    dd.state.y = s.state.y;
+    dd.state.speedMps = 0;
+    const risk = { min: 0, exposure: 0 };
+    const at = (seen: boolean): number => {
+      s.seenLeftS[dd.unit] = seen ? 5 : 0;
+      raidTenderPrepShips(w, tender);
+      raidTenderPathRisk(w, tender.state.x, tender.state.y, tender.state.x, tender.state.y, 0, AV, risk);
+      return risk.exposure;
+    };
+    const gunDeficit = Math.max(0, Math.max(...s.gunParams.guns.map((g) => g.effectiveM)) + AV.threatMarginM - 4500);
+    expect(at(true)).toBeCloseTo(gunDeficit, 6);
+    expect(at(false)).toBeCloseTo(gunDeficit + RAID_RULES.enemy.torpedoAttack.fireRangeM + AV.threatMarginM - 4500, 6);
   });
 });
 
-describe('世界（v0.13.1 IP4）', () => {
-  it('母艦の出発の向きは艇と同じ・周の向きは「とどまる」から（艦隊から離れる向きで出す案は 18 面で悪くなったのでやめた）', () => {
-    for (const seed of [1, 2, 3, 4]) {
-      const w = createRaidWorld(RAID_SETUP, raidForceOf(2, 2, 'auto', [1, 4], [RAID_TIER_DD, RAID_TIER_AV]), seed);
-      expect(w.allies.map((a) => a.state.headingDeg)).toEqual([RAID_RULES.player.startHeadingDeg, RAID_RULES.player.startHeadingDeg]);
-      expect(w.allies[1]!.tenderDir).toBe(0);
-    }
-  });
-  it('10 面・8 隊（帯を測る装備）・駆逐艦 3 隻 ＋ 母艦・seed 1〜16: 敵の艦へ 2 km の内まで寄らない夜が 12 以上・沈む夜が 4 以下・いつも縁の余白の近くの内', () => {
-    const su = raidSimSetup(10); // 帯を測る艇の装備（data の sim.gear）
-    let clear = 0;
-    let sunk = 0;
-    for (let seed = 1; seed <= 16; seed++) {
-      const w = createRaidWorld(su, raidForceOf(8, 4, 'auto', [1, 2, 3, 4], [RAID_TIER_DD, RAID_TIER_DD, RAID_TIER_DD, RAID_TIER_AV]), seed);
-      const a = w.allies[3]!;
-      const tr = su.allyTiers[RAID_TIER_AV]!;
-      const m = a.kit.boundsMarginM;
-      let near = Infinity;
-      while (stepRaidWorld(w) === RAID_END_NONE) {
-        if (!a.afloat) continue;
-        for (const s of w.ships) if (!s.sinking) near = Math.min(near, Math.hypot(s.state.x - a.state.x, s.state.y - a.state.y));
-        expect(a.state.x).toBeGreaterThanOrEqual(m - 1e-9);
-        expect(a.state.x).toBeLessThanOrEqual(W - m + 1e-9);
-        expect(a.state.y).toBeGreaterThanOrEqual(m - 1e-9);
-        expect(a.state.y).toBeLessThanOrEqual(H - m + 1e-9);
+/** 着いていく間の母艦の数え */
+interface FollowStats { nights: number; followSunk: number; minNear: number; minClear: number; cornerSteps: number; steps: number; attacks: number }
+
+function followStats(su: RaidSetup, tiers: readonly number[], seeds: number): FollowStats {
+  const st: FollowStats = { nights: 0, followSunk: 0, minNear: Infinity, minClear: Infinity, cornerSteps: 0, steps: 0, attacks: 0 };
+  const ti = tiers.indexOf(RAID_TIER_AV);
+  for (let seed = 1; seed <= seeds; seed++) {
+    const w = createRaidWorld(su, raidForceOf(8, tiers.length, 'auto', tiers.map((_, i) => i + 1), [...tiers]), seed);
+    const a = w.allies[ti]!;
+    const m = raidTenderMargin(a, su.allyTiers[RAID_TIER_AV]!);
+    while (stepRaidWorld(w) === RAID_END_NONE) {
+      if (!a.afloat || a.tenderAttack) continue;
+      st.steps++;
+      for (const s of w.ships) {
+        if (s.sinking) continue;
+        const d = Math.hypot(s.state.x - a.state.x, s.state.y - a.state.y);
+        st.minNear = Math.min(st.minNear, d);
+        st.minClear = Math.min(st.minClear, d - raidShipThreatM(w, s));
       }
-      expect(raidEdgeMargin(a.kit.boundsMarginM, tr.edgeMarginM, a.kit.ai.maxSpeedMps * tr.speedFactor, a.kit.ai.turnRateDegS)).toBeGreaterThan(m);
-      if (near >= 2000) clear++;
-      if (!a.afloat) sunk++;
+      const cx = Math.max(0, Math.min(a.state.x - m, W - m - a.state.x));
+      const cy = Math.max(0, Math.min(a.state.y - m, H - m - a.state.y));
+      if (Math.hypot(cx, cy) < 1000) st.cornerSteps++;
     }
-    expect(clear).toBeGreaterThanOrEqual(12);
-    expect(sunk).toBeLessThanOrEqual(4);
-  });
+    st.nights++;
+    if (a.tenderAttack) st.attacks++;
+    else if (!a.afloat) st.followSunk++;
+  }
+  return st;
+}
+
+describe('世界: 着いていく（v0.13.1 IP5）', () => {
+  // 12 × 10 km の海で、艦隊が真ん中にいる間は主砲（6 km）と九三式（5 km）の輪の外はほぼ角しか無い＝輪の外にいつも居られるわけではない（一番近い艦への距離と輪への余裕を数えて見る）
+  for (const stage of [1, 10, 18]) {
+    for (const [name, tiers] of [['dd,dd,dd,av', [RAID_TIER_DD, RAID_TIER_DD, RAID_TIER_DD, RAID_TIER_AV]], ['cl,ca,bb,av', [RAID_TIER_CL, RAID_TIER_CA, RAID_TIER_BB, RAID_TIER_AV]]] as const) {
+      it(`${stage} 面・8 隊・${name}・seed 1〜6: 着いていく間に敵の艦へ 2 km の内まで寄らない・角の 1 km の内は 65% 未満（IP4 の周の上の動きは 77〜90%）・沈む夜は 1 以下`, () => {
+        const st = followStats(raidSimSetup(stage), tiers, 6);
+        console.log(`IP5 follow ${stage} ${name}: near ${st.minNear.toFixed(0)} m · clear ${st.minClear.toFixed(0)} m · corner ${((100 * st.cornerSteps) / st.steps).toFixed(1)}% · follow-sunk ${st.followSunk}/${st.nights} · attack ${st.attacks}`);
+        expect(st.minNear).toBeGreaterThan(2000);
+        expect(st.cornerSteps / st.steps).toBeLessThan(0.65);
+        expect(st.followSunk).toBeLessThanOrEqual(1);
+      });
+    }
+  }
 });
 
-/** 針路 deg の向き（単位）と (vx, vy) の内積 */
-const dotDeg = (deg: number, vx: number, vy: number): number => Math.sin((deg * Math.PI) / 180) * vx - Math.cos((deg * Math.PI) / 180) * vy;
+/** 砲撃に向かう知らせを数える本当の口 */
+class AttackSpy extends RaidFxBridge {
+  readonly calls: number[] = [];
+  constructor(readonly log: RaidEventLog) {
+    super(log, 8);
+  }
+  override onTenderAttack(ally: number): void {
+    this.calls.push(ally);
+    super.onTenderAttack(ally);
+  }
+}
 
-describe('とどまる時に艦が近い（見直しの指摘: とどまるは今の向きで回らず、離れるか止まる）', () => {
-  it('raidTenderFleeDeg: 艦 1 隻が海のどこにいても（縁・角・中）、向きは艦へ寄らない（内積 ≤ 0）か NaN（止まる）・縁の外へ向かわない', () => {
-    const m = 991;
-    const spots: [number, number][] = [[6000, 5000], [m - 100, 5000], [W - m + 100, 5000], [6000, m - 100], [6000, H - m + 100], [m - 100, m - 100], [W - m + 100, m - 100], [m - 100, H - m + 100], [W - m + 100, H - m + 100]];
-    let stops = 0;
-    for (const [x, y] of spots) {
-      for (let sd = 0; sd < 360; sd += 5) {
-        const bx = Math.sin((sd * Math.PI) / 180);
-        const by = -Math.cos((sd * Math.PI) / 180);
-        // 離れる向きは艦の方位の逆（重みは向きを変えない）
-        const deg = raidTenderFleeDeg(x, y, -bx * 0.3, -by * 0.3, W, H, m);
-        if (Number.isNaN(deg)) {
-          stops++;
-          continue;
-        }
-        expect(dotDeg(deg, bx, by), `at ${x},${y} ship ${sd}°`).toBeLessThanOrEqual(1e-9);
-        const ux = Math.sin((deg * Math.PI) / 180);
-        const uy = -Math.cos((deg * Math.PI) / 180);
-        if (x < m) expect(ux).toBeGreaterThanOrEqual(-1e-9);
-        if (x > W - m) expect(ux).toBeLessThanOrEqual(1e-9);
-        if (y < m) expect(uy).toBeGreaterThanOrEqual(-1e-9);
-        if (y > H - m) expect(uy).toBeLessThanOrEqual(1e-9);
-      }
+describe('世界: 友軍艦が尽きたら砲撃に向かう（v0.13.1 IP5）', () => {
+  it('友軍艦が浮いている間は向かわない・沈めれば次のステップで向かい（知らせは夜に 1 回）、5 インチ砲で護衛の駆逐艦を撃つ', () => {
+    const spy = new AttackSpy(createRaidEventLog(256));
+    const su = raidSimSetup(1);
+    const w = createRaidWorld(su, raidForceOf(8, 4, 'auto', [1, 2, 3, 4], [RAID_TIER_DD, RAID_TIER_DD, RAID_TIER_DD, RAID_TIER_AV]), 3, spy);
+    spy.w = w;
+    const a = w.allies[3]!;
+    let fired = 0;
+    const ev = a.events as RaidAllyEvents;
+    const orig = ev.onFire.bind(ev);
+    ev.onFire = (g: number, x: number, y: number): void => {
+      fired++;
+      orig(g, x, y);
+    };
+    for (let i = 0; i < 20 / su.stepS; i++) stepRaidWorld(w);
+    expect(a.tenderAttack).toBe(false);
+    expect(fired).toBe(0);
+    for (let k = 0; k < 3; k++) raidSinkAlly(w, w.allies[k]!);
+    stepRaidWorld(w);
+    expect(a.tenderAttack).toBe(true);
+    expect(spy.calls).toEqual([3]);
+    const targets = new Set<number>();
+    while (stepRaidWorld(w) === RAID_END_NONE && a.afloat) if (a.target >= 0) targets.add(a.target);
+    expect(spy.calls).toEqual([3]);
+    expect(fired).toBeGreaterThan(0);
+    // 撃つのは駆逐艦の段と同じ艦（allies.gun_target_ids の護衛の駆逐艦。旗艦は撃たない＝U-A19 の口径）
+    expect([...targets].every((i) => su.stage.allyGunTargets[i])).toBe(true);
+    let shown = 0;
+    for (let q = 1; q <= spy.log.seq; q++) {
+      const i = raidEventIndex(spy.log, q);
+      if (i >= 0 && spy.log.kind[i] === RAID_EV_TENDER_ATTACK) shown++;
     }
-    // 止まるのは角で艦が内側の四分円にいる時だけ（北西の角で艦が南東＝どの向きも寄る）
-    expect(stops).toBeGreaterThan(0);
-    expect(Number.isNaN(raidTenderFleeDeg(m - 100, m - 100, -0.2, -0.2, W, H, m))).toBe(true);
-    expect(raidTenderFleeDeg(6000, 5000, 0, -0.2, W, H, m)).toBe(0);
+    expect(shown).toBe(1);
+    expect(raidEventJa(RAID_EV_TENDER_ATTACK, 3, 0)).toBe('水上機母艦が砲撃に向かう');
+    expect(raidEventEn(RAID_EV_TENDER_ATTACK, 3, 0)).toBe('Seaplane tender moves in to fire');
   });
-
-  it('角の近くで艦が 1 隻だけ内側の対角に止まっている: とどまるのまま向きを回して艦へ寄らない（前は 2,970 → 1,909 m まで寄った）', () => {
-    const su = raidSetup(10);
-    for (const h0 of [315, 45, 135, 225]) {
-      const w = createRaidWorld(su, raidForceOf(8, 2, 'auto', [1, 4], [RAID_TIER_DD, RAID_TIER_AV]), 1);
-      const a = w.allies[1]!;
-      const tr = su.allyTiers[RAID_TIER_AV]!;
-      const v = a.kit.ai.maxSpeedMps * tr.speedFactor;
-      const m = raidEdgeMargin(a.kit.boundsMarginM, tr.edgeMarginM, v, a.kit.ai.turnRateDegS);
-      a.state.x = m - 100;
-      a.state.y = m - 100;
-      a.state.headingDeg = h0;
-      a.state.speedMps = v;
-      a.tenderDir = 0;
-      for (let i = 0; i < w.ships.length; i++) w.ships[i]!.sinking = i !== 0;
-      const s = w.ships[0]!.state;
-      s.x = a.state.x + 2100;
-      s.y = a.state.y + 2100;
-      s.speedMps = 0;
-      const d0 = Math.hypot(s.x - a.state.x, s.y - a.state.y);
-      let dmin = d0;
-      for (let k = 0; k < 3000; k++) {
-        stepRaidTender(w, a, tr, su.stepS * su.timeScale);
-        dmin = Math.min(dmin, Math.hypot(s.x - a.state.x, s.y - a.state.y));
-      }
-      // 縁に沿う向き（指摘の例 045°）と縁の外の向きは寄らない。艦へ真っ直ぐ向いていた時（135°）は回り切るまでの寄りだけ（遅く小さく回る。全速の輪では 600 m 寄った）
-      expect(dmin, `heading ${h0}`).toBeGreaterThan(h0 === 135 ? d0 - 400 : d0 - 1);
-    }
-  });
-
-  it('世界（10 面・駆逐艦 3 隻 ＋ 母艦・seed 1〜8）: とどまる時に艦が repel_m の内にいれば、縁の回避の後の針路は艦から離れる向き（重みの和）へ寄らないか止まる', () => {
+  it('どの夜も、砲撃に向かった母艦の夜は母艦でない味方の艦がもう浮いていない（10 面・seed 1〜4）', () => {
     const su = raidSimSetup(10);
-    const cmd: RaidTenderCmd = { headingDeg: 0, speedMps: 0 };
-    let checked = 0;
-    for (let seed = 1; seed <= 8; seed++) {
+    for (let seed = 1; seed <= 4; seed++) {
       const w = createRaidWorld(su, raidForceOf(8, 4, 'auto', [1, 2, 3, 4], [RAID_TIER_DD, RAID_TIER_DD, RAID_TIER_DD, RAID_TIER_AV]), seed);
       const a = w.allies[3]!;
-      const tr = su.allyTiers[RAID_TIER_AV]!;
       while (stepRaidWorld(w) === RAID_END_NONE) {
-        if (!a.afloat || a.tenderDir !== 0) continue;
-        let rx = 0;
-        let ry = 0;
-        for (const s of w.ships) {
-          if (s.sinking) continue;
-          const d = Math.hypot(a.state.x - s.state.x, a.state.y - s.state.y);
-          if (d >= AV.repelM || d < 1) continue;
-          const k = ((AV.repelM - d) / AV.repelM) ** 2;
-          rx += ((a.state.x - s.state.x) / d) * k;
-          ry += ((a.state.y - s.state.y) / d) * k;
-        }
-        if (rx === 0 && ry === 0) continue;
-        raidTenderCommand(w, a, tr, cmd);
-        checked++;
-        if (cmd.speedMps === 0) continue;
-        expect(dotDeg(cmd.headingDeg, rx, ry), `seed ${seed} t ${w.nowS}`).toBeGreaterThanOrEqual(-1e-9);
+        if (a.tenderAttack) expect(w.allies.slice(0, 3).some((x) => x.afloat)).toBe(false);
       }
     }
-    expect(checked).toBeGreaterThan(1000);
+  });
+  it('母艦だけの夜（av,av,av,av）は戦える艇の隊長艇の重心に着いていき、艇が尽きるまで向かわない', () => {
+    const su = raidSimSetup(1);
+    const w = createRaidWorld(su, raidForceOf(8, 4, 'auto', [1, 2, 3, 4], [RAID_TIER_AV, RAID_TIER_AV, RAID_TIER_AV, RAID_TIER_AV]), 2);
+    expect(raidTenderHasShips(w)).toBe(false);
+    const anc = { x: 0, y: 0 };
+    let n = 0;
+    let dSum = 0;
+    const x0 = w.allies.map((a) => a.state.x);
+    while (stepRaidWorld(w) === RAID_END_NONE) {
+      if (w.boats.some(raidBoatActive)) expect(w.allies.some((a) => a.tenderAttack)).toBe(false);
+      if (!raidTenderAnchor(w, anc)) continue;
+      let sx = 0;
+      let sy = 0;
+      let k = 0;
+      for (const sq of w.squads) {
+        const b = sq.leader >= 0 ? sq.boats[sq.leader]! : null;
+        if (b === null || !raidBoatActive(b)) continue;
+        sx += b.state.x;
+        sy += b.state.y;
+        k++;
+      }
+      expect(anc.x).toBeCloseTo(sx / k, 6);
+      expect(anc.y).toBeCloseTo(sy / k, 6);
+      for (const a of w.allies) {
+        if (!a.afloat) continue;
+        dSum += Math.hypot(a.state.x - anc.x, a.state.y - anc.y);
+        n++;
+      }
+    }
+    expect(w.allies.some((a, i) => a.afloat && Math.abs(a.state.x - x0[i]!) > 500)).toBe(true);
+    // 隊の後ろ（follow_m の斜め後ろ）に着く＝隊の重心から海の幅ほど離れない
+    expect(dSum / n).toBeLessThan(6000);
   });
 });

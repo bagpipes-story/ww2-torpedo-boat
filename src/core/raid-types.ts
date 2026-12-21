@@ -141,7 +141,7 @@ export interface RaidAllyTier {
   readonly torpedoes: number;
   /** 護衛の九三式で沈む本数 */
   readonly torpedoHitsToSink: number;
-  /** 撃たずに旗艦から遠い巡回点を巡る（水上機母艦＝ユーザーの決め U-A20・v0.13.1 IP1「戦域を遠巻きに移動するように」＝core/raid-edge） */
+  /** 撃たずに友軍の後ろに着いていく（水上機母艦＝ユーザーの決め U-A20・v0.13.1 IP5＝core/raid-tender。友軍艦が尽きれば輪・砲の距離・見る距離のこの段の値で撃ちに行く） */
   readonly stayBack: boolean;
   /** 走る速さ（記録の最大速力の倍。水上機母艦だけ 1 未満） */
   readonly speedFactor: number;
@@ -349,8 +349,16 @@ export interface RaidAlly {
   /** 砲で撃つ艦（無ければ -1）と輪を回る向き */
   target: number;
   orbitSign: number;
-  /** v0.13.1 IP4: 水上機母艦の周の向き（core/raid-tender。−1 反時計回り・0 とどまる・+1 時計回り。初めは 0） */
-  tenderDir: number;
+  /**
+   * v0.13.1 IP5: 水上機母艦（core/raid-tender）の向かう点（NaN はまだ選んでいない）・次に点を選び直す秒（w.nowS）・
+   * 友軍艦が尽きて砲撃に向かった（一度立てば戻らない。core/raid-ally が駆逐艦と同じ輪と砲の段を走らせる）
+   */
+  tenderGoalX: number;
+  tenderGoalY: number;
+  tenderPlanS: number;
+  tenderAttack: boolean;
+  /** v0.13.1 IP5: 今いる所が危うい（点の選びの時の、とどまった時の余裕が負）＝点へ全速で向かう */
+  tenderHurry: boolean;
   sunkAtS: number;
   gunHits: number;
   /** v0.10.1 IP2: 斉射を撃つ舷（+1 右舷・−1 左舷。発射管を向けた側）と、受けた敵の魚雷の命中 */
@@ -387,6 +395,8 @@ export interface RaidFx {
   onCatArrive?(cat: number): void;
   /** v0.13.1 IP4: 母艦が沈んで、飛んでいたブラックキャットが基地へ帰り始めた（機ごとに 1 回） */
   onCatRecall?(cat: number): void;
+  /** v0.13.1 IP5: 友軍艦が尽きて、水上機母艦 ally（味方の艦の番号）が砲撃に向かった（母艦ごとに 1 回） */
+  onTenderAttack?(ally: number): void;
   onCatDrop?(cat: number, ship: number, x: number, y: number): void;
   /** v0.13.1 IP2: ブラックキャットの爆弾 k が着いた（hit＝的の艦に当たった） */
   onCatBomb?(cat: number, ship: number, bomb: number, hit: boolean): void;
@@ -422,8 +432,11 @@ export interface RaidWorld {
   /** 使い回しの作業用（毎ステップ確保しない） */
   readonly scratch: {
     readonly input: BoatInput; readonly vel: { x: number; y: number }; readonly hit: HitOutcome; readonly far: BoatState; readonly pt: { x: number; y: number };
-    /** v0.13.1 IP4: 水上機母艦の先の点（3 つの選び × standoff_samples × 2）と 3 つの選びの一番近づく距離（core/raid-tender。母艦のいない夜も同じ大きさで作る） */
-    readonly tenderPts: Float64Array; readonly tenderScore: Float64Array;
+    /**
+     * v0.13.1 IP5: 水上機母艦の点の選びの作業用（艦ごとに世界の速度 x・y と砲の輪・雷撃の輪の 4 つ・味方の艦ごとに位置と世界の速度の 4 つ。core/raid-tender。母艦のいない夜も数で作る）と
+     * 友軍の錨・望む点（錨の斜め後ろの左右 2 つの x・y）
+     */
+    readonly tenderShips: Float64Array; readonly tenderAllies: Float64Array; readonly tenderAnchor: { x: number; y: number }; readonly tenderWant: Float64Array; readonly tenderRisk: { min: number; exposure: number };
     /** v0.13.1 IP4 の見直し: 水上機母艦の向かう針路と速さ（core/raid-tender の raidTenderCommand の出口） */
     readonly tenderCmd: { headingDeg: number; speedMps: number };
   };
