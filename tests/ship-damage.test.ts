@@ -130,16 +130,35 @@ describe('焼け跡・煙・照り返しの画素（assets/ship-damage-shape）'
     expect(px).toEqual(shipBurnPixels(W, H));
     const sum = [0, 0, 0];
     const red = [0, 0, 0];
+    const dark = [0, 0, 0]; // 濃い煤と穴（下の甲板が見えない濃さ）の画素
     for (let i = 0; i < W * H * SHIP_BURN_FRAMES; i++) {
       const f = Math.floor(i / (W * H));
       sum[f]! += px[i * 4 + 3]!;
       if (px[i * 4 + 3]! > 60 && px[i * 4]! > 120) red[f]!++;
+      if (px[i * 4 + 3]! > 200 && px[i * 4]! < 60) dark[f]!++;
     }
     expect(sum[1]!).toBeGreaterThan(sum[0]! * 2);
-    expect(sum[2]!).toBeGreaterThan(sum[1]! * 2);
+    expect(sum[2]!).toBeGreaterThan(sum[1]! * 1.25); // 前は 2 倍（大破は甲板全体が黒かった。ユーザーの言葉 2026-12-22「大破が黒焦げすぎる」で抑えた）
     expect(red[0]).toBe(0);
     expect(red[1]!).toBeGreaterThan(0);
     expect(red[2]!).toBeGreaterThan(red[1]!);
+    expect(dark[1]!).toBeGreaterThan(dark[0]!);
+    expect(dark[2]!).toBeGreaterThan(dark[1]!);
+  });
+  it('大破の焦げは抑えめ: 濃い煤は絵の 12% まで（前は 2 割＝甲板の黒い塗り）・船体の色は中破より暗いが赤と青が読める明るさ', () => {
+    const W = 32;
+    const H = 256;
+    const px = shipBurnPixels(W, H);
+    let dark = 0;
+    for (let i = W * H * 2; i < W * H * 3; i++) if (px[i * 4 + 3]! > 200 && px[i * 4]! < 60) dark++;
+    expect(dark / (W * H)).toBeLessThan(0.12);
+    expect(SHIP_BURN_PLANS[2]!.wash).toBeLessThanOrEqual(0.2);
+    for (const [, , r] of SHIP_BURN_PLANS[2]!.soot) expect(r).toBeLessThanOrEqual(0.55); // 塊は船幅の内（甲板の幅いっぱいに塗らない）
+    const ch = (c: number): number[] => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+    for (let k = 0; k < 3; k++) {
+      for (let st = 1; st <= 3; st++) expect(ch(SHIP_HULL_TINT[st]!)[k]!).toBeLessThan(ch(SHIP_HULL_TINT[st - 1]!)[k]!);
+      expect(ch(SHIP_HULL_TINT[3]!)[k]!).toBeGreaterThanOrEqual(0xb4);
+    }
   });
   it('煙の玉と照り返しは縁で 0（四角い切れ目が出ない）・中が濃い', () => {
     for (const px of [shipSmokePixels(64), shipGlowPixels(64)]) {
