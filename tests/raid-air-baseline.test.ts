@@ -4,6 +4,8 @@
 // 10 面は水上機を切った data の写し（floatplanes を null・v0.10.4 S2c の水上機母艦 日進を除く）で同じ指紋になる＝水上機の無い夜は S2 の前と同じ、を確かめる。
 // v0.13.1 IP4-4（ユーザーの決め: 開戦 6 秒は艦が撃たない＝enemy.open_fire_s 6）はどの夜も替える。S2 の前の指紋は open_fire_s を 0 にした data の写しで見る
 // （0 なら前の夜と 1 ビットも同じ、を固める。IP4-4 で較正し直した 3・4 面の旗艦の沈む本数も前の値に戻す）。今の data（6 秒）の夜は IP4-4 で取った指紋 NOW で固める。
+// v0.13.1 IP7-2（ユーザーの言葉「中破と大破は速力と砲撃力に影響あっていいと思います」・殴り込みだけ）: 中破・大破の艦は遅く・砲が間遠になる＝艦が中破に達した夜は替わる。
+// S2 の前の指紋は raidBeforeOpenFire が先に呼ぶ raidBeforeDamage（倍率を 1 に・IP7-2b の較正の値を前に）の写しでそのまま通る。NOW は IP7-2c で取り直した。
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
@@ -50,19 +52,19 @@ const BEFORE: Readonly<Record<number, string>> = {
   10: 'f06dd2f47f0c8b7a',
 };
 
-/** v0.13.1 IP4-4 の後の指紋（今の data＝開戦 6 秒は艦が撃たない・3 面と 4 面の旗艦の沈む本数 7・23。IP4-4b で取り直した＝撃たない間も探照灯の点灯遅れを数える・8 面の沈む本数 10。面 → 3 つの編成 × 2 つの seed の記録の写し・1 と 9 面の位置の跡） */
+/** 今の data の指紋（v0.13.1 IP4-4＝開戦 6 秒は艦が撃たない。IP4-4b で取り直した。v0.13.1 IP7-2c でまた取り直した＝中破・大破の艦は遅く・砲が間遠（data の damage）・旗艦の沈む本数 13・12・8・23・18・4 面の夜明けまで 111 秒。面 → 3 つの編成 × 2 つの seed の記録の写し・1 と 9 面の位置の跡） */
 const NOW: Readonly<Record<number, string>> = {
-  1: '9c786008c0937dfa',
-  2: '58c5d5fbce2c7128',
-  3: 'dcb1272c3ed09942',
-  4: '62211be36c5ba025',
-  5: 'a904999934032034',
-  6: '1f77affea67282fc',
-  7: '2b02512dc75eb305',
-  8: '6c4ac55d1a85e955',
-  9: '0c745a51e7c138c7',
+  1: '8a8646d88ab504fb',
+  2: 'db3aa63c1d2b798e',
+  3: '1de0d1d4026a9b66',
+  4: '4388765a081c80ce',
+  5: '7c3bcca0f2ac111a',
+  6: 'b7ede31ab6a30310',
+  7: 'c07c622ca18abdbe',
+  8: 'e7b659695b7ceeba',
+  9: '01ed8cd835bd24ff',
 };
-const NOW_TRACE: Readonly<Record<number, string>> = { 1: '4cded01380d8a953', 9: '657295a7f4c4c551' };
+const NOW_TRACE: Readonly<Record<number, string>> = { 1: '5cee6315e2d99110', 9: '4612974ad48c722a' };
 
 function traceHash(setup: RaidSetup): string {
   const w = raidWorld(4, 2, 'auto', 7, setup);
@@ -94,10 +96,10 @@ describe('殴り込みの水上機（v0.10.4 S2）の前の指紋: 水上機の�
   it.each([[1, '8a7417619b7df7ac'], [9, '33cbe322cf77bd54']] as const)('%i 面の 4 隊＋駆逐艦 2・seed 7 の 60 ステップおきの位置の跡が S2 の前と同じ（open_fire_s 0）', (n, want) => {
     expect(traceHash(setup0(n))).toBe(want);
   });
-  it.each([1, 2, 3, 4, 5, 6, 7, 8, 9])('%i 面: 今の data（開戦 6 秒は撃たない）の記録が v0.13.1 IP4-4 の指紋と同じ', (n) => {
+  it.each([1, 2, 3, 4, 5, 6, 7, 8, 9])('%i 面: 今の data（開戦 6 秒は撃たない・中破と大破の艦は遅く砲が間遠）の記録が v0.13.1 IP7-2c の指紋と同じ', (n) => {
     expect(stageHash(raidSetup(n))).toBe(NOW[n]);
   });
-  it.each([1, 9])('%i 面: 今の data の 4 隊＋駆逐艦 2・seed 7 の位置の跡が v0.13.1 IP4-4 の指紋と同じ', (n) => {
+  it.each([1, 9])('%i 面: 今の data の 4 隊＋駆逐艦 2・seed 7 の位置の跡が v0.13.1 IP7-2c の指紋と同じ', (n) => {
     expect(traceHash(raidSetup(n))).toBe(NOW_TRACE[n]);
   });
   it('data の検査はそのまま通る', () => {

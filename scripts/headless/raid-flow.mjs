@@ -1,7 +1,7 @@
 // 殴り込みモード（v0.10.1 S1b）の通しの試し（ヘッドレス。lib.mjs の偽の時計）: ?debug&raidopen&raidown=4,2&seed=1 で開き、Title の「殴り込み」→ 編成の画面（方針と隊の数をボタンで替える）
 // → 出撃 → 一時停止で全体方針を替える → 再開 → 決着 → 結果の板（面の進みの行・3 つのボタン）→ 勝てば「次の面へ」（2 面）・負ければ「編成へ」→ 編成の画面の面の札 → 一時停止の「出撃をやめる」の行き先。
 // ボタンは MenuButton の四角に pointerdown・pointerup を送って押す（押せるようになるまで少し回してから）。面の進みは ?debug の写し（保存しない）。
-// 実行: SITE=<VITE_BASE=/ww2-torpedo-boat/ でビルドした site> [SHOTDIR=<dir>] [W=1560|1280] [SEED=1] node scripts/headless/raid-flow.mjs（終了コード 1 は失敗あり。SEED=1 は負ける夜・SEED=19 は勝つ夜＝両方の道。v0.10.3 の装備込みの較正の後は装備なしの 3 隊の 1 面が厳しく、SEED 1〜18 はみな負け。v0.10.2 までの勝つ夜は 3・17。v0.10.3 IP1 の較正の後も SEED 1〜30 の勝つ夜は 19・21・28・v0.10.3 IP3〔駆逐艦は主砲 2〜3 発で沈み・砲は護衛を撃つ〕の後は 19・28＝模擬の見積もり）
+// 実行: SITE=<VITE_BASE=/ww2-torpedo-boat/ でビルドした site> [SHOTDIR=<dir>] [W=1560|1280] [SEED=1] node scripts/headless/raid-flow.mjs（終了コード 1 は失敗あり。SEED=1 は負ける夜・SEED=19 は勝つ夜＝両方の道。v0.10.3 の装備込みの較正の後は装備なしの 3 隊の 1 面が厳しく、SEED 1〜18 はみな負け。v0.10.2 までの勝つ夜は 3・17。v0.10.3 IP1 の較正の後も SEED 1〜30 の勝つ夜は 19・21・28・v0.10.3 IP3〔駆逐艦は主砲 2〜3 発で沈み・砲は護衛を撃つ〕の後は 19・28＝模擬の見積もり。v0.13.1 IP7-2c に本当のヘッドレスで SEED 1〜40 を回した: 勝つ夜は 7・14・21・22・28・32 で、19 は負け＝IP7-2 の前のビルド 0cf6cbe でも同じ並び。勝つ道は SEED=28）
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { FRAME_MS, chromium, openGame, serve } from './lib.mjs';
 
@@ -79,7 +79,8 @@ try {
     return { tapped, menu, before, tapEnv, tapLess, after: window.__flow.texts('RaidMenu') };
   }, F);
   check(m1.tapped && m1.menu, '「殴り込み」→ 編成の画面');
-  check(['1 面 前衛の艦隊', '未勝利', '4 隊（12 隻）', '駆逐艦 2 隻', '編成（手持ち: 隊 4・駆逐艦 2 隻）'].every((s) => m1.before.includes(s)), `編成の画面の初め: 1 面・手持ちの全部（${m1.before.filter((s) => /面|隊|駆逐艦/.test(s)).join(' / ')}）`);
+  // v0.13.1 S1 から駆逐艦の数の札「駆逐艦 2 隻」は無く、ドックの入り切り（題は艦の級「駆逐艦」）が手持ちの 2 つ（IP7-2c で直した。0cf6cbe でもこの ✗ が出ていた）
+  check(['1 面 前衛の艦隊', '未勝利', '4 隊（12 隻）', '編成（手持ち: 隊 4・駆逐艦 2 隻）'].every((s) => m1.before.includes(s)) && m1.before.filter((s) => s === '駆逐艦').length === 2, `編成の画面の初め: 1 面・手持ちの全部（${m1.before.filter((s) => /面|隊|駆逐艦/.test(s)).join(' / ')}）`);
   check(m1.before.some((s) => s.startsWith('状況で選ぶ')), '初めの方針は自動（説明の文）');
   check(m1.tapEnv && m1.tapLess && m1.after.includes('3 隊（9 隻）') && m1.after.some((s) => s.startsWith('隊が左右の正横へ分かれて回り込み')), '包囲連携を選び隊を 3 つに（説明と札が替わる）');
   await shot(page, 'menu');

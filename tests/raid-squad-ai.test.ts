@@ -204,7 +204,7 @@ describe('夜明けの締め切り（core/raid-deadline）', () => {
     expect(w.dawnRushS).toBe(w.setup.stage.durationS - 5);
   });
 
-  it('夜明けの近い 4 面（109 秒）: 4 隊の包囲連携・波状攻撃・陽動＋奇襲で、魚雷を持ったまま撃たずに夜明けを迎える隊が無い（v0.10.3 は 1 夜に 1〜3 隊）', () => {
+  it('夜明けの近い 4 面（111 秒。v0.13.1 IP7-2b で 109 → 111）: 4 隊の包囲連携・波状攻撃・陽動＋奇襲で、魚雷を持ったまま撃たずに夜明けを迎える隊が無い（v0.10.3 は 1 夜に 1〜3 隊）', () => {
     const s4 = raidSetup(4);
     for (const doctrine of ['envelop', 'waves', 'decoy_stealth']) {
       for (const seed of [1, 2, 3, 4, 5]) {

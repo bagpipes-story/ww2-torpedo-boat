@@ -91,9 +91,10 @@ describe('殴り込みの開戦（v0.13.1 IP4-4。ユーザーの決め: 開戦 
     }
     expect(checked, '開戦の前から見つけている夜がある').toBeGreaterThan(0);
   });
-  it('open_fire_s は一番短い夜明け（4 面 109 秒）より短い（以上なら検査で止まる。v0.13.1 IP4-4b）', () => {
-    expect(() => validateRaid(raidDataWith((raid) => ((raid['enemy'] as Record<string, unknown>)['open_fire_s'] = 109)))).toThrow(/open_fire_s/);
-    expect(validateRaid(raidDataWith((raid) => ((raid['enemy'] as Record<string, unknown>)['open_fire_s'] = 108))).enemy.openFireS).toBe(108);
+  it('open_fire_s は一番短い夜明け（4 面 111 秒。v0.13.1 IP7-2b で 109 → 111）より短い（以上なら検査で止まる。v0.13.1 IP4-4b）', () => {
+    expect(Math.min(...RAID_RULES.stages.map((s) => s.durationS ?? RAID_RULES.sea.durationS))).toBe(111);
+    expect(() => validateRaid(raidDataWith((raid) => ((raid['enemy'] as Record<string, unknown>)['open_fire_s'] = 111)))).toThrow(/open_fire_s/);
+    expect(validateRaid(raidDataWith((raid) => ((raid['enemy'] as Record<string, unknown>)['open_fire_s'] = 110))).enemy.openFireS).toBe(110);
   });
   it('open_fire_s 0 の写しでは、1 面の 4 隊＋駆逐艦 2 の艦が開戦の 6 秒の内に撃つ（前の夜＝この規則が無かった）', () => {
     const data = raidDataWith((raid) => ((raid['enemy'] as Record<string, unknown>)['open_fire_s'] = 0));

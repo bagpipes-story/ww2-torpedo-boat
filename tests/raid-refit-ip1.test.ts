@@ -66,7 +66,9 @@ describe('世界（v0.13.1 IP1）', () => {
     expect(raidEventEn(RAID_EV_LAUNCH, -1, 0)).toBe('Friendly destroyers fire torpedoes');
   });
   it('水上機母艦は撃たず戦域を遠巻きに回る: 動き続け（ほぼ回る速さで）、旗艦から離れ、海の内に収まる', () => {
-    const w = createRaidWorld(RAID_SETUP, raidForceOf(8, 4, 'auto', [1, 2, 3, 4], [RAID_TIER_AV, 0, 0, 0]), 5);
+    // v0.13.1 IP7-2c: seed 5 → 6。中破・大破の艦が遅く・砲が間遠になって seed 5 の夜は 145 → 238 秒に延び、残った駆逐艦 1 隻が旗艦の向こうへ回って、着いていく母艦が旗艦の 1,468 m を横切る
+    // （U-A27 の「友軍の近くを優先」の代わり＝IP7-2 の前の data でも seed 16 は 346 m・seed 35 は 798 m。母艦の規則は変えていない）。seed 6 は前の data でも今の data でも 4,216 m
+    const w = createRaidWorld(RAID_SETUP, raidForceOf(8, 4, 'auto', [1, 2, 3, 4], [RAID_TIER_AV, 0, 0, 0]), 6);
     const a = w.allies[0]!;
     const m = a.kit.boundsMarginM;
     let minD = Infinity;
@@ -83,6 +85,7 @@ describe('世界（v0.13.1 IP1）', () => {
       expect(a.state.y).toBeLessThanOrEqual(H - m + 1e-9);
     });
     expect(a.gunHits).toBe(0);
+    expect(a.tenderAttack).toBe(false); // 着いていく段のままの夜（砲撃に向かう夜は tests/raid-tender）
     const tr = RAID_SETUP.allyTiers[RAID_TIER_AV]!;
     // 走った道のりは回る速さ × 夜の秒の 5 割以上（止まらない。加速と向きを返す分を見込む）
     expect(moved / (a.kit.ai.maxSpeedMps * tr.speedFactor * w.nowS)).toBeGreaterThan(0.5);

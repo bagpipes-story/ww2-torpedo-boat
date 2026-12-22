@@ -47,8 +47,8 @@ const DATA0 = raidDataWith(raidBeforeOpenFire);
 const RULES0 = validateRaid(DATA0);
 const SETUP10_0 = buildRaidSetup(DATA0, 10, RULES0);
 
-/** v0.13.1 IP4-4 の後の指紋（今の data＝開戦 6 秒は艦が撃たない。IP4-4b で取り直した＝撃たない間も探照灯の点灯遅れを数える） */
-const NOW = { nights: '63036348088eaa2e', trace: '1d7e2509dfc9eab5' };
+/** 今の data の指紋（v0.13.1 IP4-4＝開戦 6 秒は艦が撃たない。IP4-4b で取り直した。v0.13.1 IP7-2c でまた取り直した＝中破・大破の艦は遅く・砲が間遠〔data の damage〕。前の指紋は raidBeforeOpenFire が先に呼ぶ raidBeforeDamage の写しでそのまま通る） */
+const NOW = { nights: '2bc5972a3197bd87', trace: 'e8052cfbe1c95613' };
 
 function nightsHash(setup: RaidSetup): string {
   const rows: unknown[] = [];
@@ -75,7 +75,7 @@ describe('殴り込みの 11 面からの伸び（v0.10.4 S3）の前の指紋: 
   it('10 面の 8 隊＋駆逐艦 3・seed 7 の 60 ステップおきの位置の跡が S3 の前と同じ（open_fire_s 0）', () => {
     expect(traceHash(SETUP10_0)).toBe(BEFORE.trace);
   }, 60_000);
-  it('10 面: 今の data（開戦 6 秒は撃たない）の記録と位置の跡が v0.13.1 IP4-4 の指紋と同じ', () => {
+  it('10 面: 今の data（開戦 6 秒は撃たない・中破と大破の艦は遅く砲が間遠）の記録と位置の跡が v0.13.1 IP7-2c の指紋と同じ', () => {
     expect(nightsHash(raidSetup(10))).toBe(NOW.nights);
     expect(traceHash(raidSetup(10))).toBe(NOW.trace);
   }, 60_000);
