@@ -1,5 +1,5 @@
 // 艦の傷みの煙の玉のプール（v0.13.1 IP6。systems/ship-damage-fx が 1 つ持つ）: 出した時の段（小破・中破・大破）の値（寿命・半径・濃さ・色）で、傷の場所から風下へ流れて膨らみ、薄れて消える。
-// 色は年の割合で段ごとの並びを進む（中破・大破は根元が炎に照らされた橙 → 茶灰・灰黒）。艦が動けば煙の帯が尾を引く。見えなくなった持ち主の玉は SHIP_SMOKE_HIDE_S で消す（R26）。
+// 色は年の割合で段ごとの並びを進む（中破・大破は根元が炎に照らされた橙 → 茶灰・灰黒）。艦が動けば煙の帯が尾を引く。見えなくなった持ち主の玉は SHIP_SMOKE_HIDE_S で消す（R26）。沈んだ艦の玉は寿命まで流れて薄れる。
 // 乱数を引かない（揺れは core/damage-smoke の決まった hash）。§7: 確保は constructor だけ（Image のプール・型付き配列）。
 import type Phaser from 'phaser';
 import {
@@ -7,6 +7,11 @@ import {
   SHIP_SMOKE_PUFFS_MAX, SHIP_SMOKE_PUFFS_PER_SHIP, SHIP_SMOKE_R0_M, SHIP_SMOKE_R1_M, SHIP_SMOKE_SPEED_JITTER, SHIP_SMOKE_SPIN, SHIP_SMOKE_TEX_KEY, SHIP_SMOKE_TEX_PX, SHIP_SMOKE_TINT_STEP, SHIP_SMOKE_TINTS,
 } from '../config/ship-damage-art-config';
 import { damageSmokeAlpha, damageSmokeRadiusM, smokeHash01 } from '../core/damage-smoke';
+
+/** 煙の持ち主の見え方: 隠れている（玉をすぐ消す）・見えている・沈んで船体の絵が消えた（玉は寿命まで） */
+export const SMOKE_OWNER_HIDDEN = 0;
+export const SMOKE_OWNER_SHOWN = 1;
+export const SMOKE_OWNER_SUNK = 2;
 
 const DEG = Math.PI / 180;
 
@@ -73,14 +78,14 @@ export class ShipSmokeFx {
     this.puffs[k]!.setRotation(smokeHash01(n + 6) * Math.PI * 2);
   }
 
-  /** 毎フレーム（vis[i]＝艦 i が見えている） */
+  /** 毎フレーム（vis[i]＝艦 i の見え方 SMOKE_OWNER_*） */
   update(realDt: number, vis: Uint8Array): void {
     for (let k = 0; k < this.pool; k++) {
       if (this.age[k] === Infinity) continue;
       const img = this.puffs[k]!;
       const st = this.kind[k]!;
       this.age[k] = this.age[k]! + realDt;
-      if (vis[this.owner[k]!] !== 1) this.hidden[k] = this.hidden[k]! + realDt;
+      if (vis[this.owner[k]!] === SMOKE_OWNER_HIDDEN) this.hidden[k] = this.hidden[k]! + realDt;
       const u = this.age[k]! / SHIP_SMOKE_LIFE_S[st]!;
       const a = damageSmokeAlpha(u, SHIP_SMOKE_ALPHA[st]!, SHIP_SMOKE_FADE_IN, this.hidden[k]!, SHIP_SMOKE_HIDE_S);
       if (a <= 0) {

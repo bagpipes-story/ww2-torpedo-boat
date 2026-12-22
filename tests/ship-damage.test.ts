@@ -14,7 +14,7 @@ import { createRaidWorld } from '../src/core/raid-world';
 import { SHIP_DAMAGE_HEAVY, SHIP_DAMAGE_LIGHT, SHIP_DAMAGE_MEDIUM, SHIP_DAMAGE_NONE, lostShare, shipDamageShare, shipDamageSize, shipDamageStage } from '../src/core/ship-damage';
 import { transportGunfireParamsFromData } from '../src/core/transport-gunfire';
 import { raidForceOf } from '../src/systems/raid-setup';
-import { code, scanAllocations } from './core-rules-kit';
+import { ALLOC_PATTERNS, code, scanAllocations } from './core-rules-kit';
 import { RAID_RULES, raidSetup } from './raid-kit';
 
 // systems/raid-art-views は絵の層の型（DOM）を辿るので、tests/raid-ip3 と同じく計算したパスで読む（tsconfig.node.json の型検査に入れない）
@@ -25,6 +25,15 @@ const { buildRaidArtViews } = (await import(/* @vite-ignore */ ['..', 'src', 'sy
 
 type Rec = Record<string, unknown>;
 const rec = (id: string): Rec => gameData.enemies.enemies.find((e) => e.id === id) as unknown as Rec;
+/** クラスのメソッドの本体（中かっこを数えて取り出す。宣言の行＝引数の後が「: 型 {」） */
+function methodBody(src: string, name: string): string {
+  const m = new RegExp(`\\n  (?:private )?${name}\\([^)]*\\): [\\w<>[\\]]+ \\{`).exec(src);
+  if (!m) return '';
+  const from = m.index + m[0].length;
+  let i = from;
+  for (let d = 1; d > 0 && i < src.length; i++) d += src[i] === '{' ? 1 : src[i] === '}' ? -1 : 0;
+  return src.slice(from, i - 1);
+}
 /** 魚雷を 1 本ずつ当てた時の段（0 本〜沈む 1 本前） */
 const torpedoStages = (hits: number): number[] => Array.from({ length: hits }, (_, h) => shipDamageStage(h, hits, 0));
 
@@ -183,8 +192,16 @@ describe('作法', () => {
     }
     expect(scanAllocations('src/core/ship-damage.ts', []).bad).toEqual([]);
     expect(scanAllocations('src/core/damage-smoke.ts', []).bad).toEqual([]);
-    expect(scanAllocations('src/systems/ship-damage-fx.ts', ['constructor', 'of', 'destroy', 'gunnedShip', 'landingShip']).bad).toEqual([]);
-    expect(scanAllocations('src/systems/ship-smoke-fx.ts', ['constructor', 'destroy']).bad).toEqual([]);
+    // クラスのメソッドは名で本体を取り出して見る（scanAllocations は関数だけを見る＝メソッドの検査が空だった。見直しで見つけた）
+    const methods: Record<string, string[]> = { 'src/systems/ship-damage-fx.ts': ['update', 'hide', 'flameTarget', 'spotAt', 'updateShip', 'updateGlow'], 'src/systems/ship-smoke-fx.ts': ['emit', 'update'] };
+    for (const [f, names] of Object.entries(methods)) {
+      for (const n of names) {
+        const body = methodBody(code(f), n);
+        expect(body.length, `${f} ${n}`).toBeGreaterThan(40);
+        for (const re of ALLOC_PATTERNS) expect(body, `${f} ${n} ${re}`).not.toMatch(re);
+      }
+    }
+    expect(scanAllocations('src/systems/ship-damage-fx.ts', ['gunnedShip', 'landingShip']).bad).toEqual([]);
     expect(code('src/config/ship-damage-art-config.ts')).not.toMatch(/^import /m);
   });
   it('世界の絵の持ち主は 13 任務も殴り込みも同じ物を作る。火災の層（systems/fire-fx）は艦の炎を持たない（二重に燃えない）', () => {
