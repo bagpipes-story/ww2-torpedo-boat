@@ -45,7 +45,10 @@ function stepGroup(w: RaidWorld, s: RaidShip, gr: RaidGunGroup, dt: number, real
   updateGuns(g, s.state, st, true, ak === null ? su.boatHalfLengthM : ak.lengthM / 2, ak === null ? su.boatHalfBeamM : ak.beamM / 2, gr.params, w.rng.shipGun, realDt, dt, gr.events);
 }
 
-/** 艦 s の砲の組（priority → main）の 1 ステップ（艦の light の組の後） */
+/**
+ * 艦 s の砲の組（priority → main）の 1 ステップ（艦の light の組の後）。4 つ目の引数は砲の時計の実秒＝次の 1 発までの秒だけが読む
+ * （v0.13.1 IP7-2: 呼ぶ側の core/raid-enemy が中破・大破の艦の倍率を掛けた後の値。本当の実秒ではない）
+ */
 export function stepRaidShipGroups(w: RaidWorld, s: RaidShip, dt: number, realDt: number): void {
   if (s.priority !== null) stepGroup(w, s, s.priority, dt, realDt);
   if (s.main !== null) stepGroup(w, s, s.main, dt, realDt);

@@ -11,12 +11,15 @@
 // v0.13.1 IP4-4（ユーザーの問い 2026-12-20「現在開戦とともに砲撃が始まりますが、敵艦隊の出現位置を上にずらすなどして調整できますか？」・答え「推奨の方式でいいけど、開戦7秒は撃たないに
 //   変更してください。」の後の「やっぱり開戦6秒は撃たないで進めてください」＝6 秒）: w.nowS が enemy.open_fire_s に達するまでは艦が撃たない＝light の組は目標の無い時と同じ（探照灯・星弾・砲を止める）・砲の組と護衛の雷撃は進めない。
 //   見張り・目標の選び・AI・動き・魚雷への射撃は今のまま（open_fire_s 0 なら前の夜と 1 ビットも同じ）。味方の艦は core/raid-ally。
+// v0.13.1 IP7-2（ユーザーの要望 2026-12-22「中破と大破は速力と砲撃力に影響あっていいと思います」・範囲「殴り込みだけ」）: 中破・大破の艦は命じた速さと砲の時計（light・priority・main の組の
+//   次の 1 発までの秒）に data の damage.enemy の倍率（core/raid-damage）。見張り・探照灯と点灯遅れ・魚雷への射撃・雷撃は本当の実秒のまま。aiState には書き戻さない（毎ステップは書き直されない値＝掛け重なる）。
 import { clampToBounds, type BoatState } from './boat-motion';
 import { applyShellHit, updateGuns, updateIllumination, type ShellEvents } from './gunnery';
 import { RAID_FLAGSHIP, type RaidShip, type RaidWorld } from './raid-types';
 import { stepRaidShipGroups } from './raid-enemy-guns';
 import { raidEnemyTorpedoAttack } from './raid-enemy-torpedoes';
 import { raidCatLookoutFactor } from './raid-blackcat';
+import { raidShipDamageLevel } from './raid-damage';
 import { raidSinkAlly, raidSinkBoat, raidSmokeBlocked, raidUnitState } from './raid-units';
 import { bearingDeg, steerShip, turnRateFor, updateShipAi } from './ship-ai';
 import { stepTorpedoDefenseShip } from './torpedo-defense';
@@ -233,6 +236,7 @@ export function stepRaidEnemy(w: RaidWorld, dt: number, realDt: number): void {
   scanRadar(w);
   const anyTorpedo = anyTorpedoRunning(w);
   const open = w.nowS >= su.rules.enemy.openFireS; // v0.13.1 IP4-4: 開戦の open_fire_s 秒は撃たない
+  const dm = su.rules.damage;
   for (let i = 0; i < w.ships.length; i++) {
     const s = w.ships[i]!;
     if (s.sinking) continue;
@@ -243,7 +247,9 @@ export function stepRaidEnemy(w: RaidWorld, dt: number, realDt: number): void {
     if (tgt === null) s.aiState.playerDetected = false;
     updateShipAi(s.aiState, s.state, tgt ?? far, tgt ? Infinity : 0, su.vis.detectHoldS, w.torpedoes, s.ai, su.bounds, realDt, w.rng.lookout);
     cruiseOrders(w, s);
-    steerShip(s.state, s.aiState.desiredHeadingDeg, s.aiState.desiredSpeedMps, turnRateFor(s.aiState.mode, s.ai), s.ai.accelMps2, dt);
+    const dk = raidShipDamageLevel(dm, s); // v0.13.1 IP7-2: 段は絵と同じ割合（0＝傷みなしか小破は倍率 1＝今までの夜のまま）
+    const gunDt = realDt * dm.enemy.gunRate[dk]!;
+    steerShip(s.state, s.aiState.desiredHeadingDeg, s.aiState.desiredSpeedMps * dm.enemy.speed[dk]!, turnRateFor(s.aiState.mode, s.ai), s.ai.accelMps2, dt);
     clampToBounds(s.state, su.bounds, s.kit.boundsMarginM);
     raidRefreshHull(s);
     // 魚雷への射撃（ユーザーの決め U-T1。殴り込みは常に）: 艇を見つけているか雷跡に気づいている艦が、近づく雷跡の見える魚雷を軽い砲で撃つ
@@ -257,7 +263,7 @@ export function stepRaidEnemy(w: RaidWorld, dt: number, realDt: number): void {
       const delayLeftS = g.light.onDelayLeftS;
       updateIllumination(g, s.state, far, false, gp, realDt);
       if (tgt !== null) g.light.onDelayLeftS = Math.max(delayLeftS - realDt, 0);
-      updateGuns(g, s.state, far, false, 0, 0, gp, w.rng.enemyGun, realDt, dt, s.events);
+      updateGuns(g, s.state, far, false, 0, 0, gp, w.rng.enemyGun, gunDt, dt, s.events);
     } else {
       const isBoat = s.target < boats.length;
       // v0.10.4 S2: 照明弾の光の中の艇は探照灯なしで照らした扱い（星弾も撃たない。任務の externalLit と同じ）。水上機のいない面は false＝今のまま
@@ -270,7 +276,7 @@ export function stepRaidEnemy(w: RaidWorld, dt: number, realDt: number): void {
       }
       const halfL = isBoat ? su.boatHalfLengthM : w.allies[s.target - boats.length]!.kit.lengthM / 2;
       const halfB = isBoat ? su.boatHalfBeamM : w.allies[s.target - boats.length]!.kit.beamM / 2;
-      updateGuns(g, s.state, tgt, true, halfL, halfB, gp, w.rng.enemyGun, realDt, dt, s.events);
+      updateGuns(g, s.state, tgt, true, halfL, halfB, gp, w.rng.enemyGun, gunDt, dt, s.events);
     }
   }
   // v0.10.1 IP2: 味方の駆逐艦がいる夜だけ、照らされた味方の駆逐艦の印を付けてから、砲の組（主砲・副砲が照らされた味方の駆逐艦を先に）と護衛の雷撃
@@ -284,7 +290,7 @@ export function stepRaidEnemy(w: RaidWorld, dt: number, realDt: number): void {
   for (let i = 0; i < w.ships.length; i++) {
     const s = w.ships[i]!;
     if (s.sinking) continue;
-    stepRaidShipGroups(w, s, dt, realDt);
+    stepRaidShipGroups(w, s, dt, realDt * dm.enemy.gunRate[raidShipDamageLevel(dm, s)]!); // 砲の組も同じ段の砲の時計
     raidEnemyTorpedoAttack(w, s, realDt);
   }
 }

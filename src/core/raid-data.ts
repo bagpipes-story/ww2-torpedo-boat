@@ -3,6 +3,7 @@
 // ほかの記録（艇・魚雷・艦）との突き合わせ（V-G2〜V-G6）は config/raid-data。例外は鍵を名指す日本語（ほかの *-data と同じ作法）。
 import { RAID_AIR_SORTIES_MAX, raidAirRuleFromData, raidFloatplanesFromData, raidFloatplanesGrow, type RaidAirRule, type RaidDataReader, type RaidFloatplaneGrowth, type RaidFloatplaneRule } from './raid-air-data';
 import { RAID_ENDLESS_SHIP_KEYS, raidEndlessEscorts, raidEndlessHitsAdd, raidEndlessNameJa, raidEndlessShipsFromData, raidEndlessSimFromData, raidEndlessTailK, type RaidEndlessShips, type RaidEndlessSim } from './raid-endless';
+import { raidDamageFromData, type RaidDamageRules } from './raid-damage';
 import { raidRefitsFromData, type RaidRefitRules } from './raid-refit';
 import { isMoonPhase, type MoonPhase } from './visibility';
 
@@ -119,6 +120,8 @@ export interface RaidRules {
     /** v0.13.1 S2: 友軍艦の改装の段（軽巡・重巡・戦艦・水上機母艦とブラックキャット。core/raid-refit。駆逐艦の段は上の値のまま） */
     readonly refits: RaidRefitRules;
   };
+  /** v0.13.1 IP7-2: 中破・大破の艦の速さと砲の発射の速さの倍率（敵の艦と味方の艦。core/raid-damage。8 つとも 1 なら効かない） */
+  readonly damage: RaidDamageRules;
   readonly bands: readonly RaidBand[];
   /**
    * v0.10.3（ユーザーの決め U-A10）: 帯と面の狙いを測る時に殴り込みの艇が持っている前提のストアの艇の装備（品の id。config/raid-loadout の raidSimData が写しに当てる。
@@ -134,7 +137,7 @@ const isObj = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !
 
 /** 鍵の表（V-G1: ちょうどこれ。source は design で始まる文） */
 const KEYS = {
-  root: ['$schema_note', 'version', 'sea', 'player', 'doctrines', 'enemy', 'stages', 'endless', 'allies', 'sim'],
+  root: ['$schema_note', 'version', 'sea', 'player', 'doctrines', 'enemy', 'stages', 'endless', 'allies', 'damage', 'sim'],
   sea: ['width_m', 'height_m', 'moon', 'duration_s', 'exit_margin_m', 'sink_s', 'source'],
   player: ['boat_id', 'torpedo_id', 'squads_max', 'boats_per_squad', 'squads_start', 'start_x_m', 'start_y_m', 'start_heading_deg', 'column_gap_m', 'follow_gain_per_s', 'follow_slack_m', 'fire_align_deg', 'ai_extinguish_s', 'smoke_pool', 'source'],
   doctrines: ['enabled', 'withdraw_speed01', 'attack_window_s', 'aim_error_full_deg', 'aim_error_silent_deg', 'assault', 'stealth', 'decoy', 'flank', 'auto', 'deadline', 'source'],
@@ -351,6 +354,7 @@ export function raidRulesFromData(raw: unknown): RaidRules {
       tubeArcDeg: tubeArc(al, 'tube_arc_deg', 'allies'), tubePositions: tubePositions(al, 'tube_positions', 'allies'), gunTargetIds: strs(al, 'gun_target_ids', 'allies'),
       refits: raidRefitsFromData(READER, al),
     },
+    damage: raidDamageFromData(READER, root),
     bands,
     simGear: gearRaw as string[],
     simEndless: raidEndlessSimFromData(READER, sim, num(pl, 'squads_max', 'player', 1, 8, true), num(al, 'destroyers_max', 'allies', 0, 4, true), RAID_DOCTRINE_IDS),

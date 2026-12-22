@@ -26,6 +26,8 @@
 // v0.13.1 IP5（ユーザーの要望 2026-12-21「…最終的に友軍艦が全滅したら水上機母艦自身も主砲で攻撃しにいくようにしてください。」）: 友軍艦が尽きた水上機母艦（a.tenderAttack。core/raid-tender）は
 //   この段を駆逐艦と同じ輪・砲の距離・見る距離（setup.allyTiers の母艦の段＝駆逐艦の値。カーチスの 5 インチ 38 口径は駆逐艦と同じ砲）で走り、撃つ艦は面の allyTargetMask の母艦のビット
 //   （駆逐艦のビットと同じ＝U-A19 の口径の段: 5 インチは護衛の駆逐艦）。魚雷は積まない（本数 0）。
+// v0.13.1 IP7-2（ユーザーの要望 2026-12-22「中破と大破は速力と砲撃力に影響あっていいと思います」・範囲「殴り込みだけ」）: 中破・大破の味方の艦は走る速さと砲の時計に data の damage.allies の倍率
+//   （core/raid-damage。段は絵と同じ割合）。水上機母艦は友軍に着いていく間は通らない（U-A27。砲撃に向かった後は掛かる）。斉射の間隔・縁の余白（全速の旋回半径）・雷撃の判断は今のまま。
 // Phaser 非依存・毎ステップ確保しない。
 import { clampToBounds } from './boat-motion';
 import { updateGuns, type ShellEvents } from './gunnery';
@@ -36,6 +38,7 @@ import { raidLaunchAt, raidSalvoHeading } from './raid-torpedoes';
 import { raidBeamHeading, raidTubePoint, raidTubeSide } from './raid-tubes';
 import { raidEdgeHeading, raidEdgeMargin } from './raid-edge';
 import { stepRaidTender } from './raid-tender';
+import { raidAllyDamageLevel } from './raid-damage';
 import { RAID_TIER_DD } from './raid-refit';
 import { RAID_FLAGSHIP, type RaidAlly, type RaidAllyTier, type RaidWorld } from './raid-types';
 import { bearingDeg, steerShip } from './ship-ai';
@@ -126,6 +129,9 @@ function stepAlly(w: RaidWorld, a: RaidAlly, index: number, dt: number, realDt: 
     stepRaidTender(w, a, index, tr, dt);
     return;
   }
+  const dm = su.rules.damage;
+  const dk = raidAllyDamageLevel(dm, a, tr.torpedoHitsToSink); // v0.13.1 IP7-2: 段は絵と同じ割合（0 は倍率 1＝今までの夜のまま）。着いていく母艦は上で戻る＝掛からない
+  const gunDt = realDt * dm.allies.gunRate[dk]!;
   // v0.13.1 IP1: 改装した艦（軽巡・重巡）は段の輪の上から段の torpedo_range_m で撃つ（駆逐艦の段は tr が allies の値そのもの＝今までの夜のまま）
   const dd = a.tier === RAID_TIER_DD;
   const open = w.nowS >= su.rules.enemy.openFireS; // v0.13.1 IP4-4: 開戦の open_fire_s 秒は撃たない
@@ -168,7 +174,7 @@ function stepAlly(w: RaidWorld, a: RaidAlly, index: number, dt: number, realDt: 
   if (tr.edgeMarginM > 0 && a.salvoLeft === 0) {
     heading = raidEdgeHeading(a.state.x, a.state.y, heading, su.bounds.width, su.bounds.height, raidEdgeMargin(kit.boundsMarginM, tr.edgeMarginM, kit.ai.maxSpeedMps, kit.ai.turnRateDegS));
   }
-  steerShip(a.state, heading, kit.ai.maxSpeedMps, kit.ai.turnRateDegS, kit.ai.accelMps2, dt);
+  steerShip(a.state, heading, kit.ai.maxSpeedMps * dm.allies.speed[dk]!, kit.ai.turnRateDegS, kit.ai.accelMps2, dt);
   clampToBounds(a.state, su.bounds, kit.boundsMarginM);
   a.target = open ? chooseGunTarget(w, a) : -1;
   const g = a.gunnery;
@@ -176,12 +182,12 @@ function stepAlly(w: RaidWorld, a: RaidAlly, index: number, dt: number, realDt: 
   const gp = w.cats !== null && w.cats.onStation > 0 ? su.allySpotted[a.tier]! : kit.gunnery;
   if (a.target < 0) {
     g.illuminated = false;
-    updateGuns(g, a.state, w.scratch.far, false, 0, 0, gp, w.rng.allyGun, realDt, dt, a.events);
+    updateGuns(g, a.state, w.scratch.far, false, 0, 0, gp, w.rng.allyGun, gunDt, dt, a.events);
     return;
   }
   const s = w.ships[a.target]!;
   g.illuminated = true;
-  updateGuns(g, a.state, s.state, true, s.kit.lengthM / 2, s.kit.beamM / 2, gp, w.rng.allyGun, realDt, dt, a.events);
+  updateGuns(g, a.state, s.state, true, s.kit.lengthM / 2, s.kit.beamM / 2, gp, w.rng.allyGun, gunDt, dt, a.events);
 }
 
 /** 味方の駆逐艦の 1 ステップ（隊の後・敵の艦隊の前） */
