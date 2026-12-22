@@ -19,7 +19,7 @@ import { RAID_FLAGSHIP, type RaidShip, type RaidWorld } from './raid-types';
 import { stepRaidShipGroups } from './raid-enemy-guns';
 import { raidEnemyTorpedoAttack } from './raid-enemy-torpedoes';
 import { raidCatLookoutFactor } from './raid-blackcat';
-import { raidShipDamageLevel } from './raid-damage';
+import { raidLaggingSpeedMps, raidShipDamageLevel } from './raid-damage';
 import { raidSinkAlly, raidSinkBoat, raidSmokeBlocked, raidUnitState } from './raid-units';
 import { bearingDeg, steerShip, turnRateFor, updateShipAi } from './ship-ai';
 import { stepTorpedoDefenseShip } from './torpedo-defense';
@@ -137,9 +137,9 @@ function lookAndChoose(w: RaidWorld, s: RaidShip, realDt: number): void {
 
 /**
  * 巡航の艦の針路と速さ（回避・体当たりは AI のまま）: 旗艦は哨戒の針路の左右へ zigzag_deg の之字運動（縁の向き直しの間は振らない）で、近い目標からは艦尾を向けて全速で離れる。
- * 護衛は旗艦の哨戒の針路から測った自分の位置へ戻る（ずれ × station_gain_per_s を速さに足す。位置の内なら旗艦と同じ針路と速さ）
+ * 護衛は旗艦の哨戒の針路から測った自分の位置へ戻る（ずれ × station_gain_per_s を速さに足す。位置の内なら旗艦と同じ針路と速さ）。sf は傷みの速さの倍率（1＝今までのまま）
  */
-function cruiseOrders(w: RaidWorld, s: RaidShip): void {
+function cruiseOrders(w: RaidWorld, s: RaidShip, sf: number): void {
   if (s.aiState.mode !== 'cruise') return;
   const en = w.setup.rules.enemy;
   const b = w.setup.bounds;
@@ -171,7 +171,8 @@ function cruiseOrders(w: RaidWorld, s: RaidShip): void {
   const d2 = ex * ex + ey * ey;
   if (d2 <= en.stationSlackM * en.stationSlackM) {
     s.aiState.desiredHeadingDeg = flag.state.headingDeg;
-    s.aiState.desiredSpeedMps = flag.state.speedMps;
+    // v0.13.1 IP7-2b: 傷みで遅い護衛（sf < 1）は旗艦の速さ ＋ 後ろへの遅れの分を命じる＝位置の少し後ろに落ち着く（旗艦の速さのままでは遊びの縁で速さが脈打った）
+    s.aiState.desiredSpeedMps = sf < 1 ? raidLaggingSpeedMps(flag.state.speedMps, flag.state.headingDeg, ex, ey, en.stationGainPerS, s.ai.maxSpeedMps) : flag.state.speedMps;
     return;
   }
   s.aiState.desiredHeadingDeg = bearingDeg(s.state.x, s.state.y, sx, sy);
@@ -246,8 +247,8 @@ export function stepRaidEnemy(w: RaidWorld, dt: number, realDt: number): void {
     // AI: 見つけたかは上の表が決める（updateShipAi の距離の判定は ∞ か 0 を渡して合わせる）
     if (tgt === null) s.aiState.playerDetected = false;
     updateShipAi(s.aiState, s.state, tgt ?? far, tgt ? Infinity : 0, su.vis.detectHoldS, w.torpedoes, s.ai, su.bounds, realDt, w.rng.lookout);
-    cruiseOrders(w, s);
     const dk = raidShipDamageLevel(dm, s); // v0.13.1 IP7-2: 段は絵と同じ割合（0＝傷みなしか小破は倍率 1＝今までの夜のまま）
+    cruiseOrders(w, s, dm.enemy.speed[dk]!);
     const gunDt = realDt * dm.enemy.gunRate[dk]!;
     steerShip(s.state, s.aiState.desiredHeadingDeg, s.aiState.desiredSpeedMps * dm.enemy.speed[dk]!, turnRateFor(s.aiState.mode, s.ai), s.ai.accelMps2, dt);
     clampToBounds(s.state, su.bounds, s.kit.boundsMarginM);

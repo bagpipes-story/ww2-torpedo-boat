@@ -38,9 +38,9 @@ describe('殴り込みの艦の傷みの効きの data（data/raid.json の dama
     }
     expect([RAID_RULES.damage.mediumFrom, RAID_RULES.damage.heavyFrom]).toEqual([0.5, 0.75]);
   });
-  it('写し: 設計の値は [1, 0.8, 0.65]・[1, 0.7, 0.4]（敵も味方も）・8 つとも 1 の写しは [1, 1, 1]', () => {
+  it('写し: 敵は設計の値 [1, 0.8, 0.65]・[1, 0.7, 0.4]、味方は別の値 [1, 0.85, 0.7]・[1, 0.75, 0.5]（取り違えを見分ける）・8 つとも 1 の写しは [1, 1, 1]', () => {
     for (const k of ['enemy', 'allies'] as const) {
-      expect([RULES_ON.damage[k].speed, RULES_ON.damage[k].gunRate]).toEqual([[1, 0.8, 0.65], [1, 0.7, 0.4]]);
+      expect([RULES_ON.damage[k].speed, RULES_ON.damage[k].gunRate]).toEqual(k === 'enemy' ? [[1, 0.8, 0.65], [1, 0.7, 0.4]] : [[1, 0.85, 0.7], [1, 0.75, 0.5]]);
       expect([RULES_OFF.damage[k].speed, RULES_OFF.damage[k].gunRate]).toEqual([[1, 1, 1], [1, 1, 1]]);
     }
   });

@@ -5,10 +5,14 @@
 //   speed＝命じた速さに掛ける（上限ではない。巡航・之字・退避・回避・体当たり・位置へ戻る速さがみな遅くなる。旋回と加速は同じ＝1〜3 秒で行き足が落ちる）
 //   gunRate＝その艦の砲の時計（core/gunnery の updateGuns の realDt＝次の 1 発までの秒だけが読む）の進み。散布・1 発の被害・弾の飛ぶ秒は同じ
 // 掛ける所は core/raid-enemy と core/raid-ally（水上機母艦は友軍に着いていく間は通らない＝U-A27）。探照灯・星弾・魚雷への射撃・雷撃は本当の実秒のまま。
+// v0.13.1 IP7-2b: 傷みで遅い護衛（速さの倍率 < 1）は、位置の遊びの内で「旗艦の速さ」でなく raidLaggingSpeedMps（旗艦の速さ ＋ 旗艦の針路に沿った後ろへの遅れ × station_gain_per_s）を命じられる
+//   ＝倍率を掛けた後に旗艦と同じ速さになる所（遅れ = 旗艦の速さ × (1/倍率 − 1) ÷ gain。12 kt の艦隊で中破 約 31 m・大破 約 66 m、18 kt で 46・100 m）に落ち着く。
+//   旗艦の速さをそのまま命じると、倍率で遅れて遊びの縁を出る → 位置へ戻る速さで追い付く → 遊びの内でまた遅れる、を 2〜3 秒ごとに繰り返して速さが脈打った（見直しで判明）。
 // 倍率が 8 つとも 1 なら前の夜と 1 ビットも同じ（× 1 は値を変えない）。世界に持ち物を足さない（段は毎ステップその場で計算）。Phaser 非依存・確保しない・乱数を引かない。
 import type { RaidDataReader } from './raid-air-data';
 import type { RaidAlly, RaidShip } from './raid-types';
 import { lostShare, shipDamageShare } from './ship-damage';
+import { degToRad } from './units';
 
 /** 傷みの効きの段（倍率の並びの番号。絵の段 SHIP_DAMAGE_* とは別の数え方＝小破は 0 に入る） */
 export const RAID_DAMAGE_NONE = 0;
@@ -70,4 +74,13 @@ export function raidShipDamageLevel(d: RaidDamageRules, s: RaidShip): number {
 /** 味方の艦の段（hitsToSink は段ごとの九三式で沈む本数＝setup.allyTiers の torpedoHitsToSink） */
 export function raidAllyDamageLevel(d: RaidDamageRules, a: RaidAlly, hitsToSink: number): number {
   return raidDamageLevel(d, a.torpedoHitsTaken, hitsToSink, a.hp, a.maxHp);
+}
+
+/**
+ * 傷みで遅い護衛が位置の遊びの内で命じられる速さ m/s（v0.13.1 IP7-2b）: 旗艦の本当の速さ ＋ 旗艦の針路に沿った後ろへの遅れ × gainPerS（0 〜 自分の最大速力）。
+ * ex・ey は自分から位置への向き（位置 − 自分）。位置より前に出ていれば遅れは負＝旗艦より遅く命じて位置を待つ。倍率 1 の艦には呼ばない（core/raid-enemy の cruiseOrders）
+ */
+export function raidLaggingSpeedMps(flagSpeedMps: number, flagHeadingDeg: number, ex: number, ey: number, gainPerS: number, maxSpeedMps: number): number {
+  const h = degToRad(flagHeadingDeg);
+  return Math.max(0, Math.min(maxSpeedMps, flagSpeedMps + gainPerS * (ex * Math.sin(h) - ey * Math.cos(h))));
 }

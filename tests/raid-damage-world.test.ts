@@ -1,6 +1,7 @@
 // v0.13.1 IP7-2（ユーザーの要望 2026-12-22「中破と大破は速力と砲撃力に影響あっていいと思います」・範囲の答え「殴り込みだけ（推奨）」）: 殴り込みの世界での傷みの効き。
-// 倍率は data の写し（tests/raid-damage-kit の ON＝設計の値 中破 速力 0.8・砲 0.7／大破 速力 0.65・砲 0.4、OFF＝8 つとも 1）で見る＝今の data/raid.json の値に依らない。
-// - 速さ: 命じた速さに掛かる（旗艦が遅くなれば艦隊ごと・大破の護衛は位置の遊びの縁まで遅れるが列から落ちない）。aiState の命じた速さは書き換えない
+// 倍率は data の写し（tests/raid-damage-kit の ON＝敵は設計の値 中破 速力 0.8・砲 0.7／大破 速力 0.65・砲 0.4、味方はわざと別の値 0.85・0.75／0.7・0.5、OFF＝8 つとも 1）で見る
+// ＝今の data/raid.json の値に依らず、敵の艦が味方の表を読む（その逆も）取り違えを速さでも砲の時計でも見分ける（v0.13.1 IP7-2b）。
+// - 速さ: 命じた速さに掛かる（旗艦が遅くなれば艦隊ごと。傷んだ護衛の落ち着き方は tests/raid-damage-station）。aiState の命じた速さは書き換えない
 // - 砲の時計: light・priority・main の組と味方の艦の次の 1 発までの秒が realDt × 倍率で減る。探照灯の点灯遅れ・魚雷への射撃・護衛の雷撃の間・味方の斉射の間隔は本当の実秒
 // - 水上機母艦: 友軍に着いていく間は傷んでいても無傷の写しと同じ動き・砲撃に向かった後は掛かる
 // - 最初の中破までは 8 つとも 1 の夜と 1 ビットも同じ（その後は同じ側の砲の乱数の列がずれる）
@@ -11,18 +12,9 @@ import { raidLaunchAt } from '../src/core/raid-torpedoes';
 import { RAID_END_NONE, RAID_FLAGSHIP, type RaidShip, type RaidWorld } from '../src/core/raid-types';
 import { stepRaidWorld } from '../src/core/raid-world';
 import { bearingDeg } from '../src/core/ship-ai';
-import { damageWorld, hitsFor } from './raid-damage-kit';
-import { dist, raidRun } from './raid-kit';
+import { ON_ALLIES, ON_ENEMY, damageWorld, hitsFor, stationLag, steps } from './raid-damage-kit';
+import { raidRun } from './raid-kit';
 
-const steps = (w: RaidWorld, n: number, each?: (w: RaidWorld) => void): void => {
-  for (let i = 0; i < n && stepRaidWorld(w) === RAID_END_NONE; i++) each?.(w);
-};
-/** 護衛の今の位置（旗艦の哨戒の針路から測った点）からの遅れ m */
-function stationLag(w: RaidWorld, s: RaidShip): number {
-  const f = w.ships[RAID_FLAGSHIP]!;
-  const a = ((f.aiState.patrolHeadingDeg + s.stationBearingDeg) * Math.PI) / 180;
-  return dist(f.state.x + Math.sin(a) * s.stationRangeM, f.state.y - Math.cos(a) * s.stationRangeM, s.state.x, s.state.y);
-}
 const coolAll = (s: RaidShip, v: number): void => {
   for (const g of [s.gunnery, s.priority?.state, s.main?.state]) if (g) g.gunCooldownS.fill(v);
 };
@@ -50,29 +42,9 @@ describe('速さ（命じた速さ × 倍率。core/raid-enemy・core/raid-ally�
       expect(followed).toBeGreaterThan(100);
     }
   });
-  it('大破の護衛（船体 1/4）は位置の遊びの縁まで遅れるが列から落ちない・無傷の護衛は位置を保つ', () => {
-    const w = damageWorld(1, true, 1, [], 3);
-    const e = w.ships[2]!;
-    const other = w.ships[3]!;
-    e.hullHp = e.kit.hullHp * 0.25;
-    const slack = w.setup.rules.enemy.stationSlackM;
-    let worst = 0;
-    let slow = 0;
-    steps(w, Math.round(60 / w.setup.stepS), (x) => {
-      worst = Math.max(worst, stationLag(x, e));
-      if (e.state.speedMps < x.setup.stage.fleetSpeedMps * 0.7) slow++;
-      expect(stationLag(x, other)).toBeLessThan(slack);
-    });
-    expect(slow).toBeGreaterThan(100); // 位置の内では艦隊の速さ × 0.65
-    expect(worst).toBeGreaterThan(slack * 0.8);
-    expect(worst).toBeLessThan(slack + 40);
-    // 8 つとも 1 の写しでは遅れない
-    const off = damageWorld(1, false, 1, [], 3);
-    off.ships[2]!.hullHp = off.ships[2]!.kit.hullHp * 0.25;
-    steps(off, Math.round(30 / off.setup.stepS), (x) => expect(stationLag(x, x.ships[2]!)).toBeLessThan(slack));
-  });
-  it('味方の駆逐艦: 船体の半分で全速 × 0.8・1/4 で × 0.65（8 つとも 1 の写しは全速のまま）', () => {
-    for (const [on, f0, f1] of [[true, 0.8, 0.65], [false, 1, 1]] as const) {
+  it('味方の駆逐艦: 船体の半分で全速 × 味方の中破の倍率・1/4 で × 大破の倍率（敵の表の値ではない。8 つとも 1 の写しは全速のまま）', () => {
+    expect([ON_ALLIES.medium_speed, ON_ALLIES.heavy_speed]).not.toEqual([ON_ENEMY.medium_speed, ON_ENEMY.heavy_speed]);
+    for (const [on, f0, f1] of [[true, ON_ALLIES.medium_speed, ON_ALLIES.heavy_speed], [false, 1, 1]] as const) {
       const w = damageWorld(1, on, 1, [RAID_TIER_DD, RAID_TIER_DD, RAID_TIER_DD], 4);
       const [a, b, c] = w.allies;
       a!.hp = a!.maxHp * 0.5;
@@ -87,8 +59,9 @@ describe('速さ（命じた速さ × 倍率。core/raid-enemy・core/raid-ally�
 });
 
 describe('砲の時計（次の 1 発までの秒だけ × 倍率）と、本当の実秒のままの時計', () => {
-  it('敵の 3 つの組と味方の艦: 中破は realDt × 0.7・大破は × 0.4・無傷は realDt ずつ減る。護衛の雷撃の間・魚雷への射撃・味方の斉射の間隔は realDt', () => {
-    for (const [on, m, h] of [[true, 0.7, 0.4], [false, 1, 1]] as const) {
+  it('敵の 3 つの組は敵の表（中破 realDt × 0.7・大破 × 0.4）、味方の艦は味方の表（× 0.75・× 0.5）で減る・無傷は realDt ずつ。護衛の雷撃の間・魚雷への射撃・味方の斉射の間隔は realDt', () => {
+    expect([ON_ALLIES.medium_gun_rate, ON_ALLIES.heavy_gun_rate]).not.toEqual([ON_ENEMY.medium_gun_rate, ON_ENEMY.heavy_gun_rate]);
+    for (const [on, m, h, am, ah] of [[true, ON_ENEMY.medium_gun_rate, ON_ENEMY.heavy_gun_rate, ON_ALLIES.medium_gun_rate, ON_ALLIES.heavy_gun_rate], [false, 1, 1, 1, 1]] as const) {
       const w = damageWorld(1, on, 1, [RAID_TIER_DD, RAID_TIER_DD], 3, 'assault');
       const dt = w.setup.stepS;
       steps(w, Math.ceil((w.setup.rules.enemy.openFireS + 0.5) / dt)); // 砲の組と護衛の雷撃は開戦の後だけ進む
@@ -119,8 +92,8 @@ describe('砲の時計（次の 1 発までの秒だけ × 倍率）と、本当
       expect(left(flag).length).toBeGreaterThanOrEqual(3);
       expect(left(heavy), `護衛（大破）${on}`).toEqual(left(heavy).map(() => 100 - dt * h));
       expect(left(clean), `護衛（無傷）${on}`).toEqual(left(clean).map(() => 100 - dt));
-      expect([...a0!.gunnery.gunCooldownS]).toEqual(a0!.gunnery.gunCooldownS.map(() => 100 - dt * m));
-      expect([...a1!.gunnery.gunCooldownS]).toEqual(a1!.gunnery.gunCooldownS.map(() => 100 - dt * h));
+      expect([...a0!.gunnery.gunCooldownS], `味方（中破）${on}`).toEqual(a0!.gunnery.gunCooldownS.map(() => 100 - dt * am));
+      expect([...a1!.gunnery.gunCooldownS], `味方（大破）${on}`).toEqual(a1!.gunnery.gunCooldownS.map(() => 100 - dt * ah));
       // 本当の実秒のまま
       expect(heavy.torpedoGapS).toBe(50 - dt);
       expect(heavy.target).toBe(b.unit);
@@ -168,7 +141,7 @@ describe('水上機母艦（U-A27: 着いていく間は遅くしない・砲撃
     expect([t.afloat, u.afloat, t.tenderAttack, u.tenderAttack]).toEqual([true, true, false, false]);
     expect(moved).toBeGreaterThan(100);
   });
-  it('砲撃に向かった母艦は船体の半分で最大速力 × 0.8・砲の時計 × 0.7（無傷の写しは最大速力）', () => {
+  it('砲撃に向かった母艦は船体の半分で最大速力 × 味方の中破の倍率・砲の時計も味方の中破の倍率（無傷の写しは最大速力）', () => {
     for (const hp of [0.5, 1]) {
       const w = damageWorld(1, true, 2, [RAID_TIER_AV], 5);
       const t = w.allies[0]!;
@@ -176,10 +149,10 @@ describe('水上機母艦（U-A27: 着いていく間は遅くしない・砲撃
       t.hp = t.maxHp * hp;
       steps(w, Math.round(20 / w.setup.stepS));
       expect(t.afloat).toBe(true);
-      expect(t.state.speedMps).toBe(t.kit.ai.maxSpeedMps * (hp < 1 ? 0.8 : 1));
+      expect(t.state.speedMps).toBe(t.kit.ai.maxSpeedMps * (hp < 1 ? ON_ALLIES.medium_speed : 1));
       t.gunnery.gunCooldownS.fill(100);
       stepRaidWorld(w);
-      expect([...t.gunnery.gunCooldownS]).toEqual(t.gunnery.gunCooldownS.map(() => 100 - w.setup.stepS * (hp < 1 ? 0.7 : 1)));
+      expect([...t.gunnery.gunCooldownS]).toEqual(t.gunnery.gunCooldownS.map(() => 100 - w.setup.stepS * (hp < 1 ? ON_ALLIES.medium_gun_rate : 1)));
     }
   });
 });
