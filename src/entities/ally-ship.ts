@@ -23,7 +23,8 @@ import {
 import type { ScreenRect } from '../ui/landing-markers';
 
 export class AllyShip {
-  private readonly sprite: Phaser.GameObjects.Image;
+  /** 船体の絵（v0.13.1 IP6 から systems/ship-damage-fx が読む） */
+  readonly sprite: Phaser.GameObjects.Image;
   private readonly label: Phaser.GameObjects.Text;
   private readonly status: Phaser.GameObjects.Text;
   private readonly mark: Phaser.GameObjects.Graphics;

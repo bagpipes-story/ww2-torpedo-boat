@@ -243,7 +243,9 @@ describe('出撃の値と知らせ', () => {
     expect(raidEventJa(RAID_EV_ALLY_SUNK, 1, 3)).toBe('味方の戦艦 2 番艦が沈没');
     expect([raidEventJa(RAID_EV_ALLY_TORPEDOED, 0, 1), raidEventJa(RAID_EV_ALLY_TORPEDOED, 0, 1 + 2 * 2)]).toEqual(['味方の駆逐艦 1 番艦に魚雷（不発）', '味方の重巡 1 番艦に魚雷（不発）']);
     expect([raidEventJa(RAID_EV_ENEMY_TORPEDO, 3, 0), raidEventJa(RAID_EV_ENEMY_TORPEDO, 3, 1)]).toEqual(['敵の駆逐艦が味方の駆逐艦へ雷撃', '敵の駆逐艦が味方の艦へ雷撃']);
-    expect(raidEventJa(RAID_EV_CAT_ARRIVE, 0, 0)).toContain('ブラックキャット');
+    // v0.13.1 IP6（ユーザーの言葉 2026-12-22「（照明弾といやがらせ）と出ますが、（照明弾と爆撃）にしてください」）
+    expect(raidEventJa(RAID_EV_CAT_ARRIVE, 0, 0)).toBe('ブラックキャットが敵艦隊の上空へ（照明弾と爆撃）');
+    expect(raidEventEn(RAID_EV_CAT_ARRIVE, 0, 0)).toBe('Black Cats over the enemy fleet (flares and bombs)');
     expect(raidEventEn(RAID_EV_ALLY_SUNK, 0, 1)).toBe('Friendly light cruiser 1 sunk');
     const c: RaidEndCounts = {
       stage: 1, stageNameJa: 'x', doctrine: 0, autoPick: 0, endS: 100, flagHits: 8, flagHitsToSink: 12, fired: 10, hits: 5, shotDown: 0, escortsSunk: 1, escorts: 4, boatsSunk: 0, boats: 3, alliesSunk: 1, allies: 2,

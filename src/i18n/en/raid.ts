@@ -108,7 +108,7 @@ export const RAID_EVENT_EN = {
     const who = tier === 0 ? dd(n) : allyShip(tier, n);
     return dud ? `Torpedo hit ${who} (dud)` : `Torpedo hit ${who}`;
   },
-  catArrive: 'Black Cats over the enemy fleet (flares and harassment)',
+  catArrive: 'Black Cats over the enemy fleet (flares and bombs)',
   catRecall: 'Black Cats returning to base',
   tenderAttack: 'Seaplane tender moves in to fire',
   doctrineSet: (name: string): string => `Doctrine now ${name} (for squads not yet attacking)`,

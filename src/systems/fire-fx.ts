@@ -6,6 +6,8 @@
 // S4: 1 つの火災の物は炎 1 ＋ 玉 5（間隔 0.5 秒・寿命 2.4 秒）＝6 まで・玉のプール 12（jp_03 ハードの見える物の門 ≤ +40）。
 // §7: 確保は constructor だけ（Image・型付き配列・発生源の読み口）。update は読んで書くだけ。論理の状態には書かない（art-rules）。乱数は絵だけ（ART_SEED_FX + 1）。
 // IP1b（U3）: 玉 12 → 30（1 つの火災は炎 1 ＋ 玉 11）・煙の柱 4 → 7 秒・燃えている間の火の粉（fx-bus → spark-fx）・沈没の始まりで沈没の段（systems/sink-fx: 2 次の爆発・艦の上の炎・泡）。
+// v0.13.1 IP6（ユーザーの要望 2026-12-22「小破、中破、大破の3段階」）: 艦（敵の艦の隊・殴り込みの味方の艦・jp_04 の味方の輸送船）の炎と煙は systems/ship-damage-fx へ移した。ここの艦の発生源は
+// 沈没の始まり（泡と油の輪・煙の柱・沈没の段）だけ。火災の枠 FIRE_SOURCES は艇（自艇・僚艇・米PT・殴り込みの隊の艇）だけが使う。
 import type Phaser from 'phaser';
 import { assignFireSlots, flameDiameterM, flameFlicker, puffAlpha, puffMaxRadiusM, puffRadiusM } from '../assets/fire-shape';
 import {
@@ -30,11 +32,9 @@ export interface FireWorldView {
   readonly boat: { readonly sprite: Img; readonly state: Pos; readonly sinking: boolean };
   readonly damage: { readonly fireLeftS: number; readonly hp: number };
   readonly escort: { readonly sprite: Img; readonly state: { readonly boat: Pos; readonly hits: number; readonly sunk: boolean } } | null;
-  readonly destroyers: { readonly ships: readonly { readonly sprite: Img; readonly state: Pos; readonly hitsTaken: number; readonly sinking: boolean }[] } | null;
+  readonly destroyers: { readonly ships: readonly { readonly sprite: Img; readonly state: Pos; readonly sinking: boolean }[] } | null;
   readonly pts: { readonly sprites: readonly Img[]; readonly section: { readonly boats: readonly (Pos & { readonly hp: number; readonly hitsTaken: number; readonly fate: number })[] } } | null;
-  readonly landing: { readonly state: Pos & { readonly hits: number; readonly sinking: boolean } } | null;
-  /** 37mm・40mm で炎上した輸送船（v0.9.1 IP2。systems/transport-gunfire。魚雷の命中と同じ炎と煙を出す） */
-  readonly arms?: { readonly tgun: { readonly index: number; readonly state: { readonly burning: boolean } } | null } | null;
+  readonly landing: { readonly state: Pos & { readonly sinking: boolean } } | null;
 }
 
 /** 発生源の読み口（constructor で 1 回作る。read が毎フレーム欄を書き直す） */
@@ -95,12 +95,11 @@ export class FireFx {
     P.push(probe(b.sprite.displayWidth, false, (p) => set(p, d.fireLeftS > 0 && d.hp > 0, b.sinking, shown(b.sprite), b.state, b.sprite)));
     const e = w.escort;
     if (e) P.push(probe(e.sprite.displayWidth, false, (p) => set(p, e.state.hits > 0 && !e.state.sunk, e.state.sunk, shown(e.sprite), e.state.boat, e.sprite)));
-    const tg = w.arms ? w.arms.tgun : null; // 砲で炎上した輸送船も燃える（v0.9.1 IP2）
-    if (w.destroyers) w.destroyers.ships.forEach((s, k) => P.push(probe(s.sprite.displayWidth, true, (p) => set(p, (s.hitsTaken > 0 || (tg !== null && tg.index === k && tg.state.burning)) && !s.sinking, s.sinking, shown(s.sprite), s.state, s.sprite))));
+    if (w.destroyers) for (const s of w.destroyers.ships) P.push(probe(s.sprite.displayWidth, true, (p) => set(p, false, s.sinking, shown(s.sprite), s.state, s.sprite))); // 艦は沈没の始まりだけ（v0.13.1 IP6）
     const pts = w.pts;
     if (pts) pts.section.boats.forEach((pb, i) => P.push(probe(pts.sprites[i]!.displayWidth, false, (p) => set(p, pb.hitsTaken > 0 && pb.hp > 0 && pb.fate !== PT_FATE_SUNK, false, shown(pts.sprites[i]!), pb, pts.sprites[i]!))));
     const ld = w.landing;
-    if (ld) P.push(probe(FIRE_ALLY_SHIP_BEAM_M, true, (p) => set(p, ld.state.hits > 0 && !ld.state.sinking, ld.state.sinking, true, ld.state, null)));
+    if (ld) P.push(probe(FIRE_ALLY_SHIP_BEAM_M, true, (p) => set(p, false, ld.state.sinking, true, ld.state, null)));
     const n = P.length;
     this.active = new Uint8Array(n);
     this.slotOf = new Int16Array(n).fill(-1);

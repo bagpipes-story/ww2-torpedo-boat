@@ -1,4 +1,4 @@
-// 殴り込みモード（v0.10.1 S1a）の世界の絵の持ち主（systems/world-art の殴り込み版）: 夜の海（systems/sea-fx。data/raid.json の sea.moon）・航跡・火花・爆発・沈没の段・炎と煙・中破の煙・
+// 殴り込みモード（v0.10.1 S1a）の世界の絵の持ち主（systems/world-art の殴り込み版）: 夜の海（systems/sea-fx。data/raid.json の sea.moon）・航跡・火花・爆発・沈没の段・艇の炎と煙・艦の傷みの 3 段階・
 // 弾薬庫の誘爆・魚雷への射撃の曳光弾と水中爆発を任務と同じ物で作り（読み口は systems/raid-art-views）、世界の見た目と音の口（systems/raid-fx-bridge の RaidFxOut）を受ける:
 // 砲口（閃光のプール＋水柱のプールの砲口の火花と大砲の音）・着弾の水柱・魚雷の命中（魚雷の命中の見た目）・艇と味方の駆逐艦の沈み（大きい爆発）・魚雷への射撃で壊れた魚雷（曳光弾の絵が水中爆発）。
 // カメラの近くの命中と沈みは揺らす。音の聞き手はカメラが追う点（乗っている隊の隊長艇＝systems/raid-battle の anchor）。乱数を引かない（絵の乱数は各演出の ART_SEED の物）。
@@ -20,7 +20,6 @@ import { COLUMN_FALL_END_S } from '../config/column-art-config';
 import { TIME_BOOST_FACTOR } from '../config/control-toggle-config';
 import { raidCatBombsWithin } from '../core/raid-blackcat';
 import type { RaidWorld } from '../core/raid-types';
-import { DamageSmokeFx } from './damage-smoke-fx';
 import { ExplosionFx } from './explosion-fx';
 import { FireFx } from './fire-fx';
 import { registerSparkFx } from './fx-bus';
@@ -32,6 +31,7 @@ import { SeaFx } from './sea-fx';
 import { registerSfxListener, sfxAt, sfxMusic, type SfxListenerPos } from './sfx-bus';
 import { SFX_CUE } from '../config/sfx-config';
 import { MUSIC_CTX_NONE } from '../config/sfx-music-config';
+import { ShipDamageFx } from './ship-damage-fx';
 import { SinkFx } from './sink-fx';
 import { SparkFx } from './spark-fx';
 import { SplashPool } from './splash-pool';
@@ -54,7 +54,8 @@ export class RaidArt implements RaidFxOut {
   private readonly explosions: ExplosionFx;
   private readonly sink: SinkFx;
   private readonly fire: FireFx;
-  private readonly damageSmoke: DamageSmokeFx | null;
+  /** v0.13.1 IP6: 敵と味方の全部の艦の傷みの 3 段階（小破・中破・大破） */
+  private readonly shipDamage: ShipDamageFx | null;
   private readonly magazine: MagazineFx | null;
   private readonly tdef: TorpedoDefenseFx | null;
   /** v0.10.1 IP3: 主砲の外れ弾の高い水柱 */
@@ -78,7 +79,7 @@ export class RaidArt implements RaidFxOut {
     this.explosions = new ExplosionFx(scene, this.sparks);
     registerExplosionFx(this.explosions);
     this.sink = new SinkFx(scene, this.explosions, this.sparks);
-    this.damageSmoke = DamageSmokeFx.of(scene, this.views.damageSmoke);
+    this.shipDamage = ShipDamageFx.of(scene, this.views.shipDamage);
     this.fire = new FireFx(scene, this.views.fire, this.sink);
     this.magazine = MagazineFx.of(this.explosions, this.views.magazine);
     this.tdef = TorpedoDefenseFx.of(scene, this.explosions, this.views.tdef);
@@ -191,7 +192,7 @@ export class RaidArt implements RaidFxOut {
     this.tdef?.update(realDt);
     this.mainColumns.update(realDt);
     this.bombColumns?.update(realDt);
-    this.damageSmoke?.update(realDt);
+    this.shipDamage?.update(realDt);
     this.fire.update(realDt);
     this.sink.update(realDt);
     this.sparks.update(realDt);
@@ -217,7 +218,7 @@ export class RaidArt implements RaidFxOut {
     this.sea.destroy();
     this.wake.destroy();
     this.explosions.destroy();
-    this.damageSmoke?.destroy();
+    this.shipDamage?.destroy();
     this.fire.destroy();
     this.sink.destroy();
     this.sparks.destroy();

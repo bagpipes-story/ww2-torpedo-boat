@@ -6,7 +6,7 @@
 // v0.7.2 S3（音。brief L28）: 命中スローの残り秒を読むだけの口として世界を音に登録し（registerSfxSlowMo）、破棄で外す（聞き手と同じ形。音は slowMoLeftS を読むだけ）。
 // v0.8.0 S2（spec-v0800 §4.10）: 海峡の両岸の陸と字（systems/strait-terrain。us_04 の setup.shores だけ。動かない絵）を岸の帯の後に作る。
 // v0.8.1 IP1: 岸の陰の絵（systems/backdrop-fx＝暗い陸と岸の陰の海。背に岸のある任務＝us_06 だけ。無い任務は null＝物も絵の鍵も増えない）を海峡の陸の後に作る。
-// v0.9.1 IP2: 中破の煙（systems/damage-smoke-fx。沈む本数の半分の命中・輸送船は砲の炎上から。中破できる艦のいる世界だけ）。
+// v0.13.1 IP6（ユーザーの要望 2026-12-22）: 艦の傷みの 3 段階（systems/ship-damage-fx。小破・中破・大破＝焼け跡・煙・炎・照り返し。艦の隊か味方の輸送船のいる世界だけ）。v0.9.1 IP2 の中破の煙に替えた。
 // v0.10.0 S0b Part B: 魚雷への射撃の見た目（systems/torpedo-defense-fx。史実モードで隊に射撃のある世界だけ。無い世界は null＝毎フレームの仕事も物も増えない）。弾薬庫の誘爆の後に進める。
 // v0.8.2 S2b（D-A4・L31）: 弾薬庫の誘爆の見た目（systems/magazine-fx。隊に弾薬庫のある世界＝us_05 だけ。無い任務は null＝毎フレームの仕事も物も増えない）。爆発のプールの後・沈没の段の前に進める。
 import type Phaser from 'phaser';
@@ -14,7 +14,6 @@ import { SEA_LIGHT_STEPS } from '../config/dawn-config';
 import { setupDayStart } from '../core/dawn-air';
 import { BackdropFx, type BackdropFxWorldView } from './backdrop-fx';
 import { CoastFx } from './coast-fx';
-import { DamageSmokeFx, type DamageSmokeWorldView } from './damage-smoke-fx';
 import { ExplosionFx } from './explosion-fx';
 import { FireFx, type FireWorldView } from './fire-fx';
 import { registerSparkFx } from './fx-bus';
@@ -22,6 +21,7 @@ import { MagazineFx, type MagazineFxWorldView } from './magazine-fx';
 import { registerExplosionFx } from './mission-effects';
 import { SeaFx } from './sea-fx';
 import { registerSfxListener, registerSfxSlowMo } from './sfx-bus';
+import { ShipDamageFx, type ShipDamageWorldView } from './ship-damage-fx';
 import { SinkFx } from './sink-fx';
 import { SparkFx } from './spark-fx';
 import { StraitTerrain } from './strait-terrain';
@@ -33,7 +33,7 @@ import type { WorldSetup } from './world-setup';
 export type ArtWorldView = WakeWorldView &
   FireWorldView &
   BackdropFxWorldView &
-  DamageSmokeWorldView &
+  ShipDamageWorldView &
   MagazineFxWorldView &
   TorpedoDefenseFxWorldView & {
     readonly setup: WorldSetup;
@@ -53,7 +53,7 @@ export class WorldArt {
   private readonly strait: StraitTerrain | null;
   private readonly backdrop: BackdropFx | null;
   private readonly magazine: MagazineFx | null;
-  private readonly damageSmoke: DamageSmokeFx | null;
+  private readonly shipDamage: ShipDamageFx | null;
   private readonly tdef: TorpedoDefenseFx | null;
 
   constructor(scene: Phaser.Scene, w: ArtWorldView) {
@@ -64,7 +64,7 @@ export class WorldArt {
     this.explosions = new ExplosionFx(scene, this.sparks);
     registerExplosionFx(this.explosions); // 世界の作成前・破棄後の playExplosion は何もしない（R12）
     this.sink = new SinkFx(scene, this.explosions, this.sparks);
-    this.damageSmoke = DamageSmokeFx.of(scene, w); // 中破の煙（v0.9.1 IP2。中破できる艦のいる世界だけ。火災の炎と煙の下）
+    this.shipDamage = ShipDamageFx.of(scene, w); // 艦の傷みの 3 段階（v0.13.1 IP6。艦のいる世界だけ。艇の火災の炎と煙の下）
     this.fire = new FireFx(scene, w, this.sink);
     this.coast = new CoastFx(scene, w.setup);
     this.strait = w.setup.shores ? new StraitTerrain(scene, w.setup) : null;
@@ -83,7 +83,7 @@ export class WorldArt {
     this.explosions.update(realDt);
     this.magazine?.update(realDt);
     this.tdef?.update(realDt);
-    this.damageSmoke?.update(realDt);
+    this.shipDamage?.update(realDt);
     this.fire.update(realDt);
     this.sink.update(realDt);
     this.sparks.update(realDt);
@@ -98,7 +98,7 @@ export class WorldArt {
     this.sea.destroy();
     this.wake.destroy();
     this.explosions.destroy();
-    this.damageSmoke?.destroy();
+    this.shipDamage?.destroy();
     this.fire.destroy();
     this.sink.destroy();
     this.sparks.destroy();

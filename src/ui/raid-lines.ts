@@ -88,7 +88,7 @@ export function raidEventJa(kind: number, a: number, b: number): string {
     case RAID_EV_DOCTRINE: return `自動: ${RAID_DOCTRINE_JA[a] ?? ''}へ切り替え`;
     case RAID_EV_ENEMY_TORPEDO: return b === 1 ? '敵の駆逐艦が味方の艦へ雷撃' : '敵の駆逐艦が味方の駆逐艦へ雷撃';
     case RAID_EV_ALLY_TORPEDOED: return (b & 1) === 1 ? `味方の${allyClassJa(b >> 1)} ${a + 1} 番艦に魚雷（不発）` : `味方の${allyClassJa(b >> 1)} ${a + 1} 番艦に魚雷が命中`;
-    case RAID_EV_CAT_ARRIVE: return 'ブラックキャットが敵艦隊の上空へ（照明弾と嫌がらせ）';
+    case RAID_EV_CAT_ARRIVE: return 'ブラックキャットが敵艦隊の上空へ（照明弾と爆撃）'; // v0.13.1 IP6（ユーザーの言葉 2026-12-22「（照明弾と爆撃）にしてください」。前は「照明弾と嫌がらせ」）
     case RAID_EV_CAT_RECALL: return 'ブラックキャットが基地へ帰投';
     case RAID_EV_TENDER_ATTACK: return '水上機母艦が砲撃に向かう';
     case RAID_EV_DOCTRINE_SET: return `方針を${RAID_DOCTRINE_JA[a] ?? ''}に替えた（寄る前の隊から）`;
