@@ -188,7 +188,7 @@ describe('材料（systems/landing-telemetry の landingResultPart）と本文�
   it('配線（ソース）: buildMissionResult が landingResultPart を広げ、Result は揚陸 300 の項（達成の次）・状況の行の頭・landed を computeScore へ', () => {
     const read = (f: string): string => readFileSync(join(__dirname, '..', 'src', f), 'utf8');
     expect(read('systems/mission-telemetry.ts')).toContain('...landingResultPart(w, reason),');
-    const rs = read('scenes/result-scene.ts');
+    const rs = read('ui/result-view-data.ts'); // v0.13.6: 文書の組み立て
     expect(read('systems/mission-score.ts')).toContain('...(r.landing ? { landed: r.landing.phase === LD_DONE } : {})'); // v0.9.0: 得点の材料は systems/mission-score
     expect(rs).toContain('computeScore(missionScoreInput(r), scoringParams)');
     const rl = read('ui/result-lines.ts'); // v0.11.0 S3b: 得点の行と状況の行の文は ui/result-lines

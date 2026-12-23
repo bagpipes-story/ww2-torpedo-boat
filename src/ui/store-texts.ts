@@ -4,7 +4,7 @@ import type { GameData } from '../config/game-data';
 import { effectiveStoreItems } from '../config/custom-loadout';
 import { getStoreCatalogue } from '../config/store-data';
 import { getRadarData } from '../config/radar-mission-data';
-import { BRIEF_LOADOUT_SUB_MAX_PX, BRIEF_LOADOUT_SUB_PX, RESULT_CUSTOM_TAG_JA, STORE_EQUIPPED_JA, STORE_UNEQUIPPED_JA } from '../config/store-layout-config';
+import { RESULT_CUSTOM_TAG_JA, STORE_EQUIPPED_JA, STORE_UNEQUIPPED_JA } from '../config/store-layout-config';
 import { storeRewardJa } from '../config/trophy-config';
 import type { StoreItem, StoreState } from '../core/store';
 import { LOADOUT_EN, STORE_NAME_EN } from '../i18n/en/store';
@@ -97,7 +97,7 @@ export function estimateTextPx(str: string, px: number): number {
 }
 
 /** Briefing の「装備: カスタム」の 2 行目: 効く品の短い名を「・」で（見積もりの幅が maxPx を超えたら入るだけ並べて「ほか n」） */
-export function loadoutSubJa(shortNames: readonly string[], maxPx: number = BRIEF_LOADOUT_SUB_MAX_PX, px: number = BRIEF_LOADOUT_SUB_PX): string {
+export function loadoutSubJa(shortNames: readonly string[], maxPx: number, px: number): string {
   const all = shortNames.join('・');
   if (estimateTextPx(all, px) <= maxPx) return all;
   for (let k = shortNames.length - 1; k >= 1; k--) {
@@ -108,7 +108,7 @@ export function loadoutSubJa(shortNames: readonly string[], maxPx: number = BRIE
 }
 
 /** loadoutSubJa の英語（v0.11.0 S2。区切りは ' · '、入らなければ「+n more」） */
-export function loadoutSubEn(shortNames: readonly string[], maxPx: number = BRIEF_LOADOUT_SUB_MAX_PX, px: number = BRIEF_LOADOUT_SUB_PX): string {
+export function loadoutSubEn(shortNames: readonly string[], maxPx: number, px: number): string {
   const all = shortNames.join(SEP);
   if (estimateTextPx(all, px) <= maxPx) return all;
   for (let k = shortNames.length - 1; k >= 1; k--) {

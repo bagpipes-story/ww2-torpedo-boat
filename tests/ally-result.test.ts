@@ -1,5 +1,5 @@
 // v0.6.10 S7（spec-v0610 part 2 の S7・リードの決定 LD4・LD8・LD12・LD16）: 卯月のいる jp_04 の Briefing と Result。
-// Briefing: 敵の行の後ろの卯月の句（輸送船の北東・走る PT だけ＝LD4）と、史実メモの言い方（LD12）、行の数（目的 2・敵 1・条件 3・史実 3。1 字の余白でも＝tests/wrap-kit）。
+// Briefing: 敵の行の後ろの卯月の句（輸送船の北東・走る PT だけ＝LD4）と、史実メモの言い方（LD12）、出撃準備の置き方（tests/briefing-layout-kit。v0.13.5）。
 // Result: 材料（systems/ally-telemetry の allyResult・landing-telemetry の landingResultPart の ally）・卯月の 1 行（ui/ally-result）・雷撃の行の語（ui/landing-result）・
 // 自艇の砲の行から卯月の分を引く（ui/pt-lines）・本文の並び（ui/result-body）。卯月の無い夜（ほかの任務・&noally）は前の文のまま。
 import { readFileSync } from 'node:fs';
@@ -23,7 +23,7 @@ import { ptResultLines } from '../src/ui/pt-lines';
 import { resultBodyLines, type ResultBodySource } from '../src/ui/result-body';
 import type { AllyResult, LandingResult, PtResult } from '../src/ui/result-types';
 import { textWidthPx } from './pt-ui-kit';
-import { BRIEF_NOTE_PX, BRIEF_ROW_PX, BRIEF_WRAP, phaserWrap } from './wrap-kit';
+import { BRIEF_WIDTHS, layoutProblems, missionLayoutJa } from './briefing-layout-kit';
 
 type Rec = Record<string, unknown>;
 const NBSP = ' ';
@@ -64,16 +64,15 @@ describe('Briefing の卯月の句（LD4・LD16）', () => {
     expect(ALLY_JA).not.toMatch(/北東で|北東の?走る/);
     expect(ALLY_JA.indexOf('北東')).toBeLessThan(ALLY_JA.indexOf('卯月'));
   });
-  it('行の数（24 px・1,056 px。1 字の余白でも）: 目的 2・成功 1・月 1・敵 1（ハードは 1,018 px）・危険 1・条件 3、史実メモ 3（20 px）。前の句「味方 卯月（輸送船の北東）は走る米PTを…」はハードで 2 行', () => {
+  it('出撃準備の置き方（v0.13.5）: 卯月の句は敵の識別表の下に 16 px 以上・ノーマルとハードとも 2 行の内。破れなし', () => {
     for (const hard of [false, true]) {
-      const r = rowsOf('jp_04', hard);
-      const want = [2, 1, 1, 1, 1, 3];
-      for (const W of [BRIEF_WRAP, BRIEF_WRAP - BRIEF_ROW_PX]) expect(r.map((t) => phaserWrap(t, BRIEF_ROW_PX, W).length), `${hard} ${W}`).toEqual(want);
-      const note = getBriefingRecord(gameData, 'jp_04', hard).noteJa;
-      for (const W of [BRIEF_WRAP, BRIEF_WRAP - BRIEF_NOTE_PX]) expect(phaserWrap(note, BRIEF_NOTE_PX, W).length, `${hard} ${W}`).toBe(3);
+      for (const W of BRIEF_WIDTHS) {
+        const { l, q } = missionLayoutJa('jp_04', hard, W);
+        expect(layoutProblems(l, q), `${hard} ${W}`).toEqual([]);
+        expect(q.view.enemyExtra, `${hard}`).toEqual([ALLY_JA]);
+        expect([l.rail.enemy.extra.px >= 16, l.rail.enemy.extra.lines.length <= 2], `${hard} ${W}`).toEqual([true, true]);
+      }
     }
-    expect(Math.round(textWidthPx(rowsOf('jp_04', true)[3]!, BRIEF_ROW_PX))).toBe(1018);
-    expect(phaserWrap(`米PTボート ×3（北・東・北東から） ・${NBSP}味方${NBSP}卯月（輸送船の北東）は走る米PTを照らして撃つ`).length).toBe(2);
   });
 });
 

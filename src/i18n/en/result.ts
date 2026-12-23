@@ -232,3 +232,17 @@ export const ARMS_RESULT_EN = {
 // ---------- ボタン（config/menu-config の RESULT_*） ----------
 
 export const RESULT_BUTTONS_EN = { list: 'Missions', retry: 'Retry', retrySub: 'Same mission · new night' } as const;
+
+// ---------- 結果の画面の語（v0.13.6。日本語は config/result-layout-config） ----------
+
+export const RESULT_SCREEN_EN = {
+  log: 'Action log',
+  logSub: 'All the numbers',
+  close: 'Close log',
+  listSub: 'Pick the next mission',
+  night: 'How it went',
+  record: 'Detailed record',
+  safe: 'All hands safe',
+  time: 'Time',
+  ident: (no: number, total: number, title: string): string => `Mission ${no} / ${total}${SEP}${title}`,
+} as const;

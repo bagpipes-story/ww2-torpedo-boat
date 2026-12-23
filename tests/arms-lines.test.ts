@@ -32,6 +32,7 @@ import {
 } from '../src/core/arms-cue';
 import { ArmsCuePicker, armsCueDurationMs, armsCueIsDown, armsCueJa, armsCueOverTorpedo, armsCueSilent } from '../src/ui/arms-lines';
 import { textWidthPx } from './pt-ui-kit';
+import { BRIEF_WIDTHS, layoutProblems, missionLayoutJa } from './briefing-layout-kit';
 
 const EVENTS = [EV_TORP_BARGE, EV_TORP_PT, EV_TORP_NOSHIP, EV_DOWN_STRIKE, EV_DOWN_SEAPLANE, EV_DOWN_SORTIE, EV_TORP_EMPTY];
 const STATES = [ST_SHIP, ST_AA, ST_ARC, ST_NONE, ST_SMOKE, ST_RELOAD];
@@ -152,22 +153,6 @@ describe('選び方（ArmsCuePicker）', () => {
 
 // ---------- S5: Briefing・Title・Result の文 ----------
 
-/** Briefing の値の行（menu-config の BRIEF_ROW_PX 24・BRIEF_VALUE_WRAP 1056。menu-config は game-config の DOM を引くので値で書く）を Phaser の折り返し（半角スペースでだけ切る）で数える */
-const ROW_PX = 24;
-const WRAP = 1056;
-function wrapLines(text: string, px = ROW_PX, wrap = WRAP): number {
-  let n = 1;
-  let cur = 0;
-  for (const word of text.split(' ')) {
-    const w = textWidthPx(word, px);
-    const add = (cur === 0 ? 0 : textWidthPx(' ', px)) + w;
-    if (cur > 0 && cur + add > wrap) {
-      n++;
-      cur = w;
-    } else cur += add;
-  }
-  return n;
-}
 const PLAYABLE = ['us_01', 'us_02', 'us_03', 'jp_06', 'jp_01', 'jp_05', 'jp_02'] as const;
 const LEVELS = getAimAssistLevels(gameData);
 /** 見越し点マーカーの句: なし・解放前・使わない・使用可・史実モード（briefing-scene が条件の行に足す） */
@@ -204,27 +189,22 @@ describe('Briefing の「条件」のもう一つの兵装の一言（v0.6.8 S5�
     expect(conditionRows('jp_01', false, '').now).toBe(conditionRows('jp_01', false, '').v067); // 米PT の任務は変わらない（武器の句が既に「魚雷はPTの下を抜ける」）
     expect(conditionRows('jp_05', false, '').now).toBe(conditionRows('jp_05', false, '').v067);
   });
-  it('行の数（24 px・折り返し 1,056 px・半角スペースでだけ切る）: どの任務・どのマーカーの句でも、v0.6.7 のその任務の最大（us_03 は 3、ほかは 2）を超えない', () => {
-    const got: Record<string, string> = {};
+  it('出撃準備の一言の行（v0.13.5。前は条件の行の数）: どの任務・どのマーカーの句でも、もう一つの兵装の一言とマーカーの句は自分の項目で、16 px 以上・2 行の内・破れなし', () => {
     for (const id of PLAYABLE) {
       for (const hard of [false, true]) {
-        const r = AIM.map((a) => conditionRows(id, hard, a));
-        const maxOld = Math.max(...r.map((x) => wrapLines(x.v067)));
-        expect(maxOld, `${id} ${hard}`).toBe(id === 'us_03' ? 3 : 2);
-        for (const x of r) expect(wrapLines(x.now), `${id} ${hard} ${x.now}`).toBeLessThanOrEqual(maxOld);
-        if (!hard) got[id] = r.map((x) => `${wrapLines(x.v067)}→${wrapLines(x.now)}`).join(' ');
+        for (const aim of AIM) {
+          for (const W of BRIEF_WIDTHS) {
+            const { l, q } = missionLayoutJa(id, hard, W, aim);
+            const tag = `${id} ${hard} ${W} ${aim}`;
+            expect(layoutProblems(l, q), tag).toEqual([]);
+            expect(new Set(l.console.notes.map((c) => c.y)).size, tag).toBeLessThanOrEqual(2);
+            const sec = armsBriefingJa(buildWorldSetup(gameData, id, { hard }));
+            if (sec) expect(q.view.notes, tag).toContain(sec);
+            if (aim && !['jp_01', 'jp_05', 'jp_02'].includes(id)) expect(q.view.notes, tag).toContain(aim);
+          }
+        }
       }
     }
-    // spec-v068 §4.6 の表（[なし, 解放前, 使わない, 使用可, 史実]。マーカーの句の出ない米PT と jp_02 は 5 つとも同じ）
-    expect(got).toEqual({
-      us_01: '1→1 2→2 2→2 2→2 2→2',
-      us_02: '1→2 2→2 2→2 2→2 2→2',
-      us_03: '2→2 3→3 2→3 3→3 2→3',
-      jp_06: '1→1 2→2 2→2 2→2 2→2',
-      jp_01: '2→2 2→2 2→2 2→2 2→2',
-      jp_05: '2→2 2→2 2→2 2→2 2→2',
-      jp_02: '2→2 2→2 2→2 2→2 2→2',
-    });
   });
   it('どの任務の「条件」にも「武器なし」は無い（jp_02 は「機銃は機にまず当たらない」）', () => {
     for (const id of PLAYABLE) for (const hard of [false, true]) expect(conditionRows(id, hard, '').now, id).not.toContain('武器なし');
@@ -237,8 +217,8 @@ describe('Title の操作の一言（v0.6.8 S5）', () => {
     const us = TITLE_HINT_BY_CAMPAIGN_JA['us_pt']!;
     const jp = TITLE_HINT_BY_CAMPAIGN_JA['jp_hard']!;
     expect(textWidthPx(us, TITLE_HINT_PX)).toBeLessThanOrEqual(960);
-    expect(Math.round(textWidthPx(us, TITLE_HINT_PX))).toBe(677);
-    expect(Math.round(textWidthPx(jp, TITLE_HINT_PX))).toBe(1037);
+    expect(Math.round(textWidthPx(us, TITLE_HINT_PX))).toBe(602); // v0.13.3 で 18 → 16 px
+    expect(Math.round(textWidthPx(jp, TITLE_HINT_PX))).toBe(922);
     for (const h of [us, jp]) {
       expect(h).toContain('右下の角で魚雷');
       expect(h).toContain('その左で機銃');

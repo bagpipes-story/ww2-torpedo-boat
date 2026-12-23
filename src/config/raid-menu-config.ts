@@ -13,13 +13,7 @@ export const RAID_MENU_MARGIN = 24;
 const LEFT = 64;
 const SCREEN_H = 720;
 
-/**
- * Title の入口（13 任務の達成か ?debug&raidopen の端末だけ。閉じている端末には何も出さない＝Title は今と同じ）: 左上の「ストア」（x 24〜224・y 20〜100）の右に同じ 200 × 80・間 12
- * （右上の「曲」「音」と左右対称。題は「殴り込み」、2 行目は届いた面）
- */
-export const TITLE_RAID_RECT: RaidMenuRect = { x: RAID_MENU_MARGIN + 200 + 12, y: 20, w: 200, h: 80 };
-/** ストアのボタンが無い時（?debug&raidopen だけの試し）はストアの場所（x 24）へ＝左上に空きを作らない */
-export const TITLE_RAID_RECT_ALONE: RaidMenuRect = { ...TITLE_RAID_RECT, x: RAID_MENU_MARGIN };
+/** Title の「殴り込み」（13 任務の達成か ?debug&raidopen の端末だけ。閉じている端末には何も出さない。置き場は ui/title-layout の doors。v0.13.3）: 2 行目は届いた面 */
 export const TITLE_RAID_JA = '殴り込み';
 export const TITLE_RAID_PX = 26;
 export const TITLE_RAID_SUB_PX = 18;

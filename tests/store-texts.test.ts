@@ -46,7 +46,7 @@ describe('文（ui/store-texts）', () => {
     expect(storeCardState({ ...s, owned: ['fuel_tank'], off: ['fuel_tank'] }, item('fuel_tank'))).toEqual({ text: '外している', tone: 'off' });
   });
   it('Briefing の 2 行目: 入るだけ並べて「ほか n」', () => {
-    expect(loadoutSubJa(['燃料'])).toBe('燃料');
+    expect(loadoutSubJa(['燃料'], 336, 17)).toBe('燃料');
     expect(loadoutSubJa(['燃料', 'Mk 13'], 60, 20)).toBe('燃料 ほか 1');
   });
   it('Result の得点の行の後ろ（開いている端末だけ）と見出しの印（カスタムだけ）', () => {

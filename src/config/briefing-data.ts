@@ -6,6 +6,7 @@ import { readHardText } from './mission-hard-data';
 import { shortLabelJa, type BriefingText } from '../core/briefing';
 import { MISSIONS_EN } from '../i18n/en/data-missions';
 import { ENEMIES_EN, RISKS_EN } from '../i18n/en/briefing';
+import { isEn } from '../i18n/lang';
 
 export interface BriefingRecord extends BriefingText {
   id: string;
@@ -87,6 +88,14 @@ export function riskLabelJa(data: GameData, id: string): string {
   const label = e?.['label_ja'];
   if (typeof label !== 'string') throw new Error(`risk_events.json に ${id}（label_ja）が無い`);
   return shortLabelJa(label);
+}
+
+/**
+ * 敵の側が東西に入れ替わった夜（night.mirrored）の目的の文: 「東から西へ」を「西から東へ」に（us_03 の大発だけがこの向きを言う）。
+ * v0.13.5 まで data の文のまま出していたので、夜の半分で敵の行（南西から）と食い違っていた
+ */
+export function mirrorObjective(objective: string): string {
+  return isEn() ? objective.replace('east to west', 'west to east') : objective.replace('東から西へ', '西から東へ');
 }
 
 /**

@@ -14,6 +14,8 @@ import { ANCHOR_REASON_EN, EVAC_REASON_EN, HEAD_TAIL_EN, REASON_EN, RESCUE_HEAD_
 
 /** 史実モードの見出しの印（v0.6.1 で config/menu-config から移した。文は同じ） */
 export const RESULT_HISTORICAL_TAG_JA = '（史実）';
+/** ハードの見出しの印（v0.13.6 で resultHeadingJa の字から名を付けた。結果の画面が見出しから印を切り出す＝ui/result-view-data） */
+export const RESULT_HARD_TAG_JA = '（ハード）';
 
 export const REASON_LABEL: Record<MissionEndReason, string> = {
   returned: '帰投した',
@@ -65,7 +67,7 @@ export function resultHeadingJa(achieved: boolean, reason: MissionEndReason, daw
   const dawn = Number.isNaN(dawnSuffixS) ? '' : `（${evac ? '空襲後' : rescueLabel !== null ? RESCUE_AFTER_JA : '夜明け後'} ${Math.round(dawnSuffixS)} 秒）`;
   // 止まった艦の任務（v0.8.1 S4。ui/anchor-result）・救助の任務（v0.8.5 S4。ui/rescue-result の rescueReasonJa。'' は言い換えなし）
   const label = (rescueLabel ? rescueLabel : evac ? EVAC_REASON_LABEL[reason] : anchor ? ANCHOR_REASON_LABEL[reason] : undefined) ?? REASON_LABEL[reason];
-  return `${achieved ? RESULT_ACHIEVED_JA : RESULT_NOT_ACHIEVED_JA} — ${label}${dawn}${hard ? '（ハード）' : ''}${historical ? RESULT_HISTORICAL_TAG_JA : ''}`;
+  return `${achieved ? RESULT_ACHIEVED_JA : RESULT_NOT_ACHIEVED_JA} — ${label}${dawn}${hard ? RESULT_HARD_TAG_JA : ''}${historical ? RESULT_HISTORICAL_TAG_JA : ''}`;
 }
 
 /** resultHeadingJa の英語（v0.11.0 S3b。同じ分かれ・尾の順も同じ＝夜明け・ハード・史実）。rescueLabel は ui/rescue-result の rescueReasonEn（'' は言い換えなし） */

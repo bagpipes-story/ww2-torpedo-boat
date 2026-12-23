@@ -1,5 +1,5 @@
 // Result の行の英語（v0.11.0 S3b）: ui/result-lines の見出し・スコア・得点の内訳・得点の後の節の行と、ui/result-heading・ui/hud-lines の seaplaneResultLine の英語。
-// 日本語と同じ分かれ・同じ数・同じ順（大きさと色は scene が両方に同じ物を当てる）。句は i18n/en/result。scene（scenes/result-scene）が isEn() ? 英語 : 日本語 で選ぶ。
+// 日本語と同じ分かれ・同じ数・同じ順。句は i18n/en/result。isEn() ? 英語 : 日本語 で選ぶのは ui/result-view-data の buildResultDoc（v0.13.6。置き方・絵・色はその先で両方に同じ物）。
 // 任務の固有の枝（救助 us_07 の頭・時の行、僚艇 us_01 の行、退避 jp_03 の得点と時の行、揚陸 jp_04 の頭）は S4b・S5 まで日本語の関数へ渡す（英語の画面にまだ日本語が出る所）。
 // 米PT・輸送隊（jp_01・jp_05）の頭は v0.11.0 S4a から英語（ui/pt-lines-en・ui/convoy-lines-en）。Phaser・DOM を読まない（tests から型検査ごと読める）。
 import { FF_IDLE, FF_OUT_GAVE_UP, FF_OUT_IDENTIFIED } from '../core/friendly';
@@ -21,6 +21,7 @@ import { rescueHeadingEn } from './rescue-result';
 import { rescueHeadEn, rescueTimeLineEn } from './rescue-lines-en';
 import { resultDawnSuffixS, resultEvadeLostAtDawn, resultHeadingEn } from './result-heading';
 import { resultRingStepM } from './result-lines';
+import type { ResultRowKind, ResultTailRow } from './result-doc';
 import { resultCustomTagEn, storeResultPartEn } from './store-texts';
 
 /** 見出しの 1 行（resultHeadLineJa の英語。救助の任務は ui/rescue-result の rescueHeadingEn） */
@@ -99,9 +100,10 @@ export function seaplaneResultLineEn(
   return PLANE_RESULT_EN.approaches(r.seaplaneSorties, lostPart || PLANE_RESULT_EN.notLost);
 }
 
-/** 得点の後の節の行（resultTailLinesJa の英語。同じ順・同じ条件） */
-export function resultTailLinesEn(r: MissionResult, score: ScoreBreakdown, scoringParams: ScoringParams): string[] {
-  const out: string[] = [];
+/** 得点の後の節の行（resultTailRowsJa の英語。同じ順・同じ条件・同じ種類） */
+export function resultTailRowsEn(r: MissionResult, score: ScoreBreakdown, scoringParams: ScoringParams): ResultTailRow[] {
+  const out: ResultTailRow[] = [];
+  const line = (kind: ResultRowKind, text: string, quiet = false): void => void out.push(quiet ? { kind, text, quiet } : { kind, text });
   const h = r.hunt;
   const head = h
     ? r.objectiveDone ? HEAD_EN.bargesMet : HEAD_EN.bargesMissed
@@ -112,19 +114,20 @@ export function resultTailLinesEn(r: MissionResult, score: ScoreBreakdown, scori
         : r.pt
           ? r.convoy ? convoyHeadEn(r.convoy, ptHeadEn(r.pt)) : r.landing ? landingHeadEn(r.landing, ptHeadEn(r.pt)) : ptHeadEn(r.pt)
           : r.patrol || r.evac ? '' : resultShipsEn(r);
-  out.push(statusLineEn(head, r.evac ? POINTS_EN.coverStatus : POINTS_EN.return, resultReturnEn(r.reason, r.returned), Math.ceil(r.hpLeft), r.hpMax, r.crewAlive, r.crewTotal, r.fuelLeftPct, r.fuelAtFirstLaunchPct, Math.round(r.elapsedS)));
-  for (const l of [r.raidLine, ...(r.evac ? evacTimeLinesEn(r.evac, r.dawn, r.reason, r.returned) : [r.rescue ? rescueTimeLineEn(r.dawn, r.returned) : dawnResultLineEn(r.dawn, r.returned, r.reason === 'cleared')])]) if (l) out.push(l);
-  if (r.escort) out.push(escortResultLineEn(r.escort, r.detections, r.destroyerSunk));
-  if (r.friendlyEnabled) out.push(resultFriendlyLineEn(r));
-  if (r.seaplaneEnabled) out.push(seaplaneResultLineEn(r));
+  line('status', statusLineEn(head, r.evac ? POINTS_EN.coverStatus : POINTS_EN.return, resultReturnEn(r.reason, r.returned), Math.ceil(r.hpLeft), r.hpMax, r.crewAlive, r.crewTotal, r.fuelLeftPct, r.fuelAtFirstLaunchPct, Math.round(r.elapsedS)));
+  const after: ResultRowKind = r.evac ? 'chase' : r.rescue ? 'clock' : 'dawn';
+  for (const [i, l] of [r.raidLine, ...(r.evac ? evacTimeLinesEn(r.evac, r.dawn, r.reason, r.returned) : [r.rescue ? rescueTimeLineEn(r.dawn, r.returned) : dawnResultLineEn(r.dawn, r.returned, r.reason === 'cleared')])].entries()) if (l) line(i === 0 ? 'raid' : after, l);
+  if (r.escort) line('escort', escortResultLineEn(r.escort, r.detections, r.destroyerSunk));
+  if (r.friendlyEnabled) line('friendly', resultFriendlyLineEn(r), r.friendlyPhase === FF_IDLE);
+  if (r.seaplaneEnabled) line('seaplane', seaplaneResultLineEn(r), r.seaplaneSorties === 0);
   if (r.crewAlive < r.crewTotal && r.hpLeft > 0) {
     const turnPct = Math.round((1 - r.crewTurnFactor) * 100);
     const accelPct = Math.round((1 - r.crewAccelFactor) * 100);
-    out.push(crewResultEn(r.crewTotal - r.crewAlive, turnPct, accelPct, r.extinguishHoldS.toFixed(1), score.crewHalf ? scoringParams.crewHalfFactor : null));
+    line('crew', crewResultEn(r.crewTotal - r.crewAlive, turnPct, accelPct, r.extinguishHoldS.toFixed(1), score.crewHalf ? scoringParams.crewHalfFactor : null));
   }
   if (r.stormEnabled) {
-    out.push(r.stormInsideS <= 0 ? STORM_RESULT_EN.none : STORM_RESULT_EN.inside(r.stormInsideS.toFixed(1), r.stormSafeKt, r.stormOverS.toFixed(1), Math.round(r.stormMeanKt), r.stormSlams, Math.round(r.stormSlamDamage)));
+    line('storm', r.stormInsideS <= 0 ? STORM_RESULT_EN.none : STORM_RESULT_EN.inside(r.stormInsideS.toFixed(1), r.stormSafeKt, r.stormOverS.toFixed(1), Math.round(r.stormMeanKt), r.stormSlams, Math.round(r.stormSlamDamage)), r.stormInsideS <= 0);
   }
-  if (!r.returned && !r.evac) out.push(r.ringDistM > 0 ? RING_EN.short(resultRingStepM(r.ringDistM)) : RING_EN.sankInside);
+  if (!r.returned && !r.evac) line('home', r.ringDistM > 0 ? RING_EN.short(resultRingStepM(r.ringDistM)) : RING_EN.sankInside);
   return out;
 }

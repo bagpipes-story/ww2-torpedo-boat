@@ -135,6 +135,8 @@ const windowPeak = async (ms) => { await page.evaluate(() => { if (window.__mete
 const windowHi = async (ms) => { await page.evaluate(() => { if (window.__meter) { window.__meter.hi = 0; window.__meter.hiN = 0; } }); await sleep(ms); return page.evaluate(() => (window.__meter && window.__meter.hiN ? 10 * Math.log10(window.__meter.hi / window.__meter.hiN + 1e-30) : NaN)); };
 /** S3: 命中の代わりに世界の残り秒を入れ、0.3 秒の後のエンジンの命中スローの数（エンジンが無ければ null） */
 const slowNow = async () => { await page.evaluate((v) => { window.__game.scene.getScene('Mission').world.slowMoLeftS = v; }, SLOW_S); await sleep(300); return page.evaluate(() => (window.__sfx ? window.__sfx.stats().slow : null)); };
+/** 出撃準備の「出撃」が押せるようになるまで（作りの重いコマの間は 300 ms の時計が遅れる） */
+const armedGo = () => page.waitForFunction(() => window.__game.scene.getScene('Briefing').go?.armed === true, null, { timeout: 30000 });
 const waitScene = (k) => page.waitForFunction((key) => window.__game.scene.isActive(key), k, { timeout: 15000 });
 /** 曲の標本ができるまで（エンジンが無ければすぐ。S2: ゲームの列の 4 本ができて作業用の配列を捨てた＝列が空になった次のフレーム） */
 const waitBuilt = () => page.waitForFunction((n) => { const s = window.__sfx; if (!s) return true; const m = s.stats().music; return m.buffers >= n && !m.work; }, GAME_SONGS, { timeout: 60000 });
@@ -171,10 +173,13 @@ if (FLOW === 'notap') {
   await tap('Title', '曲: オフ');
   await sleep(600);
   res.on = await note('Title（曲: オン）');
-  await tap('Title', ROW);
+  await tap('Title', ROW); // v0.13.3: 1 回目は選ぶ・選んでいる札をもう一度で出撃準備
+  await new Promise((r) => setTimeout(r, 400));
+  if (await page.evaluate(() => window.__game.scene.isActive('Title'))) await tap('Title', '出撃準備');
   await waitScene('Briefing');
   await sleep(1200);
   res.brief = await note('Briefing');
+  await armedGo(); // 押せるまで（v0.13.5）
   await tap('Briefing', '出撃');
   await page.waitForFunction(() => { const g = window.__game; const m = g.scene.getScene('Mission'); return g.scene.isActive('Mission') && m.world && g.scene.isActive('Hud'); }, null, { timeout: 15000 });
   await sleep(2500); // メニューは 1.2 秒で消える
@@ -197,6 +202,7 @@ if (FLOW === 'notap') {
       await tap('Result', 'もう一度');
       await waitScene('Briefing');
       await sleep(900);
+      await armedGo(); // 押せるまで（v0.13.5）
       await tap('Briefing', '出撃');
       await page.waitForFunction(() => { const g = window.__game; const m = g.scene.getScene('Mission'); return g.scene.isActive('Mission') && m.world; }, null, { timeout: 15000 });
       await sleep(2000);
@@ -217,6 +223,7 @@ if (FLOW === 'notap') {
   await tap('Result', 'もう一度');
   await waitScene('Briefing');
   await sleep(900);
+  await armedGo(); // 押せるまで（v0.13.5）
   await tap('Briefing', '出撃');
   await page.waitForFunction(() => { const g = window.__game; const m = g.scene.getScene('Mission'); return g.scene.isActive('Mission') && m.world && g.scene.isActive('Hud'); }, null, { timeout: 15000 });
   await sleep(1500);

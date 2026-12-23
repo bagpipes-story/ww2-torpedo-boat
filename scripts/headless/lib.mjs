@@ -9,11 +9,13 @@
 // v0.11.0 S0（screens-ab）: newContext の locale は opts.locale ?? 'ja-JP'（Node・Chromium の既定は en-US。英語版は端末の言語を読むので、今までの道具は日本語の端末として開く）。
 //   objects(key, opt) は opt.paused で止まっている（PAUSED）シーンも写し、hl.nameDrop（名前の配列）にある .name の物を除く（除いた数は nameDropped。既定は空＝今までどおり）。
 //   opt.shapes は四角（大きさ・塗り・枠＝ボタンの選んだ印）と Graphics（描いた命令の数と指紋）も写す（opt を渡さない今までの道具の写しは同じ。TileSprite の絵の鍵は Phaser が毎回 UUID で作るので写さない）。
+//   v0.13.6: 組（Container。Result が使う）の中の物も、組の位置・倍率・α・見えるかを掛けて並べる（hl.flat。組の無いシーンの写しは同じ）。Result を読む口は result-page.mjs。
 //   ページの Date.now は既定で偽の時計（fakeDate。REALDATE=1 で壁の時計）。
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { createRequire } from 'node:module';
+import { resultInit } from './result-page.mjs';
 
 const require = createRequire(import.meta.url);
 const pw = require('playwright');
@@ -88,16 +90,35 @@ function pageInit() {
     /** 自艇の入力（スティックの代わり。stickActive でキーボードの上書きを止める） */
     steer(headingDeg, speed01) { const w = hl.world(); const i = w.input; i.stickActive = true; i.headingDeg = headingDeg; i.speed01 = speed01; },
     bearing(x0, y0, x1, y1) { return ((Math.atan2(x1 - x0, -(y1 - y0)) * 180) / Math.PI + 360) % 360; },
+    /** シーンの物を組（Container）の中まで平らに: { o, x, y, sx, sy, a, v, d }（組の位置・倍率・α・見えるかを掛けた値。d は組の深さ。組に入っていない物はその物の値のまま） */
+    flat(key) {
+      const s = window.__game.scene.getScene(key);
+      const out = [];
+      const walk = (list, p) => {
+        for (const o of list) {
+          const x = p ? p.x + o.x * p.sx : o.x;
+          const y = p ? p.y + o.y * p.sy : o.y;
+          const a = p ? p.a * o.alpha : o.alpha;
+          const v = p ? p.v && o.visible : o.visible;
+          const d = p ? p.d : o.depth;
+          if (o.type === 'Container') walk(o.list, { x, y, sx: (p ? p.sx : 1) * o.scaleX, sy: (p ? p.sy : 1) * o.scaleY, a, v, d });
+          else out.push({ o, x, y, sx: p ? p.sx : 1, sy: p ? p.sy : 1, a, v, d });
+        }
+      };
+      if (s) walk(s.children.list, null);
+      return out;
+    },
     /** HUD（と Result）の物: 文・大きさ・色・位置・原点・α・見えるか（type ごと） */
     objects(key, opt) {
       const g = window.__game;
       const s = g.scene.getScene(key);
       if (!s || !(g.scene.isActive(key) || (opt && opt.paused && g.scene.isPaused(key)))) return [];
       const out = [];
-      for (const o of s.children.list) {
+      for (const f of hl.flat(key)) {
+        const o = f.o;
         if (hl.ctrlDrop && hl.isCtrl(o)) { hl.ctrlDropped++; continue; }
         if (hl.nameDrop.length > 0 && hl.nameDrop.includes(o.name)) { hl.nameDropped++; continue; }
-        const r = { type: o.type, x: o.x, y: o.y, ox: o.originX, oy: o.originY, a: o.alpha, v: o.visible, sx: o.scaleX, sy: o.scaleY, d: o.depth };
+        const r = { type: o.type, x: f.x, y: f.y, ox: o.originX, oy: o.originY, a: f.a, v: f.v, sx: o.scaleX * f.sx, sy: o.scaleY * f.sy, d: f.d };
         if (o.type === 'Text') { r.text = o.text; r.size = o.style.fontSize; r.color = o.style.color; r.w = o.width; r.h = o.height; }
         else if (o.type === 'Image' || o.type === 'Sprite') { r.tex = o.texture ? o.texture.key : ''; r.tint = o.tintTopLeft; r.ang = o.angle; }
         if (opt && opt.shapes) {
@@ -140,6 +161,7 @@ export async function openGame(browser, base, query, opts = {}) {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
   if (NO_AUDIO) await page.addInitScript(() => { delete window.AudioContext; delete window.webkitAudioContext; });
   await page.addInitScript(pageInit);
+  await page.addInitScript(resultInit);
   if (!REAL_DATE) await page.addInitScript(fakeDate);
   if (opts.init) await page.addInitScript(opts.init);
   await page.goto(`${base}?debug&nosw${query ? `&${query}` : ''}`);

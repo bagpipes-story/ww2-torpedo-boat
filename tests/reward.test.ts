@@ -4,24 +4,24 @@
 // - ご褒美を渡す規則（core/store の grantRewards・systems/store-storage の recordStoreSortie）: 13 任務がみなその形の達成になった任務の終わりに 1 回だけ・装着して渡す・
 //   財布は 1 回の setItem・S0／S1 の配列の記録・ノーマルの史実だけ・カスタムの史実では渡さない・交換できない
 // - ストアの札（ui/store-texts）: まだなら値段の代わりに進み n/13・2 行目は「ご褒美（ハード史実デフォルト全13任務達成）」・渡した後は装着中／外している
-// - Briefing のトロフィーの置き方（config/trophy-config）: 1280〜1584 で 13 任務の題・1 行目・「← 任務一覧」・行・装備の切り替え・出撃に重ならない
+// - Briefing のトロフィーの置き方（ui/briefing-layout。v0.13.5 から左上の杯の列）: 1280〜1584 で 13 任務の題・1 行目・「← 任務一覧」・目的に重ならない
 // - ?debug&achieved の形（config/debug-achieved の parseDebugAchieved）と写しの財布（localStorage に書かない）
 // - Result の 1 行と配線
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { getBriefingRecord } from '../src/config/briefing-data';
 import { gameData } from '../src/config/game-data';
 import { hasHardVariant } from '../src/config/mission-data';
 import { getStoreCatalogue, storeItemById } from '../src/config/store-data';
-import { BRIEF_TROPHY_LABEL_PX, briefTrophyJa, briefTrophyLayout, rewardResultJa, storeRewardJa, storeRewardProgressJa } from '../src/config/trophy-config';
-import { briefLoadoutRect, storeActionRect } from '../src/config/store-layout-config';
+import { briefTrophyJa, rewardResultJa, storeRewardJa, storeRewardProgressJa } from '../src/config/trophy-config';
+import { storeActionRect } from '../src/config/store-layout-config';
+import { BRF_CUP_GAP, BRF_CUP_LABEL_DX, BRF_CUP_PX, BRF_CUP_Y } from '../src/config/briefing-layout-config';
 import { achievedVariantBit, parseDebugAchieved, serializeAchievedRecord } from '../src/core/achieved-record';
 import { emptyStoreState, grantRewards, purchaseItem, serializeStoreState } from '../src/core/store';
 import { clearStoreMemory, enableStoreMemory, loadStoreState, purchaseStoreItem, recordStoreSortie, setStoreItemEquipped } from '../src/systems/store-storage';
-import { formatDateJa } from '../src/core/briefing';
 
 import { storeCardState, storeCardSubJa } from '../src/ui/store-texts';
+import { missionLayoutJa } from './briefing-layout-kit';
 import { textWidthPx } from './pt-ui-kit';
 
 const cat = getStoreCatalogue(gameData);
@@ -161,33 +161,17 @@ describe('?debug&achieved の形（parseDebugAchieved）と写しの財布', () 
   });
 });
 
-describe('Briefing のトロフィーの置き方（config/trophy-config）', () => {
-  /** config/menu-config の値（DOM を読む config なのでソースから） */
-  const num = (name: string): number => Number(new RegExp(`export const ${name} = (\\d+);`).exec(src('config/menu-config.ts'))![1]);
-  const [BX, TY, TPX, SY, SPX, BACK_W, BACK_H, ROW_TOP] = ['BRIEF_X', 'BRIEF_TITLE_Y', 'BRIEF_TITLE_PX', 'BRIEF_SUB_Y', 'BRIEF_SUB_PX', 'BRIEF_BACK_W', 'BRIEF_BACK_H', 'BRIEF_ROW_TOP'].map(num) as [number, number, number, number, number, number, number, number];
-  const BACK_Y = 24; // BRIEF_BACK_Y = HUD_MARGIN（24）
-  expect(src('config/menu-config.ts')).toContain('export const BRIEF_BACK_Y = HUD_MARGIN;');
-  it('1280〜1584 の全部 × 13 任務 × ノーマル・ハード × 史実: 題・1 行目（日付・場所・難易度・史実モード）・「← 任務一覧」・6 行・装備の切り替え・出撃に重ならない', () => {
-    const ids = OPEN;
+describe('Briefing のトロフィーの置き方（v0.13.5 から ui/briefing-layout。題のすぐ右）', () => {
+  it('1280〜1584 の全部 × 13 任務 × ノーマル・ハード: 杯は題の右 26 px・語は 16 px 以上で右の柱の手前 16 px まで・目的の行の上。題は 28 px 以上', () => {
     for (let w = 1280; w <= 1584; w += 8) {
-      const backX = w - 24 - BACK_W;
-      for (const hard of [false, true]) {
-        const l = briefTrophyLayout(backX, TY, TPX, hard);
-        expect(l.right).toBe(backX - 24);
-        expect(l.labelX + textWidthPx(briefTrophyJa(hard), BRIEF_TROPHY_LABEL_PX)).toBeLessThanOrEqual(l.right + 0.01);
-        expect(l.bottom, `${w}`).toBeLessThan(ROW_TOP); // 6 行の上
-        expect(l.top, `${w}`).toBeGreaterThan(SY + SPX * 1.21 - 1); // 1 行目の下（行の高さ ≈ 字 × 1.21）
-        expect(l.bottom).toBeLessThan(BACK_Y + BACK_H + 30);
-        const lo = briefLoadoutRect(w);
-        const go = storeActionRect(w);
-        expect(l.bottom).toBeLessThan(Math.min(lo.y, go.y));
-        for (const id of ids) {
-          const rec = getBriefingRecord(gameData, id, hard && hasHardVariant(gameData, id));
-          expect(BX + textWidthPx(rec.titleJa, TPX), `${id} ${w}`).toBeLessThan(l.left - 24);
-          const sub = `${formatDateJa(rec.date)} ・ ${rec.place} ・ ハード ・ 史実モード`;
-          // 1 行目は縦で重ならない（上の判定）。横に長くてもよいが、念のため幅を記録の範囲で見る
-          expect(BX + textWidthPx(sub, SPX), `${id}`).toBeLessThan(backX);
-        }
+      for (const id of OPEN) {
+        const hard = hasHardVariant(gameData, id);
+        const label = briefTrophyJa(hard);
+        const { l, q } = missionLayoutJa(id, hard, w, '', { trophy: label });
+        const right = 32 + textWidthPx(q.title, l.titlePx);
+        expect(Math.round(l.cupX - right), `${id} ${w}`).toBe(BRF_CUP_GAP);
+        expect(l.cupX + BRF_CUP_LABEL_DX + textWidthPx(label, l.cupPx), `${id} ${w}`).toBeLessThanOrEqual(l.rail.cta.x - 15.9);
+        expect([l.cupPx >= 16, l.titlePx >= 28, BRF_CUP_Y + BRF_CUP_PX < l.left.goalY], `${id} ${w}`).toEqual([true, true, true]);
       }
     }
   });
@@ -199,9 +183,10 @@ describe('Briefing のトロフィーの置き方（config/trophy-config）', ()
 
 describe('配線（ソース）', () => {
   it('Briefing: create で 1 回だけ（トロフィーが無ければ何も作らない）。Result: ご褒美を渡した出撃だけ 1 行。Boot: 写しの財布は 1 か所', () => {
-    expect(src('scenes/briefing-scene.ts')).toContain('addBriefingTrophy(this, briefingTrophy(base, id));');
-    expect(src('ui/briefing-trophy.ts')).toContain('if (!trophy) return;');
-    expect(src('scenes/result-scene.ts')).toContain('if (r.store && r.store.rewards.length > 0) line(isEn() ? rewardResultEn(r.store.rewards) : rewardResultJa('); // v0.11.0 S3b: 英語の名は i18n/en/store の STORE_NAME_EN
+    expect(src('scenes/briefing-scene.ts')).toContain('trophy: briefingTrophy(base, id) });');
+    expect(src('ui/briefing-left.ts')).toContain("if (data.trophy === '') return;");
+    expect(src('ui/result-view-data.ts')).toContain("reward: rewards.length === 0 ? '' : isEn() ? rewardResultEn(rewards) : rewardResultJa("); // v0.13.6: ご褒美の帯は ui/result-strip（文が '' なら作らない）。v0.11.0 S3b: 英語の名は i18n/en/store の STORE_NAME_EN
+    expect(src('ui/result-strip.ts')).toContain('if (d.reward) this.reward = this.addReward(scene, m);');
     expect(src('scenes/boot-scene.ts')).toContain('debugStoreMemory(gameData);');
     expect(src('assets/trophy-art.ts')).toContain('if (scene.textures.exists(TROPHY_TEXTURE_KEY)) return TROPHY_TEXTURE_KEY;');
     for (const f of ['scenes/briefing-scene.ts', 'scenes/result-scene.ts', 'scenes/store-scene.ts', 'scenes/title-scene.ts', 'config/store-data.ts', 'systems/sortie-loadout.ts', 'systems/store-storage.ts']) expect(src(f).split('\n').length, f).toBeLessThanOrEqual(301);

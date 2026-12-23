@@ -98,7 +98,7 @@ describe('達成（systems/mission-objective の evac の枝）', () => {
 describe('配線（ソース）', () => {
   const read = (f: string): string => readFileSync(join(__dirname, '..', 'src', f), 'utf8');
   it('Result は退避の任務だけ evacBoats を computeScore へ・得点の行の項は evacScorePartJa・達成は evac の枝が先', () => {
-    const rs = read('scenes/result-scene.ts');
+    const rs = read('ui/result-view-data.ts'); // v0.13.6: 文書の組み立て
     expect(read('systems/mission-score.ts')).toContain('...(r.evac ? { evacBoats: evacScoredBoats(r.evac) } : {})'); // v0.9.0: 得点の材料は systems/mission-score
     expect(rs).toContain('computeScore(missionScoreInput(r), scoringParams)');
     expect(read('ui/result-lines.ts')).toContain('const objPart = r.evac ? evacScorePartJa(r.evac, score.objective, score.deliveries, scoringParams.evacBoatPoints) : h ?'); // v0.11.0 S3b: 得点の行の文は ui/result-lines

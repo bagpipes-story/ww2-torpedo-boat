@@ -7,6 +7,7 @@
 // 写さない歩（押す・遷移・呼ぶ）も戻り値を比べる（片方だけボタンが無い・押せないのも違い）。どちらかのページのエラー（pageerror・console の error）と歩の例外も件の失敗。
 // 時計: lib.mjs の偽の時計（rAF を止めて __hl.frame）に加えて、ページの Date.now を偽の時計から作る（Phaser の TweenManager は Date.now で進む＝自艇の沈む絵・帰投の輪の脈・魚雷のボタンの揺れが
 // 壁の時計に依らない。seed の無い sortieSeed も同じ値）。決まった待ち（sleep）は使わない。
+// v0.13.6: Result だけは行の集まり（文の中身）を比べる（置き方は brief-result と en-sweep が見る）。
 // 件の組（各 W。既定 W=1280,1560）:
 //   title/*   Title: 何も無い端末（日本のタブは閉じている）・&unlock（米 → 日本 → 米）・&store=1&raidopen&points（左上のストアと殴り込み。届いた面は localStorage の写し）・
 //             &achieved=all:hardhist（✓ 達成・金の杯・達成 n/N）・&sorties=6 で難易度・史実モード・見越し点マーカー・音・曲を 1 回ずつ押す（日本のタブでも）・
@@ -39,10 +40,11 @@
 //   MUTATE=1（自己試験: B のページだけ、写す前に写すシーンごとに最初の見えている Text の文の末尾に 'X' を足す＝どの件も違いを出さなければならない。終了コードは全部の件が違えば 0）・
 //   MUTATE=last（同じ自己試験を件の最後の写しだけで＝途中の写しがみな同じと比べられ、台本が最後まで届いて最後の写しも比べていることを見る。違いが最後の写しで出なければ失敗）・
 //   RESULT_FEED=1（上）・DUMP=<dir>（A の写しの見えている文を件ごとに <dir>/<件>.json へ＝台本が狙った画面に届いているかを目で確かめる）。行は件ごとに 1 行・最後に「cases N same S diff D」と経過秒。終了コード 1 は違い・ページのエラー・歩の失敗のどれか（MUTATE は逆: 決めた写しで違わない件・歩の失敗・ページのエラーがあれば 1）。
-// 実行: A=<site A> B=<site B> [W=1280,1560] [JOBS=3] [ONLY=title,raid/] [MUTATE=1|last] [NAME_DROP=lang-toggle] [RESULT_FEED=1] [DUMP=<dir>] node scripts/headless/screens-ab.mjs
+// 実行: A=<site A> B=<site B> [W=1280,1560] [JOBS=3] [ONLY=title,raid/] [MUTATE=1|last] [NAME_DROP=lang-toggle] [SKIP_SCENES=Title,Mission] [RESULT_FEED=1] [DUMP=<dir>] node scripts/headless/screens-ab.mjs
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { BRIEF_FRAMES } from './brief-read.mjs'; // 出撃準備（v0.13.5）は入りの動きが終わるまで回してから写す
 import { chromium, envNum, openGame, pool, serve } from './lib.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -55,6 +57,8 @@ const WIDTHS = (process.env.W ?? '1280,1560').split(',').map(Number);
 const MUTATE = process.env.MUTATE === '1' || process.env.MUTATE === 'last' ? process.env.MUTATE : '';
 const FEED = process.env.RESULT_FEED === '1';
 const NAME_DROP = (process.env.NAME_DROP ?? '').split(',').filter((s) => s !== '');
+/** 写さないシーン（わざと変えた画面を除いて、ほかが同じかを見る。v0.13.3＝Title の作り直し・Mission の礁の絵、v0.13.5＝Briefing の作り直し） */
+const SKIP_SCENES = (process.env.SKIP_SCENES ?? '').split(',').filter((s) => s !== '');
 const ONLY = (process.env.ONLY ?? '').split(',').filter((s) => s !== '');
 const DUMP = process.env.DUMP ?? '';
 /** 殴り込みの届いた面の写し（localStorage の night-hunters.raid。core/raid-progress の形） */
@@ -103,16 +107,20 @@ function sxInit(cfg) {
       const keys = [];
       for (const s of g.scene.scenes) {
         const k = s.sys.settings.key;
+        if (cfg.skipScenes.includes(k)) continue;
         if (g.scene.isActive(k) || (g.scene.isPaused(k) && g.scene.isVisible(k))) keys.push(k);
       }
       const nth = sx.caps++;
       if (cfg.mutate === -1 || cfg.mutate === nth) {
         for (const k of keys) {
-          const t = sx.sc(k).children.list.find((o) => o.type === 'Text' && o.visible);
+          const s = sx.sc(k);
+          // v0.13.6: 新しい Result は戦闘記録の見出しの字に足す（行の集まりは描いた字と照らして作る）
+          const t = k === 'Result' && window.__hl.resultFinish() ? window.__hl.flat(k).map((x) => x.o).find((o) => o.type === 'Text' && o.text === s.view.doc.headLine) : s.children.list.find((o) => o.type === 'Text' && o.visible);
           if (t) t.setText(`${t.text}X`);
         }
       }
-      const parts = keys.map((k) => JSON.stringify(window.__hl.objects(k, { paused: true, shapes: true })));
+      // v0.13.6: Result は置き方を作り直したので、物でなく行の集まりを比べる（result-page.mjs の resultLines。古い画面は出ている字・新しい画面は描いた切れ端をつないだ元の行）
+      const parts = keys.map((k) => JSON.stringify(k === 'Result' ? window.__hl.resultLines().map((text) => ({ type: 'Text', text, v: true })) : window.__hl.objects(k, { paused: true, shapes: true })));
       sx.last = { point, keys, parts };
       return { point, keys, h: parts.map((p) => window.__hl.fnv(p)), cover: sx.cover(keys) };
     },
@@ -366,7 +374,7 @@ const tap = (key, spec) => ['tap', key, spec];
 const goto = (key, data) => ['goto', key, data];
 const call = (key, fn, args = []) => ['call', key, fn, args];
 const until = (cond, max, dt0 = false) => ['until', cond, max, dt0];
-/** ボタンの遅れ（MENU_INPUT_DELAY_MS 300・RESULT_INPUT_DELAY_MS 400）より長く回す */
+/** ボタンの遅れ（MENU_INPUT_DELAY_MS 300・RESULT_INPUT_DELAY_MS 700＝v0.13.6）より長く回す */
 const SETTLE = 30;
 const sortie = (missionId, seed, hard, historical) => ({ missionId, seed, raid: false, choice: 0, stayHit: false, hard, historical });
 
@@ -460,13 +468,13 @@ function buildCases() {
     for (const m of MISSIONS) {
       const steps = [run(SETTLE)];
       for (const [seed, hard, hist] of [[1, false, false], [1, true, false], [1, false, true], [1, true, true], [2, false, false]]) {
-        steps.push(goto('Briefing', { missionId: m.id, seed, hard, historical: hist }), run(SETTLE), cap(`s${seed}${hard ? '-hard' : ''}${hist ? '-hist' : ''}`));
+        steps.push(goto('Briefing', { missionId: m.id, seed, hard, historical: hist }), run(BRIEF_FRAMES), cap(`s${seed}${hard ? '-hard' : ''}${hist ? '-hist' : ''}`));
       }
       add(`brief/${m.id}`, w, 'title&seed=1', 'title', steps);
     }
     add('brief-ach', w, 'title&unlock&achieved=all:hardhist&seed=1', 'title', [
       run(SETTLE),
-      ...MISSIONS.flatMap((m) => [goto('Briefing', { missionId: m.id, seed: 1, hard: false, historical: false }), run(SETTLE), cap(`${m.id}`), goto('Briefing', { missionId: m.id, seed: 1, hard: true, historical: true }), run(SETTLE), cap(`${m.id}-hard-hist`)]),
+      ...MISSIONS.flatMap((m) => [goto('Briefing', { missionId: m.id, seed: 1, hard: false, historical: false }), run(BRIEF_FRAMES), cap(`${m.id}`), goto('Briefing', { missionId: m.id, seed: 1, hard: true, historical: true }), run(BRIEF_FRAMES), cap(`${m.id}-hard-hist`)]),
     ]);
     const buyAllGear = Array.from({ length: 9 }, (_, i) => [call('Store', 'select', [i]), call('Store', 'onAction'), run(2), call('Store', 'onAction'), run(SETTLE)]).flat();
     add('brief-gear', w, 'title&unlock&store=1&points=100000&seed=1', 'title', [
@@ -481,7 +489,7 @@ function buildCases() {
       cap('title'),
       ...MISSIONS.flatMap((m) => [
         goto('Briefing', { missionId: m.id, seed: 1, hard: false, historical: false }),
-        run(SETTLE),
+        run(BRIEF_FRAMES),
         cap(`${m.id}-loadout0`),
         tap('Briefing', { field: 'loadoutBtn', optional: true }), // 「装備」の段は効く品のある任務（米の艇）だけ
         run(SETTLE),
@@ -496,7 +504,7 @@ function buildCases() {
         run(SETTLE),
         ['poke', 'harbor'],
         goto('Briefing', { missionId: 'jp_06', seed: 1, hard: false, historical: false }),
-        run(SETTLE),
+        run(BRIEF_FRAMES),
         cap('choice'),
         call('Briefing', 'choose', [2]),
         run(2),
@@ -510,7 +518,7 @@ function buildCases() {
         run(SETTLE),
         cap('result'),
         goto('Briefing', { missionId: 'jp_06', seed: 1, hard: false, historical: false }),
-        run(SETTLE),
+        run(BRIEF_FRAMES),
         call('Briefing', 'choose', [1]),
         run(2),
         cap('disperse'),
@@ -624,9 +632,9 @@ function buildCases() {
       tap('RaidMenu', { field: 'squadNext' }),
       run(1),
       cap('squad-next-locked'),
-      tap('RaidMenu', { field: 'ddNext' }),
+      tap('RaidMenu', { field: 'dockBtns.0' }), // v0.13.1 S1 から駆逐艦の矢印の代わりにドックの入り切り（手持ちの無いドックは押せない）
       run(1),
-      cap('dd-next-locked'),
+      cap('dock-locked'),
       tap('RaidMenu', { text: '← タイトルへ' }),
       run(SETTLE),
       cap('back-title'),
@@ -644,9 +652,9 @@ function buildCases() {
       tap('RaidMenu', { field: 'squadPrev' }),
       run(1),
       cap('squads6'),
-      tap('RaidMenu', { field: 'ddPrev' }),
+      tap('RaidMenu', { field: 'dockBtns.2' }),
       run(1),
-      cap('dd2'),
+      cap('dock3-off'),
       tap('RaidMenu', { field: 'squadNext' }),
       run(1),
       cap('squads7'),
@@ -799,7 +807,7 @@ async function runCase(browser, baseA, baseB, c) {
   const out = { name: c.name, same: false, caps: 0, ms: 0, detail: '', errors: [], covers: [] };
   const lastCap = c.steps.filter((x) => x[0] === 'cap').length - 1;
   const mutate = (side) => (side !== 'B' || MUTATE === '' ? -2 : MUTATE === '1' ? -1 : lastCap);
-  const opts = (side) => ({ width: c.w, title: c.wait === 'title', raid: c.wait === 'raid', init: initFor({ mutate: mutate(side), nameDrop: NAME_DROP, storage: c.storage }) });
+  const opts = (side) => ({ width: c.w, title: c.wait === 'title', raid: c.wait === 'raid', init: initFor({ mutate: mutate(side), nameDrop: NAME_DROP, skipScenes: SKIP_SCENES, storage: c.storage }) });
   let pa = null;
   let pb = null;
   try {

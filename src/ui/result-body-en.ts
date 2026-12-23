@@ -1,7 +1,7 @@
 // Result の本文の英語（v0.11.0 S3b）: ui/result-body の resultBodyLines と同じ枝・同じ大きさと色・同じ節の間。句は i18n/en/result。
 // 任務の固有の枝のうち米PT（jp_01・jp_05。輸送隊・隼艇・機関の行も）と夜の哨戒機（jp_02）は英語（v0.11.0 S4a）、揚陸 jp_04（卯月の行も）と空襲下の退避 jp_03 は S4b から英語。
 // 大発掃討 us_03・救助 us_07 の枝と魚雷の枝の後ろの任務の行（レーダー・列の通過 us_04・止まった艦 us_06・報告 us_05）は S5 から英語（日本語の関数へは渡さない）。兵装の 1 行はどの枝の後ろでも英語。
-// scene（scenes/result-scene）が isEn() ? 英語 : 日本語 で選ぶ。Phaser・DOM を読まない（tests から型検査ごと読める）。
+// isEn() ? 英語 : 日本語 で選ぶのは ui/result-view-data の buildResultDoc（v0.13.6）。Phaser・DOM を読まない（tests から型検査ごと読める）。
 import { HUD_COLOR_STRONG, HUD_FONT_HEADING_PX, HUD_FONT_STATUS_PX, HUD_FONT_STEP_PX } from '../config/hud-text-config';
 import { HUD_COLOR_KPI } from '../config/result-text-config';
 import { KPI_EN, NO_LAUNCH_EN, bandRowEn, torpedoTotalsEn } from '../i18n/en/result';

@@ -8,11 +8,10 @@ import { gameData } from '../src/config/game-data';
 import {
   RAID_MENU_DOCTRINE_DESC_PX, RAID_MENU_DOCTRINE_DESC_Y, RAID_MENU_DOCTRINE_LABEL_JA, RAID_MENU_DOCTRINE_LABEL_Y, RAID_MENU_DOCTRINE_PX, RAID_MENU_FORCE_LABEL_Y, RAID_MENU_FORCE_PX, RAID_MENU_LABEL_PX,
   RAID_MENU_LEAD_JA, RAID_MENU_LEAD_PX, RAID_MENU_LEAD_Y, RAID_MENU_MARGIN, RAID_MENU_STAGE_STATE_PX, RAID_MENU_STAGE_SUB_PX, RAID_MENU_STAGE_TITLE_PX,
-  RAID_MENU_TITLE_X, TITLE_RAID_JA, TITLE_RAID_PX, TITLE_RAID_RECT, TITLE_RAID_RECT_ALONE, TITLE_RAID_SUB_PX, raidMenuBackRect, raidMenuDescWrap, raidMenuDoctrineRect, raidMenuForceRects, raidMenuSortieRect,
+  RAID_MENU_TITLE_X, raidMenuBackRect, raidMenuDescWrap, raidMenuDoctrineRect, raidMenuForceRects, raidMenuSortieRect,
   raidMenuLoadoutRect, raidMenuStageRects, raidMenuStoreRect, type RaidMenuRect,
 } from '../src/config/raid-menu-config';
 import { validateRaid } from '../src/config/raid-data';
-import { TITLE_STORE_RECT } from '../src/config/store-layout-config';
 import { RAID_DOCTRINE_IDS } from '../src/core/raid-data';
 import { RAID_PROGRESS_DEFAULT, parseRaidProgress, raidMenuInitial, raidOwnedOf, type RaidEndNote } from '../src/core/raid-progress';
 import { mpsToKt } from '../src/core/units';
@@ -27,11 +26,8 @@ import { RAID_SETUP, raidWorld } from './raid-kit';
 const src = (f: string): string => readFileSync(join(__dirname, '..', 'src', f), 'utf8');
 const numConst = (file: string, name: string): number => Number(new RegExp(`export const ${name} = (\\d+);`).exec(src(file))![1]);
 const HUD_MARGIN = numConst('config/game-config.ts', 'HUD_MARGIN');
-const TITLE_TAB_Y = numConst('config/menu-config.ts', 'TITLE_TAB_Y');
-const TITLE_LOGO_PX = numConst('config/menu-config.ts', 'TITLE_LOGO_PX');
 const MENU_PAD_X = numConst('config/menu-config.ts', 'MENU_PAD_X');
 const HUD_FONT_DEBUG_PX = numConst('config/ui-config.ts', 'HUD_FONT_DEBUG_PX');
-const LOGO = /export const TITLE_LOGO_TEXT = '([^']+)';/.exec(src('config/menu-config.ts'))![1]!;
 const WIDTHS: number[] = [];
 for (let w = 1280; w <= 1584; w += 8) WIDTHS.push(w);
 const H = 720;
@@ -40,25 +36,10 @@ const RULES = validateRaid(gameData);
 const overlap = (a: RaidMenuRect, b: RaidMenuRect): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const inside = (r: RaidMenuRect, w: number): boolean => r.x >= HUD_MARGIN && r.x + r.w <= w - HUD_MARGIN && r.y >= 0 && r.y + r.h <= H;
 
-describe('Title の入口（config/raid-menu-config・ui/title-corner）', () => {
-  it('ストアの右に同じ 200 × 80（間 12）・ストアが無ければストアの場所・タブの上・ロゴとビルド番号から 24 px 以上・字が収まる', () => {
-    expect([TITLE_RAID_RECT.x, TITLE_RAID_RECT.y, TITLE_RAID_RECT.w, TITLE_RAID_RECT.h]).toEqual([TITLE_STORE_RECT.x + TITLE_STORE_RECT.w + 12, TITLE_STORE_RECT.y, TITLE_STORE_RECT.w, TITLE_STORE_RECT.h]);
-    expect([TITLE_RAID_RECT_ALONE.x, TITLE_RAID_RECT_ALONE.y]).toEqual([TITLE_STORE_RECT.x, TITLE_STORE_RECT.y]);
-    expect(RAID_MENU_MARGIN).toBe(HUD_MARGIN);
-    const labels = ['claude/v0.10.1-raid-play@5ba2969', 'claude/v0.10.2-store-ally@0000000'];
-    for (const w of WIDTHS) {
-      const r = TITLE_RAID_RECT;
-      expect(r.y + r.h, `${w}`).toBeLessThan(TITLE_TAB_Y);
-      expect(w / 2 - textWidthPx(LOGO, TITLE_LOGO_PX) / 2 - (r.x + r.w), `${w}`).toBeGreaterThanOrEqual(24);
-      for (const l of labels) expect(w / 2 - textWidthPx(l, HUD_FONT_DEBUG_PX) / 2 - (r.x + r.w), `${w} ${l}`).toBeGreaterThanOrEqual(24);
-    }
-    expect(TITLE_RAID_JA).toBe('殴り込み');
-    expect(textWidthPx(TITLE_RAID_JA, TITLE_RAID_PX)).toBeLessThanOrEqual(TITLE_RAID_RECT.w - 2 * MENU_PAD_X);
-    expect(textWidthPx(raidTitleSubJa(99), TITLE_RAID_SUB_PX)).toBeLessThanOrEqual(TITLE_RAID_RECT.w - 2 * MENU_PAD_X); // 100 面からは余白に少しかかる（ボタンの 200 px の内）
-  });
+describe('Title の「殴り込み」の入口（ui/title-corner。置き場と字の収まりは tests/title-layout）', () => {
   it('配線（ソース）: 開いている端末だけ（13 任務の達成＝ストアと同じ条件か ?debug&raidopen）・編成の画面へは {}・Title は作った入口を SHUTDOWN で壊す', () => {
     const corner = src('ui/title-corner.ts');
-    expect(corner).toContain('  if (raidIsOpen(data)) {\n    const r = storeOpen ? TITLE_RAID_RECT : TITLE_RAID_RECT_ALONE;\n');
+    expect(corner).toContain('  const raidOpen = raidIsOpen(data);\n');
     expect(corner).toContain('() => go(SCENE_KEYS.raidMenu, {}))');
     expect(src('systems/raid-entry.ts')).toContain('  return DEBUG_RAID_OPEN || storedStoreStatus(data).open;\n');
     expect(src('config/phaser-config.ts')).toMatch(/scene: \[[^\]]*RaidMenuScene\]/);

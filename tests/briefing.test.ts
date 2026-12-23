@@ -19,7 +19,8 @@ import { RECON_BOOM_JA, RECON_RELAYED_JA, reconCapHitLineJa, reconRadioLineJa, r
 import { createHash } from 'node:crypto';
 import { directSortie } from '../src/core/sortie';
 import { OTHER_BRIEFING_IDS, otherBriefingsJson } from './briefing-other-kit';
-import { BRIEF_NOTE_PX, BRIEF_ROW_PX, BRIEF_WRAP, phaserWrap } from './wrap-kit';
+import { ANCHOR_BRIEF_HINT_JA } from '../src/ui/anchor-texts';
+import { BRIEF_WIDTHS, layoutProblems, missionLayoutJa } from './briefing-layout-kit';
 
 type Mission = Record<string, unknown>;
 const clone = (): typeof gameData => JSON.parse(JSON.stringify(gameData)) as typeof gameData;
@@ -33,13 +34,13 @@ describe('任務一覧と Briefing の文（docs/02 §4、v0.4.0）', () => {
     const menu = getMenuEntries(gameData);
     expect(menu.campaignName).toBe('米PTキャンペーン');
     expect(menu.entries).toEqual([
-      { id: 'us_01', title: 'コレヒドール脱出', sub: '1942年3月11日 ・ コレヒドール→ミンダナオ（フィリピン）', playable: true, status: '出撃準備 →' },
-      { id: 'us_02', title: '東京急行を迎え撃て', sub: '1942年12月11日 ・ ガダルカナル島沖（アイアンボトム・サウンド）', playable: true, status: '出撃準備 →' },
-      { id: 'us_03', title: '大発を狩れ', sub: '1943年7月15日 ・ ニューギニア北岸（フォン半島）', playable: true, status: '出撃準備 →' },
-      { id: 'us_04', title: 'ブラケット海峡の夜', sub: '1943年8月1日 ・ ブラケット海峡（コロンバンガラ島沖）', playable: true, status: '出撃準備 →' },
-      { id: 'us_07', title: 'D-Day・生存者救助', sub: '1944年6月6日 ・ ノルマンディー沖（ユタ・ビーチ）', playable: true, status: '出撃準備 →' },
-      { id: 'us_05', title: 'スリガオ海峡・最初の接触', sub: '1944年10月24日 ・ ミンダナオ海（ボホール島沖）', playable: true, status: '出撃準備 →' },
-      { id: 'us_06', title: 'オルモック湾の決着', sub: '1944年12月11日 ・ パロンポン沖（レイテ島西岸）', playable: true, status: '出撃準備 →' },
+      { id: 'us_01', title: 'コレヒドール脱出', sub: '1942年3月11日 ・ コレヒドール→ミンダナオ（フィリピン）', playable: true, status: '出撃準備 →', date: '1942年3月11日', place: 'コレヒドール→ミンダナオ（フィリピン）', type: 'escort_vip' },
+      { id: 'us_02', title: '東京急行を迎え撃て', sub: '1942年12月11日 ・ ガダルカナル島沖（アイアンボトム・サウンド）', playable: true, status: '出撃準備 →', date: '1942年12月11日', place: 'ガダルカナル島沖（アイアンボトム・サウンド）', type: 'intercept_destroyer' },
+      { id: 'us_03', title: '大発を狩れ', sub: '1943年7月15日 ・ ニューギニア北岸（フォン半島）', playable: true, status: '出撃準備 →', date: '1943年7月15日', place: 'ニューギニア北岸（フォン半島）', type: 'barge_hunt' },
+      { id: 'us_04', title: 'ブラケット海峡の夜', sub: '1943年8月1日 ・ ブラケット海峡（コロンバンガラ島沖）', playable: true, status: '出撃準備 →', date: '1943年8月1日', place: 'ブラケット海峡（コロンバンガラ島沖）', type: 'intercept_destroyer' },
+      { id: 'us_07', title: 'D-Day・生存者救助', sub: '1944年6月6日 ・ ノルマンディー沖（ユタ・ビーチ）', playable: true, status: '出撃準備 →', date: '1944年6月6日', place: 'ノルマンディー沖（ユタ・ビーチ）', type: 'rescue' },
+      { id: 'us_05', title: 'スリガオ海峡・最初の接触', sub: '1944年10月24日 ・ ミンダナオ海（ボホール島沖）', playable: true, status: '出撃準備 →', date: '1944年10月24日', place: 'ミンダナオ海（ボホール島沖）', type: 'recon_and_attack' },
+      { id: 'us_06', title: 'オルモック湾の決着', sub: '1944年12月11日 ・ パロンポン沖（レイテ島西岸）', playable: true, status: '出撃準備 →', date: '1944年12月11日', place: 'パロンポン沖（レイテ島西岸）', type: 'intercept_destroyer' },
     ]);
   });
   it('任務一覧の検査: 他のキャンペーンと playable_from の無い任務は出ない。書式違い・日付違い・order の重複・出撃できる任務が無いのは例外', () => {
@@ -258,23 +259,15 @@ describe('us_04 の Briefing（v0.8.0 S4）とほかの任務の文のバイト�
     for (const hard of [false, true]) for (let seed = 1; seed <= 60; seed++) seen.add(rowsOf(hard, seed)[3]!.text.replace(/×\d/, '×N'));
     expect([...seen].every((t) => t === '駆逐艦 ×N（西と北西から）' || t === '駆逐艦 ×N（西から）')).toBe(true);
   });
-  it('行の数（24 px・1,056 px。1 字の余白でも）: 目的 2・成功 1・月 2・敵 1・危険 1・条件 2、史実 3（20 px）。下端は出撃のボタンの上端 584 − 8 の内', () => {
+  it('出撃準備の置き方（v0.13.5。前は 24 px・1,056 px の 6 行）: 目的は 26 px で 3 行の内・成功 1 行・史実は 17 px 以上で 3 行の内。どの幅でも破れなし（行の頭に「、」「。」が来ない・左の列は計器の線の上）', () => {
     for (const hard of [false, true]) {
-      const r = rowsOf(hard).map((x) => x.text);
-      for (const W of [BRIEF_WRAP, BRIEF_WRAP - BRIEF_ROW_PX]) expect(r.map((t) => phaserWrap(t, BRIEF_ROW_PX, W).length), `${hard} ${W}`).toEqual([2, 1, 2, 1, 1, 2]);
-      expect(phaserWrap(r[2]!)[1]).toBe(`・\u00a0レーダー\u00a04000\u00a0m（陸のそばは映らない）`); // 月の行の 2 行目は尾の句ごと（「4000⏎m」と割れない）
-      const note = getBriefingRecord(gameData, 'us_04', hard).noteJa;
-      // 史実は 3 行（「PT 15隻」の間はノーブレークスペース＝1 行目が「…の夜、PT」で切れない）。行の頭に「、」「。」が来ない（1,020〜1,070 px のどれでも）
-      for (let W = 1020; W <= 1070; W++) {
-        const l = phaserWrap(note, BRIEF_NOTE_PX, W);
-        expect(l.length, String(W)).toBe(3);
-        for (const x of l.slice(1)) expect(x, String(W)).not.toMatch(/^[、。）・]/);
+      for (const W of BRIEF_WIDTHS) {
+        const { l, q } = missionLayoutJa('us_04', hard, W);
+        expect(layoutProblems(l, q), `${hard} ${W}`).toEqual([]);
+        expect([l.left.goal.px, l.left.goal.lines.length <= 3, l.left.success.lines.length, l.console.history.px >= 17, l.console.history.lines.length <= 3], `${hard} ${W}`).toEqual([26, true, 1, true, true]);
+        expect(l.console.notes.map((c) => c.text)).toContain('レーダー\u00a04000\u00a0m（陸のそばは映らない）'); // 「4000⏎m」と割れない
       }
     }
-    const lh = (px: number): number => Math.ceil(px * 1.25);
-    const bottom = 148 + [2, 1, 2, 1, 1, 2].reduce((a, n) => a + n * lh(BRIEF_ROW_PX) + 10, 0) + 8 + 3 * lh(BRIEF_NOTE_PX);
-    expect(bottom).toBe(561);
-    expect(bottom).toBeLessThanOrEqual(584 - 8);
   });
   it('人物・有名な艇の番号・逸話の島の名を出さない（§4.12）: us_04 の題・場所・目的・成功・6 行・史実（ノーマル・ハード）', () => {
     const texts: string[] = [];
@@ -330,16 +323,16 @@ describe('us_06 の Briefing（v0.8.1 S4）と画面の文の人名・PT の番�
     for (const id of others) expect('hazardTailJa' in briefingNumbers(buildWorldSetup(gameData, id)), id).toBe(false);
     expect('hazardTailJa' in briefingNumbers(buildWorldSetup(gameData, 'us_06', { backdropOff: true }))).toBe(false);
   });
-  it('行の数（24 px・1,056 px。1 字の余白でも）: 目的 2・成功 1・月 2・敵 1・危険 1・条件 2、史実 3（20 px）。下端は出撃のボタンの上端 584 − 8 の内（us_04 と同じ 561）', () => {
+  it('出撃準備の置き方（v0.13.5。前は 24 px・1,056 px の 6 行）: 目的は 26 px で 3 行の内・成功 1 行・史実は 17 px 以上で 3 行の内。どの幅でも破れなし（行の頭に「、」「。」が来ない・左の列は計器の線の上）', () => {
     for (const hard of [false, true]) {
-      const r = rowsOf(hard).map((x) => x.text);
-      for (const W of [BRIEF_WRAP, BRIEF_WRAP - BRIEF_ROW_PX]) expect(r.map((t) => phaserWrap(t, BRIEF_ROW_PX, W).length), `${hard} ${W}`).toEqual([2, 1, 2, 1, 1, 2]);
-      for (const W of [BRIEF_WRAP, BRIEF_WRAP - BRIEF_ROW_PX]) expect(phaserWrap(getBriefingRecord(gameData, 'us_06', hard).noteJa, BRIEF_NOTE_PX, W).length, `${hard} ${W}`).toBe(3);
+      for (const W of BRIEF_WIDTHS) {
+        const { l, q } = missionLayoutJa('us_06', hard, W);
+        expect(layoutProblems(l, q), `${hard} ${W}`).toEqual([]);
+        expect([l.left.goal.px, l.left.goal.lines.length <= 3, l.left.success.lines.length, l.console.history.px >= 17, l.console.history.lines.length <= 3], `${hard} ${W}`).toEqual([26, true, 1, true, true]);
+        expect(l.left.hint.lines.join('')).toBe(ANCHOR_BRIEF_HINT_JA); // 岸の陰の手がかりは危険の下の 1 行
+        expect(l.left.hint.lines.length).toBe(1);
+      }
     }
-    const lh = (px: number): number => Math.ceil(px * 1.25);
-    const bottom = 148 + [2, 1, 2, 1, 1, 2].reduce((a, n) => a + n * lh(BRIEF_ROW_PX) + 10, 0) + 8 + 3 * lh(BRIEF_NOTE_PX);
-    expect(bottom).toBe(561);
-    expect(bottom).toBeLessThanOrEqual(584 - 8);
   });
   it('us_06 の画面の文の全部（Title の札・Briefing・HUD の新しい文・Result の 1 行と見出し・夜明けの帯）に人名・階級つきの呼び方・PT の番号が無い', () => {
     const texts: string[] = [];
@@ -394,16 +387,14 @@ describe('us_05 の Briefing（v0.8.2 S4）と画面の文の人名・PT の番�
     expect(rec.noteJa).toBe('1944年10月24日22時半ごろ、ボホール島沖で張っていたPTの分隊がレーダーで日本の艦隊を捉えた。寄った3隻は駆逐艦時雨の探照灯と砲に追われ、1隻は無線を壊されて隣の分隊の艇に報告を中継してもらった。この夜PT\u00a039隻は、戦艦の隊に1本も当てられなかった。'); // 「PT 39隻」の間はノーブレークスペース（S0 の data）
     expect(getBriefingRecord(gameData, 'us_05', true).noteJa).toBe(rec.noteJa);
   });
-  it('行の数（24 px・1,056 px。1 字の余白でも）: 目的 2・成功 1・月 2・敵 1・危険 1・条件 2、史実 3（20 px）。下端は出撃のボタンの上端 584 − 8 の内（us_04・us_06 と同じ 561）', () => {
+  it('出撃準備の置き方（v0.13.5。前は 24 px・1,056 px の 6 行）: 目的は 26 px で 3 行の内・成功 1 行・史実は 17 px 以上で 3 行の内。どの幅でも破れなし（行の頭に「、」「。」が来ない・左の列は計器の線の上）', () => {
     for (const hard of [false, true]) {
-      const r = rowsOf(hard).map((x) => x.text);
-      for (const W of [BRIEF_WRAP, BRIEF_WRAP - BRIEF_ROW_PX]) expect(r.map((t) => phaserWrap(t, BRIEF_ROW_PX, W).length), `${hard} ${W}`).toEqual([2, 1, 2, 1, 1, 2]);
-      for (const W of [BRIEF_WRAP, BRIEF_WRAP - BRIEF_ROW_PX]) expect(phaserWrap(getBriefingRecord(gameData, 'us_05', hard).noteJa, BRIEF_NOTE_PX, W).length, `${hard} ${W}`).toBe(3);
+      for (const W of BRIEF_WIDTHS) {
+        const { l, q } = missionLayoutJa('us_05', hard, W);
+        expect(layoutProblems(l, q), `${hard} ${W}`).toEqual([]);
+        expect([l.left.goal.px, l.left.goal.lines.length <= 3, l.left.success.lines.length, l.console.history.px >= 17, l.console.history.lines.length <= 3], `${hard} ${W}`).toEqual([26, true, 1, true, true]);
+      }
     }
-    const lh = (px: number): number => Math.ceil(px * 1.25);
-    const bottom = 148 + [2, 1, 2, 1, 1, 2].reduce((a, n) => a + n * lh(BRIEF_ROW_PX) + 10, 0) + 8 + 3 * lh(BRIEF_NOTE_PX);
-    expect(bottom).toBe(561);
-    expect(bottom).toBeLessThanOrEqual(584 - 8);
   });
   it('us_05 の画面の文の全部（Title の札・Briefing・HUD の新しい文・Result の 2 行と見出し・頭）に人名・階級つきの呼び方・PT の番号が無い（隻数「PT 39隻」は番号でない）', () => {
     const texts: string[] = [];

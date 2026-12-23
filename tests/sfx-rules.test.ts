@@ -42,12 +42,14 @@ const ALLOWED_IMPORTERS = [
   'src/systems/raid-art.ts',
   // v0.10.1 S1b: 殴り込みの編成の画面（Title と同じくメニューの曲を頼む＝戦闘から戻った時に上げる）
   'src/scenes/raid-menu-scene.ts',
+  // v0.13.3: Title の「曲」「音」のボタン（title-scene から移した。押すと覚える口は同じ）
+  'src/ui/title-toggles.ts',
 ];
 /** 今の段で sfx-* を import しているゲーム側のファイル（S1: Boot・聞き手の登録・砲と水柱の口・爆発の口・ボタン・Title の「音」ボタン。S2: 沈没の口 sink-fx。S3: hud-scene（任務の音）・pause-scene（「音」ボタン）。S4: result-scene（鐘）） */
 const GAME_IMPORTERS_NOW: readonly string[] = [
   'src/scenes/boot-scene.ts', 'src/systems/world-art.ts', 'src/systems/fx-bus.ts', 'src/systems/explosion-fx.ts', 'src/systems/sink-fx.ts', 'src/ui/menu-ui.ts', 'src/scenes/title-scene.ts',
   'src/scenes/hud-scene.ts', 'src/scenes/pause-scene.ts', 'src/scenes/result-scene.ts', 'src/scenes/sound-lab-scene.ts', 'src/scenes/music-lab-scene.ts', 'src/systems/raid-art.ts',
-  'src/scenes/raid-menu-scene.ts',
+  'src/scenes/raid-menu-scene.ts', 'src/ui/title-toggles.ts',
 ];
 /** hook の行の pin（S1 から: ファイルとその中に在るべき 1 行。spec §2 の「触る既存ファイル」） */
 const HOOK_PINS: readonly { readonly file: string; readonly line: string }[] = [
@@ -64,7 +66,7 @@ const HOOK_PINS: readonly { readonly file: string; readonly line: string }[] = [
   { file: 'src/systems/explosion-fx.ts', line: "    this.blast.secondary(x, y);\n    sfxAt('blast_s', x, y, SFX_SECONDARY_BLAST.gain, 1, SFX_SECONDARY_BLAST.minIntervalS); //" },
   { file: 'src/systems/sink-fx.ts', line: "    sfxAt('sink', x, y, 1, ship ? 1 : SFX_SINK_SMALL_RATE); //" },
   { file: 'src/ui/menu-ui.ts', line: "    if (!this.enabled || p.wasCanceled) return;\n    if (!this.silent) sfxUi('ui_tap'); //" }, // IP2: 試聴の場の案のボタンだけ silent
-  { file: 'src/scenes/title-scene.ts', line: '      setSoundEnabled(!soundEnabled());\n' },
+  { file: 'src/ui/title-toggles.ts', line: '    setSoundEnabled(!soundEnabled());\n' },
   // S3: Hud が任務の音を作り（艇の最大速力を 1 回渡す）、update の最後に 1 回呼ぶ。一時停止の画面の「音」ボタンと、開いた合図
   { file: 'src/scenes/hud-scene.ts', line: '    this.sfx = new MissionSfx(this.events, getBoatRecord(data, mission.playerBoatId).speed_max_kt);\n' },
   { file: 'src/scenes/hud-scene.ts', line: '    this.panel?.update(this.telemetry, this.time.now);\n    this.sfx?.update(this.telemetry, delta); //' },
@@ -77,7 +79,7 @@ const HOOK_PINS: readonly { readonly file: string; readonly line: string }[] = [
   { file: 'src/scenes/sound-lab-scene.ts', line: '      for (const g of SFX_VARIANT_GROUPS) sfxSetBuffer(g.key, renderSfx(g.key)); // 既定の標本へ戻す\n      sfxSetMuted(!soundEnabled());\n' },
   // v0.7.2 S1: メニューの曲（Title の create・Result の鐘の後）、「曲」ボタン（Title・Pause）、効果音の試聴の場は曲を止め、曲の試聴の場は場面と候補
   { file: 'src/scenes/title-scene.ts', line: '    sfxMusic(MUSIC_CTX_MENU); //' },
-  { file: 'src/scenes/title-scene.ts', line: '      setMusicEnabled(!musicEnabled());\n' },
+  { file: 'src/ui/title-toggles.ts', line: '    setMusicEnabled(!musicEnabled());\n' },
   { file: 'src/scenes/result-scene.ts', line: '    sfxResultBell(r.returned); // 任務の終わりの鐘（v0.7.1 S4。帰投 2 打・それ以外は低く 1 打）\n    sfxMusic(MUSIC_CTX_MENU, r.returned ? MUSIC_FADE.resultReturnedDelayS : MUSIC_FADE.resultLostDelayS); //' },
   { file: 'src/scenes/pause-scene.ts', line: '      setMusicEnabled(!musicEnabled());\n      this.musicBtn?.setTitle(musicTitle());\n' },
   { file: 'src/scenes/sound-lab-scene.ts', line: '    sfxMusic(MUSIC_CTX_NONE); //' },

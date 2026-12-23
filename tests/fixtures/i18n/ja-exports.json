@@ -7,6 +7,13 @@
    "RESULT_NOT_ACHIEVED_JA": "5b7c821bc24a93df",
    "TITLE_ACHIEVED_JA": "73d799a1ad35c229"
   },
+  "config/briefing-layout-config.ts": {
+   "CHART_COVER_JA": "1b09a8eb9a6a4dc1",
+   "CHART_HOME_JA": "61f02ddef0f5f79c",
+   "CHART_LANE_JA": "5d69f08dcfd15a17",
+   "CHART_NORTH_JA": "1262f90b2f9966f5",
+   "CHART_START_JA": "fe5bba382150cd0d"
+  },
   "config/control-toggle-config.ts": {
    "CONTROL_TOGGLES": "a46a89dbc3f169d5",
    "CONTROL_TOGGLE_LABELS": "360e6d9ca009dfc7"
@@ -57,7 +64,7 @@
    "RESULT_RETRY_SUB_JA": "14c280b00869456c",
    "TITLE_DIFF_HARD_JA": "47e4d9e1cccba8d7",
    "TITLE_DIFF_NORMAL_JA": "35e20c8ab3d26657",
-   "TITLE_DIFF_SUB_JA": "d006a8068e5ce018",
+   "TITLE_DIFF_SUB_JA": "6d266155c37a22fa",
    "TITLE_HINT_BY_CAMPAIGN_JA": "034dadc8460caf31",
    "TITLE_HINT_JA": "1329ee51d2f28a19",
    "TITLE_HIST_OFF_JA": "bbd8565fb95d01ce",
@@ -67,7 +74,7 @@
    "TITLE_MARKER_LOCKED_JA": "c8d9c88483a64235",
    "TITLE_MARKER_OFF_JA": "a353ec0c24d51fc9",
    "TITLE_MARKER_ON_JA": "ba0444ec7ef3c540",
-   "TITLE_MARKER_SUB_JA": "f800d0b1797b637b",
+   "TITLE_MARKER_SUB_JA": "1730b5e2920e92d4",
    "TITLE_MUSIC_OFF_JA": "f1a62dc4d53b48a3",
    "TITLE_MUSIC_ON_JA": "1509201ca9460149",
    "TITLE_SOUND_OFF_JA": "0742de37b96d9a0c",
@@ -122,11 +129,22 @@
    "RESCUE_SBOAT_ASSUMPTION_JA": "925602ce0805c5ef",
    "RESCUE_SURVIVOR_MARKER_JA": "32ef30f5b2e1fc44"
   },
+  "config/result-layout-config.ts": {
+   "RESULT_LIST_SUB_JA": "ad4441a9fe5613c5",
+   "RESULT_LOG_CLOSE_JA": "8a9dc9823ebb32bd",
+   "RESULT_LOG_JA": "49176a0bd1706885",
+   "RESULT_LOG_SUB_JA": "a11f805cca869bda",
+   "RESULT_NIGHT_JA": "e7649014c2c9cf6a",
+   "RESULT_RECORD_JA": "0725d1dbf565fb37",
+   "RESULT_SAFE_JA": "e9c3da2b7eb2adb1",
+   "RESULT_TIME_JA": "a1844bf60ccfc1cb"
+  },
   "config/result-text-config.ts": {
    "RESULT_CAMPAIGN_KPI_JA": "2c7edb4e0efcf0e9",
    "RESULT_CUSTOM_KPI_JA": "d4e587f13ed70338",
    "RESULT_HISTORICAL_KPI_JA": "b4e3466581dd2705"
   },
+  "config/shoal-art-config.ts": {},
   "config/store-dock-config.ts": {
    "DOCK_CLASS_FULL_JA": "33b17bf466fd01cc",
    "DOCK_CLASS_JA": "54612c7c06af1201",
@@ -187,11 +205,15 @@
    "TITLE_HINT_JA": "1329ee51d2f28a19"
   },
   "config/title-layout-config.ts": {
+   "TITLE_COND_LABEL_JA": "a9408426711c4e1e",
+   "TITLE_CTA_JA": "6e79fe4f7035a604",
    "TITLE_MUSIC_OFF_JA": "f1a62dc4d53b48a3",
    "TITLE_MUSIC_ON_JA": "1509201ca9460149",
+   "TITLE_NEXT_JA": "f1877cfe8083679a",
    "TITLE_SOUND_OFF_JA": "0742de37b96d9a0c",
    "TITLE_SOUND_ON_JA": "8cc7b264829ebbf2",
-   "TITLE_SOUND_SUB_JA": "9c84107efca17063"
+   "TITLE_SOUND_SUB_JA": "9c84107efca17063",
+   "TITLE_TYPE_JA": "8c5b9274f313f1a2"
   },
   "config/torpedo-defense-hud-config.ts": {
    "TORPEDO_DEFENSE_LINE_JA": "2ac00379761c5934",
@@ -235,7 +257,6 @@
    "RAID_CALM_JA": "2a272114ba392f02"
   },
   "entities/return-point.ts": {},
-  "scenes/briefing-scene.ts": "unimportable",
   "scenes/hud-scene.ts": "unimportable",
   "scenes/raid-hud-scene.ts": "unimportable",
   "scenes/result-scene.ts": "unimportable",
@@ -276,6 +297,8 @@
    "BARRAGE_LINE_JA": "d3738ad67d2282db"
   },
   "ui/boat-hud.ts": {},
+  "ui/briefing-content.ts": {},
+  "ui/briefing-typeset.ts": {},
   "ui/convoy-lines.ts": {
    "CONVOY_WAIT_JA": "7cff9e7a334e932f",
    "CONVOY_WAIT_SHORT_JA": "9e5dd3269321540f",
@@ -333,17 +356,24 @@
   "ui/rescue-result.ts": {},
   "ui/rescue-texts.ts": {},
   "ui/result-body.ts": {},
+  "ui/result-doc.ts": {},
   "ui/result-heading.ts": {
    "EVAC_REASON_LABEL": "553d2e4b075078bb",
    "REASON_LABEL": "3874e7493fab8119",
+   "RESULT_HARD_TAG_JA": "584b085a12759a0a",
    "RESULT_HISTORICAL_TAG_JA": "4d4cfa94af732a40"
   },
+  "ui/result-layout.ts": {},
+  "ui/result-lines.ts": {
+   "RESULT_POINTS_SEP_JA": "2afcd6bb0dd0b5f1"
+  },
+  "ui/result-wrap.ts": {},
   "ui/store-entries.ts": {},
   "ui/store-texts.ts": {},
   "ui/strait-lines.ts": {},
   "ui/strait-result.ts": {},
   "ui/title-corner.ts": "unimportable",
-  "ui/title-grid.ts": {},
+  "ui/title-lang-button.ts": "unimportable",
   "ui/torpedo-defense-lines.ts": {
    "TORPEDO_DEFENSE_LINE": "4b59f6bcddd8b7b7"
   },

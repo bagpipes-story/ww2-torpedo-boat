@@ -1,55 +1,157 @@
-// Title の任務の行の置き方（論理 px。高さ 720・幅 1280〜1584）。v0.6.7 で menu-config から移し（値は同じ）、日本のタブの 2 列の格子の値を足した（spec-v067 §D.6）。menu-config が出し直す。
-// 何も import しない（ui/title-grid と tests/title-grid が node の型検査で読んでも game-config → screen-fit の DOM を引かない。title-hint-config と同じ）。
+// Title（任務の選択画面）の置き方・色・語（論理 px。高さ 720・幅 1280〜1584）。v0.13.3 で作り直した: 選んでいる任務の一枚絵を画面いっぱいに敷き、
+// 左上から 題 → タブ → 任務の中身、下に 切り替え 3 つと「出撃準備」、いちばん下に任務の札を年代順に 1 段（v0.13.2 までは 2 列の行の格子）。
+// 何も import しない（ui/title-layout・tests が node の型検査で読んでも game-config → screen-fit の DOM を引かない。title-hint-config と同じ）。
+// ユーザーの要望（2026-12-23）「シナリオ選択画面を凄腕のゲームクリエイターとして改良して欲しい」。値と語は設計の既定。
 
-/** 1 列の行（v0.7.2 までの米PT の 3 任務。v0.6.0 でタブを入れた分、行 104 → 96 px・間 16 → 12。3 行で 216〜528）。x は論理幅に関わらず 160（v0.6.6 までと同じ）。v0.8.0 から米PT も 4 任務の格子 */
-export const TITLE_ROW_X = 160;
-export const TITLE_ROW_W = 960;
-export const TITLE_ROW_H = 96;
-export const TITLE_ROW_TOP = 216;
-export const TITLE_ROW_GAP = 12;
-export const TITLE_ROW_TITLE_PX = 30;
-export const TITLE_ROW_SUB_PX = 20;
-export const TITLE_ROW_STATUS_PX = 24;
-/** 操作の一言の y（行の下。3 段の格子の下端 528 より下） */
-export const TITLE_HINT_Y = 560;
-/** 下の 3 つの切り替え（難易度・史実モード・マーカー）の間。格子の列の間も同じ */
-export const TITLE_TOGGLE_GAP = 24;
-/**
- * v0.6.7: タブの行がこの数以上なら 2 列の格子（日本ハードモードの 4〜6 任務・v0.8.0 から米PT の 4 任務）。未満（v0.7.2 までの米PT の 3 行）は 1 列。
- * 今の高さ（96）の格子は 3 段（6 任務）まで（4 段目は操作の一言にかかる）。7 任務からは下の詰めた行（v0.8.5 S4）
- */
-export const TITLE_GRID_FROM = 4;
-export const TITLE_GRID_ROWS_MAX = 3;
-/**
- * v0.8.5 S4（spec-v0850 §8.4 の案 A。米PT の 7 任務）: タブの行がこの数以上なら 2 列 × 4 段の詰めた行（高さ 76・間は今の 12＝216〜556。操作の一言 y 560 の上）。
- * 題 26 px・副題 18 px・上下の余白 10（MenuButton の padY。無い行は今の MENU_PAD_Y 16）。状態「出撃準備 →」は今の 24 px。6 行以下のタブ（日本）は今の行のまま 1 px も変わらない。
- * 597 × 76 px ≈ 326 × 41 pt（iPhone 15 横。44 pt の目安に少し足りない＝幅は 326 pt あるので押し違いは少ない）
- */
-export const TITLE_GRID_COMPACT_FROM = 7;
-export const TITLE_GRID_COMPACT_ROWS_MAX = 4;
-export const TITLE_ROW_COMPACT_H = 76;
-export const TITLE_ROW_COMPACT_TITLE_PX = 26;
-export const TITLE_ROW_COMPACT_SUB_PX = 18;
-export const TITLE_ROW_COMPACT_PAD_Y = 10;
-/** 格子の列の幅: 2 × 597 + 24 = 1,218（下の 3 つの切り替え 3 × 390 + 2 × 24 と同じ幅・同じ中心。論理幅 1280 でも左右に 31 px 余る）。597 × 96 px ≈ 326 × 52 pt（iPhone 15 横） */
-export const TITLE_GRID_COL_W = 597;
-/**
- * v0.7.1 S1: 右上の「音」ボタン（音: オン ⇄ 音: オフ。覚える＝systems/sfx-settings）。右端は画面の右 − HUD_MARGIN、上端 20・下端 100（タブの上端 108 の上）。
- * 200 × 80 px ≈ 109 × 44 pt（iPhone 15 横）。ボタンの下はタブまで 8 px しか無く、論理幅 1280 ではタブ（右端 1112）とボタン（左端 1056）の x が重なるので下には何も置けない（tests/title-sound）
- */
-export const TITLE_SOUND_W = 200;
-export const TITLE_SOUND_H = 80;
-export const TITLE_SOUND_Y = 20;
-export const TITLE_SOUND_PX = 26;
+/** registry の鍵: Title で選んでいる任務（キャンペーンごと。後ろに .<id>。{ id, 選んだ時に達成していたか }。v0.13.3） */
+export const REGISTRY_KEY_TITLE_PICK = 'titlePick';
+/** registry の鍵: 一枚絵の動きの時計（秒。Title と出撃準備の間で渡す＝画面が替わっても絵が飛ばない。v0.13.5） */
+export const REGISTRY_KEY_HERO_CLOCK = 'heroClock';
+/** registry の鍵: 絵が切り替わる途中で出撃準備へ移った時の、下の絵と上の絵の濃さ（ui/title-hero の HeroUnder。途中でなければ null。v0.13.5） */
+export const REGISTRY_KEY_HERO_UNDER = 'heroUnder';
+
+/** 画面の左右の余白 */
+export const TITLE_M = 24;
+/** 上の段（題・曲・音・言語）とその下の段（キャンペーンのタブ・ストア・殴り込み） */
+export const TITLE_TOP_Y = 16;
+export const TITLE_BAR_H = 76;
+export const TITLE_NAV_Y = 100;
+export const TITLE_LOGO_TEXT = 'NIGHT HUNTERS';
+export const TITLE_LOGO_Y = 26;
+export const TITLE_LOGO_PX = 44;
+/** 右上の 3 つ（曲・音・言語） */
+export const TITLE_MUSIC_W = 126;
+export const TITLE_SOUND_W = 172;
+export const TITLE_LANG_W = 120;
+export const TITLE_TOP_GAP = 8;
+export const TITLE_SOUND_PX = 24;
 export const TITLE_SOUND_ON_JA = '音: オン';
 export const TITLE_SOUND_OFF_JA = '音: オフ';
-/**
- * v0.7.2 S1（spec-v0720 §4.4・brief L15）: 「音」の左に「曲」ボタン（曲: オン ⇄ 曲: オフ。「音」と別に覚える＝systems/sfx-settings）。大きさは「音」と同じ 200 × 80 px・間 12。
- * 論理幅 1280 で「曲」は 844〜1044・「音」は 1056〜1256（ロゴの右端 約 812 との間 32 px・25 字のビルド番号の右端 約 776 との間 68 px。1584 で 1148〜1348・1360〜1560）。
- * v0.7.1 の左の一言（2 行・約 180 px）は置けなくなった（1280 でロゴにかかる）ので、「音」ボタンの 2 行目「本体の消音も確認」（17 px で 136 px＝余白を引いた幅 136 に収まる）にした
- */
-export const TITLE_MUSIC_GAP = 12;
 export const TITLE_MUSIC_ON_JA = '曲: オン';
 export const TITLE_MUSIC_OFF_JA = '曲: オフ';
+/** 「音」の 2 行目（本体の消音スイッチはページから読めない。v0.7.1 L1） */
 export const TITLE_SOUND_SUB_JA = '本体の消音も確認';
 export const TITLE_SOUND_SUB_PX = 17;
+/** 小さいボタンの左右の余白 */
+export const TITLE_SMALL_PAD_X = 12;
+
+/** キャンペーンのタブ（左から）とストア・殴り込み（右から） */
+export const TITLE_TAB_W = 292;
+export const TITLE_TAB_GAP = 12;
+export const TITLE_TAB_PX = 24;
+export const TITLE_TAB_SUB_PX = 17;
+export const TITLE_TAB_PAD_X = 10;
+export const TITLE_DOOR_W = 180;
+
+/** 任務の中身（左の列） */
+export const TITLE_INFO_X = 32;
+export const TITLE_INFO_W = 610;
+export const TITLE_INFO_META_Y = 188;
+export const TITLE_INFO_META_PX = 20;
+export const TITLE_INFO_TITLE_Y = 212;
+export const TITLE_INFO_TITLE_PX = 50;
+export const TITLE_INFO_PLACE_Y = 274;
+export const TITLE_INFO_PLACE_PX = 20;
+/** 達成の条件: 小さい見出しと、その下の文（3 行まで） */
+export const TITLE_INFO_COND_LABEL_Y = 302;
+export const TITLE_INFO_COND_LABEL_PX = 16;
+export const TITLE_INFO_COND_Y = 322;
+export const TITLE_INFO_COND_PX = 20;
+export const TITLE_INFO_COND_LINES = 3;
+/** 条件が 2 行までの時は見出しと文をこれだけ下げて間を空ける */
+export const TITLE_INFO_COND_AIR = 10;
+export const TITLE_INFO_MARK_Y = 399;
+export const TITLE_INFO_MARK_PX = 20;
+export const TITLE_INFO_TROPHY_PX = 28;
+/** 操作の一言の下端と幅（区切りの所で 2 行まで） */
+export const TITLE_HINT_BOTTOM = 470;
+export const TITLE_HINT_W = 700;
+
+/** 切り替え 3 つと「出撃準備」 */
+export const TITLE_ACTION_Y = 480;
+export const TITLE_ACTION_H = 88;
+export const TITLE_ACTION_GAP = 12;
+export const TITLE_CTA_W = 330;
+export const TITLE_CTA_PX = 34;
+export const TITLE_CTA_JA = '出撃準備 →';
+export const TITLE_TOGGLE_PX = 22;
+export const TITLE_TOGGLE_SUB_PX = 16;
+export const TITLE_TOGGLE_PAD_X = 4;
+/** 文を余白に収めて縮める時の字の下限 */
+export const TITLE_MIN_PX = 16;
+
+/** 任務の札 */
+export const TITLE_CARD_Y = 580;
+export const TITLE_CARD_H = 124;
+export const TITLE_CARD_GAP = 10;
+export const TITLE_CARD_PAD_X = 10;
+export const TITLE_CARD_PAD_Y = 7;
+export const TITLE_CARD_TITLE_PX = 17;
+export const TITLE_CARD_NO_PX = 18;
+export const TITLE_CARD_MARK_PX = 20;
+/** まだ達成していない一番早い任務の札の印 */
+export const TITLE_NEXT_JA = '次';
+
+/** 横に払って任務を替える所（y の範囲）と、払ったとみなす px */
+export const TITLE_SWIPE_Y0 = 184;
+export const TITLE_SWIPE_Y1 = 472;
+export const TITLE_SWIPE_MIN = 70;
+
+/** ボタンの見た目（一枚絵の上でも読める濃い地） */
+export interface TitleSkin {
+  fill: number;
+  fillA: number;
+  pressA: number;
+  pressFill: number;
+  stroke: number;
+  strokeA: number;
+  selStroke: number;
+  /** 題と 2 行目の色（省けば今の字の色） */
+  text?: string;
+  subText?: string;
+}
+export const TITLE_SKIN_GLASS: TitleSkin = { fill: 0x071220, fillA: 0.66, pressFill: 0x2a4a68, pressA: 0.86, stroke: 0x8fc8ff, strokeA: 0.42, selStroke: 0xffc66b };
+/** 「出撃準備」: 琥珀の地に濃い字 */
+export const TITLE_SKIN_GOLD: TitleSkin = { fill: 0xf2b04c, fillA: 0.96, pressFill: 0xffd48a, pressA: 1, stroke: 0xffe2ae, strokeA: 0.9, selStroke: 0xffffff, text: '#1b1206', subText: '#4a3210' };
+/** 任務の札（絵が下にある） */
+export const TITLE_SKIN_CARD: TitleSkin = { fill: 0x04080f, fillA: 0.001, pressFill: 0xffffff, pressA: 0.2, stroke: 0xa8cdf0, strokeA: 0.36, selStroke: 0xffc66b };
+export const TITLE_ACCENT_TEXT = '#ffc66b';
+/** 選んでいない札にかける暗さ */
+export const TITLE_CARD_DIM_A = 0.36;
+
+/** 一枚絵の置き方: 倍率と、絵の左上（論理 px）。Title は中央（ui/title-hero の titleFrame）、出撃準備は寄る（ui/briefing-hero-frame） */
+export interface HeroFrame {
+  z: number;
+  ox: number;
+  oy: number;
+}
+/** 一枚絵の動き: 横と縦のゆれ px・倍率・秒、灯りの明滅、切り替わる ms */
+export const TITLE_HERO_PAN_PX = 9;
+export const TITLE_HERO_PAN_S = 23;
+export const TITLE_HERO_ZOOM = 1.022;
+export const TITLE_HERO_ZOOM_AMP = 0.008;
+export const TITLE_HERO_ZOOM_S = 17;
+export const TITLE_HERO_FADE_MS = 340;
+export const TITLE_HERO_GLOW_A = 0.8;
+export const TITLE_HERO_GLOW_AMP = 0.2;
+
+/** 一枚絵の物の名（時間で動く絵。画面の比べの道具が文とボタンだけを比べる時に除く） */
+export const TITLE_ART_NAME = 'title-art';
+
+/** 任務の種類の語（missions_seed の type ごと） */
+export const TITLE_TYPE_JA: Readonly<Record<string, string>> = {
+  escort_vip: '護衛',
+  intercept_destroyer: '雷撃',
+  barge_hunt: '大発狩り',
+  recon_and_attack: '偵察',
+  rescue: '救助',
+  escort_convoy: '護衛',
+  patrol_and_evade: '哨戒',
+  evacuate_under_air_raid: '退避',
+  attack_and_survive: '雷撃',
+};
+/** 「任務 3 / 7 ・ 雷撃 ・ 1943年8月1日」 */
+export function titleMetaJa(no: number, total: number, type: string, date: string): string {
+  return `任務 ${no} / ${total} ・ ${TITLE_TYPE_JA[type] ?? type} ・ ${date}`;
+}
+export const TITLE_COND_LABEL_JA = '達成の条件';
