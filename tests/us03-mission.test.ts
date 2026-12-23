@@ -1,8 +1,12 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { gameData, getPrototypeMission, getScoringParams } from '../src/config/game-data';
-import { enemyNameJa, getBriefingRecord, riskLabelJa } from '../src/config/briefing-data';
+import { enemyNameJa, getBriefingRecord, mirrorObjective, riskLabelJa } from '../src/config/briefing-data';
 import { briefingRows } from '../src/core/briefing';
 import { computeScore, type ScoreInput } from '../src/core/scoring';
+import { directSortie } from '../src/core/sortie';
+import { MISSIONS_EN } from '../src/i18n/en/data-missions';
+import { setLang } from '../src/i18n/lang';
 import { briefingNumbers, buildWorldSetup } from '../src/systems/world-setup';
 
 type Rec = Record<string, unknown>;
@@ -45,6 +49,23 @@ describe('us_03 の世界と Briefing（v0.4.2）', () => {
     expect(rows[3]!.text).toBe('大発動艇 ×4（南東から）');
     expect(rows[4]!.text).toBe('敵艦艇の砲撃・衝突、敵沿岸砲、座礁、夜明けの空襲');
     expect(rows[5]!.text).toBe('夜明けまで 160 秒（以後は空襲・大発は岸へ隠れる） ・ 燃料 36 gal ・ 砲\u00a040mm・37mm・20mm・12.7mm ・\u00a0魚雷は大発の下を抜ける');
+  });
+  it('目的の向き: 敵が反対側から来る夜は「西から東へ」（v0.13.5。敵の行の方角と食い違わない）。向きを言わない文はそのまま', () => {
+    const goal = getBriefingRecord(gameData, 'us_03').objective;
+    const seen = new Set<boolean>();
+    for (let seed = 1; seed <= 40; seed++) {
+      const s = buildWorldSetup(gameData, 'us_03', { sortie: directSortie('us_03', seed, 'none') });
+      seen.add(s.night.mirrored);
+      const text = s.night.mirrored ? mirrorObjective(goal) : goal;
+      expect(briefingNumbers(s).enemyFromJa, `seed ${seed}`).toBe(s.night.mirrored ? '南西' : '南東');
+      expect(text, `seed ${seed}`).toContain(s.night.mirrored ? '西から東へ這う' : '東から西へ這う');
+    }
+    expect(seen.size).toBe(2);
+    for (const id of ['us_01', 'us_02', 'jp_05', 'jp_06']) expect(mirrorObjective(getBriefingRecord(gameData, id).objective), id).toBe(getBriefingRecord(gameData, id).objective);
+    const en = MISSIONS_EN['us_03']!.objective!;
+    setLang('en');
+    try { expect(mirrorObjective(en)).toContain('west to east'); } finally { setLang('ja'); }
+    expect(readFileSync('src/ui/briefing-content.ts', 'utf8')).toContain('setup.night.mirrored ? { ...recLang, objective: mirrorObjective(recLang.objective) } : recLang');
   });
   it('任務の検査: guns でない（torpedo_immune）・enemy_start と barges の両方・coast が無い・coast が north は例外', () => {
     const a = clone();

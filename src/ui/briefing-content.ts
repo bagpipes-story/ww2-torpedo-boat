@@ -2,7 +2,7 @@
 // 新しい語は海図の「出発」「帰投」「北」「掃海された水路」「陰」だけ。陸と艦の名は data の名（英語は名ごとの表）。
 import type { BriefGlyph } from '../assets/briefing-glyphs';
 import { BRF_HIST_TAG, BRF_WARN } from '../config/briefing-layout-config';
-import { briefingRecordEn, enemyNameEn, enemyNameJa, getBriefingRecord, riskLabelEn, riskLabelJa } from '../config/briefing-data';
+import { briefingRecordEn, mirrorObjective, enemyNameEn, enemyNameJa, getBriefingRecord, riskLabelEn, riskLabelJa } from '../config/briefing-data';
 import { getAimAssistLevels, type GameData } from '../config/game-data';
 import { BRIEF_HISTORICAL_JA, BRIEF_NOTE_LABEL_JA } from '../config/menu-config';
 import { hasHardVariant } from '../config/mission-data';
@@ -62,7 +62,8 @@ function raidTexts(s: Sortie, p: RaidParams): RaidTexts {
 export function briefContent(q: BriefContentInput): BriefContent {
   const { data, missionId: id, hard, setup, sortie } = q;
   const recJa = { ...getBriefingRecord(data, id, hard), hazardIds: setup.hazardsTonight, absentHazardIds: setup.absentHazards };
-  const rec = isEn() ? briefingRecordEn(data, recJa, hard) : recJa; // 英語は題・場所・目的・成功・史実メモ・月の言い換え（v0.11.0 S2）
+  const recLang = isEn() ? briefingRecordEn(data, recJa, hard) : recJa; // 英語は題・場所・目的・成功・史実メモ・月の言い換え（v0.11.0 S2）
+  const rec = setup.night.mirrored ? { ...recLang, objective: mirrorObjective(recLang.objective) } : recLang; // 敵が反対側から来る夜は目的の向きも（v0.13.5）
   // 条件の行に見越し点マーカーの解放の状態（v0.5.2）・PT の隊の名（v0.8.5 S4。us_07 の「Sボート」の機銃の句）
   const levels = getAimAssistLevels(data);
   const nums = isEn()

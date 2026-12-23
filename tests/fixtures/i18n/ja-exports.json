@@ -7,6 +7,13 @@
    "RESULT_NOT_ACHIEVED_JA": "5b7c821bc24a93df",
    "TITLE_ACHIEVED_JA": "73d799a1ad35c229"
   },
+  "config/briefing-layout-config.ts": {
+   "CHART_COVER_JA": "1b09a8eb9a6a4dc1",
+   "CHART_HOME_JA": "61f02ddef0f5f79c",
+   "CHART_LANE_JA": "5d69f08dcfd15a17",
+   "CHART_NORTH_JA": "1262f90b2f9966f5",
+   "CHART_START_JA": "fe5bba382150cd0d"
+  },
   "config/control-toggle-config.ts": {
    "CONTROL_TOGGLES": "a46a89dbc3f169d5",
    "CONTROL_TOGGLE_LABELS": "360e6d9ca009dfc7"
@@ -121,6 +128,16 @@
    "RESCUE_OTHER_SHIPS_JA": "c923dffa115bae38",
    "RESCUE_SBOAT_ASSUMPTION_JA": "925602ce0805c5ef",
    "RESCUE_SURVIVOR_MARKER_JA": "32ef30f5b2e1fc44"
+  },
+  "config/result-layout-config.ts": {
+   "RESULT_LIST_SUB_JA": "ad4441a9fe5613c5",
+   "RESULT_LOG_CLOSE_JA": "8a9dc9823ebb32bd",
+   "RESULT_LOG_JA": "49176a0bd1706885",
+   "RESULT_LOG_SUB_JA": "a11f805cca869bda",
+   "RESULT_NIGHT_JA": "e7649014c2c9cf6a",
+   "RESULT_RECORD_JA": "0725d1dbf565fb37",
+   "RESULT_SAFE_JA": "e9c3da2b7eb2adb1",
+   "RESULT_TIME_JA": "a1844bf60ccfc1cb"
   },
   "config/result-text-config.ts": {
    "RESULT_CAMPAIGN_KPI_JA": "2c7edb4e0efcf0e9",
@@ -240,7 +257,6 @@
    "RAID_CALM_JA": "2a272114ba392f02"
   },
   "entities/return-point.ts": {},
-  "scenes/briefing-scene.ts": "unimportable",
   "scenes/hud-scene.ts": "unimportable",
   "scenes/raid-hud-scene.ts": "unimportable",
   "scenes/result-scene.ts": "unimportable",
@@ -281,6 +297,8 @@
    "BARRAGE_LINE_JA": "d3738ad67d2282db"
   },
   "ui/boat-hud.ts": {},
+  "ui/briefing-content.ts": {},
+  "ui/briefing-typeset.ts": {},
   "ui/convoy-lines.ts": {
    "CONVOY_WAIT_JA": "7cff9e7a334e932f",
    "CONVOY_WAIT_SHORT_JA": "9e5dd3269321540f",
@@ -338,12 +356,18 @@
   "ui/rescue-result.ts": {},
   "ui/rescue-texts.ts": {},
   "ui/result-body.ts": {},
+  "ui/result-doc.ts": {},
   "ui/result-heading.ts": {
    "EVAC_REASON_LABEL": "553d2e4b075078bb",
    "REASON_LABEL": "3874e7493fab8119",
+   "RESULT_HARD_TAG_JA": "584b085a12759a0a",
    "RESULT_HISTORICAL_TAG_JA": "4d4cfa94af732a40"
   },
-  "ui/result-lines.ts": {},
+  "ui/result-layout.ts": {},
+  "ui/result-lines.ts": {
+   "RESULT_POINTS_SEP_JA": "2afcd6bb0dd0b5f1"
+  },
+  "ui/result-wrap.ts": {},
   "ui/store-entries.ts": {},
   "ui/store-texts.ts": {},
   "ui/strait-lines.ts": {},
