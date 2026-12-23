@@ -1,15 +1,15 @@
 // Briefing の本当の字の収まりと Result の本文の下端（v0.6.10 S7。spec-v0610 part 2 の S7「real headless wrap within its lines at W 1280/1560」「body bottom ≤ 592」）。
 // - Briefing（v0.13.5 の出撃準備の画面。読み口と検査は brief-read.mjs＝塊の名で読み、本当の字の幅で 重なり・画面の端・16 px・右の柱・ボタンの縁 を見る）: jp_04（ノーマル・ハード・&noally）と
 //   ほかの 12 任務（ノーマル・ハード）を W 1560・1280 で開く。A=<site>（v0.13.5 からのビルド）を渡せば同じ夜の A の文と塊ごとに比べ、違った塊を出す。
-// - Result: jp_04 を台本（wvs-entry の POLICIES）で終わるまで遊び、Result の本文の行（見出し〜最後の行。原点 (0.5, 0) で y が 50〜600）の最後の下端が 592（ボタンの上端 − 8）以下で、
-//   行が前の行に重ならないかを見る。さらにその夜の材料を写して行のいちばん多い形（帰投せず・輪まで 800 m・乗員 3 名死傷・夜明けの後）に書き換えて Result を作り直し、同じ検査をする。
+// - Result: jp_04 を台本（wvs-entry の POLICIES）で終わるまで遊び、Result の字（v0.13.6 から表の面と戦闘記録の両方。result-page.mjs）の下端が 600（ボタンの上端 608 − 8）以下で、
+//   字が重ならず・余白と板の内・16 px 以上・どの行も描かれているかを見る。さらにその夜の材料を写して行のいちばん多い形（帰投せず・輪まで 800 m・乗員 3 名死傷・夜明けの後）に書き換えて Result を作り直し、同じ検査をする。
 //   卯月の行（「卯月:」）と雷撃の行を出す。台本の秒（SECS）で終わらない夜は帰投の台本（home）に替えて終わるまで回す。SHOTDIR を渡せば jp_04 の Briefing を撮る。
 // v0.6.11 S6: EVAC=1 は jp_03（空襲下の退避）だけ: Briefing（ノーマル・ハード × W）の検査と「夜明け」「（西）」なし、
-//   Result は POLS（既定 bot,stay＝達成の夜と未達の夜）× SEEDS（既定 1）× ノーマル・ハード × W を wvs-evac-entry の resultRun（模擬の台本を世界へ）で終わるまで遊び、本文の下端 ≤ 592・
+//   Result は POLS（既定 bot,stay＝達成の夜と未達の夜）× SEEDS（既定 1）× ノーマル・ハード × W を wvs-evac-entry の resultRun（模擬の台本を世界へ）で終わるまで遊び、字の下端 ≤ 600・
 //   重なりなし・「夜明け」なし・「（西）」なし。多い形（外で追撃・乗員の死傷・沈没）に作り直しても同じ。SHOTDIR に Briefing と Result（と多い形）を撮る。A は使わない。
-// v0.8.0 S5（lead の L63）: US04=1 は us_04（ブラケット海峡の夜）だけ（brief-result-us04.mjs。Briefing の検査、Result の本文の下端 ≤ 592）。
+// v0.8.0 S5（lead の L63）: US04=1 は us_04（ブラケット海峡の夜）だけ（brief-result-us04.mjs。Briefing の検査、Result の字の下端 ≤ 600）。
 // v0.8.1 S4（lead の L63・L64）: US06=1 は us_06（オルモック湾の決着）だけ（brief-result-us06.mjs。Briefing の検査、Result の won・rammed の 2 夜の下端と見出し）。
-// v0.8.2 S4（lead の L46・L47）: US05=1 は us_05（スリガオ海峡・最初の接触）だけ（brief-result-us05.mjs。Briefing の検査、Result の sent・relayed・none の 3 夜の下端 ≤ 592）。
+// v0.8.2 S4（lead の L46・L47）: US05=1 は us_05（スリガオ海峡・最初の接触）だけ（brief-result-us05.mjs。Briefing の検査、Result の sent・relayed・none の 3 夜の下端 ≤ 600）。
 // 実行: SITE=<B の site> [A=<A の site>] [SEEDS=1-6] [POLS=lure,near,late,east,hide,home] [W=1560,1280] [SECS=200] [SHOTDIR=<dir>] [TEXTS=1] [JOBS=3] [EVAC=1] [US04=1] [US06=1] [US05=1] node scripts/headless/brief-result.mjs
 import { mkdirSync } from 'node:fs';
 import { FRAME_MS, chromium, envNum, openGame, pool, serve } from './lib.mjs';
@@ -19,15 +19,17 @@ import { mainUs04 } from './brief-result-us04.mjs';
 import { mainUs06 } from './brief-result-us06.mjs';
 import { mainUs05 } from './brief-result-us05.mjs';
 
-const BODY_MAX_Y = 592;
+/** 結果の画面の字の下端の上限（v0.13.6: ボタンの上端 608 − 8） */
+const BODY_MAX_Y = 600;
 const OTHER = ['us_01', 'us_02', 'us_03', 'us_04', 'us_05', 'us_06', 'us_07', 'jp_01', 'jp_02', 'jp_03', 'jp_05', 'jp_06'];
 
-/** ページの中: 本文の行（見出しから最後の行まで）の位置 */
+/** ページの中（v0.13.6）: Result が言っている行（見出しが先頭）。先頭の行に、表の面と戦闘記録の字の下端と違反（重なり・余白の外・16 px 未満・描かれていない行。result-page.mjs の resultFaults）を付ける */
 function bodyRows() {
-  const s = window.__game.scene.getScene('Result');
-  return s.children.list
-    .filter((x) => x.type === 'Text' && x.originY === 0 && x.originX === 0.5 && x.y >= 50 && x.y < 600)
-    .map((x) => ({ text: x.text, top: x.y, bottom: x.y + x.displayHeight, sy: x.scaleY }));
+  const hl = window.__hl;
+  const faults = hl.resultFaults();
+  const head = window.__game.scene.getScene('Result').view.doc.headLine;
+  const small = faults.filter((x) => / px$/.test(x)).length;
+  return [head, ...hl.resultLines().filter((t) => t !== head)].map((text, i) => ({ text, sy: i < small ? 0.9 : 1, ...(i === 0 ? { faults, bottom: hl.resultBottom } : {}) }));
 }
 
 /** ページの中: 今の Result の材料を行のいちばん多い形に書き換えて作り直す */
@@ -44,11 +46,11 @@ function worstResult() {
   for (let i = 0; i < 5; i++) window.__hl.frame(0);
 }
 
+/** 行の数・字の下端・違反の数（違反があれば中身を出す） */
 function checkRows(rows) {
-  let overlap = 0;
-  for (let i = 1; i < rows.length; i++) if (rows[i].top < rows[i - 1].bottom - 0.5) overlap++;
-  const last = rows[rows.length - 1];
-  return { n: rows.length, lastBottom: last ? last.bottom : 0, overlap, ok: overlap === 0 && (!last || last.bottom <= BODY_MAX_Y + 0.01) };
+  const { faults, bottom } = rows[0];
+  for (const f of faults) console.log(`    違反 ${f}`);
+  return { n: rows.length, lastBottom: bottom, overlap: faults.length, ok: faults.length === 0 && bottom <= BODY_MAX_Y + 0.01 };
 }
 
 async function briefingCase(browser, base, c) {

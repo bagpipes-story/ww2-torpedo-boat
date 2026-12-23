@@ -3,7 +3,8 @@
 #   1 screens-ab（Title・Briefing・一時停止・ストア・殴り込みの編成・殴り込みの戦闘と結果の板・Result・任務の世界の字。言語のボタン 'lang-toggle' は除く）
 #   2 hud-ab（任務の HUD を 1 秒ごと。組 base・jp04base・jp03・us04・us06・us05・us07・hist・custom）
 #   3 ab-replay（世界と HUD の文と Result の文をフレームごと。組 all・result・hist・histsmoke・custom・jp03・jp04base・us04・us06・us05・us07）
-#   4 brief-result（Briefing の本当の折り返しと A との文の比べ・Result の本文の下端。既定・EVAC・US04・US05・US06）
+#   （v0.13.6 から Result は行の集まり＝文の中身を比べる。置き方は 4 と 6 が見る）
+#   4 brief-result（Briefing の本当の折り返しと A との文の比べ・Result の字の重なりと下端。既定・EVAC・US04・US05・US06）
 #   5 g2.sh（模擬の表の md5。Node は言語を読まない＝英語の表を足しても同じ）
 #   6 en-sweep（v0.11.0 S1。英語の画面に漢字・かなが無い・収まる・切り替えの往復で日本語が戻る・Boot の前の isEn 0 回。段ごとに件を足す）
 # A は基準の site（git worktree で 2a7ce73 を出して VITE_BASE=/ww2-torpedo-boat/ npx vite build --outDir <A>）。B を渡さなければ今の木を OUT/siteB に組む。

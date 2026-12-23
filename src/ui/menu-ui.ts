@@ -174,6 +174,13 @@ export class MenuButton {
     if (!v) this.release();
   }
 
+  /** 濃さ（Result の現れ方。v0.13.6）。無効のボタンの薄さは掛けたまま。0 の間は押せない（Phaser は見えない物を当たりにしない） */
+  setAlpha(a: number): void {
+    const v = this.enabled ? a : a * MENU_DISABLED_ALPHA;
+    this.rect.setAlpha(v);
+    for (const t of this.texts) t.setAlpha(v);
+  }
+
   /** 選んだ選択肢: 枠を太く白く（戻すと元の枠） */
   setSelected(v: boolean): void {
     if (v === this.selected) return;

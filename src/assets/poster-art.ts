@@ -3,6 +3,7 @@
 // 札の小さい絵は 1 コマに 1 枚描いて残す（戻って来た時に描き直さない）。
 import type Phaser from 'phaser';
 import { RENDER_SCALE } from '../config/game-config';
+import type { PosterCtx } from '../config/title-poster-types';
 import { paintBeamShape } from './poster-fx';
 import { POSTER_H, POSTER_W, paintPosterGlow, paintPosterThumb, posterBaseSteps } from './poster-paint';
 import { paintCanvas } from './sea-art';
@@ -30,9 +31,13 @@ export interface HeroJob {
   left: (() => void)[];
 }
 
-/** 仕事を作る（もう描いてあれば空の仕事。Canvas を作るのも 1 つ目の仕事＝押した瞬間には何も描かない） */
+/** 任務の一枚絵の仕事 */
 export function heroJob(scene: Phaser.Scene, id: string): HeroJob {
-  const k = heroKeys(id);
+  return canvasJob(scene, id, heroKeys(id), (ctx) => posterBaseSteps(ctx, id), (ctx) => paintPosterGlow(ctx, id));
+}
+
+/** 大きい絵 1 枚（下の層と光る層）を描く仕事を作る（もう描いてあれば空の仕事。Canvas を作るのも 1 つ目の仕事＝押した瞬間には何も描かない）。Result の一枚絵も使う（v0.13.6） */
+export function canvasJob(scene: Phaser.Scene, id: string, k: HeroKeys, steps: (ctx: PosterCtx) => (() => void)[], paintGlow: (ctx: PosterCtx) => void): HeroJob {
   const j: HeroJob = { id, left: [] };
   if (scene.textures.exists(k.base) && scene.textures.exists(k.glow)) return j;
   j.left.push(() => {
@@ -42,7 +47,7 @@ export function heroJob(scene: Phaser.Scene, id: string): HeroJob {
     base.context.scale(HERO_K, HERO_K);
     glow.context.scale(GLOW_K, GLOW_K);
     glow.context.globalCompositeOperation = 'lighter';
-    j.left.push(...posterBaseSteps(base.context, id), () => { paintPosterGlow(glow.context, id); glow.refresh(); }, () => { base.refresh(); });
+    j.left.push(...steps(base.context), () => { paintGlow(glow.context); glow.refresh(); }, () => { base.refresh(); });
   });
   return j;
 }

@@ -1,10 +1,14 @@
 // v0.6.11 S6（spec-v0611-r2 §10.3・§10.6・§13 の S6・r2 L1・L9・L15）: 空襲下の退避（jp_03）の Result。材料（core/evac-result）・文（ui/evac-result）・見出し（ui/result-heading の evac）・
 // 本文の枝（ui/result-body）。編隊の数は 1 回ごと（S3b の U7: 戻ってきた回も数える）なので分母は「狙われた N 回」（来た「編隊」の数ではない）＝模擬の表（core/evac-sim-cell）と同じ数え方で突き合わせる。
-// 本文の下端 ≤ 592（menu-config の RESULT_BODY_MAX_Y。v0.6.8 の ux-result-height-arms。r2 L9）。jp_03 の Result の文に「夜明け」は無い（H6）。
+// 行の多い夜も戦闘記録の板の内（v0.13.6。前は本文の下端 ≤ 592。r2 L9）。jp_03 の Result の文に「夜明け」は無い（H6）。
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
+import { setLang } from '../src/i18n/lang';
+import { jaWidthPx } from '../src/ui/evac-text';
+import { resultLog } from '../src/ui/result-log-layout';
+import { buildResultDoc } from '../src/ui/result-view-data';
 import { DAWN_AIR_ENEMY, DAWN_AIR_OWN, createDawnResult, type DawnResult } from '../src/core/dawn-air';
 import { G_ENTERING, G_FOUND, G_HAULING, G_HIDDEN, G_MOORED, G_UNDERWAY } from '../src/core/evac-data';
 import { EVR_ENTERING, EVR_HAULING, EVR_HIDDEN, EVR_NONE, EVR_OUTSIDE, createEvacSettleSnap, evacResultOf, evacResultPart, type EvacResult, type EvacResultSource, type EvacSettleSnap } from '../src/core/evac-result';
@@ -19,9 +23,10 @@ import { resultBodyLines, type ResultBodySource } from '../src/ui/result-body';
 import { EVAC_REASON_LABEL, REASON_LABEL, resultHeadingJa } from '../src/ui/result-heading';
 import { miniWorld } from './evac-world-kit';
 import { textWidthPx } from './pt-ui-kit';
+import { busiest } from './result-nights-kit';
 
 const RESULT_MAX_W = 1280 - 2 * 24; // 論理幅の最小 1,280 − 左右の HUD_MARGIN（result-scene の maxW）
-const BODY_MAX_Y = 720 - 24 - 96 - 8; // RESULT_BODY_MAX_Y（menu-config。game-config が DOM を読むので値で）
+const BODY_MAX_Y = 720 - 24 - 88 - 8; // 結果の画面のボタンの上端 − 8（v0.13.6）
 
 type Src = Omit<EvacResultSource, 'settleSnap'>;
 /** 1 回の模擬（世界と同じ core の順）を終わりまで回し、決着の写しを世界と同じ欄で取る（ラッチのステップに隊と段階・決着のステップに残存） */
@@ -226,23 +231,19 @@ describe('本文（ui/result-body の evac の枝）と「夜明け」なし', (
     expect(rs).toContain("`（${r.evac ? '空襲後' : r.rescue ? RESCUE_AFTER_JA : '夜明け後'} ×${scoringParams.afterDawnFactor}）`"); // v0.8.5 S4: 救助の任務（us_07）は「救助の後」
     for (const t of texts) expect(t, t).not.toContain('夜明け');
   });
-  it('本文の下端 ≤ 592（作るときの y の足し方＝result-scene の line(): 行ごとに字の大きさ ＋ 12、節の間 10。下端は最後の行の y ＋ 行の高さ（字の大きさ × 1.25 で多めに））', () => {
-    // 行の多い形: 見出し・本文 4 行・兵装の 1 行・スコア・得点の行・状況の行・時の行・追撃の行・乗員の死傷の行（jp_03 に暴風・味方機・水上機・帰投地点までの行は無い）
-    // v0.9.0 IP2: 未達の夜は見出しの下に「達成の条件: …」の 1 行（20 px）
-    const lines: [number, boolean][] = [[44, false], [20, false]];
-    for (const l of resultBodyLines(body(E0, { arms: { blindTorpedoes: 1 } as never }), false)) lines.push([l.px, l.sectionAfter]);
-    lines[lines.length - 1]![1] = true; // 本文の後の節の間
-    lines.push([44, false], [20, true], [20, false], [20, false], [20, false], [20, false]);
-    let y = 56; // RESULT_TOP_Y
-    let lastTop = y;
-    for (const [px, sec] of lines) {
-      lastTop = y;
-      y += px + 12 + (sec ? 10 : 0);
+  it('結果の画面（v0.13.6）: 行の多い夜も戦闘記録の板の内（ボタンの上端 − 8 より上）に収まり、時の行・追撃の行は夜明けの行の代わりに出る', () => {
+    for (const en of [false, true]) {
+      setLang(en ? 'en' : 'ja');
+      const d = buildResultDoc(busiest('jp_03', 'lost', en), gameData);
+      expect(d.night.map((l) => l.kind)).toEqual(['lead', 'fact', 'fact', 'status', 'chase', 'chase', 'crew']);
+      expect(d.near).toBe('');
+      for (const W of [1280, 1560]) {
+        const l = resultLog(W, d, jaWidthPx);
+        expect(l.bottom).toBeLessThanOrEqual(l.left.y + l.left.h + 0.5);
+        expect(l.sheet.y + l.sheet.h).toBeLessThanOrEqual(BODY_MAX_Y);
+      }
     }
-    const bottom = lastTop + Math.ceil(20 * 1.25);
-    expect(lines.length).toBe(13);
-    expect(bottom).toBeLessThanOrEqual(BODY_MAX_Y);
-    expect(bottom).toBe(547);
+    setLang('ja');
     // 配線: 時の行は夜明けの行の代わり・帰投地点までの行は出さない・見出しは evac の印
     const rs = readFileSync(join(__dirname, '..', 'src', 'ui', 'result-lines.ts'), 'utf8'); // v0.11.0 S3b: 文は ui/result-lines
     expect(rs).toContain('...(r.evac ? evacTimeLinesJa(r.evac, r.dawn, r.reason, r.returned) : [r.rescue ? rescueTimeLineJa(r.dawn, r.returned) : dawnResultLine(r.dawn, r.returned, r.reason === \'cleared\')])'); // v0.8.5 S4: 救助の任務（us_07）は救助の時間の行

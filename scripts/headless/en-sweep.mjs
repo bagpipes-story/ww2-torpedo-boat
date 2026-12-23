@@ -40,8 +40,9 @@ function auditPage(o) {
     const s = g.scene.getScene(key);
     if (!s || !g.scene.isActive(key)) continue;
     // ボタンの四角（入力を持つ Rectangle）。画面いっぱいの入力止め（一時停止の暗幕）はボタンではない
+    const list = s.children.list.flatMap((x) => (x.type === 'Container' ? (x.visible ? x.list : []) : [x])); // 組の中の字も（v0.13.6 の Result。組は現れ終わると原点・等倍）
     const rects = s.children.list.filter((x) => x.type === 'Rectangle' && x.visible && x.input && x.width < gw * 0.9);
-    for (const t of s.children.list) {
+    for (const t of list) {
       if (t.type !== 'Text' || !t.visible || t.alpha === 0 || t.text === '') continue;
       texts++;
       const label = `${key}: ${JSON.stringify(t.text.slice(0, 60))}`;
@@ -406,15 +407,21 @@ async function runCase(browser, base, c, width) {
       const [op, arg] = st.split(':');
       if (op === 'run') await run(page, Number(arg));
       else if (op === 'audit') {
-        const r = await page.evaluate(auditPage, { scenes: SCENES, world: WORLD_SCENES, allowed: ALLOWED_JA });
-        bad.push(...r.out);
+        // v0.13.6: Result は表の面と戦闘記録の 2 回（重なり・余白・16 px・描かれていない行は result-page.mjs の resultFaults）
+        const result = await page.evaluate(() => window.__hl.resultFinish());
+        if (result) for (const x of await page.evaluate(() => window.__hl.resultFaults())) bad.push(`Result ${x}`);
+        for (const log of result ? [true, false] : [false]) {
+          if (result) await page.evaluate((v) => window.__hl.resultShow(v), log);
+          const r = await page.evaluate(auditPage, { scenes: SCENES, world: WORLD_SCENES, allowed: ALLOWED_JA });
+          bad.push(...r.out);
+          texts += r.texts;
+          if (r.texts === 0) bad.push('Text が 1 つも無い（画面に届いていない）');
+        }
         const b = await page.evaluate(briefBlocks, BRIEF_READ); // v0.13.5: 出撃準備は塊の名で読み、重なり・画面の端・16 px・右の柱も見る
         if (b.active) {
           bad.push(...b.bad);
           bottoms.push(b.blocks['brief-history']?.bottom ?? 0);
         }
-        texts += r.texts;
-        if (r.texts === 0) bad.push('Text が 1 つも無い（画面に届いていない）');
       } else if (op === 'tap') { if (!(await page.evaluate(tapNamed, { key: 'Title', name: arg }))) bad.push(`押せない ${arg}`); }
       else if (op === 'tap-field') { if (!(await page.evaluate(tapField, { key: 'Title', field: arg }))) bad.push(`押せない ${arg}`); }
       else if (op === 'tapf') { const [key, field] = [arg, st.split(':')[2]]; if (!(await page.evaluate(tapField, { key, field }))) bad.push(`押せない ${key}.${field}`); }

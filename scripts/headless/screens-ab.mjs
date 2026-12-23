@@ -7,6 +7,7 @@
 // 写さない歩（押す・遷移・呼ぶ）も戻り値を比べる（片方だけボタンが無い・押せないのも違い）。どちらかのページのエラー（pageerror・console の error）と歩の例外も件の失敗。
 // 時計: lib.mjs の偽の時計（rAF を止めて __hl.frame）に加えて、ページの Date.now を偽の時計から作る（Phaser の TweenManager は Date.now で進む＝自艇の沈む絵・帰投の輪の脈・魚雷のボタンの揺れが
 // 壁の時計に依らない。seed の無い sortieSeed も同じ値）。決まった待ち（sleep）は使わない。
+// v0.13.6: Result だけは行の集まり（文の中身）を比べる（置き方は brief-result と en-sweep が見る）。
 // 件の組（各 W。既定 W=1280,1560）:
 //   title/*   Title: 何も無い端末（日本のタブは閉じている）・&unlock（米 → 日本 → 米）・&store=1&raidopen&points（左上のストアと殴り込み。届いた面は localStorage の写し）・
 //             &achieved=all:hardhist（✓ 達成・金の杯・達成 n/N）・&sorties=6 で難易度・史実モード・見越し点マーカー・音・曲を 1 回ずつ押す（日本のタブでも）・
@@ -112,11 +113,14 @@ function sxInit(cfg) {
       const nth = sx.caps++;
       if (cfg.mutate === -1 || cfg.mutate === nth) {
         for (const k of keys) {
-          const t = sx.sc(k).children.list.find((o) => o.type === 'Text' && o.visible);
+          const s = sx.sc(k);
+          // v0.13.6: 新しい Result は戦闘記録の見出しの字に足す（行の集まりは描いた字と照らして作る）
+          const t = k === 'Result' && window.__hl.resultFinish() ? window.__hl.flat(k).map((x) => x.o).find((o) => o.type === 'Text' && o.text === s.view.doc.headLine) : s.children.list.find((o) => o.type === 'Text' && o.visible);
           if (t) t.setText(`${t.text}X`);
         }
       }
-      const parts = keys.map((k) => JSON.stringify(window.__hl.objects(k, { paused: true, shapes: true })));
+      // v0.13.6: Result は置き方を作り直したので、物でなく行の集まりを比べる（result-page.mjs の resultLines。古い画面は出ている字・新しい画面は描いた切れ端をつないだ元の行）
+      const parts = keys.map((k) => JSON.stringify(k === 'Result' ? window.__hl.resultLines().map((text) => ({ type: 'Text', text, v: true })) : window.__hl.objects(k, { paused: true, shapes: true })));
       sx.last = { point, keys, parts };
       return { point, keys, h: parts.map((p) => window.__hl.fnv(p)), cover: sx.cover(keys) };
     },
@@ -370,7 +374,7 @@ const tap = (key, spec) => ['tap', key, spec];
 const goto = (key, data) => ['goto', key, data];
 const call = (key, fn, args = []) => ['call', key, fn, args];
 const until = (cond, max, dt0 = false) => ['until', cond, max, dt0];
-/** ボタンの遅れ（MENU_INPUT_DELAY_MS 300・RESULT_INPUT_DELAY_MS 400）より長く回す */
+/** ボタンの遅れ（MENU_INPUT_DELAY_MS 300・RESULT_INPUT_DELAY_MS 700＝v0.13.6）より長く回す */
 const SETTLE = 30;
 const sortie = (missionId, seed, hard, historical) => ({ missionId, seed, raid: false, choice: 0, stayHit: false, hard, historical });
 

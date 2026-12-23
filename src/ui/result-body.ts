@@ -7,7 +7,7 @@
 // v0.8.0 S4: 海峡の夜（us_04）は魚雷の枝の後ろにレーダーと列の通過の 1 行ずつ（ui/radar-result・strait-result。20 px・KPI の色）。鍵の無い任務は今までの行のまま。v0.8.1 S4: 止まった艦の任務（us_06）の 1 行（ui/anchor-result）。
 // v0.8.2 S4: 報告の任務（us_05）の 2 行（ui/recon-result。レーダーの行の後）。v0.8.5 S4: 救助の任務（us_07）は米PT の枝の代わりに 4 行（ui/rescue-result）。
 // v0.10.0 S0b Part B: 史実モードで敵の銃撃に壊された魚雷のある夜だけ、魚雷の枝の 1 行目の下に「敵の銃撃で爆発した魚雷 N 本」（ui/torpedo-defense-lines）。1 行目の「発射」はその本数も数える（「未発射」に入れない）。
-// 返すのは行の並びだけで、y の足し方・画面の幅への縮め（line() の閉包）は scene に残す。Phaser も DOM を読む config も使わない（tests から型検査ごと読める）。
+// 返すのは行の並びだけで、置き方は持たない（v0.13.6 から ui/result-doc が色で経過とくわしい記録に分け、px と sectionAfter は使わない）。Phaser も DOM を読む config も使わない（tests から型検査ごと読める）。
 import { HUD_COLOR_STRONG, HUD_FONT_HEADING_PX, HUD_FONT_STATUS_PX, HUD_FONT_STEP_PX } from '../config/hud-text-config';
 import { HUD_COLOR_KPI, RESULT_CAMPAIGN_KPI_JA, RESULT_CUSTOM_KPI_JA, RESULT_HISTORICAL_KPI_JA } from '../config/result-text-config';
 import type { BandSummary } from '../core/hit-rate';
@@ -30,7 +30,7 @@ import type { ArmsResult, BargeResult, ConvoyResult, EngineResult, EvacResult, G
 import { straitResultLineJa, type StraitResult } from './strait-result';
 import { torpedoDefenseResultLineJa } from './torpedo-defense-lines';
 
-/** 本文の 1 行: 文・字の大きさ px・色（undefined なら hudTextStyle の既定の色）・後ろに節の間（RESULT_SECTION_GAP）を足すか（行の間 RESULT_LINE_GAP はいつも） */
+/** 本文の 1 行: 文・字の大きさ px・色（undefined なら hudTextStyle の既定の色）・後ろに節の間を足すか（字の大きさと節は v0.13.5 までの 1 列の Result の置き方。v0.13.6 からは色だけを読む） */
 export interface ResultBodyLine { text: string; px: number; color: string | undefined; sectionAfter: boolean }
 
 /** 本文が読む Result の材料（scenes/result-scene の MissionResult がそのまま満たす。result-scene は Phaser を import するので構造の型で読む） */
@@ -158,15 +158,4 @@ function resultTorpedoBodyLinesJa(r: ResultBodySource): ResultBodyLine[] {
     if (r.recon) for (const l of [reconReportLineJa(r.recon), reconFleetLineJa(r.recon)]) line(l, HUD_FONT_STATUS_PX, HUD_COLOR_KPI); // 報告の任務（v0.8.2 S4。us_05）: 報告と艦隊の 2 行
   }
   return out;
-}
-
-/**
- * 本文を角のボタンの上に収める（v0.6.8 レビュー ux-result-height-arms: 暴風・味方機・水上機・KPI 4 帯・兵装の 1 行の us_02 で最後の行が 673 まで下り、暴風の行が両方のボタンに重なった）。
- * n 行（0 行目は見出し）の最後の行の下端 lastBottom が limitY を超えた分を、i 行目は over·i/(n − 1) だけ上げる（見出しは動かさず、行の間がみな同じだけ縮む）。超えなければ 0（今までの位置のまま）。
- * scene が作るときに 1 回だけ呼ぶ（毎フレームの処理は無い）
- */
-export function resultFitLiftPx(i: number, n: number, lastBottom: number, limitY: number): number {
-  const over = lastBottom - limitY;
-  if (!(over > 0) || n < 2 || i <= 0) return 0;
-  return (over * Math.min(i, n - 1)) / (n - 1);
 }

@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { gameData, getScoringParams } from '../src/config/game-data';
 import { HUD_FONT_HEADING_PX, HUD_FONT_STATUS_PX, HUD_FONT_STEP_PX } from '../src/config/hud-text-config';
-import { RESULT_TROPHY_LABEL_PX } from '../src/config/trophy-config';
+import { RESULT_UI, resultIdentJa } from '../src/config/result-layout-config';
 import { DAWN_AIR_ENEMY, DAWN_AIR_NONE, DAWN_AIR_OWN, createDawnResult, type DawnResult } from '../src/core/dawn-air';
 import { FF_CHALLENGE, FF_DONE, FF_IDLE, FF_OUT_CANCELLED, FF_OUT_GAVE_UP, FF_OUT_IDENTIFIED } from '../src/core/friendly';
 import { tallyEntriesEn, tallyEntriesJa } from '../src/core/kpi-record';
@@ -16,7 +16,7 @@ import type { MissionEndReason } from '../src/core/mission-flow';
 import { computeScore } from '../src/core/scoring';
 import { SP_OUT_BOMBED, SP_OUT_CANCELLED, SP_OUT_LOST, SP_OUT_NONE } from '../src/core/seaplane';
 import { RAID_DISPERSE, RAID_STAY, directSortie, raidResultLine, raidResultLineEn, type RaidParams, type Sortie } from '../src/core/sortie';
-import { KPI_EN, RESULT_BUTTONS_EN } from '../src/i18n/en/result';
+import { KPI_EN, RESULT_BUTTONS_EN, RESULT_SCREEN_EN } from '../src/i18n/en/result';
 import { STORE_NAME_EN } from '../src/i18n/en/store';
 import { armsResultLineEn, armsResultLineJa } from '../src/ui/arms-lines';
 import { dawnResultLine } from '../src/ui/dawn-lines';
@@ -27,8 +27,8 @@ import { rescueHeadingEn, rescueHeadingJa } from '../src/ui/rescue-result';
 import { resultBodyLines } from '../src/ui/result-body';
 import { resultBodyLinesEn } from '../src/ui/result-body-en';
 import { REASON_LABEL, resultConditionEn, resultConditionJa, resultHeadingEn, resultHeadingJa } from '../src/ui/result-heading';
-import { resultHeadLineJa, resultPointsLineJa, resultScoreLineJa, resultTailLinesJa } from '../src/ui/result-lines';
-import { resultFriendlyLineEn, resultHeadLineEn, resultPointsLineEn, resultScoreLineEn, resultShipsEn, resultTailLinesEn, seaplaneResultLineEn } from '../src/ui/result-lines-en';
+import { resultHeadLineJa, resultPointsLineJa, resultScoreLineJa } from '../src/ui/result-lines';
+import { resultFriendlyLineEn, resultHeadLineEn, resultPointsLineEn, resultScoreLineEn, resultShipsEn, seaplaneResultLineEn } from '../src/ui/result-lines-en';
 import type { ArmsResult } from '../src/ui/result-types';
 import { rewardResultEn, storeResultPartEn, storeResultPartJa } from '../src/ui/store-texts';
 import { missionScoreInput } from '../src/systems/mission-score';
@@ -37,6 +37,7 @@ import { setLang } from '../src/i18n/lang';
 import { LD_DONE } from '../src/core/landing';
 import { missionAchieveEn } from '../src/config/briefing-data';
 import { textWidthPx } from './pt-ui-kit';
+import { resultTailLinesEn, resultTailLinesJa } from './result-nights-kit';
 
 const src = (f: string): string => readFileSync(join(__dirname, '..', 'src', f), 'utf8');
 const numConst = (file: string, name: string): number => Number(new RegExp(`(?:export )?const ${name} = ([\\d.]+);`).exec(src(file))![1]);
@@ -408,23 +409,29 @@ describe('置き場（ボタン・杯・ソース）', () => {
     const rs = src('scenes/result-scene.ts');
     expect(rs).toContain('title: pick(RESULT_LIST_JA, RESULT_BUTTONS_EN.list)');
     expect(rs).toContain('sub: pick(RESULT_RETRY_SUB_JA, RESULT_BUTTONS_EN.retrySub)');
+    // v0.13.6 の新しい語: 字の種類・ボタンの幅（320 − 2 × 32）に 16 px 以上で入る・日本語と同じ数
+    for (const s of Object.values(RESULT_SCREEN_EN)) expect(typeof s === 'string' ? s : s(2, 7, 'Stop the Tokyo Express')).toMatch(ALLOWED);
+    for (const [s, px] of [[RESULT_SCREEN_EN.log, 28], [RESULT_SCREEN_EN.close, 28], [RESULT_SCREEN_EN.logSub, 18], [RESULT_SCREEN_EN.listSub, 18], [RESULT_BUTTONS_EN.retrySub, 18]] as const) expect(16 / px, s).toBeLessThanOrEqual((320 - 2 * 32) / textWidthPx(s, px));
+    expect(digits(RESULT_SCREEN_EN.ident(2, 7, 'x'))).toEqual(digits(resultIdentJa(2, 7, 'x')));
   });
   it('scene は文を持たない（日本語は ui/result-lines・英語は ui/result-lines-en・ui/result-body-en を isEn() で選ぶ）', () => {
     const rs = src('scenes/result-scene.ts');
     const code = rs.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
     expect(code).not.toMatch(/[　-〿぀-ヿ㐀-䶿一-鿿＀-￯]/);
+    const vd = src('ui/result-view-data.ts'); // v0.13.6: 文書の組み立ては ui/result-view-data（字は持たない）
+    expect(vd.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')).not.toMatch(/[　-〿぀-ヿ㐀-䶿一-鿿＀-￯]/);
     for (const pair of [
       'isEn() ? resultHeadLineEn(r, achieved, hardV) : resultHeadLineJa(r, achieved, hardV)',
       'isEn() ? resultBodyLinesEn(r, hardV) : resultBodyLines(r, hardV)',
       'isEn() ? resultScoreLineEn(r, score) : resultScoreLineJa(r, score)',
       'isEn() ? resultPointsLineEn(r, score, scoringParams) : resultPointsLineJa(r, score, scoringParams)',
-      'isEn() ? resultTailLinesEn(r, score, scoringParams) : resultTailLinesJa(r, score, scoringParams)',
-    ]) expect(rs).toContain(pair);
+      'isEn() ? resultTailRowsEn(r, score, scoringParams) : resultTailRowsJa(r, score, scoringParams)',
+    ]) expect(vd).toContain(pair);
     expect(src('systems/kpi-storage.ts')).toContain('byBand: isEn() ? tallyEntriesEn(t, data.hitRateModel.kpi_by_range) : tallyEntriesJa(t, data.hitRateModel.kpi_by_range),');
     expect(src('systems/mission-telemetry.ts')).toContain('raidLine: isEn() ? raidResultLineEn(w.sortie, w.setup.raid, startFireS) : raidResultLine(w.sortie, w.setup.raid, startFireS),');
   });
   it('杯の 1 行（Briefing と同じ語）は 1 行の大きさで収まる', () => {
-    expectEn('Hard · Hist. · Default', RESULT_TROPHY_LABEL_PX);
+    expectEn('Hard · Hist. · Default', RESULT_UI.TROPHY_PX);
     expect([HUD_FONT_STEP_PX, HUD_FONT_HEADING_PX, HUD_FONT_STATUS_PX]).toEqual([24, 20, 20]);
   });
 });

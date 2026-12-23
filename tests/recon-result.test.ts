@@ -111,7 +111,7 @@ describe('材料（reconResultPart）と得点・本文・見出し', () => {
     const ships = { shipsTotal: 7, shipsSunk: 1, transportEnabled: false, transportSunk: false, dawn: { shipsWithdrawn: 0, transportWithdrawn: false } };
     expect(resultShipsJa({ ...ships, recon: R0 })).toBe('艦隊: 撃沈 1/7');
     expect(resultShipsJa(ships)).toBe('駆逐艦: 撃沈 1/7');
-    const rs = code('src/scenes/result-scene.ts');
+    const rs = code('src/ui/result-view-data.ts'); // v0.13.6: 文書の組み立て
     const rl = code('src/ui/result-lines.ts'); // v0.11.0 S3b: 見出し・得点の行の文は ui/result-lines
     expect(rl).toContain('r.evac !== undefined, r.anchor !== undefined || r.recon !== undefined)) + resultCustomTagJa(r.sortie);'); // v0.9.0 S1: 後ろにカスタムの印（デフォルトは ''）
     expect(code('src/systems/mission-score.ts')).toContain('...(r.recon ? { shipKills: r.recon.shipKills } : {}),'); // v0.9.0: 得点の材料は systems/mission-score

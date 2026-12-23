@@ -114,12 +114,15 @@ describe('Result の見出しの頭の語と達成の条件', () => {
 });
 
 describe('配線（ソース）', () => {
-  it('Result: 見出しの色は達成で分け、未達だけ見出しの下に達成の条件の 1 行', () => {
+  it('Result: 判定の語・線・金のボタンは達成で分け、未達だけ達成の条件の 1 行（v0.13.6: 達成は金・未達は赤。戦闘記録の見出しは今までの青と警告の色）', () => {
+    const vd = src('ui/result-view-data.ts');
+    expect(vd).toContain('const achieved = sortieAchieved(r);');
+    expect(vd).toContain("cond: achieved ? '' : isEn() ? resultConditionEn(missionAchieveEn(base, id, hardV)) : resultConditionJa(missionAchieveJa(base, id, hardV)),"); // v0.11.0 S3b: 英語は Briefing の Success の文
+    expect(src('ui/result-log.ts')).toContain('d.headLine, 24, d.achieved ? HOME_COLOR_TEXT : HUD_COLOR_WARN,');
+    expect(src('ui/result-front.ts')).toContain("K.word[d.achieved ? 'achieved' : 'unmet']");
     const rs = src('scenes/result-scene.ts');
-    expect(rs).toContain('const achieved = sortieAchieved(r);');
-    expect(rs).toContain('HUD_FONT_SPEED_PX, achieved ? HOME_COLOR_TEXT : HUD_COLOR_WARN);');
-    expect(rs).toContain("const cond = achieved ? '' : isEn() ? resultConditionEn(missionAchieveEn(base, r.sortie.missionId, hardV)) : resultConditionJa(missionAchieveJa(base, r.sortie.missionId, hardV));"); // v0.11.0 S3b: 英語は Briefing の Success の文
-    expect(rs).toContain('if (cond) line(cond, HUD_FONT_HEADING_PX);');
+    expect(rs).toContain('skin: doc.achieved ? TITLE_SKIN_GOLD : TITLE_SKIN_GLASS'); // 任務一覧
+    expect(rs).toContain('skin: doc.achieved ? TITLE_SKIN_GLASS : TITLE_SKIN_GOLD'); // もう一度
     expect(src('ui/rescue-result.ts')).toContain('return resultHeadingJa(sortieAchieved(m), m.reason,');
     expect(rs.split('\n').length).toBeLessThanOrEqual(301);
   });

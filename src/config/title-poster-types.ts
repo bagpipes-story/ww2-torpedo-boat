@@ -58,6 +58,8 @@ export interface PosterShip {
   tilt?: number;
   /** 波（0 = 止まっている・1 = 全速） */
   wake?: number;
+  /** 乗員の影と、その後ろの銃を描かない（Result の沈む艇） */
+  empty?: boolean;
 }
 
 export interface PosterBeam {

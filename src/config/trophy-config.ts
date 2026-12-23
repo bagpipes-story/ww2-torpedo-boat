@@ -25,20 +25,6 @@ export function briefTrophyJa(hard: boolean): string {
   return hard ? BRIEF_TROPHY_HARD_JA : BRIEF_TROPHY_JA;
 }
 
-/**
- * Result の杯（v0.9.0 IP5。ユーザーの言葉「（任務終了時の画面も同じ）」）: この出撃が頑張った証の形で達成した時だけ（core/achieved-record の sortieTrophy）、見出しのすぐ下に
- * Briefing と同じ文（RESULT_TROPHY_LABEL_PX・TROPHY_TEXT_COLOR）を 1 行。杯（RESULT_TROPHY_PX）は字の左に RESULT_TROPHY_GAP_X、杯と字の組を画面の中央にそろえる
- */
-export const RESULT_TROPHY_PX = 30;
-export const RESULT_TROPHY_LABEL_PX = 22;
-export const RESULT_TROPHY_GAP_X = 8;
-
-/** Result の杯の置き場（論理 px）: cx は行の中央、textW は字の幅。字の中央 textCx（原点 0.5 の x）と杯の左端 iconX */
-export function resultTrophyLayout(cx: number, textW: number): { textCx: number; iconX: number } {
-  const textCx = cx + (RESULT_TROPHY_PX + RESULT_TROPHY_GAP_X) / 2;
-  return { textCx, iconX: textCx - textW / 2 - RESULT_TROPHY_GAP_X - RESULT_TROPHY_PX };
-}
-
 /** Result の 1 行（ご褒美を渡した出撃だけ。names はご褒美の名） */
 export function rewardResultJa(names: readonly string[]): string {
   return `ご褒美: ${names.join('・')} を手に入れた`;

@@ -137,7 +137,7 @@ export function abRun(o) {
   if (o.result) {
     for (let i = 0; i < 60 * 30 && hl.active('Mission'); i++) { hl.steer(NaN, 0); hl.frame(o.frameMs); }
     for (let i = 0; i < 30; i++) hl.frame(o.frameMs);
-    result = hl.active('Result') ? hl.texts('Result') : ['(Result なし)'];
+    result = hl.active('Result') ? hl.resultLines() : ['(Result なし)']; // v0.13.6: 行の集まり（置き方は比べない。result-page.mjs）
     hashes.push(hl.fnv(JSON.stringify(result)));
     frames.push(JSON.stringify(result));
   }

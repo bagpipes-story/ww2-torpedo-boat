@@ -39,7 +39,7 @@ export function glow(ctx: PosterCtx, x: number, y: number, r: number, c: number,
   ctx.restore();
 }
 
-function paintSky(ctx: PosterCtx, s: PosterSpec, p: PosterPalette): void {
+export function paintSky(ctx: PosterCtx, s: PosterSpec, p: PosterPalette): void {
   const h = s.horizon;
   const g = ctx.createLinearGradient(0, 0, 0, h);
   g.addColorStop(0, rgba(p.skyTop, 1));
@@ -59,7 +59,7 @@ function paintSky(ctx: PosterCtx, s: PosterSpec, p: PosterPalette): void {
 }
 
 /** 月（lit は光る割合 0〜1。欠けは空の色の円で） */
-function paintMoon(ctx: PosterCtx, s: PosterSpec, p: PosterPalette): void {
+export function paintMoon(ctx: PosterCtx, s: PosterSpec, p: PosterPalette): void {
   const m = s.moon;
   if (!m) return;
   ctx.save();
@@ -84,7 +84,7 @@ function paintMoon(ctx: PosterCtx, s: PosterSpec, p: PosterPalette): void {
   ctx.restore();
 }
 
-function paintClouds(ctx: PosterCtx, s: PosterSpec, p: PosterPalette): void {
+export function paintClouds(ctx: PosterCtx, s: PosterSpec, p: PosterPalette): void {
   const rnd = posterRng(s.seed + 11);
   for (let b = 0; b < s.clouds; b++) {
     const cx = rnd() * POSTER_W;
@@ -116,7 +116,7 @@ function canopy(x: number, seed: number): number {
 }
 
 /** 島と山の影（far 0 = 手前の濃い影 … 1 = 遠くの霞） */
-function paintRidges(ctx: PosterCtx, s: PosterSpec, p: PosterPalette): void {
+export function paintRidges(ctx: PosterCtx, s: PosterSpec, p: PosterPalette): void {
   for (const r of s.ridges) {
     const rnd = posterRng(r.seed);
     const ph = [rnd() * 6.28, rnd() * 6.28, rnd() * 6.28, rnd() * 6.28, rnd() * 6.28];
@@ -164,42 +164,53 @@ function paintRidges(ctx: PosterCtx, s: PosterSpec, p: PosterPalette): void {
 
 /** 海: 奥から手前へ細い光の筋を置き、灯り（月・炎・探照灯）の下ほど強く光らせる＝照り返しが勝手にできる */
 export function paintSea(ctx: PosterCtx, s: PosterSpec, p: PosterPalette): void {
+  for (const f of seaSteps(ctx, s, p, [])) f();
+}
+
+/** 海を描く仕事の並び（v0.13.6。cuts は奥 0〜手前 1 の切れ目。乱数は続きから引くので、どう切っても paintSea と同じ画素） */
+export function seaSteps(ctx: PosterCtx, s: PosterSpec, p: PosterPalette, cuts: readonly number[]): (() => void)[] {
   const h = s.horizon;
-  const g = ctx.createLinearGradient(0, h, 0, POSTER_H);
-  g.addColorStop(0, rgba(p.seaFar, 1));
-  g.addColorStop(0.3, rgba(p.seaMid, 1));
-  g.addColorStop(1, rgba(p.seaNear, 1));
-  ctx.fillStyle = g;
-  ctx.fillRect(0, h, POSTER_W, POSTER_H - h);
   const rnd = posterRng(s.seed + 23);
   const lights: PosterLight[] = [...s.lights];
   if (s.moon) lights.push({ x: s.moon.x, c: 0xc9d8ee, a: 0.55 * s.moon.lit + 0.25, w: 46 });
   const depth = POSTER_H - h;
   let y = h + 2;
-  while (y < POSTER_H) {
-    const t = (y - h) / depth;
-    const n = Math.round(74 - 46 * t);
-    for (let i = 0; i < n; i++) {
-      const x = rnd() * POSTER_W;
-      const len = (7 + 34 * rnd()) * (0.35 + 2.2 * t);
-      const th = 0.7 + 2.6 * t * rnd();
-      const yy = y + rnd() * (3 + 9 * t);
-      const up = rnd() > 0.45;
-      ctx.fillStyle = up ? rgba(p.seaGlint, 0.05 + 0.13 * rnd()) : rgba(p.seaDark, 0.1 + 0.2 * rnd());
-      wave(ctx, x, yy, len, th);
-    }
-    for (const l of lights) {
-      const m = Math.round(7 + 9 * l.a);
-      for (let i = 0; i < m; i++) {
-        const spread = l.w * (0.55 + 2.4 * t);
-        const x = l.x + (rnd() + rnd() + rnd() - 1.5) * 1.15 * spread;
-        const fall = Math.max(0, 1 - (l.reach ? t / l.reach : t * 0.72));
-        ctx.fillStyle = rgba(l.c, l.a * fall * (0.16 + 0.5 * rnd()));
-        wave(ctx, x, y + rnd() * (3 + 9 * t), (6 + 24 * rnd()) * (0.4 + 1.5 * t), 0.8 + 2 * t * rnd());
+  const base = (): void => {
+    const g = ctx.createLinearGradient(0, h, 0, POSTER_H);
+    g.addColorStop(0, rgba(p.seaFar, 1));
+    g.addColorStop(0.3, rgba(p.seaMid, 1));
+    g.addColorStop(1, rgba(p.seaNear, 1));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, h, POSTER_W, POSTER_H - h);
+  };
+  const rows = (to: number): void => {
+    while (y < to) {
+      const t = (y - h) / depth;
+      const n = Math.round(74 - 46 * t);
+      for (let i = 0; i < n; i++) {
+        const x = rnd() * POSTER_W;
+        const len = (7 + 34 * rnd()) * (0.35 + 2.2 * t);
+        const th = 0.7 + 2.6 * t * rnd();
+        const yy = y + rnd() * (3 + 9 * t);
+        const up = rnd() > 0.45;
+        ctx.fillStyle = up ? rgba(p.seaGlint, 0.05 + 0.13 * rnd()) : rgba(p.seaDark, 0.1 + 0.2 * rnd());
+        wave(ctx, x, yy, len, th);
       }
+      for (const l of lights) {
+        const m = Math.round(7 + 9 * l.a);
+        for (let i = 0; i < m; i++) {
+          const spread = l.w * (0.55 + 2.4 * t);
+          const x = l.x + (rnd() + rnd() + rnd() - 1.5) * 1.15 * spread;
+          const fall = Math.max(0, 1 - (l.reach ? t / l.reach : t * 0.72));
+          ctx.fillStyle = rgba(l.c, l.a * fall * (0.16 + 0.5 * rnd()));
+          wave(ctx, x, y + rnd() * (3 + 9 * t), (6 + 24 * rnd()) * (0.4 + 1.5 * t), 0.8 + 2 * t * rnd());
+        }
+      }
+      y += 3 + 11 * t;
     }
-    y += 3 + 11 * t;
-  }
+  };
+  return [...cuts, 1].map((c, i) => () => { if (i === 0) base();
+  rows(h + depth * c); });
 }
 
 /** 波の 1 筋（両端が細い） */
