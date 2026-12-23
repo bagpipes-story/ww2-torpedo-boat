@@ -55,8 +55,10 @@ export function briefBlocks(o) {
   const go = s.go && s.go.rect;
   const railX = go ? go.x - go.originX * go.width : W;
   const chart = s.children.list.find((x) => x.type === 'Image' && x.texture.key === 'tex-brief-chart');
-  const railTop = chart ? chart.y : 0;
-  if (!go || !chart) bad.push('「出撃」か海図が無い');
+  const raid = s.options && s.options.length > 0; // 港内空襲の 2 択の夜は海図の所に警報の札
+  const railTop = chart ? chart.y : 104;
+  if (!go || !chart !== !!raid) bad.push('「出撃」か海図（2 択の夜は警報の札）が無い');
+  if (raid && !all.some((r) => r.name === 'brief-raid')) bad.push('警報の見出しが無い');
   for (const r of all) if ((r.left + r.right) / 2 < railX && r.bottom > railTop && r.right > railX - 6) bad.push(`右の柱へ入る ${JSON.stringify(r.text.slice(0, 40))}（右端 ${r.right.toFixed(0)}・柱 ${railX.toFixed(0)}）`);
   const blocks = {};
   for (const n of o.names) {

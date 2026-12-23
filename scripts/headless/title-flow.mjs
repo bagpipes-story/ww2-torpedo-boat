@@ -1,5 +1,5 @@
 // 任務の選択画面（v0.13.3）の流れの試し: 本当のマウスの押しと払いで、札を選ぶ → もう一度押すと出撃準備・「出撃準備」・戻ると同じ任務・払うと前後の任務・端では動かない・
-// 鍵のかかったタブは押せない・難易度で達成の条件の文が替わる・達成すると次の任務へ進む・Title を出ると大きい絵を持たない。最後に重さ（開く・選ぶ・1 コマ）。
+// 鍵のかかったタブは押せない・難易度で達成の条件の文が替わる・達成すると次の任務へ進む・Title を出る時は選んだ任務の大きい絵だけを出撃準備へ渡す（v0.13.5。brief-flow.mjs がその先を見る）。最後に重さ（開く・選ぶ・1 コマ）。
 // 画面は iPhone 15 横（852 × 393・3 倍。W=1280 は SE）と同じ大きさ＝論理の座標と CSS の座標が違う所も通す。
 // 実行: SITE=<site> [W=1560] node scripts/headless/title-flow.mjs（落ちた項目があれば 1 で終わる）
 import { chromium, openGame, serve, VIEWPORTS } from './lib.mjs';
@@ -44,7 +44,7 @@ const back = async (page) => { await page.evaluate(() => window.__game.scene.get
   await click(page, 'rows.2');
   s = await state(page);
   check(s.briefing && s.brief === 'us_03', `選んでいる札をもう一度で出撃準備: ${JSON.stringify(s)}`);
-  check(s.heroTex === 0 && s.cardTex === 7, `Title を出ると大きい絵を消し、札の絵は残す: ${s.heroTex}・${s.cardTex}`);
+  check(s.heroTex === 2 && s.cardTex === 7, `出撃準備へは選んだ任務の大きい絵だけを渡し（v0.13.5。描き直さない）、札の絵は残す: ${s.heroTex}・${s.cardTex}`);
   await back(page);
   s = await state(page);
   check(s.title && s.index === 2, `戻ると同じ任務: ${JSON.stringify(s)}`);

@@ -137,6 +137,7 @@ if (FLOW === 'title') {
   await page.waitForFunction(() => window.__game.scene.isActive('Briefing'), null, { timeout: 10000 });
   await sleep(600);
   note('Briefing（最初の行のタップの後）', await page.evaluate(readState));
+  await page.waitForFunction(() => window.__game.scene.getScene('Briefing').go?.armed === true, null, { timeout: 30000 }); // 押せるまで（作りの重いコマの間は 300 ms の時計が遅れる。v0.13.5）
   await tap('Briefing', '出撃');
 } else {
   await page.goto(`${sv.base}?debug&nosw&mission=${MISSION}&seed=1${process.env.Q ? `&${process.env.Q}` : ''}`);
