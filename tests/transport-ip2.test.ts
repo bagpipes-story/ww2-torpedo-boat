@@ -1,5 +1,5 @@
 // v0.9.1 IP2（実機 2 回目のユーザーの要望 2026-12-01 の 4 つ）: (1) 炎上（中破＝沈む溜まりの半分）と撃沈が離れる（炎上から 5 秒の内に沈む夜は少ない・沈む文に「炎上」を入れない）、
-// (2) 中破の煙の点（core/damage-smoke。沈む本数 2 以上で命中が半分以上・輸送船は砲の炎上）と絵だけの揺れ（乱数を引かない hash）、(3) 輸送船の近くの機銃（enemies.json の close_guns・
+// (2) 中破の点（沈む本数 2 以上で命中が半分以上・輸送船は砲の炎上。v0.13.1 IP6 から core/ship-damage の 3 段階の 2 段目）と煙の絵だけの揺れ（core/damage-smoke。乱数を引かない hash）、(3) 輸送船の近くの機銃（enemies.json の close_guns・
 // config/transport-mg-data・core/gunnery の firesWhenSighted と minDispersionM。300 m の内で見つけていれば照らされなくても撃つ・撃つまで乱数を引かない・煙幕への乱射はしない・
 // ほかの砲は今のまま）、(4) 艦を撃っている状態の文は無い（tests/arms-lines）。
 import { describe, expect, it } from 'vitest';
@@ -9,11 +9,12 @@ import { getBoatShipEffective, getLoadout } from '../src/config/loadout-data';
 import { FIXED_STEP_S } from '../src/config/step-config';
 import { getTransportCloseGuns, withCloseGuns } from '../src/config/transport-mg-data';
 import type { BoatState } from '../src/core/boat-motion';
-import { damageSmokeAlpha, damageSmokeRadiusM, smokeHash01, torpedoHalfDamaged } from '../src/core/damage-smoke';
+import { damageSmokeAlpha, damageSmokeRadiusM, smokeHash01 } from '../src/core/damage-smoke';
 import { createGunBattery, stepGunBatteryOf, type GunEvents } from '../src/core/gun-battery';
 import { createGunneryState, updateGuns, type GunneryParams } from '../src/core/gunnery';
 import { createMagazine, magazineSpend, magazineTick } from '../src/core/magazine';
 import { SeededRng } from '../src/core/rng';
+import { SHIP_DAMAGE_MEDIUM, shipDamageStage } from '../src/core/ship-damage';
 import { createSmokeBarrageState, smokeBarrageParamsFromData, stepSmokeBarrage, type SmokeBarrageDataRecord } from '../src/core/smoke-barrage';
 import { TG_NONE, TRANSPORT_GUNFIRE_SEED_OFFSET, createTransportGunfire, hitTransportWithGun, transportGunfireParamsFromData } from '../src/core/transport-gunfire';
 import { buildWorldSetup } from '../src/systems/world-setup';
@@ -73,12 +74,13 @@ describe('(1) 炎上と撃沈が離れる', () => {
   });
 });
 
-describe('(2) 中破の煙', () => {
-  it('中破の点: 沈む本数 2 以上で命中が半分以上（駆逐艦 1/2・重巡 2/3・戦艦 3/6）。1 本で沈む艦は魚雷では中破にならない', () => {
-    expect([0, 1].map((h) => torpedoHalfDamaged(h, 2))).toEqual([false, true]);
-    expect([1, 2].map((h) => torpedoHalfDamaged(h, 3))).toEqual([false, true]);
-    expect([2, 3].map((h) => torpedoHalfDamaged(h, 6))).toEqual([false, true]);
-    expect([0, 1].map((h) => torpedoHalfDamaged(h, 1))).toEqual([false, false]);
+describe('(2) 中破の煙（v0.13.1 IP6 から小破・中破・大破の 3 段階＝tests/ship-damage）', () => {
+  it('中破の点は今も同じ: 沈む本数 2 以上で命中が半分以上（駆逐艦 1/2・重巡 2/3・戦艦 3/6）。1 本で沈む艦は魚雷では中破にならない（当たれば沈む）', () => {
+    const medium = (h: number, n: number): boolean => shipDamageStage(h, n, 0) >= SHIP_DAMAGE_MEDIUM;
+    expect([0, 1].map((h) => medium(h, 2))).toEqual([false, true]);
+    expect([1, 2].map((h) => medium(h, 3))).toEqual([false, true]);
+    expect([2, 3].map((h) => medium(h, 6))).toEqual([false, true]);
+    expect(medium(0, 1)).toBe(false);
     const hits = (id: string): number => rec(id)['torpedo_hits_to_sink'] as number;
     expect(['ijn_destroyer', 'ijn_cruiser_mogami', 'ijn_battleship_fuso'].map(hits)).toEqual([2, 3, 6]);
   });
@@ -95,12 +97,9 @@ describe('(2) 中破の煙', () => {
     expect(damageSmokeAlpha(0.5, 0.6, 0.12, 0.3, 0.3)).toBe(0);
   });
   it('絵だけ: 世界の乱数・Math.random を使わず、update で確保しない（core と systems の持ち主）', () => {
-    for (const f of ['src/core/damage-smoke.ts', 'src/systems/damage-smoke-fx.ts', 'src/assets/damage-smoke-art.ts']) {
-      expect(code(f), f).not.toMatch(/Math\.random|SeededRng|new SeededRng/);
-    }
+    // 持ち主は v0.13.1 IP6 から systems/ship-damage-fx と ship-smoke-fx（同じ検査は tests/ship-damage）
+    expect(code('src/core/damage-smoke.ts')).not.toMatch(/Math\.random|SeededRng|new SeededRng/);
     expect(scanAllocations('src/core/damage-smoke.ts', []).bad).toEqual([]);
-    expect(scanAllocations('src/systems/damage-smoke-fx.ts', ['constructor', 'of', 'destroy']).bad).toEqual([]);
-    expect(code('src/config/damage-smoke-art-config.ts')).not.toMatch(/^import /m);
   });
 });
 

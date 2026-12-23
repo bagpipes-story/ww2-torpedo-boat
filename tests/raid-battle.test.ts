@@ -32,7 +32,7 @@ describe('触らなければ模擬と同じ夜（同じ stepRaidWorld・出来�
 });
 
 describe('夜明けの締め切りの知らせ（v0.10.3 IP2）', () => {
-  it('4 面（109 秒）の包囲連携: 待っていた隊が突撃した時に出来事「夜明けが近い」を夜に 1 回だけ書く（世界の dawnRushS と同じ秒）', () => {
+  it('4 面（111 秒。v0.13.1 IP7-2b で 109 → 111）の包囲連携: 待っていた隊が突撃した時に出来事「夜明けが近い」を夜に 1 回だけ書く（世界の dawnRushS と同じ秒）', () => {
     const b = new RaidBattle(raidSetup(4), raidForceOf(4, 2, 'envelop'), 1, createInputState());
     let rushEvents = 0;
     let seen = 0;

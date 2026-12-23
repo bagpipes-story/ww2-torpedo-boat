@@ -91,7 +91,8 @@ export function stepRaidTorpedoes(w: RaidWorld, dt: number, realDt: number): voi
       if (k === RAID_FLAGSHIP) w.flagshipHits++;
       if (owner < boatsN) w.squads[w.boats[owner]!.squad]!.hits++;
       if (s.hitsTaken >= s.kit.hitsToSink) raidSinkShip(w, s, false);
-      else if (rollMagazine(w.magazine, k, s.kit.magazine, s.hitsTaken, w.nowS, w.rng.magazine)) raidSinkShip(w, s, true);
+      // 弾薬庫の誘爆は魚雷の命中の本数で数える（v0.13.1 S2: 戦艦・重巡の砲の魚雷 1 本ぶん〔旗艦だけ〕は U-Q1 の「3 本目・4 本目の命中」に数えない）
+      else if (rollMagazine(w.magazine, k, s.kit.magazine, k === RAID_FLAGSHIP ? s.hitsTaken - w.flagGunTorpedoes : s.hitsTaken, w.nowS, w.rng.magazine)) raidSinkShip(w, s, true);
       break;
     }
   }

@@ -3,6 +3,8 @@
 // ほかの記録（艇・魚雷・艦）との突き合わせ（V-G2〜V-G6）は config/raid-data。例外は鍵を名指す日本語（ほかの *-data と同じ作法）。
 import { RAID_AIR_SORTIES_MAX, raidAirRuleFromData, raidFloatplanesFromData, raidFloatplanesGrow, type RaidAirRule, type RaidDataReader, type RaidFloatplaneGrowth, type RaidFloatplaneRule } from './raid-air-data';
 import { RAID_ENDLESS_SHIP_KEYS, raidEndlessEscorts, raidEndlessHitsAdd, raidEndlessNameJa, raidEndlessShipsFromData, raidEndlessSimFromData, raidEndlessTailK, type RaidEndlessShips, type RaidEndlessSim } from './raid-endless';
+import { raidDamageFromData, type RaidDamageRules } from './raid-damage';
+import { raidRefitsFromData, type RaidRefitRules } from './raid-refit';
 import { isMoonPhase, type MoonPhase } from './visibility';
 
 /**
@@ -77,6 +79,8 @@ export interface RaidRules {
     readonly start: { readonly x: number; readonly y: number; readonly headingDeg: number };
     readonly jitter: { readonly xM: number; readonly yM: number; readonly mirrorChance: number };
     readonly stationGainPerS: number; readonly stationSlackM: number; readonly retargetRatio: number; readonly turnAwayM: number; readonly shellPool: number;
+    /** v0.13.1 IP4-4（ユーザーの答え 2026-12-20「開戦7秒は撃たないに変更してください。」の後の「やっぱり開戦6秒は撃たないで進めてください」＝6）: 夜の始まりから敵の艦も味方の艦も撃たない実秒（w.nowS と比べる。0 なら前の夜のまま） */
+    readonly openFireS: number;
     /** v0.10.1 IP2: 味方の駆逐艦がいる夜の砲の組（主砲は記録の ship_guns・priority_gun_ids の砲は味方の駆逐艦を先に撃つ。core/raid-enemy-guns） */
     readonly shipFire: {
       readonly priorityGunIds: readonly string[]; readonly shellPool: number;
@@ -113,7 +117,11 @@ export interface RaidRules {
     readonly tubeArcDeg: readonly [number, number]; readonly tubePositions: readonly number[];
     /** v0.10.3 IP3（ユーザーの要望 2026-12-08「主砲での攻撃対象は敵駆逐艦（旗艦以外）としてください」）: 砲で撃つ艦の記録の id（旗艦は id に依らず撃たない。core/raid-ally） */
     readonly gunTargetIds: readonly string[];
+    /** v0.13.1 S2: 友軍艦の改装の段（軽巡・重巡・戦艦・水上機母艦とブラックキャット。core/raid-refit。駆逐艦の段は上の値のまま） */
+    readonly refits: RaidRefitRules;
   };
+  /** v0.13.1 IP7-2: 中破・大破の艦の速さと砲の発射の速さの倍率（敵の艦と味方の艦。core/raid-damage。8 つとも 1 なら効かない） */
+  readonly damage: RaidDamageRules;
   readonly bands: readonly RaidBand[];
   /**
    * v0.10.3（ユーザーの決め U-A10）: 帯と面の狙いを測る時に殴り込みの艇が持っている前提のストアの艇の装備（品の id。config/raid-loadout の raidSimData が写しに当てる。
@@ -129,7 +137,7 @@ const isObj = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !
 
 /** 鍵の表（V-G1: ちょうどこれ。source は design で始まる文） */
 const KEYS = {
-  root: ['$schema_note', 'version', 'sea', 'player', 'doctrines', 'enemy', 'stages', 'endless', 'allies', 'sim'],
+  root: ['$schema_note', 'version', 'sea', 'player', 'doctrines', 'enemy', 'stages', 'endless', 'allies', 'damage', 'sim'],
   sea: ['width_m', 'height_m', 'moon', 'duration_s', 'exit_margin_m', 'sink_s', 'source'],
   player: ['boat_id', 'torpedo_id', 'squads_max', 'boats_per_squad', 'squads_start', 'start_x_m', 'start_y_m', 'start_heading_deg', 'column_gap_m', 'follow_gain_per_s', 'follow_slack_m', 'fire_align_deg', 'ai_extinguish_s', 'smoke_pool', 'source'],
   doctrines: ['enabled', 'withdraw_speed01', 'attack_window_s', 'aim_error_full_deg', 'aim_error_silent_deg', 'assault', 'stealth', 'decoy', 'flank', 'auto', 'deadline', 'source'],
@@ -139,12 +147,12 @@ const KEYS = {
   flank: ['standoff_m', 'fire_range_m', 'envelop_wait_max_s', 'wave_interval_s', 'wave_window_s', 'source'],
   deadline: ['approach_factor', 'margin_s', 'source'],
   auto: ['decoy_min_squads', 'assault_below_s', 'envelop_min_escorts', 'switch_detected_s', 'switch_to', 'source'],
-  enemy: ['start', 'jitter', 'station_gain_per_s', 'station_slack_m', 'retarget_ratio', 'turn_away_m', 'shell_pool', 'ship_fire', 'torpedo_attack', 'air', 'source'],
+  enemy: ['start', 'jitter', 'station_gain_per_s', 'station_slack_m', 'retarget_ratio', 'turn_away_m', 'shell_pool', 'open_fire_s', 'ship_fire', 'torpedo_attack', 'air', 'source'],
   shipFire: ['priority_gun_ids', 'shell_pool', 'ally_floor_ratio', 'ally_main_hits', 'source'],
   torpedoAttack: ['ship_ids', 'torpedo_id', 'torpedoes', 'salvo', 'salvo_gap_s', 'fire_range_m', 'spread_deg', 'aim_error_deg', 'tube_arc_deg', 'tube_positions', 'hits_to_sink_ally', 'source'],
   stage: ['id', 'name_ja', 'flagship', 'escorts', 'fleet_speed_kt', 'zigzag_deg', 'zigzag_s', 'detection_multiplier', 'engaged_lookout_factor', 'radar_picket', 'duration_s', 'torpedo_defense_factor', 'target_win_pct', 'floatplanes', 'source'],
   endless: ['detection_multiplier_add', 'detection_multiplier_max', 'fleet_speed_add_kt', 'fleet_speed_max_kt', 'zigzag_s_factor', 'zigzag_s_min', 'torpedo_defense_factor_add', 'torpedo_defense_factor_max', 'flagship_hits_add', 'floatplane_sorties_add', 'floatplane_sorties_max', 'floatplane_airborne_every', 'floatplane_airborne_max', ...RAID_ENDLESS_SHIP_KEYS, 'source'],
-  allies: ['destroyers_max', 'enemy_id', 'torpedo_id', 'torpedoes', 'torpedo_range_m', 'lit_torpedo_range_m', 'torpedo_spread_deg', 'gun_range_m', 'sight_m', 'hold_range_m', 'detect_factor', 'start_x_m', 'start_y_m', 'shell_pool', 'aim_error_deg', 'tube_arc_deg', 'tube_positions', 'gun_target_ids', 'source'],
+  allies: ['destroyers_max', 'enemy_id', 'torpedo_id', 'torpedoes', 'torpedo_range_m', 'lit_torpedo_range_m', 'torpedo_spread_deg', 'gun_range_m', 'sight_m', 'hold_range_m', 'detect_factor', 'start_x_m', 'start_y_m', 'shell_pool', 'aim_error_deg', 'tube_arc_deg', 'tube_positions', 'gun_target_ids', 'refits', 'source'],
   sim: ['gear', 'bands', 'endless', 'source'],
 } as const;
 
@@ -279,7 +287,10 @@ export function raidRulesFromData(raw: unknown): RaidRules {
   const stagesRaw = root['stages'];
   if (!(Array.isArray(stagesRaw) && stagesRaw.length === RAID_HANDMADE_STAGES)) return bad(`stages は手作りの ${RAID_HANDMADE_STAGES} 面`);
   const stages = stagesRaw.map(stageFromData);
-  const el = block(root, 'endless', KEYS.endless, 'endless');
+  // v0.13.1 IP4-4b: 開戦の撃たない秒は一番短い夜明けより前（以上なら夜明けまで誰も撃たない面ができる。見直しで判明。11 面からは 10 面の夜の長さ）
+  const openFireS = num(en, 'open_fire_s', 'enemy', 0);
+  for (const sg of stages) if (!(openFireS < (sg.durationS ?? pos(sea, 'duration_s', 'sea')))) bad(`enemy.open_fire_s（${openFireS}）は ${sg.id} 面の夜明けまでの秒より短い`);
+  const el =block(root, 'endless', KEYS.endless, 'endless');
   const al = block(root, 'allies', KEYS.allies, 'allies');
   const sim = block(root, 'sim', KEYS.sim, 'sim');
   const gearRaw = sim['gear'];
@@ -315,6 +326,7 @@ export function raidRulesFromData(raw: unknown): RaidRules {
       start: { x: num(es, 'x_m', 'enemy.start', 0), y: num(es, 'y_m', 'enemy.start', 0), headingDeg: num(es, 'heading_deg', 'enemy.start', 0, 360) },
       jitter: { xM: num(ej, 'x_m', 'enemy.jitter', 0), yM: num(ej, 'y_m', 'enemy.jitter', 0), mirrorChance: num(ej, 'mirror_chance', 'enemy.jitter', 0, 1) },
       stationGainPerS: pos(en, 'station_gain_per_s', 'enemy'), stationSlackM: num(en, 'station_slack_m', 'enemy', 0), retargetRatio: num(en, 'retarget_ratio', 'enemy', 0, 1), turnAwayM: num(en, 'turn_away_m', 'enemy', 0), shellPool: num(en, 'shell_pool', 'enemy', 1, 256, true),
+      openFireS,
       shipFire: {
         priorityGunIds: strs(sf, 'priority_gun_ids', 'enemy.ship_fire'), shellPool: num(sf, 'shell_pool', 'enemy.ship_fire', 1, 256, true),
         allyFloorRatio: num(sf, 'ally_floor_ratio', 'enemy.ship_fire', 0, 1), allyMainHits: hitsRange(sf, 'ally_main_hits', 'enemy.ship_fire'),
@@ -340,7 +352,9 @@ export function raidRulesFromData(raw: unknown): RaidRules {
       destroyersMax: num(al, 'destroyers_max', 'allies', 0, 4, true), enemyId: str(al, 'enemy_id', 'allies'), torpedoId: str(al, 'torpedo_id', 'allies'), torpedoes: num(al, 'torpedoes', 'allies', 0, 16, true), torpedoRangeM: pos(al, 'torpedo_range_m', 'allies'), litTorpedoRangeM: pos(al, 'lit_torpedo_range_m', 'allies'), torpedoSpreadDeg: num(al, 'torpedo_spread_deg', 'allies', 0, 30),
       gunRangeM: pos(al, 'gun_range_m', 'allies'), sightM: pos(al, 'sight_m', 'allies'), holdRangeM: pos(al, 'hold_range_m', 'allies'), detectFactor: pos(al, 'detect_factor', 'allies'), startXM: nums(al, 'start_x_m', 'allies'), startYM: num(al, 'start_y_m', 'allies', 0), shellPool: num(al, 'shell_pool', 'allies', 1, 256, true), aimErrorDeg: num(al, 'aim_error_deg', 'allies', 0, 45),
       tubeArcDeg: tubeArc(al, 'tube_arc_deg', 'allies'), tubePositions: tubePositions(al, 'tube_positions', 'allies'), gunTargetIds: strs(al, 'gun_target_ids', 'allies'),
+      refits: raidRefitsFromData(READER, al),
     },
+    damage: raidDamageFromData(READER, root),
     bands,
     simGear: gearRaw as string[],
     simEndless: raidEndlessSimFromData(READER, sim, num(pl, 'squads_max', 'player', 1, 8, true), num(al, 'destroyers_max', 'allies', 0, 4, true), RAID_DOCTRINE_IDS),

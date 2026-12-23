@@ -75,6 +75,19 @@ export const RAID_ENEMY_WAKE_DOT_POOL = 120;
  */
 export const RAID_FLARE_ALPHA_FACTOR = 0.7;
 export const RAID_BOMB_BLAST_SIZE = 0.5;
+/**
+ * v0.13.1 IP3（ユーザーの言葉 2026-12-18「ブラックキャットの爆撃が外れても水面で水柱ではなく爆発のグラフィックが表示されているような気がします」）: ブラックキャット（味方の水上機母艦の機）の
+ * 爆弾の外れは的の艦の脇に白い水柱（systems/torpedo-column-fx。魚雷の命中の柱＝高さ 190 m の倍＝約 86 m。主砲の 35.6 cm の 0.6 より小さい）。当たりは今までどおり RAID_BOMB_BLAST_SIZE の爆発。
+ * 柱の枠は水上機母艦のいる夜だけ作る（尽きれば一番古い枠を使い直す）。設計の既定（画面写しで確かめた見え方）
+ */
+export const RAID_CAT_BOMB_COLUMN = 0.45;
+/**
+ * 柱の枠の数の上限（v0.13.1 IP3 の見直し）: 枠は夜ごとに機の数から作る（systems/raid-art＝core/raid-blackcat の raidCatBombsWithin で、柱が見えている間〔崩れ終わるまで
+ * column-art-config の COLUMN_FALL_END_S の実秒＝倍速で世界の秒は × TIME_BOOST_FACTOR〕に着きうる爆弾の数。見えている柱を使い直さない）。上限は一番多い夜＝搭載機数 Lv5 の 7 機 ×
+ * 水上機母艦 4 隻（destroyers_max）× 爆弾 2 発 × 1 回（6.4 秒 ＜ harass_gap_s 15 秒）＝56 枠（1 枠に Image 13 枚＝728 枚。作るのは戦闘の始めの 1 回・見えない間は描かない）。
+ * 改装していない母艦 1 隻（2 機）の夜は 4 枠。tests/raid-bomb-column がこの上限と一番多い夜の数を結ぶ
+ */
+export const RAID_BOMB_COLUMN_SLOTS_MAX = 56;
 
 /** v0.10.4 S2b: 撃墜した水上機の空中の爆発（大きい爆発の倍。小さめ） */
 export const RAID_PLANE_DOWN_SIZE = 0.35;

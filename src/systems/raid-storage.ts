@@ -57,9 +57,9 @@ export function loadRaidProgress(): RaidProgress {
   return parseRaidProgress(getItem());
 }
 
-/** 出撃の選びとその時の手持ち（v0.10.2）・「装備」の選び（v0.10.3）を覚える（編成の画面の「出撃」で 1 回）。書けたら true */
-export function recordRaidChoice(stage: number, doctrine: string, squads: number, destroyers: number, owned: RaidOwned, loadout: RaidLoadout): boolean {
-  return setItem(serializeRaidProgress(raidProgressWithChoice(loadRaidProgress(), stage, doctrine, squads, destroyers, owned, loadout)));
+/** 出撃の選び（docks は選んだドックのビット。v0.13.1 S1）とその時の手持ち（v0.10.2）・「装備」の選び（v0.10.3）を覚える（編成の画面の「出撃」で 1 回）。書けたら true */
+export function recordRaidChoice(stage: number, doctrine: string, squads: number, docks: number, owned: RaidOwned, loadout: RaidLoadout): boolean {
+  return setItem(serializeRaidProgress(raidProgressWithChoice(loadRaidProgress(), stage, doctrine, squads, docks, owned, loadout)));
 }
 
 /** 夜の終わりに 1 回: 勝てば届いた面を進める（次の面が開いた時だけ書く）。結果の板の面の進みの材料を返す */

@@ -29,6 +29,44 @@ export function raidDataWith(f: (raid: Rec) => void): GameData {
   return { ...gameData, raid } as unknown as GameData;
 }
 
+/** v0.13.1 IP7-2: 艦の傷みの効き（data の damage）を切った写し＝敵と味方の 8 つの倍率を 1 に（中破・大破の艦も遅くならず砲の間も空かない＝IP7-2 の前の規則） */
+export function raidDamageOff(raid: Rec): void {
+  const d = raid['damage'] as Rec;
+  for (const side of ['enemy', 'allies']) {
+    const s = d[side] as Rec;
+    for (const k of Object.keys(s)) s[k] = 1;
+  }
+}
+
+/**
+ * v0.13.1 IP7-2b の前の data の写し: 傷みの効きを切り（raidDamageOff）、IP7-2b で帯を戻すために動かした値を前の値に
+ * （旗艦の沈む本数 1 面 13 → 12・2 面 12 → 13・3 面 8 → 7・5 面 17〔IP7-2b は 18・IP7-2d の見直しで 17〕→ 19 と、4 面の夜明けまでの秒 111 → 109。4 面の本数は 23 のまま）。
+ * 倍率 1 は値を変えず、傷みで遅い護衛の規則（core/raid-damage の raidLaggingSpeedMps）も倍率 < 1 の艦だけが通るので、この写しの夜は IP7-2 の前の夜と 1 ビットも同じ
+ */
+export function raidBeforeDamage(raid: Rec): void {
+  raidDamageOff(raid);
+  const st = raid['stages'] as Rec[];
+  (st[0]!['flagship'] as Rec)['torpedo_hits_to_sink'] = 12;
+  (st[1]!['flagship'] as Rec)['torpedo_hits_to_sink'] = 13;
+  (st[2]!['flagship'] as Rec)['torpedo_hits_to_sink'] = 7;
+  st[3]!['duration_s'] = 109;
+  (st[4]!['flagship'] as Rec)['torpedo_hits_to_sink'] = 19;
+}
+
+/**
+ * v0.13.1 IP4-4 の前の data の写し: enemy.open_fire_s 0（開戦から撃つ）と、IP4-4 で較正し直した旗艦の沈む本数を前の値に（3 面 7 → 8・4 面 23 → 24・IP4-4b の 8 面 10 → 9）。
+ * 前の指紋の試験（raid-air-baseline・raid-stage10-baseline）が「open_fire_s 0 なら前の夜と 1 ビットも同じ」を見る。
+ * v0.13.1 IP7-2b: 先に raidBeforeDamage（傷みの効きを切り、IP7-2b の較正の値を戻す）＝前の指紋はそのまま
+ */
+export function raidBeforeOpenFire(raid: Rec): void {
+  raidBeforeDamage(raid);
+  (raid['enemy'] as Rec)['open_fire_s'] = 0;
+  const st = raid['stages'] as Rec[];
+  (st[2]!['flagship'] as Rec)['torpedo_hits_to_sink'] = 8;
+  (st[3]!['flagship'] as Rec)['torpedo_hits_to_sink'] = 24;
+  (st[7]!['flagship'] as Rec)['torpedo_hits_to_sink'] = 9; // v0.13.1 IP4-4b で 9 → 10
+}
+
 /** 編成と全体方針の語から世界を作る */
 export function raidWorld(squads: number, destroyers: number, doctrine: string, seed: number, setup: RaidSetup = RAID_SETUP): RaidWorld {
   return createRaidWorld(setup, raidForceOf(squads, destroyers, doctrine), seed);

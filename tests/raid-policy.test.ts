@@ -172,7 +172,7 @@ describe('自動（戦力と状況で選ぶ）', () => {
     const thick = raidWorld(3, 0, 'auto', 1, raidSetup(2));
     raidRun(thick, 2);
     expect(raidActiveDoctrine(thick)).toBe(RAID_DOCTRINE_ENVELOP);
-    // v0.10.3 IP2: 夜明けまで 109 秒の 4 面も陽動＋奇襲で始める（締め切りで夜明けの前に撃つ。assault_below_s 180 → 60）。残り 60 秒を切って自動へ替えた時は強襲
+    // v0.10.3 IP2: 夜明けまで 109 秒（v0.13.1 IP7-2b から 111 秒）の 4 面も陽動＋奇襲で始める（締め切りで夜明けの前に撃つ。assault_below_s 180 → 60）。残り 60 秒を切って自動へ替えた時は強襲
     expect(po.auto.assaultBelowS).toBe(60);
     const s4 = raidWorld(3, 0, 'auto', 1, raidSetup(4));
     raidRun(s4, 2);

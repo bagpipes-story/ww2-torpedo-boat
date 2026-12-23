@@ -1,6 +1,7 @@
 // ストア（v0.9.0 S1。spec-v0900 §4.6）の画面の置き方と語: Title の左上の「ストア」・ストアの画面（財布・品の格子・説明・交換の主ボタン）・Briefing の「装備: デフォルト／カスタム」。
 // 論理 px（高さ 720・幅 1280〜1584）。幅は引数で受ける（menu-config・game-config は DOM を読むので import しない＝tests/store-layout が node で読める。title-layout-config と同じ）。
 // ゲームの強さの値ではない（data/store.json の品の値と別）。
+import { STORE_DOCK_GAP_Y, STORE_DOCK_H } from './store-dock-config';
 import { TITLE_SOUND_H, TITLE_SOUND_W, TITLE_SOUND_Y } from './title-layout-config';
 
 /** 画面の縁の余白（game-config の HUD_MARGIN と同じ 24。tests/store-layout がソースを読んで結ぶ） */
@@ -58,7 +59,7 @@ export function storeTabRect(i: number): Rect {
 }
 /** タブのある時の一言（題の代わりに頭に「ストア ・ 」。「← 任務一覧」にかからない長さ） */
 export const STORE_LEAD_TABBED_JA = 'ストア ・ 任務と殴り込みの得点が点として貯まり、装備と味方に交換できる';
-export const STORE_ALLY_LEAD_JA = 'ストア ・ 殴り込みの味方（隊・駆逐艦・補強）を点と交換する';
+export const STORE_ALLY_LEAD_JA = 'ストア ・ 隊を足し、ドックの友軍艦を配備・改装し、艦級ごとに強化する'; // v0.13.1 S1: 駆逐艦はドックへ。v0.13.1 IP3-4: 艦級ごとの強化
 /** 編成の画面から開いた時の右上（行き先は編成の画面） */
 export const STORE_BACK_RAID_JA = '← 編成';
 
@@ -119,6 +120,14 @@ export function storeCardRect(i: number, n: number, width: number): Rect {
   const row = Math.floor(i / 2);
   return { x: storeGridLeft(width) + col * (STORE_GRID_COL_W + STORE_GRID_GAP_X), y: STORE_GRID_TOP + row * (h + storeGridGapY(n)), w: STORE_GRID_COL_W, h };
 }
+/**
+ * v0.13.1 S1: 殴り込みのタブ（ドック）の右の列に 4 つのドック（config/store-dock-config の 72 px・間 8。上端 140・下端 452）。
+ * v0.13.1 IP3-4: 左の列（隊の札・艦級のタブ・強化の行）と下端は config/store-raid-config
+ */
+export function storeDockRect(d: number, width: number): Rect {
+  return { x: storeGridLeft(width) + STORE_GRID_COL_W + STORE_GRID_GAP_X, y: STORE_GRID_TOP + d * (STORE_DOCK_H + STORE_DOCK_GAP_Y), w: STORE_GRID_COL_W, h: STORE_DOCK_H };
+}
+
 /** 格子の下端 */
 export function storeGridBottom(n: number): number {
   const rows = Math.ceil(n / 2);
@@ -138,6 +147,19 @@ export const STORE_ACTION_PX = 32;
 export const STORE_CONFIRM_MS = 3000;
 export function storeActionRect(width: number): Rect {
   return { x: width - STORE_MARGIN - PRIMARY_W, y: SCREEN_H - STORE_MARGIN - PRIMARY_H, w: PRIMARY_W, h: PRIMARY_H };
+}
+/**
+ * v0.13.1 S2: 重巡のドックの主ボタン 2 つ（戦艦へ改装・水上機母艦へ改装。最終段はどちらか 1 つ）: 主ボタンと同じ x・幅で縦に 2 つ（下端は主ボタンと同じ・高さ 80・間 8＝
+ * 主ボタンより 56 px 上へ伸びる。右の列のドックの下端 452 より下・左の説明〔幅 832〕の右）
+ */
+export const STORE_ACTION_PAIR_H = 80;
+export const STORE_ACTION_PAIR_GAP = 8;
+export const STORE_ACTION_PAIR_PX = 26;
+export function storeActionPairRect(width: number, k: 0 | 1): Rect {
+  const base = storeActionRect(width);
+  const bottom = base.y + base.h;
+  const y = bottom - (2 - k) * STORE_ACTION_PAIR_H - (1 - k) * STORE_ACTION_PAIR_GAP;
+  return { x: base.x, y, w: base.w, h: STORE_ACTION_PAIR_H };
 }
 export const STORE_BUY_JA = '交換する';
 export const STORE_CONFIRM_JA = '本当に交換';

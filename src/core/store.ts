@@ -76,7 +76,10 @@ export interface StoreState {
   points: number;
   /** 交換した品の id（交換した順） */
   owned: string[];
-  /** 持っているが外している品の id */
+  /**
+   * 持っているが外している品の id。v0.13.1 IP4-1: 殴り込みのドックの改装の id は「このドックで使っていない段」（core/raid-docks の raidDockSwitch だけが書く。
+   * setItemEquipped を改装の id へ呼ばない。艇の装備を読む所は品の表で絞る＝改装の id を読まない）
+   */
   off: string[];
   /** Briefing の「装備」の選び（S1 の切り替え。v0.9.0 S0 では読むだけ） */
   mode: LoadoutMode;

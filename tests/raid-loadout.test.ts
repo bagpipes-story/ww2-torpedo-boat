@@ -114,9 +114,15 @@ describe('帯を測る装備（raid.json の sim.gear。v0.10.3 S3・ユーザ�
 describe('駆逐艦の補強（v0.10.3 S2）', () => {
   const UPS = ['raid_dd_far', 'raid_dd_repair'];
   const ALLY_IDS = getRaidAllyCatalogue(gameData).allies.map((a) => a.id);
+  const REPAIRS = ['raid_dd_repair', 'raid_dd_repair_2', 'raid_dd_repair_3', 'raid_dd_repair_4', 'raid_dd_repair_5'];
+  const lvIds = (head: string, n: number): string[] => Array.from({ length: n }, (_, k) => (k === 0 ? head : `${head}_${k + 1}`));
+  const CLASS_UPS = [
+    ...lvIds('raid_cl_rapid', 3), ...lvIds('raid_cl_repair', 5), ...lvIds('raid_ca_shell', 3), ...lvIds('raid_ca_repair', 5),
+    ...lvIds('raid_bb_radar', 3), ...lvIds('raid_bb_repair', 5), ...lvIds('raid_av_cats', 5), ...lvIds('raid_av_repair', 5),
+  ];
   const enemyOf = (d: GameData, id: string): Rec => (d.enemies.enemies as readonly Rec[]).find((r) => r['id'] === id)!;
   it('補強の id は表の順（補強でない品・表に無い id は落とす）。補強なしは base そのもの', () => {
-    expect(raidUpgradeIds(gameData, ALLY_IDS)).toEqual(UPS);
+    expect(raidUpgradeIds(gameData, ALLY_IDS)).toEqual(['raid_dd_far', ...REPAIRS, ...CLASS_UPS]); // v0.13.0 IP1: 応急修理 Lv1〜5・v0.13.1 IP3: 艦級の補強 34 品（表の順）
     expect(raidUpgradeIds(gameData, ['raid_dd_repair', 'nope', 'raid_destroyer_1', 'engine_tuned', 'raid_dd_far'])).toEqual(UPS);
     expect(applyRaidUpgrades(gameData, [])).toBe(gameData);
     expect(applyRaidUpgrades(gameData, ['raid_destroyer_1', 'raid_squad_2', 'engine_tuned'])).toBe(gameData);
@@ -156,6 +162,15 @@ describe('駆逐艦の補強（v0.10.3 S2）', () => {
     };
     expect(gunLost(su)).toBeLessThan(gunLost(base));
   }, 60_000);
+  it('応急修理 Lv1〜5（v0.13.0 IP1・IP2）: 1 段ごとに元の船体の 0.5 倍を足す（300 → 450・600・750・900・1,050）・効くのは持っている一番上の段だけ（掛け合わせない）・並びに依らない', () => {
+    expect(REPAIRS.map((id) => raidHullHp(applyRaidUpgrades(FROZEN, [id]), 'us_destroyer'))).toEqual([450, 600, 750, 900, 1050]);
+    expect(raidHullHp(applyRaidUpgrades(FROZEN, REPAIRS), 'us_destroyer')).toBe(1050);
+    expect(raidHullHp(applyRaidUpgrades(FROZEN, ['raid_dd_repair_5', 'raid_dd_repair', 'raid_dd_far']), 'us_destroyer')).toBe(1050);
+    expect(raidHullHp(applyRaidUpgrades(FROZEN, ['raid_dd_repair', 'raid_dd_repair_2', 'raid_dd_repair_3']), 'us_destroyer')).toBe(750);
+    const d = applyRaidUpgrades(FROZEN, ['raid_dd_far', 'raid_dd_repair_5']);
+    expect(validateRaid(d).allies.litTorpedoRangeM).toBe(3800);
+    expect(buildRaidSetup(d, 1)).toBeTruthy();
+  });
 });
 
 describe('編成の画面の「装備」の文（config/raid-menu-config）', () => {
@@ -184,13 +199,13 @@ describe('配線（ソース）', () => {
     const dd = r.indexOf('    const data = DEBUG_RAID_NOAIR ? raidDataNoAir(sortie) : sortie;');
     expect(dd).toBeGreaterThan(sd);
     expect(r.indexOf('    const rules = validateRaid(data);\n')).toBeGreaterThan(dd);
-    expect(r).toContain('raidStartChecked(rules, r0.stage, r0.squads, r0.destroyers, r0.doctrine, r0.seed, r0.reseed, gear, upgrades));');
+    expect(r).toContain('raidStartChecked(rules, r0.stage, r0.squads, r0.destroyers, r0.doctrine, r0.seed, r0.reseed, gear, upgrades, r0.docks, r0.dockTiers));'); // v0.13.1 S2: ドックの段
     expect(src('scenes/raid-hud-scene.ts')).toContain('    if (isRaidStart(start) && start.gear.length > 0) this.add.text(HUD_HIST_BADGE_X, HUD_MARGIN, pick(HUD_CUSTOM_BADGE_JA, HUD_BADGE_EN.custom),'); // v0.11.0 S6: 英語は今の言語で
     // 編成の画面: ストアが開いていて効く装着中の品がある時だけボタン・選びは出撃の時に覚える
     const m = src('scenes/raid-menu-scene.ts');
     expect(m).toContain('      this.gearIds = raidEffectiveGear(this.data0, equippedStoreItems(this.data0));\n');
     expect(m).toContain('      if (this.gearIds.length > 0) this.loadoutBtn = this.button(');
     // 補強は持っていればいつも出撃の値へ（編成の画面の「装備」の入り切りとは別）
-    expect(m).toContain('reseed: true, gear, upgrades: this.upgradeIds };');
+    expect(m).toContain('reseed: true, gear, upgrades: this.upgradeIds, docks, dockTiers: this.dockTiers };'); // v0.13.1 S2: ドックの段
   });
 });

@@ -202,12 +202,12 @@ describe('assets/art-dims の式（v0.6.11 の placeholder の式と同じ）', 
       'tex-cruiser-mogami', 'tex-destroyer', 'tex-destroyer-friendly', 'tex-destroyer-mutsuki', 'tex-destroyer-us', 'tex-pt-boat', 'tex-subchaser', 'tex-transport', 'tex-transport-friendly',
       'tex-boat-us_higgins78', 'tex-destroyer-ally-us', 'tex-sboat', // v0.8.5 S2: us_07 の Higgins・味方のフレッチャー級（フィッチとコリー）・S ボート
       'tex-battleship-kongo', 'tex-battleship-yamato', 'tex-cruiser-myoko', 'tex-cruiser-nagara', // v0.10.4 S1: 殴り込みの戦艦・重巡・軽巡
-      'tex-tender-nisshin', // v0.10.4 S2c: 殴り込みの水上機母艦
+      'tex-tender-nisshin', 'tex-ally-cruiser-cleveland', 'tex-ally-cruiser-baltimore', 'tex-ally-battleship-north-carolina', 'tex-ally-tender-curtiss', // v0.10.4 S2c: 殴り込みの水上機母艦・v0.13.1 S2: 友軍艦の改装の段
     ].sort()); // v0.8.1 S2: 敵の卯月の tex-destroyer-mutsuki（D-A1）・S2b: ハードの駆潜艇の tex-subchaser（D-A2）・v0.8.2 S2b: us_05 の戦艦・重巡（D-A1・D-A2）
     for (const [key, S] of Object.entries(ART_TEX_DENSITY)) expect([1, 2, 4], key).toContain(S);
     expect([artTexDensity('tex-aircraft'), artTexDensity('tex-torpedo')]).toEqual([1, 1]);
     const hulls: Record<string, [number, number]> = { ...s.hulls, 'tex-destroyer-us': [229.6, 24], 'tex-destroyer-mutsuki': [205.4, 18.32], 'tex-subchaser': [102, 13.4], 'tex-battleship-fuso': [425.5, 66.2], 'tex-cruiser-mogami': [401.2, 40.4], 'tex-destroyer-ally-us': [229.6, 24], 'tex-sboat': [69.8, 10.6], 'tex-boat-us_higgins78': [47.6, 12.2],
-      'tex-battleship-kongo': [444, 62], 'tex-battleship-yamato': [526, 77.8], 'tex-cruiser-myoko': [407.6, 41.4], 'tex-cruiser-nagara': [324.2, 28.4], 'tex-tender-nisshin': [385, 39.4] }; // v0.8.5 S2: フィッチとコリー（us_destroyer の寸法）・S ボート（de_s100）・Higgins。v0.10.4 S1: 殴り込みの 4 艦（記録 × sprite_scale）
+      'tex-battleship-kongo': [444, 62], 'tex-battleship-yamato': [526, 77.8], 'tex-cruiser-myoko': [407.6, 41.4], 'tex-cruiser-nagara': [324.2, 28.4], 'tex-tender-nisshin': [385, 39.4], 'tex-ally-cruiser-cleveland': [371.8, 40.4], 'tex-ally-cruiser-baltimore': [358.4, 37.6], 'tex-ally-battleship-north-carolina': [444.2, 66], 'tex-ally-tender-curtiss': [321.4, 42.2] }; // v0.8.5 S2: フィッチとコリー（us_destroyer の寸法）・S ボート（de_s100）・Higgins。v0.10.4 S1: 殴り込みの 4 艦（記録 × sprite_scale）
     const SINK_SCALE_TO = Number(/export const SINK_SCALE_TO = ([0-9.]+);/.exec(readFileSync('src/config/ui-config.ts', 'utf8'))![1]); // ui-config は DOM の game-config を引くので字で読む
     const ks = [...KS];
     for (let i = 0; i <= 720; i++) ks.push(1 + i / 360); // k 1〜3 を 1/360 刻み（IP3: U9 で dpr の上限 3＝iPhone 15 の dpr 3 は k ≈ 1.64）

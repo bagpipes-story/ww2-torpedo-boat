@@ -4,7 +4,7 @@
 import { RAID_DOCTRINE_AUTO, RAID_ROLE_ASSAULT, RAID_ROLE_DECOY, RAID_ROLE_FLANK, RAID_ROLE_STEALTH, type RaidRules } from '../core/raid-data';
 import { raidEndlessTailK } from '../core/raid-endless';
 import {
-  RAID_EV_AIR_BOMB_HIT, RAID_EV_AIR_DOWN, RAID_EV_AIR_FLARE, RAID_EV_AIR_FLARE_ME, RAID_EV_AIR_GROUNDED, RAID_EV_AIR_LAUNCH, RAID_EV_AIR_RUN_ME, RAID_EV_ALLY_SUNK, RAID_EV_ALLY_TORPEDOED, RAID_EV_AUTO, RAID_EV_BOARD, RAID_EV_BOAT_SUNK, RAID_EV_DAWN_RUSH, RAID_EV_DOCTRINE, RAID_EV_DOCTRINE_SET, RAID_EV_ENEMY_TORPEDO, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_HIT, RAID_EV_ESCORT_SUNK,
+  RAID_EV_AIR_BOMB_HIT, RAID_EV_AIR_DOWN, RAID_EV_AIR_FLARE, RAID_EV_AIR_FLARE_ME, RAID_EV_AIR_GROUNDED, RAID_EV_AIR_LAUNCH, RAID_EV_AIR_RUN_ME, RAID_EV_ALLY_SUNK, RAID_EV_ALLY_TORPEDOED, RAID_EV_AUTO, RAID_EV_CAT_ARRIVE, RAID_EV_CAT_RECALL, RAID_EV_TENDER_ATTACK, RAID_EV_BOARD, RAID_EV_BOAT_SUNK, RAID_EV_DAWN_RUSH, RAID_EV_DOCTRINE, RAID_EV_DOCTRINE_SET, RAID_EV_ENEMY_TORPEDO, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_HIT, RAID_EV_ESCORT_SUNK,
   RAID_EV_FLAG_DUD, RAID_EV_FLAG_HIT, RAID_EV_FLAG_SUNK, RAID_EV_LAUNCH, RAID_EV_MANUAL, RAID_EV_SHOT_DOWN,
 } from '../core/raid-events';
 import type { RaidEndNote } from '../core/raid-progress';
@@ -80,15 +80,18 @@ export function raidEventEn(kind: number, a: number, b: number): string {
     case RAID_EV_ESCORT_SUNK: return RAID_EVENT_EN.escortSunk(a % 2 === 1, escortNounEn(a >> 1));
     case RAID_EV_FLAG_SUNK: return a === 1 ? RAID_EVENT_EN.flagSunkMagazine : RAID_EVENT_EN.flagSunk;
     case RAID_EV_BOAT_SUNK: return RAID_EVENT_EN.boatSunk(a + 1, b);
-    case RAID_EV_ALLY_SUNK: return RAID_EVENT_EN.allySunk(a + 1);
+    case RAID_EV_ALLY_SUNK: return RAID_EVENT_EN.allySunk(a + 1, b);
     case RAID_EV_SHOT_DOWN: return RAID_EVENT_EN.shotDown;
-    case RAID_EV_LAUNCH: return a < 0 ? RAID_EVENT_EN.allyLaunch : RAID_EVENT_EN.launch(a + 1);
+    case RAID_EV_LAUNCH: return a < 0 ? (b === 0 ? RAID_EVENT_EN.allyLaunch : RAID_EVENT_EN.allyLaunchTier(b)) : RAID_EVENT_EN.launch(a + 1);
     case RAID_EV_BOARD: return RAID_EVENT_EN.board(a + 1);
     case RAID_EV_MANUAL: return RAID_EVENT_EN.manual(a + 1);
     case RAID_EV_AUTO: return RAID_EVENT_EN.auto(a + 1);
     case RAID_EV_DOCTRINE: return RAID_EVENT_EN.autoSwitch(RAID_DOCTRINE_EN[a] ?? '');
-    case RAID_EV_ENEMY_TORPEDO: return RAID_EVENT_EN.enemyTorpedo;
-    case RAID_EV_ALLY_TORPEDOED: return RAID_EVENT_EN.allyTorpedoed(a + 1, b === 1);
+    case RAID_EV_ENEMY_TORPEDO: return b === 1 ? RAID_EVENT_EN.enemyTorpedoMixed : RAID_EVENT_EN.enemyTorpedo;
+    case RAID_EV_ALLY_TORPEDOED: return RAID_EVENT_EN.allyTorpedoed(a + 1, (b & 1) === 1, b >> 1);
+    case RAID_EV_CAT_ARRIVE: return RAID_EVENT_EN.catArrive;
+    case RAID_EV_CAT_RECALL: return RAID_EVENT_EN.catRecall;
+    case RAID_EV_TENDER_ATTACK: return RAID_EVENT_EN.tenderAttack;
     case RAID_EV_DOCTRINE_SET: return RAID_EVENT_EN.doctrineSet(RAID_DOCTRINE_EN[a] ?? '');
     case RAID_EV_DAWN_RUSH: return RAID_EVENT_EN.dawnRush;
     case RAID_EV_AIR_LAUNCH: return RAID_EVENT_EN.airLaunch;
@@ -114,10 +117,10 @@ export function raidEndTitleEn(end: number, magazine: boolean): string {
 /** 夜の終わりの板の行（ui/raid-lines の raidEndLinesJa と同じ並び。面の名は英語の名＝c.stageNameJa は使わない） */
 export function raidEndLinesEn(c: RaidEndCounts, nameEn: string): string[] {
   const lines = [
-    RAID_END_EN.flagHits(c.flagHits, c.flagHitsToSink),
+    RAID_END_EN.flagHits(c.flagHits, c.flagHitsToSink, c.flagGun ?? 0, c.catRuns !== undefined && c.catRuns !== null),
     RAID_END_EN.torpedoes(c.fired, c.hits, c.shotDown),
     RAID_END_EN.escorts(c.escortsSunk, c.escorts),
-    `${RAID_END_EN.boats(c.boatsSunk, c.boats)}${c.allies > 0 ? RAID_END_EN.allies(c.alliesSunk, c.allies) : ''}`,
+    `${RAID_END_EN.boats(c.boatsSunk, c.boats)}${c.allies > 0 ? RAID_END_EN.allies(c.alliesSunk, c.allies, c.alliesMixed === true) : ''}${c.catRuns !== undefined && c.catRuns !== null ? RAID_END_EN.catRuns(c.catRuns, c.catBombHits ?? 0) : ''}`,
     RAID_END_EN.tail(raidStageEn(c.stage, nameEn), raidDoctrineLineEn(c.doctrine, c.autoPick), raidClockJa(c.endS)),
   ];
   if (c.air) lines.splice(4, 0, RAID_END_EN.air(c.air.flares, c.air.bombs, c.air.bombHits, c.air.downed)); // 沈んだ艇の行の下

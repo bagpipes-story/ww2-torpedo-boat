@@ -1775,6 +1775,341 @@
         "history": "historical (ソロモンでの夜: 1942-10 にガダルカナルへの高速輸送（NHHC は「東京急行」の最大の艦と書く。少なくとも 10 月 3・8・11・14 日に 15 cm 榴弾砲と兵を夜のタサファロングへ）。10 月 11〜12 日の夜は城島少将の増援の隊（千歳と駆逐艦 6）として揚陸し、この夜に五藤少将の重巡の隊がサボ島沖で米艦隊と戦った（増援の隊は交戦していない。揚陸と戦いの時刻は資料で食い違う）。輸送の上空の水上機は千歳と R 方面航空部隊の機で、日進の機が戦った記録・PT ボートを襲った記録は見つからない（無いと確かめたのではない。NHHC・combinedfleet・Wikipedia の検索の抜粋。medium）) / design (殴り込みの 10 面に置くのはゲームの想定: 日進は 1943-07 に沈み、10 面の大和の艦隊ももしもの設定)"
       },
       "notes": "v0.10.4 S2c。殴り込みの 10 面の水上機母艦（護衛・艦隊の後ろ 2,000 m・夜の水上機の主な母艦）。13 任務は使わない。絵は 1942 年の竣工時の日進の形（tex-tender-nisshin。殴り込みの戦闘の始めに 1 回）。"
+    },
+    {
+      "id": "us_cruiser_cleveland",
+      "faction": "USN",
+      "name_ja": "米軽巡（クリーブランド級）",
+      "ship_class": "light_cruiser",
+      "length_m": 185.9,
+      "beam_m": 20.2,
+      "speed_max_kt": 32.5,
+      "speed_typical_kt": 20,
+      "turn_rate_deg_s": 1.2,
+      "accel_mps2": 0.2,
+      "hull_hp": 900,
+      "hull_circles": 7,
+      "torpedo_hits_to_sink": 2,
+      "guns": [
+        {
+          "id": "main_152mm",
+          "count": 6,
+          "range_m": 23000,
+          "effective_night_m": 5000,
+          "rof_per_min": 8,
+          "damage": 40,
+          "shell_speed_mps": 400,
+          "dispersion_m": 170,
+          "splash_radius_m": 9,
+          "fire_chance": 0.4,
+          "engine_damage_chance": 0.3
+        },
+        {
+          "id": "sec_127mm",
+          "count": 4,
+          "range_m": 16000,
+          "effective_night_m": 4000,
+          "rof_per_min": 10,
+          "damage": 30,
+          "shell_speed_mps": 400,
+          "dispersion_m": 160,
+          "splash_radius_m": 8,
+          "fire_chance": 0.35,
+          "engine_damage_chance": 0.3
+        }
+      ],
+      "searchlight": {
+        "range_m": 3000,
+        "cone_deg": 12,
+        "sweep_deg_s": 20,
+        "on_delay_s": 2.5
+      },
+      "starshell": {
+        "range_m": 6000,
+        "illum_radius_m": 1500,
+        "duration_s": 25,
+        "cooldown_s": 60
+      },
+      "detection": {
+        "base_detect_m": 2400,
+        "wake_detect_m": 800,
+        "reaction_delay_s": 0.5,
+        "torpedo_wake_detect_m": 2000,
+        "wake_spot_rate_per_s": 0.3,
+        "note": "torpedo_wake_detect_m は雷跡が見える距離 m。この中に向かってくる魚雷がある間、見張りが実時間 1 秒あたり wake_spot_rate_per_s の割合で気づく（v0.5.0。乱数 seed+17）。reaction_delay_s は気づいてから転舵を始めるまでの実時間秒。base_detect_m は半月・巡航での発見距離で、hit_rate_model.visibility の係数を掛ける。v0.2.0 実機: 2500 だと巡航で自艇の視程 1,500m よりずっと先に見つかり厳しすぎたので 2000 に（静音 1,000m・停止 800m・全速 3,200m）"
+      },
+      "evasion": {
+        "mode": "comb_tracks",
+        "turn_toward_wakes": true,
+        "evade_turn_rate_deg_s": 2.0,
+        "speed_boost_kt": -10
+      },
+      "ram": {
+        "enabled": false,
+        "trigger_m": 0,
+        "give_up_m": 0,
+        "stall_s": 0,
+        "cooldown_s": 0,
+        "turn_rate_bonus_deg_s": 0
+      },
+      "patrol": {
+        "edge_turn_margin_m": 700
+      },
+      "source": {
+        "length_m・beam_m・speed_max_kt": "historical (クリーブランド級 全長 185.9 m・幅 20.2 m・32.5 kt。6 インチ 47 口径 3 連装 4 基 12 門・5 インチ 38 口径 連装 6 基。魚雷は積まない＝1942〜44 年の米の軽巡で魚雷を積むのはアトランタ級だけ。1943-11-02 のエンプレス・オーガスタ湾の夜戦で軽巡 川内を沈めた〔Wikipedia・NavSource・historyofwar・USSBS の検索の抜粋〕)",
+        "guns": "design (v0.13.1 S2。殴り込みの友軍艦の軽巡の段。門数は撃てる口の数として 12 門を 6、5 インチ 12 門を 4 にした〔us_destroyer の 5 インチ 5 門を 3 にしたのと同じ簡略〕。6 インチの 1 発 40 は扶桑型の副砲 15.2 cm・長良型の 14 cm と同じ・8 発/分は 6 インチ 47 口径の公称 8〜10 発。5 インチは us_destroyer の main_127mm と同じ値。数は模擬で較正する＝CHANGELOG v0.13.1)",
+        "hull_hp・hull_circles・torpedo_hits_to_sink": "design (v0.13.1 S2。船体 900 は長良型 600・最上 1,000 の間。九三式 2 本で沈む〔夜の 1 本でジュノーが大破・ヘレナは 3 本で沈んだ〕。殴り込みの味方の沈む本数は raid.json の allies.refits が決める＝この値と同じ)",
+        "others": "design (us_destroyer の見張り・探照灯・星弾・回避を写した。殴り込みの友軍艦は core/raid-ally が動かす＝敵の AI の値は読まない。体当たりしない)"
+      },
+      "notes": "v0.13.1 S2。殴り込みの友軍艦の改装の段（軽巡）。ストアのドックで駆逐艦から改装する。13 任務は使わない。"
+    },
+    {
+      "id": "us_cruiser_baltimore",
+      "faction": "USN",
+      "name_ja": "米重巡（バルチモア級）",
+      "ship_class": "heavy_cruiser",
+      "length_m": 205.3,
+      "beam_m": 21.6,
+      "speed_max_kt": 33,
+      "speed_typical_kt": 20,
+      "turn_rate_deg_s": 1.1,
+      "accel_mps2": 0.2,
+      "hull_hp": 1100,
+      "hull_circles": 7,
+      "torpedo_hits_to_sink": 2,
+      "guns": [
+        {
+          "id": "main_203mm",
+          "count": 9,
+          "range_m": 27000,
+          "effective_night_m": 5500,
+          "rof_per_min": 2.5,
+          "damage": 95,
+          "shell_speed_mps": 400,
+          "dispersion_m": 230,
+          "splash_radius_m": 12,
+          "fire_chance": 0.45,
+          "engine_damage_chance": 0.35
+        },
+        {
+          "id": "sec_127mm",
+          "count": 4,
+          "range_m": 16000,
+          "effective_night_m": 4000,
+          "rof_per_min": 10,
+          "damage": 30,
+          "shell_speed_mps": 400,
+          "dispersion_m": 160,
+          "splash_radius_m": 8,
+          "fire_chance": 0.35,
+          "engine_damage_chance": 0.3
+        }
+      ],
+      "searchlight": {
+        "range_m": 3000,
+        "cone_deg": 12,
+        "sweep_deg_s": 20,
+        "on_delay_s": 2.5
+      },
+      "starshell": {
+        "range_m": 6000,
+        "illum_radius_m": 1500,
+        "duration_s": 25,
+        "cooldown_s": 60
+      },
+      "detection": {
+        "base_detect_m": 2400,
+        "wake_detect_m": 800,
+        "reaction_delay_s": 0.5,
+        "torpedo_wake_detect_m": 2000,
+        "wake_spot_rate_per_s": 0.3,
+        "note": "torpedo_wake_detect_m は雷跡が見える距離 m。この中に向かってくる魚雷がある間、見張りが実時間 1 秒あたり wake_spot_rate_per_s の割合で気づく（v0.5.0。乱数 seed+17）。reaction_delay_s は気づいてから転舵を始めるまでの実時間秒。base_detect_m は半月・巡航での発見距離で、hit_rate_model.visibility の係数を掛ける。v0.2.0 実機: 2500 だと巡航で自艇の視程 1,500m よりずっと先に見つかり厳しすぎたので 2000 に（静音 1,000m・停止 800m・全速 3,200m）"
+      },
+      "evasion": {
+        "mode": "comb_tracks",
+        "turn_toward_wakes": true,
+        "evade_turn_rate_deg_s": 2.0,
+        "speed_boost_kt": -10
+      },
+      "ram": {
+        "enabled": false,
+        "trigger_m": 0,
+        "give_up_m": 0,
+        "stall_s": 0,
+        "cooldown_s": 0,
+        "turn_rate_bonus_deg_s": 0
+      },
+      "patrol": {
+        "edge_turn_margin_m": 700
+      },
+      "source": {
+        "length_m・beam_m・speed_max_kt": "historical (バルチモア級 全長 205.3 m・幅 21.6 m・33 kt。8 インチ 55 口径 3 連装 3 基 9 門〔前 2・後ろ 1〕・5 インチ 38 口径 連装 6 基 12 門〔中心線 2・舷 4〕・40 mm 四連装 12・艦尾の両舷のカタパルト 2 と艦尾の格納庫。1943 年 4 月から就役し、太平洋の空母部隊の護衛と艦砲射撃に就いた。魚雷は積まない。夜に PT と並んで水上戦をした記録は無い＝ゲームの想定〔Wikipedia・NavSource・NavWeaps の検索の抜粋〕。v0.13.1 IP1 でニューオーリンズ級〔179.2 m＝軽巡のクリーブランド級 185.9 m より短い〕から替えた＝ユーザーの決め U-A21「バルチモア級に替える」)",
+        "guns": "design (v0.13.1 S2・IP1。殴り込みの友軍艦の重巡の段。8 インチ 9 門は全部が舷側を向く。1 発 95 は最上・妙高型の 20.3 cm〔100〕の弾の重さの比・2.5 発/分は公称 3〜4 発の夜の実際を見込んだ値。5 インチ 38 口径 12 門は口 4〔us_cruiser_cleveland と同じ値〕。数は模擬で較正する＝CHANGELOG v0.13.1)",
+        "hull_hp・hull_circles・torpedo_hits_to_sink": "design (v0.13.1 IP1。船体 1,100 は最上 1,000 と戦艦の間〔基準排水量 14,500 t＝ニューオーリンズ級の 1.5 倍〕。九三式 2 本で沈む〔キャンベラは魚雷 1 本で航行不能〕)",
+        "others": "design (us_cruiser_cleveland と同じ)"
+      },
+      "notes": "v0.13.1 S2・IP1。殴り込みの友軍艦の改装の段（重巡）。軽巡から改装する。13 任務は使わない。"
+    },
+    {
+      "id": "us_battleship_north_carolina",
+      "faction": "USN",
+      "name_ja": "米戦艦（ノースカロライナ級）",
+      "ship_class": "battleship",
+      "length_m": 222.1,
+      "beam_m": 33.0,
+      "speed_max_kt": 28,
+      "speed_typical_kt": 18,
+      "turn_rate_deg_s": 0.9,
+      "accel_mps2": 0.15,
+      "hull_hp": 2200,
+      "hull_circles": 8,
+      "torpedo_hits_to_sink": 3,
+      "guns": [
+        {
+          "id": "main_406mm",
+          "count": 9,
+          "range_m": 33700,
+          "effective_night_m": 7000,
+          "rof_per_min": 1.5,
+          "damage": 150,
+          "shell_speed_mps": 400,
+          "dispersion_m": 300,
+          "splash_radius_m": 16,
+          "fire_chance": 0.55,
+          "engine_damage_chance": 0.45
+        },
+        {
+          "id": "sec_127mm",
+          "count": 5,
+          "range_m": 16000,
+          "effective_night_m": 4000,
+          "rof_per_min": 10,
+          "damage": 30,
+          "shell_speed_mps": 400,
+          "dispersion_m": 160,
+          "splash_radius_m": 8,
+          "fire_chance": 0.35,
+          "engine_damage_chance": 0.3
+        }
+      ],
+      "searchlight": {
+        "range_m": 3000,
+        "cone_deg": 12,
+        "sweep_deg_s": 20,
+        "on_delay_s": 2.5
+      },
+      "starshell": {
+        "range_m": 6000,
+        "illum_radius_m": 1500,
+        "duration_s": 25,
+        "cooldown_s": 60
+      },
+      "detection": {
+        "base_detect_m": 2600,
+        "wake_detect_m": 800,
+        "reaction_delay_s": 0.5,
+        "torpedo_wake_detect_m": 2000,
+        "wake_spot_rate_per_s": 0.3,
+        "note": "torpedo_wake_detect_m は雷跡が見える距離 m。この中に向かってくる魚雷がある間、見張りが実時間 1 秒あたり wake_spot_rate_per_s の割合で気づく（v0.5.0。乱数 seed+17）。reaction_delay_s は気づいてから転舵を始めるまでの実時間秒。base_detect_m は半月・巡航での発見距離で、hit_rate_model.visibility の係数を掛ける。v0.2.0 実機: 2500 だと巡航で自艇の視程 1,500m よりずっと先に見つかり厳しすぎたので 2000 に（静音 1,000m・停止 800m・全速 3,200m）"
+      },
+      "evasion": {
+        "mode": "comb_tracks",
+        "turn_toward_wakes": true,
+        "evade_turn_rate_deg_s": 2.0,
+        "speed_boost_kt": -10
+      },
+      "ram": {
+        "enabled": false,
+        "trigger_m": 0,
+        "give_up_m": 0,
+        "stall_s": 0,
+        "cooldown_s": 0,
+        "turn_rate_bonus_deg_s": 0
+      },
+      "patrol": {
+        "edge_turn_margin_m": 700
+      },
+      "source": {
+        "length_m・beam_m・speed_max_kt": "historical (ノースカロライナ級 全長 222.1 m・幅 33.0 m・28 kt。16 インチ 45 口径 3 連装 3 基 9 門・5 インチ 38 口径 連装 10 基。1942-11-14〜15 の夜、ワシントンはレーダーで狙い 16 インチを 75 発〔その夜 117 発〕撃って霧島を沈め、自艦は被弾しなかった〔霧島への命中は 9 発の古い数と 17〜21 発の Lundgren の見直しがある〕〔Wikipedia・NHHC・NavWeaps の検索の抜粋〕)",
+        "guns": "design (v0.13.1 S2。殴り込みの友軍艦の戦艦の段。16 インチの 1 発 150 は扶桑型・金剛型の 35.6 cm〔120・弾 673 kg〕と大和型の 46 cm〔160・1,460 kg〕の間〔米 1,225 kg〕。夜の有効 7,000 m は日本の主砲〔6,000〜6,500 m〕より少し遠い＝レーダー射撃。5 インチ 20 門は片舷 10 門のうち 5 として数えた。数は模擬で較正する＝CHANGELOG v0.13.1)",
+        "hull_hp・hull_circles・torpedo_hits_to_sink": "design (v0.13.1 S2。船体 2,200 は扶桑型 2,000・大和型 3,000 の間〔基準排水量 36,600 t〕。九三式 3 本で沈む〔1942-09 にノースカロライナは 1 本を受けて戦列に残った〕)",
+        "others": "design (us_cruiser_cleveland と同じ。弾薬庫の誘爆は置かない＝味方の艦に艇の魚雷は当たらない)"
+      },
+      "notes": "v0.13.1 S2。殴り込みの友軍艦の最終段の 1 つ（戦艦）。重巡から改装する（水上機母艦とはどちらか 1 つ）。13 任務は使わない。"
+    },
+    {
+      "id": "us_seaplane_tender_curtiss",
+      "faction": "USN",
+      "name_ja": "米水上機母艦（カーチス）",
+      "ship_class": "seaplane_tender",
+      "length_m": 160.7,
+      "beam_m": 21.1,
+      "speed_max_kt": 20,
+      "speed_typical_kt": 15,
+      "turn_rate_deg_s": 1.0,
+      "accel_mps2": 0.15,
+      "hull_hp": 800,
+      "hull_circles": 6,
+      "torpedo_hits_to_sink": 2,
+      "guns": [
+        {
+          "id": "main_127mm",
+          "count": 2,
+          "range_m": 16000,
+          "effective_night_m": 4000,
+          "rof_per_min": 10,
+          "damage": 30,
+          "shell_speed_mps": 400,
+          "dispersion_m": 160,
+          "splash_radius_m": 8,
+          "fire_chance": 0.35,
+          "engine_damage_chance": 0.3
+        }
+      ],
+      "searchlight": {
+        "range_m": 3000,
+        "cone_deg": 12,
+        "sweep_deg_s": 20,
+        "on_delay_s": 2.5
+      },
+      "starshell": {
+        "range_m": 6000,
+        "illum_radius_m": 1500,
+        "duration_s": 25,
+        "cooldown_s": 60
+      },
+      "detection": {
+        "base_detect_m": 2400,
+        "wake_detect_m": 800,
+        "reaction_delay_s": 0.5,
+        "torpedo_wake_detect_m": 2000,
+        "wake_spot_rate_per_s": 0.3,
+        "note": "torpedo_wake_detect_m は雷跡が見える距離 m。この中に向かってくる魚雷がある間、見張りが実時間 1 秒あたり wake_spot_rate_per_s の割合で気づく（v0.5.0。乱数 seed+17）。reaction_delay_s は気づいてから転舵を始めるまでの実時間秒。base_detect_m は半月・巡航での発見距離で、hit_rate_model.visibility の係数を掛ける。v0.2.0 実機: 2500 だと巡航で自艇の視程 1,500m よりずっと先に見つかり厳しすぎたので 2000 に（静音 1,000m・停止 800m・全速 3,200m）"
+      },
+      "evasion": {
+        "mode": "comb_tracks",
+        "turn_toward_wakes": true,
+        "evade_turn_rate_deg_s": 2.0,
+        "speed_boost_kt": -10
+      },
+      "ram": {
+        "enabled": false,
+        "trigger_m": 0,
+        "give_up_m": 0,
+        "stall_s": 0,
+        "cooldown_s": 0,
+        "turn_rate_bonus_deg_s": 0
+      },
+      "patrol": {
+        "edge_turn_margin_m": 700
+      },
+      "source": {
+        "length_m・beam_m・speed_max_kt": "historical (カーチス〔AV-4〕 全長 160.7 m・幅 21.1 m・20 kt・5 インチ 38 口径 4 門。中央部に格納庫とクレーン・艦尾に水上機の甲板・2 個飛行隊の PBY の母艦。1942-11 にエスピリトゥサントで VP-91〔1942-12-15 に最初のブラックキャットの隊の 1 つ〕の乗員を泊めた〔Wikipedia・NHHC・Navypedia・NHHC の飛行隊の辞典の検索の抜粋。煙突の数は図面で未確認〕)",
+        "guns": "design (v0.13.1 S2。殴り込みの母艦は後ろに残って撃たない〔ユーザーの決め U-A20〕＝砲は記録の形のために置いた 5 インチ 2 門〔撃つ相手が無い〕。v0.13.1 IP5〔ユーザーの要望 2026-12-21「最終的に友軍艦が全滅したら水上機母艦自身も主砲で攻撃しにいくようにしてください。」〕から、友軍艦が尽きた後にこの砲で護衛の駆逐艦を撃つ〔撃つ口として 4 門を 2 にした＝us_destroyer の 5 インチ 5 門を 3 にしたのと同じ簡略。夜の有効射程・発射の速さ・被害・散布は us_destroyer の main_127mm と同じ〕)",
+        "hull_hp・hull_circles・torpedo_hits_to_sink": "design (v0.13.1 S2。船体 800 は日進と同じ。九三式 2 本で沈む)",
+        "others": "design (us_cruiser_cleveland と同じ。母艦を選ぶのはバーネガット級〔94.7 m＝駆逐艦より小さい〕でなくカーチス＝改装で艦が大きくなる形を保ち、最初のブラックキャットの隊を支えた艦)"
+      },
+      "notes": "v0.13.1 S2。殴り込みの友軍艦の最終段の 1 つ（水上機母艦）。重巡から改装する（戦艦とはどちらか 1 つ）。夜はブラックキャット 2 機を出す（raid.json の allies.refits.black_cat）。13 任務は使わない。"
     }
   ]
 }

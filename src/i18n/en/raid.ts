@@ -64,6 +64,9 @@ export const RAID_EN_KEYS = { stages: Object.keys(STAGE_NAME_EN), flagships: Obj
 const kt = (n: number): string => `${n}${NBSP}kt`;
 const sq = (n: number): string => `Squad ${n}`;
 const dd = (n: number): string => `friendly destroyer ${n}`;
+/** v0.13.1 S2: 味方の艦の段の名（段の番号 → destroyer・light cruiser…。知らない番号は destroyer） */
+const ALLY_CLASS_EN = ['destroyer', 'light cruiser', 'heavy cruiser', 'battleship', 'seaplane tender'] as const;
+const allyShip = (tier: number, n: number): string => `friendly ${ALLY_CLASS_EN[tier] ?? 'destroyer'} ${n}`;
 
 /** 戦闘の HUD（ui/raid-hud・ui/raid-lines-en）: 上中央の 2 行目・4 行目・右下の速さ */
 export const RAID_HUD_EN = {
@@ -90,16 +93,24 @@ export const RAID_EVENT_EN = {
   flagSunkMagazine: 'Magazine explodes! Flagship sunk',
   flagSunk: 'Flagship sunk!',
   boatSunk: (squad: number, left: number): string => `${sq(squad)} boat sunk (${left} left)`,
-  allySunk: (n: number): string => `Friendly destroyer ${n} sunk`,
+  allySunk: (n: number, tier = 0): string => (tier === 0 ? `Friendly destroyer ${n} sunk` : `Friendly ${ALLY_CLASS_EN[tier] ?? 'destroyer'} ${n} sunk`),
   shotDown: 'Torpedo destroyed by enemy fire',
   allyLaunch: 'Friendly destroyers fire torpedoes',
+  allyLaunchTier: (tier: number): string => `Friendly ${ALLY_CLASS_EN[tier] ?? 'destroyer'} fires torpedoes`,
   launch: (squad: number): string => `${sq(squad)} fires torpedoes`,
   board: (squad: number): string => `Boarded ${sq(squad)} (stick or torpedo to steer)`,
   manual: (squad: number): string => `Steering ${sq(squad)}`,
   auto: (squad: number): string => `${sq(squad)} back on doctrine`,
   autoSwitch: (name: string): string => `Auto: switched to ${name}`,
   enemyTorpedo: 'Enemy destroyers fire torpedoes at friendly destroyers',
-  allyTorpedoed: (n: number, dud: boolean): string => (dud ? `Torpedo hit ${dd(n)} (dud)` : `Torpedo hit ${dd(n)}`),
+  enemyTorpedoMixed: 'Enemy destroyers fire torpedoes at friendly ships',
+  allyTorpedoed: (n: number, dud: boolean, tier = 0): string => {
+    const who = tier === 0 ? dd(n) : allyShip(tier, n);
+    return dud ? `Torpedo hit ${who} (dud)` : `Torpedo hit ${who}`;
+  },
+  catArrive: 'Black Cats over the enemy fleet (flares and bombs)',
+  catRecall: 'Black Cats returning to base',
+  tenderAttack: 'Seaplane tender moves in to fire',
   doctrineSet: (name: string): string => `Doctrine now ${name} (for squads not yet attacking)`,
   dawnRush: 'Dawn is near: waiting squads attack',
   airLaunch: 'Enemy floatplanes launched (hunting wakes)',
@@ -119,11 +130,14 @@ export const RAID_END_EN = {
   dawn: 'Dawn — The flagship got away',
   spent: 'Out of torpedoes — Flagship afloat',
   wiped: 'Wiped out',
-  flagHits: (a: number, b: number): string => `Flagship hits ${a}/${b}`,
+  /** v0.13.1 S2: 戦艦・重巡の砲の魚雷 1 本ぶんを足して「(N by gunfire)」 */
+  flagHits: (a: number, b: number, gun = 0, bombs = false): string => (gun > 0 ? `Flagship hits ${a + gun}/${b} (${gun} by ${bombs ? 'guns/bombs' : 'gunfire'})` : `Flagship hits ${a}/${b}`),
   torpedoes: (fired: number, hits: number, shotDown: number): string => `Torpedoes fired ${fired}${SEP}Hits ${hits}${SEP}Destroyed by enemy fire ${shotDown}`,
   escorts: (a: number, b: number): string => `Escorts sunk ${a}/${b}`,
   boats: (a: number, b: number): string => `Boats lost ${a}/${b}`,
-  allies: (a: number, b: number): string => `${SEP}Destroyers lost ${a}/${b}`,
+  allies: (a: number, b: number, mixed = false): string => `${SEP}${mixed ? 'Ships' : 'Destroyers'} lost ${a}/${b}`,
+  /** v0.13.1 S2: ブラックキャットの航過（沈んだ艇の行の後ろ） */
+  catRuns: (n: number, hits = 0): string => `${SEP}Black Cat runs ${n} (${hits} hit)`,
   air: (flares: number, bombs: number, hits: number, downed: number): string => `Floatplanes: ${count(flares, 'flare')}${SEP}${count(bombs, 'bomb')} (${hits} hit)${SEP}${downed} shot down`,
   tail: (stage: string, doctrine: string, clock: string): string => `${stage}${SEP}${doctrine}${SEP}${clock}`,
   /** 面の進みの行（題のすぐ下） */
@@ -159,7 +173,10 @@ export const RAID_MENU_EN = {
   won: 'Won',
   notWon: 'Not won yet',
   squads: (n: number, boats: number): string => `${count(n, 'squad')} (${boats} boats)`,
-  destroyers: (n: number): string => count(n, 'destroyer'),
-  owned: (squads: number, destroyers: number, upgrades: readonly string[]): string =>
-    `Setup (owned: ${count(squads, 'squad')}${SEP}${count(destroyers, 'destroyer')}${upgrades.length > 0 ? `${SEP}upgrades: ${upgrades.join(', ')}` : ''})`,
+  /** v0.13.1 S1: ドックの入り切り（題は艦の級の記号・2 行目はドックの番号） */
+  dockClass: { dd: 'DD', cl: 'CL', ca: 'CA', bb: 'BB', av: 'AV' } as const,
+  dockEmpty: 'Empty',
+  dockSub: (n: number): string => `Dock ${n}`,
+  owned: (squads: number, destroyers: number, upgrades: readonly string[], mixed = false): string =>
+    `Setup (owned: ${count(squads, 'squad')}${SEP}${count(destroyers, mixed ? 'ship' : 'destroyer')}${upgrades.length > 0 ? `${SEP}upgrades: ${upgrades.join(', ')}` : ''})`,
 } as const;

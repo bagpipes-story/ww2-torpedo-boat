@@ -1,12 +1,15 @@
-// 殴り込みモード（v0.10.1 S1a）の世界を、任務の絵の層（systems/wake-fx・fire-fx・damage-smoke-fx・magazine-fx・torpedo-defense-fx）の読み口の形に写す（作る時に 1 回。中身は世界と絵への
+// 殴り込みモード（v0.10.1 S1a）の世界を、任務の絵の層（systems/wake-fx・fire-fx・ship-damage-fx・magazine-fx・torpedo-defense-fx）の読み口の形に写す（作る時に 1 回。中身は世界と絵への
 // 参照と getter だけ＝毎フレーム確保しない・世界は読むだけ）。任務の自艇の枠（wake-fx の 0 番・fire-fx の自艇）は見えない空の物（殴り込みには「自艇」が無い。艇は米PT の枠＝隊の 12 隻）。
-// 味方の駆逐艦は艦の枠（航跡・炎・沈没）に入れ、中破の煙・誘爆・魚雷への射撃は敵の艦だけ。
+// 味方の艦は艦の枠（航跡・傷みの 3 段階・沈没）に入れ、誘爆・魚雷への射撃は敵の艦だけ。
+// v0.13.1 IP6（ユーザーの要望 2026-12-22「小破、中破、大破の3段階」）: 艦の傷みは魚雷の本数と砲で失った船体の割合（gunShare）: 敵の護衛は味方の砲とブラックキャットの爆弾で削った船体
+//   （前は絵に出なかった）・旗艦は砲と爆弾の「魚雷 1 本ぶん」が本数に入っている・味方の艦は九三式の本数（段と応急修理の沈む本数）と失った船体（応急修理で延びた船体の割合）。
 import type Phaser from 'phaser';
 import { PT_FATE_NONE, PT_FATE_SUNK } from '../core/pt-state';
 import type { RaidWorld } from '../core/raid-types';
-import type { DamageSmokeWorldView } from './damage-smoke-fx';
+import { lostShare } from '../core/ship-damage';
 import type { FireWorldView } from './fire-fx';
 import type { MagazineFxWorldView } from './magazine-fx';
+import type { ShipDamageWorldView } from './ship-damage-fx';
 import type { TdefSplashes, TorpedoDefenseFxWorldView } from './torpedo-defense-fx';
 import type { WakeWorldView } from './wake-fx';
 
@@ -16,11 +19,12 @@ type Img = Phaser.GameObjects.Image;
 const NO_HULL = { visible: false, alpha: 0, displayWidth: 1, displayHeight: 1, rotation: 0 } as const;
 const NO_STATE = { x: 0, y: 0, headingDeg: 0, speedMps: 0 } as const;
 
-/** 艦の枠（敵の艦 → 味方の駆逐艦の順）: 船体の絵・状態・命中の数・沈み始めたか・去ったか・寸法 */
+/** 艦の枠（敵の艦 → 味方の艦の順）: 船体の絵・状態・魚雷の命中の数・砲で失った船体の割合・沈み始めたか・去ったか・寸法 */
 interface ShipProbe {
   readonly sprite: Img;
   readonly state: RaidWorld['ships'][number]['state'];
   readonly hitsTaken: number;
+  readonly gunShare: number;
   readonly sinking: boolean;
   readonly out: boolean;
   readonly spec: { readonly hitsToSink: number; readonly lengthM: number; readonly beamM: number };
@@ -40,7 +44,7 @@ interface BoatProbe {
 export interface RaidArtViews {
   readonly wake: WakeWorldView;
   readonly fire: FireWorldView;
-  readonly damageSmoke: DamageSmokeWorldView;
+  readonly shipDamage: ShipDamageWorldView;
   readonly magazine: MagazineFxWorldView;
   readonly tdef: TorpedoDefenseFxWorldView;
   /** 魚雷への射撃で壊れた魚雷の記録（壊れた順の番号。torpedo-defense-fx が 1 回ずつ水中爆発。1 夜に撃てる本数＝プールの長さを超えない） */
@@ -55,18 +59,20 @@ export function buildRaidArtViews(w: RaidWorld, hulls: readonly Img[], allyHulls
     sprite: hulls[i]!,
     state: s.state,
     get hitsTaken() { return s.hitsTaken; },
+    get gunShare() { return lostShare(s.hullHp, s.kit.hullHp); },
     get sinking() { return s.sinking; },
     get out() { return s.sinking; },
     spec: { hitsToSink: s.kit.hitsToSink, lengthM: s.kit.lengthM, beamM: s.kit.beamM },
   }));
-  const allyHp = w.setup.ally.hullHp;
+  // v0.13.1 S2: 味方の艦は段ごとの記録の寸法と満ちた船体（IP6: 沈む本数は九三式の段ごとの本数。母艦の応急修理で増えた本数も）
   const allies: ShipProbe[] = w.allies.map((a, i) => ({
     sprite: allyHulls[i]!,
     state: a.state,
-    get hitsTaken() { return a.hp < allyHp ? 1 : 0; },
+    get hitsTaken() { return a.torpedoHitsTaken; },
+    get gunShare() { return lostShare(a.hp, a.maxHp); },
     get sinking() { return !a.afloat; },
     get out() { return !a.afloat; },
-    spec: { hitsToSink: 1, lengthM: w.setup.ally.lengthM, beamM: w.setup.ally.beamM },
+    spec: { hitsToSink: w.setup.allyTiers[a.tier]!.torpedoHitsToSink, lengthM: a.kit.lengthM, beamM: a.kit.beamM },
   }));
   const ships = [...enemy, ...allies];
   const boats: BoatProbe[] = w.boats.map((b) => ({
@@ -98,8 +104,8 @@ export function buildRaidArtViews(w: RaidWorld, hulls: readonly Img[], allyHulls
   const engagements = Uint8Array.from(w.setup.stage.engagements);
   return {
     wake: { band: 'stop', boat: { sprite: NO_HULL, state: NO_STATE }, escort: null, gunboat: null, destroyers: { ships }, hunt: null, convoy: null, pts, evac: null },
-    fire: { boat: { sprite: NO_HULL, state: NO_STATE, sinking: false }, damage: { fireLeftS: 0, hp: 0 }, escort: null, destroyers: { ships }, pts, landing: null, arms: null },
-    damageSmoke: { destroyers: { ships: enemy }, arms: null },
+    fire: { boat: { sprite: NO_HULL, state: NO_STATE, sinking: false }, damage: { fireLeftS: 0, hp: 0 }, escort: null, destroyers: { ships }, pts, landing: null },
+    shipDamage: { destroyers: { ships } },
     magazine: { destroyers: { magazine, ships: enemy } },
     tdef: {
       destroyers: { torpedoDefense: { st: w.defense, p: w.setup.stage.defense, engagements, killed, killX, killY }, ships: enemy, gunneryAt: (i: number) => w.ships[i]!.kit.gunnery },

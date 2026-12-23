@@ -11,9 +11,13 @@ import { hullHalfWidthAt, hullOutline } from './boat-shape';
 import { capitalDetailOf, towerRowsOf, turretEarsOf } from './capital-kinds';
 import type { CapitalKind, DestroyerPart, DestroyerPlan } from './destroyer-plan';
 
-/** 戦艦・重巡の形か（鍵 → 形の表の値。ほかは駆逐艦の destroyerPlan）。v0.10.4 S1 から殴り込みの金剛型・大和型・妙高型・長良型も・S2c から水上機母艦 日進も */
+/**
+ * 戦艦・重巡の形か（鍵 → 形の表の値。ほかは駆逐艦の destroyerPlan）。v0.10.4 S1 から殴り込みの金剛型・大和型・妙高型・長良型も・S2c から水上機母艦 日進も・
+ * v0.13.1 S2 から殴り込みの米の友軍艦（軽巡 クリーブランド級・重巡 バルチモア級・戦艦 ノースカロライナ級・水上機母艦 カーチス）も
+ */
 export function isCapitalKind(kind: string): kind is CapitalKind {
-  return kind === 'fuso' || kind === 'mogami' || kind === 'kongo' || kind === 'yamato' || kind === 'myoko' || kind === 'nagara' || kind === 'nisshin';
+  return kind === 'fuso' || kind === 'mogami' || kind === 'kongo' || kind === 'yamato' || kind === 'myoko' || kind === 'nagara' || kind === 'nisshin'
+    || kind === 'cleveland' || kind === 'baltimore' || kind === 'northcarolina' || kind === 'curtiss';
 }
 
 /** 斜めの矩形（幅 a × 長さ b を ang 度）の外の箱の [w, len] */
@@ -83,14 +87,14 @@ export function capitalPlan(kind: CapitalKind, L: number, B: number): DestroyerP
   // v0.10.4 S1: 中心線の副砲塔（大和型の 15.5 cm 三連装）と舷側の単装の主砲（長良型の 3・4 番）。扶桑型・最上には無い
   const secs = (d.sec?.at ?? []).map(([f, dir, lift]): Gun => {
     const [sw, sl, sb, sbw, sdx] = d.sec!.size;
-    return { t: 'gun', style: 'triple', cx, cy: f * L, w: sw * B, len: sl * L, dir, barrel: sb * L, dx: sdx, bw: sbw, lift, ears: d.sec!.ears };
+    return { t: 'gun', style: d.sec!.style ?? 'triple', cx, cy: f * L, w: sw * B, len: sl * L, dir, barrel: sb * L, dx: sdx, bw: sbw, lift, ears: d.sec!.ears }; // v0.13.1 S2: 米の 5 インチ連装は 'twin'
   });
   lay.mounts.forEach((_, i) => { if (!d.lifts[i]) parts.push(gun(i)); });
   for (const s of secs) if (!s.lift) parts.push(s);
   const mw = (lay.mounts[0]?.[1] ?? 0) * B;
   for (const [f, xf, dir] of d.wing ?? []) parts.push({ t: 'gun', style, cx: cx + xf * B, cy: f * L, w: mw, len: tlen * L, dir, barrel: barrel * L, dx: tdx, bw: tbw, lift: 0, ears });
   const [hw, hl, hb, hbw, hdx] = d.haSize;
-  for (const [f, xf, dir] of d.ha) parts.push({ t: 'gun', style: 'twin', cx: cx + xf * B, cy: f * L, w: hw * B, len: hl * L, dir, barrel: hb * L, dx: hdx, bw: hbw });
+  for (const [f, xf, dir] of d.ha) parts.push({ t: 'gun', style: d.haStyle ?? 'twin', cx: cx + xf * B, cy: f * L, w: hw * B, len: hl * L, dir, barrel: hb * L, dx: hdx, bw: hbw });
   for (const [list, n, r] of [[d.aa3, 3, AA_R_UNITS[0]], [d.aa1, 1, AA_R_UNITS[1]]] as const) {
     for (const [f, xf] of list) parts.push({ t: 'aa', cx: cx + xf * B, cy: f * L, w: r * 2, len: r * 2, n, side: xf > 0 ? 1 : -1 });
   }

@@ -17,6 +17,11 @@ export function formatPoints(n: number): string {
   return s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
+/** 倍率の短い字（小数 2 桁まで・末の 0 を落とす: 1.5・2.25・3.375 → 3.38。v0.13.0 IP1 の応急修理の段） */
+export function formatFactor(f: number): string {
+  return String(Math.round(f * 100) / 100);
+}
+
 /** 財布「所持 12,345 点」 */
 export function walletJa(points: number): string {
   return `所持 ${formatPoints(points)} 点`;
@@ -55,7 +60,8 @@ export function storeEffectJa(data: GameData, item: StoreItem): string {
   }
 }
 
-export type StoreCardTone = 'price' | 'short' | 'on' | 'off';
+/** 右の状態の色の種類（v0.13.1 IP3-4b: 殴り込みのタブだけ poor＝足りない値段〔赤〕・max＝みな持っている鎖〔金〕。艇の装備は今の 4 つ） */
+export type StoreCardTone = 'price' | 'short' | 'on' | 'off' | 'poor' | 'max';
 
 /**
  * 格子の 1 枚の右の状態: 持っていなければ値段（足りなければ short）、持っていれば「装着中」／「外している」。

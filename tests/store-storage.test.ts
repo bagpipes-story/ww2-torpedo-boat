@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
 import { getStoreCatalogue } from '../src/config/store-data';
-import { achievedMissionIds, equippedStoreItems, loadStoreState, purchaseStoreItem, recordStoreSortie, setStoreItemEquipped, setStoreLoadoutMode, storedStoreStatus } from '../src/systems/store-storage';
+import { achievedMissionIds, clearStoreMemory, enableStoreMemory, equippedStoreItems, loadStoreState, purchaseStoreItem, recordStoreSortie, setStoreItemEquipped, setStoreLoadoutMode, storedStoreStatus, switchStoreDock } from '../src/systems/store-storage';
 
 class FakeStorage {
   readonly map = new Map<string, string>();
@@ -90,5 +90,41 @@ describe('交換と装着（S1 の画面が呼ぶ）', () => {
     expect(equippedStoreItems(gameData)).toEqual(['torp_mk13']);
     setStoreLoadoutMode(gameData, 'custom');
     expect(loadStoreState(gameData)).toMatchObject({ mode: 'custom', points: 1000 });
+  });
+});
+
+describe('ドックの艦を替える（v0.13.1 IP4-1。switchStoreDock）', () => {
+  const OWN = ['raid_destroyer_1', 'raid_dock_1_cl', 'raid_dock_1_ca', 'torp_mk13'];
+  const seed = (off: string[] = []): void => {
+    ls.map.set('night-hunters.store', JSON.stringify({ v: 1, points: 700, owned: OWN, off, mode: 'custom', granted: true }));
+  };
+  it('1 回の setItem で off だけ書き換える・替えられなければ書かない・書けなければ saved false', () => {
+    seed(['torp_mk13']);
+    const w = ls.writes;
+    const r = switchStoreDock(gameData, 1, 'cl');
+    expect(r.ok && r.saved).toBe(true);
+    expect(ls.writes).toBe(w + 1);
+    expect(loadStoreState(gameData)).toEqual({ points: 700, owned: OWN, off: ['torp_mk13', 'raid_dock_1_ca'], mode: 'custom', granted: true });
+    expect(equippedStoreItems(gameData)).toEqual(['raid_destroyer_1', 'raid_dock_1_cl']); // 艇の装備は外したまま（改装の id は品の表で絞る側が落とす）
+    for (const [n, t] of [[1, 'cl'], [1, 'bb'], [2, 'dd']] as const) expect(switchStoreDock(gameData, n, t), `${n} ${t}`).toEqual({ ok: false });
+    expect(ls.writes).toBe(w + 1);
+    ls.failWrites = true;
+    const f = switchStoreDock(gameData, 1, 'dd');
+    expect(f.ok && !f.saved).toBe(true);
+    ls.failWrites = false;
+    expect(loadStoreState(gameData).off).toEqual(['torp_mk13', 'raid_dock_1_ca']);
+  });
+  it('?debug&points の写しでは写しを書き、localStorage は書かない', () => {
+    seed();
+    enableStoreMemory(gameData, 50_000);
+    try {
+      const w = ls.writes;
+      expect(switchStoreDock(gameData, 1, 'dd')).toMatchObject({ ok: true, saved: true });
+      expect(ls.writes).toBe(w);
+      expect(loadStoreState(gameData)).toMatchObject({ points: 50_000, off: ['raid_dock_1_cl', 'raid_dock_1_ca'] });
+      expect(JSON.parse(ls.map.get('night-hunters.store')!).off).toEqual([]);
+    } finally {
+      clearStoreMemory();
+    }
   });
 });

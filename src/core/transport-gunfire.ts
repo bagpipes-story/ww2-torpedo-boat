@@ -3,7 +3,7 @@
 // gun_sinking を持つ艦＝ijn_transport）に当たるたび、輸送船の砲の被害（魚雷の hits_to_sink とは別の溜まり）に 1 発の被害 × 距離の倍率を足す。
 //   距離の倍率: full_damage_m 以内は 1、far_damage_m で far_damage_factor、間は直線（遠いほど機関・燃料に届く弾が減る＝設計の既定）。
 //   炎上（中破）: 溜まりが sink_damage × fire_fraction（v0.9.1 IP2 から 0.5＝船の HP の半分。実機 2 回目のユーザーの要望「HPが半分になった段階で煙を上げる」）に届いた命中で
-//   1 回「輸送船が炎上！」（機関部の火災。乱数なし。煙の絵＝systems/damage-smoke もここから）。
+//   1 回「輸送船が炎上！」（機関部の火災。乱数なし。中破の絵＝systems/ship-damage-fx もここから。v0.13.1 IP6）。
 //   燃料の誘爆: 炎上の後の命中ごとに確率 min(blast_chance_max, (溜まり − 炎上の溜まり) × blast_chance_per_damage) で沈む（炎上の点で 0 から、溜まるほど上がる）。
 //   機関部炎上で沈む: 溜まりが sink_damage に届けば必ず沈む（天井）。
 // 乱数は seed+50 の系列（TRANSPORT_GUNFIRE_SEED_OFFSET。重い組を積む艇と gun_sinking の輸送船がいる世界だけが起動時に 1 回作る）。重い組の弾が輸送船に当たるたびにちょうど 1 回引く

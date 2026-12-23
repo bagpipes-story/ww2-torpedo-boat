@@ -64,6 +64,8 @@ export class WorldLanding {
   readonly report: LandingReport = createLandingReport();
   /** ▼ が出ている（毎フレーム updateVisuals が書く。テレメトリの caretShown＝出ていれば端の「雷撃 N m」は出さない） */
   caretShown = false;
+  /** 味方の輸送船の船体の絵（v0.13.1 IP6。傷みの 3 段階の絵が読むだけ） */
+  readonly hull: Phaser.GameObjects.Image;
   private readonly ship: AllyShip;
   private readonly caret: LandingCaret;
   private readonly hulls: readonly TorpedoTarget[];
@@ -90,6 +92,7 @@ export class WorldLanding {
     this.state = createLanding(p);
     this.tst = createPtTorpedoState(count, tp.n);
     this.ship = new AllyShip(scene, p, bounds, hud);
+    this.hull = this.ship.sprite;
     this.caret = new LandingCaret(scene, caretRects);
     this.hulls = [this.state];
     this.link = new LandingTorpedoLink(this.state, p, this.tst, pool, { onShipHit: (x, y, dud, sunk) => this.onShipHit(x, y, dud, sunk) });

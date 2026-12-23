@@ -1,12 +1,5 @@
-// 中破の煙（v0.9.1 IP2。実機 2 回目のユーザーの要望「HPが半分になった段階で煙を上げる」）の点と、絵だけの揺れの式。Phaser 非依存・確保しない・乱数を引かない
-// （世界の乱数の系列にも Math.random にも触らない＝世界は 1 ビットも変わらない。揺れは決まった整数の hash）。
-// 中破: 沈む本数が 2 以上の艦で、命中が沈む本数の半分以上（駆逐艦 2 本中 1・重巡 3 本中 2・戦艦 6 本中 3）。1 本で沈む艦（輸送船の魚雷）は魚雷では中破にならない。
-// 輸送船は 37mm・40mm の炎上（core/transport-gunfire の burning＝溜まりが沈む溜まりの半分）が中破。
-
-/** 魚雷の命中で中破か（沈む本数 2 以上・命中が半分以上） */
-export function torpedoHalfDamaged(hitsTaken: number, hitsToSink: number): boolean {
-  return hitsToSink >= 2 && hitsTaken * 2 >= hitsToSink;
-}
+// 艦の傷みの煙（v0.9.1 IP2 の中破の煙。v0.13.1 IP6 から小破・中破・大破の 3 段階＝systems/ship-damage-fx）の、絵だけの揺れと玉の式。Phaser 非依存・確保しない・乱数を引かない
+// （世界の乱数の系列にも Math.random にも触らない＝世界は 1 ビットも変わらない。揺れは決まった整数の hash）。段の規則は core/ship-damage。
 
 /** 絵だけの揺れ: 整数 n → [0, 1)（決まった hash。同じ n なら同じ値） */
 export function smokeHash01(n: number): number {

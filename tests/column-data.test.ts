@@ -89,6 +89,8 @@ describe('既定の data（us_05 の第三部隊。spec §4.1 D-M2・D-M3・§4.
       ['ijn_battleship_fuso', 'battleship'], ['ijn_cruiser_mogami', 'heavy_cruiser'],
       ['ijn_battleship_kongo', 'battleship'], ['ijn_battleship_yamato', 'battleship'], ['ijn_cruiser_myoko', 'heavy_cruiser'], ['ijn_cruiser_nagara', 'light_cruiser'],
       ['ijn_seaplane_tender_nisshin', 'seaplane_tender'],
+      // v0.13.1 S2: 殴り込みの友軍艦の改装の段（米の 4 艦）
+      ['us_cruiser_cleveland', 'light_cruiser'], ['us_cruiser_baltimore', 'heavy_cruiser'], ['us_battleship_north_carolina', 'battleship'], ['us_seaplane_tender_curtiss', 'seaplane_tender'],
     ]);
     expect([shipClassOf(gameData, 'ijn_destroyer'), shipClassOf(gameData, 'ijn_transport'), shipClassOf(gameData, 'ijn_battleship_fuso')]).toEqual(['destroyer', 'destroyer', 'battleship']);
     expect(SHIP_CLASSES).toEqual(['destroyer', 'heavy_cruiser', 'battleship', 'light_cruiser', 'seaplane_tender']);

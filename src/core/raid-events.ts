@@ -8,15 +8,15 @@ export const RAID_EV_ESCORT_DUD = 4;
 export const RAID_EV_ESCORT_SUNK = 5; // a＝弾薬庫の誘爆 1 ＋ 艦種 × 2（v0.10.4 S0。駆逐艦は今までどおり 0）・b＝艦の番号
 export const RAID_EV_FLAG_SUNK = 6; // a＝1 なら弾薬庫の誘爆
 export const RAID_EV_BOAT_SUNK = 7; // a＝隊・b＝隊に残る艇
-export const RAID_EV_ALLY_SUNK = 8; // a＝味方の駆逐艦の番号
+export const RAID_EV_ALLY_SUNK = 8; // a＝味方の駆逐艦の番号（v0.13.1 S1 からドックの番号 − 1）
 export const RAID_EV_SHOT_DOWN = 9;
-export const RAID_EV_LAUNCH = 10; // a＝隊（-1 は味方の駆逐艦）
+export const RAID_EV_LAUNCH = 10; // a＝隊（-1 は味方の艦）・b＝味方の艦の段（v0.13.1 IP1。軽巡と重巡も撃つ。0 は駆逐艦＝今までの知らせ）
 export const RAID_EV_BOARD = 11; // a＝隊（乗った＝方針のまま）
 export const RAID_EV_MANUAL = 12; // a＝隊（操縦を始めた）
 export const RAID_EV_AUTO = 13; // a＝隊（乗ったまま方針に戻した＝1 隊だけの時の［切替］）
 export const RAID_EV_DOCTRINE = 14; // a＝全体方針「自動」が夜の間に替えた方針（RAID_DOCTRINE_*。v0.10.1 IP1。寄る前の隊の役と進路が替わる知らせ）
 export const RAID_EV_ENEMY_TORPEDO = 15; // a＝撃った艦の番号（v0.10.1 IP2。護衛の駆逐艦が味方の駆逐艦へ雷撃）
-export const RAID_EV_ALLY_TORPEDOED = 16; // a＝味方の駆逐艦の番号・b＝1 なら不発（v0.10.1 IP2。敵の魚雷が味方の駆逐艦に命中）
+export const RAID_EV_ALLY_TORPEDOED = 16; // a＝味方の駆逐艦の番号（v0.13.1 S1 からドックの番号 − 1）・b＝1 なら不発（v0.10.1 IP2。敵の魚雷が味方の駆逐艦に命中）
 export const RAID_EV_DOCTRINE_SET = 17; // a＝一時停止の画面で替えた全体方針（RAID_DOCTRINE_*。v0.10.1 S1b・ユーザーの決め U-A2。寄る前の隊から替わる）
 export const RAID_EV_DAWN_RUSH = 18; // 夜明けの締め切りで待っていた隊が突撃した（v0.10.3 IP2。夜に 1 回。core/raid-deadline）
 // v0.10.4 S2（ユーザーの決め U-A12）: 夜の水上機（core/raid-air。systems/raid-fx-bridge が書く）。23 は S2d の撃墜の予約
@@ -28,6 +28,13 @@ export const RAID_EV_AIR_GROUNDED = 22; // a＝飛べずに終わった機の数
 export const RAID_EV_AIR_DOWN = 23; // 乗っている隊の機銃が水上機を撃墜した
 export const RAID_EV_AIR_FLARE_ME = 24; // 乗っている隊が照明弾で照らされた（「照明弾！」）
 export const RAID_EV_AIR_RUN_ME = 25; // 乗っている隊が爆撃進路に入られた（「爆撃進路！ 転舵でかわせ」）
+// v0.13.1 S2（ユーザーの決め U-A20）: ブラックキャット。RAID_EV_ALLY_SUNK の b は艦の段（core/raid-refit の RAID_TIER_*。駆逐艦 0＝今までの知らせ）・RAID_EV_ALLY_TORPEDOED の b は
+//   不発 1 ＋ 段 × 2・RAID_EV_ENEMY_TORPEDO の b は駆逐艦でない味方の艦がいる夜 1（「味方の艦へ」）
+export const RAID_EV_CAT_ARRIVE = 26; // 最初のブラックキャットが敵艦隊の上空に着いた（夜に 1 回）
+// v0.13.1 IP4（ユーザーの要望 2026-12-20「水上機母艦がいなくなったら画面外にフェードアウト（基地に帰投）」）
+export const RAID_EV_CAT_RECALL = 27; // 母艦が沈み、飛んでいたブラックキャットが基地へ帰り始めた（母艦ごとに 1 回）・a＝母艦のドックの番号 − 1
+// v0.13.1 IP5（ユーザーの要望 2026-12-21「最終的に友軍艦が全滅したら水上機母艦自身も主砲で攻撃しにいくようにしてください。」）
+export const RAID_EV_TENDER_ATTACK = 28; // 友軍艦が尽きて水上機母艦が砲撃に向かった（夜に 1 回）・a＝母艦のドックの番号 − 1
 
 /** v0.10.4 S0: 護衛の知らせの艦種（記録の ship_class。番号が出来事の値＝駆逐艦は 0 で今までの知らせと同じ。ほかの艦種の記録は駆逐艦の扱い）。水上機母艦は v0.10.4 S2c（末尾＝前の番号は同じ） */
 export const RAID_SHIP_CLASS_IDS = ['destroyer', 'light_cruiser', 'heavy_cruiser', 'battleship', 'seaplane_tender'] as const;

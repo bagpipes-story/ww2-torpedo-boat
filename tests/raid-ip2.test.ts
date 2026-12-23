@@ -64,6 +64,8 @@ function placeAlly(w: RaidWorld, bearingDeg: number, rangeM: number, headingDeg:
   a.state.y = f.y - Math.cos(r) * rangeM;
   a.state.headingDeg = headingDeg;
   a.state.speedMps = 0;
+  // v0.13.1 IP4-4（ユーザーの決め: 開戦 6 秒は艦が撃たない）: 場面は開戦の enemy.open_fire_s 秒の後（その前は味方の艦も撃たない＝tests/raid-open-fire）
+  w.nowS = Math.max(w.nowS, RAID_RULES.enemy.openFireS);
 }
 
 describe('発射管（core/raid-tubes）', () => {
@@ -232,7 +234,8 @@ describe('駆逐艦がいる夜の集中砲火（core/raid-enemy-guns・raid-ene
               expect(s.seenLeftS[t]!).toBeGreaterThan(0);
               expect(w.allies[t - w.boats.length]!.lit).toBe(true);
             } else if (t >= w.boats.length) prioAtAlly++;
-            else {
+            else if (w.nowS >= RAID_RULES.enemy.openFireS) {
+              // v0.13.1 IP4-4: 開戦の open_fire_s 秒は砲の組を進めない（目標は -1 のまま）＝その後だけ見る
               expect(t).toBe(s.target);
               expect(raidNearestSeenAlly(w, s, s.priority.reachM, true)).toBe(-1);
             }

@@ -6,6 +6,7 @@ import { DEBUG_RAID_OPEN, DEBUG_RAID_OWN } from '../config/debug-raid';
 import type { GameData } from '../config/game-data';
 import { getRaidAllyCatalogue } from '../config/raid-store-data';
 import { raidOwnedFromAllies } from '../core/raid-allies';
+import { raidDockTiers } from '../core/raid-docks';
 import type { RaidRules } from '../core/raid-data';
 import { raidOwnedOf, type RaidOwned } from '../core/raid-progress';
 import { loadStoreState, storedStoreStatus } from './store-storage';
@@ -19,4 +20,10 @@ export function raidIsOpen(data: GameData): boolean {
 export function raidOwned(data: GameData, rules: RaidRules): RaidOwned {
   const limits = { squadsStart: rules.player.squadsStart, squadsMax: rules.player.squadsMax, destroyersMax: rules.allies.destroyersMax };
   return raidOwnedOf(rules, DEBUG_RAID_OWN, raidOwnedFromAllies(limits, loadStoreState(data).owned, getRaidAllyCatalogue(data).allies));
+}
+
+/** 編成の画面のドック 1〜n の段の番号（v0.13.1 IP4-1: 出撃する艦の級＝ストアで替えた艦。保存の持ち物と off を 1 回読む） */
+export function raidDockTiersStored(data: GameData, n: number): number[] {
+  const s = loadStoreState(data);
+  return raidDockTiers(Array.from({ length: n }, (_, k) => k + 1), s.owned, getRaidAllyCatalogue(data).allies, s.off);
 }

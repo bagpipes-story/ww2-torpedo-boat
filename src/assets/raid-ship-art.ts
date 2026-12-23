@@ -5,14 +5,20 @@
 import type Phaser from 'phaser';
 import { boatTextureKey } from '../config/game-config';
 import { getBoatRecord, getEnemyRecord, type GameData } from '../config/game-data';
+import type { AllyTierArtId } from '../config/ally-tier-art-config';
 import { RESCUE_TEX_ALLY_SHIP } from '../config/rescue-art-config';
 import { shipArtKey } from '../config/ship-art-config';
+import { RAID_TIER_IDS } from '../core/raid-refit';
 import type { RaidSetup } from '../core/raid-types';
+import { ensureAllyTierTextures } from './ally-tier-art';
 import { generatePlayerBoatTexture } from './boat-art';
 import { generateDestroyerTexture, paintAllyFletcherTexture } from './destroyer-art';
 
-/** 戦闘に要る絵の鍵のうち無い物を作る（艇・敵の艦の記録ごと・味方の駆逐艦）。作った数を返す */
-export function ensureRaidTextures(scene: Phaser.Scene, data: GameData, setup: RaidSetup): number {
+/**
+ * 戦闘に要る絵の鍵のうち無い物を作る（艇・敵の艦の記録ごと・味方の駆逐艦）。作った数を返す。
+ * v0.13.1 S2: tiers（出撃の味方の艦ごとの段。core/raid-refit の RAID_TIER_*）があれば、駆逐艦でない段の絵も（assets/ally-tier-art。その夜の段だけ・1 回）
+ */
+export function ensureRaidTextures(scene: Phaser.Scene, data: GameData, setup: RaidSetup, tiers?: readonly number[]): number {
   const k = data.hitRateModel.world.sprite_scale;
   let made = 0;
   const boatKey = boatTextureKey(setup.rules.player.boatId);
@@ -32,6 +38,14 @@ export function ensureRaidTextures(scene: Phaser.Scene, data: GameData, setup: R
     const r = getEnemyRecord(data, setup.rules.allies.enemyId);
     paintAllyFletcherTexture(scene, { lengthUnits: r.length_m * k, beamUnits: r.beam_m * k }, RESCUE_TEX_ALLY_SHIP);
     made++;
+  }
+  if (tiers !== undefined) {
+    const ids: AllyTierArtId[] = [];
+    for (const t of tiers) {
+      const id = RAID_TIER_IDS[t];
+      if (id !== undefined && id !== 'dd' && !ids.includes(id)) ids.push(id);
+    }
+    made += ensureAllyTierTextures(scene, data, ids);
   }
   return made;
 }

@@ -5,7 +5,11 @@
 // v0.10.3: 点は 50,000 で開き、駆逐艦 1 番艦の後に補強「駆逐艦の遠い雷撃」（10,000）も交換 → 編成の見出しに「補強: 遠い雷撃」・夜の味方の駆逐艦の撃つ距離 4,500 m（船体は 300 のまま）。
 // v0.10.3 IP1: 補強の名は「駆逐艦の遠距離雷撃」（照らされた時だけ 3,800 m）・味方のタブの札は種類ごとに次の品 1 枚（第 2 隊 → 第 3 隊 → 第 4 隊と同じ所で替わる・隊は第 8 隊まで）。
 //   艇の装備のタブで機関の整備（6,000）を交換して装着 → 編成の画面の左下「装備: カスタム」・夜の艇は 41 kt・HUD の左上「［カスタム］」。
-// 実行: SITE=<VITE_BASE=/ww2-torpedo-boat/ でビルドした site> [SHOTDIR=<dir>] [W=1560|1280] [SEED=17] node scripts/headless/raid-store-flow.mjs（終了コード 1 は失敗あり）
+// v0.13.1 IP4-1（ユーザーの要望「特定のドッグを選択中に左側の駆逐艦〜水上機母艦までのボタンのうち、購入済みの艦種を選んだ場合はその艦種にチェンジできるように」）: 別のページで
+//   ドックの艦の入れ替え（docksFlow。点は localStorage に置く＝本当の保存。日本語と英語）: 第 1 ドックを配備 → 軽巡 → 重巡へ改装 → 第 1 ドックを選んで駆逐艦のタブ＝主ボタン「駆逐艦にする」
+//   → 押すと第 1 ドックは駆逐艦（読み直しても）→ 編成の画面の第 1 ドックは駆逐艦・出撃の段は 0 → 重巡のタブで戻す → 戦艦のタブ（まだ）は強化の行を選ぶ。PART=docks で docksFlow だけ
+//   （前の通しの試しはドックの前の画面の文を見る＝S1 から合わない）。
+// 実行: SITE=<VITE_BASE=/ww2-torpedo-boat/ でビルドした site> [SHOTDIR=<dir>] [W=1560|1280] [SEED=17] [PART=docks] node scripts/headless/raid-store-flow.mjs（終了コード 1 は失敗あり）
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { FRAME_MS, chromium, openGame, serve } from './lib.mjs';
 
@@ -41,6 +45,22 @@ function tools() {
     run(n, ms) {
       for (let i = 0; i < n; i++) window.__hl.frame(ms);
     },
+    /** scene の物の道（'docks.0.btn' など）の MenuButton を押す（en-sweep の tapField と同じ） */
+    tapf(key, field) {
+      let b = window.__game.scene.getScene(key);
+      for (const p of field.split('.')) b = b ? b[/^\d+$/.test(p) ? Number(p) : p] : undefined;
+      const rect = b && b.rect;
+      if (!rect || b.armed === false) return false;
+      const ptr = { id: 92, wasCanceled: false };
+      rect.emit('pointerdown', ptr);
+      rect.emit('pointerup', ptr);
+      return true;
+    },
+    /** 名の付いた Text の字 */
+    named(key, name) {
+      const o = window.__game.scene.getScene(key)?.children.getByName(name);
+      return o ? o.text : null;
+    },
     /** 品の札を選んで主ボタンを 2 回押す（交換）。押す間にボタンが押せるようになるまで回す */
     buy(name, ms) {
       const picked = this.tap('Store', name);
@@ -54,6 +74,7 @@ function tools() {
   };
 }
 
+const PART = process.env.PART ?? '';
 const sv = await serve(site);
 const browser = await chromium.launch();
 const out = {};
@@ -67,6 +88,14 @@ async function shot(page, name) {
 }
 if (shotDir) mkdirSync(shotDir, { recursive: true });
 try {
+  if (PART !== 'docks') await mainFlow();
+  for (const lang of ['ja', 'en']) await docksFlow(lang);
+} finally {
+  await browser.close();
+  await sv.close();
+}
+
+async function mainFlow() {
   const { page, ctx, errors } = await openGame(browser, sv.base, `raidopen&store=1&points=50000&seed=${Number(process.env.SEED ?? 17)}`, { title: true, viewport: VIEW, init: tools });
   const F = FRAME_MS;
 
@@ -178,9 +207,117 @@ try {
   check(errors.length === 0, `ページのエラー 0（${errors.length}）${errors.slice(0, 3).join(' | ')}`);
   out.flow = { m1, s1, t1, t2, e1, q1, errors };
   await ctx.close();
-} finally {
-  await browser.close();
-  await sv.close();
+}
+
+/**
+ * v0.13.1 IP4-1: ドックの艦を買った艦級へ替える（日本語と英語。点 200,000 を localStorage に置いて本当の保存で＝読み直しても残るか）。
+ * 置くのは最初の読み込みだけ（sessionStorage の印。読み直しでは置き直さない）
+ */
+async function docksFlow(lang) {
+  const en = lang === 'en';
+  // 殴り込みとストアは保存の達成で開く（&raidopen・&points は写し＝読み直しで消えるので使わない）: 13 任務の達成と点 200,000
+  const ids = ['us_01', 'us_02', 'us_03', 'us_04', 'us_05', 'us_06', 'us_07', 'jp_01', 'jp_02', 'jp_03', 'jp_04', 'jp_05', 'jp_06'];
+  const seeds = {
+    'night-hunters.store': JSON.stringify({ v: 1, points: 200000, owned: [], off: [], mode: 'default', granted: true }),
+    'night-hunters.achieved': JSON.stringify({ v: 2, m: Object.fromEntries(ids.map((id) => [id, 1])) }),
+    'night-hunters.raid': JSON.stringify({ v: 1, reached: 1, stage: 1 }),
+  };
+  const init = `(() => { try { if (!sessionStorage.getItem('ip4-seeded')) { const s = ${JSON.stringify(seeds)}; for (const k of Object.keys(s)) localStorage.setItem(k, s[k]); sessionStorage.setItem('ip4-seeded', '1'); } } catch {} })(); (${tools.toString()})();`;
+  const { page, ctx, errors } = await openGame(browser, sv.base, `title&seed=${Number(process.env.SEED ?? 17)}${en ? '&lang=en' : ''}`, { title: true, viewport: VIEW, init });
+  const F = FRAME_MS;
+  const tag = `[${lang}] `;
+  const toStore = (f) => {
+    window.__flow.run(30, f);
+    const from = window.__game.scene.getScenes(true)[0];
+    from.scene.start('Store', { tab: 'ally' });
+    window.__flow.run(30, f);
+    return window.__hl.active('Store');
+  };
+  // 1) ストアの殴り込みのタブ: 第 1 ドックを配備 → 軽巡へ改装 → 重巡へ改装（ドックを選んで主ボタンを 2 回）
+  const b1 = await page.evaluate(({ f, toStore }) => {
+    const go = new Function(`return (${toStore})`)();
+    const opened = go(f);
+    const steps = [];
+    for (let k = 0; k < 3; k++) {
+      const a = window.__flow.tapf('Store', 'docks.0.btn');
+      window.__flow.run(30, f);
+      const b = window.__flow.tapf('Store', 'action.main');
+      window.__flow.run(2, f);
+      const c = window.__flow.tapf('Store', 'action.main');
+      window.__flow.run(40, f);
+      steps.push(a && b && c);
+    }
+    return { opened, steps, cls: window.__flow.named('Store', 'dock-1-class'), stored: JSON.parse(localStorage.getItem('night-hunters.store')) };
+  }, { f: F, toStore: toStore.toString() });
+  check(b1.opened && b1.steps.every(Boolean) && b1.cls === (en ? 'Heavy cruiser' : '重巡') && ['raid_destroyer_1', 'raid_dock_1_cl', 'raid_dock_1_ca'].every((id) => b1.stored.owned.includes(id)), `${tag}第 1 ドックを配備 → 軽巡 → 重巡（${b1.cls}・${b1.stored.owned.join(',')}）`);
+  // 2) 第 1 ドックを選んで駆逐艦のタブ: ドックは選んだまま・主ボタンは「駆逐艦にする」「第 1 ドック ・ 無料」
+  const a1 = await page.evaluate((f) => {
+    const sc = window.__game.scene.getScene('Store');
+    window.__flow.tapf('Store', 'docks.0.btn');
+    window.__flow.run(30, f);
+    const tab = window.__flow.tapf('Store', 'raid.chips.0');
+    window.__flow.run(30, f);
+    return { tab, swap: sc.swapTier, sel: sc.entries[sc.selected].dock, texts: window.__flow.texts('Store'), ghost: sc.docks[0].ghost ? sc.docks[0].ghost.visible : null };
+  }, F);
+  const armedJa = en ? ['Use Destroyer', 'Dock 1 · free'] : ['駆逐艦にする', '第 1 ドック ・ 無料'];
+  check(a1.tab && a1.swap === 'dd' && a1.sel === 1 && armedJa.every((t) => a1.texts.includes(t)) && a1.ghost === false, `${tag}駆逐艦のタブ: 主ボタン「${armedJa.join('」「')}」・第 1 ドックを選んだまま・影は隠す（${a1.swap} ${a1.sel} ${a1.ghost}）`);
+  check(a1.texts.some((t) => t.startsWith(en ? 'Swap via class tabs (free): DD · CL · CA' : '左の艦級のタブで替える（無料）: 駆逐艦 ・ 軽巡 ・ 重巡')), `${tag}説明の 2 行目に替えられる艦`);
+  await shot(page, `docks-armed-${lang}`);
+  // 3) 主ボタンを 1 回押す: 第 1 ドックは駆逐艦（保存の off に軽巡と重巡）・点は同じ
+  const s2 = await page.evaluate((f) => {
+    const ok = window.__flow.tapf('Store', 'action.main');
+    window.__flow.run(40, f);
+    const sc = window.__game.scene.getScene('Store');
+    return { ok, cls: window.__flow.named('Store', 'dock-1-class'), sel: sc.entries[sc.selected].dock, stored: JSON.parse(localStorage.getItem('night-hunters.store')), texts: window.__flow.texts('Store') };
+  }, F);
+  check(s2.ok && s2.cls === (en ? 'Destroyer' : '駆逐艦') && s2.sel === 1 && s2.stored.off.sort().join() === 'raid_dock_1_ca,raid_dock_1_cl' && s2.stored.points === b1.stored.points && !s2.texts.some((t) => /−|−/.test(t) && /点|pts/.test(t)), `${tag}押すと第 1 ドックは駆逐艦・点は同じ（${s2.cls} off=${s2.stored.off} ${s2.stored.points}）・「−N 点」なし`);
+  await page.evaluate((f) => window.__flow.run(60, f), F);
+  await shot(page, `docks-switched-${lang}`);
+  // 4) 読み直しても駆逐艦（保存）→ 編成の画面の第 1 ドックは駆逐艦 → 出撃の段は 0
+  await page.reload();
+  await page.waitForFunction(() => window.__game && window.__game.isBooted, null, { timeout: 60000 });
+  const r1 = await page.evaluate(({ f, toStore, en }) => {
+    for (let i = 0; i < 60 && !window.__hl.active('Title'); i++) window.__hl.frame(0);
+    const go = new Function(`return (${toStore})`)();
+    go(f);
+    const cls = window.__flow.named('Store', 'dock-1-class');
+    window.__game.scene.getScene('Store').scene.start('RaidMenu', {});
+    window.__flow.run(40, f);
+    const menu = window.__game.scene.getScene('RaidMenu');
+    const dock = menu.dockBtns[0].titleText ? menu.dockBtns[0].titleText.text : null;
+    const tiers = menu.dockTiers.slice();
+    const tapped = window.__flow.tap('RaidMenu', en ? 'Sortie' : '出撃');
+    for (let i = 0; i < 80 && !(window.__hl.battle() && window.__hl.active('RaidHud')); i++) window.__hl.frame(0);
+    const raid = window.__game.scene.getScene('Raid');
+    return { cls, dock, tiers, tapped, start: raid && raid.raidStart ? { tiers: raid.raidStart.tiers, docks: raid.raidStart.docks } : null };
+  }, { f: F, toStore: toStore.toString(), en });
+  check(r1.cls === (en ? 'Destroyer' : '駆逐艦') && r1.tiers[0] === 0 && r1.dock === (en ? 'DD' : '駆逐艦'), `${tag}読み直しても駆逐艦・編成の画面の第 1 ドック「${r1.dock}」・段 ${JSON.stringify(r1.tiers)}`);
+  check(r1.tapped && r1.start !== null && r1.start.tiers[0] === 0, `${tag}出撃の段（RaidStart.tiers）の 1 隻目は 0＝駆逐艦（${JSON.stringify(r1.start)}）`);
+  // 5) ストアへ戻って重巡のタブで重巡へ戻す・戦艦のタブ（まだ）は強化の行を選ぶ
+  const c1 = await page.evaluate(({ f, toStore }) => {
+    const go = new Function(`return (${toStore})`)();
+    go(f);
+    const sc = () => window.__game.scene.getScene('Store');
+    window.__flow.tapf('Store', 'docks.0.btn');
+    window.__flow.run(30, f);
+    window.__flow.tapf('Store', 'raid.chips.2');
+    window.__flow.run(30, f);
+    const swap = sc().swapTier;
+    window.__flow.tapf('Store', 'action.main');
+    window.__flow.run(40, f);
+    const cls = window.__flow.named('Store', 'dock-1-class');
+    window.__flow.tapf('Store', 'docks.0.btn');
+    window.__flow.run(30, f);
+    window.__flow.tapf('Store', 'raid.chips.3');
+    window.__flow.run(30, f);
+    const e = sc().entries[sc().selected];
+    return { swap, cls, off: JSON.parse(localStorage.getItem('night-hunters.store')).off, bb: { track: e.track ? e.track.tier : null, swap: sc().swapTier } };
+  }, { f: F, toStore: toStore.toString() });
+  check(c1.swap === 'ca' && c1.cls === (en ? 'Heavy cruiser' : '重巡') && c1.off.length === 0, `${tag}重巡のタブで重巡へ戻す（off=${JSON.stringify(c1.off)}）`);
+  check(c1.bb.track === 'bb' && c1.bb.swap === null, `${tag}戦艦のタブ（第 1 ドックはまだ）は強化の行を選ぶ（${JSON.stringify(c1.bb)}）`);
+  check(errors.length === 0, `${tag}ページのエラー 0（${errors.length}）${errors.slice(0, 3).join(' | ')}`);
+  out[`docks-${lang}`] = { b1: { ...b1, stored: undefined }, a1: { ...a1, texts: undefined }, s2: { ...s2, texts: undefined }, r1, c1, errors };
+  await ctx.close();
 }
 if (shotDir) writeFileSync(`${shotDir}/raid-store-flow.json`, JSON.stringify({ ...out, shots }, null, 1));
 console.log(failed === 0 ? 'raid-store-flow: すべて ✓' : `raid-store-flow: ✗ ${failed} 件`);
