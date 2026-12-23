@@ -1,6 +1,8 @@
 // 出撃準備の文の組み直し（v0.13.5。ui/briefing-typeset・ui/briefing-wrap）: core/briefing の 6 行の字は 1 字も落ちず・増えず、画面の置き場（目的・成功・計器・敵の表・危険・一言の行）に分かれる。
 // 13 任務 × 難易度 × 史実モード × 4 夜 × 見越し点の 4 つの状態 × 日本語と英語（tests/briefing-en-kit）。
 import { describe, expect, it } from 'vitest';
+import { getBriefingRecord } from '../src/config/briefing-data';
+import { gameData } from '../src/config/game-data';
 import type { BriefingRow } from '../src/core/briefing';
 import { bareGroup, briefClauses, briefItems, briefTail, briefView, dirsOf, figureOf, moonGlyphOf, noteKindOf } from '../src/ui/briefing-typeset';
 import { fitLines, wrapLines } from '../src/ui/briefing-wrap';
@@ -83,7 +85,7 @@ describe('分け方の部品', () => {
     expect(dirsOf('from the west and northwest').sort((a, b) => a - b)).toEqual([270, 315]);
     expect(dirsOf('南西に停泊')).toEqual([225]);
     expect(dirsOf('')).toEqual([]);
-    expect(['レーダー 6000 m', 'Historical mode: no lead marker', '帰投の輪で待てる', '揚陸 110 秒', '出撃前: 異状なし', '機銃は艦に効かない'].map(noteKindOf)).toEqual(['radar', 'marker', 'ring', 'unload', 'calm', 'mg']);
+    expect(['レーダー 6000 m', 'Historical mode: no lead marker', '帰投の輪で待てる', '揚陸 110 秒', '出撃前: 異状なし', '機銃は艦に効かない', '魚雷は大発の下を抜ける', 'Torpedoes pass under barges', '機銃は輸送船に効く（魚雷でも）'].map(noteKindOf)).toEqual(['radar', 'marker', 'ring', 'unload', 'calm', 'mg', 'torp', 'torp', 'mg']);
     expect([moonGlyphOf('dark', false), moonGlyphOf('dark', true), moonGlyphOf('half', true), moonGlyphOf('day', true)]).toEqual(['dark', 'set', 'half', 'day']);
   });
 });
@@ -103,6 +105,16 @@ describe('折り返し（ui/briefing-wrap）', () => {
     }
     expect(wrapLines('at 4000\u00a0m from the ships', 20, 130).some((l) => l.endsWith('4000'))).toBe(false);
     expect(wrapLines('', 20, 100)).toEqual([]);
+  });
+  it('送り仮名・助詞・「っ」で割らない所を選び、だめなら（polish）字を 1〜2 px 小さくして折り直す。行の数は増やさない', () => {
+    const goal = getBriefingRecord(gameData, 'jp_05', false).objective;
+    const [a, b] = [fitLines(goal, 664, [[26, 35, 3]]), fitLines(goal, 664, [[26, 35, 3]], 0, 1, 2)];
+    expect(a.lines[0]).toMatch(/航過のあと$/); // 26 px では「あと／も」でしか入らない
+    expect(b.lines[0]).toMatch(/航過のあとも$/);
+    expect([b.px < 26, b.px >= 24, b.lines.length, b.lh]).toEqual([true, true, a.lines.length, 35]);
+    // 「戦っ／た」は、字を縮めても行が余らない幅（2 行にちょうど詰まる 1 つ）だけ
+    const small = Array.from({ length: 26 }, (_, i) => fitLines('船団を護って戦った記録は見つかっていない。運べなかった荷は多い', 200 + i * 20, [[20, 26, 9]], 0, 1, 2).lines.slice(0, -1)).filter((ls) => ls.some((l) => /っ$/.test(l)));
+    expect(small.length).toBeLessThanOrEqual(1);
   });
   it('字の段は収まる初めの物（最後の段は必ず使う）', () => {
     expect(fitLines('短い', 200, [[20, 26, 1], [16, 20, 2]]).px).toBe(20);

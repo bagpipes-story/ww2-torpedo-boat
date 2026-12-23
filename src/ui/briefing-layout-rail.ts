@@ -1,8 +1,8 @@
 // 出撃準備の右の柱の置き方（v0.13.5）: 上から 海図 → 敵の識別表 →（装備）→「出撃」。どれも同じ幅で、下の端は「出撃」（か装備）の 12 px 上。
 // 出撃前の港内空襲の 2 択の夜だけ、敵の識別表が上へ動き、海図の代わりに警報の札（見出し・2 つのボタン）が柱の下に入る。Phaser・DOM なし。
 import {
-  BRF_BOTTOM, BRF_CHART_MAX, BRF_CHART_MIN, BRF_CTA_H, BRF_ENEMY_COUNT_PX, BRF_ENEMY_EXTRA_STEPS, BRF_ENEMY_HEAD_STEPS, BRF_ENEMY_NAME_PX, BRF_ENEMY_PITCHES, BRF_LABEL_PX, BRF_LOADOUT_H, BRF_M, BRF_MIN_PX, BRF_RAID_BTN_H,
-  BRF_RAID_BTN_H2, BRF_RAID_HEAD_STEPS, BRF_RAID_SUB_PX, BRF_RAID_TITLE_PX, BRF_RAIL_ADD, BRF_RAIL_GAP, BRF_RAIL_MIN, BRF_RAIL_PAD, BRF_RAIL_TOP, BRF_W0, BRF_W1,
+  BRF_BOTTOM, BRF_CHART_MAX, BRF_CHART_MIN, BRF_CTA_H, BRF_ENEMY_COUNT_PX, BRF_ENEMY_EXTRA_STEPS, BRF_ENEMY_HEAD_STEPS, BRF_ENEMY_NAME_BIG, BRF_ENEMY_NAME_PX, BRF_ENEMY_PITCHES, BRF_ENEMY_SHIP_MIN, BRF_LABEL_PX, BRF_LOADOUT_H, BRF_M, BRF_MIN_PX, BRF_RAID_BTN_H,
+  BRF_RAID_BTN_H2, BRF_RAID_BTN_PAD, BRF_RAID_HEAD_STEPS, BRF_RAID_SUB_PX, BRF_RAID_TITLE_PX, BRF_RAIL_ADD, BRF_RAIL_GAP, BRF_RAIL_MIN, BRF_RAIL_PAD, BRF_RAIL_TOP, BRF_W0, BRF_W1,
 } from '../config/briefing-layout-config';
 import type { BriefLayoutInput, RaidTexts } from './briefing-layout';
 import { bareGroup } from './briefing-typeset';
@@ -50,8 +50,9 @@ export const keepHp = (t: string): string => t.replace(/HP \u2212/g, 'HP\u00a0\u
 
 function raidCard(q: RaidTexts, x: number, w: number, bottom: number): RaidCard {
   const inner = w - 2 * BRF_RAIL_PAD;
-  const titlePx = Math.floor(Math.max(BRF_MIN_PX, Math.min(BRF_RAID_TITLE_PX, ...q.titles.map((t) => (inner - 16) / titleEm(t)))));
-  const subs = q.subs.map((t) => wrapLines(keepHp(t), BRF_RAID_SUB_PX, inner - 10));
+  const btnW = w - 2 * BRF_RAID_BTN_PAD;
+  const titlePx = Math.floor(Math.max(BRF_MIN_PX, Math.min(BRF_RAID_TITLE_PX, ...q.titles.map((t) => (btnW - 16) / titleEm(t)))));
+  const subs = q.subs.map((t) => wrapLines(keepHp(t), BRF_RAID_SUB_PX, btnW - 16));
   const btnH = Math.max(...subs.map((t) => t.length)) > 1 ? BRF_RAID_BTN_H2 : BRF_RAID_BTN_H;
   const headPx = Math.min(...q.heads.map((t) => fitLines(keepHp(t), inner, BRF_RAID_HEAD_STEPS).px));
   const headLh = BRF_RAID_HEAD_STEPS.find((s) => s[0] === headPx)![1];
@@ -59,7 +60,7 @@ function raidCard(q: RaidTexts, x: number, w: number, bottom: number): RaidCard 
   const h = 14 + headH + 10 + btnH + 8 + btnH + 10;
   const box = { x, y: bottom - h, w, h };
   const ay = box.y + 14 + headH + 10;
-  const btn = (y: number): TitleRect => ({ x: x + BRF_RAIL_PAD, y, w: inner, h: btnH });
+  const btn = (y: number): TitleRect => ({ x: x + BRF_RAID_BTN_PAD, y, w: btnW, h: btnH });
   return { box, headPx, headLh, headY: box.y + 14, headH, a: btn(ay), b: btn(ay + btnH + 8), titlePx, subs: [subs[0]!.join('\n'), subs[1]!.join('\n')] };
 }
 
@@ -100,7 +101,8 @@ export function railLayout(W: number, q: BriefLayoutInput): RailLayout {
   // 艦影の列: 名と ×N の残りに収まる倍率（行の高さにも）
   const longest = Math.max(1, ...q.shipLengths);
   const rowW = (px: number, i: number): number => titleEm(v.enemy[i]!.name) * px + titleEm(v.enemy[i]!.count) * BRF_ENEMY_COUNT_PX;
-  const namePx = v.enemy.every((_, i) => (q.shipLengths[i] ?? 0) + 26 + rowW(BRF_ENEMY_NAME_PX, i) <= inner) ? BRF_ENEMY_NAME_PX : BRF_MIN_PX;
+  const fits = (px: number, scale: number): boolean => v.enemy.every((_, i) => (q.shipLengths[i] ?? 0) * scale + 26 + rowW(px, i) <= inner);
+  const namePx = BRF_ENEMY_NAME_BIG.find((px) => fits(px, BRF_ENEMY_SHIP_MIN)) ?? (fits(BRF_ENEMY_NAME_PX, 1) ? BRF_ENEMY_NAME_PX : BRF_MIN_PX);
   const shipScale = Math.min(1.5, (pitch - 4) / (longest * 0.29), (inner - 26 - Math.max(...v.enemy.map((_, i) => rowW(namePx, i)))) / longest);
   return {
     cta,

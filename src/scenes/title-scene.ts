@@ -15,7 +15,7 @@ import { TITLE_HINT_BY_CAMPAIGN_JA, TITLE_HINT_JA, TITLE_TAB_SELECTED_SUB_JA, TI
 import { hasHardVariant } from '../config/mission-data';
 import { MUSIC_CTX_MENU } from '../config/sfx-music-config';
 import {
-  REGISTRY_KEY_HERO_CLOCK, REGISTRY_KEY_TITLE_PICK, TITLE_CTA_JA, TITLE_CTA_PX, TITLE_LOGO_PX, TITLE_LOGO_TEXT, TITLE_LOGO_Y, TITLE_M, TITLE_MIN_PX, TITLE_SKIN_GLASS, TITLE_SKIN_GOLD, TITLE_SWIPE_MIN, TITLE_SWIPE_Y0, TITLE_SWIPE_Y1, TITLE_TAB_PAD_X, TITLE_TAB_PX, TITLE_TAB_SUB_PX,
+  REGISTRY_KEY_HERO_CLOCK, REGISTRY_KEY_HERO_UNDER, REGISTRY_KEY_TITLE_PICK, TITLE_CTA_JA, TITLE_CTA_PX, TITLE_LOGO_PX, TITLE_LOGO_TEXT, TITLE_LOGO_Y, TITLE_M, TITLE_MIN_PX, TITLE_SKIN_GLASS, TITLE_SKIN_GOLD, TITLE_SWIPE_MIN, TITLE_SWIPE_Y0, TITLE_SWIPE_Y1, TITLE_TAB_PAD_X, TITLE_TAB_PX, TITLE_TAB_SUB_PX,
 } from '../config/title-layout-config';
 import { HUD_COLOR_STRONG, hudTextStyle } from '../config/ui-config';
 import { achievedCount, type AchievedRecord } from '../core/achieved-record';
@@ -135,7 +135,9 @@ export class TitleScene extends Phaser.Scene {
       for (const b of [this.diff, this.hist, this.marker, this.soundBtn, this.musicBtn, this.langBtn, this.cta]) b?.destroy();
       this.diff = this.hist = this.marker = this.soundBtn = this.musicBtn = this.langBtn = this.cta = undefined;
       this.registry.set(REGISTRY_KEY_HERO_CLOCK, this.keepPoster ? this.hero?.clock ?? 0 : 0); // 絵を渡す時だけ時計も渡す
-      this.hero?.destroy(this.keepPoster);
+      const under = this.keepPoster ? (this.hero?.under ?? null) : null; // 絵が切り替わる途中なら、下の絵と濃さも（札の 2 度押し）
+      this.registry.set(REGISTRY_KEY_HERO_UNDER, under);
+      this.hero?.destroy(this.keepPoster, under);
       this.hero = undefined;
     });
   }

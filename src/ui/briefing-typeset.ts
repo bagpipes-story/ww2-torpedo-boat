@@ -23,12 +23,12 @@ const GRAMMAR = {
   dirs: [[/北東|northeast/g, 45], [/南東|southeast/g, 135], [/南西|southwest/g, 225], [/北西|northwest/g, 315], [/北|north/g, 0], [/東|east/g, 90], [/南|south/g, 180], [/西|west/g, 270]],
   notes: [
     [/^出撃前|^Before sortie/, 'calm'], [/レーダー|Radar/, 'radar'], [/マーカー|marker/, 'marker'], [/帰投の輪|home ring/, 'ring'], [/揚陸|Unloading/, 'unload'],
-    [/航跡|Wake/, 'wake'], [/編隊|formation/, 'plane'], [/停止|stopped/, 'eye'],
+    [/^魚雷|^Torpedoes/, 'torp'], [/航跡|Wake/, 'wake'], [/編隊|formation/, 'plane'], [/停止|stopped/, 'eye'],
   ],
 } as const;
 
 /** 一言の行の項目の種類（印を選ぶ。どれでもなければ機銃） */
-export type BriefNoteKind = 'calm' | 'radar' | 'marker' | 'ring' | 'unload' | 'wake' | 'plane' | 'eye' | 'mg';
+export type BriefNoteKind = 'calm' | 'radar' | 'marker' | 'ring' | 'unload' | 'wake' | 'plane' | 'eye' | 'torp' | 'mg';
 export function noteKindOf(text: string): BriefNoteKind {
   return GRAMMAR.notes.find(([re]) => re.test(text))?.[1] ?? 'mg';
 }

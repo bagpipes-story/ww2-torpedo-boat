@@ -70,7 +70,7 @@ describe('jp_03 の 6 行と史実（ノーマル・ハード）', () => {
     // 目的のボタンの名は HUD の［切替］と同じ字
     expect(String(M['objective'])).toContain('［切替］');
   });
-  it('出撃準備の置き方（v0.13.5）: 目的は 26 px で 2 行・成功 1 行・一言の行 1 行（機銃と、もう一度来る編隊の 2 項目）・史実は 3 行の内。どの幅でも破れなし（行の頭に「、」「。」「）」「・」が来ない）', () => {
+  it('出撃準備の置き方（v0.13.5）: 目的は 26 px で 2 行・成功 1 行・一言の行 1 行（機銃と、もう一度来る編隊の 2 項目）・史実は 18 px 以上で 4 行の内。どの幅でも破れなし（行の頭に「、」「。」「）」「・」が来ない）', () => {
     for (const hard of [false, true]) {
       for (const W of BRIEF_WIDTHS) {
         const { l, q } = missionLayoutJa('jp_03', hard, W, '');
@@ -79,7 +79,7 @@ describe('jp_03 の 6 行と史実（ノーマル・ハード）', () => {
         expect(l.left.ring.lines.join('')).toBe(EVAC_SUCCESS_TAIL_JA.replace(/^（|）$/g, ''));
         expect(l.console.notes.map((c) => c.text), `${hard} ${W}`).toEqual(['機銃は僚艇も撃つ（機にまず当たらない）', '編隊は次の波までに間があればもう一度来る']);
         expect(new Set(l.console.notes.map((c) => c.y)).size).toBe(1);
-        expect(l.console.history.lines.length, `${hard} ${W}`).toBeLessThanOrEqual(3);
+        expect([l.console.history.px >= 18, l.console.history.lines.length <= 4], `${hard} ${W}`).toEqual([true, true]);
         // 距離の無い任務: 月（時）の行の残りは棒の代わりに 2 行の字
         expect([q.view.bars, q.view.skyLines.length]).toEqual([[], 2]);
       }

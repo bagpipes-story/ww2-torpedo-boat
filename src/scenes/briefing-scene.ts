@@ -13,7 +13,7 @@ import { getGameData, getRaidParams } from '../config/game-data';
 import { debugSetupOptions } from '../config/debug-setup';
 import { getPrototypeMission } from '../config/mission-data';
 import { BRIEF_BACK_JA, BRIEF_SORTIE_JA, BRIEF_SORTIE_WAIT_JA } from '../config/menu-config';
-import { REGISTRY_KEY_HERO_CLOCK, TITLE_SKIN_GLASS, TITLE_SKIN_GOLD, type TitleSkin } from '../config/title-layout-config';
+import { REGISTRY_KEY_HERO_CLOCK, REGISTRY_KEY_HERO_UNDER, TITLE_SKIN_GLASS, TITLE_SKIN_GOLD, type TitleSkin } from '../config/title-layout-config';
 import { HOME_COLOR_TEXT, HUD_COLOR_STRONG, HUD_COLOR_WARN } from '../config/ui-config';
 import { isEn, pick } from '../i18n/lang';
 import { BRIEF_EN } from '../i18n/en/briefing';
@@ -28,7 +28,7 @@ import { addLoadoutToggle } from '../ui/briefing-loadout';
 import { addCtaGlow, addRaidCard, addRaidHead } from '../ui/briefing-rail';
 import { cssColor } from '../ui/briefing-text';
 import { BriefingView } from '../ui/briefing-view';
-import { TitleHero } from '../ui/title-hero';
+import { TitleHero, type HeroUnder } from '../ui/title-hero';
 
 /** 「出撃」の 2 択を待つ間の見た目（硝子の地に琥珀の一言） */
 const SKIN_WAIT: TitleSkin = { ...TITLE_SKIN_GLASS, subText: cssColor(BRF_AMBER) };
@@ -98,8 +98,9 @@ export class BriefingScene extends Phaser.Scene {
     prepareShoals(this, setup.mission); // 礁と浅瀬の絵を読んでいる間に作る（v0.13.2。update）
     prepareStorm(this, setup.storm !== null); // 暴風の絵も（v0.13.4。礁の絵の後）
 
-    // 一枚絵は Title の続き（同じ絵・同じ時計。Result から来た時は後のコマで描いて浮かべる）
-    const hero = new TitleHero(this, id, { briefing: true, t: Number(this.registry.get(REGISTRY_KEY_HERO_CLOCK) ?? 0) });
+    // 一枚絵は Title の続き（同じ絵・同じ時計・切り替わりの途中ならその続き。Result から来た時は後のコマで描いて浮かべる）
+    const hero = new TitleHero(this, id, { briefing: true, t: Number(this.registry.get(REGISTRY_KEY_HERO_CLOCK) ?? 0), under: (this.registry.get(REGISTRY_KEY_HERO_UNDER) as HeroUnder | null | undefined) ?? null });
+    this.registry.set(REGISTRY_KEY_HERO_UNDER, null); // 1 回だけ
     addBuildLabel(this);
     const content = briefContent({ data, missionId: id, hard: this.hard, setup, sortie: this.sortie, raid: p, loadout: loadout.show, trophy: briefingTrophy(base, id) });
     const view = (this.view = new BriefingView(this, hero, content, this.still));
@@ -138,7 +139,7 @@ export class BriefingScene extends Phaser.Scene {
         });
       });
     }
-    this.loadoutBtn = view.block(BRF_ENTRY.loadout, () => addLoadoutToggle(this, base, loadout, rail.loadout, (custom) => {
+    this.loadoutBtn = view.block(BRF_ENTRY.loadout, () => addLoadoutToggle(this, base, loadout, rail.loadout, this.still, (custom) => {
       if (this.leaving) return;
       this.leaving = this.keepPoster = this.keepArt = true;
       setStoreLoadoutMode(base, custom ? 'custom' : 'default');

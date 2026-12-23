@@ -16,6 +16,8 @@ export interface ScrimLayout {
   day: boolean;
   /** 金の杯の文（無ければ null） */
   cup: { x: number; w: number } | null;
+  /** 題か杯の字の後ろに来る月（欠けた月が字の脇に染みのように残らないように沈める。無ければ null） */
+  moon: { x: number; y: number; r: number } | null;
 }
 
 /** 論理 px で描く（呼ぶ側が小さい Canvas に縮めて貼る） */
@@ -41,6 +43,14 @@ export function paintScrim(ctx: Ctx, q: ScrimLayout): void {
     ctx.fillStyle = g;
     ctx.fillRect(-60, -60, 120, 120);
     ctx.restore();
+  }
+  if (q.moon) {
+    const { x, y, r } = q.moon;
+    const w = r * 4.6; // 月の周りの明るみまで、なだらかに
+    const g = ctx.createRadialGradient(x, y, 0, x, y, w);
+    for (const [t, a] of [[0, 0.8], [0.24, 0.78], [0.5, 0.5], [0.75, 0.18], [1, 0]] as const) g.addColorStop(t, `rgba(${INK},${a})`);
+    ctx.fillStyle = g;
+    ctx.fillRect(x - w, y - w, w * 2, w * 2);
   }
   band(q.railX - 70, 0, q.W, 0, [[0, 0], [0.3, 0.34], [1, 0.62]], [q.railX - 70, 0, q.W - q.railX + 70, q.H]);
   band(0, q.hairY - 46, 0, q.H, [[0, 0], [46 / (q.H - q.hairY + 46), 0.74], [0.42, 0.88], [1, 0.97]], [0, q.hairY - 46, q.W, q.H]);

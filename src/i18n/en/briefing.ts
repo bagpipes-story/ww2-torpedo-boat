@@ -235,7 +235,7 @@ export const BRIEF_EN = {
 } as const;
 
 /** 出撃準備の海図の語（v0.13.5。帰投の輪の語は HUD の印 MARKER_EN.home と同じ・上陸地点は i18n/en/pt の CONVOY_LABEL_EN。陸と艦の名は data の名ごとの表） */
-export const CHART_EN = { start: 'Start', home: 'Home', north: 'N', lane: 'Swept channel' } as const;
+export const CHART_EN = { start: 'Start', home: 'Home', north: 'N', lane: 'Swept channel', cover: 'Cover' } as const;
 
 /** 見える距離だけ（夜の哨戒機の任務の月の行の頭。空からの見え方が続く） */
 export const sightOnlyEn = (visM: number): string => `Sight ${Math.round(visM)}${NBSP}m`;

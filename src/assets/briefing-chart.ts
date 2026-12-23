@@ -1,15 +1,13 @@
-// 出撃準備の海図の下地（v0.13.5。Canvas 2D・1 回だけ。Phaser なし）: 夜の海・1 km の升（任務の海の升と同じ考え）・海域の枠・浅瀬・陸と等高線・目盛り。
-// 岸のふぞろいは陸の側へだけ＝海が data より広く見えない。乱数は絵だけの SeededRng（種は任務の id から＝同じ任務はいつも同じ絵）。
+// 出撃準備の海図の下地（v0.13.5。Canvas 2D・1 回だけ。Phaser なし）: 夜の海・1 km の升（任務の海の升と同じ考え）・海域の枠・浅瀬・目盛り（陸は briefing-chart-land）。
+// 乱数は絵だけの SeededRng（種は任務の id から＝同じ任務はいつも同じ絵）。
 import { SeededRng } from '../core/rng';
-import type { ChartLand, ChartModel, ChartPoint } from '../ui/briefing-chart-model';
-import { CHART_COLOR, chartX, chartY, type ChartView } from '../ui/briefing-chart-plan';
+import type { ChartModel } from '../ui/briefing-chart-model';
+import { chartX, chartY, type ChartView } from '../ui/briefing-chart-frame';
+import { CHART_COLOR } from '../ui/briefing-chart-plan';
+import { paintLand } from './briefing-chart-land';
 import { rgba } from './poster-scene';
 
 type Ctx = CanvasRenderingContext2D;
-/** 岸の線の点の間 px・ふぞろいの幅 px・切れ目の角の丸み px */
-const COAST_STEP = 4;
-const COAST_AMP = 9;
-const COAST_ROUND = 22;
 /** 目盛りと升を引く範囲（海域の外まで） */
 const GRID_OVER = 20;
 
@@ -18,47 +16,6 @@ export function chartArtSeed(id: string): number {
   let a = 7;
   for (let i = 0; i < id.length; i++) a = (Math.imul(a, 31) + id.charCodeAt(i)) >>> 0;
   return a;
-}
-
-/** 岸の線（切れ目ごとの続き）。data の縁は真っ直ぐ＝ふぞろいは陸の側（dir）へだけ */
-function coastRuns(m: ChartModel, v: ChartView, land: ChartLand, seed: number): ChartPoint[][] {
-  const r = new SeededRng(seed);
-  const south = land.side === 'south';
-  const base = chartY(v, south ? m.h : 0);
-  const dir = south ? 1 : -1;
-  const runs: ChartPoint[][] = [];
-  let cur: ChartPoint[] = [];
-  let a = r.next();
-  let b = r.next();
-  for (let x = -12, i = 0; x <= v.pw + 12; x += COAST_STEP, i++) {
-    if (i % 7 === 0) {
-      a = b;
-      b = r.next();
-    }
-    const t = (i % 7) / 7;
-    const q = t * t * (3 - 2 * t);
-    const mx = (x - v.ox) / v.s;
-    if (land.gaps.some((g) => mx > g.x0 && mx < g.x1)) {
-      if (cur.length > 1) runs.push(cur);
-      cur = [];
-      continue;
-    }
-    let round = 0;
-    for (const g of land.gaps) {
-      for (const e of [g.x0, g.x1]) {
-        const d = Math.abs(mx - e) * v.s;
-        if (d < COAST_ROUND) round = Math.max(round, 26 * (1 - Math.sqrt(1 - (1 - d / COAST_ROUND) ** 2)));
-      }
-    }
-    cur.push({ x, y: base + dir * ((a + (b - a) * q) * COAST_AMP + r.next() * 1.4 + round) });
-  }
-  if (cur.length > 1) runs.push(cur);
-  return runs;
-}
-
-function trace(ctx: Ctx, ps: readonly ChartPoint[], dy = 0): void {
-  ctx.beginPath();
-  ps.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y + dy) : ctx.lineTo(p.x, p.y + dy)));
 }
 
 /** 海と灯りと升 */
@@ -169,53 +126,6 @@ function paintShoal(ctx: Ctx, v: ChartView, s: ChartModel['shoals'][number], see
     ctx.lineTo(x, y + 2.4);
   }
   ctx.stroke();
-}
-
-/** 陸 1 辺: 水際の線 3 本 → 塗り → 等高線 4 本 → 明るい岸 */
-function paintLand(ctx: Ctx, m: ChartModel, v: ChartView, land: ChartLand, seed: number): void {
-  const south = land.side === 'south';
-  const d = south ? 1 : -1;
-  const far = south ? v.ph + 8 : -8;
-  const base = chartY(v, south ? m.h : 0);
-  const z = new SeededRng(seed + 7);
-  const p1 = z.next() * 6;
-  const p2 = z.next() * 6;
-  for (const run of coastRuns(m, v, land, seed)) {
-    for (const [o, a] of [[3.5, 0.5], [7.5, 0.28], [12.5, 0.14]] as const) {
-      trace(ctx, run, -d * o);
-      ctx.strokeStyle = `rgba(150,226,240,${a})`;
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    }
-    trace(ctx, run);
-    ctx.lineTo(run[run.length - 1]!.x, far);
-    ctx.lineTo(run[0]!.x, far);
-    ctx.closePath();
-    ctx.save();
-    const g = ctx.createLinearGradient(0, base, 0, base + d * 70);
-    g.addColorStop(0, '#5a5236');
-    g.addColorStop(1, '#2f2b1e');
-    ctx.fillStyle = g;
-    ctx.fill();
-    ctx.clip();
-    for (let k = 1; k <= 4; k++) {
-      ctx.beginPath();
-      for (let x = -8; x <= v.pw + 8; x += 8) {
-        const y = base + d * (8 + k * 9 + (3 + k * 1.6) * Math.sin(x * 0.021 + p1 + k * 0.5) + 3 * Math.sin(x * 0.053 + p2 + k));
-        if (x > -8) ctx.lineTo(x, y);
-        else ctx.moveTo(x, y);
-      }
-      ctx.strokeStyle = `rgba(226,204,150,${0.2 - k * 0.025})`;
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    }
-    ctx.restore();
-    trace(ctx, run);
-    ctx.strokeStyle = '#e2cf9a';
-    ctx.lineWidth = 1.7;
-    ctx.lineJoin = 'round';
-    ctx.stroke();
-  }
 }
 
 /** 四隅の暗さと縁の目盛り */

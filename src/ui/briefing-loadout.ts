@@ -2,8 +2,9 @@
 // （ストアが開いていて・空襲の 2 択が無く・その任務に効く装着中の品がある時だけ。v0.9.0 IP1 から史実モードでも出す）。押すと選びを保存して Briefing を作り直す（数値の行をカスタムの値で組み直す）。
 // 作るのは Briefing の create の 1 回だけ（§7）。
 import type Phaser from 'phaser';
-import { BRF_LOADOUT_PX, BRF_LOADOUT_SUB_PX, BRF_MIN_PX } from '../config/briefing-layout-config';
+import { BRF_LOADOUT_GUARD_MS, BRF_LOADOUT_PX, BRF_LOADOUT_SUB_PX, BRF_MIN_PX } from '../config/briefing-layout-config';
 import type { GameData } from '../config/game-data';
+import { MENU_INPUT_DELAY_MS } from '../config/menu-config';
 import { getStoreCatalogue, storeItemById } from '../config/store-data';
 import { BRIEF_LOADOUT_CUSTOM_JA, BRIEF_LOADOUT_DEFAULT_JA, BRIEF_LOADOUT_DEFAULT_SUB_JA } from '../config/store-layout-config';
 import { TITLE_SKIN_GLASS } from '../config/title-layout-config';
@@ -17,8 +18,8 @@ import { LOADOUT_EN, STORE_SHORT_EN } from '../i18n/en/store';
 /** ボタンの左右の余白 */
 const PAD_X = 8;
 
-/** 切り替えのボタン（出さない時は undefined）。カスタムの時は枠を強く（琥珀）、2 行目に効く品の短い名 */
-export function addLoadoutToggle(scene: Phaser.Scene, base: GameData, l: BriefingLoadout, rect: TitleRect, onToggle: (custom: boolean) => void): MenuButton | undefined {
+/** 切り替えのボタン（出さない時は undefined）。カスタムの時は枠を強く（琥珀）、2 行目に効く品の短い名。still = 切り替えの作り直し（押下を待たせない） */
+export function addLoadoutToggle(scene: Phaser.Scene, base: GameData, l: BriefingLoadout, rect: TitleRect, still: boolean, onToggle: (custom: boolean) => void): MenuButton | undefined {
   if (!l.show) return undefined;
   const room = rect.w - 2 * PAD_X;
   const cat = getStoreCatalogue(base);
@@ -39,7 +40,7 @@ export function addLoadoutToggle(scene: Phaser.Scene, base: GameData, l: Briefin
     skin: TITLE_SKIN_GLASS,
     stack: true,
   };
-  const b = new MenuButton(scene, spec, () => onToggle(!l.custom));
+  const b = new MenuButton(scene, spec, () => onToggle(!l.custom), still ? MENU_INPUT_DELAY_MS : BRF_LOADOUT_GUARD_MS);
   b.setSelected(l.custom);
   return b;
 }

@@ -3,8 +3,7 @@ import { briefImage } from '../assets/briefing-art';
 import { paintGlyph, paintMoon, paintTorpedo, type BriefGlyph } from '../assets/briefing-glyphs';
 import { paintBarFill, paintHairline } from '../assets/briefing-scrim';
 import {
-  BRF_AMBER, BRF_BAR_H, BRF_BAR_NUM_W, BRF_BAR_PX, BRF_BAR_STEP, BRF_BAR_TOP, BRF_DEPTH_SCRIM, BRF_ENTRY, BRF_FIG_LABEL_PX, BRF_FIG_NOTE_DY, BRF_FIG_NOTE_PX, BRF_FIG_NUM_PX, BRF_FIG_UNIT_PX, BRF_GROW_AT, BRF_GROW_MS, BRF_HOME,
-  BRF_LABEL_PX, BRF_MIN_PX, BRF_NAMES, BRF_NOTE_ICON_W, BRF_RADAR, BRF_SOFT, BRF_TEXT, BRF_TORP_DY, BRF_TORP_STEP_X, BRF_TORP_STEP_Y, BRF_TORP_W, BRF_WARN, BRF_WHITE, BRF_X, type EntrySpec,
+  BRF_AMBER, BRF_BAR_H, BRF_DEPTH_SCRIM, BRF_ENTRY, BRF_FIG_NUM_PX, BRF_FIG_UNIT_PX, BRF_GROW_AT, BRF_GROW_MS, BRF_HOME, BRF_LABEL_PX, BRF_MIN_PX, BRF_NAMES, BRF_RADAR, BRF_SOFT, BRF_TEXT, BRF_TORP_DY, BRF_TORP_STEP_X, BRF_TORP_STEP_Y, BRF_TORP_W, BRF_WARN, BRF_WHITE, BRF_X, type EntrySpec,
 } from '../config/briefing-layout-config';
 import { DEPTH } from '../config/game-config';
 import { easeOutCubic } from './briefing-entry';
@@ -21,15 +20,14 @@ const AMBER = cssColor(BRF_AMBER);
 const WHITE = cssColor(BRF_WHITE);
 const RANGE_COLOR: Readonly<Record<RangeKind, number>> = { see: BRF_HOME, quiet: BRF_AMBER, cruise: BRF_WARN };
 const FIG_GLYPH_PX = 18;
-const NOTE_GLYPH_PX = 17;
 const MOON_R = 9;
 /** 一言の行の印と色 */
 const NOTE_GLYPH: Readonly<Record<BriefNoteKind, readonly [BriefGlyph, number]>> = {
-  calm: ['plane', BRF_SOFT], radar: ['radar', BRF_RADAR], marker: ['marker', BRF_SOFT], ring: ['ring', BRF_HOME], unload: ['box', BRF_HOME], wake: ['wake', BRF_WARN], plane: ['plane', BRF_WARN], eye: ['eye', BRF_AMBER], mg: ['mg', BRF_SOFT],
+  calm: ['plane', BRF_SOFT], radar: ['radar', BRF_RADAR], marker: ['marker', BRF_SOFT], ring: ['ring', BRF_HOME], unload: ['box', BRF_HOME], wake: ['wake', BRF_WARN], plane: ['plane', BRF_WARN], eye: ['eye', BRF_AMBER], torp: ['torp', BRF_SOFT], mg: ['mg', BRF_SOFT],
 };
 
-/** 見える距離の端から下りる破線の長さ */
-const dashH = (bars: number): number => BRF_BAR_STEP * bars - 16;
+/** 見える距離の端から下りる破線: 1 本目の棒の下から最後の棒の下まで（枠の上端から） */
+const dashOf = (ys: readonly number[]): { y: number; h: number } => ({ y: ys[0]! + 4 + BRF_BAR_H + 1, h: ys[ys.length - 1]! - ys[0]! + BRF_BAR_H - 3 });
 
 /** 計器の印をシートに入れる */
 export function consoleGlyphs(s: BriefStage): void {
@@ -44,7 +42,7 @@ export function consoleGlyphs(s: BriefStage): void {
   }
   sheet.add('moon', MOON_R * 2 + 8, MOON_R * 2 + 4, (c, x, y) => paintMoon(c, x, y, MOON_R, data.moon));
   if (v.bars.length > 0) {
-    const h = dashH(v.bars.length);
+    const { h } = dashOf(s.layout.console.bars.ys);
     sheet.add('dash', 4, h, (c, x, y) => {
       c.strokeStyle = 'rgba(143,200,255,0.85)';
       c.lineWidth = 1.5;
@@ -59,7 +57,7 @@ export function consoleGlyphs(s: BriefStage): void {
   for (const t of v.notes) {
     const kind = noteKindOf(t);
     const [g, color] = NOTE_GLYPH[kind];
-    add(`note-${kind}`, g, NOTE_GLYPH_PX, color);
+    add(`note-${kind}`, g, s.layout.console.notePx, color);
   }
 }
 
@@ -71,23 +69,23 @@ export function addHairline(s: BriefStage): void {
 }
 
 /** 距離の棒 1 本: 溝・中身・端の白い線・字 */
-function addBar(s: BriefStage, i: number, g: TitleRect, groupW: number, nx: number, full: number, longest: number): (e: number) => void {
-  const { scene, data } = s;
+function addBar(s: BriefStage, i: number, longest: number): (e: number) => void {
+  const { scene, data, layout } = s;
+  const { gauge: g, bars: at, style } = layout.console;
+  const nx = g.x + at.x;
+  const full = at.w;
   const bars = data.view.bars;
   const b = bars[i]!;
-  const y = g.y + BRF_BAR_TOP + i * BRF_BAR_STEP;
+  const y = g.y + at.ys[i]!;
   const color = RANGE_COLOR[b.kind];
   const name = BRF_NAMES.moon;
-  if (b.group === '') briefText(scene, b.label, g.x, y, BRF_BAR_PX, cssColor(color), { name });
-  else {
-    if (bars.findIndex((r) => r.group === b.group) === i) briefText(scene, b.group, g.x, y, BRF_BAR_PX, SOFT, { name });
-    briefText(scene, b.label, g.x + groupW + 8, y, BRF_BAR_PX, cssColor(color), { name });
-  }
-  const mid = y + 4 + BRF_BAR_H / 2;
+  if (b.group !== '' && bars.findIndex((r) => r.group === b.group) === i) briefText(scene, b.group, g.x, g.y + at.groupY, style.bar, SOFT, { name });
+  briefText(scene, b.label, g.x + at.labelX[i]!, y, style.bar, cssColor(color), { name });
+  const mid = y + 4 + BRF_BAR_H / 2 + (style.bar - 16) / 2;
   scene.add.rectangle(nx, mid, full, BRF_BAR_H, color, 0.13).setOrigin(0, 0.5).setDepth(DEPTH.hud);
-  const fill = briefImage(scene, `bar-${b.kind}`, nx, y + 4, 128, 4, (c) => paintBarFill(c, 128, 4, color), 1).setDepth(DEPTH.hud);
+  const fill = briefImage(scene, `bar-${b.kind}`, nx, mid - BRF_BAR_H / 2, 128, 4, (c) => paintBarFill(c, 128, 4, color), 1).setDepth(DEPTH.hud);
   const tip = scene.add.rectangle(nx, mid, 2, BRF_BAR_H + 4, BRF_WHITE, 0.9).setDepth(DEPTH.hud);
-  briefText(scene, `${b.m} m`, nx + full + 8, y, BRF_BAR_PX, TEXT, { name });
+  briefText(scene, `${b.m} m`, nx + full + 8, y, style.bar, TEXT, { name });
   const w = (full * b.m) / longest;
   return (e) => {
     const q = Math.max(2, w * e);
@@ -100,26 +98,22 @@ function addBar(s: BriefStage, i: number, g: TitleRect, groupW: number, nx: numb
 export function addGauge(s: BriefStage): void {
   const { scene, data, layout, sheet } = s;
   const v = data.view;
-  const g = layout.console.gauge;
+  const { gauge: g, bars, style } = layout.console;
   const name = BRF_NAMES.moon;
   stageBlock(s, BRF_ENTRY.gauge, () => {
     const lx = textRight(briefText(scene, v.labels[2]!, g.x, g.y + 0.5, BRF_LABEL_PX, SOFT, { name: `${name}-label` })) + 10;
     sheet.put('moon', lx + 10, g.y + 10).setDepth(DEPTH.hud);
-    const px = Math.max(BRF_MIN_PX, Math.min(BRF_FIG_LABEL_PX, (g.w - (lx - g.x) - 27) / titleEm(v.moon)));
-    briefText(scene, v.moon, lx + 27, g.y + (BRF_FIG_LABEL_PX - px) / 2, px, TEXT, { name });
+    const px = Math.max(BRF_MIN_PX, Math.min(style.label, (g.w - (lx - g.x) - 27) / titleEm(v.moon)));
+    briefText(scene, v.moon, lx + 27, g.y + (17 - px) / 2, px, TEXT, { name });
     if (v.bars.length === 0) {
-      briefLines(scene, v.skyLines.flatMap((t) => wrapLines(t, BRF_FIG_LABEL_PX, g.w)), g.x, g.y + 26, BRF_FIG_LABEL_PX, 22, TEXT, { name });
+      briefLines(scene, v.skyLines.flatMap((t) => wrapLines(t, style.label, g.w)), g.x, g.y + style.barTop + 1, style.label, style.label + 5, TEXT, { name });
       return;
     }
-    const wide = (t: string): number => titleEm(t) * BRF_BAR_PX;
-    const groupW = Math.max(...v.bars.map((b) => wide(b.group)), wide(v.bars[0]!.label));
-    const labelW = Math.max(0, ...v.bars.slice(1).map((b) => wide(b.label)));
-    const nx = g.x + groupW + 8 + labelW + 10;
-    const full = g.w - (nx - g.x) - BRF_BAR_NUM_W;
     const longest = Math.max(...v.bars.map((b) => b.m));
-    const grow = v.bars.map((_, i) => addBar(s, i, g, groupW, nx, full, longest));
+    const grow = v.bars.map((_, i) => addBar(s, i, longest));
     const see = v.bars.find((b) => b.kind === 'see');
-    if (see) sheet.put('dash', nx + (full * see.m) / longest - 1, g.y + 40 + dashH(v.bars.length) / 2).setDepth(DEPTH.hud);
+    const dash = dashOf(bars.ys);
+    if (see) sheet.put('dash', g.x + bars.x + (bars.w * see.m) / longest - 1, g.y + dash.y + dash.h / 2).setDepth(DEPTH.hud);
     s.entry.motion(BRF_GROW_AT, BRF_GROW_MS, (u) => {
       const e = easeOutCubic(u);
       for (const f of grow) f(e);
@@ -130,18 +124,19 @@ export function addGauge(s: BriefStage): void {
 /** 数字 1 つ: 仕切り・（条件の見出し）・印と名・大きい数字と単位・一言 */
 function addFigure(s: BriefStage, spec: EntrySpec, r: TitleRect, f: BriefFigure, glyph: string, o: { head?: string; noteW?: number; ruleH?: number }, after?: () => void): void {
   const { scene, layout, sheet } = s;
+  const { style, figH } = layout.console;
   const name = BRF_NAMES.terms;
   stageBlock(s, spec, () => {
-    const { head = '', noteW = r.w, ruleH = 82 } = o;
+    const { head = '', noteW = r.w, ruleH = Math.min(figH, style.h) - 8 } = o;
     scene.add.rectangle(r.x - layout.console.gap / 2 - 0.25, r.y + 2 + ruleH / 2, 1.5, ruleH, BRF_HOME, 0.18).setDepth(DEPTH.hud);
     const hx = head === '' ? r.x : textRight(briefText(scene, head, r.x, r.y + 0.5, BRF_LABEL_PX, SOFT, { name: `${name}-label` })) + 10;
     if (f.label !== '') {
       sheet.put(glyph, hx + 9, r.y + 9).setDepth(DEPTH.hud);
-      briefText(scene, f.label, hx + 25, r.y, BRF_FIG_LABEL_PX, head === '' ? SOFT : TEXT, { name });
+      briefText(scene, f.label, hx + 25, r.y + (17 - style.label) / 2, style.label, head === '' ? SOFT : TEXT, { name });
     }
     const num = briefText(scene, f.num, r.x - 2, r.y + 18, BRF_FIG_NUM_PX, WHITE, { bold: true, name });
     briefText(scene, f.unit, textRight(num) + 7, r.y + 40, BRF_FIG_UNIT_PX, SOFT, { name });
-    if (f.note !== '') briefLines(scene, wrapLines(bareGroup(f.note), BRF_FIG_NOTE_PX, noteW + 2), r.x, r.y + BRF_FIG_NOTE_DY, BRF_FIG_NOTE_PX, 19, SOFT, { name });
+    if (f.note !== '') briefLines(scene, wrapLines(bareGroup(f.note), style.cap, noteW + 2), r.x, r.y + style.capDy, style.cap, style.capLh, SOFT, { name });
     after?.();
   });
 }
@@ -167,7 +162,7 @@ export function addNotes(s: BriefStage): void {
   const c = layout.console;
   stageBlock(s, BRF_ENTRY.notes, () => {
     for (const n of c.notes) {
-      if (!n.cont) sheet.put(`note-${noteKindOf(data.view.notes[n.i]!)}`, n.x - BRF_NOTE_ICON_W + 8, n.y + 11).setDepth(DEPTH.hud);
+      if (!n.cont) sheet.put(`note-${noteKindOf(data.view.notes[n.i]!)}`, n.x - c.noteIcon + 8, n.y + c.notePx * 0.5 + 2.5).setDepth(DEPTH.hud);
       briefText(scene, n.text, n.x, n.y + 1, c.notePx, TEXT, { alpha: 0.95, name: BRF_NAMES.notes });
     }
   });

@@ -1,8 +1,8 @@
 // 出撃準備の置き方（v0.13.5。論理幅 W と文だけの純粋な関数。Phaser・DOM なし＝tests/briefing-layout が全部の任務 × 形 × 言語 × 幅で重なりを見る）。
 // 計器（ui/briefing-layout-console）を下から積み、右の柱（ui/briefing-layout-rail）を「出撃」の上へ積み、残りの高さに左の列（目的・成功・危険）が収まる初めの詰めの段を選ぶ。
 import {
-  BRF_BACK_H, BRF_BACK_W, BRF_BACK_Y, BRF_CHIP_GAP_X, BRF_CHIP_GAP_Y, BRF_COL_GAP, BRF_COL_TOP, BRF_CUP_GAP, BRF_CUP_LABEL_DX, BRF_CUP_LABEL_PX, BRF_DENSITIES, BRF_ICON_W, BRF_LABEL_PX, BRF_LEFT_FRAC, BRF_LEFT_MAX,
-  BRF_M, BRF_MIN_PX, BRF_TITLE_EXTRA_W, BRF_TITLE_PX, BRF_X, type BriefDensity,
+  BRF_BACK_H, BRF_BACK_W, BRF_BACK_Y, BRF_CHIP_GAP_X, BRF_CHIP_GAP_Y, BRF_COL_GAP, BRF_COL_TOP, BRF_CONSOLE_STYLES, BRF_CUP_GAP, BRF_CUP_LABEL_DX, BRF_CUP_LABEL_PX, BRF_DENSITIES, BRF_ICON_W, BRF_LABEL_PX, BRF_LEFT_FRAC, BRF_LEFT_MAX,
+  BRF_M, BRF_MIN_PX, BRF_TITLE_EXTRA_W, BRF_TITLE_PX, BRF_X, type BriefDensity, type ConsoleStyle,
 } from '../config/briefing-layout-config';
 import { consoleLayout, type ConsoleLayout } from './briefing-layout-console';
 import { railLayout, type RailLayout } from './briefing-layout-rail';
@@ -72,7 +72,7 @@ function leftColumn(v: BriefView, L: number, limit: number): LeftColumn {
   for (let level = 0; level < BRF_DENSITIES.length; level++) {
     const d = BRF_DENSITIES[level]!;
     const lastLevel = level === BRF_DENSITIES.length - 1;
-    const goal = fitLines(v.goal, L, [d.goal]);
+    const goal = fitLines(v.goal, L, [d.goal], 0, 1, 2);
     if (goal.lines.length > d.goal[2] && !lastLevel) continue;
     const body = [[d.body, d.lineH, 9]] as const;
     let y = BRF_COL_TOP + d.label + goal.h + d.gap;
@@ -105,7 +105,20 @@ export function briefLayout(W: number, q: BriefLayoutInput): BriefLayout {
   const v = q.view;
   const L = Math.round(Math.min(BRF_LEFT_MAX, W * BRF_LEFT_FRAC));
   const rail = railLayout(W, q);
-  const con = consoleLayout(W, rail.cta.x, q);
+  // 計器の字の組: まず詰めた組で左の列の段を決め、その段のまま入る一番大きい組に替える（目的の字を小さくしてまで計器を大きくしない。真ん中の組だけ、目的 26 → 24 px までは譲る）
+  const at = (st: ConsoleStyle): { con: ConsoleLayout; left: LeftColumn } => {
+    const c = consoleLayout(W, rail.cta.x, q, st);
+    return { con: c, left: leftColumn(v, L, c.hairY - BRF_COL_GAP) };
+  };
+  const base = at(BRF_CONSOLE_STYLES[BRF_CONSOLE_STYLES.length - 1]!);
+  let { con, left } = base;
+  for (const [i, st] of BRF_CONSOLE_STYLES.slice(0, -1).entries()) {
+    const t = at(st);
+    const c = t.con;
+    if (t.left.level > (i === 0 ? base.left.level : Math.max(base.left.level, 1)) || t.left.bottom > c.hairY - BRF_COL_GAP || c.hairY < st.minHairY || c.clockSpans || c.bars.stacked || c.history.lines.length > st.history[st.history.length - 1]![2]) continue;
+    ({ con, left } = t);
+    break;
+  }
   // 題: 杯の文が右の柱に触れない大きさ
   const em = titleEm(q.title);
   const limit = rail.cta.x - BRF_MIN_PX;
@@ -120,7 +133,7 @@ export function briefLayout(W: number, q: BriefLayoutInput): BriefLayout {
     titlePx,
     cupPx,
     cupX: BRF_X + em * titlePx + BRF_CUP_GAP,
-    left: leftColumn(v, L, con.hairY - BRF_COL_GAP),
+    left,
     rail,
     console: con,
   };

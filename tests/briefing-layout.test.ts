@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { gameData, getRaidParams } from '../src/config/game-data';
 import { getPrototypeMission, hasHardVariant } from '../src/config/mission-data';
-import { BRF_BACK_W, BRF_BOTTOM, BRF_CTA_H, BRF_DENSITIES, BRF_M, BRF_RAIL_GAP, BRF_X } from '../src/config/briefing-layout-config';
+import { BRF_BACK_W, BRF_BOTTOM, BRF_CONSOLE_STYLES, BRF_CTA_H, BRF_DENSITIES, BRF_M, BRF_RAIL_GAP, BRF_X } from '../src/config/briefing-layout-config';
 import { getStoreCatalogue } from '../src/config/store-data';
 import { BRIEF_TROPHY_HARD_JA } from '../src/config/trophy-config';
 import { RAID_ALERT_JA, RAID_CALM_JA, RAID_DISPERSE, RAID_STAY, raidChoiceText, raidChoiceTextEn, raidOutcomeText, raidOutcomeTextEn, rollRaid, type RaidParams, type Sortie } from '../src/core/sortie';
@@ -106,6 +106,29 @@ describe('置き方の決め', () => {
     }
     // 最後の段は予備（今の任務の夜では使わない＝英語の本文は 18 px 以上）
     for (const c of uniq('en')) expect(briefLayout(1280, inputOf(caseOf(c, 'en', { trophy: trophyOf('en'), loadout: true }))).left.level, c.id).toBeLessThan(BRF_DENSITIES.length - 1);
+  });
+  it('計器の字は場所があれば 18〜20 px（16〜17 px は詰まる任務だけ）。大きくするために左の列を詰めるのは、目的 26 → 24 px まで', () => {
+    const small = BRF_CONSOLE_STYLES[BRF_CONSOLE_STYLES.length - 1]!;
+    for (const W of [1280, 1560]) {
+      const tight = new Set<string>();
+      for (const c of uniq('ja', cases.filter((q) => q.sorties === 0))) {
+        const l = briefLayout(W, inputOf(caseOf(c, 'ja')));
+        if (l.console.style === small) tight.add(c.id);
+        else expect(Math.min(l.console.notePx, l.console.history.px, l.console.style.cap + 1, l.console.style.bar + 1), `${c.id} ${W}`).toBeGreaterThanOrEqual(l.console.history.px === 17 ? 17 : 18);
+      }
+      expect([...tight], String(W)).toEqual(['jp_04']);
+    }
+    const { l } = missionLayoutJa('us_02', false, 1560);
+    expect([l.console.notePx, l.console.history.px, l.console.style.cap, l.left.goal.px, l.left.level]).toEqual([20, 20, 18, 26, 0]);
+  });
+  it('英語の 1280 で溝が短くなる夜は「Spotted at」を 2 本の上の行に置き、3 本の差が見える長さ（130 px〜）を残す', () => {
+    const c = cases.find((q) => q.id === 'us_02' && !q.hard)!;
+    const { bars, style, figH } = briefLayout(1280, inputOf(caseOf(c, 'en'))).console;
+    expect(bars.stacked).toBe(true);
+    expect(bars.w).toBeGreaterThan(150);
+    expect(bars.groupY - bars.ys[0]!).toBe(bars.ys[1]! - bars.groupY);
+    expect(bars.ys[2]! + style.bar).toBeLessThanOrEqual(figH);
+    expect(briefLayout(1560, inputOf(caseOf(c, 'en'))).console.bars.stacked).toBe(false);
   });
   it('装備のボタンは「出撃」のすぐ上（12 px）・同じ幅・高さ 80。出しても海図と敵の表は残る', () => {
     for (const W of BRIEF_WIDTHS) {

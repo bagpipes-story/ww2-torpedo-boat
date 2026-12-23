@@ -45,6 +45,8 @@ export interface ChartNames {
   ship(ja: string): string;
   landing: string;
   lane: string;
+  /** 空襲から隠れる陰（jp_03。「成功」の行の「陰 1 か所」と同じ語） */
+  cover: string;
 }
 
 /** 枠の外まで開いた切れ目・閉じた陸の端 */
@@ -73,7 +75,7 @@ export function chartModel(s: WorldSetup, bars: readonly BriefBar[], from: strin
     const e = s.evac.params;
     for (const q of e.shelters) {
       if (q.kind === 1) lands.push({ side: 'north', gaps: [{ x0: -FAR, x1: q.x - COVER_HALF_M }, { x0: q.x + COVER_HALF_M, x1: FAR }], labels: [] });
-      marks.push({ x: q.x, y: q.y, kind: q.kind === 0 ? 'cave' : 'cover', text: '' });
+      marks.push({ x: q.x, y: q.y, kind: q.kind === 0 ? 'cave' : 'cover', text: q.kind === 0 ? '' : names.cover });
     }
     e.groups.forEach((g, i) => { if (i !== e.startGroup) marks.push({ x: g.x, y: g.y, kind: 'squad', text: '' }); });
   }

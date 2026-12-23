@@ -1,13 +1,17 @@
 // 出撃準備の海図の敵（v0.13.5。Canvas 2D・1 回だけ。Phaser なし）: 「敵」の行の 8 方位だけを、海域の縁の赤いにじみと矢じり 3 つで。艦の位置・数・航路は描かない（停泊は 1 方位ぶんの扇と錨）。
 import type { ChartModel } from '../ui/briefing-chart-model';
-import { ANCHOR_AT, CHART_COLOR, chartEdge, chartX, chartY, homeRadius, type ChartPlan, type ChartView } from '../ui/briefing-chart-plan';
+import { chartEdge, chartX, chartY, homeRadius, type ChartView } from '../ui/briefing-chart-frame';
+import { ANCHOR_AT, CHART_COLOR, type ChartPlan } from '../ui/briefing-chart-plan';
 import { clipArea } from './briefing-chart-marks';
 import { rgba } from './poster-scene';
 
 type Ctx = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
+/** 停泊の扇を重ねる数と 1 枚の濃さ */
+const ANCHORAGE_STEPS = 26;
+const ANCHORAGE_A = 0.018;
 
-/** 停泊の扇（文の 1 方位ぶん ± 22.5°）と錨 */
+/** 停泊の扇（文の 1 方位ぶん ± 22.5°）と錨。縁の線は引かない＝縁の溶けた赤い明るみ（巡航の輪の赤い破線と混ざらない） */
 function paintAnchorage(ctx: Ctx, m: ChartModel, v: ChartView, e: ChartModel['enemies'][number]): void {
   const edge = chartEdge(m, e.from, e.deg);
   const x = chartX(v, e.from.x);
@@ -17,19 +21,21 @@ function paintAnchorage(ctx: Ctx, m: ChartModel, v: ChartView, e: ChartModel['en
   const half = Math.PI / 8;
   ctx.save();
   clipArea(ctx, m, v);
-  ctx.beginPath();
-  ctx.arc(x, y, r * 1.05, a - half, a + half);
-  ctx.arc(x, y, r * 0.42, a + half, a - half, true);
-  ctx.closePath();
-  const g = ctx.createRadialGradient(x, y, r * 0.3, x, y, r);
-  g.addColorStop(0, rgba(CHART_COLOR.warn, 0.05));
-  g.addColorStop(1, rgba(CHART_COLOR.warn, 0.34));
+  // 細い扇から広い扇へ重ねて、両脇を溶かす（内と外の縁は色の段で溶かす）
+  const g = ctx.createRadialGradient(x, y, r * 0.4, x, y, r * 1.12);
+  g.addColorStop(0, rgba(CHART_COLOR.warn, 0));
+  g.addColorStop(0.3, rgba(CHART_COLOR.warn, ANCHORAGE_A));
+  g.addColorStop(0.75, rgba(CHART_COLOR.warn, ANCHORAGE_A));
+  g.addColorStop(1, rgba(CHART_COLOR.warn, 0));
   ctx.fillStyle = g;
-  ctx.fill();
-  ctx.setLineDash([6, 5]);
-  ctx.strokeStyle = rgba(CHART_COLOR.warn, 0.85);
-  ctx.lineWidth = 1.6;
-  ctx.stroke();
+  for (let i = 1; i <= ANCHORAGE_STEPS; i++) {
+    const q = half * (0.4 + (0.72 * i) / ANCHORAGE_STEPS);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.arc(x, y, r * 1.12, a - q, a + q);
+    ctx.closePath();
+    ctx.fill();
+  }
   ctx.restore();
   const cx = x + Math.cos(a) * r * ANCHOR_AT;
   const cy = y + Math.sin(a) * r * ANCHOR_AT;

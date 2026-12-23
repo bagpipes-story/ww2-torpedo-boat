@@ -5,7 +5,8 @@ import { paintChartOwn, paintChartRings } from '../assets/briefing-chart-marks';
 import { paintChartEnemy } from '../assets/briefing-chart-threat';
 import { paintPanel } from '../assets/briefing-scrim';
 import { BRF_DEPTH_CHART, BRF_DEPTH_PANEL, BRF_ENTRY, BRF_GROW_AT, BRF_GROW_MS, BRF_HOME, BRF_PANEL_STROKE_A, BRF_RING_FROM } from '../config/briefing-layout-config';
-import { chartView, chartX, chartY, planChart } from './briefing-chart-plan';
+import { chartView, chartX, chartY } from './briefing-chart-frame';
+import { planChart } from './briefing-chart-plan';
 import { easeOutCubic } from './briefing-entry';
 import { stageBlock, type BriefStage } from './briefing-stage';
 

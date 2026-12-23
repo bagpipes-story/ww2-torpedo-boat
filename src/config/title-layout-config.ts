@@ -7,6 +7,8 @@
 export const REGISTRY_KEY_TITLE_PICK = 'titlePick';
 /** registry の鍵: 一枚絵の動きの時計（秒。Title と出撃準備の間で渡す＝画面が替わっても絵が飛ばない。v0.13.5） */
 export const REGISTRY_KEY_HERO_CLOCK = 'heroClock';
+/** registry の鍵: 絵が切り替わる途中で出撃準備へ移った時の、下の絵と上の絵の濃さ（ui/title-hero の HeroUnder。途中でなければ null。v0.13.5） */
+export const REGISTRY_KEY_HERO_UNDER = 'heroUnder';
 
 /** 画面の左右の余白 */
 export const TITLE_M = 24;
@@ -117,6 +119,12 @@ export const TITLE_ACCENT_TEXT = '#ffc66b';
 /** 選んでいない札にかける暗さ */
 export const TITLE_CARD_DIM_A = 0.36;
 
+/** 一枚絵の置き方: 倍率と、絵の左上（論理 px）。Title は中央（ui/title-hero の titleFrame）、出撃準備は寄る（ui/briefing-hero-frame） */
+export interface HeroFrame {
+  z: number;
+  ox: number;
+  oy: number;
+}
 /** 一枚絵の動き: 横と縦のゆれ px・倍率・秒、灯りの明滅、切り替わる ms */
 export const TITLE_HERO_PAN_PX = 9;
 export const TITLE_HERO_PAN_S = 23;

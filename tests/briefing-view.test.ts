@@ -3,7 +3,8 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BRF_CAMERA_MS, BRF_ENTRY, BRF_NAMES, type EntrySpec } from '../src/config/briefing-layout-config';
+import { BRF_CAMERA_MS, BRF_ENTRY, BRF_LOADOUT_GUARD_MS, BRF_NAMES, BRF_TITLE_MS, BRF_TITLE_Y, type EntrySpec } from '../src/config/briefing-layout-config';
+import { TITLE_INFO_TITLE_Y } from '../src/config/title-layout-config';
 import { BriefEntry, easeInOutCubic, easeOutCubic, type EntryItem } from '../src/ui/briefing-entry';
 
 const SRC = join(__dirname, '..', 'src');
@@ -86,6 +87,10 @@ describe('入りの動き（BriefEntry）', () => {
     for (const [k, [at, ms]] of Object.entries(BRF_ENTRY)) expect(at + ms, k).toBeLessThanOrEqual(1500);
     expect(BRF_CAMERA_MS).toBeLessThanOrEqual(1500);
   });
+  it('目的の字は、題が上がり切る頃に出始める（題と重ならない）', () => {
+    const left = (1 - easeOutCubic(BRF_ENTRY.goal[0] / BRF_TITLE_MS)) * (TITLE_INFO_TITLE_Y - BRF_TITLE_Y);
+    expect(left).toBeLessThan(6);
+  });
 });
 
 describe('配線（ソース）', () => {
@@ -106,12 +111,27 @@ describe('配線（ソース）', () => {
   it('一枚絵は描き直さない: 任務の選択画面から出撃準備へ・戻る・装備の切り替えでは絵のテクスチャと動きの時計を渡す。ほかの画面へは渡さない', () => {
     const title = src('scenes/title-scene.ts');
     expect(title).toContain('const missionId = (this.keepPoster = e.id);');
-    expect(title).toContain('this.hero?.destroy(this.keepPoster);');
+    expect(title).toContain('this.hero?.destroy(this.keepPoster, under);');
     expect(title).toContain('this.registry.set(REGISTRY_KEY_HERO_CLOCK, this.keepPoster ? this.hero?.clock ?? 0 : 0);');
     expect(scene).toContain('hero.destroy(this.keepPoster ? id : undefined);');
     expect(scene).toContain('this.leaving = this.keepPoster = true;\n      this.scene.start(SCENE_KEYS.title);');
     expect(scene).toContain('this.leaving = this.keepPoster = this.keepArt = true;');
     expect(method(scene, '  private sortieNow(): void')).not.toMatch(/keepPoster|keepArt/);
+  });
+  it('絵が切り替わる途中の「出撃準備」（札の 2 度押し）は、下の絵と濃さを 1 回だけ渡し、切り替わったら下の絵を消す', () => {
+    const title = src('scenes/title-scene.ts');
+    expect(title).toContain('const under = this.keepPoster ? (this.hero?.under ?? null) : null;');
+    expect(title).toContain('this.registry.set(REGISTRY_KEY_HERO_UNDER, under);');
+    expect(scene).toContain('this.registry.set(REGISTRY_KEY_HERO_UNDER, null);');
+    const hero = src('ui/title-hero.ts');
+    expect(method(hero, '  update(dtMs: number, paint = true): void')).toContain('this.hideBack();\n        this.releaseHeld();');
+    expect(method(hero, '  private releaseHeld(): void')).toContain('dropHeroTextures(this.scene, [f.id]);');
+  });
+  it('「装備」は Title の「出撃準備」と同じ所にあるので、開いてすぐの押しを長めに受けない（切り替えの作り直しでは待たせない）', () => {
+    expect(BRF_LOADOUT_GUARD_MS).toBeGreaterThanOrEqual(700);
+    expect(BRF_LOADOUT_GUARD_MS).toBeLessThanOrEqual(1000);
+    expect(src('ui/briefing-loadout.ts')).toContain('() => onToggle(!l.custom), still ? MENU_INPUT_DELAY_MS : BRF_LOADOUT_GUARD_MS);');
+    expect(scene).toContain('addLoadoutToggle(this, base, loadout, rail.loadout, this.still, (custom) => {');
   });
   it('出る時に、この画面のテクスチャを全部消す（装備の切り替えだけ残す）', () => {
     expect(scene).toContain('view.destroy(this.keepArt);');

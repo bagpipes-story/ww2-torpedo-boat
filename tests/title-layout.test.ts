@@ -240,13 +240,13 @@ describe('配線（ソース）', () => {
     expect(toggles).toContain('    setSoundEnabled(!soundEnabled());\n    soundBtn.setTitle(soundTitle());\n');
     expect(toggles).toContain('    setMusicEnabled(!musicEnabled());\n    musicBtn.setTitle(musicTitle());\n');
     for (const f of ['this.diff', 'this.hist', 'this.marker', 'this.soundBtn', 'this.musicBtn', 'this.langBtn', 'this.cta']) expect(scene).toMatch(new RegExp(`for \\(const b of \\[[^\\]]*${f.replace('.', '\\.')}[,\\]]`));
-    expect(scene).toContain('      this.hero?.destroy(this.keepPoster);'); // v0.13.5: 出撃準備へ行く時だけ、選んでいる任務の絵を残す
+    expect(scene).toContain('      this.hero?.destroy(this.keepPoster, under);'); // v0.13.5: 出撃準備へ行く時だけ、選んでいる任務の絵（切り替わりの途中なら下の絵も）を残す
   });
   it('update は絵の動きと札の絵だけ（物を作る・文を替えるを毎コマしない）。札の絵は 1 コマに 1 枚', () => {
     const body = /override update\([^)]*\): void \{\n([\s\S]*?)\n  \}/.exec(scene)![1]!;
     expect(body.trim().split('\n').map((l) => l.trim())).toEqual(['this.hero?.update(deltaMs);', 'this.cards?.step();']);
     const hero = src('ui/title-hero.ts');
-    const upd = hero.slice(hero.indexOf('  update(dtMs: number'), hero.indexOf('  destroy(keepId?: string): void'));
+    const upd = hero.slice(hero.indexOf('  update(dtMs: number'), hero.indexOf('  private releaseHeld(): void'));
     expect(upd.length).toBeGreaterThan(200);
     const place = hero.slice(hero.indexOf('  private place('));
     for (const s of [upd, place]) expect(s).not.toMatch(/\bnew\b|\.map\(|\.filter\(|setText|=> \(\{/);

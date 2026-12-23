@@ -1,5 +1,5 @@
 // 出撃準備の中身（v0.13.5）: 記録と今夜の組み立て（WorldSetup）から、画面に出す文を今の言語で 1 回だけ作る。6 行は core/briefing（英語は briefing-en）の字のままで、置き場に分けるのは ui/briefing-typeset。
-// 新しい語は海図の「出発」「帰投」「北」「掃海された水路」だけ。陸と艦の名は data の名（英語は名ごとの表）。
+// 新しい語は海図の「出発」「帰投」「北」「掃海された水路」「陰」だけ。陸と艦の名は data の名（英語は名ごとの表）。
 import type { BriefGlyph } from '../assets/briefing-glyphs';
 import { BRF_HIST_TAG, BRF_WARN } from '../config/briefing-layout-config';
 import { briefingRecordEn, enemyNameEn, enemyNameJa, getBriefingRecord, riskLabelEn, riskLabelJa } from '../config/briefing-data';

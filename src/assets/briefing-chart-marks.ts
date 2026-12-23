@@ -1,7 +1,8 @@
 // 出撃準備の海図の印（v0.13.5。Canvas 2D・1 回だけ。Phaser なし）: 自分の側（水路・味方・帰投の輪・自艇・名・北・物差し）と距離の輪。別々のテクスチャ＝輪は自艇から開く（敵は briefing-chart-threat）。
 // 置き場は ui/briefing-chart-plan が決めた物を読むだけ。
 import type { ChartMark, ChartModel } from '../ui/briefing-chart-model';
-import { CHART_COLOR, chartX, chartY, homeRadius, scaleText, type ChartPlan, type ChartView } from '../ui/briefing-chart-plan';
+import { chartX, chartY, homeRadius, type ChartView } from '../ui/briefing-chart-frame';
+import { CHART_COLOR, scaleText, type ChartPlan } from '../ui/briefing-chart-plan';
 import { rgba } from './poster-scene';
 
 type Ctx = CanvasRenderingContext2D;
@@ -156,7 +157,7 @@ export function paintChartOwn(ctx: Ctx, m: ChartModel, v: ChartView, p: ChartPla
   ctx.lineJoin = 'round';
   ctx.textBaseline = 'alphabetic';
   paintLanes(ctx, m, v);
-  for (const k of m.marks) paintMark(ctx, k, chartX(v, k.x), chartY(v, k.y));
+  for (const k of m.marks) if (k.kind !== 'cave') paintMark(ctx, k, chartX(v, k.x), chartY(v, k.y));
   const hx = chartX(v, m.home.x);
   const hy = chartY(v, m.home.y);
   const r = homeRadius(m, v);
@@ -171,6 +172,7 @@ export function paintChartOwn(ctx: Ctx, m: ChartModel, v: ChartView, p: ChartPla
   ctx.beginPath();
   ctx.arc(hx, hy, r, 0, TAU);
   ctx.stroke();
+  for (const k of m.marks) if (k.kind === 'cave') paintMark(ctx, k, chartX(v, k.x), chartY(v, k.y)); // 帰投の輪の中の壕も見えるように、輪の後
   hull(ctx, chartX(v, m.start.x), chartY(v, m.start.y), m.start.deg, 26, '#f4f9ff', '#071a28');
   ctx.textAlign = 'left';
   for (const l of p.labels) {

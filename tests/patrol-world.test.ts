@@ -56,11 +56,11 @@ describe('jp_02 の Briefing（spec §D.4）', () => {
     expect(S02.hazardsTonight).toEqual(['patrol_air', 'dawn_air_strike']);
     expect(S02.absentHazards).toEqual([]);
   });
-  it('出撃準備の置き方（v0.13.5）: 目的は 24 px 以上・4 行の内、成功は 1 行、一言の行は 1 行、史実は 3 行の内。史実メモは jp_05 以下・人物名なし・和文に半角スペースなし', () => {
+  it('出撃準備の置き方（v0.13.5）: 目的は 24 px 以上・4 行の内、成功は 1 行、一言の行は 1 行、史実は 18 px 以上で 4 行の内。史実メモは jp_05 以下・人物名なし・和文に半角スペースなし', () => {
     for (const W of BRIEF_WIDTHS) {
       const { l, q } = missionLayoutJa('jp_02', false, W, '');
       expect(layoutProblems(l, q), String(W)).toEqual([]);
-      expect([l.left.goal.px >= 24, l.left.goal.lines.length <= 4, l.left.success.lines.length, new Set(l.console.notes.map((c) => c.y)).size, l.console.history.lines.length <= 3], String(W)).toEqual([true, true, 1, 1, true]);
+      expect([l.left.goal.px >= 24, l.left.goal.lines.length <= 4, l.left.success.lines.length, new Set(l.console.notes.map((c) => c.y)).size, l.console.history.px >= 18 && l.console.history.lines.length <= 4], String(W)).toEqual([true, true, 1, 1, true]);
     }
     const note = rec.noteJa;
     // 画面に出る史実メモそのもの（レビュー data:D2。種の「PB2Y に撃沈された」に戻せば落ちる。調査の記録 historical_note は画面に出ない＝tests/briefing）

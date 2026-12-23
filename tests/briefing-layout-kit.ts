@@ -7,7 +7,7 @@ import { gameData } from '../src/config/game-data';
 import { briefingRows, type BriefingRow } from '../src/core/briefing';
 import { briefLayout, type BriefLayout, type BriefLayoutInput, type RaidTexts } from '../src/ui/briefing-layout';
 import { bareGroup, briefView, type BriefFigure, type BriefView } from '../src/ui/briefing-typeset';
-import type { Fit } from '../src/ui/briefing-wrap';
+import { wrapLines, type Fit } from '../src/ui/briefing-wrap';
 import { titleEm, type TitleRect } from '../src/ui/title-layout';
 import { briefingNumbers, buildWorldSetup } from '../src/systems/world-setup';
 
@@ -90,12 +90,23 @@ export function layoutProblems(l: BriefLayout, q: BriefLayoutInput): string[] {
   const figure = (name: string, r: TitleRect, f: BriefFigure | null, head: number): void => {
     if (!f) return;
     say(titleEm(f.num) * 46 + titleEm(f.unit) * 20 + 5 <= r.w + 0.5, `${name} の数字が枠 ${r.w.toFixed(0)} を超える`);
-    say(head + 25 + titleEm(f.label) * 17 <= r.w + 3, `${name} の名が枠を超える`);
+    say(head + 25 + titleEm(f.label) * con.style.label <= r.w + 3, `${name} の名が枠を超える`);
   };
   figure('時計', con.clock, v.clock, titleEm(v.labels[5]!) * 16 + 10);
   figure('燃料', con.fuel, v.fuel, 0);
   figure('魚雷', con.weapon, v.weapon, 0);
   say(con.gauge.w >= (v.bars.length > 0 ? 330 : 150), `距離の棒の幅 ${con.gauge.w.toFixed(0)}`);
+  if (v.bars.length > 0) {
+    const b = con.bars;
+    say(b.w >= 130, `距離の棒の溝 ${b.w.toFixed(0)}`); // 見える 1500 m と静音 1300 m の差が見える長さ
+    v.bars.forEach((q0, i) => say(b.labelX[i]! + titleEm(q0.label) * con.style.bar <= b.x - 6, `距離の名が溝にかかる「${q0.label}」`));
+    say(b.ys[b.ys.length - 1]! + con.style.bar <= con.figH, '距離の棒が数字の行を超える');
+    say(b.ys.every((y, i) => i === 0 || y - b.ys[i - 1]! >= con.style.bar), '距離の棒の行が重なる');
+    const group = v.bars.find((q0) => q0.group !== '')?.group ?? '';
+    say(titleEm(group) * con.style.bar <= (b.stacked ? con.gauge.w : Math.max(...b.labelX)) , `組の名が距離の名にかかる「${group}」`);
+  }
+  const captionBottom = (f: BriefFigure | null, w: number): number => (f?.note ? con.style.capDy + wrapLines(bareGroup(f.note), con.style.cap, w + 2).length * con.style.capLh - 4 : 0);
+  say(Math.max(captionBottom(v.clock, con.clockNoteW), captionBottom(v.fuel, con.fuel.w)) <= con.figH + 6, '数字の一言が一言の行にかかる');
   say(titleEm(v.labels[2]!) * BRF_LABEL_PX + 10 + 27 + titleEm(v.moon) * BRF_MIN_PX <= con.gauge.w + 0.5, `月（時）の語が時計にかかる「${v.moon}」（棒の幅 ${con.gauge.w.toFixed(0)}）`);
   const last = v.weapon ? con.weapon : con.fuel;
   say(last.x + last.w <= BRF_X + con.C + 0.5, '数字が右の柱にかかる');
