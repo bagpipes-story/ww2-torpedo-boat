@@ -70,6 +70,7 @@ export const CARRIED_OWNERS = {
   'core/dawn-withdraw.ts:dawnWithdrawFromData': 'data の検査の例外の頭（開発者の文）',
   'core/dawn-air.ts:dawnAirFromData': 'data の検査の例外の頭（開発者の文）',
   'core/landing-data.ts:joinDirsJa': 'PT の来る方角の並び（英語は i18n/en/hud の dirsShortInOrderEn が読む）',
+  'config/shoal-art-config.ts:SHOAL_KIND_BY_LABEL': '浅瀬の名（data の label_ja）→ 絵の種類の表の鍵（画面に出さない。v0.13.2）',
   'core/shallows.ts:shallowsFromData': '浅瀬の札の既定の名（英語は i18n/en/hud の shoalLabelEn が値で選ぶ）',
   'systems/anchor-result-part.ts:anchorResultPart': '艦の名の既定（英語は i18n/en/anchor の anchorShipNameEn が値で選ぶ）',
   'systems/pt-telemetry.ts:ptResult': '機銃の名から「機銃」を外す文字の操作（砲の口径だけが残る）',

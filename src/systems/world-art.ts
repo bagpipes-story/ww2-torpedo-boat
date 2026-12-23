@@ -8,6 +8,7 @@
 // v0.8.1 IP1: 岸の陰の絵（systems/backdrop-fx＝暗い陸と岸の陰の海。背に岸のある任務＝us_06 だけ。無い任務は null＝物も絵の鍵も増えない）を海峡の陸の後に作る。
 // v0.13.1 IP6（ユーザーの要望 2026-12-22）: 艦の傷みの 3 段階（systems/ship-damage-fx。小破・中破・大破＝焼け跡・煙・炎・照り返し。艦の隊か味方の輸送船のいる世界だけ）。v0.9.1 IP2 の中破の煙に替えた。
 // v0.10.0 S0b Part B: 魚雷への射撃の見た目（systems/torpedo-defense-fx。史実モードで隊に射撃のある世界だけ。無い世界は null＝毎フレームの仕事も物も増えない）。弾薬庫の誘爆の後に進める。
+// v0.13.2: 礁と浅瀬の絵（systems/shoal-fx。浅瀬のある任務だけ。海の面の次に進める）。
 // v0.8.2 S2b（D-A4・L31）: 弾薬庫の誘爆の見た目（systems/magazine-fx。隊に弾薬庫のある世界＝us_05 だけ。無い任務は null＝毎フレームの仕事も物も増えない）。爆発のプールの後・沈没の段の前に進める。
 import type Phaser from 'phaser';
 import { SEA_LIGHT_STEPS } from '../config/dawn-config';
@@ -22,6 +23,7 @@ import { registerExplosionFx } from './mission-effects';
 import { SeaFx } from './sea-fx';
 import { registerSfxListener, registerSfxSlowMo } from './sfx-bus';
 import { ShipDamageFx, type ShipDamageWorldView } from './ship-damage-fx';
+import { ShoalFx } from './shoal-fx';
 import { SinkFx } from './sink-fx';
 import { SparkFx } from './spark-fx';
 import { StraitTerrain } from './strait-terrain';
@@ -44,6 +46,7 @@ export type ArtWorldView = WakeWorldView &
 
 export class WorldArt {
   private readonly sea: SeaFx;
+  private readonly shoal: ShoalFx | null;
   private readonly wake: WakeFx;
   private readonly explosions: ExplosionFx;
   private readonly fire: FireFx;
@@ -58,6 +61,7 @@ export class WorldArt {
 
   constructor(scene: Phaser.Scene, w: ArtWorldView) {
     this.sea = new SeaFx(scene, w.setup.mission.moon, setupDayStart(w.setup), w.setup.mission.bounds); // v0.8.5 S0: 救助（rescue。us_07）も昼から
+    this.shoal = ShoalFx.of(scene, w.setup.mission); // 礁と浅瀬の絵（v0.13.2。浅瀬のある任務だけ）
     this.wake = new WakeFx(scene, w);
     this.sparks = new SparkFx(scene);
     registerSparkFx(this.sparks); // 世界の作成前・破棄後の水柱・砲口・火の粉の火花は何もしない（R12 と同じ）
@@ -78,6 +82,7 @@ export class WorldArt {
   /** 毎フレーム（world-visuals の最後。夜明けの段は w.dawn.updateVisuals の後なのでこのフレームの値。船体の絵も同期の後） */
   update(realDt: number, w: ArtWorldView): void {
     this.sea.update(realDt, w.dawn.lightStep);
+    this.shoal?.update(realDt, w.dawn.lightStep);
     this.wake.update(realDt, w);
     this.explosions.setDaylight(w.dawn.lightStep / SEA_LIGHT_STEPS);
     this.explosions.update(realDt);
@@ -96,6 +101,7 @@ export class WorldArt {
     registerSfxListener(null);
     registerSfxSlowMo(null);
     this.sea.destroy();
+    this.shoal?.destroy();
     this.wake.destroy();
     this.explosions.destroy();
     this.shipDamage?.destroy();

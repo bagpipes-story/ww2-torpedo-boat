@@ -110,12 +110,8 @@ export const RETURN_RING_ALPHA = 0.7;
 export const RETURN_RING_PULSE_ALPHA = 0.3;
 export const RETURN_RING_PULSE_MS = 600;
 export const HOME_LABEL_FONT_PX = 28;
-/** 浅瀬（docs/02 §6.8）: 砂色の暗い帯。塗り・縁・ラベル。警告の距離の刻み m */
-export const SHALLOW_FILL_COLOR = 0x6b5d3a;
-export const SHALLOW_FILL_ALPHA = 0.35;
-export const SHALLOW_LINE_COLOR = 0xa08a50;
-export const SHALLOW_LINE_ALPHA = 0.7;
-export const SHALLOW_LINE_WIDTH = 3;
+/** 浅瀬（docs/02 §6.8）の名のラベル（絵は v0.13.2 から config/shoal-art-config）。警告の距離の刻み m */
+export const SHALLOW_LABEL_ALPHA = 0.9;
 export const SHALLOW_LABEL_FONT_PX = 26;
 export const SHALLOW_TEXT_COLOR = '#c8b078';
 

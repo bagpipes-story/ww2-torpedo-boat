@@ -1,9 +1,10 @@
 // Briefing: 任務の 6 行（目的・成功・月・敵・危険・条件）と史実の 1 行、出撃前の港内空襲の 2 択、「出撃」（docs/02 §4・§6.8、v0.4.0）。
 // 数値は world-setup で Mission と同じに組む（?debug の上書き込み）。空襲は create で 1 回だけ振り（seed+4）、選んだ Sortie を Mission に渡す。
-// 静的な画面: 物体は create で 1 回だけ作り、update は持たない。変わるのは選択の 1 回だけ（§7）。
+// 静的な画面: 物体は create で 1 回だけ作る。変わるのは選択の 1 回だけ（§7）。update は任務の礁と浅瀬の絵を 1 コマに少しずつ作るだけ（v0.13.2。assets/shoal-art＝出撃の瞬間に止まらないように）。
 // v0.9.0 IP3: 史実モード × デフォルトで達成した任務だけ、任務名の右にトロフィー（ui/briefing-trophy。IP5 から語は「ハード・史実・装備デフォルトで達成」）。
 // v0.9.0 S1: 出撃の左に「装備: デフォルト／カスタム」（ストアが開いていて効く装着中の品がある時だけ。ui/briefing-loadout。IP1 から史実モードでも）。カスタムなら出撃に custom の印を付け、数値の行もその data で組む。
 import Phaser from 'phaser';
+import { prepareShoals, stepShoalPrep } from '../assets/shoal-art';
 import {
   DEBUG_RAID_OVERRIDE,
   DEPTH,
@@ -155,6 +156,8 @@ export class BriefingScene extends Phaser.Scene {
     const recJa = { ...getBriefingRecord(data, id, this.hard), hazardIds: setup.hazardsTonight, absentHazardIds: setup.absentHazards };
     const rec = isEn() ? briefingRecordEn(data, recJa, this.hard) : recJa; // 英語は題・場所・目的・成功・史実メモ・月の言い換え（v0.11.0 S2）
 
+    prepareShoals(this, setup.mission); // 礁と浅瀬の絵を読んでいる間に作る（v0.13.2。update）
+
     addBuildLabel(this);
     const sub = isEn()
       ? `${dateEn(rec.date, 'long')}${SEP}${rec.place}${this.hard ? (hasHardVariant(data, id) ? BRIEF_EN.hard : BRIEF_EN.hardSame) : ''}${this.historical ? BRIEF_EN.historical : ''}`
@@ -237,6 +240,11 @@ export class BriefingScene extends Phaser.Scene {
       this.loadoutBtn = undefined;
       this.outcome = undefined;
     });
+  }
+
+  /** 礁と浅瀬の絵を 1 コマぶん進める（v0.13.2。浅瀬の無い任務・できている時は何もしない） */
+  override update(): void {
+    stepShoalPrep(this);
   }
 
   /** 空襲の 2 択（空襲の夜に 1 回だけ。ヘッドレスからも呼べる） */
