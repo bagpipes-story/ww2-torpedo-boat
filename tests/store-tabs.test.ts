@@ -11,13 +11,13 @@ import { gameData } from '../src/config/game-data';
 import { getRaidAllyCatalogue } from '../src/config/raid-store-data';
 import { RAID_END_LINE_GAP, RAID_END_LINE_PX, RAID_END_PANEL_TOP_Y, RAID_END_PANEL_W, RAID_END_TITLE_PX } from '../src/config/raid-hud-config';
 import {
-  RAID_MENU_LOADOUT_DEFAULT_SUB_JA, RAID_MENU_LOADOUT_PX, RAID_MENU_LOADOUT_SUB_MAX_PX, RAID_MENU_LOADOUT_SUB_PX, RAID_MENU_STORE_JA, RAID_MENU_STORE_PX, RAID_MENU_STORE_SUB_PX, TITLE_RAID_RECT,
+  RAID_MENU_LOADOUT_DEFAULT_SUB_JA, RAID_MENU_LOADOUT_PX, RAID_MENU_LOADOUT_SUB_MAX_PX, RAID_MENU_LOADOUT_SUB_PX, RAID_MENU_STORE_JA, RAID_MENU_STORE_PX, RAID_MENU_STORE_SUB_PX,
   raidMenuForceRects, raidMenuLoadoutRect, raidMenuSortieRect, raidMenuStoreRect,
 } from '../src/config/raid-menu-config';
 import { getStoreCatalogue } from '../src/config/store-data';
 import {
   STORE_ALLY_HAVE_JA, STORE_ALLY_LEAD_JA, STORE_BACK_RAID_JA, STORE_BACK_PX, STORE_CARD_STATE_PX, STORE_CARD_SUB_PX, STORE_CARD_TITLE_PX, STORE_DESC_GAP, STORE_DESC_LINE_GAP, STORE_DESC_PX, STORE_DESC_WRAP,
-  STORE_HINT_JA, STORE_HINT_PX, STORE_LEAD_JA, STORE_LEAD_PX, STORE_LEAD_TABBED_JA, STORE_LEAD_TABS_Y, STORE_MARGIN, TITLE_STORE_RECT, STORE_TAB_ALLY_JA, STORE_TAB_GEAR_JA, STORE_TAB_PX, STORE_TAB_SELECTED_SUB_JA, STORE_TAB_SUB_JA, STORE_TAB_SUB_PX,
+  STORE_HINT_JA, STORE_HINT_PX, STORE_LEAD_JA, STORE_LEAD_PX, STORE_LEAD_TABBED_JA, STORE_LEAD_TABS_Y, STORE_MARGIN, STORE_TAB_ALLY_JA, STORE_TAB_GEAR_JA, STORE_TAB_PX, STORE_TAB_SELECTED_SUB_JA, STORE_TAB_SUB_JA, STORE_TAB_SUB_PX,
   STORE_TITLE_JA, STORE_TITLE_X, STORE_WALLET_PX, storeBackRect, storeCardRect, storeDockRect, storeGridBottom, storeGridLeft, storeTabRect, storeWalletAnchor, type Rect,
 } from '../src/config/store-layout-config';
 import { storeRaidBottom, storeRaidChipRect, storeRaidRowRect, storeRaidSquadRect } from '../src/config/store-raid-config';
@@ -84,7 +84,6 @@ describe('タブ（左上。Title の「ストア」「殴り込み」と同じ�
   it('論理幅の全部: Title の左上の 2 つと同じ枠・上端中央のビルド番号から 24 px 以上・「← 任務一覧」と財布と重ならない・一言はタブの下で格子の上・字は枠に収まる', () => {
     const tabs = [storeTabRect(0), storeTabRect(1)];
     expect(tabs.map((r) => [r.x, r.y, r.w, r.h])).toEqual([[24, 20, 200, 80], [236, 20, 200, 80]]);
-    expect(tabs).toEqual([TITLE_STORE_RECT, TITLE_RAID_RECT]);
     const label = 'claude/v0.10.2-raid-store@1234567'; // いちばん長いこの版のビルド番号（ブランチ@7 桁）
     const HUD_FONT_DEBUG_PX = numConst('config/ui-config.ts', 'HUD_FONT_DEBUG_PX');
     for (const w of WIDTHS) {

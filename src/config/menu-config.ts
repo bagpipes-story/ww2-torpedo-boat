@@ -1,7 +1,6 @@
 // Title・Briefing・Result のボタンと配置（論理座標 GAME_WIDTH×720（幅は画面の縦横比で 1280〜1584。v0.5.1） の px）と UI の語（v0.4.0、docs/02 §4）。ゲームの数値ではないので data/*.json には置かない。
 // ui-config.ts（HUD）が 270 行を超えたので分けた。ボタンの高さはどれも 96 px 以上（iPhone の表示倍率 0.483〜0.546 で 46 pt 以上）。
 import { GAME_HEIGHT, GAME_WIDTH, HUD_MARGIN } from './game-config';
-import { TITLE_MUSIC_GAP, TITLE_SOUND_W, TITLE_TOGGLE_GAP } from './title-layout-config';
 
 /** 画面ができてから押下を受けない ms（前の画面から押しっぱなしの指・2 度押しで進まない） */
 export const MENU_INPUT_DELAY_MS = 300;
@@ -23,46 +22,20 @@ export const MENU_SUB_PX = 18;
 export const MENU_PRIMARY_W = 320;
 export const MENU_PRIMARY_X = GAME_WIDTH - HUD_MARGIN - MENU_PRIMARY_W;
 
-/**
- * Title: ゲーム名、キャンペーンのタブ（v0.6.0。米PT｜日本ハードモード）、任務の行（米PT は 1 列 3 件＝v0.8.0 から 4 件で格子。日本は v0.6.7 から 2 列の格子＝ui/title-grid）、操作の一言。
- * v0.6.0 でタブを入れた分、ロゴを縮め行を詰めた（行 104 → 96 px・間 16 → 12。3 行で 216〜528。ボタンの高さは 96 px 以上のまま）
- */
-export const TITLE_LOGO_TEXT = 'NIGHT HUNTERS';
-export const TITLE_LOGO_Y = 52;
-export const TITLE_LOGO_PX = 44;
-export const TITLE_TAB_Y = 108;
-export const TITLE_TAB_H = 96;
-export const TITLE_TAB_W = 460;
-export const TITLE_TAB_GAP = 24;
-export const TITLE_TAB_PX = 26;
+// Title（任務の選択画面）の置き方・色は title-layout-config（v0.13.3 で作り直した）。ここには語だけ
 export const TITLE_TAB_SUB_JA = 'タップで切替';
 export const TITLE_TAB_SELECTED_SUB_JA = '選択中';
 /** 未解放のタブの 2 行目（解放の条件と進み。CLAUDE.md §2「米PTキャンペーンの後にアンロック」） */
 export function titleCampaignLockedSubJa(prereqName: string, done: number, total: number): string {
-  return `未解放 ・ ${prereqName}の ${total} 任務を帰投で（済 ${done}/${total}）`;
+  return `${prereqName} ${total} 任務の帰投で解放 ${done}/${total}`;
 }
-// 任務の行・操作の一言の y・切り替えの間と、日本のタブの 2 列の格子（v0.6.7）は title-layout-config（DOM を読まないので ui/title-grid と tests が読める）。ここから出し直す
-export { TITLE_GRID_COL_W, TITLE_GRID_FROM, TITLE_GRID_ROWS_MAX, TITLE_HINT_Y, TITLE_ROW_GAP, TITLE_ROW_H, TITLE_ROW_STATUS_PX, TITLE_ROW_SUB_PX, TITLE_ROW_TITLE_PX, TITLE_ROW_TOP, TITLE_ROW_W, TITLE_ROW_X, TITLE_TOGGLE_GAP } from './title-layout-config';
-// 右上の「音」ボタン（v0.7.1 S1）とその左の「曲」ボタン（v0.7.2 S1。同じ大きさ・間 TITLE_MUSIC_GAP）。値と文は title-layout-config。x は画面の右端から
-export { TITLE_MUSIC_OFF_JA, TITLE_MUSIC_ON_JA, TITLE_SOUND_H, TITLE_SOUND_OFF_JA, TITLE_SOUND_ON_JA, TITLE_SOUND_PX, TITLE_SOUND_SUB_JA, TITLE_SOUND_SUB_PX, TITLE_SOUND_W, TITLE_SOUND_Y } from './title-layout-config';
-export const TITLE_SOUND_X = GAME_WIDTH - HUD_MARGIN - TITLE_SOUND_W;
-export const TITLE_MUSIC_X = TITLE_SOUND_X - TITLE_MUSIC_GAP - TITLE_SOUND_W;
+export { TITLE_MUSIC_OFF_JA, TITLE_MUSIC_ON_JA, TITLE_SOUND_OFF_JA, TITLE_SOUND_ON_JA, TITLE_SOUND_SUB_JA } from './title-layout-config';
 // 操作の一言（文・字の大きさ・キャンペーンごと）は title-hint-config（v0.6.3。DOM を読まないのでテストが幅を測れる）。ここから出し直す
 export { TITLE_HINT_BY_CAMPAIGN_JA, TITLE_HINT_JA, TITLE_HINT_PX } from './title-hint-config';
-/**
- * 操作の一言の下の 3 つの切り替え: 難易度（v0.4.5。タップで ノーマル ⇄ ハード）、史実モード（v0.5.2。オフ ⇄ オン）、見越し点マーカー（v0.5.2 実機 1 回目。使う ⇄ 使わない。解放前は押せない）。
- * 同じ大きさで中央に並べる。論理幅 1280 でも左右に 31 px 余る（3 × 390 + 2 × 24 = 1218）
- */
-export const TITLE_DIFF_W = 390;
-export const TITLE_DIFF_H = 88;
-export const TITLE_DIFF_X = GAME_WIDTH / 2 - TITLE_TOGGLE_GAP - TITLE_DIFF_W * 1.5;
-export const TITLE_HIST_X = GAME_WIDTH / 2 - TITLE_DIFF_W / 2;
-export const TITLE_MARKER_X = GAME_WIDTH / 2 + TITLE_TOGGLE_GAP + TITLE_DIFF_W / 2;
-export const TITLE_DIFF_Y = 596;
-export const TITLE_DIFF_PX = 26;
+/** 切り替え（難易度 v0.4.5・史実モード v0.5.2・見越し点マーカー v0.5.2 実機 1 回目）の語 */
 export const TITLE_DIFF_NORMAL_JA = '難易度: ノーマル';
 export const TITLE_DIFF_HARD_JA = '難易度: ハード';
-export const TITLE_DIFF_SUB_JA = 'タップで切替 ・ ハードは敵の数が増える';
+export const TITLE_DIFF_SUB_JA = 'ハードは敵の数が増える';
 /** 史実モードの題は data の title_ja（「史実モード」）に「: オフ／オン」。2 行目は data の倍率と不発の確率から作る（HUD の印にも使う） */
 export const TITLE_HIST_OFF_JA = ': オフ';
 export const TITLE_HIST_ON_JA = ': オン';
@@ -79,7 +52,7 @@ export const TITLE_MARKER_JA = '見越し点マーカー';
 export const TITLE_MARKER_ON_JA = ': 使う';
 export const TITLE_MARKER_OFF_JA = ': 使わない';
 export const TITLE_MARKER_LOCKED_JA = ': 未解放';
-export const TITLE_MARKER_SUB_JA = 'タップで切替 ・ 史実モードでは出ない';
+export const TITLE_MARKER_SUB_JA = '史実モードでは出ない';
 export function titleMarkerLockedSubJa(sortiesLeft: number): string {
   return `あと ${sortiesLeft} 回の任務で解放`;
 }

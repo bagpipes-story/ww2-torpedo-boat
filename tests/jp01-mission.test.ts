@@ -291,7 +291,7 @@ describe('jp_01 の Briefing・Title（spec §D.1）', () => {
     const hint = TITLE_HINT_BY_CAMPAIGN_JA['jp_hard']!;
     expect(hint).toContain('その左で機銃'); // v0.6.8: 全任務で両方・実機 1 回目から全任務で角が魚雷・その左が機銃（v0.6.7 までは「輸送護衛は機銃」と任務の名で）
     expect(hint).not.toContain('13mm');
-    expect(textWidthPx(hint, TITLE_HINT_PX)).toBeLessThanOrEqual(1218); // ui/title-grid の TITLE_GRID_W（tests/title-grid）
+    expect(textWidthPx(hint, TITLE_HINT_PX)).toBeLessThanOrEqual(1218); // v0.13.3 からは 2 行に割って出す（幅の内は tests/title-layout）
   });
 });
 

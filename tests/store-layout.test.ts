@@ -32,10 +32,6 @@ import {
   STORE_MARGIN,
   STORE_TITLE_X,
   STORE_UNEQUIPPED_JA,
-  TITLE_STORE_JA,
-  TITLE_STORE_PX,
-  TITLE_STORE_RECT,
-  TITLE_STORE_SUB_PX,
   briefLoadoutRect,
   storeActionRect,
   storeBackRect,
@@ -47,22 +43,18 @@ import {
   storeGridLeft,
   type Rect,
 } from '../src/config/store-layout-config';
-import { TITLE_MUSIC_GAP, TITLE_SOUND_W } from '../src/config/title-layout-config';
 import { formatPoints, loadoutSubJa, storeCardSubJa } from '../src/ui/store-texts';
 import { textWidthPx } from './pt-ui-kit';
 
 const src = (f: string): string => readFileSync(join(__dirname, '..', 'src', f), 'utf8');
 const numConst = (file: string, name: string): number => Number(new RegExp(`export const ${name} = (\\d+);`).exec(src(file))![1]);
 const HUD_MARGIN = numConst('config/game-config.ts', 'HUD_MARGIN');
-const TITLE_TAB_Y = numConst('config/menu-config.ts', 'TITLE_TAB_Y');
-const TITLE_LOGO_PX = numConst('config/menu-config.ts', 'TITLE_LOGO_PX');
 const MENU_PAD_X = numConst('config/menu-config.ts', 'MENU_PAD_X');
 const MENU_PRIMARY_W = numConst('config/menu-config.ts', 'MENU_PRIMARY_W');
 const BRIEF_SORTIE_H = numConst('config/menu-config.ts', 'BRIEF_SORTIE_H');
 const BRIEF_BACK_W = numConst('config/menu-config.ts', 'BRIEF_BACK_W');
 const BRIEF_BACK_H = numConst('config/menu-config.ts', 'BRIEF_BACK_H');
 const HUD_FONT_DEBUG_PX = numConst('config/ui-config.ts', 'HUD_FONT_DEBUG_PX');
-const LOGO = /export const TITLE_LOGO_TEXT = '([^']+)';/.exec(src('config/menu-config.ts'))![1]!;
 const WIDTHS: number[] = [];
 for (let w = 1280; w <= 1584; w += 8) WIDTHS.push(w);
 const LINE_H = 1.25;
@@ -71,35 +63,14 @@ const ITEMS = getStoreCatalogue(gameData).items;
 /** 史実メモの下端の上限（scripts/headless/brief-result の検査: 出撃の上端 584 − 8） */
 const BRIEF_NOTE_MAX_BOTTOM = 720 - 24 - 112 - 8;
 
-describe('Title の左上の「ストア」', () => {
-  it('右上の「曲」「音」と同じ 200 × 80・上端 20・左 24（ゲームの縁の HUD_MARGIN と同じ）。題「ストア」と 2 行目「43,000 点」は余白を引いた幅に収まる', () => {
-    expect([STORE_MARGIN, TITLE_STORE_RECT.x, TITLE_STORE_RECT.y, TITLE_STORE_RECT.w, TITLE_STORE_RECT.h]).toEqual([HUD_MARGIN, 24, 20, 200, 80]);
-    expect(TITLE_STORE_JA).toBe('ストア');
-    expect(textWidthPx(TITLE_STORE_JA, TITLE_STORE_PX)).toBeLessThanOrEqual(TITLE_STORE_RECT.w - 2 * MENU_PAD_X);
-    expect(textWidthPx(`${formatPoints(9_999_999)} 点`, TITLE_STORE_SUB_PX)).toBeLessThanOrEqual(TITLE_STORE_RECT.w - 2 * MENU_PAD_X);
-  });
-  it('論理幅 1,280〜1,584 の全部: タブの上・ロゴとビルド番号の左端から 24 px 以上離れ、右上の「曲」と左右対称', () => {
-    const label = 'claude/v0.9.0-store@15ddce7';
-    const r = TITLE_STORE_RECT;
-    let minGap = Infinity;
-    for (const w of WIDTHS) {
-      expect([r.y + r.h < TITLE_TAB_Y, r.x], `${w}`).toEqual([true, HUD_MARGIN]); // 左の余白は右上の「音」の右の余白と同じ
-      const logoLeft = w / 2 - textWidthPx(LOGO, TITLE_LOGO_PX) / 2;
-      const labelLeft = w / 2 - textWidthPx(label, HUD_FONT_DEBUG_PX) / 2;
-      expect(logoLeft - (r.x + r.w), `${w}`).toBeGreaterThanOrEqual(24);
-      expect(labelLeft - (r.x + r.w), `${w}`).toBeGreaterThanOrEqual(24);
-      minGap = Math.min(minGap, logoLeft - (r.x + r.w));
-      const musicX = w - HUD_MARGIN - TITLE_SOUND_W - TITLE_MUSIC_GAP - TITLE_SOUND_W;
-      expect(musicX - (r.x + r.w), `${w}`).toBeGreaterThan(0); // 「曲」とも重ならない
-    }
-    expect(Math.round(minGap)).toBe(244);
-  });
+describe('Title の「ストア」の入口（置き場と字の収まりは tests/title-layout）', () => {
   it('配線（ソース）: 開いている端末だけ作る（閉じている端末の Title は v0.8.5 と同じ）・支度金はその前に 1 回・SHUTDOWN で破棄（v0.10.1 S1b から ui/title-corner）', () => {
     const code = src('ui/title-corner.ts');
-    expect(code).toContain('  const storeOpen = storeIsOpen(data);\n  if (storeOpen) {\n    grantStoreOpening(data);\n');
+    expect(code).toContain('  const storeOpen = storeIsOpen(data);\n');
+    expect(code).toContain('  if (storeOpen) {\n    grantStoreOpening(data);\n');
     expect(code).toContain('() => go(SCENE_KEYS.store, {}))'); // v0.10.2: いつも {}（ストアは編成の画面から来た時にタブと戻り先を受け取る）
     const ts = src('scenes/title-scene.ts');
-    expect(ts).toContain('    this.corner = addTitleCorner(this, data, (key, init) => {\n      if (this.leaving) return;\n      this.leaving = true;\n      this.scene.start(key, init);\n');
+    expect(ts).toContain('    this.corner = addTitleCorner(this, data, lay.doors, (key, init) => {\n      if (this.leaving) return;\n      this.leaving = true;\n      this.scene.start(key, init);\n');
     expect(ts).toContain('      for (const b of this.corner) b.destroy();\n');
   });
 });

@@ -39,7 +39,7 @@
 //   MUTATE=1（自己試験: B のページだけ、写す前に写すシーンごとに最初の見えている Text の文の末尾に 'X' を足す＝どの件も違いを出さなければならない。終了コードは全部の件が違えば 0）・
 //   MUTATE=last（同じ自己試験を件の最後の写しだけで＝途中の写しがみな同じと比べられ、台本が最後まで届いて最後の写しも比べていることを見る。違いが最後の写しで出なければ失敗）・
 //   RESULT_FEED=1（上）・DUMP=<dir>（A の写しの見えている文を件ごとに <dir>/<件>.json へ＝台本が狙った画面に届いているかを目で確かめる）。行は件ごとに 1 行・最後に「cases N same S diff D」と経過秒。終了コード 1 は違い・ページのエラー・歩の失敗のどれか（MUTATE は逆: 決めた写しで違わない件・歩の失敗・ページのエラーがあれば 1）。
-// 実行: A=<site A> B=<site B> [W=1280,1560] [JOBS=3] [ONLY=title,raid/] [MUTATE=1|last] [NAME_DROP=lang-toggle] [RESULT_FEED=1] [DUMP=<dir>] node scripts/headless/screens-ab.mjs
+// 実行: A=<site A> B=<site B> [W=1280,1560] [JOBS=3] [ONLY=title,raid/] [MUTATE=1|last] [NAME_DROP=lang-toggle] [SKIP_SCENES=Title,Mission] [RESULT_FEED=1] [DUMP=<dir>] node scripts/headless/screens-ab.mjs
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -55,6 +55,8 @@ const WIDTHS = (process.env.W ?? '1280,1560').split(',').map(Number);
 const MUTATE = process.env.MUTATE === '1' || process.env.MUTATE === 'last' ? process.env.MUTATE : '';
 const FEED = process.env.RESULT_FEED === '1';
 const NAME_DROP = (process.env.NAME_DROP ?? '').split(',').filter((s) => s !== '');
+/** 写さないシーン（わざと変えた画面を除いて、ほかが同じかを見る。v0.13.3＝Title の作り直し・Mission の礁の絵） */
+const SKIP_SCENES = (process.env.SKIP_SCENES ?? '').split(',').filter((s) => s !== '');
 const ONLY = (process.env.ONLY ?? '').split(',').filter((s) => s !== '');
 const DUMP = process.env.DUMP ?? '';
 /** 殴り込みの届いた面の写し（localStorage の night-hunters.raid。core/raid-progress の形） */
@@ -103,6 +105,7 @@ function sxInit(cfg) {
       const keys = [];
       for (const s of g.scene.scenes) {
         const k = s.sys.settings.key;
+        if (cfg.skipScenes.includes(k)) continue;
         if (g.scene.isActive(k) || (g.scene.isPaused(k) && g.scene.isVisible(k))) keys.push(k);
       }
       const nth = sx.caps++;
@@ -624,9 +627,9 @@ function buildCases() {
       tap('RaidMenu', { field: 'squadNext' }),
       run(1),
       cap('squad-next-locked'),
-      tap('RaidMenu', { field: 'ddNext' }),
+      tap('RaidMenu', { field: 'dockBtns.0' }), // v0.13.1 S1 から駆逐艦の矢印の代わりにドックの入り切り（手持ちの無いドックは押せない）
       run(1),
-      cap('dd-next-locked'),
+      cap('dock-locked'),
       tap('RaidMenu', { text: '← タイトルへ' }),
       run(SETTLE),
       cap('back-title'),
@@ -644,9 +647,9 @@ function buildCases() {
       tap('RaidMenu', { field: 'squadPrev' }),
       run(1),
       cap('squads6'),
-      tap('RaidMenu', { field: 'ddPrev' }),
+      tap('RaidMenu', { field: 'dockBtns.2' }),
       run(1),
-      cap('dd2'),
+      cap('dock3-off'),
       tap('RaidMenu', { field: 'squadNext' }),
       run(1),
       cap('squads7'),
@@ -799,7 +802,7 @@ async function runCase(browser, baseA, baseB, c) {
   const out = { name: c.name, same: false, caps: 0, ms: 0, detail: '', errors: [], covers: [] };
   const lastCap = c.steps.filter((x) => x[0] === 'cap').length - 1;
   const mutate = (side) => (side !== 'B' || MUTATE === '' ? -2 : MUTATE === '1' ? -1 : lastCap);
-  const opts = (side) => ({ width: c.w, title: c.wait === 'title', raid: c.wait === 'raid', init: initFor({ mutate: mutate(side), nameDrop: NAME_DROP, storage: c.storage }) });
+  const opts = (side) => ({ width: c.w, title: c.wait === 'title', raid: c.wait === 'raid', init: initFor({ mutate: mutate(side), nameDrop: NAME_DROP, skipScenes: SKIP_SCENES, storage: c.storage }) });
   let pa = null;
   let pb = null;
   try {

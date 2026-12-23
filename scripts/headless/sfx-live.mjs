@@ -120,7 +120,7 @@ if (FLOW === 'title') {
   await page.goto(`${sv.base}?debug&title&nosw&noraid&seed=1`);
   await page.waitForFunction(() => window.__game && window.__game.scene.isActive('Title'), null, { timeout: 60000 });
   await page.evaluate(startMeter);
-  await sleep(600); // ボタンは画面ができてから 300 ms 押下を受けない
+  await page.waitForFunction(() => window.__game.scene.getScene('Title').soundBtn?.armed === true, null, { timeout: 30000 }); // ボタンは画面ができてから 300 ms 押下を受けない（遅い機でも待つ）
   note('Title（タップの前）', await page.evaluate(readState));
   if (process.env.MUTE !== '0') {
     // 「音」ボタン: 消音（音: オフ）→ 解く（音: オン。ボタンの音が鳴る）
@@ -131,7 +131,9 @@ if (FLOW === 'title') {
     await sleep(400);
     note('Title（音: オン に戻した）', await page.evaluate(readState));
   }
-  await tap('Title', ROW);
+  await tap('Title', ROW); // v0.13.3: 1 回目は選ぶ・選んでいる札をもう一度で出撃準備
+  await new Promise((r) => setTimeout(r, 400));
+  if (await page.evaluate(() => window.__game.scene.isActive('Title'))) await tap('Title', '出撃準備');
   await page.waitForFunction(() => window.__game.scene.isActive('Briefing'), null, { timeout: 10000 });
   await sleep(600);
   note('Briefing（最初の行のタップの後）', await page.evaluate(readState));

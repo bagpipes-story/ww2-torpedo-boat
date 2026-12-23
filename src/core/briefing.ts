@@ -5,6 +5,7 @@ import { wrapDeg360 } from './units';
 import type { MoonPhase } from './visibility';
 import { isEn, pick } from '../i18n/lang';
 import { MISSIONS_EN, missionRowSubEn } from '../i18n/en/data-missions';
+import { dateEn } from '../i18n/en/format';
 import { EN_TITLE } from '../i18n/en/title';
 
 export const MENU_STATUS_PLAYABLE = '出撃準備 →';
@@ -65,6 +66,10 @@ export interface MenuEntry {
   playable: boolean;
   /** 右端の文（出撃準備 → ／ 準備中 ・ 版） */
   status: string;
+  /** 日付・場所（長い形）・任務の種類（missions_seed の type）。v0.13.3 の選択画面 */
+  date: string;
+  place: string;
+  type: string;
 }
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -111,7 +116,7 @@ export function menuEntries(missions: readonly unknown[], campaignId: string): M
     const proto = r['v0_1_prototype'];
     const playable = typeof proto === 'object' && proto !== null && !Array.isArray(proto);
     const dateJa = formatDateJa(date); // 日付の書式の検査（例外）はどちらの言語でも（v0.11.0 S1）
-    rows.push({ order, e: { id, title: isEn() ? (MISSIONS_EN[id]?.title ?? title) : title, sub: isEn() ? missionRowSubEn(id, date, place) : `${dateJa} ・ ${place}`, playable, status: playable ? pick(MENU_STATUS_PLAYABLE, EN_TITLE.statusPlayable) : isEn() ? EN_TITLE.statusLater(from) : `準備中 ・ ${from}` } });
+    rows.push({ order, e: { id, title: isEn() ? (MISSIONS_EN[id]?.title ?? title) : title, sub: isEn() ? missionRowSubEn(id, date, place) : `${dateJa} ・ ${place}`, playable, status: playable ? pick(MENU_STATUS_PLAYABLE, EN_TITLE.statusPlayable) : isEn() ? EN_TITLE.statusLater(from) : `準備中 ・ ${from}`, date: isEn() ? dateEn(date, 'long') : dateJa, place: isEn() ? (MISSIONS_EN[id]?.place ?? place) : place, type: str(r, 'type') ?? '' } });
   }
   rows.sort((a, b) => a.order - b.order);
   const out = rows.map((x) => x.e);

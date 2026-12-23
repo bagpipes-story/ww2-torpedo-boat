@@ -33,13 +33,13 @@ describe('任務一覧と Briefing の文（docs/02 §4、v0.4.0）', () => {
     const menu = getMenuEntries(gameData);
     expect(menu.campaignName).toBe('米PTキャンペーン');
     expect(menu.entries).toEqual([
-      { id: 'us_01', title: 'コレヒドール脱出', sub: '1942年3月11日 ・ コレヒドール→ミンダナオ（フィリピン）', playable: true, status: '出撃準備 →' },
-      { id: 'us_02', title: '東京急行を迎え撃て', sub: '1942年12月11日 ・ ガダルカナル島沖（アイアンボトム・サウンド）', playable: true, status: '出撃準備 →' },
-      { id: 'us_03', title: '大発を狩れ', sub: '1943年7月15日 ・ ニューギニア北岸（フォン半島）', playable: true, status: '出撃準備 →' },
-      { id: 'us_04', title: 'ブラケット海峡の夜', sub: '1943年8月1日 ・ ブラケット海峡（コロンバンガラ島沖）', playable: true, status: '出撃準備 →' },
-      { id: 'us_07', title: 'D-Day・生存者救助', sub: '1944年6月6日 ・ ノルマンディー沖（ユタ・ビーチ）', playable: true, status: '出撃準備 →' },
-      { id: 'us_05', title: 'スリガオ海峡・最初の接触', sub: '1944年10月24日 ・ ミンダナオ海（ボホール島沖）', playable: true, status: '出撃準備 →' },
-      { id: 'us_06', title: 'オルモック湾の決着', sub: '1944年12月11日 ・ パロンポン沖（レイテ島西岸）', playable: true, status: '出撃準備 →' },
+      { id: 'us_01', title: 'コレヒドール脱出', sub: '1942年3月11日 ・ コレヒドール→ミンダナオ（フィリピン）', playable: true, status: '出撃準備 →', date: '1942年3月11日', place: 'コレヒドール→ミンダナオ（フィリピン）', type: 'escort_vip' },
+      { id: 'us_02', title: '東京急行を迎え撃て', sub: '1942年12月11日 ・ ガダルカナル島沖（アイアンボトム・サウンド）', playable: true, status: '出撃準備 →', date: '1942年12月11日', place: 'ガダルカナル島沖（アイアンボトム・サウンド）', type: 'intercept_destroyer' },
+      { id: 'us_03', title: '大発を狩れ', sub: '1943年7月15日 ・ ニューギニア北岸（フォン半島）', playable: true, status: '出撃準備 →', date: '1943年7月15日', place: 'ニューギニア北岸（フォン半島）', type: 'barge_hunt' },
+      { id: 'us_04', title: 'ブラケット海峡の夜', sub: '1943年8月1日 ・ ブラケット海峡（コロンバンガラ島沖）', playable: true, status: '出撃準備 →', date: '1943年8月1日', place: 'ブラケット海峡（コロンバンガラ島沖）', type: 'intercept_destroyer' },
+      { id: 'us_07', title: 'D-Day・生存者救助', sub: '1944年6月6日 ・ ノルマンディー沖（ユタ・ビーチ）', playable: true, status: '出撃準備 →', date: '1944年6月6日', place: 'ノルマンディー沖（ユタ・ビーチ）', type: 'rescue' },
+      { id: 'us_05', title: 'スリガオ海峡・最初の接触', sub: '1944年10月24日 ・ ミンダナオ海（ボホール島沖）', playable: true, status: '出撃準備 →', date: '1944年10月24日', place: 'ミンダナオ海（ボホール島沖）', type: 'recon_and_attack' },
+      { id: 'us_06', title: 'オルモック湾の決着', sub: '1944年12月11日 ・ パロンポン沖（レイテ島西岸）', playable: true, status: '出撃準備 →', date: '1944年12月11日', place: 'パロンポン沖（レイテ島西岸）', type: 'intercept_destroyer' },
     ]);
   });
   it('任務一覧の検査: 他のキャンペーンと playable_from の無い任務は出ない。書式違い・日付違い・order の重複・出撃できる任務が無いのは例外', () => {

@@ -15,18 +15,3 @@ export const RESULT_CONDITION_PREFIX_JA = '達成の条件: ';
 export const TITLE_ACHIEVED_JA = '✓ 達成';
 /** タブの 2 行目の後ろ「選択中 ・ 達成 3/7」（開いているタブだけ。未解放のタブは条件の文のまま） */
 export const titleTabAchievedJa = (sub: string, done: number, total: number): string => `${sub} ・ 達成 ${done}/${total}`;
-
-/**
- * 行の印の置き方（論理 px）: 行の右端（MenuButton の右の文「出撃準備 →」と同じ右端＝行の右 − 32）に右揃えの 1 段で、状態の文の上（行の上端 + 段の余白）。
- * 字は 16 px（状態 24 px・副題 18／20 px より小さい＝詰めた行 76 px で 上の段 19 ＋ 状態 29 が収まる。測り: 状態の文は行の中央 ± 14.5）。
- * 左は題の右端から TITLE_ACHIEVED_GAP 空ける。収まらなければ作る時に 1 回だけ縮める（ui/title-achieved）。
- * 史実 × デフォルトで達成した行は「✓ 達成」の左に小さなトロフィー（TITLE_TROPHY_PX の高さ・間 TITLE_TROPHY_GAP。v0.9.0 IP3。入らない行は出さない＝今の 13 行はどの幅でも入る）
- */
-export const TITLE_ACHIEVED_PX = 16;
-export const TITLE_ACHIEVED_PAD_X = 32;
-export const TITLE_ACHIEVED_GAP = 16;
-/** 段の余白: 詰めた行（高さ 76。米PT の 7 任務）と今の行（高さ 96。日本の 6 任務） */
-export const TITLE_ACHIEVED_PAD_Y_COMPACT = 3;
-export const TITLE_ACHIEVED_PAD_Y = 10;
-export const TITLE_TROPHY_PX = 18;
-export const TITLE_TROPHY_GAP = 6;

@@ -21,6 +21,7 @@ import {
 } from '../config/menu-config';
 import { HUD_COLOR, HUD_COLOR_STRONG, HUD_FONT_DEBUG_PX, hudTextStyle } from '../config/ui-config';
 import { EN_FIT_MIN_SCALE } from '../config/lang-config';
+import type { TitleSkin } from '../config/title-layout-config';
 import { isEn } from '../i18n/lang';
 import { sfxUi } from '../systems/sfx-bus';
 
@@ -40,7 +41,7 @@ export interface MenuButtonSpec {
   rightPx?: number;
   rightColor?: string;
   /** left: Title の行（題は左上、2 行目は左下、right は右端の中央）。center: 題は中央、2 行目が空でなければ題を cy−MENU_TWO_LINE_DY、2 行目を cy+MENU_TWO_LINE_DY */
-  align: 'left' | 'center';
+  align: 'left' | 'center' | 'card';
   /** 決定の時のボタンの音を鳴らさない（v0.7.1 IP2。試聴の場の案のボタン＝押した音が聞き比べる音の頭に重ならない） */
   silent?: boolean;
   /** left 揃えの題と 2 行目の上下の余白 px（v0.8.5 S4。Title の 7 任務の詰めた行＝ui/title-grid の titleRowLook。省けば MENU_PAD_Y） */
@@ -49,6 +50,10 @@ export interface MenuButtonSpec {
   padX?: number;
   /** 矩形と字の物の名（v0.11.0 S1。画面の A/B が Title の言語のボタンを除く。省けば付けない） */
   name?: string;
+  /** 見た目の組（v0.13.3。Title の一枚絵の上のボタン。省けば今の見た目） */
+  skin?: TitleSkin;
+  /** 題と 2 行目を余白の内に縮めて収める時の字の下限 px（v0.13.3。どちらの言語でも。省けば英語だけ 0.8 倍まで） */
+  fitPx?: number;
 }
 
 /** 左揃えの題・2 行目と右の文の間（英語の縮めの幅） */
@@ -75,7 +80,11 @@ export class MenuButton {
   /** 英語の縮めの幅を出すための幅・余白・揃え */
   private readonly w: number;
   private readonly padX: number;
-  private readonly align: 'left' | 'center';
+  private readonly align: 'left' | 'center' | 'card';
+  private readonly skin: TitleSkin | null;
+  private readonly fitPx: number;
+  private readonly titlePx: number;
+  private readonly subPx: number;
   /** center 揃えの中心 y（2 行目が空かどうかで題の y を切り替える）。left 揃えは NaN */
   private readonly centerY: number = NaN;
   private readonly timer: Phaser.Time.TimerEvent;
@@ -97,9 +106,15 @@ export class MenuButton {
     this.padX = spec.padX ?? MENU_PAD_X;
     this.align = spec.align;
     const padX = this.padX;
+    const k = (this.skin = spec.skin ?? null);
+    this.fitPx = spec.fitPx ?? 0;
+    this.titlePx = spec.titlePx;
+    this.subPx = spec.subPx ?? MENU_SUB_PX;
+    const strong = k?.text ?? HUD_COLOR_STRONG;
+    const soft = k?.subText ?? HUD_COLOR;
     this.rect = scene.add
-      .rectangle(x + w / 2, y + h / 2, w, h, MENU_FILL_COLOR, MENU_FILL_ALPHA)
-      .setStrokeStyle(MENU_STROKE_PX, MENU_FILL_COLOR, MENU_STROKE_ALPHA)
+      .rectangle(x + w / 2, y + h / 2, w, h, k ? k.fill : MENU_FILL_COLOR, k ? k.fillA : MENU_FILL_ALPHA)
+      .setStrokeStyle(MENU_STROKE_PX, k ? k.stroke : MENU_FILL_COLOR, k ? k.strokeA : MENU_STROKE_ALPHA)
       .setDepth(DEPTH.hud)
       .setInteractive();
     const add = (tx: number, ty: number, text: string, px: number, color: string, ox: number, oy: number): Phaser.GameObjects.Text => {
@@ -107,23 +122,28 @@ export class MenuButton {
       this.texts.push(t);
       return t;
     };
-    const subPx = spec.subPx ?? MENU_SUB_PX;
-    if (spec.align === 'left') {
+    const subPx = this.subPx;
+    if (spec.align === 'card') {
+      // 任務の札（v0.13.3）: 題は左下（1〜2 行）、2 行目は左上（番号）
       const padY = spec.padY ?? MENU_PAD_Y;
-      this.titleText = add(x + padX, y + padY, spec.title, spec.titlePx, HUD_COLOR_STRONG, 0, 0);
-      if (spec.sub !== undefined) this.subText = add(x + padX, y + h - padY, spec.sub, subPx, HUD_COLOR, 0, 1);
+      this.titleText = add(x + padX, y + h - padY, spec.title, spec.titlePx, strong, 0, 1);
+      if (spec.sub !== undefined) this.subText = add(x + padX, y + padY, spec.sub, subPx, soft, 0, 0);
+    } else if (spec.align === 'left') {
+      const padY = spec.padY ?? MENU_PAD_Y;
+      this.titleText = add(x + padX, y + padY, spec.title, spec.titlePx, strong, 0, 0);
+      if (spec.sub !== undefined) this.subText = add(x + padX, y + h - padY, spec.sub, subPx, soft, 0, 1);
     } else {
       const cx = x + w / 2;
       this.centerY = y + h / 2;
-      this.titleText = add(cx, this.titleY(spec.sub ?? ''), spec.title, spec.titlePx, HUD_COLOR_STRONG, 0.5, 0.5);
-      if (spec.sub !== undefined) this.subText = add(cx, this.centerY + MENU_TWO_LINE_DY, spec.sub, subPx, HUD_COLOR, 0.5, 0.5);
+      this.titleText = add(cx, this.titleY(spec.sub ?? ''), spec.title, spec.titlePx, strong, 0.5, 0.5);
+      if (spec.sub !== undefined) this.subText = add(cx, this.centerY + MENU_TWO_LINE_DY, spec.sub, subPx, soft, 0.5, 0.5);
     }
     if (spec.right !== undefined) this.rightText = add(x + w - padX, y + h / 2, spec.right, spec.rightPx ?? subPx, spec.rightColor ?? HUD_COLOR, 1, 0.5);
     if (spec.name !== undefined) {
       this.rect.setName(spec.name);
       for (const t of this.texts) t.setName(spec.name);
     }
-    if (isEn()) this.fitEn();
+    this.fit();
 
     this.timer = scene.time.delayedCall(delayMs, () => {
       this.armed = true;
@@ -149,15 +169,16 @@ export class MenuButton {
   setSelected(v: boolean): void {
     if (v === this.selected) return;
     this.selected = v;
-    if (v) this.rect.setStrokeStyle(MENU_SELECTED_STROKE_PX, MENU_SELECTED_COLOR, 1);
-    else this.rect.setStrokeStyle(MENU_STROKE_PX, MENU_FILL_COLOR, MENU_STROKE_ALPHA);
+    const k = this.skin;
+    if (v) this.rect.setStrokeStyle(MENU_SELECTED_STROKE_PX, k ? k.selStroke : MENU_SELECTED_COLOR, 1);
+    else this.rect.setStrokeStyle(MENU_STROKE_PX, k ? k.stroke : MENU_FILL_COLOR, k ? k.strokeA : MENU_STROKE_ALPHA);
   }
 
   /** 題を変える（難易度の切り替えなど。変わったときだけ setText。v0.4.5） */
   setTitle(text: string): void {
     if (this.titleText.text === text) return;
     this.titleText.setText(text);
-    if (isEn()) this.fitEn();
+    this.fit();
   }
 
   /** 2 行目を変える（作るときに sub を渡したボタンだけ。変わったときだけ setText。center 揃えは空なら題を中央へ） */
@@ -165,7 +186,21 @@ export class MenuButton {
     if (!this.subText || this.subText.text === text) return;
     this.subText.setText(text);
     if (!Number.isNaN(this.centerY)) this.titleText.setY(this.titleY(text));
-    if (isEn()) this.fitEn();
+    this.fit();
+  }
+
+  /** 文を中の幅に収める: fitPx のあるボタンはどちらの言語でも字の下限まで、ほかは英語だけ */
+  private fit(): void {
+    if (this.fitPx > 0) {
+      const inner = this.w - 2 * this.padX;
+      this.fitOne(this.titleText, this.titlePx, inner);
+      if (this.subText) this.fitOne(this.subText, this.subPx, inner);
+    } else if (isEn()) this.fitEn();
+  }
+
+  private fitOne(t: Phaser.GameObjects.Text, px: number, inner: number): void {
+    const s = t.width > inner ? Math.max(Math.min(1, this.fitPx / px), inner / t.width) : 1;
+    if (t.scaleX !== s) t.setScale(s);
   }
 
   /** 英語だけ: 中の幅（左右の余白を引く。左揃えの題と 2 行目は右の文と間も引く）に収める */
@@ -202,7 +237,8 @@ export class MenuButton {
   private onDown(p: Phaser.Input.Pointer): void {
     if (!this.armed || !this.enabled || this.pointerId !== NO_POINTER) return;
     this.pointerId = p.id;
-    this.rect.setFillStyle(MENU_FILL_COLOR, MENU_FILL_PRESSED_ALPHA);
+    const k = this.skin;
+    this.rect.setFillStyle(k ? k.pressFill : MENU_FILL_COLOR, k ? k.pressA : MENU_FILL_PRESSED_ALPHA);
   }
 
   private onUp(p: Phaser.Input.Pointer): void {
@@ -221,7 +257,8 @@ export class MenuButton {
   private release(): void {
     if (this.pointerId === NO_POINTER) return;
     this.pointerId = NO_POINTER;
-    this.rect.setFillStyle(MENU_FILL_COLOR, MENU_FILL_ALPHA);
+    const k = this.skin;
+    this.rect.setFillStyle(k ? k.fill : MENU_FILL_COLOR, k ? k.fillA : MENU_FILL_ALPHA);
   }
 }
 

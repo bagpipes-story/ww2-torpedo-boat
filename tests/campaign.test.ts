@@ -80,11 +80,11 @@ describe('キャンペーンと解放（v0.6.0。core/campaign・config/campaign
     // (b) と、us_04 を足しても数えない（us_04 ＋ 2 任務は 2/3）
     expect(campaignStatus(jp!.unlock, pre, new Set(['us_04']), false, false)).toEqual({ unlocked: false, done: 0, total: 3 });
     expect(campaignStatus(jp!.unlock, pre, new Set(['us_04', 'us_01', 'us_02']), false, false)).toEqual({ unlocked: false, done: 2, total: 3 });
-    // Title の未解放のタブの 2 行目（config/menu-config の titleCampaignLockedSubJa。DOM を読む config なのでソースの式を写して埋める）は今の「米PTの 3 任務…（済 0/3）」のまま
+    // Title の未解放のタブの 2 行目（config/menu-config の titleCampaignLockedSubJa。DOM を読む config なのでソースの式を写して埋める）は「米PT 3 任務の帰投で解放 0/3」（v0.13.3 で短くした。それまでは「未解放 ・ 米PTの 3 任務を帰投で（済 0/3）」）
     const src = readFileSync(join(__dirname, '..', 'src', 'config', 'menu-config.ts'), 'utf8');
-    const tpl = /return `(未解放 ・ \$\{prereqName\}の \$\{total\} 任務を帰投で（済 \$\{done\}\/\$\{total\}）)`;/.exec(src)![1]!;
+    const tpl = /return `(\$\{prereqName\} \$\{total\} 任務の帰投で解放 \$\{done\}\/\$\{total\})`;/.exec(src)![1]!;
     const fill = (done: number, total: number): string => tpl.replace('${prereqName}', us!.shortJa).replace('${done}', String(done)).split('${total}').join(String(total));
-    expect(fill(0, pre.length)).toBe('未解放 ・ 米PTの 3 任務を帰投で（済 0/3）');
+    expect(fill(0, pre.length)).toBe('米PT 3 任務の帰投で解放 0/3');
     // v0.5.2 までの端末の移し替え（systems/progress-storage の migrateLegacyUnlocks）も条件の数は 3 のまま
     expect([legacyUnlocked(null, 3, pre.length), legacyUnlocked(null, 2, pre.length)]).toEqual([true, false]);
   });

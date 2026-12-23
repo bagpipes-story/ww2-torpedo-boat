@@ -2,7 +2,6 @@
 // 論理 px（高さ 720・幅 1280〜1584）。幅は引数で受ける（menu-config・game-config は DOM を読むので import しない＝tests/store-layout が node で読める。title-layout-config と同じ）。
 // ゲームの強さの値ではない（data/store.json の品の値と別）。
 import { STORE_DOCK_GAP_Y, STORE_DOCK_H } from './store-dock-config';
-import { TITLE_SOUND_H, TITLE_SOUND_W, TITLE_SOUND_Y } from './title-layout-config';
 
 /** 画面の縁の余白（game-config の HUD_MARGIN と同じ 24。tests/store-layout がソースを読んで結ぶ） */
 export const STORE_MARGIN = 24;
@@ -18,11 +17,7 @@ export interface Rect {
   readonly h: number;
 }
 
-/**
- * Title の左上の「ストア」（ストアが開いている端末だけ。閉じている端末は何も出さない＝Title は v0.8.5 と同じ）: 右上の「曲」「音」と同じ 200 × 80 で左右対称（x 24〜224・y 20〜100）。
- * 題は「ストア」、2 行目は財布の点
- */
-export const TITLE_STORE_RECT: Rect = { x: STORE_MARGIN, y: TITLE_SOUND_Y, w: TITLE_SOUND_W, h: TITLE_SOUND_H };
+/** Title の「ストア」（ストアが開いている端末だけ。置き場は ui/title-layout の doors。v0.13.3）: 題は「ストア」、2 行目は財布の点 */
 export const TITLE_STORE_JA = 'ストア';
 export const TITLE_STORE_PX = 26;
 export const TITLE_STORE_SUB_PX = 18;
@@ -42,9 +37,9 @@ export const STORE_LEAD_JA = '任務の得点が点として貯まり、装備�
  * タブのある時は題「ストア」を出さず、一言（タブの下 y 112・格子の上端 140 の上）の頭に「ストア ・ 」
  */
 export const STORE_TAB_X = STORE_MARGIN;
-export const STORE_TAB_Y = TITLE_SOUND_Y;
-export const STORE_TAB_W = TITLE_SOUND_W;
-export const STORE_TAB_H = TITLE_SOUND_H;
+export const STORE_TAB_Y = 20;
+export const STORE_TAB_W = 200;
+export const STORE_TAB_H = 80;
 export const STORE_TAB_GAP = 12;
 export const STORE_TAB_PX = 26;
 export const STORE_TAB_SUB_PX = 18;

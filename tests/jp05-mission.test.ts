@@ -12,8 +12,8 @@ import { PT_ALERT, PT_BREAK, PT_LEAVE, PT_PASS, PT_PATROL, PT_RUN_IN, createPtTe
 import { initPtTelemetry, ptResult, refreshPtTelemetry } from '../src/systems/pt-telemetry';
 import { MISSION_ADRIFT, MISSION_CALL, MISSION_NORMAL, MISSION_PT, MISSION_PT_CONTACT, MISSION_PT_PASS, MODE_FLAG_PT_RESULT, missionMode, ptResultShown } from '../src/ui/mission-mode';
 import { TITLE_HINT_BY_CAMPAIGN_JA, TITLE_HINT_PX } from '../src/config/title-hint-config';
-import { TITLE_ROW_W } from '../src/config/title-layout-config';
-import { TITLE_GRID_W } from '../src/ui/title-grid';
+import { TITLE_HINT_W } from '../src/config/title-layout-config';
+import { titleHintLines } from '../src/ui/title-layout';
 import { PT_DISTANCE_STEP_M, ptHeadJa, ptKey, ptResultLines } from '../src/ui/pt-lines';
 import type { PtResult } from '../src/ui/result-types';
 import { enemyNameJa, getBriefingRecord, riskLabelJa } from '../src/config/briefing-data';
@@ -484,9 +484,6 @@ describe('jp_05 の Result（v0.6.3。spec §D.4）', () => {
   });
 });
 
-/** Title の任務の行の幅: 米PT は 1 列の TITLE_ROW_W 960、日本は v0.6.7 から 2 列の格子の幅 TITLE_GRID_W 1,218（ui/title-grid。spec-v067 §D.6・R12） */
-const TITLE_HINT_MAX_PX: Readonly<Record<string, number>> = { us_pt: TITLE_ROW_W, jp_hard: TITLE_GRID_W };
-
 describe('Title の日本の操作の一言（v0.6.3）', () => {
   it('魚雷のある任務（jp_06）と機銃が主の任務（jp_05「鹵獲艇の哨戒」の 13mm・jp_01「夜の輸送護衛」の 25mm・jp_02「孤島の哨戒」の 13mm）のどれでも本当（v0.6.8 から全任務で魚雷と機銃の両方）。煙幕なし。幅はキャンペーンごと（米 960・日本 1,218）の内', () => {
     const hint = TITLE_HINT_BY_CAMPAIGN_JA['jp_hard']!;
@@ -501,6 +498,6 @@ describe('Title の日本の操作の一言（v0.6.3）', () => {
     expect(getPrototypeMission(gameData, 'jp_06').mainWeapon).toBe('torpedo');
     expect(getPrototypeMission(gameData, 'jp_02').mainWeapon).toBe('none');
     expect(Object.keys(TITLE_HINT_BY_CAMPAIGN_JA).sort()).toEqual(['jp_hard', 'us_pt']);
-    for (const [k, v] of Object.entries(TITLE_HINT_BY_CAMPAIGN_JA)) expect(textWidthPx(v, TITLE_HINT_PX), k).toBeLessThanOrEqual(TITLE_HINT_MAX_PX[k]!);
+    for (const [k, v] of Object.entries(TITLE_HINT_BY_CAMPAIGN_JA)) for (const l of titleHintLines(v, TITLE_HINT_PX, TITLE_HINT_W)) expect(textWidthPx(l, TITLE_HINT_PX), k).toBeLessThanOrEqual(TITLE_HINT_W); // v0.13.3: 区切りの所で 2 行まで
   });
 });

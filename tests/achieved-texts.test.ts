@@ -8,14 +8,7 @@ import { describe, expect, it } from 'vitest';
 import {
   RESULT_ACHIEVED_JA,
   RESULT_NOT_ACHIEVED_JA,
-  TITLE_ACHIEVED_GAP,
-  TITLE_ACHIEVED_PAD_X,
-  TITLE_ACHIEVED_PAD_Y,
-  TITLE_ACHIEVED_PAD_Y_COMPACT,
   TITLE_ACHIEVED_JA,
-  TITLE_ACHIEVED_PX,
-  TITLE_TROPHY_GAP,
-  TITLE_TROPHY_PX,
   titleTabAchievedJa,
 } from '../src/config/achieved-config';
 import { getBriefingRecord, missionAchieveJa } from '../src/config/briefing-data';
@@ -23,13 +16,11 @@ import { getMenuEntries, playableMissionIds } from '../src/config/campaign-data'
 import { gameData } from '../src/config/game-data';
 import { hasHardVariant } from '../src/config/mission-data';
 import { HUD_CUSTOM_BADGE_JA, HUD_HIST_CUSTOM_BADGE_JA, RESULT_CUSTOM_TAG_JA } from '../src/config/store-layout-config';
-import { TITLE_ROW_STATUS_PX } from '../src/config/title-layout-config';
 import { BIT_HARD_HIST_DEFAULT, MASK_HIST_DEFAULT, achievedVariantBit } from '../src/core/achieved-record';
 import { sortieAchieved } from '../src/core/store';
-import { achievedMarkJa, titleMarkLayout } from '../src/ui/achieved-texts';
+import { achievedMarkJa, titleMark } from '../src/ui/achieved-texts';
 import { REASON_LABEL, RESULT_HISTORICAL_TAG_JA, resultConditionJa, resultHeadingJa } from '../src/ui/result-heading';
 import { resultCustomTagJa } from '../src/ui/store-texts';
-import { titleCompactOn, titleRowLook, titleRowRect } from '../src/ui/title-grid';
 import { textWidthPx } from './pt-ui-kit';
 
 const src = (f: string): string => readFileSync(join(__dirname, '..', 'src', f), 'utf8');
@@ -54,71 +45,27 @@ describe('Title の行の印の文（achievedMarkJa。v0.9.0 IP3 で 1 つに）
   });
 });
 
-/** config/menu-config の値（DOM を読む config なのでソースから読む） */
-const menuConst = (name: string): number => Number(new RegExp(`export const ${name} = (\\d+);`).exec(src('config/menu-config.ts'))![1]);
-const MENU_PAD_X = menuConst('MENU_PAD_X');
-const WIDTHS: number[] = [];
-for (let w = 1280; w <= 1584; w += 8) WIDTHS.push(w);
-/** 印と状態の文の行の高さ（ヘッドレスの測り: 16 px の文は 19・24 px の状態は 29＝字の大きさ × 1.21 を切り上げ） */
-const lineH = (px: number): number => Math.ceil(px * 1.21);
-
-describe('Title の行の印の置き方（titleMarkLayout。本当の 13 行）', () => {
-  const rows = (campaign: string) => {
-    const es = getMenuEntries(gameData, campaign).entries;
-    const look = titleRowLook(es.length);
-    return es.map((e, i) => ({ e, i, n: es.length, look, title: textWidthPx(e.title, look.titlePx) }));
-  };
-  it('達成していない行は何も置かない（null）＝保存が空の端末の行は今のまま', () => {
-    expect(titleMarkLayout(0, true, 600, 100)).toBeNull();
-    expect(titleMarkLayout(0, false, 600, 100)).toBeNull();
+describe('任務の札と中身の印（titleMark。v0.13.3 から札の ✓ と、選んだ任務の「✓ 達成」か金の杯の文）', () => {
+  it('達成していない任務は文も杯も無し', () => {
+    for (const hv of [true, false]) expect(titleMark(0, hv)).toEqual({ text: '', trophy: false });
   });
-  it('どの任務・どの論理幅でも: 「✓ 達成」は縮めずに入り、頑張った証の行（IP4: ハードの違いのある任務はハード × 史実 × デフォルト・jp_02／jp_05 は史実 × デフォルト）はトロフィーも縮めずに入る（題の右端から 16 空き・行の右 − 32）。ほかの形にはトロフィーなし', () => {
+  it('杯は頑張った証の形だけ（IP4: ハードの違いのある任務はハード × 史実 × デフォルト・jp_02／jp_05 は史実 × デフォルト）。13 任務 × 全部の形', () => {
     let cases = 0;
-    let narrowest = Infinity;
     for (const campaign of ['us_pt', 'jp_hard']) {
-      for (const w of WIDTHS) {
-        for (const r of rows(campaign)) {
-          const rect = titleRowRect(r.i, r.n, w);
-          const titleRight = rect.x + MENU_PAD_X + r.title;
-          const hv = hasHardVariant(gameData, r.e.id);
-          for (let m = 1; m <= 255; m++) {
-            const l = titleMarkLayout(m, hv, rect.x + rect.w, titleRight)!;
-            cases++;
-            expect(l.text).toBe('✓ 達成');
-            expect(l.maxW).toBeCloseTo(rect.x + rect.w - TITLE_ACHIEVED_PAD_X - titleRight - TITLE_ACHIEVED_GAP, 6);
-            const need = textWidthPx(l.text, TITLE_ACHIEVED_PX) + (l.trophy ? TITLE_TROPHY_GAP + TITLE_TROPHY_PX : 0);
-            expect(need, `${r.e.id} ${m} w ${w}`).toBeLessThanOrEqual(l.maxW);
-            expect(l.trophy, `${r.e.id} ${m}`).toBe((m & (hv ? BIT_HARD_HIST_DEFAULT : MASK_HIST_DEFAULT)) !== 0);
-            narrowest = Math.min(narrowest, l.maxW);
-          }
+      for (const e of getMenuEntries(gameData, campaign).entries) {
+        const hv = hasHardVariant(gameData, e.id);
+        for (let m = 1; m <= 255; m++) {
+          cases++;
+          expect(titleMark(m, hv), `${e.id} ${m}`).toEqual({ text: '✓ 達成', trophy: (m & (hv ? BIT_HARD_HIST_DEFAULT : MASK_HIST_DEFAULT)) !== 0 });
         }
       }
     }
-    expect(cases).toBe(WIDTHS.length * 13 * 255);
-    expect(narrowest).toBeGreaterThan(textWidthPx('✓ 達成', TITLE_ACHIEVED_PX) + TITLE_TROPHY_GAP + TITLE_TROPHY_PX + 40); // いちばん狭い us_05（題 12 字）でも 40 px 以上の余り
-  });
-  it('入らない行はトロフィーを出さない（文は作る時に縮める）。幅が負でも投げない', () => {
-    const w = textWidthPx('✓ 達成', TITLE_ACHIEVED_PX);
-    // 行の右 1000 − 32 − 16 − 題の右端 → 幅の上限
-    expect(titleMarkLayout(HS, true, 1000, 1000 - 48 - w - 10)).toMatchObject({ text: '✓ 達成', trophy: false });
-    expect(titleMarkLayout(HS, true, 1000, 1000 - 48 - w - TITLE_TROPHY_GAP - TITLE_TROPHY_PX - 0.5)).toMatchObject({ trophy: true });
-    expect(titleMarkLayout(S | P, true, 1000, 600)).toMatchObject({ trophy: false }); // IP4: ハードの違いのある任務はノーマルの史実だけでは出ない
-    expect(titleMarkLayout(S | P, false, 1000, 600)).toMatchObject({ trophy: true }); // jp_02・jp_05 は史実 × デフォルト
-    expect(titleMarkLayout(HSC | P, true, 1000, 600)).toMatchObject({ trophy: false }); // ハードの史実でもカスタム
-    expect(titleMarkLayout(SC | HC | C | P | H, false, 1000, 600)).toMatchObject({ trophy: false }); // 史実はカスタムでだけ＝トロフィーなし
-    expect(titleMarkLayout(P, true, 100, 400)).toMatchObject({ text: '✓ 達成', maxW: 0, trophy: false });
-  });
-  it('縦: 印は状態の文「出撃準備 →」（行の中央・24 px）の上に収まり、トロフィー（18 px）も行の上端の内（詰めた行 76・今の行 96）', () => {
-    for (const n of [6, 7]) {
-      const look = titleRowLook(n);
-      const pad = titleCompactOn(n) ? TITLE_ACHIEVED_PAD_Y_COMPACT : TITLE_ACHIEVED_PAD_Y;
-      const statusTop = look.h / 2 - lineH(TITLE_ROW_STATUS_PX) / 2;
-      expect(pad + lineH(TITLE_ACHIEVED_PX), `n ${n}`).toBeLessThanOrEqual(statusTop);
-      expect(pad + (lineH(TITLE_ACHIEVED_PX) - TITLE_TROPHY_PX) / 2, `n ${n}`).toBeGreaterThanOrEqual(0);
-      expect(pad).toBeGreaterThanOrEqual(3);
-    }
-    expect([titleRowLook(7).h, titleRowLook(6).h, TITLE_ACHIEVED_PX, TITLE_TROPHY_PX]).toEqual([76, 96, 16, 18]);
-    expect(TITLE_ACHIEVED_PAD_X).toBe(MENU_PAD_X); // 状態の文と同じ右端
+    expect(cases).toBe(13 * 255);
+    expect(titleMark(HS, true).trophy).toBe(true);
+    expect(titleMark(S | P, true).trophy).toBe(false); // IP4: ハードの違いのある任務はノーマルの史実だけでは出ない
+    expect(titleMark(S | P, false).trophy).toBe(true);
+    expect(titleMark(HSC | P, true).trophy).toBe(false); // ハードの史実でもカスタム
+    expect(titleMark(SC | HC | C | P | H, false).trophy).toBe(false);
   });
 });
 
@@ -178,14 +125,13 @@ describe('配線（ソース）', () => {
   });
   it('Title: 行ごとに印（達成していなければ何も作らない）・開いているタブの 2 行目に達成の数。記録は保存 ＋ ?debug&achieved（保存は変えない）', () => {
     const ts = src('scenes/title-scene.ts');
-    expect(ts).toContain('const achieved = shownAchievedRecord(data);');
-    expect(ts).toContain('addTitleAchievedMark(this, row, r, titleCompactOn(n), achieved.get(e.id) ?? 0, hasHardVariant(data, e.id));');
-    expect(ts).toContain('titleTabAchievedJa(c.id === selected.id ? TITLE_TAB_SELECTED_SUB_JA : TITLE_TAB_SUB_JA, achievedCount(achieved, ids), ids.length)');
+    expect(ts).toContain('this.achieved = shownAchievedRecord(data);');
+    expect(ts).toContain('{ mask: (id) => this.achieved.get(id) ?? 0, hardVariant: (id) => hasHardVariant(data, id), next: titleNextIndex(ids, done) }');
+    expect(ts).toContain('titleTabAchievedJa(c.id === selected.id ? TITLE_TAB_SELECTED_SUB_JA : TITLE_TAB_SUB_JA, achievedCount(this.achieved, own), own.length)');
     expect(ts.split('\n').length).toBeLessThanOrEqual(301);
-    const ta = src('ui/title-achieved.ts');
-    expect(ta).toContain('if (!l) return;');
-    expect(ta).toContain('if (t.width > l.maxW && l.maxW > 0) t.setScale(l.maxW / t.width);');
-    expect(ta).toContain('if (l.trophy) addTrophyImage(');
+    const tc = src('ui/title-cards.ts');
+    expect(tc).toContain("if (m.text !== '') {");
+    expect(tc).toContain('if (m.trophy) addTrophyImage(');
     const sl = src('systems/sortie-loadout.ts');
     expect(sl).toContain('if (dbg !== null) for (const d of dbg) for (const id of d.id === DEBUG_CUSTOM_ALL ? getStoreCatalogue(data).openMissionIds : [d.id]) addAchieved(rec, id, d.bit);');
     expect(src('config/debug-achieved.ts')).toContain("new URLSearchParams(window.location.search).get('achieved')");

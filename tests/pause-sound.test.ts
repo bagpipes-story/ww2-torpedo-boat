@@ -67,7 +67,7 @@ describe('一時停止の「音」ボタン（v0.7.1 S3）', () => {
     expect(scene).toContain('      setSoundEnabled(!soundEnabled());\n      this.soundBtn?.setTitle(soundTitle());\n');
     // v0.7.2 S1: 「曲」の口も同じ import（Title と同じ値）
     expect(scene).toContain("import { musicEnabled, setMusicEnabled, setSoundEnabled, soundEnabled } from '../systems/sfx-settings';\n");
-    expect(src('scenes/title-scene.ts')).toContain("import { musicEnabled, setMusicEnabled, setSoundEnabled, soundEnabled } from '../systems/sfx-settings';\n");
+    expect(src('ui/title-toggles.ts')).toContain("import { musicEnabled, setMusicEnabled, setSoundEnabled, soundEnabled } from '../systems/sfx-settings';\n");
   });
 });
 

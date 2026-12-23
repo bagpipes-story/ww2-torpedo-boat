@@ -237,8 +237,8 @@ describe('Title の操作の一言（v0.6.8 S5）', () => {
     const us = TITLE_HINT_BY_CAMPAIGN_JA['us_pt']!;
     const jp = TITLE_HINT_BY_CAMPAIGN_JA['jp_hard']!;
     expect(textWidthPx(us, TITLE_HINT_PX)).toBeLessThanOrEqual(960);
-    expect(Math.round(textWidthPx(us, TITLE_HINT_PX))).toBe(677);
-    expect(Math.round(textWidthPx(jp, TITLE_HINT_PX))).toBe(1037);
+    expect(Math.round(textWidthPx(us, TITLE_HINT_PX))).toBe(602); // v0.13.3 で 18 → 16 px
+    expect(Math.round(textWidthPx(jp, TITLE_HINT_PX))).toBe(922);
     for (const h of [us, jp]) {
       expect(h).toContain('右下の角で魚雷');
       expect(h).toContain('その左で機銃');

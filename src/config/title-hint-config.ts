@@ -1,7 +1,8 @@
 // Title の操作の一言（v0.6.3 で menu-config から移した。us_pt の文は同じ）。menu-config が出し直す。
 // 何も import しない（tests の node 型検査から読まれても game-config → screen-fit の DOM を引かない。hud-text-config と同じ）。
 
-export const TITLE_HINT_PX = 18;
+/** v0.13.3 から任務の中身の下に 1〜2 行（それまでは札の下に 1 行 18 px） */
+export const TITLE_HINT_PX = 16;
 /**
  * 米PT の一言（v0.6.8 実機 1 回目で書き直した）: 右下の兵装は全任務で同じ位置（角が魚雷・その左が機銃）、煙幕は右端の縦一列のいちばん上（右上）。18 px で 677 px ≤ 960。
  * v0.6.8 の初め（2 列のパネル）は「右下で魚雷と機銃（隅の大きいボタンが主）・ その上で煙幕」、v0.6.7 までは「右下で魚雷（大発は射撃）・ 右上で煙幕」

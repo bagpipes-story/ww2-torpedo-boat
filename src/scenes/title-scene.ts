@@ -1,104 +1,69 @@
-// Title: ゲーム名と任務一覧（米PTキャンペーンの playable_from を持つ任務を order 順。出撃できない任務は「準備中 ・ 版」で押せない）。docs/02 §4、v0.4.0。
-// v0.6.0: キャンペーンのタブ（米PT｜日本ハードモード）。日本側は米PTの遊べる任務を 1 回ずつ帰投で終えると開く（core/campaign。一度開いたら閉じない）。
-// v0.6.7: 任務が 4 つ以上のタブ（日本。v0.8.0 から米PT も）は 2 列の格子（ui/title-grid。spec-v067 §D.6）。
-// 静的な画面: 物体は create で 1 回だけ作り、update は持たない（§7）。任務を選ぶと出撃の seed を決めて Briefing へ。
-// v0.7.2 S1: メニューの曲を頼む（同じ場面の頼み直し＝タブの作り直し・Briefing から戻るは何もしない）。右上は［曲］［音］の 2 つ（「曲」は「音」と別に覚える）。
-// v0.9.0 IP2: 達成した任務の行の右に印（ui/title-achieved。IP3 から「✓ 達成」だけ・史実 × デフォルトの行は左に小さなトロフィー。達成の無い行は今のまま）・開いているタブの 2 行目に「 ・ 達成 n/N」。
-// v0.9.0 S1: 左上に「ストア」（13 任務を達成した端末か ?debug&store=1 だけ。閉じている端末には何も出さない＝Title は v0.8.5 と同じ）。開いて初めての Title で支度金を 1 回配る。
-// v0.10.1 S1b: ストアの右に「殴り込み」（13 任務を達成した端末か ?debug&raidopen だけ。2 行目は届いた面。ストアが無ければストアの場所に）→ 編成の画面（scenes/raid-menu-scene）。
-// v0.11.0 S1: 英語（使う所で isEn() ? 英語 : 日本語＝日本語は今の文。英語は src/i18n/en・ui/title-en）・「音」の下に言語のボタン（ui/title-lang-button。押すと覚えて作り直す）。
+// Title: 任務の選択画面（docs/02 §4、v0.4.0。v0.13.3 で作り直した）。選んでいる任務の一枚絵を画面いっぱいに敷き（ui/title-hero）、左に任務の中身（ui/title-info）、
+// 下に切り替え 3 つと「出撃準備」、いちばん下に任務の札を年代順に 1 段（ui/title-cards）。札を押すと選び、選んでいる札をもう一度押すか「出撃準備」で Briefing へ。絵の上を横に払っても替わる。
+// - キャンペーンのタブ（v0.6.0。米PT｜日本ハードモード）: 日本側は米PT の 3 任務を帰投で終えると開く（core/campaign。一度開いたら閉じない）。
+// - 初めに選ぶ任務: 前に選んでいた任務。出撃で新しく達成していたら次のまだの任務（ui/title-layout の titleInitialIndex。registry に覚える＝保存しない）。
+// - ストアと殴り込みの入口は開いている端末だけ（ui/title-corner）。開いて初めての Title で支度金を 1 回配る。
+// - 曲と音・言語のボタン（押すと覚えて作り直す）。英語は使う所で isEn() ? 英語 : 日本語。
+// update は絵の動きと札の絵（1 コマに 1 枚）だけ（確保なし。§7）。
 import Phaser from 'phaser';
-import { DEBUG_UNLOCK_ALL, DEPTH, GAME_HEIGHT, GAME_WIDTH, REGISTRY_KEY_CAMPAIGN, REGISTRY_KEY_DATA, REGISTRY_KEY_HARD, REGISTRY_KEY_HISTORICAL, REGISTRY_KEY_PENDING_SORTIE, RENDER_SCALE, SCENE_KEYS, sortieSeed } from '../config/game-config';
-import { getCampaigns, getMenuEntries, playableMissionIds, unlockPrereqIds } from '../config/campaign-data';
+import { DEBUG_UNLOCK_ALL, DEPTH, GAME_HEIGHT, GAME_WIDTH, REGISTRY_KEY_CAMPAIGN, REGISTRY_KEY_DATA, REGISTRY_KEY_PENDING_SORTIE, RENDER_SCALE, SCENE_KEYS, sortieSeed } from '../config/game-config';
 import { titleTabAchievedJa } from '../config/achieved-config';
-import { achievedCount } from '../core/achieved-record';
-import { getAimAssistLevels, getGameData } from '../config/game-data';
-import {
-  TITLE_DIFF_H,
-  TITLE_DIFF_HARD_JA,
-  TITLE_DIFF_NORMAL_JA,
-  TITLE_DIFF_PX,
-  TITLE_DIFF_SUB_JA,
-  TITLE_DIFF_W,
-  TITLE_DIFF_X,
-  TITLE_DIFF_Y,
-  TITLE_HINT_BY_CAMPAIGN_JA,
-  TITLE_HINT_JA,
-  TITLE_HINT_PX,
-  TITLE_HINT_Y,
-  TITLE_HIST_OFF_JA,
-  TITLE_HIST_ON_JA,
-  TITLE_HIST_X,
-  TITLE_LOGO_PX,
-  TITLE_LOGO_TEXT,
-  TITLE_LOGO_Y,
-  TITLE_MARKER_JA,
-  TITLE_MARKER_LOCKED_JA,
-  TITLE_MARKER_OFF_JA,
-  TITLE_MARKER_ON_JA,
-  TITLE_MARKER_SUB_JA,
-  TITLE_MARKER_X,
-  TITLE_ROW_STATUS_PX,
-  TITLE_MUSIC_OFF_JA,
-  TITLE_MUSIC_ON_JA,
-  TITLE_MUSIC_X,
-  TITLE_SOUND_H,
-  TITLE_SOUND_OFF_JA,
-  TITLE_SOUND_ON_JA,
-  TITLE_SOUND_PX,
-  TITLE_SOUND_SUB_JA,
-  TITLE_SOUND_SUB_PX,
-  TITLE_SOUND_W,
-  TITLE_SOUND_X,
-  TITLE_SOUND_Y,
-  TITLE_TAB_GAP,
-  TITLE_TAB_H,
-  TITLE_TAB_PX,
-  TITLE_TAB_SELECTED_SUB_JA,
-  TITLE_TAB_SUB_JA,
-  TITLE_TAB_W,
-  TITLE_TAB_Y,
-  titleCampaignLockedSubJa,
-  titleHistSubJa,
-  titleMarkerLockedSubJa,
-} from '../config/menu-config';
+import { missionAchieveEn, missionAchieveJa } from '../config/briefing-data';
+import { getCampaigns, getMenuEntries, playableMissionIds, unlockPrereqIds } from '../config/campaign-data';
+import { getGameData, type GameData } from '../config/game-data';
+import { TITLE_HINT_BY_CAMPAIGN_JA, TITLE_HINT_JA, TITLE_TAB_SELECTED_SUB_JA, TITLE_TAB_SUB_JA, titleCampaignLockedSubJa } from '../config/menu-config';
+import { hasHardVariant } from '../config/mission-data';
 import { MUSIC_CTX_MENU } from '../config/sfx-music-config';
-import { HOME_COLOR_TEXT, HUD_COLOR, HUD_COLOR_STRONG, hudTextStyle } from '../config/ui-config';
+import {
+  REGISTRY_KEY_TITLE_PICK, TITLE_CTA_JA, TITLE_CTA_PX, TITLE_LOGO_PX, TITLE_LOGO_TEXT, TITLE_LOGO_Y, TITLE_M, TITLE_MIN_PX, TITLE_SKIN_GLASS, TITLE_SKIN_GOLD, TITLE_SWIPE_MIN, TITLE_SWIPE_Y0, TITLE_SWIPE_Y1, TITLE_TAB_PAD_X, TITLE_TAB_PX, TITLE_TAB_SUB_PX,
+} from '../config/title-layout-config';
+import { HUD_COLOR_STRONG, hudTextStyle } from '../config/ui-config';
+import { achievedCount, type AchievedRecord } from '../core/achieved-record';
+import type { MenuEntry } from '../core/briefing';
 import { campaignStatus, type CampaignStatus } from '../core/campaign';
-import { AIM_ASSIST_NONE, aimAssistLevelFor, nextAimAssistUnlock } from '../core/progress';
 import { seedForBriefing, type BriefingInit } from '../core/sortie';
-import { clearedMissionIds, leadMarkerEnabled, markCampaignUnlocked, migrateLegacyUnlocks, setLeadMarkerEnabled, sortiesDone, unlockedCampaignIds } from '../systems/progress-storage';
-import { sfxMusic } from '../systems/sfx-bus';
-import { musicEnabled, setMusicEnabled, setSoundEnabled, soundEnabled } from '../systems/sfx-settings';
-import { MenuButton, addBuildLabel, fitTextEn } from '../ui/menu-ui';
 import { isEn, pick } from '../i18n/lang';
 import { EN_TITLE } from '../i18n/en/title';
 import { chooseLang } from '../systems/lang-storage';
-import { campaignNameEn, campaignShortEn } from '../ui/title-en';
-import { addTitleLangButton } from '../ui/title-lang-button';
-import { hasHardVariant } from '../config/mission-data';
+import { clearedMissionIds, markCampaignUnlocked, migrateLegacyUnlocks, unlockedCampaignIds } from '../systems/progress-storage';
+import { sfxMusic } from '../systems/sfx-bus';
 import { shownAchievedRecord } from '../systems/sortie-loadout';
-import { addTitleAchievedMark } from '../ui/title-achieved';
+import { titleMark } from '../ui/achieved-texts';
+import { MenuButton, addBuildLabel } from '../ui/menu-ui';
+import { TitleCards } from '../ui/title-cards';
 import { addTitleCorner } from '../ui/title-corner';
-import { TITLE_GRID_W, titleCompactOn, titleGridOn, titleGridSubJa, titleRowLook, titleRowRect } from '../ui/title-grid';
+import { campaignNameEn, campaignShortEn } from '../ui/title-en';
+import { TitleHero } from '../ui/title-hero';
+import { TitleInfo } from '../ui/title-info';
+import { addTitleLangButton } from '../ui/title-lang-button';
+import { titleInitialIndex, titleLayout, titleNextIndex, type TitlePick } from '../ui/title-layout';
+import { addTitleSound, addTitleToggles, titleHard, titleHistorical } from '../ui/title-toggles';
 
 export class TitleScene extends Phaser.Scene {
+  /** 任務の札のボタン（order 順） */
   private rows: MenuButton[] = [];
   /** キャンペーンのタブ（v0.6.0） */
   private tabs: MenuButton[] = [];
-  /** 難易度の切り替え（v0.4.5。registry に持ち回る）と史実モードの切り替え（v0.5.2。同じく registry） */
-  private hist?: MenuButton;
-  /** 見越し点マーカーの切り替え（v0.5.2 実機 1 回目。localStorage に覚える。解放前は押せない） */
-  private marker?: MenuButton;
   private diff?: MenuButton;
-  /** 音のオン／オフ（v0.7.1 S1。右上。localStorage に覚える）と、その左の曲のオン／オフ（v0.7.2 S1。別の鍵に覚える） */
+  private hist?: MenuButton;
+  private marker?: MenuButton;
   private soundBtn?: MenuButton;
   private musicBtn?: MenuButton;
-  /** 左上の「ストア」（v0.9.0 S1。開いている端末だけ） */
-  /** 左上の入口（ストア・殴り込み。開いている端末だけ） */
-  private corner: MenuButton[] = [];
-  /** 言語のボタン（v0.11.0 S1） */
   private langBtn?: MenuButton;
+  /** 「出撃準備」 */
+  private cta?: MenuButton;
+  /** ストア・殴り込み（開いている端末だけ） */
+  private corner: MenuButton[] = [];
+  private hero?: TitleHero;
+  private info?: TitleInfo;
+  private cards?: TitleCards;
+  private data0!: GameData;
+  private entries: MenuEntry[] = [];
+  private achieved!: AchievedRecord;
+  private campaignId = '';
+  private index = 0;
+  /** 払い始めの x（払っていなければ NaN） */
+  private swipeX = NaN;
   /** 二重遷移の防止（同じフレームで 2 度 scene.start すると 2 つ起動する） */
   private leaving = false;
 
@@ -109,138 +74,112 @@ export class TitleScene extends Phaser.Scene {
   create(): void {
     this.cameras.main.setZoom(RENDER_SCALE).centerOn(GAME_WIDTH / 2, GAME_HEIGHT / 2);
     this.leaving = false;
-    this.rows = [];
-    this.tabs = [];
-    const data = getGameData(this.registry, REGISTRY_KEY_DATA);
+    this.swipeX = NaN;
+    const data = (this.data0 = getGameData(this.registry, REGISTRY_KEY_DATA));
     const selected = this.selectCampaign();
-    const menu = getMenuEntries(data, selected.id);
-    const cx = GAME_WIDTH / 2;
+    this.campaignId = selected.id;
+    this.entries = getMenuEntries(data, selected.id).entries;
+    const campaigns = getCampaigns(data);
+    const lay = titleLayout(GAME_WIDTH, this.entries.length, campaigns.length);
+    this.achieved = shownAchievedRecord(data); // 達成の記録（v0.9.0 IP2。保存 ＋ ?debug&achieved）
+    const ids = this.entries.map((e) => e.id);
+    const done = (id: string): boolean => (this.achieved.get(id) ?? 0) > 0;
+    this.index = titleInitialIndex(ids, done, this.pickOf());
 
+    this.hero = new TitleHero(this, ids[this.index]!);
     addBuildLabel(this);
     sfxMusic(MUSIC_CTX_MENU); // メニューの曲（v0.7.2 S1。標本ができていて context が動いていれば上げる。最初のタップは待たない）
-    this.add.text(cx, TITLE_LOGO_Y, TITLE_LOGO_TEXT, hudTextStyle(TITLE_LOGO_PX, HUD_COLOR_STRONG)).setOrigin(0.5, 0).setDepth(DEPTH.hud);
-    // キャンペーンのタブ（v0.6.0）: 選んでいるタブは枠を強く。未解放は条件と進みを出して押せない。押したら registry に覚えて作り直す（Title は静的な画面。§7）
-    const campaigns = getCampaigns(data);
-    const achieved = shownAchievedRecord(data); // 達成の記録（v0.9.0 IP2。保存 ＋ ?debug&achieved。行の印とタブの「達成 n/N」）
-    const tabsLeft = cx - (campaigns.length * TITLE_TAB_W + (campaigns.length - 1) * TITLE_TAB_GAP) / 2;
-    campaigns.forEach((c, i) => {
+    this.add.text(TITLE_M, TITLE_LOGO_Y, TITLE_LOGO_TEXT, { ...hudTextStyle(TITLE_LOGO_PX, HUD_COLOR_STRONG), fontStyle: 'bold' }).setDepth(DEPTH.hud).setShadow(0, 2, 'rgba(0,0,0,0.8)', 6);
+    // キャンペーンのタブ: 選んでいるタブは枠を強く。未解放は条件と進みを出して押せない。押したら registry に覚えて作り直す
+    this.tabs = campaigns.map((c, i) => {
       const st = selected.status.get(c.id)!;
       const u = c.unlock;
       const prereqName = u.kind === 'complete' ? (campaigns.find((x) => x.id === u.campaignId)?.shortJa ?? '') : '';
-      const ids = playableMissionIds(data, c.id);
-      const sub = !st.unlocked ? (isEn() ? EN_TITLE.campaignLockedSub(campaignShortEn(u.kind === 'complete' ? u.campaignId : '', prereqName), st.done, st.total) : titleCampaignLockedSubJa(prereqName, st.done, st.total)) : isEn() ? EN_TITLE.tabAchieved(c.id === selected.id ? EN_TITLE.tabSelected : EN_TITLE.tabSub, achievedCount(achieved, ids), ids.length) : titleTabAchievedJa(c.id === selected.id ? TITLE_TAB_SELECTED_SUB_JA : TITLE_TAB_SUB_JA, achievedCount(achieved, ids), ids.length);
-      const tab = new MenuButton(this, { x: tabsLeft + i * (TITLE_TAB_W + TITLE_TAB_GAP), y: TITLE_TAB_Y, w: TITLE_TAB_W, h: TITLE_TAB_H, title: isEn() ? campaignNameEn(c.id, c.nameJa) : c.nameJa, titlePx: TITLE_TAB_PX, sub, align: 'center' }, () => this.switchCampaign(c.id));
+      const own = playableMissionIds(data, c.id);
+      const sub = !st.unlocked ? (isEn() ? EN_TITLE.campaignLockedSub(campaignShortEn(u.kind === 'complete' ? u.campaignId : '', prereqName), st.done, st.total) : titleCampaignLockedSubJa(prereqName, st.done, st.total)) : isEn() ? EN_TITLE.tabAchieved(c.id === selected.id ? EN_TITLE.tabSelected : EN_TITLE.tabSub, achievedCount(this.achieved, own), own.length) : titleTabAchievedJa(c.id === selected.id ? TITLE_TAB_SELECTED_SUB_JA : TITLE_TAB_SUB_JA, achievedCount(this.achieved, own), own.length);
+      const tab = new MenuButton(this, { ...lay.tabs[i]!, title: isEn() ? campaignNameEn(c.id, c.nameJa) : c.nameJa, titlePx: TITLE_TAB_PX, sub, subPx: TITLE_TAB_SUB_PX, align: 'center', skin: TITLE_SKIN_GLASS, padX: TITLE_TAB_PAD_X, fitPx: TITLE_MIN_PX }, () => this.switchCampaign(c.id));
       tab.setEnabled(st.unlocked);
       tab.setSelected(c.id === selected.id);
-      this.tabs.push(tab);
+      return tab;
     });
-    // 任務の行（v0.6.7）: 4 行以上のタブ（日本。v0.8.0 から米PT も）は 2 列の格子で、副題は最初の「（」か「→」の前まで（titleGridSubJa。列 597 px に状態「出撃準備 →」と並べて収める）
-    const n = menu.entries.length;
-    const grid = titleGridOn(n);
-    const look = titleRowLook(n); // 7 任務からは詰めた行（v0.8.5 S4。spec-v0850 §8.4 の案 A）。6 任務以下は今の行
-    menu.entries.forEach((e, i) => {
-      const r = titleRowRect(i, n, GAME_WIDTH);
-      const row = new MenuButton(
-        this,
-        {
-          x: r.x,
-          y: r.y,
-          w: r.w,
-          h: look.h,
-          title: e.title,
-          titlePx: look.titlePx,
-          sub: grid ? (isEn() ? e.sub : titleGridSubJa(e.sub)) : e.sub,
-          subPx: look.subPx,
-          ...(look.padY !== undefined ? { padY: look.padY } : {}),
-          right: e.status,
-          rightPx: TITLE_ROW_STATUS_PX,
-          rightColor: e.playable ? HOME_COLOR_TEXT : HUD_COLOR,
-          align: 'left',
-        },
-        () => this.open(e.id),
-      );
-      row.setEnabled(e.playable);
-      this.rows.push(row);
-      addTitleAchievedMark(this, row, r, titleCompactOn(n), achieved.get(e.id) ?? 0, hasHardVariant(data, e.id)); // 達成の印（v0.9.0 IP2・IP3「✓ 達成」と IP4 のハード × 史実 × デフォルトのトロフィー。達成していない行は何も作らない）
-    });
-    fitTextEn(this.add.text(cx, TITLE_HINT_Y, isEn() ? (EN_TITLE.hintByCampaign[selected.id] ?? EN_TITLE.hint) : (TITLE_HINT_BY_CAMPAIGN_JA[selected.id] ?? TITLE_HINT_JA), hudTextStyle(TITLE_HINT_PX, HUD_COLOR)).setOrigin(0.5, 0).setDepth(DEPTH.hud), TITLE_GRID_W);
-    // 難易度（v0.4.5）: タップで ノーマル ⇄ ハード。registry に持ち回る（Briefing → Mission → Result の「もう一度」まで同じ難易度）
-    const diffSpec = { x: TITLE_DIFF_X, y: TITLE_DIFF_Y, w: TITLE_DIFF_W, h: TITLE_DIFF_H, title: this.hard ? pick(TITLE_DIFF_HARD_JA, EN_TITLE.diffHard) : pick(TITLE_DIFF_NORMAL_JA, EN_TITLE.diffNormal), titlePx: TITLE_DIFF_PX, sub: pick(TITLE_DIFF_SUB_JA, EN_TITLE.diffSub), align: 'center' as const };
-    this.diff = new MenuButton(this, diffSpec, () => {
-      this.registry.set(REGISTRY_KEY_HARD, !this.hard);
-      this.diff?.setTitle(this.hard ? pick(TITLE_DIFF_HARD_JA, EN_TITLE.diffHard) : pick(TITLE_DIFF_NORMAL_JA, EN_TITLE.diffNormal));
-      this.diff?.setSelected(this.hard);
-    });
-    this.diff.setSelected(this.hard);
-    // 史実モード（v0.5.2。docs/02 §6.3）: タップで オフ ⇄ オン。題と 2 行目は data の historical_mode から（倍率・不発の確率を直書きしない）
-    const hm = getGameData(this.registry, REGISTRY_KEY_DATA).hitRateModel.historical_mode;
-    const histTitle = (): string => (isEn() ? EN_TITLE.histTitle(this.historical) : `${hm.title_ja}${this.historical ? TITLE_HIST_ON_JA : TITLE_HIST_OFF_JA}`);
-    const histDud = hm.reliability_campaigns.includes(selected.id) ? Math.round(hm.reliability.dud * 100) : null;
-    const histSub = (): string => (isEn() ? EN_TITLE.histSub(this.historical, hm.enemy_evasion_multiplier, histDud) : titleHistSubJa(this.historical, hm.enemy_evasion_multiplier, histDud));
-    const histSpec = { x: TITLE_HIST_X, y: TITLE_DIFF_Y, w: TITLE_DIFF_W, h: TITLE_DIFF_H, title: histTitle(), titlePx: TITLE_DIFF_PX, sub: histSub(), align: 'center' as const };
-    this.hist = new MenuButton(this, histSpec, () => {
-      this.registry.set(REGISTRY_KEY_HISTORICAL, !this.historical);
-      this.hist?.setTitle(histTitle());
-      this.hist?.setSub(histSub());
-      this.hist?.setSelected(this.historical);
-    });
-    this.hist.setSelected(this.historical);
-    // 見越し点マーカー（v0.5.2 実機 1 回目「使うかどうか選択制に」）: 解放前は「未解放」で押せず、2 行目に解放までの回数。解放後はタップで 使う ⇄ 使わない（localStorage）
-    const levels = getAimAssistLevels(getGameData(this.registry, REGISTRY_KEY_DATA));
-    const done = sortiesDone();
-    const unlocked = aimAssistLevelFor(levels, done, false).id !== AIM_ASSIST_NONE;
-    const next = nextAimAssistUnlock(levels, done);
-    const markerTitle = (): string => (isEn() ? EN_TITLE.markerTitle(!unlocked ? 'locked' : leadMarkerEnabled() ? 'on' : 'off') : `${TITLE_MARKER_JA}${!unlocked ? TITLE_MARKER_LOCKED_JA : leadMarkerEnabled() ? TITLE_MARKER_ON_JA : TITLE_MARKER_OFF_JA}`);
-    const markerSpec = { x: TITLE_MARKER_X, y: TITLE_DIFF_Y, w: TITLE_DIFF_W, h: TITLE_DIFF_H, title: markerTitle(), titlePx: TITLE_DIFF_PX, sub: unlocked ? pick(TITLE_MARKER_SUB_JA, EN_TITLE.markerSub) : isEn() ? EN_TITLE.markerLockedSub(next ? next.unlockSorties - done : 0) : titleMarkerLockedSubJa(next ? next.unlockSorties - done : 0), align: 'center' as const };
-    this.marker = new MenuButton(this, markerSpec, () => {
-      setLeadMarkerEnabled(!leadMarkerEnabled());
-      this.marker?.setTitle(markerTitle());
-      this.marker?.setSelected(leadMarkerEnabled());
-    });
-    this.marker.setEnabled(unlocked);
-    this.marker.setSelected(unlocked && leadMarkerEnabled());
-    // 音（v0.7.1 S1）: 右上。タップで オン ⇄ オフ（覚える。オンにした時はボタンの音が鳴る）。2 行目は本体の消音スイッチ（ページからは読めない。v0.7.2 S1 で左の一言から移した）
-    const soundTitle = (): string => (soundEnabled() ? pick(TITLE_SOUND_ON_JA, EN_TITLE.soundOn) : pick(TITLE_SOUND_OFF_JA, EN_TITLE.soundOff));
-    const soundSpec = { x: TITLE_SOUND_X, y: TITLE_SOUND_Y, w: TITLE_SOUND_W, h: TITLE_SOUND_H, title: soundTitle(), titlePx: TITLE_SOUND_PX, sub: pick(TITLE_SOUND_SUB_JA, EN_TITLE.soundSub), subPx: TITLE_SOUND_SUB_PX, align: 'center' as const };
-    this.soundBtn = new MenuButton(this, soundSpec, () => {
-      setSoundEnabled(!soundEnabled());
-      this.soundBtn?.setTitle(soundTitle());
-    });
-    // 曲（v0.7.2 S1）: 「音」の左。タップで オン ⇄ オフ（「音」と別に覚える。オフは曲だけ 0.3 秒で消え、オンでメニューの曲を頭から）
-    const musicTitle = (): string => (musicEnabled() ? pick(TITLE_MUSIC_ON_JA, EN_TITLE.musicOn) : pick(TITLE_MUSIC_OFF_JA, EN_TITLE.musicOff));
-    this.musicBtn = new MenuButton(this, { x: TITLE_MUSIC_X, y: TITLE_SOUND_Y, w: TITLE_SOUND_W, h: TITLE_SOUND_H, title: musicTitle(), titlePx: TITLE_SOUND_PX, align: 'center' }, () => {
-      setMusicEnabled(!musicEnabled());
-      this.musicBtn?.setTitle(musicTitle());
-    });
-    // 左上の入口（v0.9.0 S1 のストア・v0.10.1 S1b の殴り込み。開いている端末だけ＝ui/title-corner）
-    this.corner = addTitleCorner(this, data, (key, init) => {
+    this.info = new TitleInfo(this, isEn() ? (EN_TITLE.hintByCampaign[selected.id] ?? EN_TITLE.hint) : (TITLE_HINT_BY_CAMPAIGN_JA[selected.id] ?? TITLE_HINT_JA));
+    this.cards = new TitleCards(this, this.entries, lay.cards, { mask: (id) => this.achieved.get(id) ?? 0, hardVariant: (id) => hasHardVariant(data, id), next: titleNextIndex(ids, done) }, (i) => (i === this.index ? this.open() : this.select(i)));
+    this.rows = this.cards.buttons;
+    this.cta = new MenuButton(this, { ...lay.cta, title: pick(TITLE_CTA_JA, EN_TITLE.cta), titlePx: TITLE_CTA_PX, align: 'center', skin: TITLE_SKIN_GOLD }, () => this.open());
+    Object.assign(this, addTitleToggles(this, data, lay.toggles, selected.id, () => this.info?.setCond(this.condOf(this.entries[this.index]!.id))), addTitleSound(this, lay));
+    this.corner = addTitleCorner(this, data, lay.doors, (key, init) => {
       if (this.leaving) return;
       this.leaving = true;
       this.scene.start(key, init);
     });
-    // 言語のボタン（v0.11.0 S1）: 押すと言語を替えて覚え、Title を作り直す（registry の難易度・史実モード・タブは残る。二重押しは leaving で防ぐ）
-    this.langBtn = addTitleLangButton(this, (next) => { if (this.leaving) return; this.leaving = true; chooseLang(next); this.scene.restart(); });
+    // 言語のボタン（v0.11.0 S1）: 押すと言語を替えて覚え、Title を作り直す（registry の難易度・史実モード・タブ・選んだ任務は残る）
+    this.langBtn = addTitleLangButton(this, lay.lang, (next) => { if (this.leaving) return; this.leaving = true; chooseLang(next); this.scene.restart(); });
+    this.show(0);
+    this.input.on(Phaser.Input.Events.POINTER_DOWN, this.onSwipeStart, this);
+    this.input.on(Phaser.Input.Events.POINTER_UP, this.onSwipeEnd, this);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.input.off(Phaser.Input.Events.POINTER_DOWN, this.onSwipeStart, this);
+      this.input.off(Phaser.Input.Events.POINTER_UP, this.onSwipeEnd, this);
       for (const b of this.corner) b.destroy();
       this.corner = [];
-      this.langBtn?.destroy();
-      this.langBtn = undefined;
-      for (const r of this.rows) r.destroy();
-      this.rows = [];
       for (const t of this.tabs) t.destroy();
       this.tabs = [];
-      this.diff?.destroy();
-      this.diff = undefined;
-      this.hist?.destroy();
-      this.hist = undefined;
-      this.marker?.destroy();
-      this.marker = undefined;
-      this.soundBtn?.destroy();
-      this.soundBtn = undefined;
-      this.musicBtn?.destroy();
-      this.musicBtn = undefined;
+      this.cards?.destroy();
+      this.cards = undefined;
+      this.rows = [];
+      this.info = undefined;
+      for (const b of [this.diff, this.hist, this.marker, this.soundBtn, this.musicBtn, this.langBtn, this.cta]) b?.destroy();
+      this.diff = this.hist = this.marker = this.soundBtn = this.musicBtn = this.langBtn = this.cta = undefined;
+      this.hero?.destroy();
+      this.hero = undefined;
     });
+  }
+
+  override update(_time: number, deltaMs: number): void {
+    this.hero?.update(deltaMs);
+    this.cards?.step();
+  }
+
+  /** 札 i を選ぶ（絵と中身を替え、registry に覚える） */
+  private select(i: number): void {
+    if (this.leaving || i === this.index || i < 0 || i >= this.entries.length) return;
+    const dir = i > this.index ? 1 : -1;
+    this.index = i;
+    this.hero?.show(this.entries[i]!.id);
+    this.show(dir);
+  }
+
+  /** 選んでいる任務の中身を出す */
+  private show(dir: number): void {
+    const e = this.entries[this.index]!;
+    const mask = this.achieved.get(e.id) ?? 0;
+    const hardVariant = hasHardVariant(this.data0, e.id);
+    this.info?.show({ entry: e, no: this.index + 1, total: this.entries.length, cond: this.condOf(e.id), mark: titleMark(mask, hardVariant), hardVariant }, dir);
+    this.cards?.select(this.index);
+    this.cta?.setEnabled(e.playable);
+    const pick0: TitlePick = { id: e.id, achieved: mask > 0 };
+    this.registry.set(`${REGISTRY_KEY_TITLE_PICK}.${this.campaignId}`, pick0);
+  }
+
+  /** 前に選んでいた任務（このタブ。無ければ null） */
+  private pickOf(): TitlePick | null {
+    return (this.registry.get(`${REGISTRY_KEY_TITLE_PICK}.${this.campaignId}`) as TitlePick | undefined) ?? null;
+  }
+
+  /** 達成の条件（ハードの文があればハードの時はそれ） */
+  private condOf(id: string): string {
+    return isEn() ? missionAchieveEn(this.data0, id, titleHard(this)) : missionAchieveJa(this.data0, id, titleHard(this));
+  }
+
+  /** 絵の上（ボタンの無い所）で横に払うと前後の任務へ */
+  private onSwipeStart(p: Phaser.Input.Pointer, over: readonly unknown[]): void {
+    this.swipeX = over.length === 0 && p.worldY >= TITLE_SWIPE_Y0 && p.worldY <= TITLE_SWIPE_Y1 ? p.worldX : NaN;
+  }
+  private onSwipeEnd(p: Phaser.Input.Pointer): void {
+    const dx = p.worldX - this.swipeX;
+    this.swipeX = NaN;
+    if (Math.abs(dx) >= TITLE_SWIPE_MIN && !p.wasCanceled) this.select(this.index + (dx < 0 ? 1 : -1));
   }
 
   /**
@@ -249,11 +188,10 @@ export class TitleScene extends Phaser.Scene {
    * 条件を満たしたキャンペーンには開いた印を書く（一度開いたら閉じない。?debug&unlock だけで開いたときは書かない）
    */
   private selectCampaign(): { id: string; status: Map<string, CampaignStatus> } {
-    const data = getGameData(this.registry, REGISTRY_KEY_DATA);
+    const data = this.data0;
     const campaigns = getCampaigns(data);
     const prereq = (c: (typeof campaigns)[number]): string[] => unlockPrereqIds(data, c); // v0.8.0: campaigns の unlock_mission_ids（日本のタブは米PT の 3 任務のまま）か相手の遊べる任務を全部
-    // v0.5.2 までの端末の移し替えは Boot（migrateLegacyUnlocks）で済んでいる。念のためここでも（2 回目からは何もしない）
-    migrateLegacyUnlocks(data);
+    migrateLegacyUnlocks(data); // Boot で済んでいる。念のためここでも（2 回目からは何もしない）
     const cleared = clearedMissionIds();
     const flagged = unlockedCampaignIds();
     const status = new Map<string, CampaignStatus>();
@@ -268,30 +206,21 @@ export class TitleScene extends Phaser.Scene {
     return { id, status };
   }
 
-  /** タブを押した: 選んだキャンペーンを registry に覚えて作り直す（二重押しは leaving で防ぐ） */
+  /** タブを押した: 選んだキャンペーンを registry に覚えて作り直す（選んでいるタブ・二重押しは何もしない） */
   private switchCampaign(id: string): void {
-    if (this.leaving) return;
+    if (this.leaving || id === this.campaignId) return;
     this.leaving = true;
     this.registry.set(REGISTRY_KEY_CAMPAIGN, id);
     this.scene.restart();
   }
 
-  /** 選んでいる難易度（未設定ならノーマル） */
-  private get hard(): boolean {
-    return this.registry.get(REGISTRY_KEY_HARD) === true;
-  }
-
-  /** 選んでいる史実モード（未設定なら data の enabled_default＝オフ） */
-  private get historical(): boolean {
-    const v = this.registry.get(REGISTRY_KEY_HISTORICAL);
-    return typeof v === 'boolean' ? v : getGameData(this.registry, REGISTRY_KEY_DATA).hitRateModel.historical_mode.enabled_default;
-  }
-
-  /** 任務を選ぶ: 同じ任務の保留（Briefing で選ぶ前に戻った夜）があればその seed、無ければ新しい seed で Briefing へ */
-  private open(missionId: string): void {
-    if (this.leaving) return;
+  /** 出撃準備: 同じ任務の保留（Briefing で選ぶ前に戻った夜）があればその seed、無ければ新しい seed で Briefing へ */
+  private open(): void {
+    const e = this.entries[this.index];
+    if (this.leaving || !e || !e.playable) return;
     this.leaving = true;
-    const init: BriefingInit = { missionId, seed: seedForBriefing(this.registry.get(REGISTRY_KEY_PENDING_SORTIE), missionId, sortieSeed()), hard: this.hard, historical: this.historical };
+    const missionId = e.id;
+    const init: BriefingInit = { missionId, seed: seedForBriefing(this.registry.get(REGISTRY_KEY_PENDING_SORTIE), missionId, sortieSeed()), hard: titleHard(this), historical: titleHistorical(this, this.data0) };
     this.registry.set(REGISTRY_KEY_PENDING_SORTIE, init);
     this.scene.start(SCENE_KEYS.briefing, init);
   }

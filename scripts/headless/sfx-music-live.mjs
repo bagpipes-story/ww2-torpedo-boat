@@ -171,7 +171,9 @@ if (FLOW === 'notap') {
   await tap('Title', '曲: オフ');
   await sleep(600);
   res.on = await note('Title（曲: オン）');
-  await tap('Title', ROW);
+  await tap('Title', ROW); // v0.13.3: 1 回目は選ぶ・選んでいる札をもう一度で出撃準備
+  await new Promise((r) => setTimeout(r, 400));
+  if (await page.evaluate(() => window.__game.scene.isActive('Title'))) await tap('Title', '出撃準備');
   await waitScene('Briefing');
   await sleep(1200);
   res.brief = await note('Briefing');

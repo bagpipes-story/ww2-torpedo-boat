@@ -97,9 +97,14 @@ function tapNamed(o) {
   return true;
 }
 
-/** Title の物の写し（言語のボタンも含む。切り替えの往復の比べ） */
+/** Title の物の写し（言語のボタンも含む。切り替えの往復の比べ。v0.13.3: 時間で動く一枚絵〔名 title-art〕は除く） */
 function titleSnap() {
-  return JSON.stringify(window.__hl.objects('Title', { shapes: true }));
+  const hl = window.__hl;
+  const keep = hl.nameDrop;
+  hl.nameDrop = [...(keep ?? []), 'title-art'];
+  const s = JSON.stringify(hl.objects('Title', { shapes: true }));
+  hl.nameDrop = keep;
+  return s;
 }
 
 const run = (page, n) => page.evaluate(({ n, f }) => { for (let i = 0; i < n; i++) window.__hl.frame(f); }, { n, f: FRAME });
