@@ -13,9 +13,6 @@ import {
   BRIEF_LOADOUT_CUSTOM_JA,
   BRIEF_LOADOUT_DEFAULT_JA,
   BRIEF_LOADOUT_DEFAULT_SUB_JA,
-  BRIEF_LOADOUT_PX,
-  BRIEF_LOADOUT_SUB_MAX_PX,
-  BRIEF_LOADOUT_SUB_PX,
   STORE_CARD_DENSE_PAD_Y,
   STORE_CARD_STATE_PX,
   STORE_CARD_SUB_PX,
@@ -32,7 +29,6 @@ import {
   STORE_MARGIN,
   STORE_TITLE_X,
   STORE_UNEQUIPPED_JA,
-  briefLoadoutRect,
   storeActionRect,
   storeBackRect,
   storeCardH,
@@ -43,6 +39,7 @@ import {
   storeGridLeft,
   type Rect,
 } from '../src/config/store-layout-config';
+import { BRF_LOADOUT_PX, BRF_LOADOUT_SUB_PX, BRF_RAIL_ADD, BRF_RAIL_MIN } from '../src/config/briefing-layout-config';
 import { formatPoints, loadoutSubJa, storeCardSubJa } from '../src/ui/store-texts';
 import { textWidthPx } from './pt-ui-kit';
 
@@ -51,17 +48,11 @@ const numConst = (file: string, name: string): number => Number(new RegExp(`expo
 const HUD_MARGIN = numConst('config/game-config.ts', 'HUD_MARGIN');
 const MENU_PAD_X = numConst('config/menu-config.ts', 'MENU_PAD_X');
 const MENU_PRIMARY_W = numConst('config/menu-config.ts', 'MENU_PRIMARY_W');
-const BRIEF_SORTIE_H = numConst('config/menu-config.ts', 'BRIEF_SORTIE_H');
-const BRIEF_BACK_W = numConst('config/menu-config.ts', 'BRIEF_BACK_W');
-const BRIEF_BACK_H = numConst('config/menu-config.ts', 'BRIEF_BACK_H');
-const HUD_FONT_DEBUG_PX = numConst('config/ui-config.ts', 'HUD_FONT_DEBUG_PX');
 const WIDTHS: number[] = [];
 for (let w = 1280; w <= 1584; w += 8) WIDTHS.push(w);
 const LINE_H = 1.25;
 const overlap = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const ITEMS = getStoreCatalogue(gameData).items;
-/** 史実メモの下端の上限（scripts/headless/brief-result の検査: 出撃の上端 584 − 8） */
-const BRIEF_NOTE_MAX_BOTTOM = 720 - 24 - 112 - 8;
 
 describe('Title の「ストア」の入口（置き場と字の収まりは tests/title-layout）', () => {
   it('配線（ソース）: 開いている端末だけ作る（閉じている端末の Title は v0.8.5 と同じ）・支度金はその前に 1 回・SHUTDOWN で破棄（v0.10.1 S1b から ui/title-corner）', () => {
@@ -80,7 +71,7 @@ describe('ストアの画面', () => {
     const n = ITEMS.length;
     for (const w of WIDTHS) {
       const back = storeBackRect(w);
-      expect([back.w, back.h, back.y, back.x + back.w]).toEqual([BRIEF_BACK_W, BRIEF_BACK_H, HUD_MARGIN, w - HUD_MARGIN]);
+      expect([back.w, back.h, back.y, back.x + back.w]).toEqual([240, 96, HUD_MARGIN, w - HUD_MARGIN]);
       expect(STORE_TITLE_X + textWidthPx(STORE_LEAD_JA, STORE_LEAD_PX), `${w}`).toBeLessThan(back.x - 24); // 一言は「← 任務一覧」にかからない
       const rects = ITEMS.map((_, i) => storeCardRect(i, n, w));
       expect(storeGridLeft(w), `${w}`).toBeGreaterThanOrEqual(HUD_MARGIN);
@@ -92,7 +83,7 @@ describe('ストアの画面', () => {
         for (let k = 0; k < i; k++) expect(overlap(r, rects[k]!), `${w} ${i} ${k}`).toBe(false);
       }
       const action = storeActionRect(w);
-      expect([action.x + action.w, action.y + action.h, action.w, action.h]).toEqual([w - HUD_MARGIN, 720 - HUD_MARGIN, MENU_PRIMARY_W, BRIEF_SORTIE_H]);
+      expect([action.x + action.w, action.y + action.h, action.w, action.h]).toEqual([w - HUD_MARGIN, 720 - HUD_MARGIN, MENU_PRIMARY_W, 112]);
       expect(storeGridLeft(w) + STORE_DESC_WRAP, `${w}`).toBeLessThanOrEqual(action.x - 16); // 説明と左下の一言は主ボタンにかからない
       expect(storeGridBottom(n) + STORE_DESC_GAP, `${w}`).toBeLessThan(action.y);
     }
@@ -131,28 +122,19 @@ describe('ストアの画面', () => {
 });
 
 describe('Briefing の「装備: デフォルト／カスタム」', () => {
-  it('出撃の左 16・同じ高さ（1280 で 520〜920・1560 で 800〜1200）・画面の内・史実メモの下端の上限より下', () => {
-    for (const w of WIDTHS) {
-      const go = storeActionRect(w);
-      const b = briefLoadoutRect(w);
-      expect([b.w, b.h, b.y, go.x - (b.x + b.w)], `${w}`).toEqual([400, BRIEF_SORTIE_H, go.y, 16]);
-      expect(b.x, `${w}`).toBeGreaterThanOrEqual(HUD_MARGIN);
-      expect(b.y, `${w}`).toBeGreaterThan(BRIEF_NOTE_MAX_BOTTOM);
-    }
-    expect([briefLoadoutRect(1280).x, briefLoadoutRect(1560).x]).toEqual([520, 800]);
-  });
-  it('題と 2 行目（いちばん長い 22 字＋「ほか n」まで）は余白を引いた幅に収まる', () => {
-    const inner = 400 - 2 * MENU_PAD_X;
-    for (const t of [BRIEF_LOADOUT_DEFAULT_JA, BRIEF_LOADOUT_CUSTOM_JA]) expect(textWidthPx(t, BRIEF_LOADOUT_PX), t).toBeLessThanOrEqual(inner);
-    expect(textWidthPx(BRIEF_LOADOUT_DEFAULT_SUB_JA, BRIEF_LOADOUT_SUB_PX)).toBeLessThanOrEqual(inner);
-    expect(BRIEF_LOADOUT_SUB_MAX_PX).toBe(inner);
+  it('v0.13.5 から右の柱の「出撃」のすぐ上（12 px）・同じ幅（置き場は tests/briefing-layout）。題と 2 行目（いちばん長い名の並び＋「ほか n」まで）は一番狭い柱 300 px の余白 8 の内・16 px 以上', () => {
+    const inner = BRF_RAIL_MIN - 2 * 8;
+    expect(src('ui/briefing-loadout.ts')).toContain('const PAD_X = 8;');
+    for (const t of [BRIEF_LOADOUT_DEFAULT_JA, BRIEF_LOADOUT_CUSTOM_JA]) expect(textWidthPx(t, BRF_LOADOUT_PX), t).toBeLessThanOrEqual(inner);
+    expect(textWidthPx(BRIEF_LOADOUT_DEFAULT_SUB_JA, BRF_LOADOUT_SUB_PX)).toBeLessThanOrEqual(inner);
+    const sub = (names: readonly string[], w = inner): string => loadoutSubJa(names, w, BRF_LOADOUT_SUB_PX);
     const shorts = ITEMS.map((x) => x.shortJa);
-    expect(loadoutSubJa(shorts.slice(0, 4))).toBe(shorts.slice(0, 4).join('・')); // 交換の 4 品は全部並ぶ（ご褒美も装着すれば「ほか n」。v0.9.0 IP3）
-    expect(loadoutSubJa(shorts)).toMatch(/ ほか \d$/);
-    expect(textWidthPx(loadoutSubJa(shorts), BRIEF_LOADOUT_SUB_PX)).toBeLessThanOrEqual(inner);
+    const wide = BRF_RAIL_MIN + BRF_RAIL_ADD - 2 * 8;
+    expect(sub(shorts.slice(0, 4), wide)).toBe(shorts.slice(0, 4).join('・')); // 交換の 4 品は 1560 で全部並ぶ（ご褒美も装着すれば「ほか n」。v0.9.0 IP3）
+    expect(sub(shorts)).toMatch(/ ほか \d$/);
     const many = [...shorts, '40mm', '37mm', '機関の整備', 'SO レーダー'];
-    expect(loadoutSubJa(many)).toMatch(/ ほか \d+$/); // v0.9.2 で品 9 つ＋4＝「ほか 10」
-    expect(textWidthPx(loadoutSubJa(many), BRIEF_LOADOUT_SUB_PX)).toBeLessThanOrEqual(inner);
+    expect(sub(many)).toMatch(/ ほか \d+$/); // v0.9.2 で品 9 つ＋4＝「ほか 10」
+    for (const names of [shorts, many]) for (let n = 1; n <= names.length; n++) for (const w of [inner, wide]) expect(textWidthPx(sub(names.slice(0, n), w), BRF_LOADOUT_SUB_PX)).toBeLessThanOrEqual(w);
   });
   it('遊べる任務（13・ノーマルとハード）に港の空襲（harbor_fire_explosion の 2 択＝同じ下の帯）は無い。入れる時は切り替えを上の帯へ移す（今は空襲の夜には切り替えを出さない）', () => {
     for (const id of getStoreCatalogue(gameData).openMissionIds) {
@@ -166,6 +148,6 @@ describe('Briefing の「装備: デフォルト／カスタム」', () => {
     expect(code).toContain('this.sortie = sortieWithBriefingLoadout(rollRaid(id, this.seed, p, DEBUG_RAID_OVERRIDE, this.hard, this.historical), base, loadout);');
     expect(code).toContain('const data = sortieGameData(base, this.sortie);');
     expect(code).toContain("setStoreLoadoutMode(base, custom ? 'custom' : 'default');");
-    expect(code).toContain('this.scene.restart({ missionId: id, seed: this.seed, hard: this.hard, historical: this.historical });');
+    expect(code).toContain('this.scene.restart({ missionId: this.missionId, seed: this.seed, hard: this.hard, historical: this.historical, still: true });'); // v0.13.5: 入りの動きを繰り返さない
   });
 });

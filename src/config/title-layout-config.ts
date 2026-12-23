@@ -5,6 +5,8 @@
 
 /** registry の鍵: Title で選んでいる任務（キャンペーンごと。後ろに .<id>。{ id, 選んだ時に達成していたか }。v0.13.3） */
 export const REGISTRY_KEY_TITLE_PICK = 'titlePick';
+/** registry の鍵: 一枚絵の動きの時計（秒。Title と出撃準備の間で渡す＝画面が替わっても絵が飛ばない。v0.13.5） */
+export const REGISTRY_KEY_HERO_CLOCK = 'heroClock';
 
 /** 画面の左右の余白 */
 export const TITLE_M = 24;

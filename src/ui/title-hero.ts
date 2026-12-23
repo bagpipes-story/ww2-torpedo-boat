@@ -1,4 +1,5 @@
 // Title の一枚絵の持ち主（v0.13.3）: 選んだ任務の絵を画面いっぱいに敷き、替えた時は数コマに分けて描き、描けたら上に重ねて薄くから濃くする。絵はゆっくり動き、灯りは明滅し、探照灯は振れる。
+// v0.13.5: 出撃準備（ui/briefing-view）も同じ絵を続けて使う＝置き方（HeroFrame）を外から決められ、右の縁を越えた所は鏡の写しが続き、時計と絵のテクスチャを次の画面へ渡せる（描き直さない）。
 // 物は作る時の 2 組（前と今）だけで、update は位置・倍率・濃さ・角を書くだけ（確保なし。§7）。
 import Phaser from 'phaser';
 import { ensureBeamTexture, ensureScrimTexture, dropHeroTextures, heroJob, heroKeys, POSTER_BEAM_H, POSTER_BEAM_W, runHeroJob, type HeroJob } from '../assets/poster-art';
@@ -12,6 +13,24 @@ import { POSTER_H, POSTER_W } from '../assets/poster-scene';
 
 const BEAMS = 2;
 const TAU = Math.PI * 2;
+
+/** 一枚絵の置き方: 倍率と、絵の左上（論理 px） */
+export interface HeroFrame {
+  z: number;
+  ox: number;
+  oy: number;
+}
+/** Title の置き方（画面の中央） */
+export function titleFrame(): HeroFrame {
+  return { z: TITLE_HERO_ZOOM, ox: (GAME_WIDTH - POSTER_W * TITLE_HERO_ZOOM) / 2, oy: (GAME_HEIGHT - POSTER_H * TITLE_HERO_ZOOM) / 2 };
+}
+
+export interface TitleHeroOptions {
+  /** 絵の動きの時計（前の画面の続き。秒） */
+  t?: number;
+  /** 出撃準備: 自分の暗がりを敷く・右の縁の続き（鏡の写し）・まだ描いていない絵は 1 コマに 1 つずつ描いて浮かべる */
+  briefing?: boolean;
+}
 
 interface Layer {
   id: string;
@@ -29,11 +48,17 @@ export class TitleHero {
   private fading = false;
   /** 描いている途中の絵（無ければ null） */
   private job: HeroJob | null = null;
+  /** 置き方（書き換えてよい。次の update で効く） */
+  readonly frame: HeroFrame = titleFrame();
+  /** 右の縁の続き（出撃準備だけ） */
+  private readonly mirror: Phaser.GameObjects.Image | null;
 
-  constructor(private readonly scene: Phaser.Scene, id: string) {
+  constructor(private readonly scene: Phaser.Scene, id: string, o: TitleHeroOptions = {}) {
+    this.t = o.t ?? 0;
     const beam = ensureBeamTexture(scene);
     const first = heroJob(scene, id);
-    while (!runHeroJob(first)); // 初めの 1 枚は開く時に描き切る
+    const later = o.briefing === true && first.left.length > 0;
+    if (!later) while (!runHeroJob(first)); // 初めの 1 枚は開く時に描き切る（出撃準備で絵がまだ無い時だけ、後のコマで）
     const k = heroKeys(id);
     const make = (depth: number): Layer => ({
       id: '',
@@ -44,8 +69,20 @@ export class TitleHero {
       a: 0,
     });
     this.layers = [make(1), make(2)];
-    scene.add.image(0, 0, ensureScrimTexture(scene)).setOrigin(0, 0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setDepth(4);
-    this.swap(id, true);
+    this.mirror = o.briefing ? scene.add.image(0, 0, k.base).setName(TITLE_ART_NAME).setFlipX(true).setDepth(2).setVisible(false) : null;
+    if (!o.briefing) scene.add.image(0, 0, ensureScrimTexture(scene)).setOrigin(0, 0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setDepth(4);
+    if (later) this.job = first;
+    else this.swap(id, true);
+  }
+
+  /** 今の時計（次の画面へ渡す） */
+  get clock(): number {
+    return this.t;
+  }
+
+  /** 絵を描いている途中か */
+  get painting(): boolean {
+    return this.job !== null;
   }
 
   /** 任務の絵に替える（1 コマに 1 つずつ描き、描けたら重ねる。途中で別の任務を選べば描きかけは捨てる） */
@@ -67,6 +104,7 @@ export class TitleHero {
     l.glow.setTexture(k.glow).setDisplaySize(POSTER_W, POSTER_H).setDepth(2.2).setVisible(true);
     l.spec = POSTERS[id]!.beams;
     l.beams.forEach((b, i) => b.setDepth(2.1).setVisible(i < l.spec.length));
+    this.mirror?.setTexture(k.base);
     old.base.setDepth(1);
     old.glow.setDepth(1.2);
     for (const b of old.beams) b.setDepth(1.1);
@@ -79,9 +117,10 @@ export class TitleHero {
     dropHeroTextures(this.scene, [old.id, id]);
   }
 
-  update(dtMs: number): void {
+  /** paint = false なら描く仕事を次のコマへ送る（ほかの物を作っているコマ） */
+  update(dtMs: number, paint = true): void {
     this.t += Math.min(dtMs, 100) / 1000;
-    if (this.job && runHeroJob(this.job)) {
+    if (paint && this.job && runHeroJob(this.job)) {
       const id = this.job.id;
       this.job = null;
       this.swap(id, false);
@@ -97,9 +136,11 @@ export class TitleHero {
     this.place(l);
   }
 
-  destroy(): void {
+  /** 絵のテクスチャを消す（keepId の任務の絵だけは次の画面のために残す。描きかけなら残さない） */
+  destroy(keepId?: string): void {
+    const keep = keepId !== undefined && this.job?.id !== keepId;
     this.job = null;
-    dropHeroTextures(this.scene, []);
+    dropHeroTextures(this.scene, keep ? [keepId] : []);
   }
 
   private hideBack(): void {
@@ -113,10 +154,12 @@ export class TitleHero {
   private place(l: Layer): void {
     if (l.id === '') return;
     const t = this.t;
-    const s = TITLE_HERO_ZOOM + TITLE_HERO_ZOOM_AMP * Math.sin((TAU * t) / TITLE_HERO_ZOOM_S);
-    const cx = GAME_WIDTH / 2 + TITLE_HERO_PAN_PX * Math.sin((TAU * t) / TITLE_HERO_PAN_S);
-    const cy = GAME_HEIGHT / 2;
+    const f = this.frame;
+    const s = f.z + TITLE_HERO_ZOOM_AMP * Math.sin((TAU * t) / TITLE_HERO_ZOOM_S);
+    const cx = f.ox + (POSTER_W / 2) * f.z + TITLE_HERO_PAN_PX * Math.sin((TAU * t) / TITLE_HERO_PAN_S);
+    const cy = f.oy + (POSTER_H / 2) * f.z;
     l.base.setPosition(cx, cy).setDisplaySize(POSTER_W * s, POSTER_H * s).setAlpha(l.a);
+    if (this.mirror) this.mirror.setPosition(cx + POSTER_W * s - 1, cy).setDisplaySize(POSTER_W * s, POSTER_H * s).setAlpha(l.a).setVisible(cx + (POSTER_W / 2) * s < GAME_WIDTH);
     const flick = 0.6 * Math.sin(t * 7.3) + 0.4 * Math.sin(t * 17.9 + 1.3);
     l.glow.setPosition(cx, cy).setDisplaySize(POSTER_W * s, POSTER_H * s).setAlpha(l.a * (TITLE_HERO_GLOW_A + TITLE_HERO_GLOW_AMP * flick));
     for (let i = 0; i < l.spec.length && i < BEAMS; i++) {

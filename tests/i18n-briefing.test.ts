@@ -1,17 +1,19 @@
 // 英語の Briefing と一時停止（v0.11.0 S2）: 遊べる 13 任務の全部の夜（tests/briefing-en-kit）で、英語の字だけ・数が日本語と同じ・表に英語がある（日本語に戻らない）・
-// 人物名なし・画面の高さ（史実メモの下端が出撃のボタンの上 8 px）・副題と杯と英語の題が重ならない・一時停止と装備のボタンの文が収まる、を見る。
-// 字の幅は Menlo の 0.602 em（tests/pt-ui-kit の textWidthPx）、折り返しは Phaser の写し（tests/wrap-kit の phaserWrap）。行の高さは Phaser の Menlo の高さ（24 px で 29・20 px で 24＝
-// 日本語の画面の実測。英語の画面の実測は scripts/headless/en-sweep の Briefing の場合）＝1.2 倍の切り上げ。menu-config は DOM を読むので値は numConst で読む。
+// 人物名なし・頭の行と札と題と杯が重ならない・一時停止と装備のボタンの文が収まる、を見る（6 行と史実の収まりは tests/briefing-layout が全部の夜で見る。v0.13.5）。
+// 字の幅は Menlo の 0.602 em（tests/pt-ui-kit の textWidthPx）。英語の画面の実測は scripts/headless/en-sweep の Briefing の場合。menu-config は DOM を読むので値は numConst で読む。
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
 import { hasHardVariant } from '../src/config/mission-data';
-import { BRIEF_TROPHY_LABEL_PX_EN, BRIEF_TROPHY_PX, briefTrophyLayout } from '../src/config/trophy-config';
+import {
+  BRF_BACK_PAD, BRF_BACK_PX, BRF_BACK_W, BRF_CTA_PX, BRF_CTA_WAIT_PX, BRF_HEAD_GAP, BRF_LABEL_PX, BRF_LOADOUT_PX, BRF_LOADOUT_SUB_PX, BRF_M, BRF_MIN_PX, BRF_RAIL_MIN, BRF_TAG_GAP, BRF_TAG_PAD, BRF_X,
+} from '../src/config/briefing-layout-config';
 import { EN_FIT_MIN_SCALE } from '../src/config/lang-config';
 import { setLang } from '../src/i18n/lang';
-import { AIM_LEVELS_EN, BRIEF_EN, BRIEF_LABELS_EN, BRIEF_TROPHY_EN, ENEMIES_EN, RAID_EN, RISKS_EN } from '../src/i18n/en/briefing';
+import { AIM_LEVELS_EN, BRIEF_EN, BRIEF_LABELS_EN, BRIEF_TROPHY_EN, CHART_EN, ENEMIES_EN, RAID_EN, RISKS_EN } from '../src/i18n/en/briefing';
 import { MISSIONS_EN } from '../src/i18n/en/data-missions';
+import { MARKER_EN } from '../src/i18n/en/hud';
 import { PAUSE_EN } from '../src/i18n/en/pause';
 import { RAID_DOCTRINE_EN } from '../src/i18n/en/raid';
 import { LOADOUT_EN, STORE_SHORT_EN } from '../src/i18n/en/store';
@@ -21,40 +23,17 @@ import { loadoutSubEn } from '../src/ui/store-texts';
 import { briefingCasesEn } from './briefing-en-kit';
 import { FAMOUS_BOAT_RE, PERSON_DENYLIST, PT_NUMBER_RE } from './person-denylist';
 import { textWidthPx } from './pt-ui-kit';
-import { phaserWrap } from './wrap-kit';
 
 const src = (f: string): string => readFileSync(join(__dirname, '..', 'src', f), 'utf8');
 const numConst = (file: string, name: string): number => Number(new RegExp(`export const ${name} = (\\d+);`).exec(src(file))![1]);
 const M = 'config/menu-config.ts';
-const BRIEF_X = numConst(M, 'BRIEF_X');
-const BRIEF_ROW_TOP = numConst(M, 'BRIEF_ROW_TOP');
-const BRIEF_ROW_GAP = numConst(M, 'BRIEF_ROW_GAP');
-const BRIEF_NOTE_GAP = numConst(M, 'BRIEF_NOTE_GAP');
-const BRIEF_VALUE_X = numConst(M, 'BRIEF_VALUE_X');
-const BRIEF_VALUE_WRAP = numConst(M, 'BRIEF_VALUE_WRAP');
-const ROW_PX = numConst(M, 'BRIEF_ROW_PX_EN');
-const NOTE_PX = numConst(M, 'BRIEF_NOTE_PX_EN');
-const BRIEF_TITLE_PX = numConst(M, 'BRIEF_TITLE_PX');
-const BRIEF_TITLE_Y = numConst(M, 'BRIEF_TITLE_Y');
-const BRIEF_SUB_PX = numConst(M, 'BRIEF_SUB_PX');
-const BRIEF_SUB_BACK_GAP = numConst(M, 'BRIEF_SUB_BACK_GAP');
-const BRIEF_BACK_W = numConst(M, 'BRIEF_BACK_W');
-const BRIEF_BACK_PX = numConst(M, 'BRIEF_BACK_PX');
-const BRIEF_SORTIE_H = numConst(M, 'BRIEF_SORTIE_H');
-const BRIEF_SORTIE_PX = numConst(M, 'BRIEF_SORTIE_PX');
 const MENU_PAD_X = numConst(M, 'MENU_PAD_X');
 const MENU_PRIMARY_W = numConst(M, 'MENU_PRIMARY_W');
 const MENU_SUB_PX = numConst(M, 'MENU_SUB_PX');
 const RESULT_BUTTON_PX = numConst(M, 'RESULT_BUTTON_PX');
 const PAUSE_NOTE_PX = numConst(M, 'PAUSE_NOTE_PX');
 const GAME_W = 1280;
-const GAME_H = 720;
 const HUD_MARGIN = 24;
-const BRIEF_BACK_X = GAME_W - HUD_MARGIN - BRIEF_BACK_W;
-/** 史実メモの下端の上限（出撃のボタンの上端の 8 px 上＝brief-result の BRIEF_BODY_MAX_Y） */
-const BODY_MAX_Y = GAME_H - HUD_MARGIN - BRIEF_SORTIE_H - 8;
-/** Phaser の Menlo の行の高さ（24 px で 29・20 px で 24 の実測＝1.2 倍の切り上げ） */
-const lineH = (px: number): number => Math.ceil(px * 1.2);
 /** 英語の字（ASCII と · × — → ← − ✓ ° NBSP。← − は日本語の画面と同じ「← 任務一覧」「HP −20」の字） */
 const ALLOWED = /^[\x20-\x7e·×—→←−✓°\u00a0]*$/;
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -130,59 +109,41 @@ describe('英語の Briefing の文（v0.11.0 S2）', () => {
   });
 });
 
-describe('英語の Briefing の置き方（v0.11.0 S2。20 px の行・18 px の史実メモ）', () => {
-  it('史実メモの下端が出撃のボタンの上 8 px より上（1 字狭い幅でも＝ヘッドレスの折り返しは見積もりより約 1% 広い）', () => {
-    for (const c of cases) {
-      for (const W of [BRIEF_VALUE_WRAP, BRIEF_VALUE_WRAP - ROW_PX]) {
-        let y = BRIEF_ROW_TOP;
-        for (const r of c.rows) y += phaserWrap(r.text, ROW_PX, W).length * lineH(ROW_PX) + BRIEF_ROW_GAP;
-        y += BRIEF_NOTE_GAP + phaserWrap(c.note, NOTE_PX, W).length * lineH(NOTE_PX);
-        expect(y, `${c.id} hard ${c.hard} hist ${c.historical} seed ${c.seed} aim ${c.sorties}/${c.enabled} W ${W}`).toBeLessThanOrEqual(BODY_MAX_Y);
-      }
-    }
-  });
-
-  it('ラベルは値の列の手前に入る', () => {
-    for (const c of cases) for (const r of c.rows) expect(BRIEF_X + textWidthPx(r.label, ROW_PX) + 8, r.label).toBeLessThanOrEqual(BRIEF_VALUE_X);
-  });
-
-  it('副題は 0.8 倍までの縮めで「← Missions」の手前に入る（日付は長い形・ハード・史実モード。ハードの違いの無い任務は Hard (same as Normal)）', () => {
+describe('英語の Briefing の置き方（v0.11.0 S2。v0.13.5 で出撃準備を作り直した）', () => {
+  it('頭の行（長い日付・場所・Hard・Historical mode の札）は 16 px 以上で「← Missions」の 20 px 手前に入る（ハードの違いの無い任務は Hard (same as Normal)）', () => {
     for (const id of Object.keys(MISSIONS_EN)) {
       const m = (gameData.missionsSeed.missions as readonly Record<string, unknown>[]).find((x) => x['id'] === id)!;
-      const sub = `${dateEn(m['date'] as string, 'long')} · ${MISSIONS_EN[id]!.place}${hasHardVariant(gameData, id) ? BRIEF_EN.hard : BRIEF_EN.hardSame}${BRIEF_EN.historical}`;
-      expect(textWidthPx(sub, BRIEF_SUB_PX) * EN_FIT_MIN_SCALE, id).toBeLessThanOrEqual(BRIEF_BACK_X - BRIEF_SUB_BACK_GAP - BRIEF_X);
+      const tags = [hasHardVariant(gameData, id) ? BRIEF_EN.hard : BRIEF_EN.hardSame, BRIEF_EN.historical].map((t) => t.replace(/^ \u00b7 /, ''));
+      expect(tags.every((t) => t === t.trim() && !t.startsWith('·')), id).toBe(true); // 札は区切りの無い語
+      const tagW = tags.reduce((a, t) => a + textWidthPx(t, BRF_LABEL_PX) + 2 * BRF_TAG_PAD + BRF_TAG_GAP, 0);
+      const head = `${dateEn(m['date'] as string, 'long')} · ${MISSIONS_EN[id]!.place}`;
+      const room = GAME_W - BRF_M - BRF_BACK_W - 20 - BRF_X - tagW - BRF_HEAD_GAP;
+      expect(textWidthPx(head, 1) * BRF_MIN_PX, id).toBeLessThanOrEqual(room);
     }
   });
 
-  it('金の杯は一番長い英語の題の右に 16 px 以上空けて入る', () => {
-    const longest = Math.max(...Object.values(MISSIONS_EN).map((e) => textWidthPx(e.title, BRIEF_TITLE_PX)));
-    for (const hard of [false, true]) {
-      const label = hard ? BRIEF_TROPHY_EN.hard : BRIEF_TROPHY_EN.plain;
-      const l = briefTrophyLayout(BRIEF_BACK_X, BRIEF_TITLE_Y, BRIEF_TITLE_PX, hard, label, BRIEF_TROPHY_LABEL_PX_EN);
-      expect(l.left - (BRIEF_X + longest), `hard ${hard}`).toBeGreaterThanOrEqual(16);
-      expect(l.iconX + BRIEF_TROPHY_PX, `hard ${hard}`).toBeLessThanOrEqual(l.labelX);
-    }
+  it('ボタンの英語は縮めずに入る（出撃・2 択を待つ一言・← Missions）', () => {
+    const inner = BRF_RAIL_MIN - 2 * MENU_PAD_X;
+    expect(textWidthPx(BRIEF_EN.sortie, BRF_CTA_PX)).toBeLessThanOrEqual(inner);
+    expect(textWidthPx(BRIEF_EN.sortieWait, BRF_CTA_WAIT_PX)).toBeLessThanOrEqual(inner);
+    expect(textWidthPx(BRIEF_EN.back, BRF_BACK_PX)).toBeLessThanOrEqual(BRF_BACK_W - 2 * BRF_BACK_PAD);
   });
 
-  it('ボタンの英語は縮めずに入る（出撃・2 択の後・← Missions）', () => {
-    expect(textWidthPx(BRIEF_EN.sortie, BRIEF_SORTIE_PX)).toBeLessThanOrEqual(MENU_PRIMARY_W - 2 * MENU_PAD_X);
-    expect(textWidthPx(BRIEF_EN.sortieWait, MENU_SUB_PX)).toBeLessThanOrEqual(MENU_PRIMARY_W - 2 * MENU_PAD_X);
-    expect(textWidthPx(BRIEF_EN.back, BRIEF_BACK_PX)).toBeLessThanOrEqual(BRIEF_BACK_W - 2 * MENU_PAD_X);
-  });
-
-  it('装備の切り替えの英語（題・2 行目は全部の品でも 336 px の内）', () => {
-    const W = numConst('config/store-layout-config.ts', 'BRIEF_LOADOUT_W');
-    const PX = numConst('config/store-layout-config.ts', 'BRIEF_LOADOUT_PX');
-    const SUB_PX = numConst('config/store-layout-config.ts', 'BRIEF_LOADOUT_SUB_PX');
-    const SUB_MAX = numConst('config/store-layout-config.ts', 'BRIEF_LOADOUT_SUB_MAX_PX');
-    for (const t of [LOADOUT_EN.defaultTitle, LOADOUT_EN.customTitle]) expect(textWidthPx(t, PX), t).toBeLessThanOrEqual(W - 2 * MENU_PAD_X);
-    expect(textWidthPx(LOADOUT_EN.defaultSub, SUB_PX)).toBeLessThanOrEqual(SUB_MAX);
+  it('装備の切り替えの英語（題・2 行目は全部の品でも、一番狭い柱 300 px の余白 8 の内）', () => {
+    const inner = BRF_RAIL_MIN - 2 * 8;
+    for (const t of [LOADOUT_EN.defaultTitle, LOADOUT_EN.customTitle]) expect(textWidthPx(t, BRF_LOADOUT_PX), t).toBeLessThanOrEqual(inner);
+    expect(textWidthPx(LOADOUT_EN.defaultSub, BRF_LOADOUT_SUB_PX)).toBeLessThanOrEqual(inner);
     const names = Object.values(STORE_SHORT_EN);
     for (let n = 1; n <= names.length; n++) {
-      const s = loadoutSubEn(names.slice(0, n));
-      expect(textWidthPx(s, SUB_PX), s).toBeLessThanOrEqual(SUB_MAX);
+      const s = loadoutSubEn(names.slice(0, n), inner, BRF_LOADOUT_SUB_PX);
+      expect(textWidthPx(s, BRF_LOADOUT_SUB_PX), s).toBeLessThanOrEqual(inner);
       expect(s).toMatch(ALLOWED);
     }
+  });
+
+  it('海図の語は英語の字だけ・帰投の語は HUD の印と同じ', () => {
+    for (const t of Object.values(CHART_EN)) expect(t).toMatch(ALLOWED);
+    expect(CHART_EN.home).toBe(MARKER_EN.home);
   });
 });
 

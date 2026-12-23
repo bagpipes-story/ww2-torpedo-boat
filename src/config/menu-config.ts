@@ -61,48 +61,9 @@ export const BRIEF_HISTORICAL_JA = ' ・ 史実モード';
 /** Result: 史実モード・米PT以外のキャンペーンの魚雷は通算の命中率に数えない（文は v0.6.7 から result-text-config。ui/result-body が DOM 無しで読む） */
 export { RESULT_CAMPAIGN_KPI_JA, RESULT_HISTORICAL_KPI_JA } from './result-text-config';
 
-/** Briefing: 日付 ・ 場所と任務名、右上の「← 任務一覧」 */
-export const BRIEF_X = 64;
-export const BRIEF_SUB_Y = 56;
-export const BRIEF_SUB_PX = 20;
-/** 副題の右端と「← 任務一覧」の間（v0.11.0 S2。英語の副題は場所が長いので、ここまで英語だけ縮める） */
-export const BRIEF_SUB_BACK_GAP = 16;
-export const BRIEF_TITLE_Y = 84;
-export const BRIEF_TITLE_PX = 40;
-export const BRIEF_BACK_W = 240;
-export const BRIEF_BACK_H = 96;
-export const BRIEF_BACK_X = GAME_WIDTH - HUD_MARGIN - BRIEF_BACK_W;
-export const BRIEF_BACK_Y = HUD_MARGIN;
-export const BRIEF_BACK_PX = 24;
+/** Briefing の語（置き方・大きさ・色は v0.13.5 から config/briefing-layout-config）: 右上の「← 任務一覧」・史実の見出し・「出撃」（空襲で未選択の間は無効で、2 行目に BRIEF_SORTIE_WAIT_JA） */
 export const BRIEF_BACK_JA = '← 任務一覧';
-/** 6 行（ラベルと値。値は折り返す。次の行は値の高さ＋BRIEF_ROW_GAP 下）と史実の 1 行 */
-export const BRIEF_ROW_TOP = 148;
-export const BRIEF_ROW_GAP = 10;
-export const BRIEF_ROW_PX = 24;
-export const BRIEF_VALUE_X = 160;
-export const BRIEF_VALUE_WRAP = 1056;
 export const BRIEF_NOTE_LABEL_JA = '史実';
-export const BRIEF_NOTE_GAP = 8;
-export const BRIEF_NOTE_PX = 20;
-/** 英語の行と史実の字の大きさ（v0.11.0 S2。英語は同じ中身が日本語より横に長いので、同じ高さ（出撃のボタンの上）に収めるため 1 段小さく。字の下限 16 px の上） */
-export const BRIEF_ROW_PX_EN = 20;
-export const BRIEF_NOTE_PX_EN = 18;
-/** 出撃前の港内空襲: 見出し（空襲なしの 1 行も同じ位置）、2 択、選んだ後の 1 行 */
-export const BRIEF_RAID_Y = 456;
-export const BRIEF_RAID_PX = 24;
-export const BRIEF_CALM_PX = 22;
-export const BRIEF_CHOICE_Y = 496;
-export const BRIEF_CHOICE_W = 400;
-export const BRIEF_CHOICE_H = 104;
-export const BRIEF_CHOICE_GAP = 16;
-export const BRIEF_CHOICE_TITLE_PX = 26;
-export const BRIEF_OUTCOME_Y = BRIEF_CHOICE_Y + BRIEF_CHOICE_H + MENU_PAD_Y;
-export const BRIEF_OUTCOME_PX = 22;
-export const BRIEF_OUTCOME_WRAP = 832;
-/** 「出撃」（空襲で未選択の間は無効で、2 行目に BRIEF_SORTIE_WAIT_JA） */
-export const BRIEF_SORTIE_H = 112;
-export const BRIEF_SORTIE_Y = GAME_HEIGHT - HUD_MARGIN - BRIEF_SORTIE_H;
-export const BRIEF_SORTIE_PX = 36;
 export const BRIEF_SORTIE_JA = '出撃';
 export const BRIEF_SORTIE_WAIT_JA = '先に 2 択を選ぶ';
 

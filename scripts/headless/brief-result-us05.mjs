@@ -1,13 +1,12 @@
-// brief-result.mjs の US05=1（v0.8.2 S4。lead の L46・L47。brief-result-us06.mjs の写し）: us_05（スリガオ海峡・最初の接触）の Briefing の本当の折り返しと Result の本文の下端。
+// brief-result.mjs の US05=1（v0.8.2 S4。lead の L46・L47。brief-result-us06.mjs の写し）: us_05（スリガオ海峡・最初の接触）の Briefing の字の収まりと Result の本文の下端。
 // brief-result.mjs から呼ぶ（ページの中の読み口・下端の検査・道具は引数 h で受け取る）。
-// - Briefing: ノーマル・ハード × W で値の行ごとの Phaser の本当の折り返しの行の数（Text.getWrappedText）と下端、史実メモの下端（≤ 出撃のボタンの上端 584 − 8）。
-//   行の数は 目的 2・成功 1・月 2・敵 1・危険 1・条件 2・史実 3（tests/briefing の見積もりと同じ）。ハードの敵の行は「駆逐艦 ×5」。
+// - Briefing（v0.13.5 の出撃準備の画面）: ノーマル・ハード × W で brief-read.mjs の検査（塊の名で読み、本当の字の幅で 重なり・画面の端・16 px・右の柱・ボタンの縁）・ハードの敵の「駆逐艦 ×5」。
 // - Result: ノーマル・ハード × W で 3 つの夜を台本で終わるまで回す（測るためだけ・世界を書き換える）: sent＝本隊の前方 (3000, 950) に止まって待ち（&noradio＝見張りに見つかって撃たれても無線は壊れない）、報告を送ったら輪の中へ置いて帰投／
 //   relayed＝同じ所で待ち、追い終える 0.5 秒前に無線を壊し（世界の報告の状態に書く）、中継待ちになったら中継の輪へ置いて中継し、輪の中へ置いて帰投／none＝3 秒から輪の中へ置いて帰投
 //   （戦艦を見ていない）。本文の行の最後の下端 ≤ 592（ボタンの上端 − 8）・行が重ならない。行のいちばん多い形（帰投せず・輪まで 800 m・乗員 3 名死傷・夜明けの後）と、
 //   報告の材料を多い形（中継・戦艦に命中 4・誘爆で轟沈 1・重巡 0・駆逐艦 0）に書き換えて作り直しても同じ。見出し・報告の 2 行を出す。SHOTDIR に Briefing と Result を撮る（dpr 2）。
 // 実行: SITE=<site> US05=1 [W=1560,1280] [SHOTDIR=<dir>] [TEXTS=1] node scripts/headless/brief-result.mjs
-const US05_LINES = [2, 1, 2, 1, 1, 2];
+import { briefLine, briefTexts, readBrief } from './brief-read.mjs';
 
 /** ページの中: 台本の 1 夜（o = { frameMs, kind }）。Result が出るまでは呼ぶ側が壁時計で待つ */
 function us05Night(o) {
@@ -48,26 +47,19 @@ export async function mainUs05(site, h) {
   const browser = await h.chromium.launch();
   let bad = 0;
   let errs = 0;
-  let maxNote = 0;
   let maxB = 0;
   let maxW = 0;
   for (const width of widths) for (const hard of [false, true]) {
     const tag = `W ${width} us_05${hard ? '&hard' : ''}`;
     const g = await h.openGame(browser, s.base, `mission=us_05&seed=1${hard ? '&hard' : ''}`, { width, dpr: 2 });
     try {
-      const rows = await g.page.evaluate(h.readBriefing, { mission: 'us_05', seed: 1, hard });
-      const lines = rows.map((r) => r.lines);
-      const note = rows[rows.length - 1];
-      maxNote = Math.max(maxNote, note.bottom);
-      let v = '';
-      if (JSON.stringify(lines.slice(0, 6)) !== JSON.stringify(US05_LINES)) v += ' 行の数が違う';
-      if (!rows[3].text.includes(`駆逐艦 ×${hard ? 5 : 4}`)) v += ' 敵の行の駆逐艦の隻数';
-      if (note.lines !== 3) v += ' 史実が 3 行でない';
-      if (note.bottom > h.BRIEF_BODY_MAX_Y) v += ` 史実の下端 ${note.bottom.toFixed(1)} > ${h.BRIEF_BODY_MAX_Y}`;
-      if (v) bad++;
+      const r = await readBrief(g.page, { mission: 'us_05', seed: 1, hard });
+      const v = [...r.bad];
+      if (!r.blocks['brief-enemy']?.text.includes(`駆逐艦\n×${hard ? 5 : 4}`)) v.push('敵の駆逐艦の隻数');
+      if (v.length > 0) bad++;
       errs += g.errors.length;
-      console.log(`Briefing ${tag} 行 [${lines.join(',')}] 史実の下端 ${note.bottom.toFixed(1)}（上限 ${h.BRIEF_BODY_MAX_Y}・ボタン ${h.SORTIE_TOP}）${v ? ` 違反${v}` : ''} | page errors ${g.errors.length}`);
-      if (process.env.TEXTS === '1') for (const r of rows) console.log(`    [${r.lines}] ${r.text.replace(/\n/g, '⏎')}`);
+      console.log(briefLine(tag, r, v, g.errors.length));
+      if (process.env.TEXTS === '1') console.log(briefTexts(r));
       if (shotDir) { await g.page.evaluate(() => window.__hl.render()); await g.page.screenshot({ path: `${shotDir}/briefing-us_05${hard ? '-hard' : ''}-w${width}.png` }); }
     } finally {
       await g.ctx.close();
@@ -112,6 +104,6 @@ export async function mainUs05(site, h) {
   }
   await browser.close();
   await s.close();
-  console.log(`us_05: Briefing ${widths.length * 2} 件（史実の下端の最大 ${maxNote.toFixed(1)}・上限 ${h.BRIEF_BODY_MAX_Y}）・Result ${widths.length * 6} 夜（本文の下端の最大 ${maxB.toFixed(1)}・多い形 ${maxW.toFixed(1)}・上限 ${h.BODY_MAX_Y}）・page errors ${errs}・違反 ${bad}`);
+  console.log(`us_05: Briefing ${widths.length * 2} 件・Result ${widths.length * 6} 夜（本文の下端の最大 ${maxB.toFixed(1)}・多い形 ${maxW.toFixed(1)}・上限 ${h.BODY_MAX_Y}）・page errors ${errs}・違反 ${bad}`);
   process.exitCode = errs === 0 && bad === 0 ? 0 : 1;
 }

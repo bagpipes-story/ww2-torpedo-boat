@@ -45,7 +45,7 @@ export interface PosterRidge {
   trees?: boolean;
 }
 
-export type PosterShipKind = 'dd_jp' | 'dd_us' | 'bb_fuso' | 'ca_mogami' | 'transport' | 'daihatsu' | 'pt' | 'higgins' | 'jp_mtb' | 'wreck';
+export type PosterShipKind = 'dd_jp' | 'dd_us' | 'bb_fuso' | 'ca_mogami' | 'transport' | 'daihatsu' | 'pt' | 'higgins' | 'jp_mtb' | 'wreck' | 'sboat' | 'sc';
 
 /** 艦影（x は船体の中央・y は喫水線・len は長さ px・dir 1 = 艦首が右）。far は霞み・tilt は艦首上げの角（rad） */
 export interface PosterShip {

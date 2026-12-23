@@ -2,6 +2,7 @@
 // 押下はボタンの上で、同じ指をボタンの上で離すと決定（外で離す・iOS がタッチを取り消せば取り消し）。画面ができてから delayMs は押下を受けない（前の画面から押しっぱなしの指・2 度押しで進まない）。
 // v0.11.0 S1: 英語の時だけ、題・2 行目・右の文が中に収まらなければ作る時と文を替えた時に縮める（EN_FIT_MIN_SCALE まで。日本語は縮めない＝今の物のまま）。
 // 余白（padX）と物の名（name。Title の言語のボタン）を選べる（省けば今のまま）。
+// v0.13.5: 後から見た目の組を替えられる（setSkin）・center 揃えの 2 行目は '\n' で 2 行以上にできる（出撃準備の 2 択のボタン。1 行の 2 行目は今までの置き方のまま）。
 import Phaser from 'phaser';
 import { DEPTH, GAME_WIDTH, HUD_MARGIN } from '../config/game-config';
 import {
@@ -54,6 +55,8 @@ export interface MenuButtonSpec {
   skin?: TitleSkin;
   /** 題と 2 行目を余白の内に縮めて収める時の字の下限 px（v0.13.3。どちらの言語でも。省けば英語だけ 0.8 倍まで） */
   fitPx?: number;
+  /** center 揃えの題と 1 行の 2 行目を、字の大きさに合わせて 1 つの塊に置く（v0.13.5。大きい題の「出撃」。省けば上下へ MENU_TWO_LINE_DY。2 行以上はいつも塊） */
+  stack?: boolean;
 }
 
 /** 左揃えの題・2 行目と右の文の間（英語の縮めの幅） */
@@ -68,6 +71,9 @@ export function fitTextEn(t: Phaser.GameObjects.Text, w: number): Phaser.GameObj
   return t;
 }
 
+/** 題と n 行の 2 行目の行の高さ（字の大きさの倍） */
+const MENU_SUB_LINE = 1.2;
+
 /** 押していない印（Phaser の pointer.id は 0 以上） */
 const NO_POINTER = -1;
 
@@ -81,10 +87,11 @@ export class MenuButton {
   private readonly w: number;
   private readonly padX: number;
   private readonly align: 'left' | 'center' | 'card';
-  private readonly skin: TitleSkin | null;
+  private skin: TitleSkin | null;
   private readonly fitPx: number;
   private readonly titlePx: number;
   private readonly subPx: number;
+  private readonly stack: boolean;
   /** center 揃えの中心 y（2 行目が空かどうかで題の y を切り替える）。left 揃えは NaN */
   private readonly centerY: number = NaN;
   private readonly timer: Phaser.Time.TimerEvent;
@@ -110,6 +117,7 @@ export class MenuButton {
     this.fitPx = spec.fitPx ?? 0;
     this.titlePx = spec.titlePx;
     this.subPx = spec.subPx ?? MENU_SUB_PX;
+    this.stack = spec.stack === true;
     const strong = k?.text ?? HUD_COLOR_STRONG;
     const soft = k?.subText ?? HUD_COLOR;
     this.rect = scene.add
@@ -135,8 +143,9 @@ export class MenuButton {
     } else {
       const cx = x + w / 2;
       this.centerY = y + h / 2;
-      this.titleText = add(cx, this.titleY(spec.sub ?? ''), spec.title, spec.titlePx, strong, 0.5, 0.5);
-      if (spec.sub !== undefined) this.subText = add(cx, this.centerY + MENU_TWO_LINE_DY, spec.sub, subPx, soft, 0.5, 0.5);
+      this.titleText = add(cx, this.centerY, spec.title, spec.titlePx, strong, 0.5, 0.5);
+      if (spec.sub !== undefined) this.subText = add(cx, this.centerY, spec.sub, subPx, soft, 0.5, 0.5);
+      this.placeCenter(spec.sub ?? '');
     }
     if (spec.right !== undefined) this.rightText = add(x + w - padX, y + h / 2, spec.right, spec.rightPx ?? subPx, spec.rightColor ?? HUD_COLOR, 1, 0.5);
     if (spec.name !== undefined) {
@@ -185,8 +194,16 @@ export class MenuButton {
   setSub(text: string): void {
     if (!this.subText || this.subText.text === text) return;
     this.subText.setText(text);
-    if (!Number.isNaN(this.centerY)) this.titleText.setY(this.titleY(text));
+    if (!Number.isNaN(this.centerY)) this.placeCenter(text);
     this.fit();
+  }
+
+  /** 見た目の組を替える（v0.13.5。出撃準備の「出撃」: 2 択を選ぶまでは硝子、選んだら琥珀） */
+  setSkin(k: TitleSkin): void {
+    this.skin = k;
+    this.rect.setFillStyle(k.fill, k.fillA).setStrokeStyle(MENU_STROKE_PX, k.stroke, k.strokeA);
+    this.titleText.setColor(k.text ?? HUD_COLOR_STRONG);
+    this.subText?.setColor(k.subText ?? HUD_COLOR);
   }
 
   /** 文を中の幅に収める: fitPx のあるボタンはどちらの言語でも字の下限まで、ほかは英語だけ */
@@ -229,9 +246,15 @@ export class MenuButton {
     this.texts.length = 0;
   }
 
-  /** center 揃えの題の y: 2 行目が空なら中央、あれば上へずらす */
-  private titleY(sub: string): number {
-    return sub === '' ? this.centerY : this.centerY - MENU_TWO_LINE_DY;
+  /** center 揃えの題と 2 行目の y: 2 行目が空なら題を中央、1 行なら上下へ MENU_TWO_LINE_DY、n 行（と stack。v0.13.5）なら題と n 行を 1 つの塊として中央に */
+  private placeCenter(sub: string): void {
+    const n = sub === '' ? 0 : sub.split('\n').length;
+    const h = n * this.subPx * MENU_SUB_LINE;
+    const block = n > 1 || (n === 1 && this.stack);
+    const up = n === 0 ? 0 : block ? h / 2 + 3 : MENU_TWO_LINE_DY;
+    this.titleText.setY(this.centerY - up);
+    this.subText?.setY(this.centerY + (block ? (this.titlePx * MENU_SUB_LINE + h) / 2 - up : MENU_TWO_LINE_DY));
+    if (n > 1) this.subText?.setAlign('center');
   }
 
   private onDown(p: Phaser.Input.Pointer): void {

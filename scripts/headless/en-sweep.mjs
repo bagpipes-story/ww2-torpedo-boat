@@ -3,7 +3,7 @@
 // ?debug の時に Boot が出す window.__langEarly（Boot が言語を決める前に isEn・pick を呼んだ数）が 0 かも見る（Node で読めない Phaser の module の import の時の呼び出し）。
 // 切り替えの道: 日本語で開いて言語のボタンを押す → 英語の Title（同じ網）→ もう一度押す → 日本語の Title が初めの日本語の Title と同じ（言語を替えても日本語に英語が残らない・
 // 日本語の間に覚えた物に英語が混ざらない）。段ごとに件を足す（S1 は Title。S2 は Briefing の 13 任務 × 難易度 × 史実モード・金の杯・装備の切り替えと一時停止）。
-// S2: Briefing は史実メモの下端（値の列の字の下端の一番下）が出撃のボタンの上 8 px（576）より上かも見る（英語は 20 px の行・18 px の史実メモ）。
+// S2: Briefing は塊の名で読み、字と字の重なり・画面の端（下端 706）・16 px 以上・右の柱へ入らない・ボタンの縁も見る（v0.13.5 の出撃準備の画面。brief-read.mjs。前は値の列の下端 ≤ 576）。
 // S3a: 任務の共通の HUD（us_02 の夜と夜明けの帯・jp_06 の夜明けの空襲）。任務の固有の文（僚艇・大発・レーダー・救助・揚陸など）は S4・S5 で件を足す。
 // S3b: Result（us_02 と jp_06 を本当の endMission で終える＋材料を書き換えて作り直す＝沈没と帰投地点まで・達成と杯・ストアの点とご褒美・乗員・暴風・味方機・水上機・夜明けの行）。
 // S4a: jp_01（ノーマル・ハード）・jp_02・jp_05 の HUD と Result（輸送隊・隼艇・米PT・機関・夜の哨戒機の文と世界の札・端の印）。S4a の後: us_01 の僚艇。S4b: jp_03・jp_04（ノーマルとハード）の HUD と Result。S5: us_03〜us_07（ノーマルとハード）と史実モードの HUD と Result。
@@ -13,6 +13,7 @@
 // 実行: SITE=<site> [W=1280,1560] [JOBS=3] [ONLY=title] [SHOTS=<dir>] node scripts/headless/en-sweep.mjs
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { BRIEF_FRAMES, BRIEF_READ, briefBlocks } from './brief-read.mjs';
 import { chromium, envNum, openGame, pool, serve } from './lib.mjs';
 
 const SITE = process.env.SITE;
@@ -74,15 +75,6 @@ function auditPage(o) {
     for (const t of st.children.list) if (t.type === 'Text' && t.visible && t.text !== '' && t.originY === 1 && t.y > 600) hintTop = Math.min(hintTop, t.y - t.height * t.scaleY);
     if (bottom > hintTop + 0.5) out.push(`Store の説明の下端 ${bottom.toFixed(1)} が左下の一言の上端 ${hintTop.toFixed(1)} より下`);
   }
-  // Briefing の値の列（x = BRIEF_VALUE_X）の字の下端の一番下（史実メモ）
-  const b = g.scene.getScene('Briefing');
-  if (b && g.scene.isActive('Briefing')) {
-    let bottom = 0;
-    for (const t of b.children.list) if (t.type === 'Text' && t.visible && t.text !== '' && Math.abs(t.x - o.briefValueX) < 0.5) bottom = Math.max(bottom, t.y + t.height * t.scaleY);
-    if (bottom > o.briefBodyMaxY + 0.01) out.push(`Briefing の史実メモの下端 ${bottom.toFixed(1)} > ${o.briefBodyMaxY}`);
-    if (bottom < 148) out.push(`Briefing の値の列（x ${o.briefValueX}）の字が見つからない（下端 ${bottom.toFixed(1)}）`); // 列を動かしたら台本の値も直す
-    out.push(`#bottom ${bottom.toFixed(1)}`);
-  }
   return { out, texts };
 }
 
@@ -109,13 +101,12 @@ function titleSnap() {
 
 const run = (page, n) => page.evaluate(({ n, f }) => { for (let i = 0; i < n; i++) window.__hl.frame(f); }, { n, f: FRAME });
 
-/** Briefing の値の列の x と史実メモの下端の上限（menu-config の BRIEF_VALUE_X・出撃のボタンの上端 584 − 8） */
-const BRIEF_VALUE_X = 160;
-const BRIEF_BODY_MAX_Y = 576;
 const MISSIONS = ['us_01', 'us_02', 'us_03', 'us_04', 'us_05', 'us_06', 'us_07', 'jp_01', 'jp_02', 'jp_03', 'jp_04', 'jp_05', 'jp_06'];
 /** ハードの違いの無い任務（Briefing の副題は「Hard (no change)」） */
 const SAME_HARD = ['jp_02', 'jp_05'];
 const brief = (id, seed, hard, hist) => `goto:Briefing:${JSON.stringify({ missionId: id, seed, hard, historical: hist })}`;
+/** 出撃準備の入りの動きが終わるまで（v0.13.5） */
+const ENTRY = `run:${BRIEF_FRAMES}`;
 /** ストアの持ち物（米の艇の 8 品を交換して装着・選びはカスタム）＝Briefing の「装備: カスタム」が出る端末 */
 const GEAR_STORE = { 'night-hunters.store': JSON.stringify({ v: 1, points: 0, owned: ['fuel_tank', 'smoke_large', 'torp_mk13', 'torp_rack6', 'gun_37mm', 'gun_40mm', 'engine_tuned', 'radar_so'], off: [], mode: 'custom', granted: true }) };
 
@@ -187,14 +178,14 @@ const CASES = [
   ...MISSIONS.map((id) => ({
     name: `brief/${id}`,
     query: 'title&lang=en&seed=1',
-    steps: ['run:30', ...[[1, false, false], [1, true, false], [1, false, true], [1, true, true], [2, false, false], [2, true, true]].flatMap(([seed, hard, hist]) => (hard && SAME_HARD.includes(id) && seed === 2 ? [] : [brief(id, seed, hard, hist), 'run:20', 'audit']))],
+    steps: ['run:30', ...[[1, false, false], [1, true, false], [1, false, true], [1, true, true], [2, false, false], [2, true, true]].flatMap(([seed, hard, hist]) => (hard && SAME_HARD.includes(id) && seed === 2 ? [] : [brief(id, seed, hard, hist), ENTRY, 'audit']))],
   })),
   // 金の杯（ハード × 史実 × デフォルトで達成）
-  { name: 'brief-ach', query: 'title&lang=en&unlock&achieved=all:hardhist&seed=1', steps: ['run:30', ...MISSIONS.flatMap((id) => [brief(id, 1, true, true), 'run:20', 'audit'])] },
+  { name: 'brief-ach', query: 'title&lang=en&unlock&achieved=all:hardhist&seed=1', steps: ['run:30', ...MISSIONS.flatMap((id) => [brief(id, 1, true, true), ENTRY, 'audit'])] },
   // 装備: カスタム ⇄ デフォルト（米の艇の任務だけ出る）
-  { name: 'brief-gear', query: 'title&lang=en&store=1&points=100000&seed=1', storage: GEAR_STORE, steps: ['run:30', ...['us_01', 'us_02', 'us_03', 'us_04', 'us_05', 'us_06', 'us_07'].flatMap((id) => [brief(id, 1, false, false), 'run:20', 'audit', 'tapf:Briefing:loadoutBtn', 'run:20', 'audit', 'tapf:Briefing:loadoutBtn', 'run:20', 'audit'])] },
+  { name: 'brief-gear', query: 'title&lang=en&store=1&points=100000&seed=1', storage: GEAR_STORE, steps: ['run:30', ...['us_01', 'us_02', 'us_03', 'us_04', 'us_05', 'us_06', 'us_07'].flatMap((id) => [brief(id, 1, false, false), ENTRY, 'audit', 'tapf:Briefing:loadoutBtn', 'run:20', 'audit', 'tapf:Briefing:loadoutBtn', 'run:20', 'audit'])] },
   // 見越し点の一番長い英語（3 任務を終えてマーカーが入＝「Lead marker available (lead marker + time in 3 more missions)」）で条件の行が一番長い任務
-  { name: 'brief-aim3', query: 'title&lang=en&sorties=3&seed=1', steps: ['run:30', ...['us_04', 'us_05', 'us_06', 'jp_04'].flatMap((id) => [brief(id, 1, false, false), 'run:20', 'audit', brief(id, 12345, true, false), 'run:20', 'audit'])] },
+  { name: 'brief-aim3', query: 'title&lang=en&sorties=3&seed=1', steps: ['run:30', ...['us_04', 'us_05', 'us_06', 'jp_04'].flatMap((id) => [brief(id, 1, false, false), ENTRY, 'audit', brief(id, 12345, true, false), ENTRY, 'audit'])] },
   // 一時停止（任務の 3 つ・殴り込み＝全体方針の段）。ボタンは開いて 300 ms で押せる（MENU_INPUT_DELAY_MS）＝30 フレーム待ってから押す
   ...['us_01', 'jp_03', 'us_07'].map((id) => ({ name: `pause/${id}`, query: `mission=${id}&lang=en&seed=1`, steps: ['run:120', 'call:Hud:pause.open', 'run:30', 'audit', 'tapf:Pause:soundBtn', 'tapf:Pause:musicBtn', 'run:2', 'audit'] })),
   { name: 'pause/raid1', query: 'raid=1&lang=en&seed=1', steps: ['run:120', 'call:RaidHud:pause.open', 'run:30', 'audit', 'tapf:Pause:doctrine.buttons.1', 'run:2', 'audit'] },
@@ -415,8 +406,13 @@ async function runCase(browser, base, c, width) {
       const [op, arg] = st.split(':');
       if (op === 'run') await run(page, Number(arg));
       else if (op === 'audit') {
-        const r = await page.evaluate(auditPage, { scenes: SCENES, world: WORLD_SCENES, allowed: ALLOWED_JA, briefValueX: BRIEF_VALUE_X, briefBodyMaxY: BRIEF_BODY_MAX_Y });
-        for (const x of r.out) if (x.startsWith('#bottom ')) bottoms.push(Number(x.slice(8))); else bad.push(x);
+        const r = await page.evaluate(auditPage, { scenes: SCENES, world: WORLD_SCENES, allowed: ALLOWED_JA });
+        bad.push(...r.out);
+        const b = await page.evaluate(briefBlocks, BRIEF_READ); // v0.13.5: 出撃準備は塊の名で読み、重なり・画面の端・16 px・右の柱も見る
+        if (b.active) {
+          bad.push(...b.bad);
+          bottoms.push(b.blocks['brief-history']?.bottom ?? 0);
+        }
         texts += r.texts;
         if (r.texts === 0) bad.push('Text が 1 つも無い（画面に届いていない）');
       } else if (op === 'tap') { if (!(await page.evaluate(tapNamed, { key: 'Title', name: arg }))) bad.push(`押せない ${arg}`); }

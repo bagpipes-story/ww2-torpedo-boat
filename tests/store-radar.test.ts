@@ -52,7 +52,7 @@ describe('品の表（data/store.json の radar_so）', () => {
     const it = storeItemById(getStoreCatalogue(gameData), ID)!;
     const m = getRadarData(gameData).models['so_early']!;
     expect(storeEffectJa(gameData, it)).toBe(`艦の位置 ${m.ship_range_m.toLocaleString('en-US')} m ・ 掃引 ${m.sweep_s} 秒`);
-    expect(loadoutSubJa([it.shortJa])).toBe('レーダー');
+    expect(loadoutSubJa([it.shortJa], 336, 17)).toBe('レーダー');
   });
 });
 

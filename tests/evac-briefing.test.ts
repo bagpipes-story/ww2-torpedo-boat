@@ -1,9 +1,7 @@
 // v0.6.11 S6（spec-v0611-r2 §10.5・r2 M11・§13 の S6）: 空襲下の退避（jp_03）の Briefing。行は足さず、今の 6 行（目的・成功・月→時・敵・危険・条件）＋史実の中身だけを
 // BriefingNumbers の任意の鍵（core/evac-briefing。systems/briefing-numbers が WorldSetup の evac から）で差し替える。隠れ場所は 4（壕 3 ＋ 陰 1。S3b で陰（西）を外した）、
-// 波と編隊の数は data から（ユーザーの U5）、もう一度来る編隊（S3b の U7）は条件の行の 2 行目に入る長さで。行の数（1 字の余白でも＝tests/wrap-kit）と下端 ≤ 584 − 8、
+// 波と編隊の数は data から（ユーザーの U5）、もう一度来る編隊（S3b の U7）は条件の行の 2 行目に入る長さで。出撃準備の置き方（tests/briefing-layout-kit）に収まる、
 // jp_03 の文（ノーマル・ハード）に「夜明け」なし、ほかの 8 任務の文は v0.6.10（88c9f19）の式とバイト同一。
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { enemyNameJa, getBriefingRecord, riskLabelJa } from '../src/config/briefing-data';
 import { playableMissionIds } from '../src/config/campaign-data';
@@ -13,7 +11,7 @@ import { absentJa, briefingRows, compassJa, enemyCountsJa, hazardsJa, moonLabelJ
 import { EVAC_FUEL_NOTE_JA, EVAC_RAID_HAZARD_JA, EVAC_REPASS_JA, EVAC_SUCCESS_TAIL_JA, EVAC_WEAPON_JA, evacDayRowJa, evacEnemyRowJa } from '../src/core/evac-briefing';
 import { SHELTER_CAVE } from '../src/core/evac-data';
 import { briefingNumbers, buildWorldSetup } from '../src/systems/world-setup';
-import { BRIEF_NOTE_PX, BRIEF_ROW_PX, BRIEF_WRAP, phaserWrap } from './wrap-kit';
+import { BRIEF_WIDTHS, layoutProblems, missionLayoutJa } from './briefing-layout-kit';
 
 type Rec = Record<string, unknown>;
 const NBSP = ' ';
@@ -72,29 +70,20 @@ describe('jp_03 の 6 行と史実（ノーマル・ハード）', () => {
     // 目的のボタンの名は HUD の［切替］と同じ字
     expect(String(M['objective'])).toContain('［切替］');
   });
-  it('行の数（24 px・1,056 px。1 字の余白でも）: 目的 1・成功 1・時 1・敵 1・危険 1・条件 2、史実はノーマル 3・ハード 4（20 px。v0.6.11 S8 で作りの範囲を足した）。行の頭に「、」「。」「）」「・」が来ない（史実の幅 1,020〜1,070 px のどれでも）', () => {
+  it('出撃準備の置き方（v0.13.5）: 目的は 26 px で 2 行・成功 1 行・一言の行 1 行（機銃と、もう一度来る編隊の 2 項目）・史実は 3 行の内。どの幅でも破れなし（行の頭に「、」「。」「）」「・」が来ない）', () => {
     for (const hard of [false, true]) {
-      const r = rowsOf('jp_03', hard).map((x) => x.text);
-      for (const W of [BRIEF_WRAP, BRIEF_WRAP - BRIEF_ROW_PX]) expect(r.map((t) => phaserWrap(t, BRIEF_ROW_PX, W).length), `${hard} ${W}`).toEqual([1, 1, 1, 1, 1, 2]);
-      // 条件の 2 行目はもう一度来る編隊の句まで（3 行目へ送らない）
-      expect(phaserWrap(r[5]!)[1]).toBe(`・${NBSP}機銃は僚艇も撃つ（機にまず当たらない） ・${NBSP}編隊は次の波までに間があればもう一度来る`);
-      const note = getBriefingRecord(gameData, 'jp_03', hard).noteJa;
-      for (let W = 1020; W <= 1070; W++) {
-        const l = phaserWrap(note, BRIEF_NOTE_PX, W);
-        expect(l.length, `${hard} ${W}`).toBe(hard ? 4 : 3);
-        for (const x of l.slice(1)) expect(x, `${hard} ${W}`).not.toMatch(/^[、。）・]/);
+      for (const W of BRIEF_WIDTHS) {
+        const { l, q } = missionLayoutJa('jp_03', hard, W, '');
+        expect(layoutProblems(l, q), `${hard} ${W}`).toEqual([]);
+        expect([l.left.goal.px, l.left.goal.lines.length, l.left.success.lines.length], `${hard} ${W}`).toEqual([26, 2, 1]);
+        expect(l.left.ring.lines.join('')).toBe(EVAC_SUCCESS_TAIL_JA.replace(/^（|）$/g, ''));
+        expect(l.console.notes.map((c) => c.text), `${hard} ${W}`).toEqual(['機銃は僚艇も撃つ（機にまず当たらない）', '編隊は次の波までに間があればもう一度来る']);
+        expect(new Set(l.console.notes.map((c) => c.y)).size).toBe(1);
+        expect(l.console.history.lines.length, `${hard} ${W}`).toBeLessThanOrEqual(3);
+        // 距離の無い任務: 月（時）の行の残りは棒の代わりに 2 行の字
+        expect([q.view.bars, q.view.skyLines.length]).toEqual([[], 2]);
       }
     }
-  });
-  it('下端 ≤ 出撃のボタンの上端 584 − 8（論理幅 1,280・1,584 で同じ置き方＝行の x・折り返し・ボタンの y は幅に依らない）。行の高さは字の大きさ × 1.25 で多めに（jp_04 で多めを確かめる）', () => {
-    const lh = (px: number): number => Math.ceil(px * 1.25);
-    const bottom = (rows: number[], note: number): number => 148 + rows.reduce((a, n) => a + n * lh(BRIEF_ROW_PX) + 10, 0) + 8 + note * lh(BRIEF_NOTE_PX);
-    for (const hard of [false, true]) expect(bottom([1, 1, 1, 1, 1, 2], hard ? 4 : 3), String(hard)).toBeLessThanOrEqual(584 - 8);
-    expect([bottom([1, 1, 1, 1, 1, 2], 3), bottom([1, 1, 1, 1, 1, 2], 4)]).toEqual([501, 526]);
-    // jp_04（目的 2・成功 1・月 1・敵 1・危険 1・条件 3・史実 3）のヘッドレスの本当の下端は 549（v0.6.10 S7）＝この見積もりは多め
-    expect(bottom([2, 1, 1, 1, 1, 3], 3)).toBeGreaterThanOrEqual(549);
-    const menu = readFileSync(join(__dirname, '..', 'src', 'config', 'menu-config.ts'), 'utf8');
-    for (const l of ['export const BRIEF_ROW_TOP = 148;', 'export const BRIEF_ROW_GAP = 10;', 'export const BRIEF_VALUE_X = 160;', 'export const BRIEF_VALUE_WRAP = 1056;', 'export const BRIEF_NOTE_GAP = 8;', 'export const BRIEF_SORTIE_H = 112;', 'export const BRIEF_SORTIE_Y = GAME_HEIGHT - HUD_MARGIN - BRIEF_SORTIE_H;']) expect(menu, l).toContain(l);
   });
   it('「夜明け」なし・外した陰（西）なし・人物名なし（ノーマル・ハード・seed 1〜5）。ハードの史実だけ同時の編隊の数も作りと言う', () => {
     for (const hard of [false, true]) {

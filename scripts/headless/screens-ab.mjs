@@ -43,6 +43,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { BRIEF_FRAMES } from './brief-read.mjs'; // 出撃準備（v0.13.5）は入りの動きが終わるまで回してから写す
 import { chromium, envNum, openGame, pool, serve } from './lib.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -55,7 +56,7 @@ const WIDTHS = (process.env.W ?? '1280,1560').split(',').map(Number);
 const MUTATE = process.env.MUTATE === '1' || process.env.MUTATE === 'last' ? process.env.MUTATE : '';
 const FEED = process.env.RESULT_FEED === '1';
 const NAME_DROP = (process.env.NAME_DROP ?? '').split(',').filter((s) => s !== '');
-/** 写さないシーン（わざと変えた画面を除いて、ほかが同じかを見る。v0.13.3＝Title の作り直し・Mission の礁の絵） */
+/** 写さないシーン（わざと変えた画面を除いて、ほかが同じかを見る。v0.13.3＝Title の作り直し・Mission の礁の絵、v0.13.5＝Briefing の作り直し） */
 const SKIP_SCENES = (process.env.SKIP_SCENES ?? '').split(',').filter((s) => s !== '');
 const ONLY = (process.env.ONLY ?? '').split(',').filter((s) => s !== '');
 const DUMP = process.env.DUMP ?? '';
@@ -463,13 +464,13 @@ function buildCases() {
     for (const m of MISSIONS) {
       const steps = [run(SETTLE)];
       for (const [seed, hard, hist] of [[1, false, false], [1, true, false], [1, false, true], [1, true, true], [2, false, false]]) {
-        steps.push(goto('Briefing', { missionId: m.id, seed, hard, historical: hist }), run(SETTLE), cap(`s${seed}${hard ? '-hard' : ''}${hist ? '-hist' : ''}`));
+        steps.push(goto('Briefing', { missionId: m.id, seed, hard, historical: hist }), run(BRIEF_FRAMES), cap(`s${seed}${hard ? '-hard' : ''}${hist ? '-hist' : ''}`));
       }
       add(`brief/${m.id}`, w, 'title&seed=1', 'title', steps);
     }
     add('brief-ach', w, 'title&unlock&achieved=all:hardhist&seed=1', 'title', [
       run(SETTLE),
-      ...MISSIONS.flatMap((m) => [goto('Briefing', { missionId: m.id, seed: 1, hard: false, historical: false }), run(SETTLE), cap(`${m.id}`), goto('Briefing', { missionId: m.id, seed: 1, hard: true, historical: true }), run(SETTLE), cap(`${m.id}-hard-hist`)]),
+      ...MISSIONS.flatMap((m) => [goto('Briefing', { missionId: m.id, seed: 1, hard: false, historical: false }), run(BRIEF_FRAMES), cap(`${m.id}`), goto('Briefing', { missionId: m.id, seed: 1, hard: true, historical: true }), run(BRIEF_FRAMES), cap(`${m.id}-hard-hist`)]),
     ]);
     const buyAllGear = Array.from({ length: 9 }, (_, i) => [call('Store', 'select', [i]), call('Store', 'onAction'), run(2), call('Store', 'onAction'), run(SETTLE)]).flat();
     add('brief-gear', w, 'title&unlock&store=1&points=100000&seed=1', 'title', [
@@ -484,7 +485,7 @@ function buildCases() {
       cap('title'),
       ...MISSIONS.flatMap((m) => [
         goto('Briefing', { missionId: m.id, seed: 1, hard: false, historical: false }),
-        run(SETTLE),
+        run(BRIEF_FRAMES),
         cap(`${m.id}-loadout0`),
         tap('Briefing', { field: 'loadoutBtn', optional: true }), // 「装備」の段は効く品のある任務（米の艇）だけ
         run(SETTLE),
@@ -499,7 +500,7 @@ function buildCases() {
         run(SETTLE),
         ['poke', 'harbor'],
         goto('Briefing', { missionId: 'jp_06', seed: 1, hard: false, historical: false }),
-        run(SETTLE),
+        run(BRIEF_FRAMES),
         cap('choice'),
         call('Briefing', 'choose', [2]),
         run(2),
@@ -513,7 +514,7 @@ function buildCases() {
         run(SETTLE),
         cap('result'),
         goto('Briefing', { missionId: 'jp_06', seed: 1, hard: false, historical: false }),
-        run(SETTLE),
+        run(BRIEF_FRAMES),
         call('Briefing', 'choose', [1]),
         run(2),
         cap('disperse'),

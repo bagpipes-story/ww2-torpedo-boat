@@ -15,7 +15,7 @@ import { TITLE_HINT_BY_CAMPAIGN_JA, TITLE_HINT_JA, TITLE_TAB_SELECTED_SUB_JA, TI
 import { hasHardVariant } from '../config/mission-data';
 import { MUSIC_CTX_MENU } from '../config/sfx-music-config';
 import {
-  REGISTRY_KEY_TITLE_PICK, TITLE_CTA_JA, TITLE_CTA_PX, TITLE_LOGO_PX, TITLE_LOGO_TEXT, TITLE_LOGO_Y, TITLE_M, TITLE_MIN_PX, TITLE_SKIN_GLASS, TITLE_SKIN_GOLD, TITLE_SWIPE_MIN, TITLE_SWIPE_Y0, TITLE_SWIPE_Y1, TITLE_TAB_PAD_X, TITLE_TAB_PX, TITLE_TAB_SUB_PX,
+  REGISTRY_KEY_HERO_CLOCK, REGISTRY_KEY_TITLE_PICK, TITLE_CTA_JA, TITLE_CTA_PX, TITLE_LOGO_PX, TITLE_LOGO_TEXT, TITLE_LOGO_Y, TITLE_M, TITLE_MIN_PX, TITLE_SKIN_GLASS, TITLE_SKIN_GOLD, TITLE_SWIPE_MIN, TITLE_SWIPE_Y0, TITLE_SWIPE_Y1, TITLE_TAB_PAD_X, TITLE_TAB_PX, TITLE_TAB_SUB_PX,
 } from '../config/title-layout-config';
 import { HUD_COLOR_STRONG, hudTextStyle } from '../config/ui-config';
 import { achievedCount, type AchievedRecord } from '../core/achieved-record';
@@ -55,6 +55,8 @@ export class TitleScene extends Phaser.Scene {
   /** ストア・殴り込み（開いている端末だけ） */
   private corner: MenuButton[] = [];
   private hero?: TitleHero;
+  /** 出撃準備へ渡す一枚絵の任務（描き直さない。v0.13.5） */
+  private keepPoster?: string;
   private info?: TitleInfo;
   private cards?: TitleCards;
   private data0!: GameData;
@@ -86,7 +88,8 @@ export class TitleScene extends Phaser.Scene {
     const done = (id: string): boolean => (this.achieved.get(id) ?? 0) > 0;
     this.index = titleInitialIndex(ids, done, this.pickOf());
 
-    this.hero = new TitleHero(this, ids[this.index]!);
+    this.hero = new TitleHero(this, ids[this.index]!, { t: Number(this.registry.get(REGISTRY_KEY_HERO_CLOCK) ?? 0) }); // 出撃準備から戻った時は絵の動きの続き（v0.13.5）
+    this.keepPoster = undefined;
     addBuildLabel(this);
     sfxMusic(MUSIC_CTX_MENU); // メニューの曲（v0.7.2 S1。標本ができていて context が動いていれば上げる。最初のタップは待たない）
     this.add.text(TITLE_M, TITLE_LOGO_Y, TITLE_LOGO_TEXT, { ...hudTextStyle(TITLE_LOGO_PX, HUD_COLOR_STRONG), fontStyle: 'bold' }).setDepth(DEPTH.hud).setShadow(0, 2, 'rgba(0,0,0,0.8)', 6);
@@ -131,7 +134,8 @@ export class TitleScene extends Phaser.Scene {
       this.info = undefined;
       for (const b of [this.diff, this.hist, this.marker, this.soundBtn, this.musicBtn, this.langBtn, this.cta]) b?.destroy();
       this.diff = this.hist = this.marker = this.soundBtn = this.musicBtn = this.langBtn = this.cta = undefined;
-      this.hero?.destroy();
+      this.registry.set(REGISTRY_KEY_HERO_CLOCK, this.keepPoster ? this.hero?.clock ?? 0 : 0); // 絵を渡す時だけ時計も渡す
+      this.hero?.destroy(this.keepPoster);
       this.hero = undefined;
     });
   }
@@ -219,7 +223,7 @@ export class TitleScene extends Phaser.Scene {
     const e = this.entries[this.index];
     if (this.leaving || !e || !e.playable) return;
     this.leaving = true;
-    const missionId = e.id;
+    const missionId = (this.keepPoster = e.id);
     const init: BriefingInit = { missionId, seed: seedForBriefing(this.registry.get(REGISTRY_KEY_PENDING_SORTIE), missionId, sortieSeed()), hard: titleHard(this), historical: titleHistorical(this, this.data0) };
     this.registry.set(REGISTRY_KEY_PENDING_SORTIE, init);
     this.scene.start(SCENE_KEYS.briefing, init);

@@ -2,6 +2,7 @@
 // 日本語の同じ形（行の数字を比べるため）も並べる。言語は呼ぶ間だけ替え、例外の時も日本語へ戻す。テストではない（vitest は *.test.ts だけ拾う）。
 import { gameData, getAimAssistLevels } from '../src/config/game-data';
 import { briefingRecordEn, enemyNameEn, enemyNameJa, getBriefingRecord, riskLabelEn, riskLabelJa } from '../src/config/briefing-data';
+import { sortieGameData, withCustomLoadout } from '../src/config/custom-loadout';
 import { hasHardVariant } from '../src/config/mission-data';
 import { playableMissionIds } from '../src/config/campaign-data';
 import { briefingRows, type BriefingRow } from '../src/core/briefing';
@@ -24,6 +25,9 @@ export interface BriefingCaseEn {
   title: string;
   place: string;
   note: string;
+  /** 敵の行ごとの id（重なりは 1 つ）と、今夜いる危険の id（v0.13.5 の識別表と印） */
+  enemyIds: readonly string[];
+  hazardIds: readonly string[];
   rows: BriefingRow[];
   /** 同じ夜の日本語（数の比べ） */
   ja: { title: string; note: string; rows: BriefingRow[] };
@@ -36,8 +40,10 @@ export interface BriefingCaseEn {
 const AIM_STATES: readonly (readonly [number, boolean])[] = [[0, true], [3, true], [3, false], [6, true]];
 const SEEDS = [1, 2, 3, 12345];
 
-/** 英語と日本語の Briefing の全部（言語は呼ぶ間だけ英語・日本語に替え、最後に日本語へ戻す） */
-export function briefingCasesEn(): BriefingCaseEn[] {
+/**
+ * 英語と日本語の Briefing の全部（言語は呼ぶ間だけ英語・日本語に替え、最後に日本語へ戻す）。items = ストアの品（v0.13.5: 画面と同じ道でカスタムの data に替えた夜だけを返す。効く品の無い任務は無い）
+ */
+export function briefingCasesEn(items: readonly string[] = []): BriefingCaseEn[] {
   const out: BriefingCaseEn[] = [];
   const levels = getAimAssistLevels(gameData);
   try {
@@ -45,15 +51,18 @@ export function briefingCasesEn(): BriefingCaseEn[] {
       for (const hard of hasHardVariant(gameData, id) ? [false, true] : [false]) {
         for (const historical of [false, true]) {
           for (const seed of SEEDS) {
-            const setup = buildWorldSetup(gameData, id, { sortie: directSortie(id, seed, 'none', hard, historical), hard });
-            const r = { ...getBriefingRecord(gameData, id, hard), hazardIds: setup.hazardsTonight, absentHazardIds: setup.absentHazards };
+            const sortie = withCustomLoadout(directSortie(id, seed, 'none', hard, historical), gameData, items);
+            if (items.length > 0 && !sortie.custom) continue;
+            const data = sortieGameData(gameData, sortie);
+            const setup = buildWorldSetup(data, id, { sortie, hard });
+            const r = { ...getBriefingRecord(data, id, hard), hazardIds: setup.hazardsTonight, absentHazardIds: setup.absentHazards };
             for (const [sorties, enabled] of AIM_STATES) {
               setLang('ja');
-              const jaRows = briefingRows(r, briefingNumbers(setup, aimAssistStatusJa(levels, sorties, historical, enabled), ptLookOf(gameData, setup.mission.enemyId).nameJa), (e) => enemyNameJa(gameData, e), (h) => riskLabelJa(gameData, h));
+              const jaRows = briefingRows(r, briefingNumbers(setup, aimAssistStatusJa(levels, sorties, historical, enabled), ptLookOf(data, setup.mission.enemyId).nameJa), (e) => enemyNameJa(data, e), (h) => riskLabelJa(data, h));
               setLang('en');
-              const e = briefingRecordEn(gameData, r, hard);
-              const rows = briefingRowsEn(e, briefingNumbers(setup, aimAssistStatusEn(levels, sorties, historical, enabled), ptNameEn(setup.mission.enemyId)), (x) => enemyNameEn(gameData, x), (h) => riskLabelEn(gameData, h));
-              out.push({ id, hard, historical, seed, sorties, enabled, title: e.titleJa, place: e.place, note: e.noteJa, rows, ja: { title: r.titleJa, note: r.noteJa, rows: jaRows } });
+              const e = briefingRecordEn(data, r, hard);
+              const rows = briefingRowsEn(e, briefingNumbers(setup, aimAssistStatusEn(levels, sorties, historical, enabled), ptNameEn(setup.mission.enemyId)), (x) => enemyNameEn(data, x), (h) => riskLabelEn(data, h));
+              out.push({ id, hard, historical, seed, sorties, enabled, title: e.titleJa, place: e.place, note: e.noteJa, enemyIds: [...new Set(r.enemyIds)], hazardIds: r.hazardIds, rows, ja: { title: r.titleJa, note: r.noteJa, rows: jaRows } });
             }
           }
         }

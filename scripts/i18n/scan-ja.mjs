@@ -78,6 +78,7 @@ export const CARRIED_OWNERS = {
   'systems/strait-result-part.ts:straitResultPart': '列の呼び名の既定（英語は i18n/en/strait の表が値で選ぶ）',
   'systems/telemetry-create.ts:createTelemetry': '大発の狩り場の手引き（英語は i18n/en/barge の bargeHintEn が読む）',
   'ui/anchor-result.ts:anchorShipNameJa': '記録の名から艦の名を取り出す（英語の表の鍵になる）',
+  'ui/briefing-typeset.ts:GRAMMAR': '出撃準備の 6 行の文を計器と識別表に分ける時の形（日本語と英語の両方を読むだけの正規表現。画面に出さない。v0.13.5）',
   'ui/hud-lines.ts:STATUS_LIT': 'import の時に作る 3 行目の表（日本語の側の statusLineJa だけが読む）',
   'ui/hud-lines.ts:STATUS_LABEL': '同上',
   'config/custom-loadout.ts:withHeavyGun': 'ストアの重い砲を足した砲の組の名（data の label_ja。英語は i18n/en/briefing の gunLabelEn が区切りと語を英語にする＝tests/i18n-us-s5）',
