@@ -1,7 +1,7 @@
 // Result の材料 → 画面の文書（v0.13.6。純粋・Phaser なし）。文は今の関数（ui/result-lines・result-body ほか）が組んだ物をそのまま受け取り、区切りの所で「切るだけ」。字は足さない・落とさない
 // （切った物をつなぎ直すと元の行＝tests/result-doc）。日本語の字はここに書かない（印の字は渡された語から）。
 export type ResultRowKind = 'lead' | 'fact' | 'status' | 'raid' | 'dawn' | 'chase' | 'clock' | 'escort' | 'friendly' | 'seaplane' | 'crew' | 'storm' | 'home' | 'record' | 'legend' | 'boat';
-export interface ResultRow { kind: ResultRowKind; text: string; strong?: boolean; /** 来なかった・入らなかった（静かに見せ、2 つ続けば 1 行に並べる） */ quiet?: boolean }
+export interface ResultRow { kind: ResultRowKind; text: string; /** 来なかった・入らなかった（静かに見せ、2 つ続けば 1 行に並べる） */ quiet?: boolean }
 /** 得点の後の節の行（ui/result-lines の resultTailRowsJa/En） */
 export type ResultTailRow = Pick<ResultRow, 'kind' | 'text' | 'quiet'>;
 export interface ResultPoint { label: string; value: number; note: string }
@@ -15,8 +15,11 @@ export function splitHead(line: string, markTails: readonly string[]): ResultHea
   const i = line.indexOf(' — ');
   let rest = line.slice(i + 3);
   const marks: string[] = [];
-  for (const t of markTails) if (rest.endsWith(t)) { marks.unshift(t);
-  rest = rest.slice(0, -t.length); }
+  for (const t of markTails) {
+    if (!rest.endsWith(t)) continue;
+    marks.unshift(t);
+    rest = rest.slice(0, -t.length);
+  }
   const m = WHEN.exec(rest);
   return { word: line.slice(0, i), reason: m ? rest.slice(0, m.index) : rest, when: m ? m[0] : '', marks };
 }
@@ -54,7 +57,7 @@ export function splitGauge(cell: string): [string, string] {
 /** 本文の行を、経過（白・既定の色）と 記録（KPI の色と距離帯）に分ける。色は今も「調整の根拠」の印なので、任務ごとの表は要らない */
 const BAND = /^(\S+yd): (.*?)(?:   (.*))?$/;
 const TALLY = /(\d+)\/(\d+) = (\d+)%\D+(\d+)\D+(\d+)%/;
-export function splitBody(body: readonly { text: string; color: string | undefined }[], bands: readonly { band: string; shots: number; hits: number; duds: number }[], kpiColor: string, strongColor: string): { night: ResultRow[]; bands: ResultBand[]; record: ResultRow[] } {
+export function splitBody(body: readonly { text: string; color: string | undefined }[], bands: readonly { band: string; shots: number; hits: number; duds: number }[], kpiColor: string): { night: ResultRow[]; bands: ResultBand[]; record: ResultRow[] } {
   const out = { night: [] as ResultRow[], bands: [] as ResultBand[], record: [] as ResultRow[] };
   for (const b of body) {
     const m = BAND.exec(b.text);
@@ -63,7 +66,7 @@ export function splitBody(body: readonly { text: string; color: string | undefin
       const t = TALLY.exec(m[3] ?? '');
       out.bands.push({ band: m[1]!, tonight: m[2]!, career: m[3] ?? '', hits: s.hits - s.duds, duds: s.duds, misses: s.shots - s.hits, tally: t ? [Number(t[1]), Number(t[2]), Number(t[3]), Number(t[4]), Number(t[5])] : null });
     } else if (b.color === kpiColor) out.record.push({ kind: out.record.length === 0 && out.bands.length > 0 ? 'legend' : 'record', text: b.text });
-    else out.night.push({ kind: out.night.length === 0 ? 'lead' : 'fact', text: b.text, strong: b.color === strongColor });
+    else out.night.push({ kind: out.night.length === 0 ? 'lead' : 'fact', text: b.text });
   }
   return out;
 }

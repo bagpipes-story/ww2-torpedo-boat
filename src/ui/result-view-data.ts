@@ -5,7 +5,6 @@ import type { ResultSceneOpts } from '../assets/result-art';
 import { missionAchieveEn, missionAchieveJa } from '../config/briefing-data';
 import { getMenuEntries, missionCampaignId } from '../config/campaign-data';
 import { getScoringParams, type GameData } from '../config/game-data';
-import { HUD_COLOR_STRONG } from '../config/hud-text-config';
 import { hasHardVariant } from '../config/mission-data';
 import { resultIdentJa, type IconKind } from '../config/result-layout-config';
 import { HUD_COLOR_KPI } from '../config/result-text-config';
@@ -99,7 +98,7 @@ export function buildResultDoc(r: MissionResult, base: GameData): ResultDoc {
   const head = splitHead(headLine, isEn() ? [HEAD_TAIL_EN.custom, HEAD_TAIL_EN.historical, HEAD_TAIL_EN.hard] : [RESULT_CUSTOM_TAG_JA, RESULT_HISTORICAL_TAG_JA, RESULT_HARD_TAG_JA]);
   const points = splitPoints(isEn() ? resultPointsLineEn(r, score, scoringParams) : resultPointsLineJa(r, score, scoringParams), isEn() ? SEP : RESULT_POINTS_SEP_JA);
   const total = splitScore(isEn() ? resultScoreLineEn(r, score) : resultScoreLineJa(r, score));
-  const body = splitBody(isEn() ? resultBodyLinesEn(r, hardV) : resultBodyLines(r, hardV), r.bands, HUD_COLOR_KPI, HUD_COLOR_STRONG);
+  const body = splitBody(isEn() ? resultBodyLinesEn(r, hardV) : resultBodyLines(r, hardV), r.bands, HUD_COLOR_KPI);
   const tail = isEn() ? resultTailRowsEn(r, score, scoringParams) : resultTailRowsJa(r, score, scoringParams);
   const st = splitStatus(tail[0]!.text);
   const night: ResultRow[] = [...body.night];

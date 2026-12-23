@@ -1,43 +1,57 @@
-// Result の戦闘記録の置き方（v0.13.6。純粋）: 左に任務の経過（絵つきの行）、右にくわしい記録（距離帯の表と KPI の行）。字は 21 px から 16 px まで、両方の列が入る一番大きい字。
+// Result の戦闘記録の置き方（v0.13.6。純粋）: 左に任務の経過（絵つきの行）、右にくわしい記録（距離帯の表と KPI の行）。字は 24 px から 16 px まで、両方の列が入る一番大きい字。
 import { RESULT_UI as U } from '../config/result-layout-config';
 import type { ResultBand, ResultRow } from './result-doc';
 import type { Box } from './result-layout';
 import { fitOrWrap, type Measure } from './result-wrap';
 
 export interface LogRow { row: ResultRow; x: number; y: number; h: number; lh: number; px: number; lines: string[]; /** 上の線の y（無ければ −1） */ ruleY: number }
-/** px は「今夜」の字（通算の文は px − 1、16 より小さくしない） */
-export interface LogBand { band: ResultBand; y: number; h: number; px: number }
-export interface ResultLog { sheet: Box; left: Box; right: Box; night: LogRow[]; bands: LogBand[]; record: LogRow[]; px: number; bottom: number }
+/** px は「今夜」の字と帯の名、careerPx は通算の文（どの段も同じ大きさ） */
+export interface LogBand { band: ResultBand; y: number; h: number; px: number; careerPx: number }
+/** barW は通算の棒の幅（どの段も同じ。今夜の点が一番多い段の右に収まる分） */
+export interface ResultLog { sheet: Box; left: Box; right: Box; night: LogRow[]; bands: LogBand[]; barW: number; record: LogRow[]; px: number; bottom: number }
 
+/** 任務の経過とくわしい記録の字の上限 */
+export const LOG_PX_MAX = 24;
 /** 行の高さ（小さい字は少し詰める） */
 const lhOf = (px: number): number => px * (px <= 17 ? 1.24 : 1.3);
+
+interface Item { row: ResultRow; lines: string[]; px: number; lh: number; /** 並べた行の左 1・右 2（0 = 1 行に 1 つ） */ side: 0 | 1 | 2 }
+
+/** 1 つの行の字と折り返し。1 割まで小さくして行の数が減るなら小さく。折ると 2 行目が短く余る時と、詰まった夜（字が 20 px・艇の行は 22 px より小さい）は、縮めて 1 行に入るなら 1 行に
+ * （0.84 倍まで＝隣の行と字の大きさをそろえる。詰まった夜の艇の行だけ 0.76 倍まで） */
+function itemOf(row: ResultRow, px: number, tw: number, m: Measure): Item {
+  const bold = row.kind === 'lead';
+  const big = bold ? Math.max(px, Math.min(U.LOG_LEAD_PX, Math.floor((U.LOG_LEAD_PX * tw) / m(row.text, U.LOG_LEAD_PX, true)))) : px;
+  const one = Math.floor((big * tw) / m(row.text, big, bold));
+  const f = fitOrWrap(row.text, big, Math.max(16, Math.ceil(big * 0.9)), tw, m, bold);
+  const boat = row.kind === 'boat';
+  const packed = px < (boat ? 22 : 20);
+  const tight = f.lines.length === 2 && one >= 16 && one >= big * (boat && packed ? 0.76 : 0.84) && (packed || m(f.lines[1]!, f.px, bold) < tw * 0.3);
+  const fit = tight ? { px: one, lines: [row.text] } : f;
+  return { row, lines: fit.lines, px: fit.px, lh: lhOf(fit.px), side: 0 };
+}
+
 /** 行を箱へ流す（短い静かな行「来ず」は 2 つ並べる）。余った高さは行の間へ（上限 max） */
 function flow(rows: readonly ResultRow[], b: Box, px: number, m: Measure, max: number): { rows: LogRow[]; need: number; bottom: number } {
-  const tw = b.w - U.LOG_ICON_W;
   const half = b.w / 2 - U.LOG_ICON_W - 8;
-  const items: { row: ResultRow; lines: string[]; px: number; lh: number; side: 0 | 1 | 2 }[] = [];
+  const items: Item[] = [];
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i]!;
     const n = rows[i + 1];
     if (n && r.quiet && n.quiet && m(r.text, px) <= half && m(n.text, px) <= half) {
-      for (const [q, side] of [[r, 1], [n, 2]] as const) items.push({ row: q, lines: [q.text], px, lh: lhOf(px), side });
+      items.push({ row: r, lines: [r.text], px, lh: lhOf(px), side: 1 }, { row: n, lines: [n.text], px, lh: lhOf(px), side: 2 });
       i++;
       continue;
     }
-    const big = r.kind === 'lead' ? Math.max(px, Math.min(U.LOG_LEAD_PX, Math.floor((U.LOG_LEAD_PX * tw) / m(r.text, U.LOG_LEAD_PX, true)))) : px;
-    const bold = r.kind === 'lead';
-    // 1 割まで小さくして行の数が減るなら小さく。折ると最後の行が短く余る（幅の 3 割より短い＝「612 秒」だけ）なら、縮めて 1 行に（0.84 倍まで＝隣の行と字の大きさをそろえる。艇の行だけ 0.76 倍）
-    let f = fitOrWrap(r.text, big, Math.max(16, Math.ceil(big * 0.9)), tw, m, bold);
-    if (f.lines.length === 2) {
-      const one = Math.floor((big * tw) / m(r.text, big, bold));
-      if (one >= 16 && one >= big * (r.kind === 'boat' ? 0.76 : 0.84) && m(f.lines[1]!, f.px, bold) < tw * 0.3) f = { px: one, lines: [r.text] };
-    }
-    items.push({ row: r, lines: f.lines, px: f.px, lh: lhOf(f.px), side: 0 });
+    items.push(itemOf(r, px, b.w - U.LOG_ICON_W, m));
   }
   let sum = 0;
   let slots = 0;
-  for (const it of items) if (it.side !== 1) { sum += it.lines.length * it.lh;
-  slots++; }
+  for (const it of items) {
+    if (it.side === 1) continue;
+    sum += it.lines.length * it.lh;
+    slots++;
+  }
   const gap = Math.max(0, Math.min(max, (b.h - sum) / Math.max(1, slots)));
   let y = b.y + gap / 2;
   const out: LogRow[] = [];
@@ -49,10 +63,15 @@ function flow(rows: readonly ResultRow[], b: Box, px: number, m: Measure, max: n
   return { rows: out, need: sum + slots * (px <= 16 ? 2 : 5), bottom: y - gap / 2 };
 }
 
-/** 通算の棒の幅と、1 段の中の字（通算のある段は 2 行: 上に今夜・点・棒、下に通算の文）。段が低い夜は 16 px */
-export const BAND_X = 134;
-export const bandBarW = (w: number): number => Math.min(220, w - BAND_X - 262);
-const bandPx = (h: number): number => (h >= 46 ? 18 : 16);
+/** 距離帯の段の中の x（帯の名の右）と、今夜の数から点までの余白・点の送り */
+export const BAND_X = 146;
+export const BAND_DOT = { gap: 14, min: 72, pitch: 17 } as const;
+/** 段の高さ: 通算のある段（上に今夜・点・棒、下に通算の文の 2 行）と、今夜だけの段 */
+const BAND_H = { career: 66, plain: 46 };
+/** 段の中の字（21 px から 16 px。通算のある段は 2 行が入る大きさ） */
+const bandPx = (h: number, career: boolean): number => Math.max(16, Math.min(21, Math.floor((h - 2) / (career ? 2.44 : 1.8))));
+/** 段の高さの下限（文の字が大きい間は段も詰めない＝命中率を合わせる根拠の数を小さくしない。CLAUDE.md §9） */
+const bandMinH = (px: number, career: boolean): number => (career ? (px <= 17 ? 38 : px <= 19 ? 50 : 60) : px <= 19 ? 26 : 40);
 
 function place(W: number, night: readonly ResultRow[], bands: readonly ResultBand[], record: readonly ResultRow[], m: Measure): ResultLog {
   const sheet: Box = { x: U.M, y: U.SHEET_Y, w: W - 2 * U.M, h: U.SHEET_H };
@@ -64,16 +83,24 @@ function place(W: number, night: readonly ResultRow[], bands: readonly ResultBan
   const career = bands.some((b) => b.career !== '');
   const n = bands.length;
   const head = n ? 8 : 0;
-  for (let px = 21; ; px--) {
+  for (let px = LOG_PX_MAX; ; px--) {
     const l = flow(night, left, px, m, 22);
-    let bh = n === 0 ? 0 : career ? 58 : 40;
-    const min = career ? (px <= 17 ? 38 : 46) : 26;
+    let bh = n === 0 ? 0 : career ? BAND_H.career : BAND_H.plain;
     const rec = (k: number): ReturnType<typeof flow> => flow(record, { ...right, y: right.y + n * k + head, h: right.h - n * k - head }, px, m, 22);
     let r = rec(bh);
-    while (n && bh > min && n * bh + head + r.need > h) { bh -= 2;
-    r = rec(bh); }
+    while (n && bh > bandMinH(px, career) && n * bh + head + r.need > h) {
+      bh -= 2;
+      r = rec(bh);
+    }
     if ((l.need <= h && n * bh + head + r.need <= h) || px <= 16) {
-      return { sheet, left, right, night: l.rows, bands: bands.map((band, i) => ({ band, y: right.y + i * bh, h: bh, px: bandPx(bh) })), record: r.rows, px, bottom: Math.max(l.bottom, r.bottom) };
+      const bp = bandPx(bh, career);
+      const wide = Math.max(1, ...bands.map((b) => m(b.career, 20)));
+      const careerPx = Math.max(16, Math.min(bp - 1, Math.floor((20 * (cw - BAND_X)) / wide)));
+      const dots = Math.max(0, ...bands.map((b) => Math.max(m(b.tonight, bp, true) + BAND_DOT.gap, BAND_DOT.min) + (b.hits + b.duds + b.misses) * BAND_DOT.pitch));
+      return {
+        sheet, left, right, night: l.rows, record: r.rows, px, bottom: Math.max(l.bottom, r.bottom), barW: Math.min(220, cw - BAND_X - dots - 12),
+        bands: bands.map((band, i) => ({ band, y: right.y + i * bh, h: bh, px: bp, careerPx })),
+      };
     }
   }
 }

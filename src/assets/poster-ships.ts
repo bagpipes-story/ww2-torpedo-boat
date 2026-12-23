@@ -213,6 +213,9 @@ export function paintShip(ctx: PosterCtx, s: PosterShip, p: PosterPalette, rim =
   ctx.restore();
 }
 
+/** 航跡が薄れ切るまでの幅 px（wakeFade の艇だけ） */
+const WAKE_FADE_W = 70;
+
 /** 船首の波としぶき・船尾の白い筋（wake 0〜1）。艇の手前に描く */
 export function paintWake(ctx: PosterCtx, s: PosterShip, p: PosterPalette, seed: number): void {
   const w = s.wake ?? 0;
@@ -232,7 +235,7 @@ export function paintWake(ctx: PosterCtx, s: PosterShip, p: PosterPalette, seed:
   const dots = (n: number, f: (k: number) => [number, number, number, number, number]): void => {
     for (let i = 0; i < n; i++) {
       const [x, y, rx, ry, a] = f(i / n);
-      ctx.fillStyle = rgba(foam, a);
+      ctx.fillStyle = rgba(foam, s.wakeFade === undefined ? a : a * Math.max(0.12, Math.min(1, (s.x + s.dir * x * L - s.wakeFade) / WAKE_FADE_W)));
       ctx.beginPath();
       ctx.ellipse(x * L, y * L, Math.max(0.6, rx * L), Math.max(0.5, ry * L), 0, 0, 6.29);
       ctx.fill();

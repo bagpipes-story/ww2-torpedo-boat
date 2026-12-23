@@ -11,8 +11,10 @@ export function revealPlan(r: RevealIn): RevealPlan {
   const step = Math.min(190, 1000 / n);
   const cells: number[] = [];
   let t = cell0;
-  for (const v of r.values) { cells.push(t);
-  t += v > 0 ? step : 45; }
+  for (const v of r.values) {
+    cells.push(t);
+    t += v > 0 ? step : 45;
+  }
   const total = t + 30;
   return {
     curtain: r.achieved ? 700 : 1200, word: [0, second], wordMs: two ? 200 : 850, glow0: second, glowMs: 1100, rule: second + 110,

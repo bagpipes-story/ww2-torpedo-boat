@@ -5,21 +5,7 @@
 // v0.13.5: 後から見た目の組を替えられる（setSkin）・center 揃えの 2 行目は '\n' で 2 行以上にできる（出撃準備の 2 択のボタン。1 行の 2 行目は今までの置き方のまま）。
 import Phaser from 'phaser';
 import { DEPTH, GAME_WIDTH, HUD_MARGIN } from '../config/game-config';
-import {
-  MENU_DISABLED_ALPHA,
-  MENU_FILL_ALPHA,
-  MENU_FILL_COLOR,
-  MENU_FILL_PRESSED_ALPHA,
-  MENU_INPUT_DELAY_MS,
-  MENU_PAD_X,
-  MENU_PAD_Y,
-  MENU_SELECTED_COLOR,
-  MENU_SELECTED_STROKE_PX,
-  MENU_STROKE_ALPHA,
-  MENU_STROKE_PX,
-  MENU_SUB_PX,
-  MENU_TWO_LINE_DY,
-} from '../config/menu-config';
+import { MENU_DISABLED_ALPHA, MENU_FILL_ALPHA, MENU_FILL_COLOR, MENU_FILL_PRESSED_ALPHA, MENU_INPUT_DELAY_MS, MENU_PAD_X, MENU_PAD_Y, MENU_SELECTED_COLOR, MENU_SELECTED_STROKE_PX, MENU_STROKE_ALPHA, MENU_STROKE_PX, MENU_SUB_PX, MENU_TWO_LINE_DY } from '../config/menu-config';
 import { HUD_COLOR, HUD_COLOR_STRONG, HUD_FONT_DEBUG_PX, hudTextStyle } from '../config/ui-config';
 import { EN_FIT_MIN_SCALE } from '../config/lang-config';
 import type { TitleSkin } from '../config/title-layout-config';

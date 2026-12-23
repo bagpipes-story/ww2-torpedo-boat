@@ -6,22 +6,22 @@ export const RESULT_UI = {
   REASON_PX: 29, REASON_MIN: 24, REASON_CUT_MIN: 22, REASON_LH: 1.24, WHEN_PX: 18, WHEN_H: 30,
   TEXT_PX: 20, TEXT_LH: 26, ICON_W: 28, GAP_MAX: 20, GAP_MIN: 4,
   TROPHY_H: 48, TROPHY_PX: 22, TROPHY_CUP: 46,
-  FACT_BOTTOM: 390,
-  GAUGE_Y: 402, GAUGE_DX: [0, 158, 424, 550], GAUGE_DX_EN: [0, 158, 438, 564], GAUGE_BAR: [128, 238, 96, 0],
+  FACT_BOTTOM: 392,
+  GAUGE_Y: 412, GAUGE_DX: [0, 158, 424, 550], GAUGE_DX_EN: [0, 158, 438, 564], GAUGE_BAR: [128, 238, 96, 0],
   STRIP_Y: 484, STRIP_H: 112, TOTAL_W: 320,
-  BTN_Y: 608, BTN_H: 88, BTN_W: 320, LOG_W: 320, BTN_PX: 32, LOG_BTN_PX: 28, BTN_SUB_PX: 18, BTN_SUB_DY: 6,
+  BTN_Y: 608, BTN_H: 88, BTN_W: 320, LOG_W: 320, BTN_PX: 32, LOG_BTN_PX: 28, BTN_SUB_PX: 18,
   REWARD_Y: 60, REWARD_H: 52, REWARD_PX: 24,
-  SHEET_Y: 50, SHEET_H: 546, SHEET_PAD: 24, LOG_GAP: 40, LOG_TOP: 98, LOG_ICON_W: 32, LOG_LEAD_PX: 25,
+  SHEET_Y: 50, SHEET_H: 546, SHEET_PAD: 24, LOG_GAP: 40, LOG_TOP: 98, LOG_ICON_W: 32, LOG_LEAD_PX: 27,
 } as const;
 
 /** 字と形の色 */
 export const RESULT_COL = {
-  strong: '#e6eef7', soft: '#9fb3c8', amber: '#ffc66b', blue: '#8fc8ff', warn: '#ff8a7a', cond: '#ffc3b8', gold: '#f0cd63', kpi: '#e8d48a',
+  strong: '#e6eef7', soft: '#9fb3c8', amber: '#ffc66b', warn: '#ff8a7a', cond: '#ffc3b8', gold: '#f0cd63', kpi: '#e8d48a',
   /** 判定の語の縦のぼかし（上・中・下）と、その下の線 */
   word: { achieved: ['#fffdf2', '#ffe3a6', '#f3a53a'], unmet: ['#ffe6df', '#ff9a8b', '#c43a30'] },
   wordGlow: 'rgba(255,146,48,0.5)',
   rule: { achieved: 0xffbe6e, unmet: 0xe25c50 },
-  glass: 0x071220, glassA: 0.74, sheet: 0x050c16, sheetA: 0.94, stroke: 0x8fc8ff, strokeA: 0.42,
+  glass: 0x071220, glassA: 0.74, sheet: 0x050c16, sheetA: 0.985, stroke: 0x8fc8ff, strokeA: 0.42,
 } as const;
 
 /** 行の頭の小さい絵（assets/result-icons が描く） */

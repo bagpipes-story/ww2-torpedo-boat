@@ -162,10 +162,12 @@ export function paintShoal(ctx: PosterCtx, p: PosterPalette, b: PosterShip, seed
     ctx.fillStyle = rgba(p.seaGlint, 0.14 + 0.5 * rnd());
     dab(ctx, b.x + (u - 0.5) * b.len * 1.12, y + 3 + 8 * rnd() * rnd(), 4 + 15 * rnd(), 0.8 + 2.2 * rnd());
   }
-  for (const [dy, w, a] of [[22, 330, 0.34], [38, 420, 0.24]] as const) for (let i = 0; i < 120; i++) {
-    const u = rnd() * 2 - 1;
-    ctx.fillStyle = rgba(p.seaGlint, a * (0.3 + 0.7 * rnd()) * (1 - u * u));
-    dab(ctx, b.x + 40 + u * w, y + dy + 7 * Math.sin(u * 5 + dy) + 3 * rnd(), 6 + 20 * rnd(), 0.8 + 1.5 * rnd());
+  for (const [dy, w, a] of [[22, 330, 0.34], [38, 420, 0.24]] as const) {
+    for (let i = 0; i < 120; i++) {
+      const u = rnd() * 2 - 1;
+      ctx.fillStyle = rgba(p.seaGlint, a * (0.3 + 0.7 * rnd()) * (1 - u * u));
+      dab(ctx, b.x + 40 + u * w, y + dy + 7 * Math.sin(u * 5 + dy) + 3 * rnd(), 6 + 20 * rnd(), 0.8 + 1.5 * rnd());
+    }
   }
 }
 
@@ -212,8 +214,10 @@ export function paintSwell(ctx: PosterCtx, p: PosterPalette, seed: number): void
 /** 雨: 風下へ傾いた細い筋（遠い雨は短く薄い）と、水平線にかかる雨の幕 */
 export function paintRain(ctx: PosterCtx, p: PosterPalette, seed: number): void {
   const rnd = posterRng(seed);
-  for (let i = 0; i < 9; i++) { const x = 560 + 1000 * rnd();
-  glow(ctx, x, 210, 120 + 90 * rnd(), p.skyMid, 0.24, 130); }
+  for (let i = 0; i < 9; i++) {
+    const x = 560 + 1000 * rnd();
+    glow(ctx, x, 210, 120 + 90 * rnd(), p.skyMid, 0.24, 130);
+  }
   ctx.lineCap = 'round';
   for (let i = 0; i < 520; i++) {
     const near = rnd() ** 2;

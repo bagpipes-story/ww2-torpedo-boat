@@ -8,7 +8,7 @@ import { RESULT_SCREEN_EN } from '../i18n/en/result';
 import { pick } from '../i18n/lang';
 import type { ResultRowKind } from './result-doc';
 import { addResultGroup, addResultIcon, addResultShapes, addResultText, box, type ResultGroup } from './result-kit';
-import { BAND_X, bandBarW, resultLog, type LogBand, type LogRow } from './result-log-layout';
+import { BAND_DOT, BAND_X, resultLog, type LogBand, type LogRow } from './result-log-layout';
 import type { Box } from './result-layout';
 import type { ResultDoc } from './result-view-data';
 import type { Measure } from './result-wrap';
@@ -40,7 +40,7 @@ export class ResultLogView {
     this.caption(lay.right, pick(RESULT_RECORD_JA, RESULT_SCREEN_EN.record));
     for (const r of lay.night) this.row(r, lay.left.w);
     for (const r of lay.record) this.row(r, lay.right.w);
-    lay.bands.forEach((b, i) => this.band(b, i, lay.right));
+    lay.bands.forEach((b, i) => this.band(b, i, lay.right, lay.barW));
   }
 
   setVisible(v: boolean): void {
@@ -68,7 +68,7 @@ export class ResultLogView {
   }
 
   /** 距離帯の 1 段: 帯の名・今夜の「命中 / 発射」と魚雷の点・通算の文と、0〜100% の棒（砂色 = 目標・白 = 通算） */
-  private band(b: LogBand, i: number, col: Box): void {
+  private band(b: LogBand, i: number, col: Box, barW: number): void {
     const q = b.band;
     const g = this.g;
     if (i > 0) g.fillStyle(PALE, 0.12).fillRect(col.x, b.y - 0.5, col.w, 1);
@@ -76,20 +76,21 @@ export class ResultLogView {
     const y = q.career === '' ? mid - b.px * 0.56 : mid - b.px * 1.2 - 1;
     const x = col.x + BAND_X;
     const hit = q.hits > 0;
-    addResultText(this.group, col.x, mid - 10.5, q.band, 18, K.strong, { blur: 0, maxW: BAND_X - 10 });
+    const namePx = Math.max(18, b.px - 1);
+    addResultText(this.group, col.x, mid - namePx * 0.58, q.band, namePx, K.strong, { blur: 0, maxW: BAND_X - 12 });
     const t = addResultText(this.group, x, y, q.tonight, b.px, hit ? '#ffffff' : K.soft, { bold: hit, blur: 0 });
     const cy = y + b.px * 0.52;
-    let dx = x + Math.max(t.width + 14, 72);
+    let dx = x + Math.max(t.width + BAND_DOT.gap, BAND_DOT.min);
     const dots = (n: number, kind: FigureKind, tint: number, a: number): void => {
-      for (let k = 0; k < n; k++, dx += 17) addResultIcon(this.group, kind, dx - 2, cy - 8, 16, 16, tint, a);
+      for (let k = 0; k < n; k++, dx += BAND_DOT.pitch) addResultIcon(this.group, kind, dx - 2, cy - 8, 16, 16, tint, a);
     };
     dots(q.hits, 'dotHit', 0x8fc8ff, 1);
     dots(q.duds, 'dotDud', 0xffc66b, 1);
     dots(q.misses, 'dotMiss', 0x9fb3c8, 0.75);
     if (q.career === '') return;
-    addResultText(this.group, x, mid + 1, q.career, Math.max(16, b.px - 1), K.kpi, { blur: 0, maxW: col.w - BAND_X });
+    addResultText(this.group, x, mid + 1, q.career, b.careerPx, K.kpi, { blur: 0, maxW: col.w - BAND_X });
     if (!q.tally) return;
-    const w = bandBarW(col.w);
+    const w = barW;
     const x0 = col.x + col.w - w;
     const [, , pct, lo, hi] = q.tally;
     g.fillStyle(0x9fb3c8, 0.24).fillRect(x0, cy - 3, w, 6);

@@ -1,5 +1,5 @@
 // Result の一枚絵（v0.13.6）: 任務の一枚絵（assets/poster-*）の空・海・陸・艇の描き方をそのまま使い、「終わり方」の場面を組む。乱数は posterRng（種から＝同じ夜の絵は同じ）。Phaser なし。
-import { RESULT_BOAT_LEN, RESULT_DAY_MISSIONS, RESULT_DRAIN, RESULT_HORIZON as H, RESULT_PALETTES, RESULT_SUN_X, RESULT_WATER_Y as WL, resultBoatKind } from '../config/result-scene-config';
+import { RESULT_BOAT_LEN, RESULT_DAY_MISSIONS, RESULT_DRAIN, RESULT_HORIZON as H, RESULT_PALETTES, RESULT_SUN_X, RESULT_TEXT_X, RESULT_WATER_Y as WL, resultBoatKind } from '../config/result-scene-config';
 import { POSTER_PALETTES, POSTERS } from '../config/title-poster-config';
 import type { PosterCtx, PosterLight, PosterPalette, PosterShip, PosterSpec } from '../config/title-poster-types';
 import type { ResultSceneKind } from '../core/result-scene-kind';
@@ -72,12 +72,57 @@ function gulls(ctx: PosterCtx, c: string): void {
   }
 }
 
+/** 運天港の壕の口 3 つ（jp_03 の達成）: 崖の裾のふぞろいな口・日の当たる側の壁・奥の暗がり・足元の岩と暗い映り。幅 1280 の画面にも 3 つとも入る所 */
+function paintCaves(ctx: PosterCtx, pal: PosterPalette, seed: number): void {
+  const rnd = posterRng(seed);
+  const y = H + 3;
+  const wall = mix(pal.land, pal.landLit, 0.16);
+  for (const [cx, w, h] of [[1190, 60, 31], [1274, 74, 37], [1356, 54, 28]] as const) {
+    const ph = [6.28 * rnd(), 6.28 * rnd()] as const;
+    // k は口の大きさの倍・dx は横のずれ
+    const mouth = (k: number, dx: number, color: string): void => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      for (let i = 0; i <= 24; i++) {
+        const a = Math.PI * (1 - i / 24);
+        const j = 1 + 0.06 * Math.sin(a * 3 + ph[0]) + 0.035 * Math.sin(a * 7 + ph[1]);
+        const px = cx + dx + Math.cos(a) * w * 0.5 * k * j;
+        const py = y - Math.sin(a) ** 0.62 * h * k * j;
+        if (i) ctx.lineTo(px, py);
+        else ctx.moveTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+    };
+    glow(ctx, cx, y - h * 0.5, w * 0.85, pal.land, 0.45, h * 1.2);
+    mouth(1, 0, rgba(wall, 1));
+    mouth(0.9, w * 0.035, rgba(mix(wall, 0x07090b, 0.62), 1));
+    mouth(0.78, w * 0.07, rgba(0x07090b, 0.97));
+    // 映り: 口の真下に、下へ細く薄くなる暗い筋
+    for (let i = 0; i < 9; i++) {
+      ctx.fillStyle = rgba(pal.seaDark, 0.42 * (1 - i / 9));
+      ctx.beginPath();
+      ctx.ellipse(cx + (rnd() - 0.5) * 6, y + 2 + i * 2.6, w * (0.46 - 0.03 * i) * (0.8 + 0.3 * rnd()), 1.4, 0, 0, 6.29);
+      ctx.fill();
+    }
+    // 足元の岩
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 5; i++) {
+        ctx.fillStyle = rgba(mix(wall, i % 2 ? 0x07090b : pal.landLit, 0.22), 1);
+        ctx.beginPath();
+        ctx.ellipse(cx + side * (w * 0.5 + 8 * rnd() - 5), y + 1, 2.5 + 3.5 * rnd(), 1.5 + 2.5 * rnd(), 0, Math.PI, 0);
+        ctx.fill();
+      }
+    }
+  }
+}
+
 /** 達成: 朝焼けの海を家へ帰る艇 */
 function paintHome(ctx: PosterCtx, q: Scene): void {
   const { s, pal, len, id } = q;
   gulls(ctx, rgba(pal.hull, 0.8));
   const shelter = id === 'jp_03';
-  if (shelter) [[1290, 58, 44], [1390, 66, 50], [1494, 58, 44]].forEach(([x, w, h]) => paintBackFx(ctx, { t: 'cave', x: x!, y: H + 4, w: w!, h: h! }, pal, 1));
+  if (shelter) paintCaves(ctx, pal, s.seed + 240);
   if (id === 'us_07') {
     const d: PosterShip = { kind: 'dd_us', x: 1296, y: H + 12, len: 218, dir: -1, far: 0.34 };
     paintShip(ctx, d, pal);
@@ -88,7 +133,7 @@ function paintHome(ctx: PosterCtx, q: Scene): void {
     paintShip(ctx, b, pal, pal.rim, 0.9);
     paintWake(ctx, b, pal, s.seed + 301);
   }
-  const b: PosterShip = { kind: resultBoatKind(id), x: 1120, y: WL, len, dir: 1, tilt: shelter ? 0.005 : 0.04, wake: shelter ? 0.16 : 0.72 };
+  const b: PosterShip = { kind: resultBoatKind(id), x: 1120, y: WL, len, dir: 1, tilt: shelter ? 0.005 : 0.04, wake: shelter ? 0.16 : 0.72, wakeFade: RESULT_TEXT_X };
   paintShip(ctx, b, pal, pal.rim, 0.95);
   paintWake(ctx, b, pal, s.seed + 300);
 }
@@ -135,8 +180,10 @@ function paintAlone(ctx: PosterCtx, q: Scene): void {
   const k = kind === 'adrift' ? 0.74 : 1;
   const y = kind === 'adrift' ? WL - 34 : WL;
   const b: PosterShip = { kind: resultBoatKind(id), x: kind === 'adrift' ? 1196 : 1136, y, len: len * k, dir: 1, tilt: kind === 'cold' ? 0.02 : -0.012, wake: kind === 'cold' ? 0.34 : 0 };
-  if (kind === 'grounded') { paintShoal(ctx, pal, { ...b, tilt: 0.085, y: y - 4 }, s.seed + 700);
-  return; }
+  if (kind === 'grounded') {
+    paintShoal(ctx, pal, { ...b, tilt: 0.085, y: y - 4 }, s.seed + 700);
+    return;
+  }
   if (kind === 'adrift') {
     const rnd = posterRng(s.seed + 720);
     for (let i = 0; i < 16; i++) {
@@ -186,7 +233,9 @@ export function paintResultGlow(ctx: PosterCtx, id: string, kind: ResultSceneKin
   const x = RESULT_SUN_X;
   glow(ctx, x, H + 2, 780, 0xff7a40, 0.38 * a, 200);
   glow(ctx, x, H + 1, 460, 0xff9c54, 0.44 * a, 70);
-  glow(ctx, x, H, 230, 0xffcf8e, 0.62 * a, 20);
-  glow(ctx, x, H, 96, 0xfff0cc, 0.7 * a, 8);
+  if (id !== 'us_07') { // 水平線の芯。沖の駆逐艦がそこにいる任務では描かない（足し算の光で船体が白く抜ける）
+    glow(ctx, x, H, 230, 0xffcf8e, 0.62 * a, 20);
+    glow(ctx, x, H, 96, 0xfff0cc, 0.7 * a, 8);
+  }
   glow(ctx, x - 10, H + 64, 340, 0xff9a58, 0.24 * a, 92); // 海への照り返し
 }

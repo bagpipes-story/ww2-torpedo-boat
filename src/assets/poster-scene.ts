@@ -209,8 +209,10 @@ export function seaSteps(ctx: PosterCtx, s: PosterSpec, p: PosterPalette, cuts: 
       y += 3 + 11 * t;
     }
   };
-  return [...cuts, 1].map((c, i) => () => { if (i === 0) base();
-  rows(h + depth * c); });
+  return [...cuts, 1].map((c, i) => () => {
+    if (i === 0) base();
+    rows(h + depth * c);
+  });
 }
 
 /** 波の 1 筋（両端が細い） */

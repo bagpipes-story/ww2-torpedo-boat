@@ -1,7 +1,7 @@
 // Result の表の面の置き方（v0.13.6。純粋な関数。W は 1280〜1584・高さ 720。論理 px）。字の幅は measure で受け取る（画面では作った Text の幅、tests では ui/evac-text の jaWidthPx）。
 import { RESULT_UI as U } from '../config/result-layout-config';
 import { bare, type ResultHead, type ResultPoint } from './result-doc';
-import { evenLines, fitOrWrap, type Measure } from './result-wrap';
+import { fitOrWrap, type Measure } from './result-wrap';
 
 export interface Box { x: number; y: number; w: number; h: number }
 const NEAR_GAP = 26;
@@ -12,7 +12,7 @@ export function resultButtons(W: number): { list: Box; log: Box; retry: Box } {
 
 export type FactKind = 'cond' | 'lead' | 'state' | 'near';
 export interface ColumnLine { kind: FactKind; text: string; x: number; y: number; icon: boolean; px: number; /** 前の行の右に続く */ joined?: boolean }
-export interface ResultColumn { word: number; ruleY: number; reasonPx: number; reason: { text: string; y: number }[]; when: Box | null; trophyY: number; lines: ColumnLine[]; bottom: number; gap: number; dropped: number }
+export interface ResultColumn { word: number; ruleY: number; reasonPx: number; reason: { text: string; y: number }[]; when: Box | null; trophyY: number; lines: ColumnLine[]; bottom: number; gap: number; /** 落とした事の数 */ dropped: number }
 export interface ColumnIn { en: boolean; head: ResultHead; cond: string; trophy: string; lead: string; state: string; near: string }
 
 /** 終わりの理由: 1 行（29 → 24 px）。入らなければ括弧の前で 2 行（22 px まで。「Enemy fleet gone / (friendly skies · no return needed)」）、それでも入らなければふつうの折り返し */
@@ -25,7 +25,7 @@ function reasonLines(text: string, w: number, m: Measure): { px: number; lines: 
   return f;
 }
 
-/** 左の列: 語 → 線 → 理由と「夜明け後 N 秒」の札 → 達成の条件か杯 → 本文の頭・艦の行・帰投地点まで。間は 20 px から 4 px まで詰め、なお入らなければ後ろの行を落とす（戦闘記録には必ずある） */
+/** 左の列: 語 → 線 → 理由と「夜明け後 N 秒」の札 → 達成の条件か杯 → 本文の頭・艦の行・帰投地点まで。間は 20 px から 4 px まで詰め、なお入らなければ後ろの事を丸ごと落とす（今の終わりの理由ではどの夜も落ちない＝tests/result-layout。戦闘記録には必ずある） */
 export function resultColumn(d: ColumnIn, m: Measure): ResultColumn {
   const word = U.WORD_Y + (d.en ? 8 : 0);
   const ruleY = word + (d.en ? U.WORD_H_EN : U.WORD_H) + 2;
@@ -36,7 +36,7 @@ export function resultColumn(d: ColumnIn, m: Measure): ResultColumn {
   const groups: ColumnLine[][] = [];
   const line = (kind: FactKind, text: string, first: boolean, px: number = U.TEXT_PX): ColumnLine => ({ kind, text, x: U.X + U.ICON_W, y: 0, icon: first, px });
   const flow = (kind: FactKind, text: string): ColumnLine[] => {
-    const f = evenLines(fitOrWrap(text, U.TEXT_PX, 18, tw, m), text, tw, m);
+    const f = fitOrWrap(text, U.TEXT_PX, 18, tw, m);
     return f.lines.map((s, i) => line(kind, s, i === 0, f.px));
   };
   if (d.cond) groups.push(flow('cond', d.cond));
@@ -61,21 +61,30 @@ export function resultColumn(d: ColumnIn, m: Measure): ResultColumn {
     const when = d.head.when ? { x: U.X + m(last.text, r.px, true) + 14, y: last.y + r.px * 0.58 - U.WHEN_H / 2, w: whenW - 14, h: U.WHEN_H } : null;
     y += gap - 4;
     let trophyY = 0;
-    if (d.trophy) { trophyY = y;
-    y += U.TROPHY_H + gap; }
-    const lines: ColumnLine[] = [];
-    for (const g of groups) { for (const l of g) {
-      if (l.joined) y -= U.TEXT_LH;
-      lines.push({ ...l, y });
-      y += U.TEXT_LH;
+    if (d.trophy) {
+      trophyY = y;
+      y += U.TROPHY_H + gap;
     }
-    y += gap; }
-    const bottomOf = (): number => { const l = lines[lines.length - 1]!;
-    return l.y + l.px; };
+    const lines: ColumnLine[] = [];
+    for (const g of groups) {
+      for (const l of g) {
+        if (l.joined) y -= U.TEXT_LH;
+        lines.push({ ...l, y });
+        y += U.TEXT_LH;
+      }
+      y += gap;
+    }
+    const bottomOf = (): number => lines[lines.length - 1]!.y + lines[lines.length - 1]!.px;
     if (bottomOf() <= U.FACT_BOTTOM || gap <= U.GAP_MIN) {
+      // 1 つの事（絵のある行から次の絵のある行の前まで）ごと落とす＝文の途中で切れない
       let dropped = 0;
-      while (lines.length > 1 && bottomOf() > U.FACT_BOTTOM) { lines.pop();
-      dropped++; }
+      while (bottomOf() > U.FACT_BOTTOM) {
+        let head = lines.length - 1;
+        while (head > 0 && !lines[head]!.icon) head--;
+        if (head === 0) break;
+        lines.length = head;
+        dropped++;
+      }
       return { word, ruleY, reasonPx: r.px, reason, when, trophyY, lines, bottom: bottomOf(), gap, dropped };
     }
   }

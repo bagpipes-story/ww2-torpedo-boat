@@ -1,5 +1,5 @@
 // Result の行の英語（v0.11.0 S3b）: ui/result-lines の見出し・スコア・得点の内訳・得点の後の節の行と、ui/result-heading・ui/hud-lines の seaplaneResultLine の英語。
-// 日本語と同じ分かれ・同じ数・同じ順（大きさと色は scene が両方に同じ物を当てる）。句は i18n/en/result。scene（scenes/result-scene）が isEn() ? 英語 : 日本語 で選ぶ。
+// 日本語と同じ分かれ・同じ数・同じ順。句は i18n/en/result。isEn() ? 英語 : 日本語 で選ぶのは ui/result-view-data の buildResultDoc（v0.13.6。置き方・絵・色はその先で両方に同じ物）。
 // 任務の固有の枝（救助 us_07 の頭・時の行、僚艇 us_01 の行、退避 jp_03 の得点と時の行、揚陸 jp_04 の頭）は S4b・S5 まで日本語の関数へ渡す（英語の画面にまだ日本語が出る所）。
 // 米PT・輸送隊（jp_01・jp_05）の頭は v0.11.0 S4a から英語（ui/pt-lines-en・ui/convoy-lines-en）。Phaser・DOM を読まない（tests から型検査ごと読める）。
 import { FF_IDLE, FF_OUT_GAVE_UP, FF_OUT_IDENTIFIED } from '../core/friendly';

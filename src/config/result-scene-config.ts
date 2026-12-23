@@ -6,6 +6,8 @@ export const RESULT_HORIZON = 276;
 export const RESULT_WATER_Y = 426;
 /** 日の昇る所（水平線の下。光だけを描き、日の丸も光の筋も描かない＝旭日の意匠に見せない） */
 export const RESULT_SUN_X = 1300;
+/** 艇の様子の字の右端（幅 1280 の画面。航跡をここまでに薄く） */
+export const RESULT_TEXT_X = 822;
 /** 自艇の長さ px（米の艇・日本の艇） */
 export const RESULT_BOAT_LEN = { us: 470, jp: 410 } as const;
 /** 昼の任務（空の色を任務の一枚絵から取る） */

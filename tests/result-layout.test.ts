@@ -8,10 +8,12 @@ import { RESULT_SCREEN_EN } from '../src/i18n/en/result';
 import { setLang } from '../src/i18n/lang';
 import { jaWidthPx } from '../src/ui/evac-text';
 import { bare } from '../src/ui/result-doc';
+import { REASON_LABEL } from '../src/ui/result-heading';
 import { resultButtons, resultColumn, resultStoreLines, resultStrip } from '../src/ui/result-layout';
-import { BAND_X, bandBarW, resultLog, type LogRow } from '../src/ui/result-log-layout';
+import { BAND_DOT, BAND_X, LOG_PX_MAX, resultLog, type LogRow } from '../src/ui/result-log-layout';
+import type { MissionResult } from '../src/ui/mission-result';
 import { buildResultDoc, type ResultDoc } from '../src/ui/result-view-data';
-import { evenLines, fitOrWrap, wrapText } from '../src/ui/result-wrap';
+import { fitOrWrap, wrapText } from '../src/ui/result-wrap';
 import { NIGHT_IDS, NIGHT_MODES, busiest, marked, night } from './result-nights-kit';
 
 afterEach(() => setLang('ja'));
@@ -32,14 +34,13 @@ function cases(): Case[] {
 const CASES = cases();
 
 describe('表の面（ui/result-layout）', () => {
-  it('左の列: 語の下に理由・条件か杯・行が重ならずに並び、艇の様子（y 402）の上で終わる。写した夜はどの行も落ちない', () => {
-    let dropped = 0;
-    for (const { label, d, kind } of CASES) {
+  it('左の列: 語の下に理由・条件か杯・行が重ならずに並び、艇の様子（y 412）の 20 px 上で終わる。どの夜もどの行も落ちない', () => {
+    expect(U.GAUGE_Y - U.FACT_BOTTOM).toBe(20);
+    for (const { label, d } of CASES) {
       const c = resultColumn(d, m);
       expect(c.bottom, label).toBeLessThanOrEqual(U.FACT_BOTTOM);
       expect(c.gap, label).toBeGreaterThanOrEqual(U.GAP_MIN);
-      if (kind !== 'busiest') expect(c.dropped, label).toBe(0);
-      if (c.dropped > 0) { dropped++; expect(d.en && /帰投|home/.test(d.near), label).toBe(true); expect(c.dropped, label).toBe(1); }
+      expect(c.dropped, label).toBe(0);
       expect(c.reasonPx, label).toBeGreaterThanOrEqual(c.reason.length > 1 ? U.REASON_CUT_MIN : U.REASON_MIN);
       if (c.reason.length > 1) expect(c.reason[1]!.text, label).toMatch(/^[（(]/); // 2 行になる理由は括弧の前で折る
       expect(c.reason.length, label).toBeLessThanOrEqual(2);
@@ -55,7 +56,34 @@ describe('表の面（ui/result-layout）', () => {
         y = l.y + l.px;
       }
     }
-    expect(dropped).toBeLessThanOrEqual(8); // 作り物の一番多い夜の英語 jp_04・jp_05 の「帰投地点まで」だけ（戦闘記録にはある）
+  });
+  it('帰れなかった夜は、終わりの理由・夜明けの前後・米PT の行方のどの組でも「帰投地点まで」が出る。入らない時は後ろの事を丸ごと落とす（文の途中で切れない）', () => {
+    let seen = 0;
+    const ended = (Object.keys(REASON_LABEL) as MissionResult['reason'][]).filter((x) => x !== 'returned' && x !== 'cleared');
+    for (const id of NIGHT_IDS) for (const en of [false, true]) for (const reason of ended) for (const dawn of [false, true]) for (const pt of [[1, 1, 1], [1, 0, 1], [0, 1, 1], [2, 0, 0], [0, 0, 2]] as const) {
+      setLang(en ? 'en' : 'ja');
+      const r = busiest(id, 'lost', en);
+      if (!r.pt && pt[0] + pt[1] < 2) continue; // 米PT のいない任務は 1 通り
+      Object.assign(r, { reason });
+      Object.assign(r.dawn, { reached: dawn, caughtOutside: dawn });
+      if (r.pt) Object.assign(r.pt, { sunk: pt[0], retired: pt[1], alive: pt[2] });
+      const d = buildResultDoc(r, gameData);
+      const c = resultColumn(d, m);
+      const label = `${id} ${en ? 'en' : 'ja'} ${reason} ${dawn} ${pt.join()}`;
+      expect([c.dropped, c.bottom <= U.FACT_BOTTOM], label).toEqual([0, true]);
+      if (d.near) expect(c.lines.filter((l) => l.kind === 'near').map((l) => l.text).join(' '), label).toBe(d.near);
+      seen++;
+    }
+    expect(seen).toBeGreaterThan(1000);
+    setLang('ja');
+    const long = 'あ'.repeat(70);
+    const c = resultColumn({ en: false, head: { word: '任務未達', reason: '沈没', when: '', marks: [] }, cond: long, trophy: '', lead: long, state: long, near: '帰投地点まで あと 900 m' }, m);
+    expect(c.dropped).toBeGreaterThan(0);
+    expect(c.bottom).toBeLessThanOrEqual(U.FACT_BOTTOM);
+    for (const kind of ['cond', 'lead', 'state'] as const) {
+      const text = c.lines.filter((l) => l.kind === kind).map((l) => l.text).join('');
+      expect(['', long], kind).toContain(text);
+    }
   });
   it('任務の名と印は、上中央のビルド番号と右上のご褒美にかからない。判定の語は絵の艇（x 820〜）の手前', () => {
     for (const { label, d } of CASES) {
@@ -143,7 +171,7 @@ describe('戦闘記録（ui/result-log-layout）', () => {
       if (lastBand && l.record[0]) expect(l.record[0].y, where).toBeGreaterThanOrEqual(lastBand.y + lastBand.h);
     }
     const n = [...sizes.values()].reduce((a, b) => a + b, 0);
-    expect((sizes.get(21) ?? 0) / n).toBeGreaterThan(0.75); // ほとんどの夜は 21 px
+    expect((sizes.get(LOG_PX_MAX) ?? 0) / n).toBeGreaterThan(0.7); // ほとんどの夜は一番大きい字
   });
   it('距離帯の段: 帯の名・今夜と点・通算の文・棒がぶつからない（棒は上の行の右端・通算の文は下の行）', () => {
     let seen = 0;
@@ -153,15 +181,30 @@ describe('戦闘記録（ui/result-log-layout）', () => {
         seen++;
         const q = b.band;
         const where = `${label} W${W} ${q.band}`;
-        expect(m(q.band, 18), where).toBeLessThanOrEqual(BAND_X - 10 + 12); // 「1200-2000yd」は作る時に縮む（0.9 倍まで）
-        expect(m(q.career, Math.max(16, b.px - 1)), where).toBeLessThanOrEqual(l.right.w - BAND_X);
-        const dots = Math.max(m(q.tonight, b.px) + 14, 72) + (q.hits + q.duds + q.misses) * 17;
-        if (q.tally) expect(dots, where).toBeLessThanOrEqual(l.right.w - BAND_X - bandBarW(l.right.w));
+        expect(m(q.band, Math.max(18, b.px - 1)), where).toBeLessThanOrEqual(BAND_X - 12);
+        expect(m(q.career, b.careerPx), where).toBeLessThanOrEqual(l.right.w - BAND_X);
+        expect(b.careerPx, where).toBeGreaterThanOrEqual(16);
+        if (q.career) expect((b.px + b.careerPx) * 1.2, where).toBeLessThanOrEqual(b.h + (b.px === 16 ? 2 : 0)); // 2 行が段に入る（一番低い 38 px の段だけ字の上下の空きを使う）
+        const dots = Math.max(m(q.tonight, b.px) + BAND_DOT.gap, BAND_DOT.min) + (q.hits + q.duds + q.misses) * BAND_DOT.pitch;
+        if (q.tally) expect(dots + 12, where).toBeLessThanOrEqual(l.right.w - BAND_X - l.barW);
+        expect(l.barW, where).toBeGreaterThanOrEqual(120);
         if (i > 0) expect(b.y, where).toBeGreaterThanOrEqual(l.bands[i - 1]!.y + l.bands[i - 1]!.h - 0.01);
         expect(q.hits + q.duds + q.misses, where).toBeGreaterThan(0);
       });
     }
     expect(seen).toBeGreaterThan(100);
+  });
+  it('段が 4 つまでの写した夜は、命中率の数（今夜 21 px・通算 20 px）が v0.13.5 までの 20 px より小さくならない（CLAUDE.md §9）', () => {
+    let seen = 0;
+    for (const { label, d, kind } of CASES) for (const W of WIDTHS) {
+      if (kind !== 'recorded' || !d.bands.some((b) => b.career)) continue;
+      for (const b of resultLog(W, d, m).bands) { seen++; expect([b.px, b.careerPx], `${label} W${W}`).toEqual([21, 20]); }
+    }
+    expect(seen).toBeGreaterThan(20);
+    // 6 本を同じ距離で撃って不発もある夜でも、棒は点の右に残る
+    const r = busiest('us_02', 'lost', false);
+    r.bands = r.bands.map((b, i) => ({ ...b, shots: i === 1 ? 6 : 0, hits: i === 1 ? 3 : 0, duds: i === 1 ? 1 : 0 }));
+    expect(resultLog(1280, buildResultDoc(r, gameData), m).barW).toBeGreaterThanOrEqual(90);
   });
   it('来なかった行（味方機・敵機）は 1 行に並ぶ', () => {
     const r = night('us_02', 'ret');
@@ -188,6 +231,38 @@ describe('折り返し（ui/result-wrap）', () => {
       expect(lines.join('').replace(/[\s\u00a0・·／]/g, '')).toBe(r.text.replace(/[\s\u00a0・·／]/g, ''));
     }
   });
+  it('語の中（漢字どうし・片仮名どうし・送り仮名の前）と、名とその数の間では折らない。括弧の中は区切りと読点の後だけ', () => {
+    const cut = (text: string, w: number, px = 21): string[] => wrapText(text, px, w, m);
+    const barge = '大発の撃破 4 隻 ・ 距離 180〜460 m ・ 大発に気づかれた距離 520 m ・ 13mm の被弾 22 発（HP −44）';
+    const raid = 'Dawn +15 s · Raid: 1 wave · 2 bombs (you 1, VIP boat 1) · hits: you 0, VIP boat 1 · turns — s';
+    const raidJa = '夜明け後 15 秒 ・ 空襲 1 波 ・ 爆弾 2 発（自艇 1・僚艇 1） ・ 命中 自艇 0・僚艇 1 ・ 転舵 — 秒';
+    for (const w of [540, 612, 680]) for (const px of [18, 21, 24]) {
+      const has = (text: string, part: string): void => expect(cut(text, w, px).some((l) => l.includes(part)), `${part}: ${cut(text, w, px).join(' | ')}`).toBe(true);
+      has(barge, '距離 520 m');
+      has(barge, '13mm の被弾 22 発');
+      has(raid, 'VIP boat 1');
+      has(raidJa, '自艇 1');
+      has(raidJa, '僚艇 1）');
+    }
+    const word = (c: string): string => (/[一-龥々]/.test(c) ? 'k' : /[ァ-ヶー]/.test(c) ? 't' : c);
+    for (const { d } of CASES) for (const r of [...d.night, ...d.record, d.boat]) for (const w of [540, 680]) for (const px of [20, 24]) {
+      const lines = wrapText(r.text, px, w, m);
+      let at = 0;
+      for (let i = 0; i + 1 < lines.length; i++) {
+        const end = r.text.indexOf(lines[i]!, at) + lines[i]!.length;
+        at = r.text.indexOf(lines[i + 1]!, end);
+        const [a, b] = [r.text[end - 1]!, r.text[at]!];
+        if (at === end) expect([word(a), lines.join(' | ')], r.text).not.toEqual([word(b), lines.join(' | ')]);
+        if (at === end) expect(b, lines.join(' | ')).not.toMatch(/[ぁ-ゖ]/);
+        if (/^ ?$/.test(r.text.slice(end, at)) && !/[、,・。→／]/.test(a)) expect(b, lines.join(' | ')).not.toMatch(/\d/);
+      }
+    }
+  });
+  it('行の数は一番少なく（どの切れ目を選んでも増えない）・どうしても入らない長い語は字で折る', () => {
+    expect(wrapText('漢'.repeat(40), 20, 400, m)).toEqual(['漢'.repeat(20), '漢'.repeat(20)]);
+    expect(wrapText('あい', 20, 10, m)).toEqual(['あい']); // 1 字も入らない幅では折らない（作る時の縮めに任せる）
+    expect(wrapText('Required: See the transport finish unloading, then return', 20, 612, m)).toHaveLength(2);
+  });
   it('1 行に入れば縮めて 1 行・入らなければ折る。折った文を行の数の変わらない大きさまで大きく', () => {
     expect(fitOrWrap('短い文', 20, 18, 612, m)).toEqual({ px: 20, lines: ['短い文'] });
     const one = fitOrWrap('あ'.repeat(32), 20, 18, 612, m);
@@ -205,9 +280,7 @@ describe('短く余る最後の行（表の面）', () => {
       for (const l of resultColumn(d, m).lines) if (!l.icon) expect(m(l.text, l.px), `${label} ${l.text}`).toBeGreaterThanOrEqual(w * 0.3);
     }
     const text = 'Required: See the transport finish unloading, then return';
-    expect(fitOrWrap(text, 20, 18, w, m).lines[1]).toBe('return');
-    expect(evenLines(fitOrWrap(text, 20, 18, w, m), text, w, m)).toEqual({ px: 20, lines: ['Required: See the transport finish', 'unloading, then return'] });
-    expect(evenLines({ px: 20, lines: ['短い'] }, '短い', w, m).lines).toEqual(['短い']);
+    expect(fitOrWrap(text, 20, 18, w, m)).toEqual({ px: 20, lines: ['Required: See the transport finish', 'unloading, then return'] });
   });
 });
 

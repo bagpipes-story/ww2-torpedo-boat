@@ -65,7 +65,7 @@ export class ResultScene extends Phaser.Scene {
 
     // ボタンは任務中から押しっぱなしの指（スティック・魚雷）の離しでは反応しない（ボタンの上で新しく押した指だけ。少し待ってから受け付ける）
     const at = resultButtons(GAME_WIDTH);
-    const look = { name: RESULT_BUTTON_NAME, titlePx: RESULT_UI.BTN_PX, subPx: RESULT_UI.BTN_SUB_PX, align: 'center' as const, fitPx: TITLE_MIN_PX };
+    const look = { name: RESULT_BUTTON_NAME, titlePx: RESULT_UI.BTN_PX, subPx: RESULT_UI.BTN_SUB_PX, align: 'center' as const, stack: true, fitPx: TITLE_MIN_PX };
     const list = { ...at.list, ...look, title: pick(RESULT_LIST_JA, RESULT_BUTTONS_EN.list), skin: doc.achieved ? TITLE_SKIN_GOLD : TITLE_SKIN_GLASS, ...(doc.achieved ? { sub: pick(RESULT_LIST_SUB_JA, RESULT_SCREEN_EN.listSub) } : {}) };
     const log = { ...at.log, ...look, titlePx: RESULT_UI.LOG_BTN_PX, title: pick(RESULT_LOG_JA, RESULT_SCREEN_EN.log), sub: pick(RESULT_LOG_SUB_JA, RESULT_SCREEN_EN.logSub), skin: TITLE_SKIN_GLASS };
     const retry = { ...at.retry, ...look, title: pick(RESULT_RETRY_JA, RESULT_BUTTONS_EN.retry), sub: pick(RESULT_RETRY_SUB_JA, RESULT_BUTTONS_EN.retrySub), skin: doc.achieved ? TITLE_SKIN_GLASS : TITLE_SKIN_GOLD };
@@ -73,8 +73,6 @@ export class ResultScene extends Phaser.Scene {
     this.logButton = new MenuButton(this, log, () => this.toggleLog(), RESULT_INPUT_DELAY_MS);
     this.buttons.push(this.logButton);
     this.buttons.push(new MenuButton(this, retry, () => this.leave(r.sortie.missionId), RESULT_INPUT_DELAY_MS));
-    // 高さ 88 の中で題と 2 行目の上下の空きをそろえる（MenuButton の 2 行の間は高さ 96 のボタンの値）
-    for (const o of this.children.getAll('name', RESULT_BUTTON_NAME)) if (o instanceof Phaser.GameObjects.Text && o.style.fontSize === `${RESULT_UI.BTN_SUB_PX}px`) o.y += RESULT_UI.BTN_SUB_DY;
     for (const b of this.buttons) b.setAlpha(0);
     this.input.on(Phaser.Input.Events.POINTER_DOWN, this.onPress, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {

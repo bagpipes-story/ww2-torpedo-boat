@@ -58,6 +58,8 @@ export interface PosterShip {
   tilt?: number;
   /** 波（0 = 止まっている・1 = 全速） */
   wake?: number;
+  /** 航跡をこの x までに薄く消す（v0.13.6。Result の艇の様子の字の下に白い筋を残さない。省けば消さない） */
+  wakeFade?: number;
   /** 乗員の影と、その後ろの銃を描かない（Result の沈む艇） */
   empty?: boolean;
 }

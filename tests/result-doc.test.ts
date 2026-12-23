@@ -103,8 +103,8 @@ describe('切る・つなぐ（ui/result-doc）', () => {
     expect([splitGauge('艇 HP 92 / 100'), splitGauge('HP 92/100'), splitGauge('？')]).toEqual([['艇 HP', '92 / 100'], ['HP', '92/100'], ['', '？']]);
   });
   it('本文: KPI の色の行と距離帯は「くわしい記録」、ほかは「任務の経過」。点の数は 命中（不発を除く）・不発・外れ', () => {
-    const b = splitBody([{ text: '命中 2', color: '#w' }, { text: '発射なし', color: undefined }, { text: '400-800yd: 2 / 3（不発 1）   通算 7/11 = 64%（目標 45〜55%）', color: undefined }, { text: '通算 = 累計', color: '#k' }, { text: 'レーダー: …', color: '#k' }], [{ band: '400-800yd', shots: 3, hits: 2, duds: 1 }], '#k', '#w');
-    expect(b.night).toEqual([{ kind: 'lead', text: '命中 2', strong: true }, { kind: 'fact', text: '発射なし', strong: false }]);
+    const b = splitBody([{ text: '命中 2', color: '#w' }, { text: '発射なし', color: undefined }, { text: '400-800yd: 2 / 3（不発 1）   通算 7/11 = 64%（目標 45〜55%）', color: undefined }, { text: '通算 = 累計', color: '#k' }, { text: 'レーダー: …', color: '#k' }], [{ band: '400-800yd', shots: 3, hits: 2, duds: 1 }], '#k');
+    expect(b.night).toEqual([{ kind: 'lead', text: '命中 2' }, { kind: 'fact', text: '発射なし' }]);
     expect(b.bands).toEqual([{ band: '400-800yd', tonight: '2 / 3（不発 1）', career: '通算 7/11 = 64%（目標 45〜55%）', hits: 1, duds: 1, misses: 1, tally: [7, 11, 64, 45, 55] }]);
     expect(b.record).toEqual([{ kind: 'legend', text: '通算 = 累計' }, { kind: 'record', text: 'レーダー: …' }]);
   });
