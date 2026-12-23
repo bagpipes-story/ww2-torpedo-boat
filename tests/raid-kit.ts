@@ -40,7 +40,7 @@ export function raidDamageOff(raid: Rec): void {
 
 /**
  * v0.13.1 IP7-2b の前の data の写し: 傷みの効きを切り（raidDamageOff）、IP7-2b で帯を戻すために動かした値を前の値に
- * （旗艦の沈む本数 1 面 13 → 12・2 面 12 → 13・3 面 8 → 7・5 面 18 → 19 と、4 面の夜明けまでの秒 111 → 109。4 面の本数は 23 のまま）。
+ * （旗艦の沈む本数 1 面 13 → 12・2 面 12 → 13・3 面 8 → 7・5 面 17〔IP7-2b は 18・IP7-2d の見直しで 17〕→ 19 と、4 面の夜明けまでの秒 111 → 109。4 面の本数は 23 のまま）。
  * 倍率 1 は値を変えず、傷みで遅い護衛の規則（core/raid-damage の raidLaggingSpeedMps）も倍率 < 1 の艦だけが通るので、この写しの夜は IP7-2 の前の夜と 1 ビットも同じ
  */
 export function raidBeforeDamage(raid: Rec): void {

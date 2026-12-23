@@ -4,9 +4,13 @@
 //     （11 面からは尾で速くなった後の上限 endless.fleet_speed_max_kt）。旗艦は見ない（旗艦が遅くなれば艦隊ごと遅くなる）
 // (c) 大破の味方の艦（駆逐艦・軽巡・重巡・戦艦）は一番速い手作りの面の艦隊に付いて行ける: 最大速力 × damage.allies.heavy_speed ≥ その速さ。水上機母艦は見ない
 //     （着いていく間は遅くしない＝U-A27・記録の最大速力がもともと艦隊より遅い面がある）
+// (d) 大破の敵の護衛は位置の遊びの内に落ち着ける（v0.13.1 IP7-2d。見直しの指摘）: (b) と同じ面と艦隊の速さで、落ち着く遅れ
+//     ＝ 艦隊の速さ × (1 ÷ damage.enemy.heavy_speed − 1) ÷ enemy.station_gain_per_s（core/raid-damage の raidLaggingSpeedMps）≤ enemy.station_slack_m。
+//     超えると遊びの縁を出て位置へ戻る速さで追い付き、内でまた遅れる＝速さが脈打つ（IP7-2b で直した動きが data の書き換えで黙って戻らないように）。旗艦が全速で逃げる間は見ない
 // Phaser 非依存・window を読まない・起動時に 1 回。
 import type { RaidRules } from '../core/raid-data';
 import { raidStageRule } from '../core/raid-data';
+import { ktToMps } from '../core/units';
 import { getEnemyRecord, type GameData } from './game-data';
 import { SHIP_DAMAGE_HEAVY_FROM, SHIP_DAMAGE_MEDIUM_FROM } from './ship-damage-art-config';
 
@@ -41,5 +45,11 @@ export function checkRaidDamage(data: GameData, r: RaidRules): void {
   for (const id of [r.allies.enemyId, rf.cl.enemyId, rf.ca.enemyId, rf.bb.enemyId]) {
     const kt = getEnemyRecord(data, id).speed_max_kt;
     if (!(kt * heavyAlly >= fastestKt)) bad(`味方の艦 ${id}（最大 ${kt} kt）は大破（× damage.allies.heavy_speed ${heavyAlly}）で手作りの面の一番速い艦隊の ${fastestKt} kt に付いて行けない`);
+  }
+  // (d)（(b) の後＝付いて行けない値は (b) の文で止まる。面は手作りの面と、11 面からの尾の上限の 1 つ＝文では「11 面+」）
+  for (let n = 1; n <= H + 1; n++) {
+    const fleetKt = n <= H ? r.stages[n - 1]!.fleetSpeedKt : r.endless.fleetSpeedMaxKt;
+    const lagM = (ktToMps(fleetKt) * (1 / heavyEnemy - 1)) / r.enemy.stationGainPerS;
+    if (!(lagM <= r.enemy.stationSlackM)) bad(`${n} 面${n <= H ? '' : '+'}: 大破の護衛が位置の遊びの内に落ち着けない（落ち着く遅れ ${Math.round(lagM)} m ＝ 艦隊の ${fleetKt} kt × (1 ÷ damage.enemy.heavy_speed ${heavyEnemy} − 1) ÷ enemy.station_gain_per_s ${r.enemy.stationGainPerS} が enemy.station_slack_m ${r.enemy.stationSlackM} m を超える）`);
   }
 }

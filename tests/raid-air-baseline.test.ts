@@ -6,6 +6,7 @@
 // （0 なら前の夜と 1 ビットも同じ、を固める。IP4-4 で較正し直した 3・4 面の旗艦の沈む本数も前の値に戻す）。今の data（6 秒）の夜は IP4-4 で取った指紋 NOW で固める。
 // v0.13.1 IP7-2（ユーザーの言葉「中破と大破は速力と砲撃力に影響あっていいと思います」・殴り込みだけ）: 中破・大破の艦は遅く・砲が間遠になる＝艦が中破に達した夜は替わる。
 // S2 の前の指紋は raidBeforeOpenFire が先に呼ぶ raidBeforeDamage（倍率を 1 に・IP7-2b の較正の値を前に）の写しでそのまま通る。NOW は IP7-2c で取り直した。
+// v0.13.1 IP7-2d（見直し）: 5 面の旗艦の沈む本数を 18 → 17（6 面との差が誤差の内だった）＝NOW の 5 面だけ取り直した（ほかの面は IP7-2c の値のまま）。
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
@@ -58,7 +59,7 @@ const NOW: Readonly<Record<number, string>> = {
   2: 'db3aa63c1d2b798e',
   3: '1de0d1d4026a9b66',
   4: '4388765a081c80ce',
-  5: '7c3bcca0f2ac111a',
+  5: 'ed46a48b3749f583', // v0.13.1 IP7-2d: 5 面の旗艦の沈む本数 18 → 17（前の値は 7c3bcca0f2ac111a）
   6: 'b7ede31ab6a30310',
   7: 'c07c622ca18abdbe',
   8: 'e7b659695b7ceeba',

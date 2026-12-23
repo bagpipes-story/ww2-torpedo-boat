@@ -1,8 +1,8 @@
 // v0.13.1 IP7-2（ユーザーの要望 2026-12-22「中破と大破は速力と砲撃力に影響あっていいと思います」・範囲の答え「殴り込みだけ（推奨）」）: 殴り込みの艦の傷みの効きの data・検査・段。
-// - data/raid.json の damage の形（V-G1）と、絵の境との一致・大破の艦が艦隊に付いて行ける（V-G11）
+// - data/raid.json の damage の形（V-G1）と、絵の境との一致・大破の艦が艦隊に付いて行ける・大破の護衛が位置の遊びの内に落ち着ける（V-G11。最後の 1 つは v0.13.1 IP7-2d）
 // - 段は絵と同じ割合（中破 ⇔ 絵の中破・大破 ⇔ 絵の大破。小破は段 0）
 // - source の pin: 乱数なし・確保なし・Phaser なし・掛ける所と掛けない所
-// 世界の動き（速さ・砲の時計・変わらない時計・水上機母艦・最初の中破までの同一）は tests/raid-damage-world。倍率は写し（tests/raid-damage-kit）で見る＝今の data の値に依らない。
+// 世界の動き（速さ・砲の時計・変わらない時計・水上機母艦・最初の中破までの同一）は tests/raid-damage-world、掛からない所の動き（旋回・加速・AI と見張りの時計・弾の飛ぶ秒・縁の余白）は tests/raid-damage-unchanged。倍率は写し（tests/raid-damage-kit）で見る＝今の data の値に依らない。
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
@@ -13,7 +13,7 @@ import { RAID_TIER_BB, RAID_TIER_CA, RAID_TIER_CL, RAID_TIER_DD } from '../src/c
 import { RAID_FLAGSHIP } from '../src/core/raid-types';
 import { SHIP_DAMAGE_HEAVY, SHIP_DAMAGE_MEDIUM, lostShare, shipDamageStage } from '../src/core/ship-damage';
 import { DATA_OFF, DATA_ON, DESIGN_SIDE, RULES_OFF, RULES_ON, damageDataWith, damageWorld, hitsFor } from './raid-damage-kit';
-import { RAID_RULES } from './raid-kit';
+import { RAID_RULES, raidDamageOff, raidDataWith } from './raid-kit';
 
 type Rec = Record<string, unknown>;
 const bad = (f: (d: Rec) => void): (() => unknown) => () => validateRaid(damageDataWith(f));
@@ -37,6 +37,14 @@ describe('殴り込みの艦の傷みの効きの data（data/raid.json の dama
       }
     }
     expect([RAID_RULES.damage.mediumFrom, RAID_RULES.damage.heavyFrom]).toEqual([0.5, 0.75]);
+  });
+  it('今の data は効きを入れている（ユーザーの決め U-A28「中破と大破は速力と砲撃力に影響あっていい」）: 敵も味方も速さと砲の時計の中破・大破の倍率は 1 より小さい', () => {
+    for (const k of ['enemy', 'allies'] as const) {
+      for (const row of [RAID_RULES.damage[k].speed, RAID_RULES.damage[k].gunRate]) {
+        expect(row[RAID_DAMAGE_MEDIUM]!, k).toBeLessThan(1);
+        expect(row[RAID_DAMAGE_HEAVY]!, k).toBeLessThan(1);
+      }
+    }
   });
   it('写し: 敵は設計の値 [1, 0.8, 0.65]・[1, 0.7, 0.4]、味方は別の値 [1, 0.85, 0.7]・[1, 0.75, 0.5]（取り違えを見分ける）・8 つとも 1 の写しは [1, 1, 1]', () => {
     for (const k of ['enemy', 'allies'] as const) {
@@ -98,6 +106,27 @@ describe('Boot の検査 V-G11（config/raid-damage-data）', () => {
     // 水上機母艦（20 kt）は見ない＝0.65 × 20 = 13 kt でも通る（着いていく間は遅くしない）
     expect(RULES_ON.allies.refits.av.enemyId).toMatch(/tender/);
   });
+  it('(d) 大破の護衛が位置の遊びの内に落ち着けなければ止まる: 一番速い 8 面（18 kt）の落ち着く遅れ 約 100 m は遊び 120 m の内・遊びを 90 m に狭めるか戻る強さを 0.04 に弱めると 8 面で止まる', () => {
+    const en = RAID_RULES.enemy;
+    const lag = (kt: number): number => (((kt * 1852) / 3600) * (1 / RAID_RULES.damage.enemy.speed[RAID_DAMAGE_HEAVY]! - 1)) / en.stationGainPerS;
+    expect(Math.round(lag(18))).toBe(100);
+    expect(lag(18)).toBeLessThanOrEqual(en.stationSlackM);
+    const enemyWith = (k: string, v: number): (() => unknown) => () => validateRaid(raidDataWith((raid) => ((raid['enemy'] as Rec)[k] = v)));
+    expect(enemyWith('station_slack_m', 90)).toThrow(/V-G11: 8 面: 大破の護衛が位置の遊びの内に落ち着けない（落ち着く遅れ 100 m ＝ 艦隊の 18 kt × \(1 ÷ damage\.enemy\.heavy_speed 0\.65 − 1\) ÷ enemy\.station_gain_per_s 0\.05 が enemy\.station_slack_m 90 m を超える）/);
+    expect(enemyWith('station_slack_m', 100)).not.toThrow();
+    expect(enemyWith('station_gain_per_s', 0.04)).toThrow(/V-G11: 8 面: 大破の護衛が位置の遊びの内に落ち着けない（落ち着く遅れ 125 m/);
+    // 倍率が 1（効きを切った写し）なら遅れは 0＝遊びが狭くても通る
+    expect(() => validateRaid(raidDataWith((raid) => { raidDamageOff(raid); (raid['enemy'] as Rec)['station_slack_m'] = 5; }))).not.toThrow();
+    // 11 面からの尾（艦隊の上限 16 kt＝遅れ 約 89 m）も見る: 手作りの面をみな 14 kt 以下（遅れ 約 78 m）にして遊びを 85 m にした写しは「11 面+」（11 面からの尾）で止まる
+    const tail = (slack: number): (() => unknown) => () =>
+      validateRaid(raidDataWith((raid) => {
+        (raid['enemy'] as Rec)['station_slack_m'] = slack;
+        for (const sg of raid['stages'] as Rec[]) if ((sg['fleet_speed_kt'] as number) > 14) sg['fleet_speed_kt'] = 14;
+      }));
+    expect(RAID_RULES.endless.fleetSpeedMaxKt).toBe(16);
+    expect(tail(85)).toThrow(/V-G11: 11 面\+: 大破の護衛が位置の遊びの内に落ち着けない（落ち着く遅れ 89 m ＝ 艦隊の 16 kt/);
+    expect(tail(90)).not.toThrow();
+  });
 });
 
 describe('段は絵と同じ割合（core/raid-damage の raidDamageLevel）', () => {
@@ -136,7 +165,8 @@ describe('段は絵と同じ割合（core/raid-damage の raidDamageLevel）', (
       return raidShipDamageLevel(D, f);
     };
     expect([level(0), level(hitsFor(n, 0.5) - 1), level(hitsFor(n, 0.5)), level(hitsFor(n, 0.75) - 1), level(hitsFor(n, 0.75)), level(n - 1)]).toEqual([0, 0, 1, 1, 2, 2]);
-    if (n === 12) expect([level(5), level(6), level(8), level(9)]).toEqual([0, 1, 1, 2]);
+    // 12 本で沈む艦の名指しの例（面の本数に依らない）: 5 本は段 0・6 本で中破・8 本は中破・9 本で大破
+    expect([5, 6, 8, 9].map((h) => raidDamageLevel(D, h, 12, 1, 1))).toEqual([0, 1, 1, 2]);
     const e = w.ships.find((s) => s.index !== RAID_FLAGSHIP && s.kit.hitsToSink === 2)!;
     expect(raidShipDamageLevel(D, e)).toBe(RAID_DAMAGE_NONE);
     e.hitsTaken = 1;
@@ -195,7 +225,8 @@ describe('source の pin', () => {
   });
   it('core/raid-enemy: 命じた速さに掛けるだけで aiState に書き戻さない・砲の 3 つの組は砲の時計・探照灯・魚雷への射撃・雷撃は本当の実秒', () => {
     const src = code('src/core/raid-enemy.ts');
-    expect(src).toContain('steerShip(s.state, s.aiState.desiredHeadingDeg, s.aiState.desiredSpeedMps * dm.enemy.speed[dk]!,');
+    expect(src).toContain('steerShip(s.state, s.aiState.desiredHeadingDeg, s.aiState.desiredSpeedMps * dm.enemy.speed[dk]!, turnRateFor(s.aiState.mode, s.ai), s.ai.accelMps2, dt);');
+    expect(src).toContain('s.ai, su.bounds, realDt, w.rng.lookout);');
     expect(src).not.toMatch(/desiredSpeedMps\s*\*=/);
     expect(src.match(/updateGuns\([^\n]*\bgunDt, dt, s\.events\)/g)?.length).toBe(2);
     expect(src).not.toMatch(/updateGuns\([^\n]*\brealDt, dt/);
