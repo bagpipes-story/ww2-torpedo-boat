@@ -43,7 +43,6 @@ import { generateColumnTextures, generateDestroyerTexture, generateExtraDestroye
 import { generateTransportTexture } from '../assets/transport-art';
 import { generateAircraftTexture } from '../assets/aircraft-art';
 import { generateGunButtonTexture } from '../assets/weapon-textures';
-import { generateRainTexture } from '../assets/storm-placeholder';
 import { generateSeaTextures } from '../assets/sea-art';
 import { generateFxTextures } from '../assets/fx-art';
 import { generateEvacRingTexture, generateImpactRingTexture } from '../assets/impact-ring-placeholder';
@@ -151,7 +150,6 @@ export class BootScene extends Phaser.Scene {
     generateEvacRingTexture(this); // 空襲下の退避の輪（v0.6.11 S5。jp_03）
     generateAircraftTexture(this);
     generateAircraftTexture(this, TEXTURE_KEYS.enemyAircraft, TARGET_MARKER_COLOR); // 敵の水上機（v0.4.1）
-    generateRainTexture(this);
     generateSeaTextures(this); // 海の模様のタイル・夜明けの光・きらめき（v0.7.0 S3a。assets/sea-art。Canvas の 2D に 1 回。systems/sea-fx が使う）
     generateFxTextures(this); // 水柱・砲口炎・火球・航跡 2 枚（v0.7.0 S3b。assets/fx-art。Canvas の 2D に 1 回。SplashPool・閃光 7 か所・systems/explosion-fx・wake-fx が使う）
     // 大発（v0.4.2）: 大発の隊を持つ最初の任務の値から（遊べる任務は Boot ですべて読める）

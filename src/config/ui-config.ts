@@ -237,20 +237,7 @@ export const BOMB_SCALE_FROM = 0.6;
 export const BOMB_SCALE_TO = 1.4;
 export const PLANE_MARKER_TOP_MARGIN = HOME_MARKER_TOP_MARGIN + HUD_FONT_MARKER_PX + 20;
 /** 暴風の帯（docs/02 §6.8、v0.3.4）: 帯と前線（南の縁）は HP バーの塗りを伸ばして tint、ラベル、雨筋（世界単位。画面内を流れる）、艇の横揺れ、叩きつけの水しぶきの位置と揺れ、HUD の距離の刻み */
-export const STORM_BAND_COLOR = 0x5a6a88;
-export const STORM_BAND_ALPHA = 0.32;
-export const STORM_FRONT_COLOR = 0xa8b8d0;
-export const STORM_FRONT_ALPHA = 0.7;
-export const STORM_FRONT_WIDTH_M = 8;
 export const STORM_LABEL_FONT_PX = 32;
-export const STORM_TEXT_COLOR = '#b8c8e0';
-export const STORM_LABEL_OFFSET_M = 40;
-export const STORM_RAIN_POOL_SIZE = 40;
-export const STORM_RAIN_LENGTH_UNITS = 28;
-export const STORM_RAIN_WIDTH_UNITS = 2;
-export const STORM_RAIN_ALPHA = 0.35;
-export const STORM_RAIN_VX_MPS = 180;
-export const STORM_RAIN_VY_MPS = 520;
 export const STORM_ROLL_DEG = 5;
 export const STORM_ROLL_HZ = 0.7;
 /** 横揺れの振幅を寄せる割合（1 フレームあたり。帯の出入りで ±5° に跳ねず約 0.3 秒でなめらかに） */

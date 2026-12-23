@@ -5,6 +5,7 @@
 // v0.9.0 S1: 出撃の左に「装備: デフォルト／カスタム」（ストアが開いていて効く装着中の品がある時だけ。ui/briefing-loadout。IP1 から史実モードでも）。カスタムなら出撃に custom の印を付け、数値の行もその data で組む。
 import Phaser from 'phaser';
 import { prepareShoals, stepShoalPrep } from '../assets/shoal-art';
+import { prepareStorm, stepStormPrep } from '../assets/storm-art';
 import {
   DEBUG_RAID_OVERRIDE,
   DEPTH,
@@ -157,6 +158,7 @@ export class BriefingScene extends Phaser.Scene {
     const rec = isEn() ? briefingRecordEn(data, recJa, this.hard) : recJa; // 英語は題・場所・目的・成功・史実メモ・月の言い換え（v0.11.0 S2）
 
     prepareShoals(this, setup.mission); // 礁と浅瀬の絵を読んでいる間に作る（v0.13.2。update）
+    prepareStorm(this, setup.storm !== null); // 暴風の絵も（v0.13.4。礁の絵の後）
 
     addBuildLabel(this);
     const sub = isEn()
@@ -242,9 +244,9 @@ export class BriefingScene extends Phaser.Scene {
     });
   }
 
-  /** 礁と浅瀬の絵を 1 コマぶん進める（v0.13.2。浅瀬の無い任務・できている時は何もしない） */
+  /** 礁と浅瀬の絵（v0.13.2）を 1 コマぶん進め、できていれば暴風の絵（v0.13.4）を 1 切れ進める（無い任務・できている時は何もしない） */
   override update(): void {
-    stepShoalPrep(this);
+    if (!stepShoalPrep(this)) stepStormPrep();
   }
 
   /** 空襲の 2 択（空襲の夜に 1 回だけ。ヘッドレスからも呼べる） */

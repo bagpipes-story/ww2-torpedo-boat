@@ -29,6 +29,7 @@ import { SparkFx } from './spark-fx';
 import { StraitTerrain } from './strait-terrain';
 import { TorpedoDefenseFx, type TorpedoDefenseFxWorldView } from './torpedo-defense-fx';
 import { WakeFx, type WakeWorldView } from './wake-fx';
+import type { BoatState } from '../core/boat-motion';
 import type { WorldSetup } from './world-setup';
 
 /** 世界から読む物（MissionWorld がそのまま満たす） */
@@ -40,6 +41,8 @@ export type ArtWorldView = WakeWorldView &
   TorpedoDefenseFxWorldView & {
     readonly setup: WorldSetup;
     readonly dawn: { readonly lightStep: number };
+    /** 暴風の帯の絵（v0.13.4。帯のある任務だけ。持ち主は StormFront） */
+    readonly storm?: { updateArt(realDt: number, boat: BoatState, lightStep: number): void } | null;
     /** 命中スローの残り秒（v0.7.2 S3。音が読むだけ） */
     readonly slowMoLeftS: number;
   };
@@ -83,6 +86,7 @@ export class WorldArt {
   update(realDt: number, w: ArtWorldView): void {
     this.sea.update(realDt, w.dawn.lightStep);
     this.shoal?.update(realDt, w.dawn.lightStep);
+    w.storm?.updateArt(realDt, w.boat.state, w.dawn.lightStep);
     this.wake.update(realDt, w);
     this.explosions.setDaylight(w.dawn.lightStep / SEA_LIGHT_STEPS);
     this.explosions.update(realDt);

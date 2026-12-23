@@ -69,12 +69,13 @@ export function prepareShoals(scene: Phaser.Scene, m: ShoalSource): ShoalPlaceme
   return out;
 }
 
-/** 1 コマぶん進める（Briefing の update）。仕事が無ければ何もしない */
-export function stepShoalPrep(scene: Phaser.Scene): void {
+/** 1 コマぶん進める（Briefing の update）。仕事が無ければ何もせず false */
+export function stepShoalPrep(scene: Phaser.Scene): boolean {
   for (const key of pending.keys()) {
     advance(scene, key, SHOAL_PREP_ROWS);
-    return;
+    return true;
   }
+  return false;
 }
 
 /** 任務の開始: 残りを全部作って置き場所を返す */
