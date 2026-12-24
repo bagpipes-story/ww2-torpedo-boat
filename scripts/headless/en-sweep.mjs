@@ -149,16 +149,27 @@ const CLASS_STORE = {
     ],
   }),
 };
+/** v0.13.9: 追加装備の途中の端末（どの艦級も 1 つは最大・1 つは途中）と、強化を全部持つ端末（艦級の段の合計が 2 桁 / 2 桁）。品は data から */
+const FIT_ALLIES = JSON.parse(readFileSync(join(import.meta.dirname, '../../data/store.json'), 'utf8')).allies.filter((a) => a.kind === 'upgrade').map((a) => a.id);
+const withOwned = (store, more) => {
+  const s = JSON.parse(store['night-hunters.store']);
+  return { 'night-hunters.store': JSON.stringify({ ...s, owned: [...new Set([...s.owned, ...more])] }) };
+};
+const FIT_STORE = withOwned(CLASS_STORE, [
+  'raid_dd_sonar', 'raid_dd_warhead', 'raid_dd_warhead_2', 'raid_dd_warhead_3', 'raid_cl_star', 'raid_cl_flashless', 'raid_cl_flashless_2', 'raid_cl_flashless_3', 'raid_ca_ready', 'raid_ca_ready_2', 'raid_ca_vt', 'raid_ca_vt_2', 'raid_ca_vt_3',
+  'raid_bb_tds', 'raid_bb_tds_2', 'raid_bb_power', 'raid_av_radar', 'raid_av_radar_2', 'raid_av_bomb', 'raid_av_bomb_2', 'raid_av_bomb_3',
+]);
+const FULL_STORE = withOwned(CLASS_STORE, FIT_ALLIES);
 const ARMED = 'run:30'; // MenuButton は開いて 300 ms で押せる
 /** 艇の装備の札を 1 枚ずつ（品の数は data から＝増えても全部見る） */
 const GEAR_N = JSON.parse(readFileSync(join(import.meta.dirname, '../../data/store.json'), 'utf8')).items.length;
 const cardsAll = (n = GEAR_N) => Array.from({ length: n }, (_, i) => [`tapf:Store:cards.${i}`, 'run:2', 'audit']).flat();
 /**
- * v0.13.1 S1: 殴り込みのタブ＝隊の札（cards.0）とドック 4 つ（docks.N.btn）。v0.13.1 IP3-4: 艦級のタブ 5 つ（raid.chips.N）ごとに強化の 2 行（raid.rows.N.btn）を選ぶ
+ * v0.13.1 S1: 殴り込みのタブ＝隊の札（cards.0）とドック 4 つ（docks.N.btn）。v0.13.1 IP3-4: 艦級の札 5 つ（raid.chips.N）ごとに強化の札（raid.rows.N.btn。v0.13.9 で 2 → 5 枚）を選ぶ
  */
 const allyAll = () => [
   'tapf:Store:cards.0', 'run:2', 'audit',
-  ...[0, 1, 2, 3, 4].flatMap((c) => [`tapf:Store:raid.chips.${c}`, 'run:2', 'audit', 'tapf:Store:raid.rows.0.btn', 'run:2', 'audit', 'tapf:Store:raid.rows.1.btn', 'run:2', 'audit']),
+  ...[0, 1, 2, 3, 4].flatMap((c) => [`tapf:Store:raid.chips.${c}`, 'run:2', 'audit', ...[0, 1, 2, 3, 4].flatMap((r) => [`tapf:Store:raid.rows.${r}.btn`, 'run:2', 'audit'])]),
   ...Array.from({ length: 4 }, (_, i) => [`tapf:Store:docks.${i}.btn`, 'run:2', 'audit']).flat(),
 ];
 const raidEnd = (q, kind) => ({ name: `raid/end-${kind}`, query: `${q}&lang=en`, steps: ['run:120', `raid:${kind}`, 'untilend:3600', 'run:10', 'audit'] });
@@ -260,6 +271,20 @@ const CASES = [
       'tapf:Store:back', ARMED, 'audit',
     ],
   },
+  // v0.13.9: 追加装備（艦級ごとに 5 枚の札）: 途中の端末で全部の札 → 戦艦の両用砲指揮装置と水上機母艦の誘導を交換（2 回押し・3 秒で戻る）→ もう一度全部。みな持っている端末と、足りない点の端末
+  {
+    name: 'store/fittings',
+    query: 'title&lang=en&unlock&store=1&points=300000&raidopen&seed=1',
+    storage: { ...FIT_STORE, ...RAID_REACHED(3) },
+    steps: [
+      ARMED, 'goto:Store:{"tab":"ally"}', ARMED, 'audit', ...allyAll(),
+      'tapf:Store:raid.chips.3', 'run:2', 'tapf:Store:raid.rows.3.btn', ARMED, 'tapf:Store:action.main', 'run:2', 'audit', 'run:200', 'audit', 'tapf:Store:action.main', 'run:2', 'tapf:Store:action.main', 'run:8', 'audit', ARMED, 'audit',
+      'tapf:Store:docks.0.btn', ARMED, 'tapf:Store:raid.chips.4', 'run:2', 'tapf:Store:raid.rows.3.btn', ARMED, 'tapf:Store:action.main', 'run:2', 'tapf:Store:action.main', 'run:8', 'audit', ARMED, 'audit', ...allyAll(),
+      'tapf:Store:back', ARMED, 'audit',
+    ],
+  },
+  { name: 'store/fittings-max', query: 'title&lang=en&unlock&store=1&points=9999999&raidopen&seed=1', storage: { ...FULL_STORE, ...RAID_REACHED(3) }, steps: [ARMED, 'goto:Store:{"tab":"ally"}', ARMED, 'audit', ...allyAll()] },
+  { name: 'store/fittings-short', query: 'title&lang=en&unlock&store=1&points=11999&raidopen&seed=1', storage: { ...FIT_STORE, ...RAID_REACHED(3) }, steps: [ARMED, 'goto:Store:{"tab":"ally"}', ARMED, 'audit', ...allyAll()] },
   // v0.13.1 IP4-1: ドックの艦を買った艦級へ替える（CLASS_STORE の第 1 ドック＝軽巡・重巡・水上機母艦を持つ）: 第 1 ドックを選んで駆逐艦のタブ（主ボタン「Use Destroyer」）→ 押す
   // → 第 1 ドックは駆逐艦 → 全部の札 → 第 1 ドックで水上機母艦のタブ → 押して戻す・第 4 ドック（戦艦）で軽巡のタブ（替える先）→ 今の艦のタブで取り消し
   {
@@ -276,6 +301,7 @@ const CASES = [
   },
   // v0.13.1 IP3-4: 艦級の強化を持つ端末の編成の画面（見出しの補強は駆逐艦の段だけ＝ui/raid-menu-texts の raidLabelUpgrades）
   { name: 'raidmenu/class', query: 'title&lang=en&raidopen&store=1&points=0&seed=1', storage: { ...CLASS_STORE, ...RAID_REACHED(3) }, steps: [ARMED, 'goto:RaidMenu:{}', ARMED, 'audit'] },
+  { name: 'raidmenu/fittings', query: 'title&lang=en&raidopen&store=1&points=0&seed=1', storage: { ...FULL_STORE, ...RAID_REACHED(3) }, steps: [ARMED, 'goto:RaidMenu:{}', ARMED, 'audit'] }, // v0.13.9: 見出しの「+3 more」
   { name: 'raidmenu/refits', query: 'title&lang=en&raidopen&store=1&points=0&seed=1', storage: { ...REFIT_STORE, ...RAID_REACHED(3) }, steps: [ARMED, 'goto:RaidMenu:{}', ARMED, 'audit', 'tapf:RaidMenu:dockBtns.3', 'run:1', 'audit'] },
   { name: 'store/from-raid', query: 'title&lang=en&raidopen&raidown=2,1&store=1&points=50000&seed=1', storage: RAID_REACHED(3), steps: [ARMED, 'goto:Store:{"tab":"ally","back":"RaidMenu"}', ARMED, 'audit', 'tapf:Store:back', ARMED, 'audit'] },
   // S6: 編成の画面（届いた面 25・8 隊＋駆逐艦 3・艇の装備＝「Gear: Custom」）: 全体方針 5 つ・1 → 10 → 18 → 25 面・隊の矢印とドックの入り切り（v0.13.1 S1）・装備の入れ替え。手持ち 1 隊の端末

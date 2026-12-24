@@ -2,13 +2,13 @@
 // 前の画面の説明の文（値と働きと次の改装を 1 つに並べた物）を分けて見せる: 数は config/raid-class-upgrades（出撃の写しと同じ値・応急修理込み）、働きは DOCK_ROLE_JA、段は ui/store-track-entries の材料。
 // Phaser も DOM を読む config も使わない（tests が node で読む）。英語は同じ組み立てに英語の語の表（ui/store-raid-info-en）を渡すだけ＝分かれと数は同じ。確保は呼ぶ時だけ（選んだ時）。
 import type { GameData } from '../config/game-data';
-import { raidStoreShipStats, raidUpgradeBase, raidUpgradeValue } from '../config/raid-class-upgrades';
+import { raidStoreShipStats, raidUpgradeBase, raidUpgradeSecondBase, raidUpgradeSecondValue, raidUpgradeValue } from '../config/raid-class-upgrades';
 import { getRaidRules } from '../config/raid-data';
 import { getRaidAllyCatalogue } from '../config/raid-store-data';
 import { DOCK_CLASS_JA, DOCK_EMPTY_JA, DOCK_NAME_JA, DOCK_ROLE_JA, DOCK_WHERE_JA } from '../config/store-dock-config';
 import { PORT_FORK_JA, PORT_GUN_INCH, PORT_STAT_JA, portRepairNoteJa, portSquadMetaJa, type PortStatKey } from '../config/store-port-config';
-import { STORE_RAID_SHIP_JA, storeRaidHeaderJa, storeTrackDeltaJa } from '../config/store-raid-config';
-import { raidOwnedFromAllies, type RaidAlly, type RaidAllyEffectKind } from '../core/raid-allies';
+import { STORE_RAID_SHIP_JA, STORE_TRACK_SECOND_JA, STORE_TRACK_WORDS_JA, storeRaidHeaderJa, storeRepairSinkJa, type StoreTrackSecondKind, type StoreTrackWords } from '../config/store-raid-config';
+import { RAID_LOWER_IS_BETTER, raidOwnedFromAllies, type RaidAlly, type RaidAllyEffectKind } from '../core/raid-allies';
 import { raidDocksOfStore } from '../core/raid-docks';
 import { raidTierTorpedoes, type RaidTierId } from '../core/raid-refit';
 import { raidUpgradeTracks } from '../core/raid-upgrade-tracks';
@@ -58,8 +58,11 @@ export interface RaidInfoWords {
   /** 改装で船体の数が下がるわけ（応急修理の段は艦級ごと） */
   readonly repairNote: (to: string, lv: number, from: string, was: number) => string;
   readonly trackMeta: (t: RaidTierId, open: boolean, docks: readonly number[]) => string;
-  /** 今 → 次の行（単位と頭を読むのに使う） */
-  readonly delta: (kind: RaidAllyEffectKind, now: string, next: string | null) => string;
+  /** 強化の数の名と単位（2 つ目の数は持つ形だけ） */
+  readonly track: Readonly<Record<RaidAllyEffectKind, Pick<StoreTrackWords, 'stat'>>>;
+  readonly second: Readonly<Record<StoreTrackSecondKind, readonly [label: string, unit: string]>>;
+  /** 応急修理の説明の「今と同じく N 本で沈む」を、いまの本数に */
+  readonly repairSink: (text: string, hits: number) => string;
 }
 
 /** 説明の列の中身（語の表を渡す） */
@@ -82,7 +85,7 @@ function dockInfo(o: RaidInfoInput, w: RaidInfoWords): RaidInfo {
   const ships = raidStoreShipStats(data, state.owned, allies, rules);
   const tracks = raidUpgradeTracks(state.owned, allies);
   /** 応急修理の段（艦級ごと） */
-  const repair = (t: RaidTierId): number => tracks.find((x) => x.tier === t && x.slot === 1)?.level ?? 0;
+  const repair = (t: RaidTierId): number => tracks.find((x) => x.tier === t && x.chain[0]!.effect!.kind === 'ally_hull_factor')?.level ?? 0;
   const from = e.fit;
   const next = raidDockTarget(e, o.branch, o.swap);
   const to = next ?? from ?? 'dd';
@@ -126,18 +129,28 @@ function trackInfo(o: RaidInfoInput, w: RaidInfoWords): RaidInfo {
   const rules = getRaidRules(data);
   const allies = getRaidAllyCatalogue(data).allies;
   const tr = e.track!;
-  const t = raidUpgradeTracks(state.owned, allies).find((x) => x.tier === tr.tier && x.slot === tr.slot)!;
+  const all = raidUpgradeTracks(state.owned, allies);
+  const t = all.find((x) => x.tier === tr.tier && x.slot === tr.slot)!;
   const p = storeTrackParts(data, rules, t, allies, raidDocksOfStore(state.owned, allies, state.off));
-  const value = (a: RaidAlly): number => raidUpgradeValue(data, rules, a);
-  const now = t.level === 0 ? raidUpgradeBase(data, rules, t.chain[0]!) : value(t.chain[t.level - 1]!);
-  const next = t.next ? value(t.next) : null;
-  // 名と単位は行の字「船体 0 → 0」から（表は config/store-raid-config に 1 つだけ）
-  const [label, unit] = w.delta(p.kind, '0', '0').split('0 → 0');
+  /** 数の升: 段 → 値（base は買っていない夜の値。null は買うまで無い＝前の値と矢印を出さない）。前と同じ値も前を出さない */
+  const stat = ([label, unit]: readonly [string, string], base: number | null, of: (a: RaidAlly) => number | null, less: boolean): StoreStat => {
+    const now = t.level === 0 ? base : of(t.chain[t.level - 1]!);
+    const to = t.next ? of(t.next) : now;
+    const from = t.next && now !== to ? now : null;
+    return { label, unit, from, to: to ?? 0, ...(from !== null && less ? { less: true } : {}) };
+  };
+  const head = t.chain[0]!;
+  const stats = [stat(w.track[p.kind].stat, raidUpgradeBase(data, rules, head), (a) => raidUpgradeValue(data, rules, a), RAID_LOWER_IS_BETTER.has(p.kind))];
+  // 2 つ目の数（v0.13.9: CIC の魚雷の間隔〔狭いほど良い〕・応急電源の速力・対水上レーダーの速さ・水上機母艦の応急修理の九三式の本数）
+  const second = raidUpgradeSecondBase(rules, head);
+  if (second !== null) stats.push(stat(w.second[p.kind as StoreTrackSecondKind], second, (a) => raidUpgradeSecondValue(rules, a), p.kind === 'ally_cic'));
+  // 応急修理の説明の沈む本数は、同じ艦級の水中防御を持っていればその本数（v0.13.9。隣の札「耐雷 5 本」と食い違わせない）
+  const tds = p.kind === 'ally_hull_factor' ? all.find((x) => x.tier === tr.tier && x.level > 0 && x.chain[0]!.effect!.kind === 'ally_torpedo_hits') : undefined;
   return {
     meta: w.trackMeta(tr.tier, tr.open, tr.docks),
     name: e.nameJa,
-    stats: [{ label: label!.trim(), unit: unit!.trim(), from: next === null ? null : now, to: next ?? now, ...(next !== null && next < now ? { less: true } : {}) }],
-    text: e.descJa,
+    stats,
+    text: tds ? w.repairSink(e.descJa, raidUpgradeValue(data, rules, tds.chain[tds.level - 1]!)) : e.descJa,
     warn: '',
     where: '',
     ladder: p.ladder.map((v, j) => ({ level: `Lv${j + 1}`, value: v, state: j < t.level ? 'owned' : j === t.level ? 'next' : 'later' })),
@@ -148,6 +161,6 @@ function trackInfo(o: RaidInfoInput, w: RaidInfoWords): RaidInfo {
 export function raidInfoOf(o: RaidInfoInput): RaidInfo {
   return raidInfoWith(o, {
     dock: DOCK_NAME_JA, empty: DOCK_EMPTY_JA, cls: DOCK_CLASS_JA, ship: STORE_RAID_SHIP_JA, role: DOCK_ROLE_JA, where: DOCK_WHERE_JA, fork: PORT_FORK_JA, sep: ' ・ ', squadMeta: portSquadMetaJa, stat: PORT_STAT_JA, repairNote: portRepairNoteJa,
-    trackMeta: storeRaidHeaderJa, delta: storeTrackDeltaJa,
+    trackMeta: storeRaidHeaderJa, track: STORE_TRACK_WORDS_JA, second: STORE_TRACK_SECOND_JA, repairSink: storeRepairSinkJa,
   });
 }

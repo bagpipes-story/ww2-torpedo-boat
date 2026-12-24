@@ -1,4 +1,4 @@
-// 殴り込みのタブの小さい絵（v0.13.8）: 改装の道の札の地 3 種（出撃する艦の青・次の改装の暖色・ほか）・印（済・錠・矢印・見せている艦級の ▲・にじみ）と、画面の縮尺に縮めた艦と魚雷艇。
+// 殴り込みのタブの小さい絵（v0.13.8）: 改装の道の札の地 3 種（出撃する艦の青・次の改装の暖色・ほか）・強化の札の地 3 種と印の足もとの暗がり（v0.13.9）・印（済・錠・矢印・見せている艦級の ▲・にじみ）と、画面の縮尺に縮めた艦と魚雷艇。
 // 艦と艇は殴り込みの戦闘の絵そのもの（assets/ally-tier-art・Elco 80）を、ドックと札の大きさに 1 回だけ縮めて下に影を敷く（大きい絵のまま並べると細部が割れる・影は柔らかく）。艦首は左。
 // どれも assets/store-art-queue の仕事（1 コマに 1 つ）。ストアを出る時に dropStoreTextures が消す。
 import type Phaser from 'phaser';
@@ -7,7 +7,7 @@ import { RENDER_SCALE, boatTextureKey } from '../config/game-config';
 import { getEnemyRecord, type GameData } from '../config/game-data';
 import { raidTierRecordId } from '../config/raid-class-upgrades';
 import { getRaidRules } from '../config/raid-data';
-import { PORT_BERTH, PORT_PATH, portGeo, portPathRect, portPathShipK } from '../config/store-port-config';
+import { PORT_BAR, PORT_BERTH, PORT_PATH, portGeo, portPathRect, portPathShipK } from '../config/store-port-config';
 import type { RaidTierId } from '../core/raid-refit';
 import { ensureAllyTierTextures } from './ally-tier-art';
 import { storeKey, storePiece, storeTogether, type StoreArtPiece } from './store-art-queue';
@@ -32,6 +32,11 @@ export const PATH_MARK = {
 export type PathMark = keyof typeof PATH_MARK;
 export type PathPlate = 'on' | 'next' | 'off';
 const PLATE: Readonly<Record<PathPlate, readonly [top: string, glow: number, a: number]>> = { on: ['#143a58', 0x4d9ae0, 0.24], next: ['#33291a', 0xffb765, 0.24], off: ['#0d1a28', 0xffb765, 0.05] };
+
+/** 強化の札の地（選んだか交換できる札は暖色・まだの艦級は暗い）の上の色と、印の足もとの暗がり（値の行の地） */
+export type CardPlate = 'warm' | 'cool' | 'lock' | 'fade';
+const CARD_TOP: Readonly<Record<Exclude<CardPlate, 'fade'>, string>> = { warm: '#2c2a2b', cool: '#13202f', lock: '#0c141f' };
+const CARD_FADE: readonly (readonly [at: number, a: number])[] = [[0, 0], [0.55, 0.78], [1, 0.94]];
 
 const MARK_PAINT: Readonly<Record<PathMark, (c: CanvasRenderingContext2D, w: number, h: number) => void>> = {
   check: (c, w, h) => {
@@ -65,7 +70,8 @@ function tri(c: CanvasRenderingContext2D, p: readonly (readonly [number, number]
 /** 印と札の地を待つだけの口（描く仕事は pathPieces を頼んだ所が 1 回だけ積む） */
 export const markRef = (id: PathMark): StoreArtPiece => ({ key: storeKey(`mark-${id}`), jobs: [] });
 export const plateRef = (id: PathPlate): StoreArtPiece => ({ key: storeKey(`path-${id}`), jobs: [] });
-/** 印 5 つと札の地 3 枚（1 つの仕事） */
+export const cardRef = (id: CardPlate): StoreArtPiece => ({ key: storeKey(`card-${id}`), jobs: [] });
+/** 印 5 つと、改装の道と強化の札の地（1 つの仕事） */
 export function pathPieces(scene: Phaser.Scene, W: number): StoreArtPiece[] {
   const r = portPathRect(0, W);
   const marks = (Object.keys(PATH_MARK) as PathMark[]).map((id) => {
@@ -85,10 +91,19 @@ export function pathPieces(scene: Phaser.Scene, W: number): StoreArtPiece[] {
       c.fillStyle = g;
       c.fillRect(0, 0, r.w, r.h);
       c.globalAlpha = 1;
-      glow(c, r.w / 2, 58, r.w * 0.6, color, a, 60);
+      glow(c, r.w / 2, PORT_PATH.shipDy, r.w * 0.6, color, a, 60);
     }]);
   });
-  return storeTogether([...marks, ...plates]);
+  // 上から下への色だけ＝細い絵を伸ばす
+  const strip = (id: CardPlate, h: number, stops: readonly (readonly [number, string])[]): StoreArtPiece => storePiece(scene, `card-${id}`, 8, h, 1, (c) => [() => {
+    const g = c.createLinearGradient(0, 0, 0, h);
+    for (const [t, color] of stops) g.addColorStop(t, color);
+    c.fillStyle = g;
+    c.fillRect(0, 0, 8, h);
+  }]);
+  const cards = (Object.keys(CARD_TOP) as (keyof typeof CARD_TOP)[]).map((id) => strip(id, PORT_BAR.h, [[0, CARD_TOP[id]], [1, '#050b14']]));
+  const fade = strip('fade', PORT_BAR.clipDy - PORT_BAR.fadeDy, CARD_FADE.map(([t, a]) => [t, `rgba(4,9,17,${a})`] as const));
+  return storeTogether([...marks, ...plates, ...cards, fade]);
 }
 
 /** 絵 src（艦首が上）を長さ len・艦首を左に描き、下に影を敷く（2 倍より細かい絵は半分ずつ縮める） */

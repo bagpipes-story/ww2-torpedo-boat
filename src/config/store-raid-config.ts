@@ -1,8 +1,9 @@
 // ストアの殴り込みのタブ（v0.13.1 IP3。ユーザーの要望「軽巡、重巡、戦艦、水上機母艦にも強化要素を各２つ用意してください…またこれに伴い殴り込みのストアのUIを凄腕のゲームクリエイターとして改修してください」・
 // 「友軍艦をストアで育てていく体験」・ユーザーの決め U-A22・U-A23＝強化は艦級ごと）の見せ方の色と秒と、強化の日本語の語。v0.13.8 で母港の画面に作り直した＝置き方は config/store-port-config
-// （前の画面の格子・艦級のタブ・頁の枠・2 行の置き方はやめた）。ゲームの強さの値ではない（値と値段は data/store.json）。英語は i18n/en/store-raid の STORE_RAID_EN。
+// （前の画面の格子・艦級のタブ・頁の枠・2 行の置き方はやめた）。v0.13.9（ユーザーの要望 2026-12-24「…追加装備を各３つ足してそれぞれ５つの追加装備があるように」）: 強化の札 5 枚と、値の語の表（札の 1 行・説明の列の数の名）。
+// ゲームの強さの値ではない（値と値段は data/store.json）。英語は i18n/en/store-raid の STORE_RAID_EN。
 import { DOCK_CLASS_JA, DOCK_NAME_JA } from './store-dock-config';
-import { TITLE_SKIN_GLASS, type TitleSkin } from './title-layout-config';
+import type { TitleSkin } from './title-layout-config';
 import type { RaidAllyEffectKind } from '../core/raid-allies';
 import type { RaidTierId } from '../core/raid-refit';
 
@@ -18,14 +19,16 @@ export const PORT_COL = {
   later: '#8494a4', lockedText: '#9fb0c0', ownText: '#b9d8f4', laterText: '#8fa1b3', dimText: '#7c8d9e',
   /** 絵に掛ける色: 強化を選んだ時にその艦級でないドックの艦・短い艦の影の下の艦・先の艦・錠・先の矢印・強化の印の後ろのにじみ（次の改装の艦は味方の青のまま＝琥珀を掛けると青と混じって緑灰になる） */
   dimShip: 0x75808c, underShip: 0x3c4753, laterShip: 0x6f8396, lockTint: 0x8fa1b3, arrow: 0x5a6b7c, warmGlow: 0xffb765, coolGlow: 0x4d8ac8,
+  /** 強化の札の値の行の字・最大の帯の地 */
+  valueText: '#b4c3d2', maxFill: 0x281e08,
   /** 段の印の枠: 次・先 */
   pipNext: 0xe6eef7, pipLater: 0x5a6470,
 } as const;
-/** 押せる枠の見た目: 絵の上の透明な枠（桟橋・ドック）・改装の道の札（ほか・出撃する艦）・強化の帯 */
+/** 押せる枠の見た目: 絵の上の透明な枠（桟橋・ドック）・改装の道の札（ほか・出撃する艦）・強化の札 */
 export const STORE_SKIN_HIT: TitleSkin = { fill: 0x04080f, fillA: 0.001, pressFill: 0xffffff, pressA: 0.12, stroke: 0xffffff, strokeA: 0, selStroke: 0xffffff };
 export const STORE_SKIN_PATH: TitleSkin = { ...STORE_SKIN_HIT, stroke: 0xa8cdf0, strokeA: 0.34, selStroke: 0xffc66b };
 export const STORE_SKIN_PATH_ON: TitleSkin = { ...STORE_SKIN_PATH, stroke: 0x8fc8ff, strokeA: 0.9 };
-export const STORE_SKIN_BAR: TitleSkin = { ...TITLE_SKIN_GLASS, fillA: 0.8 };
+export const STORE_SKIN_BAR: TitleSkin = { ...STORE_SKIN_HIT, stroke: 0xa8cdf0, strokeA: 0.36, selStroke: 0xffc66b };
 /** 段の印の数の上限（core/raid-allies の RAID_UPGRADE_LEVELS_MAX と同じ 5。tests/store-raid-panel が結ぶ）と枠の太さ */
 export const STORE_RAID_PIPS = 5;
 export const STORE_RAID_PIP_STROKE = 2;
@@ -55,7 +58,7 @@ export const STORE_RAID_BLINK_MS = 350;
 export const STORE_RAID_SHIP_JA = { dd: 'フレッチャー級', cl: 'クリーブランド級', ca: 'バルチモア級', bb: 'ノースカロライナ級', av: '水上機母艦カーチス' } as const;
 /** その艦級へまだ届いていない（タブの 2 行目） */
 export const STORE_RAID_LOCKED_JA = '未到達';
-/** みな持っている鎖の行の状態（IP3-4b） */
+/** みな持っている鎖の状態（IP3-4b。札の値段の帯） */
 export const STORE_RAID_MAX_JA = '最大';
 /** 財布の下: 交換で引いた点・確かめる前の交換の後の点（IP3-4b） */
 export const storeRaidSpentJa = (f: string): string => `−${f} 点`;
@@ -70,28 +73,62 @@ export function storeRaidHeaderJa(t: RaidTierId, open: boolean, docks: readonly 
   if (!open) return t === 'dd' ? `${ship} ・ ドックへ配備で開く` : `${ship} ・ ${DOCK_CLASS_JA[t]}へ改装で開く`;
   return docks.length === 0 ? `${ship} ・ ドックにいない` : `${ship} ・ ${dockListJa(docks)}`;
 }
-/** 強化の名（効きの形ごと） */
+/** 強化の名（効きの形ごと。札と説明の列で同じ＝日本語は短い） */
 export const STORE_TRACK_JA: Readonly<Record<RaidAllyEffectKind, string>> = {
-  ally_torpedo_range: '遠距離雷撃',
-  ally_hull_factor: '応急修理',
-  ally_gun_rate: '速射',
-  ally_gun_damage: '超重量弾',
-  ally_gun_dispersion: '射撃レーダー',
-  ally_black_cats: '搭載機数',
+  ally_torpedo_range: '遠距離雷撃', ally_hull_factor: '応急修理', ally_gun_rate: '速射', ally_gun_damage: '超重量弾', ally_gun_dispersion: '射撃レーダー', ally_black_cats: '搭載機数',
+  // v0.13.9 の追加装備
+  ally_sonar: '水中聴音', ally_cic: 'CIC 戦闘指揮所', ally_warhead: '大型弾頭',
+  ally_flashless: '無閃光火薬', ally_star_shell: '星弾', ally_gun_reach: 'Mk 8 レーダー',
+  ally_ready_ammo: '即応弾', ally_pump: '排水ポンプ', ally_ship_aa: 'VT 信管',
+  ally_torpedo_hits: '水中防御', ally_second_battery: '両用砲指揮装置', ally_power: '応急電源',
+  ally_cat_radar: '対水上レーダー', ally_cat_call: '魚雷艇の誘導', ally_cat_bomb: '1,000ポンド爆弾',
 };
-/** 値の頭と尾（「船体 900 → 1,080」「毎分 8 → 9 発/門」） */
-const UNIT_JA: Readonly<Record<RaidAllyEffectKind, readonly [string, string]>> = {
-  ally_torpedo_range: ['雷撃', ' m'],
-  ally_hull_factor: ['船体', ''],
-  ally_gun_rate: ['毎分', ' 発/門'],
-  ally_gun_damage: ['威力', ''],
-  ally_gun_dispersion: ['散布', ' m'],
-  ally_black_cats: ['搭載', ' 機'],
+/**
+ * 強化の値の語: 札の 1 行の頭と尾（「散布 160→136 m」。頭は値との間の空白まで持つ）と、説明の列の数の名と単位。
+ * 3 つ目は札が広い時だけの長い頭（短い頭だけでは誰の・何の数かが分からない物。単位まで入る時だけ使う）
+ */
+export interface StoreTrackWords {
+  readonly card: readonly [head: string, tail: string, wide?: string];
+  readonly stat: readonly [label: string, unit: string];
+}
+export const STORE_TRACK_WORDS_JA: Readonly<Record<RaidAllyEffectKind, StoreTrackWords>> = {
+  ally_torpedo_range: { card: ['雷撃 ', ' m'], stat: ['雷撃', 'm'] },
+  ally_hull_factor: { card: ['船体 ', ''], stat: ['船体', ''] },
+  ally_gun_rate: { card: ['毎分 ', ' 発/門'], stat: ['毎分', '発/門'] },
+  ally_gun_damage: { card: ['威力 ', ''], stat: ['威力', ''] },
+  ally_gun_dispersion: { card: ['散布 ', ' m'], stat: ['散布', 'm'] },
+  ally_black_cats: { card: ['搭載 ', ' 機'], stat: ['搭載', '機'] },
+  ally_sonar: { card: ['探知 ', ' m'], stat: ['魚雷を聞きつける距離', 'm'] },
+  ally_cic: { card: ['散布 ', ' m'], stat: ['5 インチ砲の散布', 'm'] },
+  ally_warhead: { card: ['1 本＝', ' 本ぶん'], stat: ['命中 1 本の数え方', '本ぶん'] },
+  ally_flashless: { card: ['被弾 ', ' %'], stat: ['受ける敵弾', '%'] },
+  ally_star_shell: { card: ['散布 ', ' %', '友軍の散布 '], stat: ['照らした艦への散布', '%'] },
+  ally_gun_reach: { card: ['射程 ', ' m'], stat: ['6 インチ砲の射程', 'm'] },
+  ally_ready_ammo: { card: ['毎分 ', ' 発/門'], stat: ['5 インチ砲 毎分', '発/門'] },
+  ally_pump: { card: ['回復 ', ' %/分'], stat: ['1 分に直る船体', '%'] },
+  ally_ship_aa: { card: ['対空 ', ' m'], stat: ['水上機を撃つ距離', 'm'] },
+  ally_torpedo_hits: { card: ['耐雷 ', ' 本'], stat: ['沈むまでの九三式', '本'] },
+  ally_second_battery: { card: ['別の的へ ', ' 基'], stat: ['別の的を撃つ両用砲', '基'] },
+  ally_power: { card: ['大破でも砲 ', ' %'], stat: ['大破した時の砲の速さ', '%'] },
+  ally_cat_radar: { card: ['発進 ', ' 秒'], stat: ['開戦から発進まで', '秒'] },
+  ally_cat_call: { card: ['照明 ', ' 秒ごと', '旗艦照明 '], stat: ['旗艦を照らす間隔', '秒'] },
+  ally_cat_bomb: { card: ['威力 ', ''], stat: ['爆弾の威力', ''] },
 };
-/** 行の 2 行目: 今 → 次の段の値（みな持っていれば今の値と「最大」） */
-export function storeTrackDeltaJa(kind: RaidAllyEffectKind, now: string, next: string | null): string {
-  const [pre, suf] = UNIT_JA[kind];
-  return next === null ? `${pre} ${now}${suf}（最大）` : `${pre} ${now} → ${next}${suf}`;
+/** 説明の列の 2 つ目の数の名と単位（config/raid-class-upgrades の raidUpgradeSecondBase・Value がある形だけ） */
+export type StoreTrackSecondKind = 'ally_cic' | 'ally_power' | 'ally_cat_radar' | 'ally_hull_factor';
+export const STORE_TRACK_SECOND_JA: Readonly<Record<StoreTrackSecondKind, readonly [label: string, unit: string]>> = {
+  ally_cic: ['魚雷の間隔', '度'], ally_power: ['大破した時の速力', '%'], ally_cat_radar: ['速さ', 'kt'], ally_hull_factor: ['沈むまでの九三式', '本'],
+};
+/** 応急修理の説明「九三式は今と同じく 3 本で沈む」の本数を、いま持っている水中防御の本数に直す（v0.13.9。data の字は買っていない夜の本数） */
+export const storeRepairSinkJa = (text: string, hits: number): string => text.replace(/(九三式は今と同じく )\d+(?= 本で沈む)/, `$1${hits}`);
+/**
+ * 札の値の行の候補（長い順。画面が入る 1 つ目を出す）: （長い名 今→次 単位 ／）名 今→次 単位 ／ 名 今→次 ／ 今→次 単位 ／ 今→次。矢印の両側に空白は入れない。
+ * みな持っていれば今の値だけ（「最大」は値段の帯）・買うまで無い働き（now が null）は次の段の値だけ
+ */
+export function storeTrackLines([head, tail, wide]: StoreTrackWords['card'], now: string | null, next: string | null): string[] {
+  const v = next === null ? (now ?? '') : now === null ? next : `${now}→${next}`;
+  const short = [`${head}${v}${tail}`, `${head}${v}`, `${v}${tail}`, v];
+  return wide === undefined ? short : [`${wide}${v}${tail}`, ...short];
 }
 /** まだ届いていない艦級の主ボタンの題（IP3-4b: 押すとその艦級へ進むドックを選ぶ） */
 export const storeTrackGotoJa = (n: number): string => `${DOCK_NAME_JA(n)}へ`;

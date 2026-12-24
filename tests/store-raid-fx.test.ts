@@ -39,16 +39,16 @@ const at = (owned: readonly string[], find: (m: Mounted) => number, off: readonl
 describe('確かめる前の見せ方（1 回目の押し）は取り消しで戻る', () => {
   const CL = ['raid_destroyer_1', 'raid_destroyer_2', 'raid_dock_1_cl'];
   const cleared = (m: Mounted, why: string): void => {
-    for (const s of [0, 1]) expect(m.view.raid.rows[s]!.blinkJ, `${why} 帯 ${s}`).toBe(-1);
+    m.view.raid.rows.forEach((r, s) => expect(r.blinkJ, `${why} 札 ${s}`).toBe(-1));
     expect(m.scene.tweens.alive(true), `${why} 繰り返しの tween`).toBe(0);
     for (const d of m.view.docks) if (d.shade.shown) expect(d.shade.img.alpha, why).toBeCloseTo(PORT_DOCK.ghostA, 6);
     for (const b of m.view.raid.basin.next) expect([PORT_BERTH.nextA, PORT_BERTH.nextOnA], why).toContain(b.alpha);
   };
-  it('強化: 次の段の印が点滅 → もう一方の帯・隊・ドック・別の艦級・3 秒の後で止まる（見直しの probe: 前の行の点滅が残り続けた）', () => {
+  it('強化: 次の段の印が点滅 → ほかの札・隊・ドック・別の艦級・3 秒の後で止まる（見直しの probe: 前の行の点滅が残り続けた）', () => {
     const m = mount(CL, { points: 200_000 });
     const cl0 = trackAt(m, 'cl', 0);
     const away: [string, () => void][] = [
-      ['もう一方の帯', () => m.view.raid.rows[1]!.btn.tap()], ['隊', () => m.view.raid.basin.btn.tap()], ['同じ艦級のドック', () => m.view.docks[0]!.btn.tap()], ['別の艦級', () => chip(m, 'bb').tap()], ['3 秒の後', () => m.lapse()],
+      ['ほかの札', () => m.view.raid.rows[1]!.btn.tap()], ['隊', () => m.view.raid.basin.btn.tap()], ['同じ艦級のドック', () => m.view.docks[0]!.btn.tap()], ['別の艦級', () => chip(m, 'bb').tap()], ['3 秒の後', () => m.lapse()],
     ];
     for (const [why, go] of away) {
       m.select(cl0);
@@ -118,7 +118,7 @@ describe('交換の後の見せ方（registry の値段・保存できた交換�
     expect(s).toContain('const fx = storeDockSwitchFx(r, e.fit);');
     expect(s.match(/registry\.set\(STORE_RAID_FX_KEY/g)?.length).toBe(2);
   });
-  it('強化: 値段が無ければ何も起きない・あれば作る時に読んで消し、財布が減り、帯の光と段の印の跳ねとその艦級のドックの光は 1 回で消える', () => {
+  it('強化: 値段が無ければ何も起きない・あれば作る時に読んで消し、財布が減り、札の光と段の印の跳ねとその艦級のドックの光は 1 回で消える', () => {
     const owned = ['raid_destroyer_1', 'raid_dock_1_cl', 'raid_cl_repair'];
     const sel = at(owned, (m) => trackAt(m, 'cl', 1));
     const plain = mount(owned, { sel });

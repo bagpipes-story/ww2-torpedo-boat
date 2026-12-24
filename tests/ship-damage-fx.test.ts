@@ -147,6 +147,36 @@ describe('段が進む瞬間（見直しで見つけた: 中破 → 大破でも
   });
 });
 
+describe('段が戻る（v0.13.9。殴り込みの重巡の追加装備「排水ポンプ」が船体を戻す）', () => {
+  it('大破 → 中破 → 小破 → 傷みなし: 炎と照り返しは 1 フレームで消えず縮んで消える。船体の色と焼け跡は段の物に戻り、煙は出なくなって流れて消える', () => {
+    const s = ship(0, 60, 400);
+    s.gunShare = 0.8;
+    const { scene, run } = fxOf([s]);
+    run(4);
+    const flames = scene.made.filter((i) => i.key === FLAME);
+    const glow = scene.made.find((i) => i.key === SHIP_GLOW_TEX_KEY)!;
+    const size1 = flames[1]!.scaleX;
+    const glow0 = glow.alpha;
+    s.gunShare = 0.74;
+    run(DT);
+    expect(scene.shown(FLAME)).toHaveLength(SHIP_DAMAGE_SPOTS.length); // まだ見えている
+    expect(flames[1]!.scaleX).toBeGreaterThan(size1 * 0.6);
+    expect(glow.alpha).toBeGreaterThan(glow0 * 0.6);
+    expect([s.sprite.tint, scene.shown(SHIP_BURN_TEX_KEY)[0]!.frame.name]).toEqual([SHIP_HULL_TINT[2], 'p1']);
+    run(SHIP_FLAME_GROW_S / 2);
+    expect(flames[1]!.scaleX).toBeLessThan(size1 * 0.75); // ちらつきの振れ込みで縮んでいる途中
+    run(SHIP_FLAME_GROW_S);
+    expect(scene.shown(FLAME)).toHaveLength(1); // 中破は炎 1 つ
+    s.gunShare = 0.3;
+    run(SHIP_FLAME_GROW_S + 0.3);
+    expect(scene.shown(FLAME)).toHaveLength(0);
+    expect(scene.shown(SHIP_GLOW_TEX_KEY)).toHaveLength(0);
+    s.gunShare = 0.1;
+    run(SHIP_SMOKE_LIFE_S[3]! + 0.5);
+    expect([scene.shown(SHIP_BURN_TEX_KEY).length, scene.shown(SHIP_SMOKE_TEX_KEY).length, s.sprite.tint]).toEqual([0, 0, 0xffffff]);
+  });
+});
+
 describe('見えない艦・去った艦・沈む艦', () => {
   it('見えない艦（探照灯の外の敵）は何も出さず、出ていた煙も 0.3 秒で消える。また見えれば出る', () => {
     const s = ship();

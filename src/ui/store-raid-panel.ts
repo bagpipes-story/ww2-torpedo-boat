@@ -1,15 +1,16 @@
-// ストアの殴り込みのタブの選びと見せ方の持ち主（v0.13.1 IP3-4。ユーザーの決め U-A22・U-A23「艦級ごと」。v0.13.8 で母港の画面に作り直した）: 桟橋（隊）・4 つのドック・強化の帯 2 本・改装の道の札 5 枚を
+// ストアの殴り込みのタブの選びと見せ方の持ち主（v0.13.1 IP3-4。ユーザーの決め U-A22・U-A23「艦級ごと」。v0.13.8 で母港の画面に作り直した）: 桟橋（隊）・4 つのドック・強化の札 5 枚（v0.13.9。前は帯 2 本）・改装の道の札 5 枚を
 // 1 つの選びでつなぐ。画面の物は ui/store-basin・store-dock・store-track-row・store-path、選んだ札・2 回押し・保存はシーンのまま（StoreHost の pick・branch・armSwitch で頼む）。
 // ・今のドック＝最後に選んだドック。改装の道と影はこのドックの物。強化を選ぶと、その艦級の艦がいる一番若いドックへ移る（今のドックにいればそのまま）。
-// ・見せている艦級（▲）＝強化の帯の中身。ドックを選べば出撃する艦の級、道の札を押せばその級。
+// ・見せている艦級（▲）＝強化の札の中身。ドックを選べば出撃する艦の級、道の札を押せばその級。
 // ・太い琥珀の枠は主ボタンが行う 1 つだけ: 次の隊・選んだ強化・選んだ改装か替える先の札。
 // ・道の札（v0.13.1 IP4-1 の艦級のタブと重巡の 2 つ目の主ボタンを 1 つに）: 次の改装 → そのドックの改装を選ぶ・持っている艦級 → 無料で替える先・出撃する艦と先の艦級 → その強化を選ぶ（ui/store-path-model）。
-// ・交換の後の 1 回（registry の値段か前の艦級。作る時に読んで消す）: 隊は 3 隻が入る・強化は光と段の印の跳ねとその艦級のドックの光・ドックは入渠か伸び縮み。財布は減り「−N 点」・着いた音は 1 つ（入れ替えは無し）。
+// ・交換の後の 1 回（registry の値段か前の艦級。作る時に読んで消す）: 隊は 3 隻が入る・強化は札の光と段の印の跳ねとその艦級のドックの光・ドックは入渠か伸び縮み。財布は減り「−N 点」・着いた音は 1 つ（入れ替えは無し）。
 import type { StoreArtQueue } from '../assets/store-art-queue';
 import { shipPiece, tierSize } from '../assets/store-path-paint';
 import { ensureUpgrade } from '../assets/store-upgrade-paint';
 import { getRaidAllyCatalogue } from '../config/raid-store-data';
 import { STORE_RAID_ARRIVE_MS, STORE_RAID_FX_KEY } from '../config/store-raid-config';
+import { PORT_BARS } from '../config/store-port-config';
 import { RAID_ALLY_EFFECT_KINDS } from '../core/raid-allies';
 import { RAID_TIER_IDS, type RaidTierId } from '../core/raid-refit';
 import { openingBranch } from '../core/store-next';
@@ -37,12 +38,12 @@ export interface RaidSelection {
 }
 
 export class StoreRaidPanel {
-  /** 強化の帯 2 本（ヘッドレスの道具が raid.rows.N.btn を押す） */
+  /** 強化の札 5 枚（鎖の並びの順。ヘッドレスの道具が raid.rows.N.btn を押す） */
   readonly rows: StoreTrackRow[] = [];
   readonly docks: StoreDockRow[] = [];
   readonly basin: StoreBasin;
   private readonly path: StorePath;
-  /** 艦級 k の帯 s の札の番号（無ければ −1）と、札の番号ごとの帯の中身 */
+  /** 艦級 k の強化 s の札の番号（無ければ −1）と、札の番号ごとの中身 */
   private readonly at: number[][];
   private readonly views: (StoreTrackView | undefined)[] = [];
   /** 第 n ドックの札の番号（n − 1） */
@@ -52,7 +53,7 @@ export class StoreRaidPanel {
   private sel = -1;
   private dock: number;
   private shown: number;
-  private slot: 0 | 1;
+  private slot: number;
   private branch: 0 | 1 = 0;
   private swap: RaidTierId | null = null;
   /** 1 回目を押している（影と印の点滅） */
@@ -68,7 +69,7 @@ export class StoreRaidPanel {
     private readonly onChange: (s: RaidSelection) => void,
   ) {
     const { scene, data, width, entries, state } = host;
-    this.at = RAID_TIER_IDS.map(() => [-1, -1]);
+    this.at = RAID_TIER_IDS.map(() => new Array<number>(PORT_BARS).fill(-1));
     const buyable = (e: StoreEntry): boolean => storeEntryBuyable(state, e);
     entries.forEach((e, i) => {
       if (e.dock > 0) this.dockAt[e.dock - 1] = i;
@@ -80,7 +81,7 @@ export class StoreRaidPanel {
     this.basin = new StoreBasin(scene, art, data, width, storeBasinSpecOf(data, state, entries[squad]!), () => host.pick(squad));
     this.dockAt.forEach((i) => this.docks.push(new StoreDockRow(scene, art, data, width, entries[i]!, () => host.pick(i))));
     this.path = new StorePath(scene, art, data, width, storeRaidChipSummary(entries, buyable), (k) => this.tapTier(k));
-    for (const s of [0, 1] as const) this.rows.push(new StoreTrackRow(scene, art, width, s, () => this.tapRow(s)));
+    for (let s = 0; s < PORT_BARS; s++) this.rows.push(new StoreTrackRow(scene, art, width, s, () => this.tapRow(s)));
     const was = unpackRaidView(host.first, this.docks.length);
     this.dock = was.dock;
     this.shown = was.shown;
@@ -105,7 +106,7 @@ export class StoreRaidPanel {
     return packRaidView({ dock: this.dock, shown: this.shown, slot: this.slot });
   }
 
-  /** 札 i を選ぶ（シーンの select。ドック → 出撃する艦の級を見せる・強化 → その艦級・隊 → 帯はそのまま） */
+  /** 札 i を選ぶ（シーンの select。ドック → 出撃する艦の級を見せる・強化 → その艦級・隊 → 強化の札はそのまま） */
   show(i: number): void {
     const e = this.host.entries[i];
     if (!e) return;
@@ -181,7 +182,7 @@ export class StoreRaidPanel {
     this.refresh();
     this.host.armSwitch(act.tier);
   }
-  private tapRow(s: 0 | 1): void {
+  private tapRow(s: number): void {
     const i = this.at[this.shown]?.[s] ?? -1;
     if (i >= 0) this.host.pick(i);
   }
@@ -199,8 +200,7 @@ export class StoreRaidPanel {
     this.rows.forEach((r, s) => {
       const i = this.at[this.shown]?.[s] ?? -1;
       const v = i >= 0 ? this.views[i] : undefined;
-      if (v) r.set(v);
-      r.setSelected(i >= 0 && i === this.sel);
+      if (v) r.show(v, i === this.sel);
     });
     this.basin.setSelected(e.dock === 0 && !e.track);
     const t = e.track?.tier ?? null;
@@ -240,7 +240,7 @@ export class StoreRaidPanel {
     } else this.basin.arrive();
     if (price === 0) return; // 入れ替え（無料）
     this.shell.spend(this.host.state.points + price, price);
-    // 納まる音は艦と艇が着いた時（強化は帯が光る時）
+    // 納まる音は艦と艇が着いた時（強化は札が光る時）
     if (e.track) storeFit();
     else this.host.scene.time.delayedCall(STORE_RAID_ARRIVE_MS, storeFit);
   }

@@ -1,7 +1,7 @@
 // ストアの画面の札と主ボタンの英語（v0.11.0 S6。ui/store-entries の日本語と同じ分かれ・同じ規則）。札の欄の名は日本語の型と同じ（nameJa などに英語が入る＝
 // systems/briefing-numbers の *Ja の鍵と同じ作法）。品の名と説明は data の id ごとの表（i18n/en/store）。呼ぶ側（scenes/store-scene）が isEn() ? 英語 : 日本語。
 // v0.13.1 IP4-1: ドックの札の fit・fits と替える主ボタン（storeDockSwitchActionEn）も日本語と同じ規則。
-// v0.13.1 IP3-4: 殴り込みのタブは 隊の札 ＋ 強化の行 10 枚（ui/store-track-entries-en）＋ ドック 4 つ（日本語と同じ 15 枚の並び）。IP3-4b: 色（poor・max）と「Go to Dock N」も日本語と同じ規則。
+// v0.13.1 IP3-4: 殴り込みのタブは 隊の札 ＋ 強化の行 25 枚（ui/store-track-entries-en。v0.13.9 の追加装備までは 10 枚）＋ ドック 4 つ（日本語と同じ 30 枚の並び）。IP3-4b: 色（poor・max）と「Go to Dock N」も日本語と同じ規則。
 import type { GameData } from '../config/game-data';
 import { getRaidRules } from '../config/raid-data';
 import { getRaidAllyCatalogue } from '../config/raid-store-data';

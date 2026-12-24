@@ -1,8 +1,8 @@
 // ストアの「殴り込み」のタブ＝母港（v0.13.8）の置き方と語: 左に説明の列、中に魚雷艇の桟橋（隊 8 つ・3 隻ずつ＝全体が 1 つのボタン）、右に 4 つのドック（艦は同じ縮尺）、
-// 下に見ている艦級の強化 2 つと主ボタン、いちばん下に今のドックの改装の道（艦級 5 つの札）。ユーザーの言葉「スロットの見た目はドック風に」「友軍艦をストアで育てていく体験」。
+// 下に見ている艦級の強化の札 5 枚（v0.13.9。前は帯 2 本）と主ボタン、いちばん下に今のドックの改装の道（艦級 5 つの札）。ユーザーの言葉「スロットの見た目はドック風に」「友軍艦をストアで育てていく体験」。
 // 論理 px（高さ 720・幅 1280〜1584）。値は 1280 → 1560 の間を直線で伸ばし、外は端の値。上の段と主ボタンと説明の列の組みは store-stage-config。値の import は store-stage-config だけ（tests が node で読める）。
 import type { RaidTierId } from '../core/raid-refit';
-import { STAGE_M, stageLerp, type StageRect } from './store-stage-config';
+import { STAGE_M, stageActionRect, stageLerp, type StageRect } from './store-stage-config';
 
 /** 母港の幾何（桟橋・水路・扉船・渠・字の板）。x は左端・w は幅 */
 export interface PortGeo {
@@ -108,20 +108,44 @@ export function portBoatAt(s: number, b: number, W: number): { x: number; y: num
   return { x, y: portRowY(Math.floor((s - 1) / 2)) + g.rowH / 2 + 1 + (b - 1) * (len * PORT_BERTH.beam + PORT_BERTH.boatGap), dir, len };
 }
 
-/** 強化の 2 本（主ボタンの左） */
+/** 見ている艦級の強化の札（主ボタンの左）。v0.13.9（ユーザーの要望 2026-12-24「駆逐艦、軽巡、重巡、戦艦、水上母艦の追加装備を各３つ足してそれぞれ５つの追加装備があるように」）で帯 2 本 → 札 5 枚 */
+export const PORT_BARS = 5;
+/** 札の中（左上から。[狭い, 広い]）。字の y は行の真ん中。名と値は枠の内に縮めて 16 px まで */
 export const PORT_BAR = {
-  y: 480, h: 88, gap: 12, emblem: [78, 128], namePx: [21, 23], nameDy: 25, deltaPx: 17, deltaDy: 61, pricePx: 21, padR: 14, textGap: 12, pip: 16, pipPitch: 20, pipDy: 53, dotR: 5, lockedA: 0.4,
-  /** 帯と札の段の間（568〜580）を通る青い線: 帯の上端から・太さ。選んだ帯と確かめの枠（570 まで）にも選んだ札の枠（578 から）にも触れない */
-  baseDy: 92, base: 2,
+  y: 480, h: 116, gap: 8,
+  nameDx: 9, nameDy: 16, namePx: [17, 20], namePad: 18, dotRoom: 14,
+  /** 今の点で交換できる琥珀の点 */
+  dotDx: 13, dotDy: 15, dotR: 5,
+  /** 段の印（右端から左へ・真ん中の y） */
+  pip: [12, 15], pipPitch: [14, 19], pipDx: 9, pipDy: 47,
+  /** 強化の印: 幅の上限（1280 → 1560）・左の余り・段の印との間・床の y・これより下は描かない・後ろのにじみの幅の倍と高さ */
+  emblemW: [94, 110], emblemDx: 5, emblemPad: 20, floorDy: 76, clipDy: 88, glowK: 1.5, glowH: 88, glowDy: 50, glowA: 0.4, glowLockedA: 0.12, lockedA: 0.4,
+  /** 印の足もとの暗がり（値の行の地） */
+  fadeDy: 54,
+  valueDx: 9, valueDy: 77, valuePx: [16, 17], valuePad: 14,
+  /** 値段の帯: 字は太い字（交換できる・最大）とふつうの字（足りない・まだ）・足りない時の下の割合の帯 */
+  stripDy: 88, stripH: 28, strongPx: 18, softPx: 17, topH: 2, gaugeH: 4, markDx: 8, markGap: 6,
+  /** 札と改装の道の間（596〜608）を通る青い線: 札の上端から・太さ。選んだ札と確かめの枠（598 まで）にも選んだ道の札の枠（606 から）にも触れない */
+  baseDy: 120, base: 2,
 } as const;
+/** 強化の札 s（0〜4） */
 export function portBarRect(s: number, W: number): StageRect {
-  const w = (W - 402) / 2;
+  const w = (W - 390 - (PORT_BARS - 1) * PORT_BAR.gap) / PORT_BARS;
   return { x: STAGE_M + s * (w + PORT_BAR.gap), y: PORT_BAR.y, w, h: PORT_BAR.h };
+}
+/** 札の印の幅（段の数だけ印の場所が減る）と中心の x（札の左端から） */
+export function portEmblem(w: number, levels: number, W: number): { w: number; cx: number } {
+  const iw = Math.round(Math.min(stageLerp(W, PORT_BAR.emblemW[0], PORT_BAR.emblemW[1]), w - PORT_BAR.emblemPad - levels * PORT_BAR.pipPitch[portWide(W) ? 1 : 0]));
+  return { w: iw, cx: PORT_BAR.emblemDx + iw / 2 };
+}
+/** 殴り込みのタブの主ボタン（札と同じ高さ。艇の装備のタブは 88 のまま） */
+export function portActionRect(W: number): StageRect {
+  return { ...stageActionRect(W), h: PORT_BAR.h };
 }
 
 /** 改装の道の札（艦級 5 つ。間に矢印・水上機母艦の前は「か」） */
 export const PORT_PATH = {
-  y: 580, h: 124, namePx: 20, nameDx: 10, nameDy: 18, levelPx: 16, levelDx: 9, shipDy: 61, stripDy: 94, stripH: 30, stripPx: 18, orPx: [16, 18], arrow: [8, 11], notchW: 18, notchH: 8, dotR: 5, shipPad: 24, shipSpanM: 226.5, laterA: 0.5, nextA: 0.88,
+  y: 608, h: 96, namePx: 20, nameDx: 10, nameDy: 15, levelPx: 16, levelDx: 9, shipDy: 46, stripDy: 68, stripH: 28, stripPx: 18, orPx: [16, 18], arrow: [8, 11], notchW: 18, notchH: 8, dotR: 5, shipPad: 24, shipSpanM: 226.5, laterA: 0.5, nextA: 0.88,
 } as const;
 export function portPathGap(W: number): number {
   return portWide(W) ? 34 : 24;

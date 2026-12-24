@@ -12,7 +12,7 @@ vi.mock('../src/assets/store-path-paint', async () => (await import('./store-rai
 
 import { gameData } from '../src/config/game-data';
 import { getRaidAllyCatalogue } from '../src/config/raid-store-data';
-import { PORT_BERTH, PORT_BERTHS, PORT_BERTH_BOATS, portBarRect, portBerthRect, portBoatAt, portDockPlate, portDockRect, portPathRect, portTagRect } from '../src/config/store-port-config';
+import { PORT_BARS, PORT_BERTH, PORT_BERTHS, PORT_BERTH_BOATS, portActionRect, portBarRect, portBerthRect, portBoatAt, portDockPlate, portDockRect, portPathRect, portTagRect } from '../src/config/store-port-config';
 import { STAGE_M, STAGE_NOTICE, STAGE_NOTICE_DOCK, stageActionRect } from '../src/config/store-stage-config';
 import { STORE_SAVE_FAILED_JA, STORE_SAVE_FAILED_TOGGLE_JA } from '../src/config/store-layout-config';
 import { RAID_TIER_IDS } from '../src/core/raid-refit';
@@ -28,6 +28,7 @@ await loadRaidView();
 const WIDTHS = Array.from({ length: 39 }, (_, i) => 1280 + i * 8);
 const ALLIES = getRaidAllyCatalogue(gameData).allies;
 const RICH = 9_000_000;
+const SLOTS = Array.from({ length: PORT_BARS }, (_, i) => i);
 /** 1: 戦艦・2: 重巡 */
 const FLEET = ['raid_squad_2', 'raid_destroyer_1', 'raid_dock_1_cl', 'raid_dock_1_ca', 'raid_dock_1_bb', 'raid_destroyer_2', 'raid_dock_2_cl', 'raid_dock_2_ca'];
 afterEach(() => setLang('ja'));
@@ -53,10 +54,10 @@ describe('重巡のドックの 2 択の初め', () => {
 });
 
 describe('線と枠', () => {
-  it('青い線は帯と札の段の間だけを通る: 主ボタンの白い枠・選んだ帯と札の琥珀の枠（どれも外へ 2 px）に、どの艦級・2 択のどちらでも触れない。▲ は札の下', () => {
+  it('青い線は強化の札と改装の道の間だけを通る: 主ボタンの白い枠・選んだ札の琥珀の枠（どれも外へ 2 px）に、どの艦級・2 択のどちらでも触れない。▲ は札の下', () => {
     const FRAME = 2;
     for (const W of [1280, 1334, 1480, 1560, 1584]) {
-      const things = [stageActionRect(W), portBarRect(0, W), portBarRect(1, W), ...[0, 1, 2, 3, 4].map((k) => portPathRect(k, W))];
+      const things = [portActionRect(W), ...SLOTS.map((s) => portBarRect(s, W)), ...[0, 1, 2, 3, 4].map((k) => portPathRect(k, W))];
       const m = mount(FLEET, { points: RICH, W });
       const clear = (why: string): void => {
         const l = (m.view as unknown as { base: { x: number; y: number; width: number; height: number } }).base;
@@ -65,7 +66,7 @@ describe('線と枠', () => {
         expect(n.depth).toBeLessThan(m.view.raid.path.cards[0]!.plate.img.depth);
       };
       clear('隊');
-      for (const t of RAID_TIER_IDS) for (const slot of [0, 1]) {
+      for (const t of RAID_TIER_IDS) for (const slot of SLOTS) {
         m.select(trackAt(m, t, slot));
         clear(`${t} ${slot}`);
       }

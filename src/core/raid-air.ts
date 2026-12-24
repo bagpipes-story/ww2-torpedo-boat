@@ -16,6 +16,7 @@ import type { AircraftPose } from './friendly';
 import type { GunBatteryParams } from './gun-battery';
 import { applyShellHit, pointNearBoat } from './gunnery';
 import { stepAa } from './raid-air-aa';
+import { stepRaidShipAa } from './raid-ship-aa';
 import { RAID_FLAGSHIP, RAID_PH_ATTACK, RAID_SEED_AIR, RAID_SEED_AIR_AA, RAID_SEED_AIR_DODGE, type RaidBoat, type RaidSquad, type RaidWorld } from './raid-types';
 import { raidBoatActive, raidSinkBoat } from './raid-units';
 import { SeededRng } from './rng';
@@ -337,5 +338,6 @@ export function stepRaidAir(w: RaidWorld, realDt: number): void {
   }
   for (let i = 0; i < air.sorties.length; i++) if (air.sorties[i]!.launched) stepSortie(w, air, i, realDt);
   stepAa(w, air, realDt);
+  stepRaidShipAa(w, air, realDt); // v0.13.9: 重巡の VT 信管（買っていなければ何もしない。乗っている隊の機銃の後）
   refreshLit(w, air);
 }

@@ -9,10 +9,16 @@
 //   札には出ない（ドックの行が出す）・最終段の戦艦と水上機母艦はどちらか 1 つ（片方を持てばもう片方は交換できない＝purchaseAlly の locked）。
 // v0.13.1 IP3（ユーザーの決め U-A22・U-A23）: 補強は艦級ごと（tier。駆逐艦 dd・軽巡 cl・重巡 ca・戦艦 bb・水上機母艦 av）に 2 本の段の鎖（特別の強化と応急修理。RAID_TIER_UPGRADE_KINDS）。
 //   鎖は (tier, 効きの形) で分ける・軽巡から上の Lv1 は前の品が null で、その艦級へ 1 度でも改装していれば交換できる（raidTierReached。開くだけで閉じない）。
+// v0.13.9（ユーザーの要望 2026-12-24「また、駆逐艦、軽巡、重巡、戦艦、水上母艦の追加装備を各３つ足してそれぞれ５つの追加装備があるようにしてください」）: 艦級ごとの鎖は 5 本
+//   （特別の強化 → 応急修理 → 追加装備 3 本）。新しい効きの形 15 はどれも 1 つの艦級だけが使う＝(tier, 効きの形) の鍵も、効きの形を鍵にする表もそのまま。
+//   効きの形・艦級ごとの並び・値の向きの表は core/raid-ally-effects（ここから読み直せる）。
+import { RAID_LOWER_IS_BETTER, raidEffectNumber, type RaidAllyEffect } from './raid-ally-effects';
 import { RAID_FINAL_TIERS, type RaidTierId } from './raid-refit';
 import type { RaidOwned } from './raid-progress';
 import { RAID_END_WIN } from './raid-types';
 import type { PurchaseRefusal, StoreState } from './store';
+
+export { RAID_ALLY_EFFECT_KINDS, RAID_LOWER_IS_BETTER, RAID_TIER_UPGRADE_KINDS, type RaidAllyEffect, type RaidAllyEffectKind, type RaidFittingEffect } from './raid-ally-effects';
 
 /** 味方の品の種類: squad は隊（raid.json の player.squads_start に足す）・destroyer は味方の駆逐艦・upgrade は駆逐艦の補強（v0.10.3）・refit はドックの艦の改装（v0.13.1 S2） */
 export type RaidAllyKind = 'squad' | 'destroyer' | 'upgrade' | 'refit';
@@ -20,29 +26,6 @@ export const RAID_ALLY_KINDS: readonly RaidAllyKind[] = ['squad', 'destroyer', '
 /** 数を足す種類（全部買うとちょうど全戦力＝config/raid-store-data の V-S6） */
 export const RAID_ALLY_COUNT_KINDS: readonly RaidAllyKind[] = ['squad', 'destroyer'];
 
-/**
- * 補強の効き（v0.10.3）: ally_torpedo_range＝味方の駆逐艦が撃つ距離（raid.json の allies.torpedo_range_m を替える）・ally_hull_factor＝味方の艦級の船体
- * （enemies.json の艦級の記録＝駆逐艦は allies.enemy_id・ほかは allies.refits.<段>.enemy_id の hull_hp に掛ける）。
- * v0.13.1 IP3（U-A22）: ally_gun_rate・ally_gun_damage・ally_gun_dispersion＝艦級の記録の砲 gunId の毎分の発・1 発の被害・散布に掛ける・ally_black_cats＝母艦 1 隻のブラックキャットの数。
- * v0.13.1 IP3-3b（ユーザーの決め U-A25「魚雷にも耐える」）: 応急修理の torpedoHitsToSink＝その段の艦を沈める九三式の本数（raid.json の allies.refits.<段>.torpedo_hits_to_sink を替える。
- * 軽巡から上の段だけ・無ければ今の本数＝今は水上機母艦の鎖だけが持つ。検査は config/raid-store-data の V-S8）
- */
-export type RaidAllyEffect =
-  | { readonly kind: 'ally_torpedo_range'; readonly rangeM: number }
-  | { readonly kind: 'ally_hull_factor'; readonly factor: number; readonly torpedoHitsToSink?: number }
-  | { readonly kind: 'ally_gun_rate' | 'ally_gun_damage' | 'ally_gun_dispersion'; readonly gunId: string; readonly factor: number }
-  | { readonly kind: 'ally_black_cats'; readonly count: number };
-export type RaidAllyEffectKind = RaidAllyEffect['kind'];
-export const RAID_ALLY_EFFECT_KINDS: readonly RaidAllyEffectKind[] = ['ally_torpedo_range', 'ally_hull_factor', 'ally_gun_rate', 'ally_gun_damage', 'ally_gun_dispersion', 'ally_black_cats'];
-
-/** 艦級ごとの 2 本の鎖の効きの形（並びが鎖の並び＝特別の強化 → 応急修理。V-S10。v0.13.1 IP3・ユーザーの決め U-A22。数でなく表の形） */
-export const RAID_TIER_UPGRADE_KINDS: Readonly<Record<RaidTierId, readonly [RaidAllyEffectKind, RaidAllyEffectKind]>> = {
-  dd: ['ally_torpedo_range', 'ally_hull_factor'],
-  cl: ['ally_gun_rate', 'ally_hull_factor'],
-  ca: ['ally_gun_damage', 'ally_hull_factor'],
-  bb: ['ally_gun_dispersion', 'ally_hull_factor'],
-  av: ['ally_black_cats', 'ally_hull_factor'],
-};
 /** 1 本の鎖の段の上限（V-S10。応急修理 Lv1〜5・搭載機数 Lv1〜5） */
 export const RAID_UPGRADE_LEVELS_MAX = 5;
 
@@ -121,13 +104,11 @@ export function raidUpgradePrevLevel(a: RaidAlly, req: RaidAlly, allies: readonl
   return 0;
 }
 
-/** 補強の段の強さ（同じ効きの鎖で比べる数＝撃つ距離・機の数・倍率。散布は小さいほど強い＝1 ÷ 倍率。v0.13.1 IP3） */
+/** 補強の段の強さ（同じ効きの鎖で比べる数＝撃つ距離・機の数・倍率など。小さいほど強い形〔RAID_LOWER_IS_BETTER。散布など〕は 1 ÷ 値。v0.13.1 IP3・v0.13.9） */
 export function raidUpgradeStrength(a: RaidAlly): number {
-  const e = a.effect;
-  if (!e) return 0;
-  if (e.kind === 'ally_torpedo_range') return e.rangeM;
-  if (e.kind === 'ally_black_cats') return e.count;
-  return e.kind === 'ally_gun_dispersion' ? 1 / e.factor : e.factor;
+  if (!a.effect) return 0;
+  const v = raidEffectNumber(a.effect);
+  return RAID_LOWER_IS_BETTER.has(a.effect.kind) ? 1 / v : v;
 }
 
 /** 持っている補強（鎖ごとに持っている一番上の段だけ＝効く段。鎖の順。v0.10.3・v0.13.0 IP1） */
@@ -210,15 +191,17 @@ export interface RaidNightCounts {
   /**
    * v0.13.1 IP3-3b（ユーザーの決め U-A24「砲撃と爆弾も数える」）: 味方の艦の砲とブラックキャットの爆弾が旗艦へ与えた魚雷 1 本ぶんの数（整数。世界の flagGunTorpedoes＝
    * 結果の板の「うち砲爆撃 K 本ぶん」）。駆逐艦だけの夜は 0（駆逐艦の砲は旗艦を撃たず、ブラックキャットは水上機母艦のいる夜だけ）
+   * v0.13.9（設計の既定。ユーザー未確認）: 駆逐艦の大型弾頭が旗艦に余計に数えた本数（flagWarheadExtra＝板の「弾頭 N 本ぶん」）も足す。数えないと、弾頭を買った夜は
+   * 少ない魚雷で旗艦が沈むぶん点が下がった（模擬 14 面で −150）＝U-A24 の「強化を買って点が下がることが無くなる」に合わせる
    */
   readonly gunHits: number;
   readonly escortsSunk: number;
   readonly won: boolean;
 }
 
-/** 世界の記録から 1 夜の数（決着の後に 1 回。結果の板の「命中」「うち砲爆撃 K 本ぶん」「撃沈した護衛」と同じ数＝不発は数えない） */
-export function raidNightCountsOf(w: { readonly torpedoHits: number; readonly flagGunTorpedoes: number; readonly escortsSunk: number; readonly end: number }): RaidNightCounts {
-  return { hits: w.torpedoHits, gunHits: w.flagGunTorpedoes, escortsSunk: w.escortsSunk, won: w.end === RAID_END_WIN };
+/** 世界の記録から 1 夜の数（決着の後に 1 回。結果の板の「命中」「うち砲爆撃 K・弾頭 N 本ぶん」「撃沈した護衛」と同じ数＝不発は数えない） */
+export function raidNightCountsOf(w: { readonly torpedoHits: number; readonly flagGunTorpedoes: number; readonly flagWarheadExtra: number; readonly escortsSunk: number; readonly end: number }): RaidNightCounts {
+  return { hits: w.torpedoHits, gunHits: w.flagGunTorpedoes + w.flagWarheadExtra, escortsSunk: w.escortsSunk, won: w.end === RAID_END_WIN };
 }
 
 /** 殴り込みの夜にストアへ足した記録（systems/store-storage の recordStoreRaid。結果の板の「ストア +N（計 T 点）」） */
@@ -234,7 +217,7 @@ export interface RaidStoreNote {
 }
 
 /**
- * 1 夜の得点（倍率の前）: （魚雷の命中 ＋ 旗艦への砲と爆弾の魚雷 1 本ぶん〔v0.13.1 IP3-3b・U-A24〕）× hit ＋ 撃沈した護衛 × escortSunk ＋ 勝てば win。
+ * 1 夜の得点（倍率の前）: （魚雷の命中 ＋ 旗艦への砲と爆弾〔v0.13.1 IP3-3b・U-A24〕と大型弾頭〔v0.13.9〕の魚雷 1 本ぶん）× hit ＋ 撃沈した護衛 × escortSunk ＋ 勝てば win。
  * 負・NaN の数は 0 として数える（駆逐艦だけの夜は gunHits 0＝前と同じ点）
  */
 export function raidNightScore(rule: RaidPointsRule, c: RaidNightCounts): number {

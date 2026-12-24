@@ -10,13 +10,14 @@
 // v0.10.3 S3（ユーザーの決め U-A10「4 品効く＋敵を強く」。IP1 で魚雷架台 6 基を外して 3 品）: 帯と面の狙いは raid.json の sim.gear の装備を持った艇で測る（raidSimData。scripts/raid-sim と tests の軽い組）。
 // v0.13.1 IP3（ユーザーの決め U-A22・U-A23）: 補強は艦級ごと（tier）。駆逐艦の段（tier dd）は今までどおりここで当て（駆逐艦の補強だけなら今と 1 バイトも同じ写し）、
 //   軽巡から上の段は config/raid-class-upgrades の applyRaidClassUpgrades が艦級の記録へ当てる（前は応急修理の倍率をみな us_destroyer に掛けていた＝艦級の応急修理は駆逐艦に効かない）。
+// v0.13.9: ここで当てるのは駆逐艦の段の遠距離雷撃と応急修理だけ（DESTROYER_KINDS。写しは今と 1 バイトも同じ）。駆逐艦の追加装備 3 品も applyRaidClassUpgrades へ。
 import type { GameData } from './game-data';
 import { boatWithStoreEffect } from './custom-loadout';
 import { applyRaidClassUpgrades } from './raid-class-upgrades';
 import { getRaidRules } from './raid-data';
 import { getRaidAllyCatalogue } from './raid-store-data';
 import { getStoreCatalogue, pathValue, storeItemById } from './store-data';
-import type { RaidAlly } from '../core/raid-allies';
+import type { RaidAlly, RaidAllyEffectKind } from '../core/raid-allies';
 import type { StoreEffectKind, StoreItem } from '../core/store';
 
 type Rec = Record<string, unknown>;
@@ -92,15 +93,19 @@ export function raidUpgradeIds(data: GameData, ids: readonly string[]): string[]
 /**
  * 補強を当てた data（補強が無ければ base そのもの）。base は書き換えない。
  * v0.13.0 IP1: 同じ効きの段（応急修理 Lv1〜Lv5）は一番強い段だけ（重ねて掛けない＝factor は base の船体からの倍率）。船体は四捨五入（300 × 3.375 → 1,013）。
- * v0.13.1 IP3: 駆逐艦の段（tier dd）を当ててから軽巡から上の段（applyRaidClassUpgrades）
+ * v0.13.1 IP3: 駆逐艦の段（tier dd）の遠距離雷撃と応急修理を当ててから、ほかの全部（applyRaidClassUpgrades。v0.13.9 から駆逐艦の追加装備も）
  */
 export function applyRaidUpgrades(base: GameData, ids: readonly string[]): GameData {
   const all = getRaidAllyCatalogue(base).allies.filter((a) => a.kind === 'upgrade' && ids.includes(a.id));
   if (all.length === 0) return base;
-  const ups = all.filter((u) => u.tier === 'dd');
+  const old = (u: RaidAlly): boolean => u.tier === 'dd' && DESTROYER_KINDS.includes(u.effect!.kind);
+  const ups = all.filter(old);
   const dd = ups.length > 0 ? applyDestroyerUpgrades(base, ups) : base;
-  return applyRaidClassUpgrades(dd, all.filter((u) => u.tier !== 'dd'));
+  return applyRaidClassUpgrades(dd, all.filter((u) => !old(u)));
 }
+
+/** ここで当てる駆逐艦の補強の効きの形（v0.13.9） */
+const DESTROYER_KINDS: readonly RaidAllyEffectKind[] = ['ally_torpedo_range', 'ally_hull_factor'];
 
 /** 駆逐艦の段の補強（遠距離雷撃と応急修理。v0.10.3〜v0.13.0 の当て方のまま） */
 function applyDestroyerUpgrades(base: GameData, ups: readonly RaidAlly[]): GameData {

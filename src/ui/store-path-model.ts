@@ -1,6 +1,7 @@
 // ストアの殴り込みのタブの「改装の道」（いちばん下の艦級 5 つの札。v0.13.8）の純粋な決め: 今のドックから見た札ごとの状態（出撃する艦・無料で替えられる・次の改装・先の改装・選ばなかった最終段）と、
 // 押した時にする事（ドックの改装を選ぶ・無料で替える先・その艦級の強化を選ぶ）。前の画面の艦級のタブ・主ボタンの 2 つ目・説明の「替える（無料）」の行をこの 1 段に集めた物＝規則は core/raid-docks のまま。
 // Phaser なし（tests が node で読む）。確保は呼ぶ時だけ（ドックを選んだ時）。
+import { PORT_BARS } from '../config/store-port-config';
 import { raidAllyLocked, type RaidAlly } from '../core/raid-allies';
 import { RAID_TIER_IDS, type RaidTierId } from '../core/raid-refit';
 import type { StoreState } from '../core/store';
@@ -66,13 +67,13 @@ export function dockForTier(entries: readonly StoreEntry[], cur: number, t: Raid
   return entries.find((e) => e.dock > 0 && e.fit === t)?.dock ?? cur;
 }
 
-/** 作り直しをまたいで覚える物（今のドック・見せている艦級・強化の帯の並び）を 1 つの数に（StoreHost.first・StoreTabView.scroll） */
-export function packRaidView(v: { readonly dock: number; readonly shown: number; readonly slot: 0 | 1 }): number {
+/** 作り直しをまたいで覚える物（今のドック・見せている艦級・強化の札の並び 0〜4）を 1 つの数に（StoreHost.first・StoreTabView.scroll。前の版の 2 本の時の数もそのまま読める） */
+export function packRaidView(v: { readonly dock: number; readonly shown: number; readonly slot: number }): number {
   return v.dock + 8 * (v.shown + 1) + 64 * v.slot;
 }
-export function unpackRaidView(n: number, docks: number): { dock: number; shown: number; slot: 0 | 1 } {
-  const ok = Number.isInteger(n) && n > 0 && n < 128;
+export function unpackRaidView(n: number, docks: number): { dock: number; shown: number; slot: number } {
+  const ok = Number.isInteger(n) && n > 0 && n < 64 * PORT_BARS;
   const dock = ok ? n % 8 : 0;
   const shown = ok ? (Math.floor(n / 8) % 8) - 1 : -1;
-  return { dock: dock >= 1 && dock <= docks ? dock : 1, shown: shown < RAID_TIER_IDS.length ? shown : -1, slot: ok && n >= 64 ? 1 : 0 };
+  return { dock: dock >= 1 && dock <= docks ? dock : 1, shown: shown < RAID_TIER_IDS.length ? shown : -1, slot: ok ? Math.floor(n / 64) : 0 };
 }

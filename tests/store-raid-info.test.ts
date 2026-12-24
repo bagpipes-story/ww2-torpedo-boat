@@ -101,10 +101,54 @@ describe('隊と強化', () => {
     expect(row(info(MID, (e) => e.id === 'raid_dd_far'))).toBe('雷撃 ->3800m'); // みな持っている
     expect(row(info(MID, (e) => e.id === 'raid_av_cats'))).toBe('搭載 2>3機');
   });
+  it('追加装備（v0.13.9）: 15 品の数の名・単位・向き・買うまで無い働きは前の値なし・2 つ目の数は CIC と応急電源と対水上レーダー', () => {
+    const at = (id: string, own: string[] = []): string => row(info(st(own), (e) => e.id === id));
+    expect(at('raid_dd_sonar')).toBe('魚雷を聞きつける距離 ->800m');
+    expect(at('raid_dd_sonar_2', ['raid_dd_sonar'])).toBe('魚雷を聞きつける距離 800>1200m');
+    expect(at('raid_dd_cic')).toBe('5 インチ砲の散布 160>136m less | 魚雷の間隔 3>2.8度 less');
+    expect(at('raid_dd_cic_3', ['raid_dd_cic', 'raid_dd_cic_2'])).toBe('5 インチ砲の散布 112>96m less | 魚雷の間隔 2.6>2.4度 less');
+    expect(at('raid_dd_warhead')).toBe('命中 1 本の数え方 1>1.5本ぶん');
+    expect(at('raid_cl_flashless')).toBe('受ける敵弾 100>90% less');
+    expect(at('raid_cl_star')).toBe('照らした艦への散布 100>90% less');
+    expect(at('raid_cl_reach')).toBe('6 インチ砲の射程 5000>5400m');
+    expect(at('raid_ca_ready')).toBe('5 インチ砲 毎分 10>13発/門');
+    expect(at('raid_ca_pump')).toBe('1 分に直る船体 ->8%');
+    expect(at('raid_ca_vt')).toBe('水上機を撃つ距離 ->2500m');
+    expect(at('raid_bb_tds')).toBe('沈むまでの九三式 3>4本');
+    expect(at('raid_bb_battery')).toBe('別の的を撃つ両用砲 ->2基');
+    expect(at('raid_bb_power')).toBe('大破した時の砲の速さ 40>52% | 大破した時の速力 65>72%');
+    expect(at('raid_av_radar')).toBe('開戦から発進まで 20>17秒 less | 速さ 87>93kt');
+    expect(at('raid_av_call')).toBe('旗艦を照らす間隔 ->100秒');
+    expect(at('raid_av_call_2', ['raid_av_call'])).toBe('旗艦を照らす間隔 100>70秒 less');
+    expect(at('raid_av_bomb')).toBe('爆弾の威力 100>150');
+    // みな持っていれば今の値だけ（2 つ目も）
+    expect(at('raid_bb_power_3', ['raid_bb_power', 'raid_bb_power_2', 'raid_bb_power_3'])).toBe('大破した時の砲の速さ ->70% | 大破した時の速力 ->83%');
+  });
+  it('水上機母艦の応急修理は沈む九三式の本数も見せる（ユーザーの決め U-A25）。前の段と同じ本数なら前の値は出さない・ほかの艦級は船体だけ', () => {
+    const lv = (n: number): string[] => Array.from({ length: n }, (_, k) => (k ? `raid_av_repair_${k + 1}` : 'raid_av_repair'));
+    expect(row(info(st(), (e) => e.id === 'raid_av_repair'))).toBe('船体 800>1200 | 沈むまでの九三式 ->2本');
+    expect(row(info(st(lv(2)), (e) => e.id === 'raid_av_repair_3'))).toBe('船体 1600>2000 | 沈むまでの九三式 2>3本');
+    expect(row(info(st(), (e) => e.id === 'raid_bb_repair'))).toBe('船体 2200>2640');
+  });
+  it('戦艦の応急修理の説明の「今と同じく N 本で沈む」は、水中防御を持っていればその本数（隣の札と食い違わない）。ほかの艦級と、持っていない時は data の字のまま', () => {
+    const at = (own: string[], id: string, en = false): string => {
+      const s = st(own);
+      const e = (en ? storeEntriesOfEn : storeEntriesOf)(gameData, 'ally', own).find((x) => x.id === id)!;
+      return (en ? raidInfoOfEn : raidInfoOf)({ data: gameData, state: s, entry: e, branch: 0, swap: null }).text;
+    };
+    const plain = ALLIES.find((a) => a.id === 'raid_bb_repair')!.descJa;
+    expect(at([], 'raid_bb_repair')).toBe(plain);
+    expect(plain).toContain('九三式は今と同じく 3 本で沈む');
+    const own = ['raid_bb_tds', 'raid_bb_tds_2'];
+    expect(at(own, 'raid_bb_repair')).toBe(plain.replace('今と同じく 3 本', '今と同じく 5 本'));
+    expect(at([...own, 'raid_bb_repair'], 'raid_bb_repair_2')).toContain('九三式は今と同じく 5 本で沈む');
+    expect([at([], 'raid_bb_repair', true), at(['raid_bb_tds'], 'raid_bb_repair', true)].map((t) => /(\d) Type 93 torpedoes still sink one/.exec(t)?.[1])).toEqual(['3', '4']);
+    for (const id of ['raid_dd_repair', 'raid_cl_repair', 'raid_ca_repair', 'raid_av_repair']) expect(at(own, id)).toBe(ALLIES.find((a) => a.id === id)!.descJa);
+  });
 });
 
 describe('日本語と英語', () => {
-  it('乱数の持ち物で、どの札も同じ分かれと数（英語は ASCII と · × → だけ・題と本文が空でない）', () => {
+  it('乱数の持ち物で、どの札も同じ分かれと数（英語は ASCII と · × → ° だけ・題と本文が空でない）', () => {
     const rng = new SeededRng(11);
     for (let n = 0; n < 40; n++) {
       let s = { ...st(), points: 9_999_999 };
@@ -122,7 +166,7 @@ describe('日本語と英語', () => {
             const b = raidInfoOfEn({ data: gameData, state: s, entry: en[i]!, branch, swap });
             const num = (x: RaidInfo): unknown => ({ s: x.stats.map(({ label: _l, unit: _u, ...v }) => v), l: x.ladder, two: Array.isArray(x.name), warn: x.warn !== '', where: x.where !== '' });
             expect(num(b), e.id).toEqual(num(a));
-            expect(JSON.stringify(b)).toMatch(/^[\x20-\x7e\u00a0·×→]+$/);
+            expect(JSON.stringify(b)).toMatch(/^[\x20-\x7e\u00a0·×→°]+$/);
             expect(a.stats.length).toBeGreaterThan(0);
             expect(a.stats.length).toBeLessThanOrEqual(3);
             expect(a.text).not.toBe('');

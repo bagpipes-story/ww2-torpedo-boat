@@ -1,11 +1,12 @@
 // ストアの右下の主ボタン（v0.13.1 S2。v0.13.7 で作り直した）: どのタブでもいつも同じ所に 1 つ。今する事は琥珀・外すとドックへは硝子・点が足りない時は値段に対する財布の割合・
 // する事が無い時は薄い字・まだのご褒美は金の縁と杯（見た目の決めは ui/store-action-view）。1 回目の押しは白い枠と 3 秒で縮む帯＝待つ時計はこの帯 1 つ（縮み切ったコマでシーンが取り消す。帯が空なのに押せば交換、が無い）。
+// v0.13.9: 高さは作る時に渡す（殴り込みのタブは強化の札と同じ 116・艇の装備のタブは 88 のまま＝字と帯の置き方は高さから）。
 // v0.13.6 までの重巡のドックの 2 つ目のボタン（alt）は、改装の道の札で選ぶ形に替えたので無い（alt はいつも null）。押せる枠は 1 つの MenuButton のまま（題は大きさの違う字を上に置く）。
 import type Phaser from 'phaser';
 import { addTrophyImage } from '../assets/trophy-art';
 import { DEPTH } from '../config/game-config';
 import { MENU_DISABLED_ALPHA } from '../config/menu-config';
-import { STAGE_ACTION as A, STAGE_AMBER, STAGE_COL, STORE_ART_NAME, STORE_SKIN_DONE, STORE_SKIN_REWARD, STORE_SKIN_SHORT, STORE_SKIN_USE, stageActionRect, type StageRect } from '../config/store-stage-config';
+import { STAGE_ACTION as A, STAGE_ACTION_H, STAGE_AMBER, STAGE_COL, STORE_ART_NAME, STORE_SKIN_DONE, STORE_SKIN_REWARD, STORE_SKIN_SHORT, STORE_SKIN_USE, stageActionRect, type StageRect } from '../config/store-stage-config';
 import { TITLE_SKIN_GOLD, type TitleSkin } from '../config/title-layout-config';
 import { MenuButton } from './menu-ui';
 import type { StoreActionLook, StoreActionView } from './store-action-view';
@@ -27,14 +28,14 @@ interface Look {
 }
 /** 2 行の塊の置き方（題と 2 行目の大きさから） */
 const stack = (h: number, title: number, sub: number): readonly [number, number] => [h / 2 - sub * 0.72, h / 2 + title * 0.66];
-const H = 88;
-const LOOK: Readonly<Record<StoreActionLook, Look>> = {
+/** 高さ H のボタンの見た目の組（ご褒美は艇の装備のタブだけ＝88 の置き方のまま） */
+const lookOf = (H: number): Readonly<Record<StoreActionLook, Look>> => ({
   gold: { skin: TITLE_SKIN_GOLD, title: A.titlePx, sub: A.subPx, bold: true, ys: stack(H, A.titlePx, A.subPx) },
   glass: { skin: STORE_SKIN_USE, title: A.glassPx, sub: A.glassSubPx, bold: false, ys: stack(H, A.glassPx, A.glassSubPx) },
   short: { skin: STORE_SKIN_SHORT, title: A.shortPx, sub: A.shortSubPx, bold: false, boldSub: true, ys: [H / 2 - 18, H / 2 + 15] },
   done: { skin: STORE_SKIN_DONE, title: A.donePx, sub: A.glassSubPx, bold: false, ys: stack(H, A.donePx, A.glassSubPx) },
   reward: { skin: STORE_SKIN_REWARD, title: A.rewardPx, sub: A.rewardSubPx, bold: true, ys: [30, 61], cx: A.rewardCx, w: A.rewardW },
-};
+});
 const PAD = 10;
 
 export class StoreActions {
@@ -51,13 +52,15 @@ export class StoreActions {
   /** 縮んでいる帯（1 回目の押しの間だけ） */
   private run: Phaser.Tweens.Tween | null = null;
   private look: StoreActionLook | null = null;
+  private readonly looks: Readonly<Record<StoreActionLook, Look>>;
 
-  constructor(private readonly scene: Phaser.Scene, width: number, onTap: () => void) {
-    const r = (this.r = stageActionRect(width));
+  constructor(private readonly scene: Phaser.Scene, width: number, onTap: () => void, h: number = STAGE_ACTION_H) {
+    const r = (this.r = { ...stageActionRect(width), h });
+    this.looks = lookOf(h);
     this.main = new MenuButton(scene, { ...r, title: '', titlePx: A.titlePx, align: 'center', skin: TITLE_SKIN_GOLD, bare: true }, onTap);
     this.gauge = scene.add.graphics().setDepth(DEPTH.hud + 0.2);
     const line = (color: number, a: number): Phaser.GameObjects.Rectangle =>
-      scene.add.rectangle(r.x + A.barPad, r.y + A.barY, r.w - 2 * A.barPad, A.barH, color, a).setOrigin(0, 0).setDepth(DEPTH.hud + 0.3).setName(STORE_ART_NAME).setVisible(false);
+      scene.add.rectangle(r.x + A.barPad, r.y + r.h - A.barUp, r.w - 2 * A.barPad, A.barH, color, a).setOrigin(0, 0).setDepth(DEPTH.hud + 0.3).setName(STORE_ART_NAME).setVisible(false);
     this.track = line(0x1b1206, 0.3);
     this.bar = line(0xffffff, 1);
   }
@@ -66,7 +69,7 @@ export class StoreActions {
   set(v: StoreActionView): void {
     this.stopBar();
     this.main.setSelected(false);
-    if (this.look !== v.look) this.main.setSkin(LOOK[v.look].skin);
+    if (this.look !== v.look) this.main.setSkin(this.looks[v.look].skin);
     this.look = v.look;
     this.write(v.title, v.sub);
     // 押せない時も字は薄くしない（足りない・済み・ご褒美は見た目で分かる）
@@ -115,7 +118,7 @@ export class StoreActions {
   /** 今の見た目の字に入れ、ほかの見た目の字を隠す */
   private write(title: string, sub: string): void {
     const look = this.look ?? 'gold';
-    const k = LOOK[look];
+    const k = this.looks[look];
     const w = k.w ?? this.r.w - 2 * PAD;
     let pair = this.texts.get(look);
     if (!pair) {

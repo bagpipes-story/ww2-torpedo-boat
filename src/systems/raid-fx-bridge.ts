@@ -6,58 +6,20 @@
 // v0.10.1 IP2（ユーザーの要望 2026-12-05「…主砲、副砲、敵の駆逐艦の魚雷から集中砲火…」）: 味方の駆逐艦がいる夜の砲の組（1＝priority の副砲・護衛の主砲・2＝main の扶桑型・最上の主砲）の
 //   発射と着弾（主砲は大きい閃光と水柱）・護衛の雷撃の知らせ（RAID_LAUNCH_EVENT_GAP_S の内に重ねない）・敵の魚雷が味方の駆逐艦に当たった（魚雷の命中の見た目と知らせ）。
 // v0.10.1 IP3（ユーザーの要望 2026-12-06「戦艦の主砲の水柱はもっと大きく差別化してください。」）: 主砲の着弾は撃った砲の id（組の params の guns[gunIndex]）を絵へ渡す（絵が砲で水柱と直撃の大きさを選ぶ）。
-import { RAID_LAUNCH_EVENT_GAP_S } from '../config/raid-hud-config';
+// v0.13.9（友軍艦の追加装備 15 品。買った夜だけ呼ばれる・値はどれも夜の設定から）: 旗艦への命中は 1 本で数える本数 hits を足し、水柱は大型弾頭の power で大きく・軽巡の無閃光火薬は砲口の閃光を小さく
+//   （aim が撃った艦の倍を out.flash へ）・水中聴音の輪・星弾・戦艦の両用砲の別の組の砲口・ブラックキャットが旗艦を照らした知らせ。
+import { raidWarheadSize } from '../config/raid-art-config';
+import { RAID_LAUNCH_EVENT_GAP_S, RAID_SONAR_EVENT_GAP_S, RAID_STAR_EVENT_AFTER_S } from '../config/raid-hud-config';
 import {
   RAID_EV_AIR_BOMB_HIT, RAID_EV_AIR_DOWN, RAID_EV_AIR_FLARE, RAID_EV_AIR_FLARE_ME, RAID_EV_AIR_GROUNDED, RAID_EV_AIR_LAUNCH, RAID_EV_AIR_RUN_ME, RAID_EV_ALLY_SUNK, RAID_EV_ALLY_TORPEDOED, RAID_EV_BOAT_SUNK, RAID_EV_CAT_ARRIVE, RAID_EV_CAT_RECALL, RAID_EV_TENDER_ATTACK, RAID_EV_ENEMY_TORPEDO, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_HIT, RAID_EV_ESCORT_SUNK, RAID_EV_FLAG_DUD, RAID_EV_FLAG_HIT, RAID_EV_FLAG_SUNK,
-  RAID_EV_LAUNCH, RAID_EV_SHOT_DOWN, pushRaidEvent, type RaidEventLog,
+  RAID_EV_FLAG_CALL, RAID_EV_LAUNCH, RAID_EV_SHOT_DOWN, RAID_EV_SONAR, RAID_EV_STAR, pushRaidEvent, type RaidEventLog,
 } from '../core/raid-events';
 import type { RaidAirFx } from '../core/raid-air';
 import { RAID_FLAGSHIP, type RaidFx, type RaidWorld } from '../core/raid-types';
 import { raidSquadActive } from '../core/raid-units';
+import { RAID_GROUP_BATTERY, type RaidAirOut, type RaidCatOut, type RaidFxOut, type RaidMuzzleAim, type RaidMuzzlePoint } from './raid-fx-ports';
 
-/** 絵の層の口（systems/raid-art が満たす。無い間＝作る途中は何もしない） */
-export interface RaidFxOut {
-  /** 艦・味方の駆逐艦の砲の発射（砲口の閃光と大砲の音） */
-  muzzle(x: number, y: number): void;
-  /** 着弾の水柱（hit は艇・艦に当たった） */
-  splash(x: number, y: number, hit: boolean): void;
-  /** 魚雷が艦の船体に当たった（dud は不発＝小さい版） */
-  torpedoHit(x: number, y: number, dud: boolean): void;
-  /** 艇（unit が艇の数より小さい）か味方の駆逐艦が沈み始めた */
-  unitSunk(unit: number): void;
-  /** 魚雷への射撃で魚雷が壊れた（壊れた所） */
-  shotDown(x: number, y: number): void;
-  /** v0.10.1 IP2: 主砲の発射（大きい閃光）と着弾（IP3: gunId＝砲の id で外れは高い水柱・直撃は爆発） */
-  bigMuzzle(x: number, y: number): void;
-  bigSplash(x: number, y: number, hit: boolean, gunId: string): void;
-}
-
-/**
- * v0.10.4 S2: 水上機の絵の口（systems/raid-air-view が満たす。機・照明弾・落ちる爆弾は絵が状態を読む＝ここは出来事の瞬間だけ）。hits は当たった艇の数（0 なら水柱）。
- * v0.10.4 S2b: 照明弾と投下の音・撃墜の見た目
- */
-export interface RaidAirOut {
-  bombImpact(x: number, y: number, hits: number): void;
-  flare(x: number, y: number): void;
-  bombRelease(x: number, y: number): void;
-  planeDown(x: number, y: number): void;
-}
-
-/** v0.13.1 S2（U-A20）: ブラックキャットの絵の口（systems/raid-cat-view が満たす。機の位置は絵が状態を読む＝ここは発進と投下の瞬間だけ） */
-export interface RaidCatOut {
-  catLaunch(cat: number): void;
-  /** 的の艦 ship の上で照明弾と爆弾を落とした（(x, y) は機の位置） */
-  catDrop(cat: number, ship: number, x: number, y: number): void;
-  /** v0.13.1 IP2: 爆弾 bomb が着いた（hit＝的の艦に当たった） */
-  catBomb(cat: number, ship: number, bomb: number, hit: boolean): void;
-}
-
-/** 砲口の点の口（systems/raid-ships-view が満たす）: (x, y) にいる艦の出たばかりの弾の砲口を out へ（無ければ (x, y)） */
-export interface RaidMuzzleAim {
-  muzzleOf(x: number, y: number, out: { x: number; y: number }): { x: number; y: number };
-  /** v0.10.1 IP2: 艦 ship の砲の組 group（1＝priority・2＝main）の出たばかりの弾の砲口を out へ（無ければ (x, y)） */
-  muzzleOfGroup(ship: number, group: number, x: number, y: number, out: { x: number; y: number }): { x: number; y: number };
-}
+export type { RaidAirOut, RaidCatOut, RaidFxOut, RaidMuzzleAim } from './raid-fx-ports';
 
 export class RaidFxBridge implements RaidFx, RaidAirFx {
   /** 世界（createRaidWorld の後に書く） */
@@ -71,7 +33,7 @@ export class RaidFxBridge implements RaidFx, RaidAirFx {
   catOut: RaidCatOut | null = null;
   /** v0.10.4 S2b: 乗っている隊（systems/raid-battle が乗るたびに書く。-1 は無い）＝水上機の警告「照明弾！」「爆撃進路！ 転舵でかわせ」はこの隊だけ */
   boarded = -1;
-  private readonly pt = { x: 0, y: 0 };
+  private readonly pt: RaidMuzzlePoint = { x: 0, y: 0, flash: 1 };
   /** 隊ごと（最後は味方の駆逐艦）の最後の「雷撃」の知らせの秒 */
   private readonly lastLaunchS: Float64Array;
   /** v0.10.1 IP2: 護衛の雷撃の最後の知らせの秒（どの護衛でも 1 つ） */
@@ -80,6 +42,9 @@ export class RaidFxBridge implements RaidFx, RaidAirFx {
   /** v0.13.1 IP4: 基地へ帰る知らせを出した母艦（味方の艦の番号のビット。母艦ごとに 1 回） */
   private catRecalled = 0;
   private tenderAttacked = false; // v0.13.1 IP5: 水上機母艦が砲撃に向かう知らせは夜に 1 回（母艦がいくつでも同じステップに向かう）
+  /** v0.13.9: 味方の艦ごとの「魚雷を聞きつけて転舵」の最後の知らせの秒（catRecalled のビットと同じく 32 隻まで）・最初の星弾の知らせは夜に 1 回 */
+  private readonly lastSonarS = new Float64Array(32).fill(-Infinity);
+  private starred = false;
 
   constructor(private readonly events: RaidEventLog, squads: number) {
     this.lastLaunchS = new Float64Array(squads + 1).fill(-Infinity);
@@ -87,20 +52,20 @@ export class RaidFxBridge implements RaidFx, RaidAirFx {
 
   onShellFire(x: number, y: number): void {
     const p = this.aim ? this.aim.muzzleOf(x, y, this.pt) : null;
-    this.out?.muzzle(p ? p.x : x, p ? p.y : y);
+    this.out?.muzzle(p ? p.x : x, p ? p.y : y, p ? p.flash : 1);
   }
 
   onShellImpact(x: number, y: number, hit: boolean): void {
     this.out?.splash(x, y, hit);
   }
 
-  /** 命中は呼ばれた後に数える（core/raid-torpedoes）＝旗艦への命中の数はここでは hitsTaken + 1 */
-  onTorpedoHit(shipIndex: number, x: number, y: number, dud: boolean): void {
-    this.out?.torpedoHit(x, y, dud);
+  /** 命中は呼ばれた後に数える（core/raid-torpedoes）＝旗艦への命中の数はここでは hitsTaken + hits（v0.13.9: 大型弾頭の端数がそろった 1 本は 2 本に数える。沈む本数は超えない） */
+  onTorpedoHit(shipIndex: number, x: number, y: number, dud: boolean, hits = 1, power = 1): void {
+    this.out?.torpedoHit(x, y, dud, raidWarheadSize(power));
     const w = this.w;
     if (w === null) return;
     const s = w.ships[shipIndex]!;
-    if (shipIndex === RAID_FLAGSHIP) pushRaidEvent(this.events, dud ? RAID_EV_FLAG_DUD : RAID_EV_FLAG_HIT, s.hitsTaken + 1, s.kit.hitsToSink, w.nowS);
+    if (shipIndex === RAID_FLAGSHIP) pushRaidEvent(this.events, dud ? RAID_EV_FLAG_DUD : RAID_EV_FLAG_HIT, Math.min(s.hitsTaken + hits, s.kit.hitsToSink), s.kit.hitsToSink, w.nowS);
     else pushRaidEvent(this.events, dud ? RAID_EV_ESCORT_DUD : RAID_EV_ESCORT_HIT, shipIndex, s.kit.classCode, w.nowS);
   }
 
@@ -211,6 +176,37 @@ export class RaidFxBridge implements RaidFx, RaidAirFx {
     if (w === null || this.tenderAttacked) return;
     this.tenderAttacked = true;
     pushRaidEvent(this.events, RAID_EV_TENDER_ATTACK, w.allies[ally]!.dock - 1, 0, w.nowS);
+  }
+
+  /** v0.13.9（駆逐艦 水中聴音）: 九三式を聞きつけて舵を切り始めた（艦から広がる輪・知らせは同じ艦で RAID_SONAR_EVENT_GAP_S に 1 回） */
+  onSonarTurn(ally: number): void {
+    this.out?.sonarTurn?.(ally);
+    const w = this.w;
+    if (w === null || w.nowS - this.lastSonarS[ally]! < RAID_SONAR_EVENT_GAP_S) return;
+    this.lastSonarS[ally] = w.nowS;
+    pushRaidEvent(this.events, RAID_EV_SONAR, w.allies[ally]!.dock - 1, 0, w.nowS);
+  }
+
+  /** v0.13.9（軽巡 星弾）: 敵の艦 ship を照らした（光と音は毎回・知らせは夜に 1 回。撃ち合いの始まりの知らせに埋もれる最初の一瞬は待つ） */
+  onStarShell(ally: number, ship: number): void {
+    this.out?.starShell?.(ally, ship);
+    const w = this.w;
+    if (w === null || this.starred || w.nowS < w.setup.rules.enemy.openFireS + RAID_STAR_EVENT_AFTER_S) return;
+    this.starred = true;
+    pushRaidEvent(this.events, RAID_EV_STAR, 0, 0, w.nowS);
+  }
+
+  /** v0.13.9（戦艦 両用砲指揮装置）: 別の組の発射（砲口は艦の絵の両用砲の砲座から） */
+  onAllyBatteryFire(ally: number, x: number, y: number): void {
+    const p = this.aim && this.w ? this.aim.muzzleOfGroup(this.w.ships.length + ally, RAID_GROUP_BATTERY, x, y, this.pt) : null;
+    this.out?.muzzle(p ? p.x : x, p ? p.y : y, 1);
+  }
+
+  /** v0.13.9（水上機母艦 魚雷艇の誘導）: ブラックキャットが艇の求めで旗艦を照らした（求めのたびの知らせ「突撃の好機」） */
+  onFlagCall(_cat: number): void {
+    this.out?.flagCall?.();
+    const w = this.w;
+    if (w !== null) pushRaidEvent(this.events, RAID_EV_FLAG_CALL, 0, 0, w.nowS);
   }
 
   onTorpedoShotDown(ship: number, _torpedo: number, x: number, y: number): void {

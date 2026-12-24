@@ -103,10 +103,10 @@ export const mocks = {
   queue: { StoreArtQueue: FakeArt, storeKey: (n: string): string => n },
   pier: { scrimPiece: (_s: unknown, n: string) => piece(`scrim-${n}`) },
   port: { portPiece: () => piece('port'), wetPiece: (_s: unknown, _w: number, i: number) => piece(`wet-${i}`), portWetRect: () => ({ x: 0, y: 0, w: 1, h: 1 }) },
-  upgrade: { ensureUpgrade: (_s: unknown, k: string) => piece(`up-${k}`), UPGRADE_ART_W: 138 },
+  upgrade: { ensureUpgrade: (_s: unknown, k: string) => piece(`up-${k}`), UPGRADE_ART_W: 118 },
   path: {
     PATH_ART_K: 2, SHIP_PAD: 14, PATH_MARK: { check: {}, lock: {}, arrow: {}, notch: {}, glow: { w: 128, h: 64 } },
-    markRef: (id: string) => piece(`mark-${id}`), plateRef: (id: string) => piece(`path-${id}`), pathPieces: () => [piece('mark-check')],
+    markRef: (id: string) => piece(`mark-${id}`), plateRef: (id: string) => piece(`path-${id}`), cardRef: (id: string) => piece(`card-${id}`), pathPieces: () => [piece('mark-check')],
     tierPiece: (_s: unknown, _d: unknown, t: RaidTierId) => piece(`tier-${t}`), tierSize: (_d: unknown, t: RaidTierId) => size(t),
     shipPiece: (_s: unknown, _d: unknown, t: RaidTierId, at: string) => piece(`ship-${t}-${at}`), boatPiece: () => piece('pt'),
   },
@@ -143,6 +143,14 @@ export interface TrackView {
   readonly pips: FakeObj[];
   readonly dot: FakeObj;
   readonly name: FakeLabel;
+  readonly value: FakeLabel;
+  readonly words: readonly (FakeLabel | null)[];
+  readonly plate: Pic;
+  readonly emblem: Pic;
+  readonly mark: Pic;
+  readonly strip: FakeObj;
+  readonly top: FakeObj;
+  readonly gauge: FakeObj;
 }
 export interface BasinView {
   readonly btn: FakeButton;
@@ -230,7 +238,7 @@ export function mount(owned: readonly string[], o: MountOpts = {}): Mounted {
 export const dockAt = (m: Mounted, n: number): number => m.entries.findIndex((e) => e.dock === n);
 export const trackAt = (m: Mounted, t: RaidTierId, slot: number): number => m.entries.findIndex((e) => e.track?.tier === t && e.track.slot === slot);
 export const chip = (m: Mounted, t: RaidTierId): FakeButton => m.view.raid.chips[RAID_TIER_IDS.indexOf(t)]!;
-/** 太い琥珀の枠が付いている物（札の級・帯の番号・隊）。主ボタンが行う 1 つだけのはず */
+/** 太い琥珀の枠が付いている物（改装の道の札の級・強化の札の番号・隊）。主ボタンが行う 1 つだけのはず */
 export function amber(m: Mounted): string[] {
   return [
     ...RAID_TIER_IDS.filter((t) => chip(m, t).selected),

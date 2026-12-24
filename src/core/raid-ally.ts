@@ -28,6 +28,9 @@
 //   （駆逐艦のビットと同じ＝U-A19 の口径の段: 5 インチは護衛の駆逐艦）。魚雷は積まない（本数 0）。
 // v0.13.1 IP7-2（ユーザーの要望 2026-12-22「中破と大破は速力と砲撃力に影響あっていいと思います」・範囲「殴り込みだけ」）: 中破・大破の味方の艦は走る速さと砲の時計に data の damage.allies の倍率
 //   （core/raid-damage。段は絵と同じ割合）。水上機母艦は友軍に着いていく間は通らない（U-A27。砲撃に向かった後は掛かる）。斉射の間隔・縁の余白（全速の旋回半径）・雷撃の判断は今のまま。
+// v0.13.9（ユーザーの要望 2026-12-24「…追加装備を各３つ足してそれぞれ５つの追加装備があるようにしてください」）: 段の追加装備（setup.allyTiers の fit＝core/raid-fittings。買っていなければ何も通らない）:
+//   駆逐艦の水中聴音は縁の後・操舵の前に針路を替える（core/raid-sonar）・軽巡の星弾は敵を照らし、照らされた艦へは友軍艦がみな締まった散布で撃つ（core/raid-star-shell）・
+//   重巡の排水ポンプは船体を戻す・戦艦の両用砲の別の組（core/raid-second-battery）と応急電源（傷みの倍率の表 damageSpeed・damageGunRate に込めてある）。
 // Phaser 非依存・毎ステップ確保しない。
 import { clampToBounds } from './boat-motion';
 import { updateGuns, type ShellEvents } from './gunnery';
@@ -40,6 +43,9 @@ import { raidEdgeHeading, raidEdgeMargin } from './raid-edge';
 import { stepRaidTender } from './raid-tender';
 import { raidAllyDamageLevel } from './raid-damage';
 import { RAID_TIER_DD } from './raid-refit';
+import { stepRaidSecondBattery } from './raid-second-battery';
+import { raidSonarHeading } from './raid-sonar';
+import { stepRaidStarShell } from './raid-star-shell';
 import { RAID_FLAGSHIP, type RaidAlly, type RaidAllyTier, type RaidWorld } from './raid-types';
 import { bearingDeg, steerShip } from './ship-ai';
 import { clamp, wrapDeg180 } from './units';
@@ -108,7 +114,7 @@ function chooseGunTarget(w: RaidWorld, a: RaidAlly): number {
     const dx = s.state.x - a.state.x;
     const dy = s.state.y - a.state.y;
     const d2 = dx * dx + dy * dy;
-    const seen = d2 <= sight2 || (d2 <= gun2 && (s.gunnery.light.on || w.nowS - s.firedS <= flashS || (cats && s.flareUntilS > w.nowS)));
+    const seen = d2 <= sight2 || (d2 <= gun2 && (s.gunnery.light.on || w.nowS - s.firedS <= flashS || (cats && s.flareUntilS > w.nowS) || s.starUntilS > w.nowS));
     if (!seen) continue;
     // v0.13.1 S2: 旗艦を撃てる段は見えている旗艦を先に（U-A19「戦艦は旗艦にも」。ワシントンが霧島を狙った形）
     if (i === RAID_FLAGSHIP) return i;
@@ -131,7 +137,7 @@ function stepAlly(w: RaidWorld, a: RaidAlly, index: number, dt: number, realDt: 
   }
   const dm = su.rules.damage;
   const dk = raidAllyDamageLevel(dm, a, tr.torpedoHitsToSink); // v0.13.1 IP7-2: 段は絵と同じ割合（0 は倍率 1＝今までの夜のまま）。着いていく母艦は上で戻る＝掛からない
-  const gunDt = realDt * dm.allies.gunRate[dk]!;
+  const gunDt = realDt * tr.damageGunRate[dk]!; // v0.13.9: 応急電源（戦艦）を込めた倍率（買っていなければ damage.allies そのもの）
   // v0.13.1 IP1: 改装した艦（軽巡・重巡）は段の輪の上から段の torpedo_range_m で撃つ（駆逐艦の段は tr が allies の値そのもの＝今までの夜のまま）
   const dd = a.tier === RAID_TIER_DD;
   const open = w.nowS >= su.rules.enemy.openFireS; // v0.13.1 IP4-4: 開戦の open_fire_s 秒は撃たない
@@ -174,12 +180,19 @@ function stepAlly(w: RaidWorld, a: RaidAlly, index: number, dt: number, realDt: 
   if (tr.edgeMarginM > 0 && a.salvoLeft === 0) {
     heading = raidEdgeHeading(a.state.x, a.state.y, heading, su.bounds.width, su.bounds.height, raidEdgeMargin(kit.boundsMarginM, tr.edgeMarginM, kit.ai.maxSpeedMps, kit.ai.turnRateDegS));
   }
-  steerShip(a.state, heading, kit.ai.maxSpeedMps * dm.allies.speed[dk]!, kit.ai.turnRateDegS, kit.ai.accelMps2, dt);
+  if (tr.fit.sonarHearM > 0 && a.salvoLeft === 0) {
+    const h = raidSonarHeading(w, a, tr.fit.sonarHearM); // v0.13.9: 水中聴音（自分の斉射の間は針路を保つ）
+    if (!Number.isNaN(h)) heading = h;
+  }
+  steerShip(a.state, heading, kit.ai.maxSpeedMps * tr.damageSpeed[dk]!, kit.ai.turnRateDegS, kit.ai.accelMps2, dt);
   clampToBounds(a.state, su.bounds, kit.boundsMarginM);
   a.target = open ? chooseGunTarget(w, a) : -1;
   const g = a.gunnery;
   // ブラックキャットが輪に着いた後は観測の写し（散布 × spot_dispersion_factor。U-A20）。いない夜は記録の砲のまま
-  const gp = w.cats !== null && w.cats.onStation > 0 ? su.allySpotted[a.tier]! : kit.gunnery;
+  const spotted = w.cats !== null && w.cats.onStation > 0;
+  const starred = a.target >= 0 && w.ships[a.target]!.starUntilS > w.nowS; // v0.13.9: 軽巡の星弾の光の中
+  const gp = starred ? (spotted ? su.allyStarredSpotted : su.allyStarred)[a.tier]! : spotted ? su.allySpotted[a.tier]! : kit.gunnery;
+  if (a.battery !== null) stepRaidSecondBattery(w, a, a.battery, open, gunDt, dt);
   if (a.target < 0) {
     g.illuminated = false;
     updateGuns(g, a.state, w.scratch.far, false, 0, 0, gp, w.rng.allyGun, gunDt, dt, a.events);
@@ -194,6 +207,10 @@ function stepAlly(w: RaidWorld, a: RaidAlly, index: number, dt: number, realDt: 
 export function stepRaidAllies(w: RaidWorld, dt: number, realDt: number): void {
   for (let i = 0; i < w.allies.length; i++) {
     const a = w.allies[i]!;
-    if (a.afloat && !a.gone) stepAlly(w, a, i, dt, realDt);
+    if (!a.afloat || a.gone) continue;
+    const fit = w.setup.allyTiers[a.tier]!.fit;
+    if (fit.pumpHullPerS > 0 && a.hp < a.maxHp) a.hp = Math.min(a.maxHp, a.hp + a.maxHp * fit.pumpHullPerS * realDt); // v0.13.9: 排水ポンプ（重巡。満ちた船体まで・受けた魚雷の本数は戻らない）
+    if (fit.starFactor < 1) stepRaidStarShell(w, a, realDt); // v0.13.9: 星弾（軽巡）。撃つ前＝照らしたステップから散布が締まる
+    stepAlly(w, a, i, dt, realDt);
   }
 }

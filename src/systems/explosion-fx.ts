@@ -8,6 +8,7 @@
 //   爆発の煙）と破片の火花・水滴（systems/spark-fx）を出す。沈没の段の 2 次の爆発（sink-fx から secondary）は 2 段目だけ（輪なし＝結果の印にしない）。
 // IP2（実機 2 回目。U6「フラッシュのような白色や輝度は落ち着かせてください」・U7「魚雷の爆発は…派手に水柱を立たせてください」）: 閃光は琥珀・α 0.55、火球は α 0.8、水柱は薄い灰青・α 0.7
 //   （大きさと長さは IP1b のまま）。昼の海（夜明けの段）は ADD の閃光と火球の α を下げる（setDaylight）。魚雷の命中（play の torpedo）は白い水柱の代わりに大きな水柱（torpedo-column-fx）。
+// v0.13.9: 魚雷の命中の水柱（torpedo-column-fx）も size の倍で立てる（殴り込みの駆逐艦の追加装備「大型弾頭」だけ 1 より大きい。13 任務の命中は 1＝今と同じ柱）。
 // v0.8.2 S2b（us_05 の弾薬庫の誘爆。spec-v0820 D-A4・L31）: play の任意の size（枠ごとの大きさの倍。既定 1＝今の式に 1 を掛けるだけ＝同じ値）と magazineSecondary（2 段目の大きい版の途中の枠を
 //   飛ばしてから今の secondary）。呼ぶのは systems/magazine-fx だけ（艦の中央の大きい版 size 2.2・2 次の爆発 2 つ）。音は今の呼び方のまま（大きい版 blast_l・2 次 blast_s）。
 import type Phaser from 'phaser';
@@ -86,7 +87,7 @@ export class ExplosionFx {
     wet.setVisible(!(torpedo && !dud)); // 魚雷の命中は水柱の根元の飛沫が代わり
     this.ring[i]!.setPosition(x, y).setScale((EXPLOSION_SCALE_FROM / RENDER_SCALE) * size).setTint(dud ? EXPLOSION_TINT_DUD : EXPLOSION_TINT_HIT).setAlpha(1).setVisible(true);
     this.blast.play(i, x, y, dud, torpedo, size);
-    if (torpedo && !dud) this.column.play(x, y);
+    if (torpedo && !dud) this.column.play(x, y, size);
     sfxAt(dud ? 'blast_s' : torpedo ? 'torp_hit' : 'blast_l', x, y); // 爆発音（v0.7.1 S2。小さい版＝不発・被弾・座礁は blast_s、魚雷の命中は torp_hit、ほかの大きい版は blast_l）
   }
 

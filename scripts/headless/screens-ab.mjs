@@ -582,7 +582,7 @@ function buildCases() {
       tap('Store', { field: 'tabs.1' }),
       run(SETTLE),
       cap('ally'),
-      ...[0, 1, 2, 3].flatMap((i) => [call('Store', 'select', [i]), run(1), cap(`select${i}`)]),
+      ...[0, 1, 2, 3, 4, 5].flatMap((i) => [call('Store', 'select', [i]), run(1), cap(`select${i}`)]), // 隊と、v0.13.9 から駆逐艦の強化の札 5 枚（前は 4 つ目から軽巡）
       ['poke', 'buyId', 'raid_squad_2'],
       run(SETTLE),
       cap('squad2'),
@@ -592,6 +592,9 @@ function buildCases() {
       ['poke', 'buyId', 'raid_dd_far'],
       run(SETTLE),
       cap('far'),
+      ['poke', 'buyId', 'raid_dd_sonar'], // v0.13.9 の追加装備
+      run(SETTLE),
+      cap('sonar'),
       ['poke', 'buyId', 'raid_squad_3'],
       run(SETTLE),
       cap('squad3'),

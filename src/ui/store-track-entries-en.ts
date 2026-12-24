@@ -5,6 +5,7 @@ import type { RaidAlly } from '../core/raid-allies';
 import type { RaidRules } from '../core/raid-data';
 import type { RaidDock } from '../core/raid-docks';
 import { raidUpgradeTracks } from '../core/raid-upgrade-tracks';
+import { storeTrackLines } from '../config/store-raid-config';
 import { DOCK_EN, RAID_ALLY_EN } from '../i18n/en/store';
 import { STORE_RAID_EN } from '../i18n/en/store-raid';
 import type { StoreEntry } from './store-entries';
@@ -17,7 +18,7 @@ export function storeTrackEntriesEn(data: GameData, rules: RaidRules, owned: rea
     const a = p.item;
     const reqName = p.prev ? (p.prevLevel > 0 ? `Lv${p.prevLevel}` : p.prevDock > 0 ? DOCK_EN.name(p.prevDock) : (RAID_ALLY_EN[p.prev.id]?.name ?? p.prev.id)) : '';
     return {
-      id: a.id, nameJa: STORE_RAID_EN.track[p.kind], subJa: STORE_RAID_EN.delta(p.kind, p.now, p.next), descJa: RAID_ALLY_EN[a.id]?.desc ?? '', whereJa: '', price: a.price, item: null,
+      id: a.id, nameJa: STORE_RAID_EN.track[p.kind], subJa: storeTrackLines(STORE_RAID_EN.words[p.kind].card, p.track.now, p.track.next)[0]!, descJa: RAID_ALLY_EN[a.id]?.desc ?? '', whereJa: '', price: a.price, item: null,
       ally: a, requiresNameJa: reqName, dock: 0, requiresDock: p.prevDock, ship: null, alt: null, track: p.track, fit: null, fits: [],
     };
   });

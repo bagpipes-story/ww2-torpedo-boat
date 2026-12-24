@@ -3,7 +3,7 @@
 // menu-config・game-config は DOM を読むので import しない（DOM の側の値はソースを読んで結ぶ＝tests/store-layout と同じ）。
 // v0.10.3（ユーザーの決め U-A9）: 味方のタブは 8 品（3 番艦と駆逐艦の補強 2 つ）＝76 px の 4 段（下の段に補強）。
 // v0.10.3 IP1（第 5〜8 隊で 12 品）: 札は種類ごとに次の品 1 枚（隊・駆逐艦・補強 2 つの 4 枚＝96 px の 2 段。core/raid-allies の raidAllyCards）。
-// v0.13.1 IP3-4: 殴り込みのタブは 隊の札 1 枚・強化の行 10 枚（艦級 5 × 鎖 2）・ドック 4 つの 15 枚。
+// v0.13.1 IP3-4: 殴り込みのタブは 隊の札 1 枚・強化の行 25 枚（艦級 5 × 鎖 5。v0.13.9 の追加装備までは 10 枚）・ドック 4 つの 30 枚。
 // v0.13.7: 画面の置き方は作り直した（上の段・主ボタン・説明の列は tests/store-stage、艇の装備は tests/store-layout・store-gear-view、殴り込みは tests/store-raid-view）。ここは札の中身・状態・主ボタンの決めとタブの 2 行目。
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -93,14 +93,19 @@ describe('タブ（左上。v0.13.7 から 2 行目は今の点で交換でき�
   });
 });
 
-describe('殴り込みの味方のタブ（67 品。v0.13.1 IP3-4 から 隊の札 1 枚 ＋ 強化の行 10 枚＝艦級 5 × 鎖 2 ＋ ドック 4 つ＝駆逐艦 1〜4 番艦）', () => {
-  const TRACKS = ['raid_dd_far', 'raid_dd_repair', 'raid_cl_rapid', 'raid_cl_repair', 'raid_ca_shell', 'raid_ca_repair', 'raid_bb_radar', 'raid_bb_repair', 'raid_av_cats', 'raid_av_repair'];
+describe('殴り込みの味方のタブ（111 品。v0.13.1 IP3-4 から 隊の札 1 枚 ＋ 強化の札 ＋ ドック 4 つ＝駆逐艦 1〜4 番艦。v0.13.9 で強化は 25 枚＝艦級 5 × 鎖 5）', () => {
+  const TRACKS = [
+    'raid_dd_far', 'raid_dd_repair', 'raid_dd_sonar', 'raid_dd_cic', 'raid_dd_warhead', 'raid_cl_rapid', 'raid_cl_repair', 'raid_cl_flashless', 'raid_cl_star', 'raid_cl_reach', 'raid_ca_shell', 'raid_ca_repair', 'raid_ca_ready', 'raid_ca_pump',
+    'raid_ca_vt', 'raid_bb_radar', 'raid_bb_repair', 'raid_bb_tds', 'raid_bb_battery', 'raid_bb_power', 'raid_av_cats', 'raid_av_repair', 'raid_av_radar', 'raid_av_call', 'raid_av_bomb',
+  ];
+  /** 艦級 k（駆逐艦から）の強化 s の札の番号（0 番は隊） */
+  const T = (k: number, s: number): number => 1 + 5 * k + s;
   const top = (id: string): string => ALLY_ALL.filter((a) => a.id === id || a.id.startsWith(`${id}_`)).pop()!.id;
-  it('札は 隊 → 強化の行 10 本（艦級の順・特別の強化 → 応急修理。鎖の次の段・みな持っていれば最後の段）→ 第 1〜4 ドックの 15 枚', () => {
+  it('札は 隊 → 強化の札 25 枚（艦級の順・特別の強化 → 応急修理 → 追加装備 3 つ。鎖の次の段・みな持っていれば最後の段）→ 第 1〜4 ドックの 30 枚', () => {
     const DOCKS = ['raid_destroyer_1', 'raid_destroyer_2', 'raid_destroyer_3', 'raid_destroyer_4'];
     expect(ALLY.map((e) => e.id)).toEqual(['raid_squad_2', ...TRACKS, ...DOCKS]);
-    expect(ALLY.map((e) => e.dock)).toEqual([...Array<number>(11).fill(0), 1, 2, 3, 4]);
-    expect(ALLY.map((e) => (e.track ? `${e.track.tier}${e.track.slot}` : ''))).toEqual(['', 'dd0', 'dd1', 'cl0', 'cl1', 'ca0', 'ca1', 'bb0', 'bb1', 'av0', 'av1', '', '', '', '']);
+    expect(ALLY.map((e) => e.dock)).toEqual([...Array<number>(26).fill(0), 1, 2, 3, 4]);
+    expect(ALLY.map((e) => (e.track ? `${e.track.tier}${e.track.slot}` : ''))).toEqual(['', ...['dd', 'cl', 'ca', 'bb', 'av'].flatMap((t) => [0, 1, 2, 3, 4].map((s) => `${t}${s}`)), '', '', '', '']);
     // v0.13.1 S2: 配備したドックの札の品は次の改装（駆逐艦 → 軽巡）・みな持っていれば持っている最終段（表の後ろの水上機母艦）
     expect(allyCards(['raid_squad_2', 'raid_squad_3', 'raid_squad_4', 'raid_destroyer_1']).map((e) => e.id)).toEqual(['raid_squad_5', ...TRACKS, 'raid_dock_1_cl', ...DOCKS.slice(1)]);
     expect(allyCards(ALLY_ALL.map((a) => a.id)).map((e) => e.id)).toEqual(['raid_squad_8', ...TRACKS.map(top), 'raid_dock_1_av', 'raid_dock_2_av', 'raid_dock_3_av', 'raid_dock_4_av']);
@@ -109,7 +114,7 @@ describe('殴り込みの味方のタブ（67 品。v0.13.1 IP3-4 から 隊の�
     expect(allyCards(['raid_destroyer_1', 'raid_dd_repair', 'raid_dd_repair_2', 'raid_dd_repair_3', 'raid_dd_repair_4']).map((e) => e.id)[2]).toBe('raid_dd_repair_5');
     expect(allyCards(['raid_squad_3']).map((e) => e.id)[0]).toBe('raid_squad_2'); // 鎖の順で最初に持っていない品
   });
-  it('一言（1 行目は点の貯まり方・2 行目は保存の場所＝艇の装備のタブと同じ語）・札の集まりは 67 品の全部', () => {
+  it('一言（1 行目は点の貯まり方・2 行目は保存の場所＝艇の装備のタブと同じ語）・札の集まりは 111 品の全部', () => {
     const hint = storeAllyHintJa(gameData);
     expect(hint).toBe('殴り込みの夜も点が貯まる（命中 100・護衛の撃沈 300・勝利 1,000）\n点と味方はこの端末のこのアプリだけに保存（Safari とホーム画面のアプリは別）');
     expect(hint.split('\n')[1]).toBe(STORE_HINT_JA.split('\n')[1]!.replace('点と装備は', '点と味方は'));
@@ -124,23 +129,27 @@ describe('殴り込みの味方のタブ（67 品。v0.13.1 IP3-4 から 隊の�
     const R = getRaidRules(gameData);
     const al = (id: string) => ALLY_ALL.find((a) => a.id === id)!;
     const v = (id: string): number => raidUpgradeValue(gameData, R, al(id));
-    const b = (id: string): string => f(raidUpgradeBase(gameData, R, al(id)));
+    const b = (id: string): string => f(raidUpgradeBase(gameData, R, al(id))!);
     const f = (n: number): string => n.toLocaleString('en-US');
-    expect(ALLY.slice(1, 11).map((e) => e.subJa)).toEqual([
-      `雷撃 ${b('raid_dd_far')} → ${f(v('raid_dd_far'))} m`, `船体 ${b('raid_dd_repair')} → ${f(v('raid_dd_repair'))}`, `毎分 ${b('raid_cl_rapid')} → ${v('raid_cl_rapid')} 発/門`, `船体 ${b('raid_cl_repair')} → ${f(v('raid_cl_repair'))}`,
-      `威力 ${b('raid_ca_shell')} → ${v('raid_ca_shell')}`, `船体 ${b('raid_ca_repair')} → ${f(v('raid_ca_repair'))}`, `散布 ${b('raid_bb_radar')} → ${v('raid_bb_radar')} m`, `船体 ${b('raid_bb_repair')} → ${f(v('raid_bb_repair'))}`,
-      `搭載 ${b('raid_av_cats')} → ${v('raid_av_cats')} 機`, `船体 ${b('raid_av_repair')} → ${f(v('raid_av_repair'))}`,
+    expect([0, 1, 2, 3, 4].flatMap((k) => [ALLY[T(k, 0)]!.subJa, ALLY[T(k, 1)]!.subJa])).toEqual([
+      `雷撃 ${b('raid_dd_far')}→${f(v('raid_dd_far'))} m`, `船体 ${b('raid_dd_repair')}→${f(v('raid_dd_repair'))}`, `毎分 ${b('raid_cl_rapid')}→${v('raid_cl_rapid')} 発/門`, `船体 ${b('raid_cl_repair')}→${f(v('raid_cl_repair'))}`,
+      `威力 ${b('raid_ca_shell')}→${v('raid_ca_shell')}`, `船体 ${b('raid_ca_repair')}→${f(v('raid_ca_repair'))}`, `散布 ${b('raid_bb_radar')}→${v('raid_bb_radar')} m`, `船体 ${b('raid_bb_repair')}→${f(v('raid_bb_repair'))}`,
+      `搭載 ${b('raid_av_cats')}→${v('raid_av_cats')} 機`, `船体 ${b('raid_av_repair')}→${f(v('raid_av_repair'))}`,
     ]);
     expect(b('raid_dd_far')).toBe(f(R.allies.litTorpedoRangeM)); // 今の値は買っていない夜の値（raid.json・enemies.json の記録）
-    expect(ALLY[1]!.subJa).toBe('雷撃 3,300 → 3,800 m');
-    expect(ALLY[2]!.subJa).toBe('船体 300 → 450');
+    expect(ALLY[T(0, 0)]!.subJa).toBe('雷撃 3,300→3,800 m');
+    expect(ALLY[T(0, 1)]!.subJa).toBe('船体 300→450');
+    // v0.13.9 の追加装備 15 品（買うまで無い働きは次の値だけ）
+    expect([0, 1, 2, 3, 4].flatMap((k) => [2, 3, 4].map((s) => ALLY[T(k, s)]!.subJa))).toEqual([
+      '探知 800 m', '散布 160→136 m', '1 本＝1→1.5 本ぶん', '被弾 100→90 %', '友軍の散布 100→90 %', '射程 5,000→5,400 m', '毎分 10→13 発/門', '回復 8 %/分', '対空 2,500 m', '耐雷 3→4 本', '別の的へ 2 基', '大破でも砲 40→52 %', '発進 20→17 秒', '旗艦照明 100 秒ごと', '威力 100→150',
+    ]);
     // 使う所は隊だけ（強化の段の並びと効く艦のドック・ドックの替え方は升と札で見せる）
-    expect(ALLY.map((e) => e.whereJa)).toEqual(['使う所: 殴り込み（編成の画面の隊の数）', ...Array<string>(14).fill('')]);
+    expect(ALLY.map((e) => e.whereJa)).toEqual(['使う所: 殴り込み（編成の画面の隊の数）', ...Array<string>(29).fill('')]);
     const all = allyCards(ALLY_ALL.map((a) => a.id));
-    expect(all[2]!.subJa).toBe(`船体 ${f(v('raid_dd_repair_5'))}（最大）`);
-    expect(all[3]!.subJa).toBe(`毎分 ${v('raid_cl_rapid_3')} 発/門（最大）`);
-    expect(all[3]!.track!.docks).toEqual([]); // 全部の改装を持つと軽巡はみな先へ進んだ（届いた艦級は開いたまま）
-    expect(all[9]!.track!.docks).toEqual([1, 2, 3, 4]); // 持っている一番上の段＝表の後ろの水上機母艦
+    expect(all[T(0, 1)]!.subJa).toBe(`船体 ${f(v('raid_dd_repair_5'))}`); // 「最大」は値段の帯
+    expect(all[T(1, 0)]!.subJa).toBe(`毎分 ${v('raid_cl_rapid_3')} 発/門`);
+    expect(all[T(1, 0)]!.track!.docks).toEqual([]); // 全部の改装を持つと軽巡はみな先へ進んだ（届いた艦級は開いたまま）
+    expect(all[T(4, 0)]!.track!.docks).toEqual([1, 2, 3, 4]); // 持っている一番上の段＝表の後ろの水上機母艦
   });
   it('状態と主ボタン: 持っている＝「交換済み」（押せない）・前の品がまだ＝「第 2 隊の後」「先に第 2 隊を交換」（押せない）・足りない＝「あと N 点」・足りる＝交換する', () => {
     const e = (id: string) => EVERY.find((x) => x.id === id)!;
@@ -174,31 +183,31 @@ describe('殴り込みの味方のタブ（67 品。v0.13.1 IP3-4 から 隊の�
     // IP3-4b: まだ届いていない艦級の行の主ボタンはその艦級へ進むドックを選ぶ（駆逐艦は第 1 ドック）
     expect(storeEntryAction(s0, e('raid_dd_repair'), PROGRESS)).toEqual({ title: '第 1 ドックへ', sub: '先に第 1 ドックを配備', enabled: true, act: 'goto', dock: 1 });
     const s2: StoreState = { ...s0, owned: ['raid_destroyer_1', 'raid_dd_far'] };
-    const rep = allyCards(s2.owned)[2]!; // v0.13.1 IP3-4: 強化の行はその持ち物で組んだ札（届いた艦級の印）
+    const rep = allyCards(s2.owned)[T(0, 1)]!; // v0.13.1 IP3-4: 強化の行はその持ち物で組んだ札（届いた艦級の印）
     expect([rep.id, storeEntryState({ ...s2, points: rep.price }, rep, PROGRESS)]).toEqual(['raid_dd_repair', { text: `${rep.price.toLocaleString('en-US')} 点`, tone: 'price' }]);
     expect(storeEntryAction(s2, e('raid_dd_far'), PROGRESS)).toEqual({ title: '交換済み', sub: '持っていればいつも効く', enabled: false, act: 'none' });
     expect(storeEntryState(s2, e('raid_destroyer_3'), PROGRESS)).toEqual({ text: '第 2 ドックの後', tone: 'short' });
     // v0.13.1 IP3-4: 艦級の強化の行。届いていない艦級は値段を灰で（IP3-4b）・主ボタンは「第 N ドックへ」（その艦級へ進むドック）・2 行目は「先に軽巡へ改装」。届けば値段で交換する
     const f = (n: number): string => n.toLocaleString('en-US');
-    const cl0 = allyCards([])[3]!;
+    const cl0 = allyCards([])[T(1, 0)]!;
     expect(cl0.id).toBe('raid_cl_rapid');
     expect(storeEntryState({ ...s0, points: 999_999 }, cl0, PROGRESS)).toEqual({ text: `${f(cl0.price)} 点`, tone: 'short' });
     expect(storeEntryAction({ ...s0, points: 999_999 }, cl0, PROGRESS)).toEqual({ title: '第 1 ドックへ', sub: '先に軽巡へ改装', enabled: true, act: 'goto', dock: 1 });
-    expect([5, 7, 9].map((k) => storeEntryAction(s0, allyCards([])[k]!, PROGRESS).sub)).toEqual(['先に重巡へ改装', '先に戦艦へ改装', '先に水上機母艦へ改装']);
+    expect([2, 3, 4].map((k) => T(k, 0)).map((k) => storeEntryAction(s0, allyCards([])[k]!, PROGRESS).sub)).toEqual(['先に重巡へ改装', '先に戦艦へ改装', '先に水上機母艦へ改装']);
     const reached = ['raid_destroyer_1', 'raid_dock_1_cl'];
-    const cl1 = allyCards(reached)[3]!;
+    const cl1 = allyCards(reached)[T(1, 0)]!;
     expect([cl1.id, cl1.track!.open, cl1.track!.docks]).toEqual(['raid_cl_rapid', true, [1]]);
     const sCl: StoreState = { ...s0, points: cl1.price, owned: reached };
     expect(storeEntryState(sCl, cl1, PROGRESS)).toEqual({ text: `${f(cl1.price)} 点`, tone: 'price' });
     expect(storeEntryAction(sCl, cl1, PROGRESS)).toEqual({ title: '交換する', sub: `${f(cl1.price)} 点`, enabled: true, act: 'buy' });
     expect(storeEntryAction({ ...sCl, points: cl1.price - 1 }, cl1, PROGRESS)).toEqual({ title: '交換する', sub: 'あと 1 点', enabled: false, act: 'none' });
     // 届いた艦級は改装の先へ進んでも開いたまま（第 1 ドックが重巡へ進んだ後も軽巡の行は交換できる・効く艦は無い）
-    const past = allyCards([...reached, 'raid_dock_1_ca'])[3]!;
+    const past = allyCards([...reached, 'raid_dock_1_ca'])[T(1, 0)]!;
     expect([past.track!.open, past.track!.docks, storeEntryState({ ...sCl, owned: [...reached, 'raid_dock_1_ca'] }, past, PROGRESS).tone]).toEqual([true, [], 'price']);
     // 段を買うと次の段の札（同じ行）・みな持っていれば金の「最大」（IP3-4b）と「交換済み」
-    const lv = allyCards([...reached, 'raid_cl_repair'])[4]!;
+    const lv = allyCards([...reached, 'raid_cl_repair'])[T(1, 1)]!;
     expect([lv.id, lv.track!.level, lv.requiresNameJa]).toEqual(['raid_cl_repair_2', 1, 'Lv1 ']);
-    const maxed = allyCards(ALLY_ALL.map((a) => a.id))[4]!;
+    const maxed = allyCards(ALLY_ALL.map((a) => a.id))[T(1, 1)]!;
     const sAll: StoreState = { ...s0, owned: ALLY_ALL.map((a) => a.id) };
     expect([maxed.track!.level, storeEntryState(sAll, maxed, PROGRESS).text, storeEntryAction(sAll, maxed, PROGRESS)]).toEqual([maxed.track!.levels, '最大', { title: '交換済み', sub: '持っていればいつも効く', enabled: false, act: 'none' }]);
   });
@@ -293,6 +302,6 @@ describe('配線（ソース）', () => {
     expect(boot.indexOf('    if (DEBUG_RAID_MEMORY && !storeMemoryOn()) enableStoreMemory(gameData, null); //')).toBeGreaterThan(boot.indexOf('    debugStoreMemory(gameData); //'));
     // 味方の表は任務の世界に入らない: custom-loadout・store-data は味方の表を読まない
     for (const f of ['config/custom-loadout.ts', 'config/store-data.ts', 'systems/sortie-loadout.ts']) expect(src(f), f).not.toContain('raid-store-data');
-    expect(getRaidAllyCatalogue(gameData).allies.length).toBe(67); // v0.13.0 IP1: 応急修理 Lv2〜5・IP2: 駆逐艦 4 番艦・v0.13.1 S2: 改装 16 品・v0.13.1 IP3: 艦級の補強 34 品
+    expect(getRaidAllyCatalogue(gameData).allies.length).toBe(111); // v0.13.0 IP1: 応急修理 Lv2〜5・IP2: 駆逐艦 4 番艦・v0.13.1 S2: 改装 16 品・v0.13.1 IP3: 艦級の補強 34 品・v0.13.9: 追加装備 44 品
   });
 });

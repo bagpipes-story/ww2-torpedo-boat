@@ -10,10 +10,12 @@
 //   枠は柱が見えている間に着きうる爆弾の数＝core/raid-blackcat の raidCatBombsWithin・上限 RAID_BOMB_COLUMN_SLOTS_MAX。水上機母艦のいる夜だけ作る）と大きい水柱の音
 //   （前は水柱のプールの橙の命中の飛沫＝爆発に見えた）。
 // v0.10.1 S1b: 殴り込みに曲は無い（S1a の設計の既定）＝作る時にメニューの曲を止める（Title → 編成の画面から来ると鳴っている。戻る編成の画面がまたメニューの曲を頼む）。
+// v0.13.9（友軍艦の追加装備）: 大型弾頭の命中は水柱と爆発を大きく・無閃光火薬の軽巡は砲口の閃光を小さく・水中聴音の輪（raid-sonar-view）と星弾（raid-star-view）は持っている夜だけ作る・
+//   1,000 ポンド爆弾の当たりは爆発を大きく・両用砲の別の組を持つ戦艦のいる夜は閃光と水柱の枠を足す（見えている途中の枠を使い直さない）。買っていない夜の物と枠は前と同じ。
 import type Phaser from 'phaser';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
 import {
-  RAID_BOMB_BLAST_SIZE, RAID_BOMB_COLUMN_SLOTS_MAX, RAID_MAIN_COLUMN_SLOTS, RAID_PLANE_DOWN_SIZE, RAID_MAIN_MUZZLE_SCALE, RAID_MAIN_SHELL_ART, RAID_MAIN_SHELL_ART_FALLBACK, RAID_MUZZLE_POOL, RAID_SHAKE_NEAR_M, RAID_SPLASH_POOL,
+  RAID_BATTERY_MUZZLE_ADD, RAID_BATTERY_SPLASH_ADD, RAID_BOMB_BLAST_SIZE, RAID_BOMB_COLUMN_SLOTS_MAX, RAID_MAIN_COLUMN_SLOTS, RAID_PLANE_DOWN_SIZE, RAID_MAIN_MUZZLE_SCALE, RAID_MAIN_SHELL_ART, RAID_MAIN_SHELL_ART_FALLBACK, RAID_MUZZLE_POOL, RAID_SHAKE_NEAR_M, RAID_SPLASH_POOL,
 } from '../config/raid-art-config';
 import { HIT_SHAKE_INTENSITY, HIT_SHAKE_MS, MUZZLE_FLASH_LIFETIME_S, MUZZLE_FLASH_SCALE, MUZZLE_FLASH_TINT, SPLASH_SCALE_HIT, SPLASH_SCALE_MISS } from '../config/ui-config';
 import { COLUMN_FALL_END_S } from '../config/column-art-config';
@@ -27,6 +29,8 @@ import { MagazineFx } from './magazine-fx';
 import { registerExplosionFx } from './mission-effects';
 import type { RaidFxOut } from './raid-fx-bridge';
 import { buildRaidArtViews, type RaidArtViews } from './raid-art-views';
+import { RaidSonarView } from './raid-sonar-view';
+import { RaidStarView } from './raid-star-view';
 import { SeaFx } from './sea-fx';
 import { registerSfxListener, sfxAt, sfxMusic, type SfxListenerPos } from './sfx-bus';
 import { SFX_CUE } from '../config/sfx-config';
@@ -64,13 +68,20 @@ export class RaidArt implements RaidFxOut {
   private readonly bombColumns: TorpedoColumnFx | null;
   private readonly views: RaidArtViews;
   private readonly flashes: Phaser.GameObjects.Image[] = [];
-  private readonly flashAge = new Float32Array(RAID_MUZZLE_POOL).fill(Infinity);
+  private readonly flashAge: Float32Array;
   private nextFlash = 0;
+  /** v0.13.9: 駆逐艦の水中聴音の輪・軽巡の星弾とブラックキャットの誘導の光（持っていない夜は null） */
+  private readonly sonar: RaidSonarView | null;
+  private readonly stars: RaidStarView | null;
   /** 魚雷への射撃で壊れた魚雷の数（views.killed の次の番号） */
   private kills = 0;
 
   constructor(private readonly scene: Phaser.Scene, private readonly w: RaidWorld, img: RaidArtImages, private readonly listener: SfxListenerPos) {
-    this.splashes = new SplashPool(scene, RAID_SPLASH_POOL, SPLASH_SCALE_MISS, SPLASH_SCALE_HIT);
+    let batteries = 0; // v0.13.9: 両用砲の別の組を持つ戦艦の数
+    for (const a of w.allies) if (a.battery !== null) batteries++;
+    const muzzles = RAID_MUZZLE_POOL + batteries * RAID_BATTERY_MUZZLE_ADD;
+    this.flashAge = new Float32Array(muzzles).fill(Infinity);
+    this.splashes = new SplashPool(scene, RAID_SPLASH_POOL + batteries * RAID_BATTERY_SPLASH_ADD, SPLASH_SCALE_MISS, SPLASH_SCALE_HIT);
     this.views = buildRaidArtViews(w, img.hulls, img.allyHulls, img.boatImgs, this.splashes);
     this.sea = new SeaFx(scene, w.setup.rules.sea.moon, false, w.setup.bounds);
     this.wake = new WakeFx(scene, this.views.wake);
@@ -87,13 +98,16 @@ export class RaidArt implements RaidFxOut {
     // 柱が見えている実秒（崩れ終わるまで）に着きうる爆弾の数（倍速は世界の秒が 2 倍）＝見えている柱を使い直さない。上限 RAID_BOMB_COLUMN_SLOTS_MAX
     const cats = w.cats;
     this.bombColumns = cats !== null ? new TorpedoColumnFx(scene, Math.max(1, Math.min(RAID_BOMB_COLUMN_SLOTS_MAX, raidCatBombsWithin(cats.cats.length, w.setup.blackCat, COLUMN_FALL_END_S * TIME_BOOST_FACTOR)))) : null;
-    for (let i = 0; i < RAID_MUZZLE_POOL; i++) this.flashes.push(scene.add.image(0, 0, TEXTURE_KEYS.muzzleFlash).setTint(MUZZLE_FLASH_TINT).setScale(MUZZLE_FLASH_SCALE / RENDER_SCALE).setDepth(DEPTH.effects).setVisible(false));
+    this.sonar = RaidSonarView.of(scene, w);
+    this.stars = RaidStarView.of(scene, w);
+    for (let i = 0; i < muzzles; i++) this.flashes.push(scene.add.image(0, 0, TEXTURE_KEYS.muzzleFlash).setTint(MUZZLE_FLASH_TINT).setScale(MUZZLE_FLASH_SCALE / RENDER_SCALE).setDepth(DEPTH.effects).setVisible(false));
     registerSfxListener(this.listener); // 音の聞き手はカメラが追う点（乗っている隊の隊長艇。読むだけ）
     sfxMusic(MUSIC_CTX_NONE); // 殴り込みに曲は無い（v0.10.1 S1b。編成の画面から来た時のメニューの曲を止める）
   }
 
-  muzzle(x: number, y: number): void {
-    this.flash(x, y, 1);
+  /** v0.13.9: flash は閃光の大きさの倍（無閃光火薬の軽巡だけ 1 未満） */
+  muzzle(x: number, y: number, flash = 1): void {
+    this.flash(x, y, flash);
   }
 
   /** v0.10.1 IP2: 扶桑型・最上の主砲（大きい閃光） */
@@ -125,9 +139,9 @@ export class RaidArt implements RaidFxOut {
     sfxAt('splash_l', x, y);
   }
 
-  /** v0.10.4 S2: 水上機の爆弾が艇に当たった（小さめの爆発。近ければ揺らす）。外れは splash の大きい水柱（任務の爆弾と同じ） */
-  bombBurst(x: number, y: number): void {
-    this.explosions.play(x, y, false, false, RAID_BOMB_BLAST_SIZE);
+  /** v0.10.4 S2: 水上機の爆弾が艇に当たった（小さめの爆発。近ければ揺らす）。外れは splash の大きい水柱（任務の爆弾と同じ）。v0.13.9: size はブラックキャットの爆弾の倍（1,000 ポンド爆弾） */
+  bombBurst(x: number, y: number, size = 1): void {
+    this.explosions.play(x, y, false, false, RAID_BOMB_BLAST_SIZE * size);
     this.shakeNear(x, y);
   }
 
@@ -151,9 +165,26 @@ export class RaidArt implements RaidFxOut {
     this.explosions.play(x, y, false, false, RAID_PLANE_DOWN_SIZE);
   }
 
-  torpedoHit(x: number, y: number, dud: boolean): void {
-    this.explosions.play(x, y, dud, true);
+  torpedoHit(x: number, y: number, dud: boolean, size = 1): void {
+    this.explosions.play(x, y, dud, true, size);
     if (!dud) this.shakeNear(x, y);
+  }
+
+  /** v0.13.9: 駆逐艦が魚雷を聞きつけて舵を切った（輪だけ＝音は無し） */
+  sonarTurn(ally: number): void {
+    this.sonar?.ping(ally);
+  }
+
+  /** v0.13.9: 軽巡の星弾が開いた（光と、任務の照明弾と同じ音と冷却） */
+  starShell(ally: number, ship: number): void {
+    this.stars?.open(ally, ship);
+    const st = this.w.ships[ship]!.state;
+    this.flareSound(st.x, st.y);
+  }
+
+  /** v0.13.9: ブラックキャットが艇の求めで旗艦を照らした（金色の光。照明弾の音は投下＝systems/raid-cat-view がもう鳴らしている） */
+  flagCall(): void {
+    this.stars?.flagCall();
   }
 
   unitSunk(unit: number): void {
@@ -192,6 +223,8 @@ export class RaidArt implements RaidFxOut {
     this.tdef?.update(realDt);
     this.mainColumns.update(realDt);
     this.bombColumns?.update(realDt);
+    this.sonar?.update(realDt);
+    this.stars?.update(realDt);
     this.shipDamage?.update(realDt);
     this.fire.update(realDt);
     this.sink.update(realDt);
@@ -225,6 +258,8 @@ export class RaidArt implements RaidFxOut {
     this.tdef?.destroy();
     this.mainColumns.destroy();
     this.bombColumns?.destroy();
+    this.sonar?.destroy();
+    this.stars?.destroy();
     for (const f of this.flashes) f.destroy();
     this.flashes.length = 0;
   }

@@ -34,7 +34,7 @@ export function stageTabRect(i: number, W: number): StageRect {
   return { x: STAGE_M + i * (w + Math.round(stageLerp(W, 10, 12))), y: STAGE_TOP_Y, w, h: STAGE_TOP_H };
 }
 export const STAGE_TITLE = { x: 30, y: 54, px: 46 } as const;
-/** 財布の板・戻る・主ボタン */
+/** 財布の板・戻る・主ボタン（殴り込みのタブだけ高さが違う＝store-port-config の portActionRect） */
 export function stageWalletRect(W: number): StageRect {
   return { x: W - 498, y: STAGE_TOP_Y, w: 262, h: STAGE_TOP_H };
 }
@@ -69,8 +69,8 @@ export const STAGE_ACTION = {
   shortPx: 25, shortSubPx: 23, gaugeH: 8, gaugeA: 0.2,
   /** 外す・ドックへ・済んだ物・ご褒美 */
   glassPx: 30, glassSubPx: 18, donePx: 28, rewardPx: 28, rewardSubPx: 18, cupX: 12, cupPx: 40, rewardCx: 190, rewardW: 266,
-  /** 1 回目の押しの帯（下から 8・高さ 6）と白い枠 */
-  barY: 80, barH: 6, barPad: 2,
+  /** 1 回目の押しの帯（上端は下から 8・高さ 6）と白い枠 */
+  barUp: 8, barH: 6, barPad: 2,
 } as const;
 /** 主ボタンの見た目（タブと同じ紺の硝子・足りない時の薄い琥珀の縁・ご褒美の金の縁・押せない物） */
 export const STORE_SKIN_SHORT: TitleSkin = { fill: 0x071220, fillA: 0.8, pressFill: 0x071220, pressA: 0.8, stroke: 0xffc66b, strokeA: 0.55, selStroke: 0xffc66b, text: '#d6c3a0', subText: '#ffc66b' };

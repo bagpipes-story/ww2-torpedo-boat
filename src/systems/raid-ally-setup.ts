@@ -2,12 +2,15 @@
 // 段ごとの記録の値（RaidShipKit。駆逐艦の段は今の ally と同じ物）・段の値（輪・砲の距離・見る距離・見つかる倍率・九三式で沈む本数。駆逐艦の段は allies の今の値＝1 ビットも同じ夜）・
 // ブラックキャットの観測の砲（散布 × spot_dispersion_factor の写し）と、面の艦ごとの「撃ってよい段」のビット（ユーザーの決め U-A19「口径で広がる・戦艦は旗艦にも」）・
 // 旗艦への砲の被害を魚雷の本数へ数える割り。Phaser 非依存・window を読まない（systems/raid-setup が呼ぶ）。
+// v0.13.9: 段ごとの追加装備（fit）・応急電源を込めた傷みの倍率の表・戦艦の両用砲の別の組・星弾に照らされた艦へ撃つ砲の写し。どれも買っていなければ元の表・元の砲と同じ物（× 1 も掛けない）
+//   ＝前の夜と 1 ビットも同じ。
 import { getEnemyRecord, type GameData } from '../config/game-data';
 import { shipClassOf } from '../config/column-mission-data';
 import { raidHullHp } from '../config/raid-data';
 import type { GunneryParams } from '../core/gunnery';
 import type { RaidRules } from '../core/raid-data';
-import { RAID_TIER_AV, RAID_TIER_BB, RAID_TIER_CA, RAID_TIER_CL, RAID_TIER_DD, type RaidGunTierRule } from '../core/raid-refit';
+import { RAID_DUAL_GUN_ID, raidPowerKept, raidTierFittings } from '../core/raid-fittings';
+import { RAID_TIER_AV, RAID_TIER_BB, RAID_TIER_CA, RAID_TIER_CL, RAID_TIER_DD, RAID_TIER_IDS, type RaidGunTierRule } from '../core/raid-refit';
 import { RAID_FLAGSHIP, type RaidAllyTier, type RaidShipKit } from '../core/raid-types';
 
 /** 段ごとの記録の値・段の値・観測の砲（段の番号で引く） */
@@ -15,9 +18,14 @@ export interface RaidAllySetups {
   readonly allyKits: readonly RaidShipKit[];
   readonly allyTiers: readonly RaidAllyTier[];
   readonly allySpotted: readonly GunneryParams[];
+  readonly allyStarred: readonly GunneryParams[];
+  readonly allyStarredSpotted: readonly GunneryParams[];
 }
 
-function gunTier(r: RaidGunTierRule, edgeMarginM: number): RaidAllyTier {
+/** v0.13.9 の追加装備で足す欄（段の値を組んだ後に 1 回で足す） */
+type Extra = Pick<RaidAllyTier, 'fit' | 'damageSpeed' | 'damageGunRate' | 'battery' | 'batteryLit'>;
+
+function gunTier(r: RaidGunTierRule, edgeMarginM: number): Omit<RaidAllyTier, keyof Extra> {
   return {
     holdRangeM: r.holdRangeM, gunRangeM: r.gunRangeM, sightM: r.sightM, detectFactor: r.detectFactor, shellPool: r.shellPool, torpedoes: r.torpedoes, torpedoHitsToSink: r.torpedoHitsToSink, stayBack: false, blackCats: 0,
     targetBias: r.targetBias, speedFactor: 1, edgeMarginM, torpedoRangeM: r.torpedoRangeM,
@@ -34,7 +42,7 @@ export function raidAllySetups(rules: RaidRules, ally: RaidShipKit, kitOf: (enem
   allyKits[RAID_TIER_CA] = kitOf(rf.ca.enemyId);
   allyKits[RAID_TIER_BB] = kitOf(rf.bb.enemyId);
   allyKits[RAID_TIER_AV] = kitOf(rf.av.enemyId);
-  const allyTiers: RaidAllyTier[] = [];
+  const allyTiers: Omit<RaidAllyTier, keyof Extra>[] = [];
   allyTiers[RAID_TIER_DD] = {
     holdRangeM: al.holdRangeM, gunRangeM: al.gunRangeM, sightM: al.sightM, detectFactor: al.detectFactor, shellPool: al.shellPool, torpedoes: al.torpedoes,
     torpedoHitsToSink: rules.enemy.torpedoAttack.hitsToSinkAlly, stayBack: false, blackCats: 0, targetBias: 1, speedFactor: 1, edgeMarginM: 0, torpedoRangeM: al.torpedoRangeM,
@@ -48,8 +56,25 @@ export function raidAllySetups(rules: RaidRules, ally: RaidShipKit, kitOf: (enem
     targetBias: 1, speedFactor: rf.av.speedFactor, edgeMarginM: rf.edgeMarginM, torpedoRangeM: 0,
   };
   const spot = rf.blackCat.spotDispersionFactor;
-  const allySpotted = allyKits.map((k): GunneryParams => ({ ...k.gunnery, guns: k.gunnery.guns.map((g) => ({ ...g, dispersionM: g.dispersionM * spot })) }));
-  return { allyKits, allyTiers, allySpotted };
+  const scaled = (p: GunneryParams, k: number): GunneryParams => ({ ...p, guns: p.guns.map((g) => ({ ...g, dispersionM: g.dispersionM * k })) });
+  const allySpotted = allyKits.map((k) => scaled(k.gunnery, spot));
+  // v0.13.9: 追加装備。買っていなければ倍率の表は damage.allies そのもの・星弾の写しは元と同じ物
+  const fx = al.fittings;
+  const dm = rules.damage.allies;
+  const star = fx.star.dispersionFactor;
+  const tiers = allyTiers.map((t, i): RaidAllyTier => {
+    const fit = raidTierFittings(fx, RAID_TIER_IDS[i]!);
+    const keep = (v: readonly number[]): readonly number[] => (fit.powerKeep > 0 ? v.map((x) => raidPowerKept(x, fit.powerKeep)) : v);
+    // 別の組の砲は記録の両用砲の写し（数と届く距離だけ替え、散布は延びた距離の比で広げる＝同じ距離の当たりやすさは記録のまま）
+    const sec = fit.batteryMounts > 0 ? allyKits[i]!.gunnery.guns.find((g) => g.id === RAID_DUAL_GUN_ID) : undefined;
+    const battery = sec ? { ...allyKits[i]!.gunnery, guns: [{ ...sec, count: fit.batteryMounts, effectiveM: fx.batteryRangeM, dispersionM: (sec.dispersionM * fx.batteryRangeM) / sec.effectiveM }] } : null;
+    // 別の組も友軍艦の砲＝ブラックキャットの観測と星弾の光で主砲と同じだけ締まる（番号は core/raid-second-battery の raidBatteryLit）
+    const batteryLit = battery ? [battery, scaled(battery, spot), scaled(battery, star), scaled(battery, spot * star)] : [];
+    return { ...t, fit, damageSpeed: keep(dm.speed), damageGunRate: keep(dm.gunRate), battery, batteryLit };
+  });
+  const allyStarred = star < 1 ? allyKits.map((k) => scaled(k.gunnery, star)) : allyKits.map((k) => k.gunnery);
+  const allyStarredSpotted = star < 1 ? allySpotted.map((p) => scaled(p, star)) : allySpotted;
+  return { allyKits, allyTiers: tiers, allySpotted, allyStarred, allyStarredSpotted };
 }
 
 /**

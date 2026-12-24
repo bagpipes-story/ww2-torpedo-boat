@@ -7,7 +7,7 @@ import type { StoreArtQueue } from '../assets/store-art-queue';
 import { PATH_ART_K, markRef, pathPieces, plateRef, shipPiece, tierPiece, type PathMark } from '../assets/store-path-paint';
 import { DEPTH } from '../config/game-config';
 import type { GameData } from '../config/game-data';
-import { DOCK_CLASS_JA, DOCK_EMPTY_JA } from '../config/store-dock-config';
+import { DOCK_EMPTY_JA } from '../config/store-dock-config';
 import { PORT_IN_SERVICE_JA, PORT_NEXT_REFIT_JA, PORT_NOT_CHOSEN_JA, PORT_OR_JA, PORT_PATH as P, PORT_SWAP_JA, portPathGap, portPathRect, portWide } from '../config/store-port-config';
 import { PORT_COL, STORE_RAID_LOCKED_JA, STORE_SKIN_PATH, STORE_SKIN_PATH_ON, storeRaidChipSubJa } from '../config/store-raid-config';
 import { STAGE_AMBER, STAGE_BLUE, STAGE_COL, type StageRect } from '../config/store-stage-config';
@@ -20,7 +20,7 @@ import { MenuButton } from './menu-ui';
 import { StoreLabel } from './store-label';
 import type { PathCard } from './store-path-model';
 import { StorePic } from './store-pic';
-import { storePtsText } from './store-raid-parts';
+import { storePathTitle, storePtsText } from './store-raid-parts';
 import type { StoreRaidChipSum } from './store-track-entries';
 
 /** 札 1 枚の物 */
@@ -82,7 +82,7 @@ export class StorePath {
       const name = this.label(r.x + P.nameDx, r.y + P.nameDy, P.namePx, STAGE_COL.text, { bold: true, v: 'mid', name: `class-${t}` });
       const bar = (y: number, h: number, c: number, a: number, d: number): Phaser.GameObjects.Rectangle => this.shape(scene.add.rectangle(r.x, y, r.w, h, c, a).setOrigin(0, 0).setDepth(DEPTH.hud - 2 + d));
       this.cards.push({
-        r, name, level: lw, title: isEn() ? (wide ? DOCK_EN.cls[t] : STORE_RAID_EN.cls[t]) : DOCK_CLASS_JA[t], sum: sub, sumColor, open, buy,
+        r, name, level: lw, title: storePathTitle(t, width, r.w, sub, buy), sum: sub, sumColor, open, buy,
         plate: this.pic(r.x, r.y, DEPTH.hud - 3),
         ship: this.pic(mid, r.y + P.shipDy, DEPTH.hud - 2),
         strip: bar(sy, P.stripH, PORT_COL.darkFill, 0.94, 0.2),

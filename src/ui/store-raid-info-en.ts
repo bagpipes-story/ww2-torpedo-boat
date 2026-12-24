@@ -8,6 +8,6 @@ import { raidInfoWith, type RaidInfo, type RaidInfoInput } from './store-raid-in
 export function raidInfoOfEn(o: RaidInfoInput): RaidInfo {
   return raidInfoWith(o, {
     dock: DOCK_EN.name, empty: DOCK_EN.empty, cls: { ...DOCK_EN.cls, av: STORE_RAID_EN.cls.av }, ship: STORE_RAID_EN.ship, role: DOCK_EN.role, where: DOCK_EN.where, fork: PORT_EN.fork, sep: SEP, squadMeta: PORT_EN.squadMeta, stat: PORT_EN.stat, repairNote: PORT_EN.repairNote,
-    trackMeta: STORE_RAID_EN.header, delta: STORE_RAID_EN.delta,
+    trackMeta: STORE_RAID_EN.header, track: STORE_RAID_EN.words, second: STORE_RAID_EN.second, repairSink: STORE_RAID_EN.repairSink,
   });
 }

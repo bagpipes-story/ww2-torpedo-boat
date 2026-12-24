@@ -1,12 +1,16 @@
-// 殴り込みの艦級の強化の印（v0.13.8）: 効きの種類（effect.kind）ごとに 1 枚・6 枚。装備の絵と同じ道具と灯り（store-pen。箱 760 × 400・床 340）。
+// 殴り込みの艦級の強化の印（v0.13.8）: 効きの種類（effect.kind）ごとに 1 枚・21 枚（v0.13.9 の追加装備 15 枚は store-fitting-paint・-heavy・-air。ここは前からの 6 枚と表と口）。装備の絵と同じ道具と灯り（store-pen。箱 760 × 400・床 340）。
 // 遠距離雷撃＝魚雷と距離の弧／応急修理＝当て板と自在スパナ／速射＝並んだ砲弾／超重量弾＝架台の太い徹甲弾／射撃レーダー＝射撃指揮装置の上の網の空中線／搭載機数＝月の前のカタリナ飛行艇（正面）。
 // 形は見分けに寄せた推定で、図面の再現ではない。
 import type Phaser from 'phaser';
 import { RENDER_SCALE } from '../config/game-config';
+import { PORT_BAR } from '../config/store-port-config';
 import type { RaidAllyEffectKind } from '../core/raid-allies';
 import { storePiece, type StoreArtPiece } from './store-art-queue';
+import { FITTING_PAINT } from './store-fitting-paint';
+import { FITTING_PAINT_AIR } from './store-fitting-paint-air';
+import { FITTING_PAINT_HEAVY } from './store-fitting-paint-heavy';
 import { torpedo } from './store-gear-torpedo';
-import { box, disc, dome, dot, GEAR_BOX_H, GEAR_BOX_W, GEAR_FLOOR, glow, INK, lathe, latheV, line, MAT, mat, MOON, paintLayers, plate, poly, rgba, ring, rivets, rod, rr, type PenCtx, type Pt } from './store-pen';
+import { box, disc, dome, dot, GEAR_BOX_H, GEAR_BOX_W, GEAR_FLOOR, glow, INK, lathe, latheV, line, MAT, mat, MOON, paintLayers, plate, poly, rgba, ring, rivets, rod, rr, type ObjectLayers, type PenCtx, type Pt } from './store-pen';
 
 /** 木の架台（x は中心・w は幅） */
 function cradle(ctx: PenCtx, x: number, w: number, y0: number): void {
@@ -139,21 +143,22 @@ function blackCat(ctx: PenCtx): void {
   glow(ctx, 566, 316, 70, 0xfff2d0, 0.7);
 }
 
-const PAINT: Readonly<Record<RaidAllyEffectKind, (ctx: PenCtx) => void>> = {
-  ally_torpedo_range: torpedoRange,
-  ally_hull_factor: hullRepair,
-  ally_gun_rate: shellRow,
-  ally_gun_damage: heavyShell,
-  ally_gun_dispersion: fireRadar,
-  ally_black_cats: blackCat,
+const PAINT: Readonly<Record<RaidAllyEffectKind, ObjectLayers>> = {
+  ally_torpedo_range: { body: torpedoRange },
+  ally_hull_factor: { body: hullRepair },
+  ally_gun_rate: { body: shellRow },
+  ally_gun_damage: { body: heavyShell },
+  ally_gun_dispersion: { body: fireRadar },
+  ally_black_cats: { body: blackCat },
+  ...FITTING_PAINT, ...FITTING_PAINT_HEAVY, ...FITTING_PAINT_AIR,
 };
 /** 印 1 枚を描く（760 × 400 の箱。ctx は自分だけの透明な Canvas） */
 export function paintUpgrade(ctx: PenCtx, kind: RaidAllyEffectKind): void {
-  paintLayers(ctx, { body: PAINT[kind] });
+  paintLayers(ctx, PAINT[kind]);
 }
 
-/** 印の幅（論理 px。狭い画面はこれを縮めて使う） */
-export const UPGRADE_ART_W = 138;
+/** 印の幅（論理 px＝一番広い札の幅〔config/store-port-config の emblemW〕。狭い画面と段の多い札はこれを縮めて使う） */
+export const UPGRADE_ART_W: number = PORT_BAR.emblemW[1];
 /** 強化の印（tex-store-up-<種類>。箱の幅 UPGRADE_ART_W） */
 export function ensureUpgrade(scene: Phaser.Scene, kind: RaidAllyEffectKind): StoreArtPiece {
   const u = UPGRADE_ART_W / GEAR_BOX_W;

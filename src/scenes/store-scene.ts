@@ -11,9 +11,9 @@ import { GAME_HEIGHT, GAME_WIDTH, REGISTRY_KEY_DATA, RENDER_SCALE, SCENE_KEYS } 
 import { getGameData } from '../config/game-data';
 import type { StoreCat } from '../config/store-gear-config';
 import { STORE_BACK_JA, STORE_BACK_RAID_JA, STORE_BG, STORE_CONFIRM_MS, STORE_SAVE_FAILED_JA, STORE_SAVE_FAILED_TOGGLE_JA } from '../config/store-layout-config';
-import { PORT_INFO, portGeo, portWide } from '../config/store-port-config';
+import { PORT_INFO, portActionRect, portGeo, portWide } from '../config/store-port-config';
 import { STORE_RAID_FX_KEY } from '../config/store-raid-config';
-import { STAGE_INFO, STORE_GEAR_FX_KEY, gearGeo } from '../config/store-stage-config';
+import { STAGE_INFO, STORE_GEAR_FX_KEY, gearGeo, stageActionRect } from '../config/store-stage-config';
 import type { RaidTierId } from '../core/raid-refit';
 import type { StoreState } from '../core/store';
 import { openingBranch, openingEntry } from '../core/store-next';
@@ -114,7 +114,7 @@ export class StoreScene extends Phaser.Scene {
     };
     if (ally) this.view = new StoreRaidView(host, this.shell, this.info);
     else this.view = this.gear = new StoreGearView(host, this.shell, this.info, this.came.cat);
-    this.action = new StoreActions(this, W, () => this.onAction());
+    this.action = new StoreActions(this, W, () => this.onAction(), (ally ? portActionRect(W) : stageActionRect(W)).h);
     this.select(this.selected);
     if (this.came.branch === 1) this.arm(null, 1);
     this.say(typeof this.came.notice === 'string' ? this.came.notice : '');

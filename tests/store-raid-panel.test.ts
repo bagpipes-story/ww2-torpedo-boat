@@ -8,10 +8,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
 import { getRaidAllyCatalogue } from '../src/config/raid-store-data';
 import { DOCK_CLASS_JA, DOCK_EMPTY_JA, dockSwitchSubJa, dockSwitchTitleJa } from '../src/config/store-dock-config';
-import { PORT_BAR, PORT_PATH, portBarRect, portGeo, portPathRect, portWide } from '../src/config/store-port-config';
-import { STORE_RAID_LOCKED_JA, STORE_RAID_MAX_JA, STORE_RAID_PIPS, storeRaidAfterJa, storeRaidChipSubJa, storeRaidHeaderJa, storeRaidSpentJa, storeTrackGotoJa, storeTrackNeedsJa } from '../src/config/store-raid-config';
+import { PORT_BAR, PORT_BARS, PORT_PATH, portBarRect, portGeo, portPathRect, portWide } from '../src/config/store-port-config';
+import { STORE_RAID_LOCKED_JA, STORE_RAID_MAX_JA, STORE_RAID_PIPS, STORE_TRACK_JA, STORE_TRACK_WORDS_JA, storeRaidAfterJa, storeRaidChipSubJa, storeRaidHeaderJa, storeRaidSpentJa, storeTrackGotoJa, storeTrackLines, storeTrackNeedsJa } from '../src/config/store-raid-config';
 import { STAGE_ACTION, STAGE_INFO, STAGE_WALLET, stageActionRect, stageWalletRect } from '../src/config/store-stage-config';
-import { RAID_UPGRADE_LEVELS_MAX, raidTierReached } from '../src/core/raid-allies';
+import { RAID_ALLY_EFFECT_KINDS, RAID_TIER_UPGRADE_KINDS, RAID_UPGRADE_LEVELS_MAX, raidTierReached, type RaidAllyEffectKind } from '../src/core/raid-allies';
 import { raidDocksOfStore } from '../src/core/raid-docks';
 import { RAID_TIER_IDS, type RaidTierId } from '../src/core/raid-refit';
 import { raidTierDocks, raidTierPathDock, raidUpgradeTracks } from '../src/core/raid-upgrade-tracks';
@@ -24,6 +24,7 @@ import {
   storeDockSwitchAction, storeDockSwitchFx, storeEntriesOf, storeEntryAction, storeEntryBuyable, storeEntryState, storeRefitAction,
 } from '../src/ui/store-entries';
 import { storeDockSwitchActionEn, storeEntriesOfEn, storeEntryActionEn, storeEntryStateEn } from '../src/ui/store-entries-en';
+import { storePathTitle, storeTrackLine, storeTrackViewOf, trackLinePx } from '../src/ui/store-raid-parts';
 import { storeRaidChipSummary } from '../src/ui/store-track-entries';
 import { textWidthPx } from './pt-ui-kit';
 
@@ -34,7 +35,7 @@ const digits = (s: string): string[] => s.match(/\d+/g) ?? [];
 /** 幅 w に入れた時の字の大きさ */
 const fitPx = (s: string, px: number, w: number): number => Math.min(px, (px * w) / textWidthPx(s, px));
 /** 狭い画面と、大きい字に替わる幅と、広い画面 */
-const WIDTHS = [1280, 1472, 1480, 1560, 1584];
+const WIDTHS = [1280, 1400, 1472, 1480, 1560, 1584];
 /** 主ボタンの中の幅（見た目ごとの字の大きさは STAGE_ACTION） */
 const ACTION_W = stageActionRect(1280).w - 20;
 afterEach(() => setLang('ja'));
@@ -45,15 +46,21 @@ describe('字（日本語は縮めずに・英語は 16 px 以上・数の並び
     for (const W of WIDTHS) {
       const room = portPathRect(0, W).w - 24;
       for (const t of RAID_TIER_IDS) {
-        const n = 2 * RAID_UPGRADE_LEVELS_MAX;
+        const n = raidUpgradeTracks([], ALLIES).filter((x) => x.tier === t).reduce((a, x) => a + x.chain.length, 0); // 艦級の段の合計（v0.13.9: 15〜19）
         // 点（交換できる強化）が付くのは、まだ最大でない艦級だけ
-        for (const [sub, dot] of [[storeRaidChipSubJa(n, n), 4], [storeRaidChipSubJa(n - 1, n), 20], [STORE_RAID_LOCKED_JA, 4], [DOCK_EMPTY_JA, 4]] as const) expect(textWidthPx(DOCK_CLASS_JA[t], PORT_PATH.namePx) + textWidthPx(sub, PORT_PATH.levelPx) + dot, `${W} ${t} ${sub}`).toBeLessThanOrEqual(room);
-        const name = portWide(W) ? DOCK_EN.cls[t] : STORE_RAID_EN.cls[t];
-        expect(name).toMatch(ALLOWED);
-        for (const [sub, dot] of [[STORE_RAID_EN.chipSub(n, n), 4], [STORE_RAID_EN.chipSub(n - 1, n), 20], [STORE_RAID_EN.locked, 4], [DOCK_EN.empty, 4]] as const) expect(fitPx(name, PORT_PATH.namePx, room - dot - textWidthPx(sub, PORT_PATH.levelPx)), `${W} ${name} ${sub}`).toBeGreaterThanOrEqual(16);
+        for (const [sub, dot] of [[storeRaidChipSubJa(n, n), 4], [storeRaidChipSubJa(n - 1, n), 20], [STORE_RAID_LOCKED_JA, 4], [DOCK_EMPTY_JA, 4]] as const) expect(fitPx(DOCK_CLASS_JA[t], PORT_PATH.namePx, room - dot - textWidthPx(sub, PORT_PATH.levelPx)), `${W} ${t} ${sub}`).toBeGreaterThanOrEqual(W >= 1400 ? PORT_PATH.namePx : 18); // 一番狭い画面の「水上機母艦 強化 18/19」だけ 18.7 px に縮む
+        setLang('en');
+        for (const [sub, dot] of [[STORE_RAID_EN.chipSub(n, n), 4], [STORE_RAID_EN.chipSub(n - 1, n), 20], [STORE_RAID_EN.locked, 4], [DOCK_EN.empty, 4]] as const) {
+          const name = storePathTitle(t, W, room + 24, sub, dot > 4);
+          expect([DOCK_EN.cls[t], STORE_RAID_EN.cls[t]]).toContain(name);
+          if (W >= 1560) expect(name, sub).toBe(DOCK_EN.cls[t]); // 広い画面は長い名
+          expect(name).toMatch(ALLOWED);
+          expect(fitPx(name, PORT_PATH.namePx, room - dot - textWidthPx(sub, PORT_PATH.levelPx)), `${W} ${name} ${sub}`).toBeGreaterThanOrEqual(16);
+        }
+        setLang('ja');
       }
     }
-    for (let levels = 1; levels <= 2 * RAID_UPGRADE_LEVELS_MAX; levels++) for (let level = 0; level <= levels; level++) expect(digits(STORE_RAID_EN.chipSub(level, levels))).toEqual(digits(storeRaidChipSubJa(level, levels)));
+    for (let levels = 1; levels <= PORT_BARS * RAID_UPGRADE_LEVELS_MAX; levels++) for (let level = 0; level <= levels; level++) expect(digits(STORE_RAID_EN.chipSub(level, levels))).toEqual(digits(storeRaidChipSubJa(level, levels)));
   });
   it('見出し（説明の列の 1 行目。届いた・届いていない・ドックの並び）', () => {
     const w = portGeo(1280).colW;
@@ -74,21 +81,52 @@ describe('字（日本語は縮めずに・英語は 16 px 以上・数の並び
     expect(storeRaidHeaderJa('ca', true, [])).toBe('バルチモア級 ・ ドックにいない');
     expect(STORE_RAID_EN.header('cl', true, [2])).toBe('Cleveland class · Dock 2');
   });
-  it('強化の帯: 名と値段が 1 行・今 → 次と段の印が 1 行に収まる（どの段でも・日本語と英語）', () => {
+  it('強化の札: 名（点があっても）と値の行と値段の帯が札に収まる（どの段でも・日本語と英語。日本語の名は縮めず、値の行は入る形がいつもある）', () => {
     expect(STORE_RAID_PIPS).toBe(RAID_UPGRADE_LEVELS_MAX);
+    expect(PORT_BARS).toBe(5);
     const owned = ALLIES.map((a) => a.id);
     const steps = [0, 0.3, 0.6, 1].map((u) => owned.filter((_, i) => i < u * owned.length));
+    // 鎖の段ごと（段が上がると数の桁が替わる）
+    for (let k = 1; k <= 5; k++) steps.push(owned.filter((id) => !/_(\d)$/.test(id) || Number(id.slice(-1)) <= k));
     for (const W of WIDTHS) {
       const w01 = portWide(W) ? 1 : 0;
-      const inner = portBarRect(0, W).w - PORT_BAR.emblem[w01] - PORT_BAR.textGap - PORT_BAR.padR;
-      for (const own of steps) {
-        for (const e of [...storeEntriesOf(gameData, 'ally', own), ...storeEntriesOfEn(gameData, 'ally', own)].filter((x) => x.track)) {
-          const price = `${e.price.toLocaleString('en-US')} pts`;
-          expect(fitPx(e.nameJa, PORT_BAR.namePx[w01], inner - textWidthPx(price, PORT_BAR.pricePx) - 26), `${W} ${e.nameJa}`).toBeGreaterThanOrEqual(16);
-          expect(fitPx(e.subJa, PORT_BAR.deltaPx, inner - e.track!.levels * PORT_BAR.pipPitch - 8), `${W} ${e.subJa}`).toBeGreaterThanOrEqual(16);
+      const w = portBarRect(0, W).w;
+      for (const lang of ['ja', 'en'] as const) {
+        setLang(lang);
+        for (const own of steps) {
+          const st: StoreState = { ...emptyStoreState(), owned: own, points: 999_999 };
+          for (const e of (lang === 'ja' ? storeEntriesOf : storeEntriesOfEn)(gameData, 'ally', own).filter((x) => x.track)) {
+            const v = storeTrackViewOf(st, e);
+            const why = `${W} ${v.name} ${v.lines[0]}`;
+            if (lang === 'en') for (const s of [v.name, ...v.lines, v.price]) expect(s, why).toMatch(ALLOWED);
+            const px = fitPx(v.name, PORT_BAR.namePx[w01], w - PORT_BAR.namePad - PORT_BAR.dotRoom);
+            expect(px, why).toBeGreaterThanOrEqual(lang === 'ja' ? PORT_BAR.namePx[w01] : 16);
+            const room = w - PORT_BAR.valuePad;
+            const line = storeTrackLine(v.lines, PORT_BAR.valuePx[w01], room);
+            expect(trackLinePx(line, PORT_BAR.valuePx[w01]), why).toBeLessThanOrEqual(room);
+            if (W >= 1560) expect(line, why).toBe(v.lines[0]); // 広い画面は名も単位も出る
+            expect(textWidthPx(v.price, PORT_BAR.strongPx), why).toBeLessThanOrEqual(w - 36);
+          }
         }
       }
     }
+  });
+  it('値の行の候補: （広い札の長い名 今→次 単位 ／）名 今→次 単位 ／ 名 今→次 ／ 今→次 単位 ／ 今→次。みな持っていれば今の値・買うまで無い働きは次の値だけ・日本語と英語で数の並びが同じ', () => {
+    expect(storeTrackLines(['散布 ', ' m'], '160', '136')).toEqual(['散布 160→136 m', '散布 160→136', '160→136 m', '160→136']);
+    expect(storeTrackLines(['散布 ', ' %', '友軍の散布 '], '100', '90')).toEqual(['友軍の散布 100→90 %', '散布 100→90 %', '散布 100→90', '100→90 %', '100→90']);
+    expect(storeTrackLines(['散布 ', ' m'], '96', null)[0]).toBe('散布 96 m');
+    expect(storeTrackLines(['探知 ', ' m'], null, '800')[0]).toBe('探知 800 m');
+    for (const k of RAID_ALLY_EFFECT_KINDS) {
+      const ja = storeTrackLines(STORE_TRACK_WORDS_JA[k].card, '12', '34');
+      const en = storeTrackLines(STORE_RAID_EN.words[k].card, '12', '34');
+      expect(en.slice(-4).map(digits), k).toEqual(ja.slice(-4).map(digits));
+      for (const x of [ja, en]) expect(digits(x[0]!), k).toEqual(digits(x[x.length - 4]!)); // 広い札の長い名（片方の言語だけでもよい）も同じ数
+      for (const s of [...en, ...STORE_RAID_EN.words[k].stat, STORE_RAID_EN.card[k], STORE_RAID_EN.track[k]]) expect(s, k).toMatch(ALLOWED);
+      expect(STORE_TRACK_JA[k].length).toBeGreaterThan(0);
+      expect([STORE_RAID_EN.words[k].stat[1] === '', STORE_RAID_EN.card[k].length <= 14], k).toEqual([expect.any(Boolean), true]);
+    }
+    // 名はどれも違う（同じ艦級に同じ名の札が並ばない）
+    for (const t of RAID_TIER_IDS) for (const name of [(k: RaidAllyEffectKind) => STORE_TRACK_JA[k], (k: RaidAllyEffectKind) => STORE_RAID_EN.card[k], (k: RaidAllyEffectKind) => STORE_RAID_EN.track[k]]) expect(new Set(RAID_TIER_UPGRADE_KINDS[t].map(name)).size, t).toBe(5);
   });
   it('まだの艦級の主ボタン（「第 N ドックへ」と 2 行目）・財布の「−N 点」「→ N 点」', () => {
     for (const t of RAID_TIER_IDS) {
@@ -112,12 +150,15 @@ describe('強化の行の札の中身（ui/store-track-entries）', () => {
     expect(empty.map((e) => [e.track!.level, e.track!.open, e.track!.docks.length])).toEqual(empty.map(() => [0, false, 0]));
     expect(empty.map((e) => e.track!.levels)).toEqual(raidUpgradeTracks([], ALLIES).map((t) => t.chain.length));
     const dd = tracksOf(['raid_destroyer_1', 'raid_destroyer_2']);
-    expect(dd.map((e) => e.track!.open)).toEqual([true, true, false, false, false, false, false, false, false, false]);
+    expect(dd.map((e) => e.track!.open)).toEqual(Array.from({ length: 25 }, (_, i) => i < 5));
     expect(dd[0]!.track!.docks).toEqual([1, 2]);
     const cl = tracksOf(['raid_destroyer_1', 'raid_destroyer_2', 'raid_dock_2_cl', 'raid_cl_repair']);
-    expect([cl[2]!.track!.open, cl[3]!.track!.level, cl[3]!.id, cl[2]!.track!.docks, cl[0]!.track!.docks]).toEqual([true, 1, 'raid_cl_repair_2', [2], [1]]);
+    expect([cl[5]!.track!.open, cl[6]!.track!.level, cl[6]!.id, cl[5]!.track!.docks, cl[0]!.track!.docks]).toEqual([true, 1, 'raid_cl_repair_2', [2], [1]]);
+    // 今の値と次の段の値の字（買うまで無い働きは null・みな持っていれば次が null）
+    expect([dd[2]!.id, dd[2]!.track!.now, dd[2]!.track!.next]).toEqual(['raid_dd_sonar', null, '800']);
+    expect([dd[4]!.id, dd[4]!.track!.now, dd[4]!.track!.next]).toEqual(['raid_dd_warhead', '1', '1.5']);
     const all = tracksOf(ALLIES.map((a) => a.id));
-    expect(all.every((e) => e.track!.open && e.track!.level === e.track!.levels)).toBe(true);
+    expect(all.every((e) => e.track!.open && e.track!.level === e.track!.levels && e.track!.next === null && e.track!.now !== null)).toBe(true);
     expect(all.map((e) => e.id)).toEqual(raidUpgradeTracks(ALLIES.map((a) => a.id), ALLIES).map((t) => t.chain[t.chain.length - 1]!.id));
   });
   it('乱数の持ち物（500）: 段・届いたか・ドックは規則（raidUpgradeTracks・raidTierReached・raidTierDocks）と同じ・英語の札も同じ並びと値段', () => {
@@ -207,7 +248,7 @@ describe('IP3-4b: 交換できる点・色・まだの艦級へ進むドック�
 });
 
 describe('配線（ソース。振る舞いは tests/store-raid-view・store-raid-fx）', () => {
-  const FILES = ['store-raid-view', 'store-raid-panel', 'store-raid-parts', 'store-basin', 'store-dock', 'store-path', 'store-path-model', 'store-pic', 'store-track-row'].map((f) => `ui/${f}.ts`);
+  const FILES = ['store-raid-view', 'store-raid-panel', 'store-raid-parts', 'store-basin', 'store-dock', 'store-path', 'store-path-model', 'store-pic', 'store-track-row', 'store-actions'].map((f) => `ui/${f}.ts`);
   it('母港の画面は update を持たない・DOM と乱数と音の口を読まない・300 行まで。字を替える所は StoreLabel だけ（毎フレームの setText なし）', () => {
     for (const f of [...FILES, 'assets/store-path-paint.ts', 'config/store-raid-config.ts', 'config/store-dock-config.ts', 'scenes/raid-menu-scene.ts']) {
       const s = src(f);

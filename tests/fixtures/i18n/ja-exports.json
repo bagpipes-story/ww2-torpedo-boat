@@ -206,7 +206,9 @@
    "STORE_RAID_LOCKED_JA": "561ad3c5738656cf",
    "STORE_RAID_MAX_JA": "f0a2ede756e4148d",
    "STORE_RAID_SHIP_JA": "765c1bb6ac064e06",
-   "STORE_TRACK_JA": "72d87992c8b5cf99"
+   "STORE_TRACK_JA": "86a033144ecfa369",
+   "STORE_TRACK_SECOND_JA": "7b992e547e1c3cbd",
+   "STORE_TRACK_WORDS_JA": "68342a1bf6c95b4a"
   },
   "config/store-stage-config.ts": {
    "STAGE_EARN_CLOSED_JA": "1466da2db9febb14",

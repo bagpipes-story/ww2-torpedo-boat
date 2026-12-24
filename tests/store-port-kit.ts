@@ -4,7 +4,7 @@ import { getRaidRules } from '../src/config/raid-data';
 import { getRaidAllyCatalogue } from '../src/config/raid-store-data';
 import { DOCK_CLASS_JA, DOCK_EMPTY_JA } from '../src/config/store-dock-config';
 import {
-  PORT_BAR, PORT_BERTH, PORT_BERTHS, PORT_DOCK, PORT_INFO, PORT_IN_SERVICE_JA, PORT_LADDER, PORT_NEXT_REFIT_JA, PORT_NOT_CHOSEN_JA, PORT_OR_JA, PORT_PATH, PORT_SWAP_JA, portBarRect, portDockPlate, portGeo, portLadderRect, portPathGap, portPathRect,
+  PORT_BAR, PORT_BERTH, PORT_BERTHS, PORT_DOCK, PORT_INFO, PORT_IN_SERVICE_JA, PORT_LADDER, PORT_NEXT_REFIT_JA, PORT_NOT_CHOSEN_JA, PORT_OR_JA, PORT_PATH, PORT_SWAP_JA, portActionRect, portBarRect, portDockPlate, portGeo, portLadderRect, portPathGap, portPathRect,
   portRowY, portTagRect, portWide,
 } from '../src/config/store-port-config';
 import { STORE_RAID_LOCKED_JA, storeRaidChipSubJa } from '../src/config/store-raid-config';
@@ -16,13 +16,13 @@ import { DOCK_EN, STORE_EN } from '../src/i18n/en/store';
 import { STORE_RAID_EN } from '../src/i18n/en/store-raid';
 import { PORT_EN, STORE_STAGE_EN } from '../src/i18n/en/store-stage';
 import { storeActionView } from '../src/ui/store-action-view';
-import { storeAllyHintJa, storeDockSwitchAction, storeEntriesOf, storeEntryAction, storeEntryState, storeRefitAction, type StoreEntry } from '../src/ui/store-entries';
-import { storeAllyHintEn, storeDockSwitchActionEn, storeEntriesOfEn, storeEntryActionEn, storeEntryStateEn, storeRefitActionEn } from '../src/ui/store-entries-en';
+import { storeAllyHintJa, storeDockSwitchAction, storeEntriesOf, storeEntryAction, storeEntryBuyable, storeRefitAction, type StoreEntry } from '../src/ui/store-entries';
+import { storeAllyHintEn, storeDockSwitchActionEn, storeEntriesOfEn, storeEntryActionEn, storeRefitActionEn } from '../src/ui/store-entries-en';
 import { storeNoteLines } from '../src/ui/store-info-layout';
 import { dockNextTiers } from '../src/ui/store-path-model';
 import { raidInfoOf } from '../src/ui/store-raid-info';
 import { raidInfoOfEn } from '../src/ui/store-raid-info-en';
-import { storeBerthPrice, storeDockStateOf } from '../src/ui/store-raid-parts';
+import { storeBerthPrice, storeDockStateOf, storePathTitle, storeTrackLine, storeTrackViewOf, trackLinePx } from '../src/ui/store-raid-parts';
 import { storeConfirmText } from '../src/ui/store-scene-parts';
 import { setLang } from '../src/i18n/lang';
 import { formatPoints } from '../src/ui/store-texts';
@@ -30,7 +30,7 @@ import { Page, actionBoxes, est, infoBoxes, shellBoxes } from './store-stage-kit
 
 const P13 = { done: 6, total: 13 };
 export interface RaidPick {
-  /** 選んだ札の番号と、強化の帯が見せる艦級 */
+  /** 選んだ札の番号と、強化の札が見せる艦級 */
   readonly sel: number;
   readonly shown: RaidTierId;
   readonly branch: 0 | 1;
@@ -92,20 +92,29 @@ export function raidPage(W: number, en: boolean, s: StoreState, o: RaidPick): { 
     if (est(state, 16) > plate.x + plate.w - x - PORT_DOCK.dotGap[w01] + 1) p.boxes.push({ s: `ドックの状態が板に入らない: ${state}`, x: 0, y: 0, w: 1, h: 1, px: 1 });
   });
 
-  // 強化の 2 本
+  // 強化の札 5 枚（名・値の行・段の印・値段の帯。画面と同じ関数で字を選ぶ）
+  setLang(en ? 'en' : 'ja');
   E.filter((q) => q.track?.tier === o.shown).forEach((q, k) => {
     const r = portBarRect(k, W);
-    const x = r.x + PORT_BAR.emblem[w01] + PORT_BAR.textGap;
-    const right = r.x + r.w - PORT_BAR.padR;
-    const state = (en ? storeEntryStateEn : storeEntryState)(s, q, P13).text;
-    const sw = p.text(state, right, r.y + PORT_BAR.nameDy, PORT_BAR.pricePx, { align: 'right', v: 'mid' });
-    p.text(q.nameJa, x, r.y + PORT_BAR.nameDy, PORT_BAR.namePx[w01], { v: 'mid', maxW: right - sw - 26 - x, minK: 0.78 });
-    p.text(q.subJa, x, r.y + PORT_BAR.deltaDy, PORT_BAR.deltaPx, { v: 'mid', maxW: right - q.track!.levels * PORT_BAR.pipPitch - 8 - x, minK: 16 / PORT_BAR.deltaPx });
+    const v = storeTrackViewOf(s, q);
+    const px = PORT_BAR.namePx[w01];
+    p.text(v.name, r.x + PORT_BAR.nameDx, r.y + PORT_BAR.nameDy, px, { v: 'mid', maxW: r.w - PORT_BAR.namePad - (v.buy ? PORT_BAR.dotRoom : 0), minK: 16 / px });
+    const vp = PORT_BAR.valuePx[w01];
+    const room = r.w - PORT_BAR.valuePad;
+    const line = storeTrackLine(v.lines, vp, room);
+    if (trackLinePx(line, vp) > room * 1.0001) p.boxes.push({ s: `値の行が札に入らない: ${line}`, x: 0, y: 0, w: 1, h: 1, px: 1 });
+    p.boxes.push({ s: line, x: r.x + PORT_BAR.valueDx, y: r.y + PORT_BAR.valueDy - 0.47 * vp, w: trackLinePx(line, vp), h: 0.94 * vp, px: vp }); // 矢印は半角の幅
+    // 段の印（字ではないが、名・値・印の絵と重ならない所）
+    const [size, pitch] = [PORT_BAR.pip[w01], PORT_BAR.pipPitch[w01]];
+    p.boxes.push({ s: `段の印 ${q.id}`, x: r.x + r.w - PORT_BAR.pipDx - v.levels * pitch + pitch - size, y: r.y + PORT_BAR.pipDy - size / 2, w: v.levels * pitch - pitch + size, h: size, px: 99 });
+    const strong = v.buy || v.level === v.levels;
+    p.text(v.price, r.x + r.w / 2 + (v.level === v.levels || !v.open ? PORT_BAR.markDx : 0), r.y + PORT_BAR.stripDy + PORT_BAR.stripH / 2, strong ? PORT_BAR.strongPx : PORT_BAR.softPx, { align: 'center', v: 'mid', maxW: r.w - 36 });
   });
+  setLang('ja');
 
   // 主ボタン
-  if (o.confirm && act.act === 'buy') actionBoxes(p, 'gold', confirm.title, confirm.sub);
-  else actionBoxes(p, act.look, act.title, act.sub);
+  if (o.confirm && act.act === 'buy') actionBoxes(p, 'gold', confirm.title, confirm.sub, portActionRect(W));
+  else actionBoxes(p, act.look, act.title, act.sub, portActionRect(W));
 
   // 改装の道
   RAID_TIER_IDS.forEach((t, k) => {
@@ -116,10 +125,12 @@ export function raidPage(W: number, en: boolean, s: StoreState, o: RaidPick): { 
     const next = e.dock > 0 && t !== 'dd' && !tracks[0]!.open && dockNextTiers(e).includes(t); // 重巡のドックは 2 枚とも
     const level = next ? (en ? PORT_EN.nextRefit : PORT_NEXT_REFIT_JA) : tracks[0]!.open ? (en ? STORE_RAID_EN.chipSub(lv, ls) : storeRaidChipSubJa(lv, ls)) : en ? STORE_RAID_EN.locked : t === 'dd' ? DOCK_EMPTY_JA : STORE_RAID_LOCKED_JA;
     const lw = p.text(level, r.x + r.w - PORT_PATH.levelDx, r.y + PORT_PATH.nameDy + 1, PORT_PATH.levelPx, { align: 'right', v: 'mid' });
-    const name = en ? (wide ? DOCK_EN.cls[t] : STORE_RAID_EN.cls[t]) : DOCK_CLASS_JA[t];
+    setLang(en ? 'en' : 'ja');
+    const name = storePathTitle(t, W, r.w, tracks[0]!.open ? (en ? STORE_RAID_EN.chipSub(lv, ls) : storeRaidChipSubJa(lv, ls)) : level, E.some((q) => q.track?.tier === t && storeEntryBuyable(s, q)));
+    setLang('ja');
     p.text(name, r.x + PORT_PATH.nameDx, r.y + PORT_PATH.nameDy, PORT_PATH.namePx, { v: 'mid', maxW: r.w - 24 - lw - 20, minK: 0.8 });
     const strip = [en ? PORT_EN.inService : PORT_IN_SERVICE_JA, en ? PORT_EN.swap : PORT_SWAP_JA, pts(25000), pts(42000), en ? PORT_EN.notChosen : PORT_NOT_CHOSEN_JA][k]!;
-    p.text(strip, r.x + r.w / 2 + 8, r.y + PORT_PATH.stripDy + 15, PORT_PATH.stripPx, { align: 'center', v: 'mid' });
+    p.text(strip, r.x + r.w / 2 + 8, r.y + PORT_PATH.stripDy + PORT_PATH.stripH / 2, PORT_PATH.stripPx, { align: 'center', v: 'mid' });
   });
   const last = portPathRect(4, W);
   p.text(en ? PORT_EN.or : PORT_OR_JA, last.x - portPathGap(W) / 2, last.y + last.h / 2, PORT_PATH.orPx[w01], { align: 'center', v: 'mid' });

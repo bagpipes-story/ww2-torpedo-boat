@@ -1,11 +1,11 @@
-// ストアの「殴り込み」のタブ＝母港（v0.13.8）: 左に説明の列（選んだ物の数の前 → 後・働き・強化の段の升）、中に魚雷艇の桟橋（隊 8 つ）、右に 4 つのドック、下に強化の帯 2 本と今のドックの改装の道。
+// ストアの「殴り込み」のタブ＝母港（v0.13.8）: 左に説明の列（選んだ物の数の前 → 後・働き・強化の段の升）、中に魚雷艇の桟橋（隊 8 つ）、右に 4 つのドック、下に強化の札 5 枚（v0.13.9。前は帯 2 本）と今のドックの改装の道。
 // StoreTabView を満たす（シーンは流れだけ）。選びと見せ方は ui/store-raid-panel、説明の中身は ui/store-raid-info、背景は assets/store-port-paint。絵は 1 コマに 1 つずつ描き（assets/store-art-queue）、作り直しの後は同じコマで出る。
 import type Phaser from 'phaser';
 import { StoreArtQueue } from '../assets/store-art-queue';
 import { scrimPiece } from '../assets/store-pier-paint';
 import { portPiece } from '../assets/store-port-paint';
 import { DEPTH } from '../config/game-config';
-import { PORT_BAR, PORT_INFO, PORT_LADDER as L, PORT_PATH, portBarRect, portGeo, portLadderRect, portPathRect } from '../config/store-port-config';
+import { PORT_BAR, PORT_BARS, PORT_INFO, PORT_LADDER as L, PORT_PATH, portBarRect, portGeo, portLadderRect, portPathRect } from '../config/store-port-config';
 import { PORT_COL } from '../config/store-raid-config';
 import { STAGE_AMBER, STAGE_BLUE, STAGE_COL, STAGE_H, STAGE_INFO, STAGE_MS } from '../config/store-stage-config';
 import { isEn } from '../i18n/lang';
@@ -35,7 +35,7 @@ const RUNG_LOOK: Readonly<Record<RaidLadderCell['state'], readonly [number, numb
 };
 
 export class StoreRaidView implements StoreTabView {
-  /** 0 番目が魚雷艇の桟橋（隊の札）。強化の帯とドックは raid.rows・docks の btn */
+  /** 0 番目が魚雷艇の桟橋（隊の札）。強化の札とドックは raid.rows・docks の btn */
   readonly cards: readonly StoreTabCard[];
   /** ヘッドレスの道具が raid.chips.N・raid.rows.N.btn・docks.N.btn を読む */
   readonly raid: StoreRaidPanel;
@@ -69,9 +69,9 @@ export class StoreRaidView implements StoreTabView {
     this.raid = new StoreRaidPanel(host, shell, this.art, (s) => this.write(s));
     if (!drawn) this.raid.veil(0);
     this.cards = [this.raid.basin.btn as unknown as StoreTabCard]; // 押す枠（道具が rect に pointerdown／up を出す）
-    // 帯 2 本の下の青い線（▲ の艦級の物だと分かるように。水上機母艦の ▲ は主ボタンの下＝そこまで伸ばす）。帯と札の段の間だけを通り、▲ の先に触れる
+    // 強化の札の下の青い線（▲ の艦級の物だと分かるように。水上機母艦の ▲ は主ボタンの下＝そこまで伸ばす）。札と改装の道の間だけを通り、▲ の先に触れる
     const bar = portBarRect(0, width);
-    const end = portBarRect(1, width);
+    const end = portBarRect(PORT_BARS - 1, width);
     this.barsRight = end.x + end.w;
     this.base = scene.add.rectangle(bar.x, bar.y + PORT_BAR.baseDy, this.barsRight - bar.x, PORT_BAR.base, STAGE_BLUE, 0.75).setOrigin(0, 0).setDepth(DEPTH.hud + 0.5);
     storeNoteLines(storeHintLines(data, 'ally')[0] ?? '', g.colW, PORT_INFO.hintPx).forEach((s, i) => {
@@ -97,7 +97,7 @@ export class StoreRaidView implements StoreTabView {
   preview(price: number, k: 0 | 1): void {
     this.raid.preview(price, k);
   }
-  /** 作り直しへ渡す（今のドック・見せている艦級・帯の並びを 1 つの数に） */
+  /** 作り直しへ渡す（今のドック・見せている艦級・強化の札の並びを 1 つの数に） */
   scroll(): number {
     return this.raid.memo;
   }

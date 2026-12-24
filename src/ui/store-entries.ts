@@ -8,8 +8,9 @@
 //   dock に番号）。ドックの状態は 配備済み／第 N ドックの後／値段、主ボタンは 配備する（2 回押し）／配備済み。
 // v0.13.1 S2（ユーザーの要望「１スロットずつ軽巡→重巡→戦艦or水上機母艦とグレードアップできるように」）: 配備したドックの札の品は次の改装（id・値段・ally）で、重巡のドックは
 //   もう一方の最終段を alt に持つ（v0.13.7 から主ボタンは 1 つで、改装の道の札で選ぶ）。状態は 改装 N 点／改装済み。
-// v0.13.1 IP3-4（ユーザーの決め U-A22・U-A23・ストアの UI の改修）: 殴り込みのタブは 隊の札 1 枚 ＋ 強化の行 10 枚（艦級 5 × 鎖 2。ui/store-track-entries。track を持つ）＋ ドック 4 つの 15 枚（並びは固定）。
+// v0.13.1 IP3-4（ユーザーの決め U-A22・U-A23・ストアの UI の改修）: 殴り込みのタブは 隊の札 1 枚 ＋ 強化の行 25 枚（艦級 5 × 鎖 5。v0.13.9 の追加装備までは 2 本で 10 枚。ui/store-track-entries。track を持つ）＋ ドック 4 つの 30 枚（並びは固定）。
 //   強化の行は届いていない艦級なら「未到達」で交換できない（主ボタンは「先に軽巡へ改装」）。ドックの数と働き（船体は強化込み）は説明の列（ui/store-raid-info）が組む。
+// v0.13.9: 札の 2 行目 subJa は札の値の行の一番長い形（矢印の両側に空白なし・「最大」は値段の帯）。今と次の値の字は track が持つ（狭い札は短い形を選ぶ＝ui/store-raid-parts）。
 // v0.13.1 IP3-4b: 足りない値段は poor（v0.13.7 から赤でなく灰と割合の帯で見せる）・みな持っている鎖は max（金の「最大」）・まだ届いていない艦級の行は値段を灰で、主ボタンは「第 N ドックへ」（goto＝その艦級へ進むドックを選ぶ）。
 // v0.13.1 IP4-1（ユーザーの要望「購入済みの艦種を選んだ場合はその艦種にチェンジできるように」）: ドックの札は出撃する艦 fit と替えられる艦 fits を持つ。ドックの絵は fit、
 //   状態・主ボタンは ship（持っている一番上＝進み）。替える主ボタンは storeDockSwitchAction（act switch）。
@@ -66,17 +67,20 @@ export interface StoreEntry {
 }
 
 /**
- * 強化の行の鎖（v0.13.1 IP3-4）: 艦級・艦級の中の並び（0 特別の強化・1 応急修理）・持っている段・段の数・その艦級へ届いたか・その艦級の艦がいるドック・
+ * 強化の行の鎖（v0.13.1 IP3-4）: 艦級・艦級の中の並び（0 特別の強化・1 応急修理・2〜4 追加装備＝v0.13.9）・持っている段・段の数・その艦級へ届いたか・その艦級の艦がいるドック・
  * その艦級へ進むドック（IP3-4b。まだ届いていない時の主ボタン「第 N ドックへ」。進めなければ 0＝core/raid-upgrade-tracks の raidTierPathDock）
  */
 export interface StoreTrack {
   readonly tier: RaidTierId;
-  readonly slot: 0 | 1;
+  readonly slot: number;
   readonly level: number;
   readonly levels: number;
   readonly open: boolean;
   readonly docks: readonly number[];
   readonly via: number;
+  /** 今の値と次の段の値の字（言語に依らない。v0.13.9）。買うまで無い働きは now が null・みな持っていれば next が null */
+  readonly now: string | null;
+  readonly next: string | null;
 }
 
 /**
@@ -92,7 +96,7 @@ export interface StoreEntryAction {
   readonly tier?: RaidTierId;
 }
 
-/** タブの札（艇の装備は表の順の 9 品。殴り込みの味方は 隊の次の品 1 枚・強化の行 10 枚・ドック 4 つ＝v0.13.1 IP3-4）。off は保存の off（IP4-1。ドックの出撃する艦） */
+/** タブの札（艇の装備は表の順の 9 品。殴り込みの味方は 隊の次の品 1 枚・強化の行 25 枚・ドック 4 つ＝v0.13.1 IP3-4）。off は保存の off（IP4-1。ドックの出撃する艦） */
 export function storeEntriesOf(data: GameData, tab: StoreTab, owned: readonly string[] = [], off: readonly string[] = []): StoreEntry[] {
   if (tab === 'gear') {
     const cat = getStoreCatalogue(data);

@@ -7,7 +7,7 @@ import { gameData } from '../src/config/game-data';
 import { getRaidAllyCatalogue } from '../src/config/raid-store-data';
 import { getStoreCatalogue } from '../src/config/store-data';
 import { STORE_CATS } from '../src/config/store-gear-config';
-import { PORT_BERTHS, PORT_BERTH_BOATS, PORT_DOCKS, PORT_INFO, portBarRect, portBasinRect, portBerthRect, portBoatAt, portDockPlate, portDockRect, portGeo, portLadderRect, portPathRect, portPathShipK, portRowY } from '../src/config/store-port-config';
+import { PORT_BAR, PORT_BARS, PORT_BERTHS, PORT_BERTH_BOATS, PORT_DOCKS, PORT_INFO, portActionRect, portBarRect, portBasinRect, portBerthRect, portBoatAt, portDockPlate, portDockRect, portEmblem, portGeo, portLadderRect, portPathRect, portPathShipK, portRowY } from '../src/config/store-port-config';
 import { raidTierRecordId } from '../src/config/raid-class-upgrades';
 import { getRaidRules } from '../src/config/raid-data';
 import {
@@ -30,6 +30,7 @@ const save = (points: number, owned: string[], off: string[] = []): StoreState =
 const LATE = [
   'raid_squad_2', 'raid_squad_3', 'raid_squad_4', 'raid_squad_5', 'raid_squad_6', 'raid_destroyer_1', 'raid_destroyer_2', 'raid_destroyer_3', 'raid_destroyer_4', 'raid_dock_1_cl', 'raid_dock_1_ca', 'raid_dock_1_bb', 'raid_dock_2_cl', 'raid_dock_2_ca',
   'raid_dock_3_cl', 'raid_dd_far', 'raid_dd_repair', 'raid_dd_repair_2', 'raid_cl_rapid', 'raid_cl_rapid_2', 'raid_cl_rapid_3', 'raid_cl_repair', 'raid_ca_shell', 'raid_bb_radar', 'raid_bb_repair',
+  'raid_dd_sonar', 'raid_dd_cic', 'raid_dd_cic_2', 'raid_dd_warhead', 'raid_dd_warhead_2', 'raid_dd_warhead_3', 'raid_cl_star', 'raid_cl_reach', 'raid_cl_reach_2', 'raid_ca_ready', 'raid_ca_ready_2', 'raid_bb_tds', 'raid_bb_tds_2', 'raid_bb_battery',
 ];
 const SAVES: Readonly<Record<string, StoreState>> = {
   new: save(3000, []),
@@ -66,8 +67,15 @@ describe('枠（どの幅でも重ならず余白の内）', () => {
     expect(port(1280)).toEqual([456, 506, 190, 595, 696, 560, 16, 318, 719, 1037, 219, 1.28, 464]);
     expect(port(1560)).toEqual([512, 574, 272, 704, 846, 690, 26, 406, 879, 1285, 251, 1.62, 464]);
     expect(port(1584)).toEqual([512, 598, 272, 728, 870, 690, 26, 406, 903, 1309, 251, 1.62, 464]);
-    expect(portBarRect(1, 1280)).toEqual({ x: 475, y: 480, w: 439, h: 88 });
-    expect(portBarRect(1, 1560)).toEqual({ x: 615, y: 480, w: 579, h: 88 });
+    // 強化の札 5 枚（v0.13.9）: 幅は (W − 422) / 5・間 8・右端は主ボタンの 12 左
+    const bars = (W: number): number[] => [0, 1, 2, 3, 4].map((i) => Number(portBarRect(i, W).x.toFixed(1)));
+    expect([1280, 1400, 1560, 1584].map((W) => Number(portBarRect(0, W).w.toFixed(1)))).toEqual([171.6, 195.6, 227.6, 232.4]);
+    expect(bars(1280)).toEqual([24, 203.6, 383.2, 562.8, 742.4]);
+    expect(bars(1560)).toEqual([24, 259.6, 495.2, 730.8, 966.4]);
+    expect([portBarRect(4, 1560).y, portBarRect(4, 1560).h, portPathRect(0, 1560).y, portPathRect(0, 1560).h]).toEqual([480, 116, 608, 96]);
+    for (const W of WIDTHS) expect(portActionRect(W).x - portBarRect(4, W).x - portBarRect(4, W).w, `${W}`).toBeCloseTo(12, 6);
+    expect(portActionRect(1560)).toEqual({ ...stageActionRect(1560), h: 116 }); // 艇の装備のタブの主ボタンは 88 のまま
+    expect(stageActionRect(1560).h).toBe(88);
     expect(portPathRect(1, 1280).x - portPathRect(0, 1280).x).toBeCloseTo(251.2, 6);
     expect(portPathRect(1, 1560).x - portPathRect(0, 1560).x).toBeCloseTo(309.2, 6);
     expect(portPathShipK(1280)).toBeCloseTo(0.897, 3);
@@ -120,7 +128,7 @@ describe('枠（どの幅でも重ならず余白の内）', () => {
     for (const W of WIDTHS) {
       const g = portGeo(W);
       const docks = Array.from({ length: PORT_DOCKS }, (_, i) => portDockRect(i, W));
-      const bars = [portBarRect(0, W), portBarRect(1, W), stageActionRect(W)];
+      const bars = [...Array.from({ length: PORT_BARS }, (_, i) => portBarRect(i, W)), portActionRect(W)];
       const path = RAID_TIER_IDS.map((_, k) => portPathRect(k, W));
       const basin = portBasinRect(W);
       allApart([...docks, ...bars, ...path], 8, `${W}`);
@@ -153,6 +161,14 @@ describe('枠（どの幅でも重ならず余白の内）', () => {
       }
       allApart(boats, 1, `${W} 艇`);
       for (let i = 0; i < PORT_DOCKS; i++) expect(portDockPlate(i, W).x + portDockPlate(i, W).w).toBeLessThanOrEqual(W - 24);
+      // 強化の印は段の数が 1〜5 のどれでも札の内で、段の印に重ならない
+      for (let n = 1; n <= 5; n++) {
+        const m = portEmblem(bars[0]!.w, n, W);
+        const w01 = W >= 1480 ? 1 : 0;
+        expect(m.cx - m.w / 2, `${W} ${n}`).toBeGreaterThanOrEqual(0);
+        expect(m.cx + m.w / 2, `${W} ${n}`).toBeLessThanOrEqual(bars[0]!.w - PORT_BAR.pipDx - n * PORT_BAR.pipPitch[w01] + 4);
+        expect(m.w, `${W} ${n}`).toBeGreaterThanOrEqual(80);
+      }
       for (const n of [1, 3, 5]) for (let j = 0; j < n; j++) expect(portLadderRect(j, n, g.colW).x + portLadderRect(j, n, g.colW).w).toBeLessThanOrEqual(g.colX + g.colW + 1e-6);
     }
   });

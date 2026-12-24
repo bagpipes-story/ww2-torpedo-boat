@@ -99,3 +99,73 @@ export const RAID_FLAG_LABEL_JA = '旗艦';
 export const RAID_FLAG_LABEL_PX = 22;
 export const RAID_FLAG_LABEL_OFFSET_PX = 8;
 export const RAID_FLAG_LABEL_COLOR = '#ffcf5a';
+
+// ---- v0.13.9 友軍艦の追加装備の見せ方（ユーザーの要望 2026-12-24「また、駆逐艦、軽巡、重巡、戦艦、水上母艦の追加装備を各３つ足してそれぞれ５つの追加装備があるようにしてください」） ----
+// 絵の大きさは夜の設定の値（setup の倍率・被害）から決める＝ストアの段を読まない。どれも買っていない夜は 1 倍・物も作らない（前の夜と同じ絵）。値はみな設計の既定（ユーザー未確認。画面写しで決めた）
+
+/**
+ * 駆逐艦 水中聴音（systems/raid-sonar-view）: 魚雷を聞きつけて舵を切った艦から広がる淡い緑の輪（海の上・艦の下。衝撃波の輪の絵）。輪の数（1 隻 1 つ）は駆逐艦の数・寿命の実秒・始まりと終わりの半径 m・
+ * 色・始まりの濃さ・2 つ目の輪が出るまでの割合（1 つでは絵の少ない夜の海でも 1 回またたくだけで見落とした）
+ */
+export const RAID_SONAR_RING_S = 0.9;
+export const RAID_SONAR_RING_FROM_M = 60;
+export const RAID_SONAR_RING_TO_M = 290;
+export const RAID_SONAR_RING_TINT = 0x8dffc4;
+export const RAID_SONAR_RING_ALPHA = 0.75;
+export const RAID_SONAR_RINGS_PER_SHIP = 2;
+export const RAID_SONAR_RING_LAG_S = 0.28;
+/** 駆逐艦 大型弾頭: 命中の水柱と爆発の大きさの倍＝1 本を何本ぶんに数えるか（power）のこの乗（1.5・1.75・2 本ぶん → 約 1.19・1.27・1.35 倍。1 はそのまま） */
+export const RAID_WARHEAD_SIZE_EXP = 0.43;
+export function raidWarheadSize(power: number): number {
+  return power > 1 ? Math.pow(power, RAID_WARHEAD_SIZE_EXP) : 1;
+}
+/** 軽巡 無閃光火薬: 砲口の閃光の大きさの倍＝当たる長さの倍率（hitLength）のこの乗（0.9・0.8・0.7 → 約 0.73・0.51・0.34 倍。1 はそのまま）と、この倍より小さい閃光は火花を機銃の数に */
+export const RAID_FLASHLESS_FLASH_EXP = 3;
+export function raidFlashScale(hitLength: number): number {
+  return hitLength < 1 ? Math.pow(hitLength, RAID_FLASHLESS_FLASH_EXP) : 1;
+}
+/**
+ * 軽巡 星弾（systems/raid-star-view）: 照らされた艦の上の落下傘の光。光の溜まりの半径 m（やわらかい縁。1 隻を照らすのが分かる大きさ）・色（青みの白＝敵の照明弾の橙・ブラックキャットの黄みの白と
+ * 見分ける）・濃さ（加算）・重ねる深さ（船体と焼け跡の上・艇の下）・芯の半径 m と揺らぎ（割合と 1 秒の回数）・開く時の芯の倍と開き切る実秒・芯が降りてくる高さ m（艦の上から）
+ */
+export const RAID_STAR_RADIUS_M = 430;
+export const RAID_STAR_TINT = 0xcfe4ff;
+export const RAID_STAR_ALPHA = 0.42;
+export const RAID_STAR_GLOW_DEPTH = 9.7;
+export const RAID_STAR_CORE_M = 58;
+export const RAID_STAR_CORE_FLICKER = 0.14;
+export const RAID_STAR_CORE_FLICKER_HZ = 3;
+export const RAID_STAR_OPEN_SCALE = 3;
+export const RAID_STAR_OPEN_S = 0.4;
+export const RAID_STAR_FALL_M = 130;
+/** 水上機母艦 魚雷艇の誘導: 求めで照らされた旗艦の光の色（同じ形の光を金色で＝軽巡の星弾の青みの白・火災の橙と見分ける。光っている間が突撃の好機） */
+export const RAID_CALL_TINT = 0xffdf8a;
+/** その間、画面の端の「旗艦 N m」も同じ金色に（ui/raid-markers。旗艦は画面の外にいる事が多く、好機がいつまで続くかが 4 秒の知らせだけでは分からなかった） */
+export const RAID_CALL_MARK = { tint: RAID_CALL_TINT, text: '#ffdf8a' } as const;
+/**
+ * 重巡 VT 信管（systems/raid-vt-puffs）: 射程の内の敵の水上機の近くで開く小さな炸裂。1 機に同時に 3 つまで（プール＝同時に飛ぶ機の数 × 3）・次の 1 つまでの世界の秒・寿命の秒・煙の始まりと終わりの
+ * 半径 m・光っている秒と光の半径 m と色・煙の色・濃さ・機からのずれ m
+ */
+export const RAID_VT_PUFFS_PER_PLANE = 3;
+export const RAID_VT_PUFF_GAP_S = 0.42;
+export const RAID_VT_PUFF_S = 1.2;
+export const RAID_VT_PUFF_FROM_M = 18;
+export const RAID_VT_PUFF_TO_M = 42;
+export const RAID_VT_FLASH_S = 0.12;
+export const RAID_VT_FLASH_M = 40;
+export const RAID_VT_FLASH_TINT = 0xffd27a;
+export const RAID_VT_SMOKE_TINT = 0xb4bcc6;
+export const RAID_VT_ALPHA = 0.9;
+export const RAID_VT_SPREAD_M = 60;
+/**
+ * 戦艦 両用砲指揮装置: 別の組を持つ戦艦 1 隻につき足す閃光と水柱の枠。足さなければ、4 隻の 18 面の 1 夜で、まだ見えている閃光を 46 回・水柱を 85 回使い直した。足すと 0 回
+ * （同時に見えるのは 24 と 71 まで。倍速では前の夜と同じくらい使い直す＝一番古い物から）
+ */
+export const RAID_BATTERY_MUZZLE_ADD = 4;
+export const RAID_BATTERY_SPLASH_ADD = 12;
+/** 水上機母艦 1,000 ポンド爆弾: 爆弾の柱と爆発の大きさの倍（基準の被害 100＝1 倍・150・200・250 → 1.15・1.3・1.45 倍） */
+export const RAID_CAT_BOMB_REF_DAMAGE = 100;
+export const RAID_CAT_BOMB_SIZE_PER = 0.3;
+export function raidCatBombSize(damage: number): number {
+  return damage > RAID_CAT_BOMB_REF_DAMAGE ? 1 + RAID_CAT_BOMB_SIZE_PER * (damage / RAID_CAT_BOMB_REF_DAMAGE - 1) : 1;
+}

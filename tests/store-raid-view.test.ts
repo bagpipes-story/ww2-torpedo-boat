@@ -15,12 +15,14 @@ import { gameData, getEnemyRecord } from '../src/config/game-data';
 import { raidTierRecordId } from '../src/config/raid-class-upgrades';
 import { getRaidRules } from '../src/config/raid-data';
 import { getRaidAllyCatalogue } from '../src/config/raid-store-data';
-import { PORT_BAR, PORT_BERTHS, PORT_DOCK, portBarRect, portBasinRect, portBoatAt, portDockRect, portGeo, portPathRect, portPathShipK } from '../src/config/store-port-config';
+import { PORT_BAR, PORT_BARS, PORT_BERTHS, PORT_DOCK, portActionRect, portBarRect, portBasinRect, portBoatAt, portDockRect, portGeo, portPathRect, portPathShipK } from '../src/config/store-port-config';
 import { PORT_COL } from '../src/config/store-raid-config';
-import { STAGE_AMBER, stageActionRect } from '../src/config/store-stage-config';
+import { STAGE_AMBER, STAGE_BLUE, STAGE_GOLD } from '../src/config/store-stage-config';
+import { RAID_ALLY_EFFECT_KINDS, RAID_TIER_UPGRADE_KINDS } from '../src/core/raid-allies';
 import { RAID_TIER_IDS, type RaidTierId } from '../src/core/raid-refit';
 import { SeededRng } from '../src/core/rng';
 import { emptyStoreState } from '../src/core/store';
+import { STORE_RAID_EN } from '../src/i18n/en/store-raid';
 import { setLang } from '../src/i18n/lang';
 import { storeEntriesOf, storeEntryAction, storeEntryBuyable, storeRefitAction } from '../src/ui/store-entries';
 import { dockForTier, dockNextTiers, packRaidView, pathCards, pathTap, unpackRaidView } from '../src/ui/store-path-model';
@@ -30,6 +32,7 @@ await loadRaidView();
 const ALLIES = getRaidAllyCatalogue(gameData).allies;
 const IDS = ALLIES.map((a) => a.id);
 const RICH = 9_000_000;
+const BARS = Array.from({ length: PORT_BARS }, (_, i) => i);
 /** 1: 戦艦・2: 重巡・3: 軽巡・4: 未配備 */
 const FLEET = ['raid_squad_2', 'raid_destroyer_1', 'raid_dock_1_cl', 'raid_dock_1_ca', 'raid_dock_1_bb', 'raid_destroyer_2', 'raid_dock_2_cl', 'raid_dock_2_ca', 'raid_destroyer_3', 'raid_dock_3_cl'];
 const shownTier = (m: Mounted): RaidTierId => RAID_TIER_IDS[m.view.raid.shown]!;
@@ -113,7 +116,7 @@ describe('押した所と、主ボタンが行う 1 つ（spec §8）', () => {
     m.view.raid.rows[1]!.btn.tap(); // 駆逐艦の応急修理
     expect([m.at.sel, m.at.swap, amber(m)]).toEqual([trackAt(m, 'dd', 1), null, ['row1']]);
   });
-  it('先の艦級と選ばなかった最終段の札はその強化・帯の並び（1 本目か 2 本目）は艦級を替えても保つ', () => {
+  it('先の艦級と選ばなかった最終段の札はその強化・札の並び（1〜5 枚目）は艦級を替えても保つ', () => {
     const m = mount(FLEET, { points: RICH });
     m.select(dockAt(m, 3));
     m.view.raid.rows[1]!.btn.tap();
@@ -249,18 +252,96 @@ describe('改装の道（ui/store-path-model と札の字）', () => {
   });
 });
 
+describe('強化の札 5 枚（v0.13.9。ui/store-track-row）', () => {
+  const up = (id: string, n: number): string[] => Array.from({ length: n }, (_, k) => (k ? `${id}_${k + 1}` : id));
+  const word = (m: Mounted, s: number): string => m.view.raid.rows[s]!.words.find((w) => w?.shown)!.text;
+  it('艦級を選ぶと 5 枚がその艦級の鎖の順（特別の強化・応急修理・追加装備 3 つ）で、押すとその鎖の札を選ぶ。どの札も枠は 1 つ', () => {
+    for (const lang of ['ja', 'en'] as const) {
+      setLang(lang);
+      const m = mount(FLEET, { points: RICH });
+      for (const t of RAID_TIER_IDS) for (const s of BARS) {
+        m.select(trackAt(m, t, 0));
+        m.view.raid.rows[s]!.btn.tap();
+        expect([m.at.sel, amber(m)], `${t} ${s}`).toEqual([trackAt(m, t, s), [`row${s}`]]);
+        const e = m.entries[m.at.sel]!;
+        expect(m.view.raid.rows[s]!.emblem.img.tex).toBe(`up-${RAID_TIER_UPGRADE_KINDS[t][s]!}`);
+        expect(m.view.raid.rows[s]!.name.text).toBe(lang === 'ja' ? e.nameJa : STORE_RAID_EN.card[RAID_TIER_UPGRADE_KINDS[t][s]!]);
+        expect(last(m).name).toBe(e.nameJa); // 説明の列は長い名
+      }
+    }
+  });
+  it('段ごとの見た目: 今押せば進む（選んだ）琥珀・交換できる茶と点・足りない割合の帯・まだの錠・最大の金と済', () => {
+    const own = [...FLEET, ...up('raid_cl_flashless', 3), ...up('raid_cl_star', 1)];
+    const m = mount(own, { points: 12_000 });
+    m.select(trackAt(m, 'cl', 4)); // Mk 8 レーダー 10,000 点
+    const row = (s: number) => m.view.raid.rows[s]!;
+    const strip = (s: number): unknown[] => [row(s).strip.fill, word(m, s), row(s).dot.visible, row(s).gauge.visible, row(s).mark.shown ? row(s).mark.img.tex : ''];
+    expect(strip(4)).toEqual([PORT_COL.gold, '10,000 点', true, false, '']);
+    expect(strip(3)).toEqual([PORT_COL.buyFill, '12,000 点', true, false, '']); // 星弾 Lv2 はちょうど足りる
+    expect(strip(2)).toEqual([PORT_COL.maxFill, '最大', false, false, 'mark-check']);
+    const rapid = m.entries[trackAt(m, 'cl', 0)]!;
+    expect(rapid.price).toBeGreaterThan(12_000);
+    expect(strip(0)).toEqual([PORT_COL.darkFill, `${rapid.price.toLocaleString('en-US')} 点`, false, true, '']);
+    expect(row(0).gauge.scale).toBeCloseTo(12_000 / rapid.price, 6);
+    // 段の印: 持っている青・みな持っていれば金・選んだ札の次の段は琥珀の枠
+    expect(row(2).pips.filter((p) => p.visible).map((p) => p.fill)).toEqual([STAGE_GOLD, STAGE_GOLD, STAGE_GOLD]);
+    expect([row(3).pips[0]!.fill, row(3).pips.filter((p) => p.visible).length]).toEqual([STAGE_BLUE, 3]);
+    expect([row(4).pips[0]!.stroke, row(3).pips[1]!.stroke]).toEqual([STAGE_AMBER, PORT_COL.pipNext]);
+    // まだの艦級: 錠と値段・点なし・暗い地
+    chip(m, 'av').tap();
+    m.select(trackAt(m, 'av', 3));
+    for (const s of BARS) expect([row(s).mark.img.tex, row(s).mark.shown, row(s).dot.visible, row(s).plate.img.tex], `${s}`).toEqual(['mark-lock', true, false, 'card-lock']);
+    // 戻れば同じ見た目（錠も割合の帯も残らない）
+    m.select(trackAt(m, 'cl', 4));
+    expect([strip(4), strip(2), row(3).mark.shown]).toEqual([[PORT_COL.gold, '10,000 点', true, false, ''], [PORT_COL.maxFill, '最大', false, false, 'mark-check'], false]);
+  });
+  it('1 回目の押しで次の段の印が点滅し、3 秒で止まる・交換の後は買った札が 1 回光る（追加装備の札でも）', () => {
+    const own = [...FLEET, 'raid_bb_battery'];
+    const m = mount(own, { points: RICH });
+    m.select(trackAt(m, 'bb', 3));
+    m.press();
+    expect(m.view.raid.rows.map((r) => r.blinkJ)).toEqual([-1, -1, -1, 1, -1]);
+    m.lapse();
+    expect(m.view.raid.rows.every((r) => r.blinkJ === -1)).toBe(true);
+    const b = mount(own, { points: 5, sel: trackAt(m, 'bb', 3), fx: 14_000 });
+    expect(b.view.raid.rows.map((r) => r.flash.visible)).toEqual([false, false, false, true, false]);
+    expect(b.view.raid.rows[3]!.pips[0]!.scale).toBeGreaterThan(1);
+    b.scene.advance(1_200);
+    expect([b.view.raid.rows[3]!.flash.visible, b.scene.tweens.alive()]).toEqual([false, 0]);
+  });
+  it('値の行は入る一番長い形: 広い札は単位まで・狭い英語の札は名か単位を落とす・買うまで無い働きは矢印なし', () => {
+    setLang('en');
+    const wide = mount(FLEET, { points: 0 });
+    wide.select(trackAt(wide, 'cl', 0));
+    expect(wide.view.raid.rows.map((r) => r.value.text)).toEqual(['Rate 8→9/min', 'Hull 900→1,080', 'Hits taken 100→90%', 'Ally spread 100→90%', 'Range 5,000→5,400\u00a0m']);
+    const slim = mount(FLEET, { points: 0, W: 1280 });
+    slim.select(trackAt(slim, 'cl', 0));
+    expect(slim.view.raid.rows[4]!.value.text).toBe('5,000→5,400\u00a0m');
+    expect(slim.view.raid.rows.slice(2, 4).map((r) => r.value.text)).toEqual(['Hit by 100→90%', 'Spread 100→90%']); // 狭い札は長い名をやめて短い名
+    setLang('ja');
+    const ja = mount(FLEET, { points: 0 });
+    ja.select(trackAt(ja, 'av', 0));
+    expect(ja.view.raid.rows.map((r) => r.value.text).slice(2)).toEqual(['発進 20→17 秒', '旗艦照明 100 秒ごと', '威力 100→150']);
+    const jaSlim = mount(FLEET, { points: 0, W: 1280 });
+    jaSlim.select(trackAt(jaSlim, 'av', 0));
+    expect(jaSlim.view.raid.rows[3]!.value.text).toBe('照明 100 秒ごと');
+  });
+});
+
 describe('作り直しをまたぐ覚え・絵が描き終わる前', () => {
   it('今のドック・見せている艦級・帯の並びは 1 つの数で渡り、壊れた数は第 1 ドック', () => {
-    for (let dock = 1; dock <= 4; dock++) for (let shown = 0; shown < 5; shown++) for (const slot of [0, 1] as const) expect(unpackRaidView(packRaidView({ dock, shown, slot }), 4)).toEqual({ dock, shown, slot });
-    for (const n of [0, -3, 7, 999, 1.5, NaN]) expect(unpackRaidView(n, 4).dock).toBe(1);
+    for (let dock = 1; dock <= 4; dock++) for (let shown = 0; shown < 5; shown++) for (const slot of BARS) expect(unpackRaidView(packRaidView({ dock, shown, slot }), 4)).toEqual({ dock, shown, slot });
+    for (const n of [0, -3, 7, 320, 999, 1.5, NaN]) expect(unpackRaidView(n, 4)).toMatchObject({ dock: 1, slot: 0 });
+    // 前の版（強化 2 本＝slot 0・1）の数は同じ所を開く: 第 3 ドック・軽巡・1 本目と 2 本目
+    expect([3 + 8 * 2, 3 + 8 * 2 + 64].map((n) => unpackRaidView(n, 4))).toEqual([{ dock: 3, shown: 1, slot: 0 }, { dock: 3, shown: 1, slot: 1 }]);
     const a = mount(FLEET, { points: RICH });
     a.select(dockAt(a, 3));
-    a.view.raid.rows[1]!.btn.tap();
+    a.view.raid.rows[3]!.btn.tap(); // 追加装備の札（v0.13.9。0〜4 のどれも覚える）
     a.view.raid.basin.btn.tap();
     const b = mount([...FLEET, 'raid_squad_3'], { points: RICH, sel: 0, first: a.view.scroll() }); // 隊を交換した後の画面
     expect([b.view.raid.dock, shownTier(b), amber(b)]).toEqual([3, 'cl', ['squad']]);
     chip(b, 'bb').tap();
-    expect(b.at.sel).toBe(trackAt(b, 'bb', 1)); // 2 本目のまま
+    expect(b.at.sel).toBe(trackAt(b, 'bb', 3)); // 4 枚目のまま
   });
   it('dockForTier: 今のドックにいればそのまま・いなければ一番若いドック・どこにもいなければそのまま', () => {
     const es = storeEntriesOf(gameData, 'ally', [...FLEET, 'raid_destroyer_4', 'raid_dock_4_cl']);
@@ -288,7 +369,9 @@ describe('作り直しをまたぐ覚え・絵が描き終わる前', () => {
   });
   it('まだ見えていない絵（ほかの艦級の強化の印・ドックの大きさの艦）も列の最後に頼む', () => {
     mount([], { points: 0 });
-    expect(FakeArt.wants.slice(-11)).toEqual([...['torpedo_range', 'hull_factor', 'gun_rate', 'gun_damage', 'gun_dispersion', 'black_cats'].map((k) => `up-ally_${k}`), ...RAID_TIER_IDS.map((t) => `ship-${t}-dock`)]);
+    expect(FakeArt.wants.slice(-RAID_ALLY_EFFECT_KINDS.length - 5)).toEqual([...RAID_ALLY_EFFECT_KINDS.map((k) => `up-${k}`), ...RAID_TIER_IDS.map((t) => `ship-${t}-dock`)]);
+    // 見せている艦級の 5 枚が先（駆逐艦の鎖の順）
+    expect(FakeArt.wants.filter((k) => k.startsWith('up-')).slice(0, 5)).toEqual(RAID_TIER_UPGRADE_KINDS.dd.map((k) => `up-${k}`));
   });
   it('片付けると物・字・点滅が残らない', () => {
     const m = mount(FLEET, { points: RICH });
@@ -305,10 +388,10 @@ describe('作り直しをまたぐ覚え・絵が描き終わる前', () => {
 });
 
 describe('置き方（論理幅 1,280〜1,584 の 8 刻み）', () => {
-  it('押せる所は 64 px 以上で重ならない・画面の内・桟橋の右はドックの左・帯の右は主ボタンの左・道の一番長い艦は札の内', () => {
+  it('押せる所は 64 px 以上で重ならない・画面の内・桟橋の右はドックの左・強化の札 5 枚の右は主ボタンの左・道の一番長い艦は札の内', () => {
     const longest = Math.max(...RAID_TIER_IDS.map((t) => getEnemyRecord(gameData, raidTierRecordId(getRaidRules(gameData), t)).length_m));
     for (let W = 1280; W <= 1584; W += 8) {
-      const rects = [portBasinRect(W), ...[0, 1, 2, 3].map((i) => portDockRect(i, W)), portBarRect(0, W), portBarRect(1, W), stageActionRect(W), ...[0, 1, 2, 3, 4].map((k) => portPathRect(k, W))];
+      const rects = [portBasinRect(W), ...[0, 1, 2, 3].map((i) => portDockRect(i, W)), ...BARS.map((i) => portBarRect(i, W)), portActionRect(W), ...[0, 1, 2, 3, 4].map((k) => portPathRect(k, W))];
       rects.forEach((a, i) => {
         expect(a.h, `${W} ${i}`).toBeGreaterThanOrEqual(64);
         expect(a.x >= 24 && a.x + a.w <= W - 23.9 && a.y + a.h <= 712, `${W} ${i}`).toBe(true);

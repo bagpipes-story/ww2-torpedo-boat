@@ -4,8 +4,10 @@
 // ui/edge-pack＝周の順に並べ、隣どうしをラベルの幅＋隙間だけ離す。旗艦の印は動かさない。v0.10.1 の 2 本ずつのずらしは 8 隊で同じ方位に集まった「第2隊」「第8隊」が重なった＝実機の画面写し
 // 2026-12-08）。§7: 印は作る時だけ（隊の数＋1）・並べ直しの配列も作る時だけ。距離の字は刻みが変わった時だけ（EdgeMarker）。
 // v0.11.0 S6: 英語のラベルは「Flagship N m」「Sq 2 N m」（i18n/en/raid の RAID_MARK_EN）。
+// v0.13.9: 水上機母艦の追加装備「魚雷艇の誘導」で旗艦が照らされている間（systems/raid-star-view の金色の光と同じ長さ）は旗艦の印も金色に＝突撃の好機が画面の外でも分かる（見た目だけ。持っていない夜は今の色のまま）。
 import type Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, HUD_MARGIN, TEXTURE_KEYS } from '../config/game-config';
+import { RAID_CALL_MARK } from '../config/raid-art-config';
 import { RAID_MARKER_CORNER_PX, RAID_MARKER_LABEL_GAP_PX, RAID_MARKER_PIN_WEIGHT, RAID_MARKER_SEP_PX, RAID_SPEED_LINE_EM, RAID_SPEED_PX } from '../config/raid-hud-config';
 import {
   CAMERA_LOOK_AHEAD_M, HOME_COLOR_TEXT, HOME_MARKER_DISTANCE_STEP_M, HOME_MARKER_TOP_MARGIN, HUD_FONT_MARKER_PX, SPEED_HUD_RIGHT_X, TARGET_MARKER_DISTANCE_STEP_M, TARGET_MARKER_MARGIN,
@@ -55,6 +57,9 @@ export class RaidMarkers {
   /** 並べ直し（旗艦＋隊の数）と、足した順の印（-1 は旗艦・0 から隊の番号） */
   private readonly pack: EdgePack;
   private readonly packed: Int16Array;
+  /** 魚雷艇の誘導で照らした数の覚え（増えた時に終わりの世界の秒を取る。持っていない夜はずっと 0） */
+  private calls = 0;
+  private callUntilS = -Infinity;
 
   constructor(scene: Phaser.Scene, private readonly b: RaidBattle, private readonly cam: RaidMarkerCam) {
     this.flag = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: isEn() ? RAID_MARK_EN.flagship : '旗艦', stepM: TARGET_MARKER_DISTANCE_STEP_M, labelAbove: false, roundUp: true, topMargin: TARGET_MARKER_TOP_MARGIN, labelInset: HUD_MARGIN });
@@ -81,6 +86,11 @@ export class RaidMarkers {
     const pack = this.pack;
     pack.begin(PACK_RECT);
     let labelW = 0;
+    if (w.cats !== null && w.cats.flagCalls !== this.calls) {
+      this.calls = w.cats.flagCalls;
+      this.callUntilS = f.distractUntilS;
+    }
+    this.flag.setHighlight(this.callUntilS > w.nowS ? RAID_CALL_MARK : null);
     this.flag.refresh(f.state.x - ox, f.state.y - oy, !f.sinking, c, undefined, true, ox - a.x, oy - a.y);
     if (this.flag.isShown) {
       this.flag.nudge(avoidCorner(this.flag.shownX, this.flag.shownY, SQUAD_RECT, KEEP_LEFT, KEEP_TOP, shift).dx, shift.dy);

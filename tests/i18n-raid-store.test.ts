@@ -19,7 +19,7 @@ import { getRaidAllyCatalogue } from '../src/config/raid-store-data';
 import { getStoreCatalogue } from '../src/config/store-data';
 import { STAGE_ACTION, stageActionRect } from '../src/config/store-stage-config';
 import { RAID_DOCTRINE_AUTO, RAID_DOCTRINE_IDS, RAID_ROLE_ASSAULT, RAID_ROLE_DECOY, RAID_ROLE_FLANK, RAID_ROLE_STEALTH, raidStageNameJa } from '../src/core/raid-data';
-import { RAID_EV_AIR_RUN_ME, RAID_EV_DOCTRINE, RAID_EV_DOCTRINE_SET, RAID_SHIP_CLASS_IDS } from '../src/core/raid-events';
+import { RAID_EV_DOCTRINE, RAID_EV_DOCTRINE_SET, RAID_EV_FLAG_CALL, RAID_SHIP_CLASS_IDS } from '../src/core/raid-events';
 import type { RaidEndNote } from '../src/core/raid-progress';
 import type { RaidStoreNote } from '../src/core/raid-allies';
 import { raidUpgradesOwned } from '../src/core/raid-allies';
@@ -165,7 +165,7 @@ describe('殴り込みの戦闘の HUD の文（英語）', () => {
   });
   it('3 行目の出来事: どの種類も日本語と同じく出る（空なら空）・同じ数の並び・幅の内（調子は同じ関数）', () => {
     let n = 0;
-    for (let kind = 0; kind <= RAID_EV_AIR_RUN_ME + 2; kind++) {
+    for (let kind = 0; kind <= RAID_EV_FLAG_CALL + 2; kind++) {
       for (let a = -1; a <= 12; a++) {
         for (const b of [0, 1, 2, 3, 4, 7, 12]) {
           if ((kind === RAID_EV_DOCTRINE || kind === RAID_EV_DOCTRINE_SET) && (a < 0 || a >= RAID_DOCTRINE_IDS.length)) continue; // 方針の番号の外（世界は出さない）
@@ -185,7 +185,7 @@ describe('殴り込みの戦闘の HUD の文（英語）', () => {
     }
     expect(n).toBeGreaterThan(1500);
     expect(RAID.RAID_ESCORT_NOUN_EN.length).toBe(RAID_SHIP_CLASS_IDS.length);
-    expect(raidEventEn(RAID_EV_AIR_RUN_ME + 5, 0, 0)).toBe('');
+    expect(raidEventEn(RAID_EV_FLAG_CALL + 1, 0, 0)).toBe('');
     expect(RAID_TONE_INFO).toBe(0);
   });
 });
@@ -418,7 +418,8 @@ describe('ストアの画面（英語）', () => {
       for (const t of [en.nameJa, en.subJa, en.descJa, en.whereJa, en.requiresNameJa]) clean(t);
       expect(digits(en.subJa), `${ja.subJa} ⇔ ${en.subJa}`).toEqual(digits(ja.subJa));
       expect(digits(en.whereJa), `${ja.whereJa} ⇔ ${en.whereJa}`).toEqual(digits(ja.whereJa));
-      expect(digits(en.nameJa), `${ja.nameJa} ⇔ ${en.nameJa}`).toEqual(digits(ja.nameJa));
+      // 名: 日本語の数を同じ順で持つ（英語だけの数は砲の口径だけ＝「両用砲指揮装置」と「5-inch director」。v0.13.9）
+      expect(digits(en.nameJa.replace(/\b5-inch\b/, '')), `${ja.nameJa} ⇔ ${en.nameJa}`).toEqual(digits(ja.nameJa));
       // 説明: 日本語の数（九三式などの漢数字は数えない）を全部含む
       const left = [...sortedDigits(en.descJa)];
       for (const d of sortedDigits(ja.descJa)) {

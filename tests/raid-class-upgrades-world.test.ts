@@ -11,7 +11,10 @@ import { runRaidNight } from '../src/core/raid-sim';
 import { createRaidWorld } from '../src/core/raid-world';
 import { SeededRng } from '../src/core/rng';
 import { buildRaidSetup, raidForceOf } from '../src/systems/raid-setup';
-import { ALLIES, CLASS_IDS, DD_UPS, RULES, ally, enemyOf, gunOf, lvIds, type Rec } from './raid-class-kit';
+import { ALLIES, CLASS_IDS, DD_UPS, FIT_IDS, RULES, ally, enemyOf, gunOf, lvIds, type Rec } from './raid-class-kit';
+
+/** 駆逐艦でない艦級の追加装備（v0.13.9） */
+const CLASS_FITS = FIT_IDS.filter((id) => !id.startsWith('raid_dd_'));
 
 function deepFreeze<T>(o: T): T {
   if (typeof o === 'object' && o !== null && !Object.isFrozen(o)) {
@@ -141,8 +144,8 @@ describe('夜の設定と世界（世界のコードは変えない）', () => {
     const base = createRaidWorld(buildRaidSetup(gameData, 1), raidForceOf(1, 2, 'auto', [1, 2], [RAID_TIER_AV, RAID_TIER_AV]), 5);
     expect(base.cats!.cats.map((c) => c.launchS)).toEqual([20, 32, 44, 56]);
   });
-  it('駆逐艦だけの夜は艦級の補強を全部持っても 1 ビットも同じ（1・10・18 面・4 隊＋駆逐艦 2・8 隊＋駆逐艦 4・3 夜）', () => {
-    const d = applyRaidUpgrades(gameData, CLASS_IDS);
+  it('駆逐艦だけの夜は艦級の補強と軽巡から上の追加装備（v0.13.9）を全部持っても 1 ビットも同じ（1・10・18 面・4 隊＋駆逐艦 2・8 隊＋駆逐艦 4・3 夜）', () => {
+    const d = applyRaidUpgrades(gameData, [...CLASS_IDS, ...CLASS_FITS]);
     for (const stage of [1, 10, 18]) {
       const a = buildRaidSetup(gameData, stage);
       const b = buildRaidSetup(d, stage);
@@ -153,8 +156,8 @@ describe('夜の設定と世界（世界のコードは変えない）', () => {
       }
     }
   }, 600000);
-  it('母艦の夜も搭載機数と母艦の応急修理が無ければ同じ（軽巡・重巡・戦艦の補強は効かない）', () => {
-    const d = applyRaidUpgrades(gameData, CLASS_IDS.filter((id) => !id.startsWith('raid_av_')));
+  it('母艦の夜も搭載機数と母艦の応急修理と母艦の追加装備が無ければ同じ（軽巡・重巡・戦艦の補強と追加装備は効かない）', () => {
+    const d = applyRaidUpgrades(gameData, [...CLASS_IDS, ...CLASS_FITS].filter((id) => !id.startsWith('raid_av_')));
     for (const stage of [1, 10]) {
       const a = buildRaidSetup(gameData, stage);
       const b = buildRaidSetup(d, stage);

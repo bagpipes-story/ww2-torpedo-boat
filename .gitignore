@@ -1,5 +1,5 @@
-# 依存とビルド成果物（Actions が毎回作る）
-node_modules/
+# 依存とビルド成果物（Actions が毎回作る。worktree では node_modules がリンク＝末尾に / を付けると無視されない）
+node_modules
 dist/
 # ローカルの一時ファイル
 *.log

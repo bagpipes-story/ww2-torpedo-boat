@@ -12,6 +12,13 @@ export const RAID_LINE_PX = 22;
 /** 出来事の行を出す ms（任務の 2 行目の知らせと同じくらい）。同じ隊の「雷撃」の知らせは RAID_LAUNCH_EVENT_GAP_S の内に重ねない（扇の 4 本・隊の 3 隻で 12 回呼ばれる） */
 export const RAID_EVENT_SHOW_MS = 4000;
 export const RAID_LAUNCH_EVENT_GAP_S = 4;
+/** v0.13.9: 同じ駆逐艦の「魚雷を聞きつけて転舵」の知らせはこの秒の内に重ねない（扇の 4 本を続けてかわす） */
+export const RAID_SONAR_EVENT_GAP_S = 10;
+/**
+ * v0.13.9: 「軽巡が星弾で敵艦を照らした」の知らせは、撃ち合いの始まり（data の enemy.open_fire_s）からこの秒の後に開いた最初の星弾で出す。どの夜も最初の星弾は撃ち合いの始まりの 1 フレームに開き、
+ * 同じフレームの「敵の駆逐艦が味方の艦へ雷撃」に替わって一度も見えなかった（ヘッドレスの 8 夜で 0.0 秒）＝次の星弾（約 25 秒後）で知らせる
+ */
+export const RAID_STAR_EVENT_AFTER_S = 2;
 /** 出来事の記録の輪の長さ（HUD が読むのは最新だけ。ヘッドレスの道具が少し前まで読む） */
 export const RAID_EVENT_RING = 32;
 /**
@@ -36,6 +43,15 @@ export const RAID_END_PANEL_TOP_Y = 150;
 export const RAID_END_TITLE_PX = 40;
 export const RAID_END_LINE_PX = 24;
 export const RAID_END_LINE_GAP = 12;
+/**
+ * v0.13.9: 板の行がこの数を超える夜（友軍艦の追加装備の行「装備: …」が加わった 9 行）は行の間をこの px に詰める＝板の高さは 8 行の時と同じ（9 × (24 + 8) ＝ 8 × (24 + 12)。
+ * 右下の速さの字に届かない）。8 行までの夜は今までどおり
+ */
+export const RAID_END_LINES_WIDE_MAX = 8;
+export const RAID_END_LINE_GAP_TIGHT = 8;
+export function raidEndLineGap(lines: number): number {
+  return lines > RAID_END_LINES_WIDE_MAX ? RAID_END_LINE_GAP_TIGHT : RAID_END_LINE_GAP;
+}
 export const RAID_END_PANEL_ALPHA = 0.78;
 /** 題の色（勝ち・負け） */
 export const RAID_END_WIN_COLOR = '#8fc8ff';

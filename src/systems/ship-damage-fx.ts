@@ -3,6 +3,7 @@
 //   小破: 甲板の焦げと薄い煙（炎なし）／中破: 炎 1 つと濃い煙・海への弱い照り返し／大破: 船体の 4 か所の大きな炎・炎に照らされた橙から黒の煙・強い照り返し・炎の周りの焼け跡（船体は少し暗くなるだけ＝艦の色と艤装が見える）。大きさは艦の船幅で伸びる。
 // 対象は艦（敵の艦の隊・殴り込みの味方の艦・jp_04 の味方の輸送船）。艇の火災は今までどおり systems/fire-fx（艦の炎はここへ移した＝枠 6 つでは艦の多い殴り込みで足りず、味方の艦に出なかった）。
 // 段が進むと、もう燃えている炎と照り返しは今の大きさから次の大きさへ伸びる（0 から出し直さない＝大破になる瞬間に火が消えて見えない）。
+// v0.13.9（殴り込みの重巡の追加装備「排水ポンプ」は船体を戻す＝大破 → 中破 → 小破へ戻る初めての夜）: 段が戻る時は炎と照り返しを今の大きさから縮めて消す（前は 1 フレームで消えた）。
 // 沈み始めたら段はそのまま、船体の絵の薄れ（α）と一緒に炎・照り返し・焼け跡が消え、煙は船体が薄れるまで出て、出ていた煙はそのまま流れて薄れる（沈没の段＝systems/sink-fx に続く）。
 // 見えない艦・去った艦は出さず、見えなくなった艦の煙の玉はすぐ消す（systems/ship-smoke-fx。隠れた敵の位置を指さない＝fire-fx の R26 と同じ）。
 // 世界は読むだけ（art-rules。船体の絵の色だけ段が変わった時に 1 回替える）・乱数を引かない＝世界は 1 ビットも変わらない。§7: 確保は constructor だけ。
@@ -17,7 +18,7 @@ import {
   SHIP_FLAME_STRETCH, SHIP_FLAME_TINT, SHIP_FLAMES, SHIP_GLOW_ALPHA, SHIP_GLOW_BEAMS, SHIP_GLOW_DEPTH, SHIP_GLOW_LENGTHS, SHIP_GLOW_SWING, SHIP_GLOW_TEX_KEY, SHIP_GLOW_TEX_PX, SHIP_GLOW_TINT, SHIP_HULL_TINT,
   SHIP_SMOKE_DRIFT_DEG, SHIP_SMOKE_INTERVAL_S, SHIP_SMOKE_LIFE_S,
 } from '../config/ship-damage-art-config';
-import { SHIP_DAMAGE_LIGHT, SHIP_DAMAGE_MEDIUM, SHIP_DAMAGE_NONE, shipDamageSize, shipDamageStage } from '../core/ship-damage';
+import { SHIP_DAMAGE_HEAVY, SHIP_DAMAGE_LIGHT, SHIP_DAMAGE_MEDIUM, SHIP_DAMAGE_NONE, shipDamageSize, shipDamageStage } from '../core/ship-damage';
 import { emitEmber } from './fx-bus';
 import { SMOKE_OWNER_HIDDEN, SMOKE_OWNER_SHOWN, SMOKE_OWNER_SUNK, ShipSmokeFx } from './ship-smoke-fx';
 
@@ -178,12 +179,13 @@ export class ShipDamageFx {
     const frame = st === SHIP_DAMAGE_LIGHT ? 'p0' : st === SHIP_DAMAGE_MEDIUM ? 'p1' : 'p2';
     if (burn.frame.name !== frame) burn.setFrame(frame);
     if (!burn.visible) burn.setVisible(true);
-    this.glowNow[i] = grown(this.glowNow[i]!, SHIP_GLOW_ALPHA[st]!, realDt);
+    this.glowNow[i] = grown(this.glowNow[i]!, SHIP_GLOW_ALPHA[st]!, SHIP_GLOW_ALPHA[SHIP_DAMAGE_HEAVY]!, realDt);
     this.updateGlow(i, st, hull, this.glowNow[i]! * fade);
     const lit = SHIP_FLAMES[st]!;
     for (let k = 0; k < SPOTS; k++) {
       const f = this.flames[i * SPOTS + k]!;
-      if (k >= lit) {
+      const now = this.flameNow[i * SPOTS + k]!;
+      if (k >= lit && now <= 0) {
         if (f.visible) f.setVisible(false);
         continue;
       }
@@ -191,7 +193,7 @@ export class ShipDamageFx {
       flameFlicker(this.t, ph, this.flick);
       const name = Math.floor((this.t + ph) / FLAME_FRAME_S) % 2 === 0 ? 'p0' : 'p1';
       if (f.frame.name !== name) f.setFrame(name);
-      const d = grown(this.flameNow[i * SPOTS + k]!, this.flameTarget(i, k), realDt);
+      const d = grown(now, this.flameTarget(i, k), SHIP_FLAME_M[SHIP_DAMAGE_HEAVY]! * this.size[i]! * SHIP_FLAME_SPOT_SCALE[k]!, realDt);
       this.flameNow[i * SPOTS + k] = d;
       const lean = d * SHIP_FLAME_LEAN;
       const sc = (d / FLAME_BODY_SHARE / FLAME_TEX_PX) * this.flick[1]! * fade;
@@ -236,8 +238,9 @@ export class ShipDamageFx {
   }
 }
 
-/** 今の値を目標へ伸ばす（0 から SHIP_FLAME_GROW_S で伸び切る。超えない） */
-function grown(now: number, target: number, realDt: number): number {
+/** 今の値を目標へ伸ばす（0 から SHIP_FLAME_GROW_S で伸び切る。超えない）。目標の方が小さければ（段が戻った）、大破の値 full が同じ秒で消える速さで縮める */
+function grown(now: number, target: number, full: number, realDt: number): number {
+  if (now > target + 1e-4) return Math.max(target, now - (full * realDt) / SHIP_FLAME_GROW_S); // 1e-4: 今の値は 32 ビットで持つ＝丸めの差を縮みと見ない
   const v = now + (target * realDt) / SHIP_FLAME_GROW_S;
   return v > target ? target : v;
 }

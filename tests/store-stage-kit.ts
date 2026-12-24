@@ -169,9 +169,8 @@ function fitBodyMemo(text: string, w: number, h: number): ReturnType<typeof fitB
 }
 export const SMALLEST_BODY = STAGE_BODY_PX[STAGE_BODY_PX.length - 1]!;
 
-/** 主ボタン（見た目ごとの字の大きさ） */
-export function actionBoxes(p: Page, look: 'gold' | 'glass' | 'short' | 'done' | 'reward', title: string, sub: string): void {
-  const r = stageActionRect(p.W);
+/** 主ボタン（見た目ごとの字の大きさ。r は殴り込みのタブだけ背が高い枠） */
+export function actionBoxes(p: Page, look: 'gold' | 'glass' | 'short' | 'done' | 'reward', title: string, sub: string, r: StageRect = stageActionRect(p.W)): void {
   const [a, b] = look === 'gold' ? [A.titlePx, A.subPx] : look === 'glass' ? [A.glassPx, A.glassSubPx] : look === 'short' ? [A.shortPx, A.shortSubPx] : look === 'done' ? [A.donePx, A.glassSubPx] : [A.rewardPx, A.rewardSubPx];
   const ys = look === 'short' ? [r.h / 2 - 18, r.h / 2 + 15] : look === 'reward' ? [30, 61] : [r.h / 2 - b * 0.72, r.h / 2 + a * 0.66];
   const cx = r.x + (look === 'reward' ? A.rewardCx : r.w / 2);

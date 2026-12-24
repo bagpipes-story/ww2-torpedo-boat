@@ -11,6 +11,7 @@
 // ENDLESS=1（v0.10.4 S3）: 11 面からの曲線（sim.endless の編成・方針・補強。STAGES 既定 10〜18・TABLE=2 で E1〜E3・UPS=none で補強なし）。
 // AIR=1（v0.10.4 S2。ユーザーの決め U-A12）: 夜の水上機の効き（同じ seed の夜を水上機なし＝面の floatplanes を null・あり で回す。STAGES 既定 10,11・FORCES 既定 4+2,8+3・DOCTRINES 既定 auto）。
 //   列: 勝ち（なし → あり）・差・照明弾の夜 %・照明弾/夜・爆弾/夜・爆弾の命中 %（艇に当たった爆弾 ÷ 投下）・爆弾で沈んだ艇 %（÷ 艇の数）・回避 %（回避 ÷ 爆撃進路）・発進/夜
+// 友軍艦の追加装備（v0.13.9）の表（艦隊 × 面 × 持っている補強の組）は scripts/raid-fit.ts。
 // 列: 勝ち・夜明け・撃尽（撃ち尽くした）・全滅・誘爆（弾薬庫で勝った）・旗命（旗艦への命中の平均と p10-中-p90）・撃（撃った本数）・命中%・壊（魚雷への射撃で壊された本数と 壊÷(壊＋命中)%）・艇沈%・駆沈・護沈・終秒・替（自動が方針を替えた夜 %）
 // 実行: npx esbuild scripts/raid-sim.ts --bundle --platform=node --format=esm --outfile=<scratch>/raid-sim.mjs && TABLE=2 node <scratch>/raid-sim.mjs
 import { createHash } from 'node:crypto';

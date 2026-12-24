@@ -1,7 +1,7 @@
 // ストアの背景と強化の印の絵（v0.13.7・v0.13.8。assets/store-pier-paint・store-port-paint・store-upgrade-paint）を、書き留める Canvas（tests/store-art-kit）で: 数がみなふつうの数・同じ種はいつも同じ絵・
 // 仕事の数が名乗った数と同じ・乾ドックと水の渠が置き方（config/store-port-config）と同じ所・効きの種類ごとに違う印・外の幅でもはみ出した所に描かない。
 import { describe, expect, it } from 'vitest';
-import { portDockRect, portGeo, PORT_DOCKS, portRowY } from '../src/config/store-port-config';
+import { portBarRect, portDockRect, portEmblem, portGeo, PORT_DOCKS, portRowY } from '../src/config/store-port-config';
 import { gearGeo } from '../src/config/store-stage-config';
 import { RAID_ALLY_EFFECT_KINDS } from '../src/core/raid-allies';
 import { ART, ArtScene, logCtx, PIER, PORT, UPGRADE, type LogCtx } from './store-art-kit';
@@ -108,21 +108,26 @@ describe('桟橋の置き方', () => {
 });
 
 describe('強化の印', () => {
-  it('効きの種類 6 つにどれも違う絵がある', () => {
+  it('効きの種類 21（v0.13.9 の追加装備 15 を足した）にどれも違う絵があり、数がみなふつうの数・同じ絵はいつも同じ・1 枚が 1 コマの 1 つの仕事', () => {
     const seen = new Set<string>();
     for (const kind of RAID_ALLY_EFFECT_KINDS) {
       const ctx = logCtx();
       paintUpgrade(ctx, kind);
       expect(ctx.bad, kind).toEqual([]);
       expect(ctx.calls.length, kind).toBeGreaterThan(50);
+      const again = logCtx();
+      paintUpgrade(again, kind);
+      expect(again.calls, kind).toEqual(ctx.calls);
       seen.add(ctx.calls.join('|'));
     }
-    expect(seen.size).toBe(6);
+    expect([seen.size, RAID_ALLY_EFFECT_KINDS.length]).toEqual([21, 21]);
     const s = new ArtScene();
     const q = new StoreArtQueue(s);
     for (const kind of RAID_ALLY_EFFECT_KINDS) q.want(ensureUpgrade(s, kind), () => undefined);
-    s.frame(6);
-    expect(s.keys('tex-store-up-').length).toBe(6);
+    expect(q.left).toBe(21);
+    s.frame(21);
+    expect(s.keys('tex-store-up-').length).toBe(21);
     expect(s.map.get(storeKey('up-ally_gun_rate'))!.width).toBe(UPGRADE_ART_W);
+    for (let W = 1280; W <= 1584; W += 8) for (let n = 1; n <= 5; n++) expect(portEmblem(portBarRect(0, W).w, n, W).w, `${W} ${n}`).toBeLessThanOrEqual(UPGRADE_ART_W); // 引き伸ばさない
   });
 });

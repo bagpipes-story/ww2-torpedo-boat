@@ -6,6 +6,7 @@
 // 投下では古い枠から使い回す。毎フレームは位置・向き・濃さと、見える・見えないが変わった時だけ setVisible。水上機母艦のいない夜は作らない（raid-scene）。
 // v0.13.1 IP4（ユーザーの要望「水上機母艦がいなくなったら画面外にフェードアウト（基地に帰投）」）: 基地へ帰る機（段 RTB）は行き先までの残りが rtb_out_m を切ると薄れ始め、
 // 行き先で消える（濃さは 4% 刻みで変わった時だけ setAlpha）。帰った機（段 GONE）は隠す。
+// v0.13.9（追加装備）: 1,000 ポンド爆弾は爆弾の絵・外れの水柱・当たりの爆発を大きく（夜の設定の爆弾の被害から＝config/raid-art-config の raidCatBombSize。買っていなければ 1 倍＝今と同じ）。
 import type Phaser from 'phaser';
 import { ensureBlackCatTexture } from '../assets/ally-tier-art';
 import {
@@ -13,17 +14,17 @@ import {
   BLACK_CAT_TEX_DENSITY, RAID_CAT_FADE_STEPS,
 } from '../config/ally-tier-art-config';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
-import { RAID_CAT_BOMB_COLUMN, RAID_FLARE_ALPHA_FACTOR } from '../config/raid-art-config';
+import { RAID_CAT_BOMB_COLUMN, RAID_FLARE_ALPHA_FACTOR, raidCatBombSize } from '../config/raid-art-config';
 import { BOMB_SCALE_FROM, BOMB_SCALE_TO, BOMB_TINT, STARSHELL_ALPHA, STARSHELL_TEX_RADIUS_UNITS } from '../config/ui-config';
 import { CAT_PH_GONE, CAT_PH_RTB, CAT_PH_WAIT, raidCatFade } from '../core/raid-blackcat';
 import type { RaidWorld } from '../core/raid-types';
 import { degToRad } from '../core/units';
-import type { RaidCatOut } from './raid-fx-bridge';
+import type { RaidCatOut } from './raid-fx-ports';
 
 /** 投下の見た目と音の口（systems/raid-art） */
 export interface RaidCatArt {
   bombColumn(x: number, y: number, size: number): void;
-  bombBurst(x: number, y: number): void;
+  bombBurst(x: number, y: number, size: number): void;
   flareSound(x: number, y: number): void;
   bombFallSound(x: number, y: number): void;
 }
@@ -54,6 +55,8 @@ export class RaidCatView implements RaidCatOut {
   private readonly bombShip: Int32Array;
   private readonly glowAlpha = STARSHELL_ALPHA * RAID_FLARE_ALPHA_FACTOR;
   private readonly rtbOutM: number;
+  /** v0.13.9: 爆弾の大きさの倍（1,000 ポンド爆弾だけ 1 より大きい） */
+  private readonly bombSize: number;
 
   /** spriteScale は data の hit_rate_model.world.sprite_scale（機の絵の寸法＝翼幅 × 全長 × これ） */
   constructor(scene: Phaser.Scene, private readonly w: RaidWorld, private readonly art: RaidCatArt, spriteScale: number) {
@@ -70,6 +73,7 @@ export class RaidCatView implements RaidCatOut {
     this.perCat = Math.min(w.setup.blackCat.bombs, BLACK_CAT_SPLASH_OFFSETS_M.length);
     this.fallS = w.setup.blackCat.bombFallS;
     this.rtbOutM = w.setup.blackCat.rtbOutM;
+    this.bombSize = raidCatBombSize(w.setup.blackCat.bombDamage);
     this.dropX = new Float64Array(cats.length);
     this.dropY = new Float64Array(cats.length);
     this.dropUx = new Float64Array(cats.length);
@@ -106,8 +110,8 @@ export class RaidCatView implements RaidCatOut {
   /** v0.13.1 IP2: 爆弾が着いた（当たれば艦の上で爆発・外れは艦の脇の白い水柱＝v0.13.1 IP3）。落ちていく絵を隠す */
   catBomb(cat: number, ship: number, bomb: number, hit: boolean): void {
     this.aim(cat, ship, bomb, hit ? BLACK_CAT_BOMB_HIT_SPREAD : 1, this.pt);
-    if (hit) this.art.bombBurst(this.pt.x, this.pt.y);
-    else this.art.bombColumn(this.pt.x, this.pt.y, RAID_CAT_BOMB_COLUMN);
+    if (hit) this.art.bombBurst(this.pt.x, this.pt.y, this.bombSize);
+    else this.art.bombColumn(this.pt.x, this.pt.y, RAID_CAT_BOMB_COLUMN * this.bombSize);
     const img = this.bombs[cat * this.perCat + bomb];
     if (img) img.setVisible(false);
     if (bomb === this.perCat - 1) this.dropAt[cat] = NaN;
@@ -178,7 +182,7 @@ export class RaidCatView implements RaidCatOut {
           this.aim(i, ship, b, 1, this.pt);
           const x0 = this.dropX[i]!;
           const y0 = this.dropY[i]!;
-          bimg.setPosition(x0 + (this.pt.x - x0) * t, y0 + (this.pt.y - y0) * t).setScale((BOMB_SCALE_FROM + (BOMB_SCALE_TO - BOMB_SCALE_FROM) * t) / RENDER_SCALE);
+          bimg.setPosition(x0 + (this.pt.x - x0) * t, y0 + (this.pt.y - y0) * t).setScale(((BOMB_SCALE_FROM + (BOMB_SCALE_TO - BOMB_SCALE_FROM) * t) * this.bombSize) / RENDER_SCALE);
         }
       }
     }
