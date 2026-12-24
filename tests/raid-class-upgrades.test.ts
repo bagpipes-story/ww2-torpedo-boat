@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { gameData, type GameData } from '../src/config/game-data';
 import { getRaidAllyCatalogue } from '../src/config/raid-store-data';
-import { STORE_DESC_PX, STORE_DESC_WRAP } from '../src/config/store-layout-config';
+import { PORT_INFO, PORT_LADDER, portGeo } from '../src/config/store-port-config';
 import {
   RAID_TIER_UPGRADE_KINDS, purchaseAlly, raidAllyLocked, raidTierReached, raidUpgradeChains, raidUpgradeStrength, raidUpgradesOwned,
 } from '../src/core/raid-allies';
@@ -14,7 +14,7 @@ import { RAID_BLACK_CATS_MAX, RAID_TIER_IDS } from '../src/core/raid-refit';
 import { emptyStoreState } from '../src/core/store';
 import { raidStoreDefaultTier, raidTierDocks, raidUpgradeTracks } from '../src/core/raid-upgrade-tracks';
 import { RAID_ALLY_EN } from '../src/i18n/en/store';
-import { textWidthPx } from './pt-ui-kit';
+import { fitBody } from '../src/ui/store-info-layout';
 import { ALLIES, CLASS_IDS, DD_UPS, ally, lvIds, type Rec } from './raid-class-kit';
 
 /** store.json を写して直した data（壊れた表の検査） */
@@ -28,26 +28,6 @@ function withAllies(mut: (list: Rec[]) => Rec[] | void): GameData {
 const row = (list: Rec[], id: string): Rec => list.find((a) => a['id'] === id)!;
 const eff = (list: Rec[], id: string): Rec => row(list, id)['effect'] as Rec;
 
-/** Phaser の advanced wrap の行の数（空白で切った 1 つずつを詰める＝tests/store-tabs と同じ見積もり） */
-function wrapLines(text: string, px: number, width: number): number {
-  let lines = 1;
-  let cur = 0;
-  const space = textWidthPx(' ', px);
-  for (const run of text.split(' ')) {
-    const w = textWidthPx(run, px);
-    if (cur > 0 && cur + space + w <= width) cur += space + w;
-    else if (cur === 0 && w <= width) cur = w;
-    else {
-      lines += cur > 0 ? 1 : 0;
-      cur = w;
-      while (cur > width) {
-        lines++;
-        cur -= width;
-      }
-    }
-  }
-  return lines;
-}
 const digits = (s: string): string[] => (s.match(/\d[\d,.]*\d|\d/g) ?? []).sort();
 
 describe('表（data/store.json の艦級の補強 34 品）', () => {
@@ -105,14 +85,13 @@ describe('表（data/store.json の艦級の補強 34 品）', () => {
       }
     }
   });
-  it('説明: 日本語は 3 行まで（22 px・832 px）・英語の表に全部あり、日本語の数を全部含み 3 行まで・英語の字だけ', () => {
+  it('説明: 日本語も英語も段の升の下の本文の所に収まる（一番狭い幅。v0.13.7）・英語の表に全部あり、日本語の数を全部含む・英語の字だけ', () => {
+    const BODY_H = PORT_INFO.bodyBottom - (PORT_LADDER.y + PORT_LADDER.h + PORT_LADDER.bodyGap) + 4; // 4 は次の行との間（tests/store-stage と同じ）
     for (const id of CLASS_IDS) {
       const ja = ally(id).descJa;
       const en = RAID_ALLY_EN[id];
       expect(en, id).toBeDefined();
-      expect(wrapLines(ja, STORE_DESC_PX, STORE_DESC_WRAP), `${id} ${ja}`).toBeLessThanOrEqual(3);
-      for (const run of ja.split(' ')) expect(textWidthPx(run, STORE_DESC_PX), `${id} ${run}`).toBeLessThanOrEqual(STORE_DESC_WRAP);
-      expect(wrapLines(en!.desc, STORE_DESC_PX, STORE_DESC_WRAP), `${id} ${en!.desc}`).toBeLessThanOrEqual(3);
+      for (const d of [ja, en!.desc]) expect(fitBody(d, portGeo(1280).colW, BODY_H - 4).h, `${id} ${d}`).toBeLessThanOrEqual(BODY_H);
       for (const t of [en!.name, en!.short, en!.desc]) expect(/^[\x20-\x7e·×—→←−✓°\u00a0]*$/.test(t), `${id} ${t}`).toBe(true);
       const left = digits(en!.desc);
       for (const d of digits(ja)) {

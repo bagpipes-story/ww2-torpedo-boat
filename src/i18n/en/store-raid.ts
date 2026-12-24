@@ -111,8 +111,6 @@ export const STORE_RAID_EN = {
     const [pre, suf] = UNIT[kind];
     return next === null ? `${pre} ${now}${suf} (max)` : `${pre} ${now} → ${next}${suf}`;
   },
-  where: (kind: RaidAllyEffectKind, docks: readonly number[], ladder: readonly string[]): string =>
-    `${docks.length === 0 ? 'Docks: none now' : docksEn(docks)}${SEP}Levels: ${ladder.join('/')}${UNIT[kind][1]}`,
   needs: (t: RaidTierId): string => (t === 'dd' ? 'Deploy Dock 1 first' : `Needs a ${CLS_LOWER[t]}`),
   /** IP3-4b: 最大の段・まだ届いていない艦級の主ボタン・財布の下の引いた点と交換の後の点 */
   max: 'Max',

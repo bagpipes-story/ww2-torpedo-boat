@@ -1,11 +1,9 @@
-// ストア（v0.9.0 S1）の文: 点の書き方・品の効きの短い文と状態・効く任務・Briefing の「装備: カスタム」の 2 行目・Result の得点の行の後ろ「 ・ ストア +M（計 T 点）」・見出しの印。
+// ストア（v0.9.0 S1）の文: 点の書き方・札の状態・効く任務・Briefing の「装備: カスタム」の 2 行目・Result の得点の行の後ろ「 ・ ストア +M（計 T 点）」・見出しの印。
 // Phaser も DOM を読む config も使わない（文を組むだけ。tests/store-texts が node で読める）。数は data/store.json と艇・魚雷の data から（直書きしない）。
 import type { GameData } from '../config/game-data';
 import { effectiveStoreItems } from '../config/custom-loadout';
 import { getStoreCatalogue } from '../config/store-data';
-import { getRadarData } from '../config/radar-mission-data';
 import { RESULT_CUSTOM_TAG_JA, STORE_EQUIPPED_JA, STORE_UNEQUIPPED_JA } from '../config/store-layout-config';
-import { storeRewardJa } from '../config/trophy-config';
 import type { StoreItem, StoreState } from '../core/store';
 import { LOADOUT_EN, STORE_NAME_EN } from '../i18n/en/store';
 import { SEP } from '../i18n/en/format';
@@ -27,40 +25,7 @@ export function walletJa(points: number): string {
   return `所持 ${formatPoints(points)} 点`;
 }
 
-/** 魚雷の名の頭（「米 Mk 13魚雷（PT後期・…）」→「米 Mk 13魚雷」） */
-function torpedoShortName(data: GameData, id: string): string {
-  const t = data.torpedoes.torpedoes.find((x) => x.id === id);
-  const name = t ? t.name_ja : id;
-  const i = name.indexOf('（');
-  return i > 0 ? name.slice(0, i) : name;
-}
-
-/** 品の効きの短い文（格子の 1 枚の 2 行目。effect の値から） */
-export function storeEffectJa(data: GameData, item: StoreItem): string {
-  const e = item.effect;
-  switch (e.kind) {
-    case 'mission_fuel_factor':
-      return `燃料の割当 ×${e.factor}`;
-    case 'boat_smoke':
-      return `煙幕 ${e.durationS} 秒 ・ 次まで ${e.cooldownS} 秒`;
-    case 'mission_torpedo':
-      return `${torpedoShortName(data, e.torpedoId)}を積む`;
-    case 'boat_torpedo_count':
-      return `魚雷 ${e.count} 本`;
-    case 'boat_crew':
-      return `弾倉交換 ${e.reloadS.toFixed(1)} 秒 ・ 消火 ${e.extinguishHoldS} 秒`;
-    case 'boat_gun_heavy':
-      return `${e.labelJa} +${e.group.roundsPerMin} 発/分 ・ 弾倉 +${e.magazineAdd} 発`;
-    case 'boat_engine':
-      return `最大速力 +${e.speedAddKt} kt ・ 加速 ×${e.accelFactor}`;
-    case 'mission_radar': {
-      const r = getRadarData(data).models[e.model]!; // 型は Boot の V-S2 で radar.models にある
-      return `艦の位置 ${formatPoints(r.ship_range_m)} m ・ 掃引 ${r.sweep_s} 秒`;
-    }
-  }
-}
-
-/** 右の状態の色の種類（v0.13.1 IP3-4b: 殴り込みのタブだけ poor＝足りない値段〔赤〕・max＝みな持っている鎖〔金〕。艇の装備は今の 4 つ） */
+/** 状態の色の種類（殴り込みのタブだけ poor＝足りない値段・max＝みな持っている鎖〔金〕。足りない値段はどちらのタブも灰と財布の割合の帯で見せる＝赤は保存できなかった時だけ。v0.13.7） */
 export type StoreCardTone = 'price' | 'short' | 'on' | 'off' | 'poor' | 'max';
 
 /**
@@ -73,20 +38,9 @@ export function storeCardState(s: StoreState, item: StoreItem, progress: { reado
   return { text: `${formatPoints(item.price)} 点`, tone: s.points >= item.price ? 'price' : 'short' };
 }
 
-/** 格子の 1 枚の 2 行目: 品の効きの短い文。ご褒美（v0.9.0 IP3）は値段の代わりの札「ご褒美（ハード史実デフォルト全13任務達成）」（IP4）（効きは選んだ時の説明に出る） */
-export function storeCardSubJa(data: GameData, item: StoreItem): string {
-  return item.reward ? storeRewardJa(getStoreCatalogue(data).openMissionIds.length) : storeEffectJa(data, item);
-}
-
 /** 品が何かを変える任務（ストアを開く条件の任務の順。Briefing の切り替えが出る任務と同じ判定） */
 export function storeItemMissionIds(data: GameData, item: StoreItem): string[] {
   return getStoreCatalogue(data).openMissionIds.filter((id) => effectiveStoreItems(data, id, [item.id]).length > 0);
-}
-
-/** 説明の 2 行目「効く任務: us_02・us_04」 */
-export function storeItemMissionsJa(data: GameData, item: StoreItem): string {
-  const ids = storeItemMissionIds(data, item);
-  return ids.length === 0 ? '効く任務: なし' : `効く任務: ${ids.join('・')}`;
 }
 
 /** 文の幅の見積もり px（半角 0.602 em・全角 1 em。等幅の Menlo の比＝tests の textWidthPx と同じ） */

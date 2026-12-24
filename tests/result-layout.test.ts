@@ -263,6 +263,19 @@ describe('折り返し（ui/result-wrap）', () => {
     expect(wrapText('あい', 20, 10, m)).toEqual(['あい']); // 1 字も入らない幅では折らない（作る時の縮めに任せる）
     expect(wrapText('Required: See the transport finish unloading, then return', 20, 612, m)).toHaveLength(2);
   });
+  it('長い括弧の中でしか折れない英語は語の間で折り、語と数は割らない（v0.13.7。ほかに折れる所があれば今までどおり括弧の中では折らない）', () => {
+    const text = 'Uses the doctrine (friendly destroyers fire their torpedoes from 3,800 m while a searchlight holds them, historical too)';
+    const words = text.split(' ');
+    for (const w of [300, 380, 440, 520, 660]) for (const px of [16, 18, 20]) {
+      const lines = wrapText(text, px, w, m);
+      expect(lines.join(' '), `${w} ${px}`).toBe(text); // 空白でだけ折れた
+      expect(lines.flatMap((l) => l.split(' '))).toEqual(words);
+      for (const l of lines) expect(m(l, px)).toBeLessThanOrEqual(w + 0.5);
+      expect(lines.some((l) => /^3,800|^m /.test(l)), lines.join(' | ')).toBe(false);
+    }
+    // 折れない空白（NBSP）は括弧の外でも折らない
+    for (const w of [90, 120, 150]) expect(wrapText('上限 18 kt\u00a0も同じ', 20, w, m).some((l) => l.startsWith('も'))).toBe(false);
+  });
   it('1 行に入れば縮めて 1 行・入らなければ折る。折った文を行の数の変わらない大きさまで大きく', () => {
     expect(fitOrWrap('短い文', 20, 18, 612, m)).toEqual({ px: 20, lines: ['短い文'] });
     const one = fitOrWrap('あ'.repeat(32), 20, 18, 612, m);

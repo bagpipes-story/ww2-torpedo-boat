@@ -17,11 +17,7 @@ import {
 } from '../src/config/raid-menu-config';
 import { getRaidAllyCatalogue } from '../src/config/raid-store-data';
 import { getStoreCatalogue } from '../src/config/store-data';
-import {
-  STORE_ACTION_PAIR_PX, STORE_ACTION_PX, STORE_BACK_PX, STORE_CARD_STATE_PX, STORE_CARD_SUB_PX, STORE_CARD_TITLE_PX, STORE_DESC_GAP, STORE_DESC_LINE_GAP, STORE_DESC_PX, STORE_DESC_WRAP, STORE_HINT_PX, STORE_LEAD_PX, STORE_MARGIN,
-  STORE_TAB_PX, STORE_TAB_SUB_PX, STORE_TITLE_PX, STORE_TITLE_X, STORE_WALLET_PX, storeBackRect, storeGridBottom, storeTabRect, storeWalletAnchor,
-} from '../src/config/store-layout-config';
-import { STORE_RAID_ROW_DELTA_PX, STORE_RAID_ROW_NAME_PX, STORE_RAID_ROW_STATE_PX, STORE_RAID_ROW_STATE_W, STORE_RAID_ROW_TEXT_W, storeRaidBottom } from '../src/config/store-raid-config';
+import { STAGE_ACTION, stageActionRect } from '../src/config/store-stage-config';
 import { RAID_DOCTRINE_AUTO, RAID_DOCTRINE_IDS, RAID_ROLE_ASSAULT, RAID_ROLE_DECOY, RAID_ROLE_FLANK, RAID_ROLE_STEALTH, raidStageNameJa } from '../src/core/raid-data';
 import { RAID_EV_AIR_RUN_ME, RAID_EV_DOCTRINE, RAID_EV_DOCTRINE_SET, RAID_SHIP_CLASS_IDS } from '../src/core/raid-events';
 import type { RaidEndNote } from '../src/core/raid-progress';
@@ -32,12 +28,10 @@ import { emptyStoreState, type StoreState } from '../src/core/store';
 import { SeededRng } from '../src/core/rng';
 import { mpsToKt } from '../src/core/units';
 import { GUN_BUTTON_EN, SKILL_LABELS_EN } from '../src/i18n/en/hud';
-import { DOCK_EN, LOADOUT_EN, RAID_ALLY_EN, STORE_DESC_EN, STORE_EN, STORE_NAME_EN, STORE_SHORT_EN, TORPEDO_SHORT_EN } from '../src/i18n/en/store';
-import { DOCK_BASIN_W, DOCK_CAISSON_W, DOCK_CHANNEL_W, DOCK_CLASS_PX, DOCK_STATE_PX, DOCK_TEXT_DX, DOCK_TEXT_PAD_R } from '../src/config/store-dock-config';
+import { DOCK_EN, LOADOUT_EN, RAID_ALLY_EN, STORE_DESC_EN, STORE_EN, STORE_NAME_EN, STORE_SHORT_EN } from '../src/i18n/en/store';
 import * as RAID from '../src/i18n/en/raid';
 import * as STORE from '../src/i18n/en/store';
 import { setLang } from '../src/i18n/lang';
-import { EN_TITLE } from '../src/i18n/en/title';
 import { raidStageSetup } from '../src/systems/raid-setup';
 import {
   RAID_TONE_INFO, raidEndLinesJa, raidEndPanelLines, raidEndTitleJa, raidEventJa, raidProgressLineJa, raidSpeedLineJa, raidSquadLineJa, raidStageJa, raidStoreLineJa, raidTopLineJa, type RaidEndCounts,
@@ -62,7 +56,6 @@ const src = (f: string): string => readFileSync(join(__dirname, '..', 'src', f),
 const numConst = (file: string, name: string): number => Number(new RegExp(`(?:export )?const ${name} = ([\\d.]+);`).exec(src(file))![1]);
 const UI = 'config/ui-config.ts';
 const MENU_PAD_X = numConst('config/menu-config.ts', 'MENU_PAD_X');
-const MENU_SUB_PX = numConst('config/menu-config.ts', 'MENU_SUB_PX');
 const RESULT_BUTTON_PX = numConst('config/menu-config.ts', 'RESULT_BUTTON_PX');
 const HUD_MARGIN = numConst('config/game-config.ts', 'HUD_MARGIN');
 const HUD_FONT_MARKER_PX = numConst(UI, 'HUD_FONT_MARKER_PX');
@@ -78,6 +71,8 @@ function fitPx(s: string, px: number, w: number): number {
   const k = w / tw;
   return k >= MIN_SCALE ? px * k : 0;
 }
+/** ストアの主ボタン（ui/store-actions）: 16 px まで縮める */
+const shrinkPx = (s: string, px: number, w: number): number => Math.min(px, (px * w) / textWidthPx(s, px));
 /** 区切りが重なっていない・知られた綴りの誤り（S4b の見直しの網と同じ） */
 function clean(en: string): void {
   expect(en, en).not.toMatch(/·\s*·/);
@@ -110,7 +105,6 @@ function wrapLines(text: string, px: number, width: number): number {
 }
 const pickOf = <T>(r: SeededRng, xs: readonly T[]): T => xs[Math.floor(r.next() * xs.length)]!;
 const W_MIN = 1280;
-const LINE_H = 1.25;
 
 afterEach(() => setLang('ja'));
 
@@ -408,14 +402,13 @@ describe('ストアの画面（英語）', () => {
     return [...seen.values()];
   };
   const ALLY = everyAlly();
-  const PROGRESS = { done: 3, total: 13 };
-  const inner = 597 - 2 * MENU_PAD_X;
 
-  it('data の名と説明が表に全部ある（艇の装備 9 品・殴り込みの味方 17 品・魚雷の名）', () => {
-    const items = getStoreCatalogue(gameData).items;
-    expect(items.filter((it) => !(it.id in STORE_NAME_EN) || !(it.id in STORE_DESC_EN)).map((it) => it.id)).toEqual([]);
-    expect(ALLY_ALL.filter((a) => !(a.id in RAID_ALLY_EN)).map((a) => a.id)).toEqual([]);
-    for (const it of items) if (it.effect.kind === 'mission_torpedo') expect(TORPEDO_SHORT_EN[it.effect.torpedoId], it.id).toBeDefined();
+  it('data の品には英語の 短い名・名・説明 の 3 行が全部ある（足した品で忘れる所）', () => {
+    const rows = { STORE_SHORT_EN, STORE_NAME_EN, STORE_DESC_EN } as const;
+    for (const it of getStoreCatalogue(gameData).items) {
+      for (const [table, rec] of Object.entries(rows)) expect((rec as Readonly<Record<string, string>>)[it.id] ?? '', `品 ${it.id} の英語が src/i18n/en/store.ts の ${table} に無い（足し方は src/config/store-gear-config.ts の頭）`).not.toBe('');
+    }
+    for (const a of ALLY_ALL) expect(a.id in RAID_ALLY_EN, `味方の品 ${a.id} の英語が src/i18n/en/store.ts の RAID_ALLY_EN に無い`).toBe(true);
     // v0.13.1 IP3-4: 艦級の強化の段も全部が強化の行の札になる
     expect(ALLY.map(([j]) => j.id).sort()).toEqual(ALLY_ALL.map((a) => a.id).sort());
   });
@@ -433,80 +426,33 @@ describe('ストアの画面（英語）', () => {
         expect(k, `${ja.id}: ${d} が無い ${en.descJa}`).toBeGreaterThanOrEqual(0);
         left.splice(k, 1);
       }
-      expect(en.descJa.length, ja.id).toBeGreaterThan(20);
+      if (ja.descJa === '') expect(en.descJa, ja.id).toBe(''); // 配備したドック（働きは説明の列）
+      else expect(en.descJa.length, ja.id).toBeGreaterThan(20);
+      expect([en.subJa === '', en.whereJa === ''], ja.id).toEqual([ja.subJa === '', ja.whereJa === '']);
       expect(en.requiresNameJa === '').toBe(ja.requiresNameJa === '');
     }
   });
-  it('札の題・2 行目と右の状態（どの状態でも）: MenuButton の縮め（0.8 倍まで）で 16 px 以上', () => {
-    for (const [, en] of [...GEAR_EN.map((e) => [null, e] as const), ...ALLY]) {
-      if (en.dock > 0 || en.track) continue; // ドックの行と強化の行は下の試験
-      const states = en.item
-        ? [STORE_EN.equipped, STORE_EN.unequipped, en.item.reward ? '13/13' : STORE_EN.price(en.price, en.price.toLocaleString('en-US'))]
-        : [STORE_EN.have, STORE_EN.after(en.requiresNameJa), STORE_EN.price(en.price, en.price.toLocaleString('en-US'))];
-      for (const s of states) {
-        const stateW = textWidthPx(s, STORE_CARD_STATE_PX);
-        expect(stateW, s).toBeLessThanOrEqual(inner);
-        const left = inner - stateW - 16;
-        expect(fitPx(en.nameJa, STORE_CARD_TITLE_PX, left), `${en.id} ${en.nameJa} | ${s}`).toBeGreaterThanOrEqual(16);
-        expect(fitPx(en.subJa, STORE_CARD_SUB_PX, left), `${en.id} ${en.subJa} | ${s}`).toBeGreaterThanOrEqual(16);
-      }
-    }
-  });
-  it('v0.13.1 IP3-4: 強化の行の字（題 22 px・今 → 次 18 px・右の状態 22 px）は 0.8 倍までの縮めで 16 px 以上（状態はどの状態でも）', () => {
-    for (const [ja, en] of ALLY.filter(([j]) => j.track !== null)) {
-      expect(fitPx(en.nameJa, STORE_RAID_ROW_NAME_PX, STORE_RAID_ROW_TEXT_W), en.nameJa).toBeGreaterThanOrEqual(16);
-      expect(fitPx(en.subJa, STORE_RAID_ROW_DELTA_PX, STORE_RAID_ROW_TEXT_W), en.subJa).toBeGreaterThanOrEqual(16);
-      expect(textWidthPx(ja.nameJa, STORE_RAID_ROW_NAME_PX), ja.nameJa).toBeLessThanOrEqual(STORE_RAID_ROW_TEXT_W);
-      expect(textWidthPx(ja.subJa, STORE_RAID_ROW_DELTA_PX), ja.subJa).toBeLessThanOrEqual(STORE_RAID_ROW_TEXT_W);
-      for (const s of [STORE_EN.have, STORE_EN.after(en.requiresNameJa), STORE_EN.price(en.price, en.price.toLocaleString('en-US')), 'Locked']) {
-        clean(s);
-        expect(fitPx(s, STORE_RAID_ROW_STATE_PX, STORE_RAID_ROW_STATE_W), `${en.id} ${s}`).toBeGreaterThanOrEqual(16);
-      }
-      for (const s of ['持っている', `${ja.requiresNameJa}の後`, `${ja.price.toLocaleString('en-US')} 点`, '未到達']) expect(textWidthPx(s, STORE_RAID_ROW_STATE_PX), `${ja.id} ${s}`).toBeLessThanOrEqual(STORE_RAID_ROW_STATE_W);
-    }
-  });
-  it('v0.13.1 S1: ドックの行の字（艦の級・空き・配備済み・値段・Dock N の後）は岸壁の字の幅（173 px）に 0.8 倍までの縮めで 16 px 以上・数はドックの番号', () => {
-    const textW = 597 - (DOCK_CHANNEL_W + DOCK_CAISSON_W + DOCK_BASIN_W + DOCK_TEXT_DX + DOCK_TEXT_PAD_R);
-    for (const c of [DOCK_EN.cls.dd, DOCK_EN.empty]) {
-      clean(c);
-      expect(fitPx(c, DOCK_CLASS_PX, textW), c).toBeGreaterThanOrEqual(16);
-    }
-    for (const [ja, en] of ALLY.filter(([j]) => j.dock > 0)) {
-      expect(en.nameJa).toBe(DOCK_EN.name(ja.dock));
-      for (const s of [DOCK_EN.deployed, STORE_EN.after(en.requiresNameJa), STORE_EN.price(en.price, en.price.toLocaleString('en-US'))]) {
-        clean(s);
-        expect(fitPx(s, DOCK_STATE_PX, textW), `${en.id} ${s}`).toBeGreaterThanOrEqual(16);
-      }
-    }
-    for (const t of [DOCK_EN.deploy, DOCK_EN.confirm, DOCK_EN.deployed]) expect(fitPx(t, STORE_ACTION_PX, 320 - 2 * MENU_PAD_X), t).toBeGreaterThanOrEqual(16);
-    for (const t of [DOCK_EN.ownedSub, DOCK_EN.deployFirst('Dock 3')]) expect(textWidthPx(t, 18), t).toBeLessThanOrEqual(320 - 2 * MENU_PAD_X);
-  });
-  it('説明（3 行まで）と効く任務・使う所（1 行）が左下の一言（2 行・折り返さない）の上', () => {
-    const hints: [string, string, number][] = [[STORE_EN.hint, '', GEAR_EN.length], [storeAllyHintEn(gameData), storeAllyHintJa(gameData), 4]];
-    for (const [hint, ja, n] of hints) {
+  it('左下の一言（殴り込みの点）は 2 行で、数は日本語と同じ。画面の字の幅と重なりは tests/store-stage（どの選びでも・日本語と英語）', () => {
+    for (const [hint, ja] of [[STORE_EN.hint, ''], [storeAllyHintEn(gameData), storeAllyHintJa(gameData)]] as const) {
       clean(hint);
       if (ja !== '') expect(digits(hint), `${ja} ⇔ ${hint}`).toEqual(digits(ja));
       expect(hint.split('\n').length).toBe(2);
-      for (const l of hint.split('\n')) expect(textWidthPx(l, STORE_HINT_PX), l).toBeLessThanOrEqual(STORE_DESC_WRAP);
-      const hintTop = 720 - STORE_MARGIN - 2 * STORE_HINT_PX * LINE_H;
-      // v0.13.1 S1: 味方は札 3 枚とドック 4 つの下（配備したドックの説明＝船体のいちばん長い数も）
-      const entries = n === 4 ? [...ALLY.map(([, e]) => e), ...storeEntriesOfEn(gameData, 'ally', ALLY_ALL.map((a) => a.id)).filter((e) => e.dock > 0)] : GEAR_EN;
-      for (const e of entries) {
-        const lines = wrapLines(e.descJa, STORE_DESC_PX, STORE_DESC_WRAP);
-        // v0.13.1 S2: ドックの説明は今の艦の値と働き＋次の改装の行（5 行まで。下端は左下の一言の上＝下の bottom の検査）
-        expect(lines, `${e.id} ${e.descJa}`).toBeLessThanOrEqual(e.dock > 0 ? 5 : 3);
-        expect(textWidthPx(e.whereJa, STORE_DESC_PX), e.whereJa).toBeLessThanOrEqual(STORE_DESC_WRAP);
-        const top = n === 4 ? storeRaidBottom(4) : storeGridBottom(n);
-        const bottom = top + STORE_DESC_GAP + lines * STORE_DESC_PX * LINE_H + STORE_DESC_LINE_GAP + STORE_DESC_PX * LINE_H;
-        expect(bottom, e.id).toBeLessThan(hintTop);
-      }
     }
-    expect(wrapLines(STORE_EN.saveFailed, STORE_DESC_PX, STORE_DESC_WRAP)).toBeLessThanOrEqual(2);
+    clean(STORE_EN.saveFailed);
+  });
+  it('v0.13.1 S1: ドックの行の字: 名はドックの番号・艦の級と状態は英語だけ（字の板の幅は tests/store-stage）', () => {
+    for (const [ja, en] of ALLY.filter(([j]) => j.dock > 0)) {
+      expect(en.nameJa).toBe(DOCK_EN.name(ja.dock));
+      for (const t of [DOCK_EN.deployed, STORE_EN.after(en.requiresNameJa), STORE_EN.price(en.price, en.price.toLocaleString('en-US'))]) clean(t);
+    }
+    for (const t of [...Object.values(DOCK_EN.cls), DOCK_EN.empty, DOCK_EN.deploy, DOCK_EN.confirm, DOCK_EN.ownedSub, DOCK_EN.deployFirst('Dock 3')]) clean(t);
   });
   it('状態と主ボタン: 日本語と同じ調子・同じ act と押せるか・同じ数の並び・主ボタンの中（乱数の持ち物と点）', () => {
     const r = new SeededRng(77);
     const ids = [...getStoreCatalogue(gameData).items.map((x) => x.id), ...ALLY_ALL.map((a) => a.id)];
-    const action = { x: 0, w: 320 };
+    const width = stageActionRect(1280).w - 20;
+    // 主ボタンの字の大きさ（見た目ごと）: 今する事 32 / 20・ほか 30 / 18 まで＝大きい方で見る
+    const [titlePx, subPx] = [STAGE_ACTION.titlePx, STAGE_ACTION.shortSubPx];
     for (let i = 0; i < 3000; i++) {
       const owned = ids.filter(() => r.next() < 0.35);
       const s: StoreState = { ...emptyStoreState(), points: Math.floor(r.next() * 60000), owned, off: owned.filter(() => r.next() < 0.4) };
@@ -526,38 +472,28 @@ describe('ストアの画面（英語）', () => {
         expect([ae.act, ae.enabled]).toEqual([aj.act, aj.enabled]);
         for (const t of [ae.title, ae.sub]) clean(t);
         expect(digits(ae.sub), `${aj.sub} ⇔ ${ae.sub}`).toEqual(digits(aj.sub));
-        // v0.13.1 S2: 重巡のドックは主ボタンが 2 つ（戦艦へ・水上機母艦へ。題 26 px）
-        const titlePx = e.alt ? STORE_ACTION_PAIR_PX : STORE_ACTION_PX;
-        expect(fitPx(ae.title, titlePx, action.w - 2 * MENU_PAD_X), ae.title).toBeGreaterThanOrEqual(16);
-        expect(fitPx(ae.sub, MENU_SUB_PX, action.w - 2 * MENU_PAD_X), ae.sub).toBeGreaterThanOrEqual(16);
+        expect(shrinkPx(ae.title, titlePx, width), ae.title).toBeGreaterThanOrEqual(16);
+        expect(shrinkPx(ae.sub, subPx, width), ae.sub).toBeGreaterThanOrEqual(16);
         if (e.alt && j.alt) {
           const bj = storeRefitAction(s, j.alt);
           const be = storeRefitActionEn(s, e.alt);
           expect([be.act, be.enabled]).toEqual([bj.act, bj.enabled]);
           for (const t of [be.title, be.sub]) clean(t);
           expect(digits(be.sub), `${bj.sub} ⇔ ${be.sub}`).toEqual(digits(bj.sub));
-          expect(fitPx(be.title, STORE_ACTION_PAIR_PX, action.w - 2 * MENU_PAD_X), be.title).toBeGreaterThanOrEqual(16);
-          expect(fitPx(be.sub, MENU_SUB_PX, action.w - 2 * MENU_PAD_X), be.sub).toBeGreaterThanOrEqual(16);
+          expect(shrinkPx(be.title, titlePx, width), be.title).toBeGreaterThanOrEqual(16);
+          expect(shrinkPx(be.sub, subPx, width), be.sub).toBeGreaterThanOrEqual(16);
         }
       });
     }
-    for (const t of [STORE_EN.confirm, STORE_EN.buy, STORE_EN.equip, STORE_EN.unequip, STORE_EN.owned, STORE_EN.rewardAction]) expect(fitPx(t, STORE_ACTION_PX, 320 - 2 * MENU_PAD_X), t).toBeGreaterThanOrEqual(16);
+    for (const t of [STORE_EN.confirm, STORE_EN.buy, STORE_EN.equip, STORE_EN.unequip, STORE_EN.owned, STORE_EN.rewardAction]) expect(shrinkPx(t, titlePx, width), t).toBeGreaterThanOrEqual(16);
     const conf = STORE_EN.confirmSub(37500, '37,500');
     expect(digits(conf)).toEqual(digits('37,500 点 ・ もう一度押す'));
-    expect(fitPx(conf, MENU_SUB_PX, 320 - 2 * MENU_PAD_X), conf).toBeGreaterThanOrEqual(16);
+    expect(shrinkPx(conf, STAGE_ACTION.subPx, width), conf).toBeGreaterThanOrEqual(16);
   });
-  it('題・一言・タブ・財布・右上の戻る: 論理幅の全部で重ならない', () => {
-    for (let w = W_MIN; w <= 1584; w += 8) {
-      for (const lead of [STORE_EN.lead, STORE_EN.leadTabbed, STORE_EN.allyLead]) expect(STORE_TITLE_X + textWidthPx(lead, STORE_LEAD_PX), `${w} ${lead}`).toBeLessThan(storeBackRect(w).x - 24);
-      const wa = storeWalletAnchor(w);
-      expect(wa.x - textWidthPx(walletEn(1_234_567), STORE_WALLET_PX) - (storeTabRect(1).x + storeTabRect(1).w), `${w}`).toBeGreaterThanOrEqual(24);
-    }
+  it('財布の文（編成の画面）: 数は日本語と同じ・1 点は単数。上の段の幅は tests/store-stage・store-tabs', () => {
     expect(digits(walletEn(12345))).toEqual(digits(walletJa(12345)));
     expect(walletEn(1)).toBe('1 pt');
-    for (const t of [STORE_EN.tabGear, STORE_EN.tabAlly]) expect(fitPx(t, STORE_TAB_PX, 200 - 2 * MENU_PAD_X), t).toBeGreaterThanOrEqual(16);
-    for (const t of [EN_TITLE.tabSub, EN_TITLE.tabSelected]) expect(fitPx(t, STORE_TAB_SUB_PX, 200 - 2 * MENU_PAD_X), t).toBeGreaterThanOrEqual(16);
-    expect(textWidthPx(STORE_EN.title, STORE_TITLE_PX)).toBeLessThan(400);
-    for (const t of [STORE_EN.back, STORE_EN.backRaid]) expect(textWidthPx(t, STORE_BACK_PX), t).toBeLessThanOrEqual(240 - 2 * MENU_PAD_X);
+    for (const t of [STORE_EN.title, STORE_EN.tabGear, STORE_EN.tabAlly, STORE_EN.back, STORE_EN.backRaid]) clean(t);
   });
 });
 
@@ -593,11 +529,13 @@ describe('英語の表（i18n/en/raid・store）と呼ぶ側', () => {
     expect(src('ui/raid-markers.ts')).toContain("labelPrefix: isEn() ? RAID_MARK_EN.flagship : '旗艦'");
     expect(src('ui/raid-panel.ts')).toContain('pick(GUN_BUTTON_LABEL, GUN_BUTTON_EN)');
     expect(src('systems/raid-flag-label.ts')).toContain('pick(RAID_FLAG_LABEL_JA, RAID_MARK_EN.flagship)');
-    const store = src('scenes/store-scene.ts');
-    expect(store).toContain('return isEn() ? storeEntryActionEn(this.state, e, this.progress) : storeEntryAction(this.state, e, this.progress);'); // v0.13.1 IP4-1: 上の主ボタンは mainAction
-    expect(store).toContain('if (t !== null) return isEn() ? storeDockSwitchActionEn(e, t) : storeDockSwitchAction(e, t);');
-    expect(store).toContain('if (sw === null && e.alt) a.set(1, isEn() ? storeRefitActionEn(this.state, e.alt) : storeRefitAction(this.state, e.alt));');
-    expect(store).toContain('const st = isEn() ? storeEntryStateEn(this.state, e, this.progress) : storeEntryState(this.state, e, this.progress);');
+    // v0.13.7: ストアの画面の言語の選びは ui/store-scene-parts（札・主ボタン・確かめの文）と ui/store-raid-parts（ドックの状態）に集めた
+    const store = src('ui/store-scene-parts.ts');
+    expect(store).toContain('return isEn() ? storeEntriesOfEn(data, tab, s.owned, s.off) : storeEntriesOf(data, tab, s.owned, s.off);');
+    expect(store).toContain('t !== null ? storeDockSwitchActionEn(e, t) : alt ? storeRefitActionEn(s, alt) : storeEntryActionEn(s, e, progress)');
+    expect(store).toContain('t !== null ? storeDockSwitchAction(e, t) : alt ? storeRefitAction(s, alt) : storeEntryAction(s, e, progress)');
+    expect(src('ui/store-raid-parts.ts')).toContain('const st = isEn() ? storeEntryStateEn(s, e, NONE) : storeEntryState(s, e, NONE);');
+    expect(src('ui/store-raid-view.ts')).toContain('const v = isEn() ? raidInfoOfEn(o) : raidInfoOf(o);');
     const menu = src('scenes/raid-menu-scene.ts');
     expect(menu).toContain('isEn() ? raidStageEn(v, raidStageNameEn(this.rules, v)) : raidStageJa(v, raidStageNameJa(this.rules, v))');
     expect(menu).toContain('RaidMenuScene.put(this.stageCard?.sub, sub, inner);');
@@ -630,16 +568,13 @@ describe('ドックの艦を替える（v0.13.1 IP4-1）の英語', () => {
             clean(x);
           }
           expect(digits(b.sub)).toEqual(digits(a.sub));
-          expect(fitPx(b.title, 32, 320 - 2 * MENU_PAD_X), b.title).toBeGreaterThanOrEqual(16);
-          expect(textWidthPx(b.sub, MENU_SUB_PX), b.sub).toBeLessThanOrEqual(320 - 2 * MENU_PAD_X);
+          expect(shrinkPx(b.title, STAGE_ACTION.titlePx, stageActionRect(1280).w - 20), b.title).toBeGreaterThanOrEqual(16);
+          expect(textWidthPx(b.sub, STAGE_ACTION.subPx), b.sub).toBeLessThanOrEqual(stageActionRect(1280).w - 20);
         }
       });
     }
   });
-  it('呼ぶ側: 主ボタンと替えられる艦の行は isEn() ? 英語 : 日本語（scenes/store-scene・ui/store-entries の対）', () => {
-    const store = src('scenes/store-scene.ts');
-    expect(store).toContain('if (t !== null) return isEn() ? storeDockSwitchActionEn(e, t) : storeDockSwitchAction(e, t);');
-    expect(src('ui/store-entries-en.ts')).toContain('DOCK_EN.fitsWhere(d.fits.map((t) => RAID_MENU_EN.dockClass[t]))');
-    expect(src('ui/store-dock-build.ts')).toContain('pick(DOCK_CLASS_JA[ship], DOCK_EN.cls[ship])');
+  it('呼ぶ側: ドックの艦の級は英語と日本語の対（ui/store-dock）', () => {
+    expect(src('ui/store-dock.ts')).toContain('pick(DOCK_CLASS_JA[fit], DOCK_EN.cls[fit])');
   });
 });

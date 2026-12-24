@@ -1,5 +1,5 @@
 // ストアの品の表と貯め方（v0.9.0。data/store.json。spec-v0900 §4.2・§7）の読み出しと Boot の検査 V-S1〜V-S4。例外は鍵を名指す日本語（ほかの *-mission-data と同じ作法）。
-// V-S1 形（鍵・id の重複なし・値段は正の整数・効きの形は 8 つだけ〔v0.9.1 で重い砲 boat_gun_heavy・機関 boat_engine、v0.9.2 でレーダー mission_radar〕・source は design。v0.9.0 IP3 から kind reward＝値段の代わりに reward_rule）・V-S2 名指した艇・任務・魚雷・キャンペーンが data にあり、艇が boat_condition を満たす
+// V-S1 形（鍵・id の重複なし・値段は正の整数・効きの形は 8 つだけ〔v0.9.1 で重い砲 boat_gun_heavy・機関 boat_engine、v0.9.2 でレーダー mission_radar〕・source は design。v0.9.0 IP3 から kind reward＝値段の代わりに reward_rule）・V-S2 名指した艇・任務・魚雷・キャンペーンが data にあり、艇は米の 3 艇だけで boat_condition を満たす
 // （燃料は満タンを超えない）・V-S3 2 つの品が同じ鍵を触らない・V-S4 自艇の記録を自艇以外も読む所（us_01 の僚艇・jp_03 の 18 隻・us_07 の味方の艇の "player_full"）の読む鍵に
 // 品が触るなら、その品の shared_ok に名がある。全任務の組み立ては Boot ではしない（tests/custom-loadout が 13 任務×ハード×品で組む）。window を読まない（tests と scripts から読める）。
 import type { GameData } from './game-data';
@@ -7,6 +7,7 @@ import { playableMissionIds } from './campaign-data';
 import { fuelCurveFromData, fuelHoursFullKeepingExponent, isBoatFuelDataRecord } from '../core/fuel';
 import { RADAR_FITS, type RadarFit } from '../core/radar-data';
 import { RADAR_EXCLUDED_KEYS, getRadarData } from './radar-mission-data';
+import { STORE_BOAT_IDS } from './store-gear-config';
 import type { StoreAccrual, StoreCatalogue, StoreEffect, StoreEffectKind, StoreItem } from '../core/store';
 
 type Rec = Record<string, unknown>;
@@ -247,6 +248,7 @@ function readItem(data: GameData, raw: unknown, i: number, seen: Set<string>): S
       if (hit.length > 0 && !(sharedOk as string[]).includes(r.id)) bad('V-S4', `${L}: ${String(m['id'])} では ${r.id} も艇 ${boatId} の ${hit.join('・')} を読む（触ってよいなら shared_ok に ${r.id}）`);
     }
   }
+  for (const b of item.boats) if (!(STORE_BOAT_IDS as readonly string[]).includes(b)) bad('V-S2', `${L}.boats の ${b} は品を置く米の艇（${STORE_BOAT_IDS.join('・')}）でない（日本の艇には品を置かない＝弱者視点。図にも描けない）`);
   return item;
 }
 
@@ -279,7 +281,7 @@ export function getStoreCatalogue(data: GameData): StoreCatalogue {
   for (const it of items) {
     for (const t of STORE_EFFECT_SPEC[it.effect.kind].touches) {
       const o = owner.get(t);
-      if (o !== undefined && !(STORE_EFFECT_SPEC[it.effect.kind].additive && o.effect.kind === it.effect.kind)) bad('V-S3', `items.${it.id} と items.${o.id} が同じ鍵 ${t} を触る`);
+      if (o !== undefined && !(STORE_EFFECT_SPEC[it.effect.kind].additive && o.effect.kind === it.effect.kind)) bad('V-S3', `items.${it.id} と items.${o.id} が同じ鍵 ${t} を触る（同じ形の 2 品目には、段か排他の規則が要る＝config/store-gear-config の頭の手順）`);
       owner.set(t, it);
     }
   }

@@ -1,6 +1,6 @@
 // ストアの英語（v0.11.0 S2 は Briefing の「装備」の切り替え。S6 でストアの画面＝品の説明・札・主ボタン・殴り込みの味方の名と説明）。data/store.json は変えない（品は id ごと）。
 // 値の import は ./format だけ（R8）。
-import { NBSP, SEP, count, plural, pts } from './format';
+import { NBSP, SEP, pts } from './format';
 import { classUpgradeRowsEn } from './store-raid';
 
 /** 品の短い名（store.json の items の id ごと。日本語の short_ja の英語） */
@@ -52,9 +52,6 @@ export const STORE_DESC_EN: Readonly<Record<string, string>> = {
   radar_so: `Shows ship positions only, as green rings (no type or course, nothing near land, the enemy can't tell). us_01, us_02. PTs got radar from mid-1943: not on these 2 nights`,
   crew_veteran: `A seasoned crew: gun reload 3.2${NBSP}s → 2.0${NBSP}s, extinguish hold 1${NBSP}s → 0.6${NBSP}s (casualty penalties unchanged). Fits every US boat`,
 };
-
-/** 魚雷の短い名（torpedoes.json の id ごと。ui/store-texts の torpedoShortName の英語＝「〜を積む」の句） */
-export const TORPEDO_SHORT_EN: Readonly<Record<string, string>> = { us_mk13: 'Mk 13 torpedoes', us_mk8: 'Mk 8 torpedoes', us_mk15: 'Mk 15 torpedoes' };
 
 /** 殴り込みの味方（store.json の allies の id ごと）: 名・短い名（補強は編成の画面の見出し）・説明 */
 const ALLY_DD_TAIL = 'Fires torpedoes to both sides, then shells escort destroyers. Sunk by 2-3 main-gun hits or 1 Type 93 torpedo. Not lost if sunk';
@@ -113,12 +110,8 @@ export const RAID_ALLY_EN: Readonly<Record<string, { readonly name: string; read
 /** ストアの画面の語（日本語は config/store-layout-config・config/trophy-config・ui/store-texts・ui/store-entries・scenes/store-scene のまま） */
 export const STORE_EN = {
   title: 'Store',
-  lead: 'Mission points become store points to trade for gear',
   tabGear: 'Boat gear',
   tabAlly: 'Raid',
-  /** 題の代わりの一言（タブのある時） */
-  leadTabbed: `Store${SEP}Mission and raid points buy boat gear and allies`,
-  allyLead: `Store${SEP}Add squads, deploy and refit dock ships, upgrade each class`,
   back: '← Missions',
   backRaid: '← Setup',
   hint: 'Pick "Gear: Custom" in the briefing to use equipped gear (historical too)\nPoints and gear are saved only here (Safari and Home Screen app differ)',
@@ -138,30 +131,15 @@ export const STORE_EN = {
   nowEquipped: 'Now equipped',
   nowUnequipped: 'Now unequipped',
   saveFailed: 'Could not save (private browsing or storage full). Nothing was bought',
+  saveFailedToggle: 'Could not save (private browsing or storage full). Nothing was changed',
   /** 殴り込みの味方 */
   owned: 'Owned',
   ownedSub: 'Choose it in Setup',
   upgradeOwnedSub: 'Always active',
-  have: 'Owned',
   after: (name: string): string => `After ${name}`,
   buyFirst: (name: string): string => `Buy ${name} first`,
-  /** 説明の 2 行目（効く任務・使う所） */
-  worksIn: (ids: readonly string[]): string => `Works in: ${ids.join(', ')}`,
-  worksInNone: 'Works in: none',
+  /** 隊の説明の使う所 */
   usedSquad: 'Used in: Raid (squad count in Setup)',
-  usedDestroyer: 'Used in: Raid (destroyer count in Setup)',
-  /** 札の 2 行目（効き） */
-  fuel: (f: number): string => `Fuel allotment ×${f}`,
-  smoke: (d: number, c: number): string => `Smoke ${d}${NBSP}s${SEP}recharge ${c}${NBSP}s`,
-  carries: (name: string): string => `Carries ${name}`,
-  torpedoCount: (n: number): string => `${n}${NBSP}${plural(n, 'torpedo', 'torpedoes')}`,
-  crew: (reload: string, douse: number): string => `Reload ${reload}${NBSP}s${SEP}douse ${douse}${NBSP}s`,
-  gun: (label: string, rpm: number, add: number): string => `${label} +${rpm} rds/min${SEP}magazine +${add}`,
-  engine: (kt: number, accel: number): string => `Top speed +${kt}${NBSP}kt${SEP}accel ×${accel}`,
-  radar: (meters: string, sweep: number): string => `Ship range ${meters}${NBSP}m${SEP}sweep ${sweep}${NBSP}s`,
-  /** 殴り込みの味方の札の 2 行目 */
-  squadSub: (boats: number, upTo: number): string => `${boats} PT boats${SEP}up to ${count(upTo, 'squad')}`,
-  destroyerSub: (torps: number, upTo: number): string => `${torps} torpedoes${SEP}up to ${upTo} ${plural(upTo, 'ship')}`,
   /** ご褒美（config/trophy-config の storeRewardJa・storeRewardProgressJa・STORE_REWARD_ACTION_JA） */
   rewardCard: (total: number): string => `Reward: all ${total} Hard${SEP}Hist.${SEP}Default`,
   rewardProgress: (done: number, total: number): string => `Trophies ${done}/${total}`,
@@ -172,7 +150,6 @@ export const STORE_EN = {
 export const DOCK_EN = {
   name: (n: number): string => `Dock ${n}`,
   cls: { dd: 'Destroyer', cl: 'Light cruiser', ca: 'Heavy cruiser', bb: 'Battleship', av: 'Seaplane tender' } as const,
-  clsFull: { dd: 'Fletcher-class destroyer', cl: 'Cleveland-class light cruiser', ca: 'Baltimore-class heavy cruiser', bb: 'North Carolina-class battleship', av: 'Seaplane tender Curtiss' } as const,
   empty: 'Empty',
   deployed: 'Deployed',
   deploy: 'Deploy',
@@ -180,32 +157,23 @@ export const DOCK_EN = {
   deployFirst: (name: string): string => `Deploy ${name} first`,
   ownedSub: 'Choose it in Setup',
   where: 'Used in: Raid (pick docks in Setup)',
-  /** v0.13.1 S2: 配備したドックの説明（今の艦の値と働き＋次の改装の行） */
-  deployedDesc: (n: number, cls: string, stats: string, role: string, next: string): string => `Dock ${n}${SEP}${cls}: ${stats}. ${role}\n${next}`,
-  /** v0.13.1 IP3-4: 船体は艦級の応急修理込み・水上機母艦の機の数は搭載機数込み（日本語の dockStatsJa と同じ） */
-  stats: (ship: 'dd' | 'cl' | 'ca' | 'bb' | 'av', torpedoes: number, hull: string, cats: number): string =>
-    ship === 'dd' ? `${torpedoes}${NBSP}torpedoes, hull ${hull}` : ship === 'cl' ? `6-inch guns, hull ${hull}` : ship === 'ca' ? `8-inch guns, hull ${hull}` : ship === 'bb' ? `16-inch guns, hull ${hull}` : `${cats}${NBSP}Black Cats, hull ${hull}`,
   role: {
     dd: 'Moves on its own, shelling lit enemy destroyers.',
     cl: 'Shells destroyers, light cruisers and tenders. No torpedoes.',
-    ca: 'Shells up to cruisers (and a CA flagship). No torpedoes.',
+    ca: 'Shells up to cruisers, and the flagship if it is a heavy cruiser. No torpedoes.',
     bb: 'Shells battleships and the flagship; flagship hits cut the torpedoes still needed.',
     av: 'Trails your ships at a safe distance (moves in to fire once they are gone); its Black Cats drop flares and bomb enemy ships, drawing their lookouts and spotting for your ships.',
   } as const,
-  next: {
-    dd: 'Next refit: Cleveland-class light cruiser = 6-inch guns vs destroyers and light cruisers',
-    cl: 'Next refit: Baltimore-class heavy cruiser = 8-inch guns up to cruisers',
-    ca: 'Next refit (pick 1; final): battleship North Carolina = 16-inch guns incl. flagship / tender Curtiss = Black Cats',
-    bb: 'Final refit (no more refits)',
-    av: 'Final refit (no more refits)',
-  } as const,
   refitted: 'Refitted',
-  refitConfirm: 'Confirm refit',
   /** 主ボタンの題（「軽巡へ改装」。英語は矢印と艦級＝2 行目が値段。戦艦と水上機母艦は 2 つのボタンの 26 px） */
   refitTitle: (cls: string): string => `→ ${cls}`,
   refitState: (price: string): string => `Refit ${price}${NBSP}pts`,
-  /** v0.13.1 IP4-1: 替える時の主ボタン（「駆逐艦にする」・「第 1 ドック ・ 無料」。艦級は STORE_RAID_EN.cls の短い名）と替えられる艦の行（艦級は編成の画面と同じ DD・CL…＝説明の幅に 4 つ収める） */
+  /** 2 つの改装のどちらも選んでいない重巡のドック（安い方の値段） */
+  refitFrom: (price: string): string => `From ${price}${NBSP}pts`,
+  /** 2 回押しの 1 回目（艦の名を入れる）と、替えられない最終段の 2 行目 */
+  refitConfirm: { cl: 'Confirm: light cruiser', ca: 'Confirm: heavy cruiser', bb: 'Confirm: battleship', av: 'Confirm: tender' } as const,
+  finalSub: `Tap again${SEP}no going back`,
+  /** v0.13.1 IP4-1: 替える時の主ボタン（「駆逐艦にする」・「第 1 ドック ・ 無料」。艦級は STORE_RAID_EN.cls の短い名） */
   switchTitle: (cls: string): string => `Use ${cls}`,
   switchSub: (n: number): string => `Dock ${n}${SEP}free`,
-  fitsWhere: (classes: readonly string[]): string => `Swap via class tabs (free): ${classes.join(SEP)}`,
 };

@@ -8,7 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { gameData, getEnemyRecord } from '../src/config/game-data';
 import { getRaidAllyCatalogue } from '../src/config/raid-store-data';
 import { raidMenuDockRect, raidMenuDockTitlePx, raidMenuForceRects, RAID_MENU_DOCK_PAD_X, RAID_MENU_DOCK_PX, RAID_MENU_DOCK_SUB_JA, RAID_MENU_DOCK_SUB_PX } from '../src/config/raid-menu-config';
-import { DOCK_ALTAR_STEP, DOCK_BASIN_W, DOCK_CLASS_JA, DOCK_EMPTY_JA, DOCK_PX_PER_M, DOCK_SHIP_GAP } from '../src/config/store-dock-config';
+import { DOCK_CLASS_JA, DOCK_EMPTY_JA } from '../src/config/store-dock-config';
+import { PORT_DOCK, portGeo } from '../src/config/store-port-config';
 import { raidDockClassOf, raidDockFitOf, raidDockFits, raidDockOfItem, raidDocksOfStore, raidDockSwitch, raidDockTiers, type RaidDockClass } from '../src/core/raid-docks';
 import { purchaseAlly, raidTierReached } from '../src/core/raid-allies';
 import { RAID_TIER_IDS } from '../src/core/raid-refit';
@@ -50,15 +51,19 @@ describe('ドックの並びと配備（core/raid-docks）', () => {
   });
 });
 
-describe('ストアのドックの絵の縮尺（v0.13.1 IP1「ドッグの絵で戦艦がはみ出してしまってる」）', () => {
-  it('どの段の艦も扉船の後の間から渠の奥の段の手前までに収まり、改装ごとに長くなる（駆逐艦 < 軽巡 < 重巡 < 戦艦）', () => {
+describe('ストアのドックの絵の縮尺（v0.13.1 IP1「ドッグの絵で戦艦がはみ出してしまってる」。v0.13.8 から画面の幅で 1.28〜1.62 px/m）', () => {
+  it('どの段の艦も扉船の後の間から渠の奥の段（4 段・外から内へ 4 px ずつ）の手前までに収まり、改装ごとに長くなる（駆逐艦 < 軽巡 < 重巡 < 戦艦）', () => {
     const al = RAID_RULES.allies;
     const ids = [al.enemyId, al.refits.cl.enemyId, al.refits.ca.enemyId, al.refits.bb.enemyId, al.refits.av.enemyId];
-    const px = ids.map((id) => getEnemyRecord(gameData, id).length_m * DOCK_PX_PER_M);
-    for (const [i, l] of px.entries()) expect(DOCK_SHIP_GAP + l, ids[i]).toBeLessThanOrEqual(DOCK_BASIN_W - 2 * DOCK_ALTAR_STEP - 16);
-    expect(px[0]!).toBeLessThan(px[1]!);
-    expect(px[1]!).toBeLessThan(px[2]!);
-    expect(px[2]!).toBeLessThan(px[3]!);
+    for (let W = 1280; W <= 1584; W += 8) {
+      const g = portGeo(W);
+      expect(g.k, `${W}`).toBeGreaterThanOrEqual(1.28);
+      const px = ids.map((id) => getEnemyRecord(gameData, id).length_m * g.k);
+      for (const [i, l] of px.entries()) expect(PORT_DOCK.bow + l, `${W} ${ids[i]}`).toBeLessThanOrEqual(g.basinW - 4 * 4 * 0.8);
+      expect(px[0]!).toBeLessThan(px[1]!);
+      expect(px[1]!).toBeLessThan(px[2]!);
+      expect(px[2]!).toBeLessThan(px[3]!);
+    }
   });
 });
 

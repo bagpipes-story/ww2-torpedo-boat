@@ -183,6 +183,8 @@ describe('Boot の検査（validateStore の V-S1〜V-S4）', () => {
     ['V-S2', '燃料が満タンを超える', (s: Rec) => ((items(s)[0]!['effect'] as Rec)['factor'] = 100)],
     ['V-S2', 'キャンペーンが無い', (s: Rec) => ((s['open'] as Rec)['campaigns'] = ['us_pt', 'zz'])],
     ['V-S2', '除く任務が無い', (s: Rec) => (items(s)[0]!['exclude_missions'] = ['us_99'])],
+    ['V-S2', '日本の艇（図に描けない・品を置かない艇）', (s: Rec) => items(s).push({ ...byId(s, 'smoke_large'), id: 'jp_smoke', boats: ['jp_t14'], boat_condition: {}, effect: { ...(items(s)[2]!['effect'] as Rec) } })],
+    ['段か排他の規則が要る', '同じ形の 2 品目の例外は次にする事を言う', (s: Rec) => items(s).push({ ...byId(s, 'smoke_large'), id: 'smoke_2' })],
     ['V-S3', '2 つの品が同じ鍵', (s: Rec) => items(s).push({ ...items(s)[0]!, id: 'fuel_tank_2' })],
     ['V-S4', '日本の jp_03 の 18 隻が読む艇に触る', (s: Rec) => items(s).push({ ...items(s)[3]!, id: 'jp_rack', boats: ['jp_t38'], boat_condition: {} })],
     // v0.9.0 IP3: ご褒美（kind reward）と boat_crew

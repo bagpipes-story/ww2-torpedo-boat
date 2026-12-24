@@ -8,10 +8,10 @@
 // S3b: Result（us_02 と jp_06 を本当の endMission で終える＋材料を書き換えて作り直す＝沈没と帰投地点まで・達成と杯・ストアの点とご褒美・乗員・暴風・味方機・水上機・夜明けの行）。
 // S4a: jp_01（ノーマル・ハード）・jp_02・jp_05 の HUD と Result（輸送隊・隼艇・米PT・機関・夜の哨戒機の文と世界の札・端の印）。S4a の後: us_01 の僚艇。S4b: jp_03・jp_04（ノーマルとハード）の HUD と Result。S5: us_03〜us_07（ノーマルとハード）と史実モードの HUD と Result。
 // S6: ストア（艇の装備と殴り込みのタブ・札を 1 枚ずつ・交換の 2 回押し・装着の入り切り・ご褒美・点が無い店・編成の画面から）と殴り込み（編成の画面の 1・10・18・25 面と全体方針と
-//   装備・戦闘の HUD〔1 面・10 面の水上機 &airnow・18 面の旗艦の札〕と人の操縦と［切替］・一時停止・夜の終わりの板〔夜明け・勝利・弾薬庫・撃ち尽くし・全滅〕）。ストアは左下の一言が説明の下にあるかも見る。
+//   装備・戦闘の HUD〔1 面・10 面の水上機 &airnow・18 面の旗艦の札〕と人の操縦と［切替］・一時停止・夜の終わりの板〔夜明け・勝利・弾薬庫・撃ち尽くし・全滅〕）。ストアは説明の列が下の帯（y 480）の上に収まるかも見る（v0.13.7）。
 // 選び（環境変数）: SITE=<site>・W=1280,1560・JOBS=3・ONLY=<件の名の一部>・SHOTS=<dir>（件ごとに画面写し）。終了コード 1 は違反・ページのエラーのどれか。
 // 実行: SITE=<site> [W=1280,1560] [JOBS=3] [ONLY=title] [SHOTS=<dir>] node scripts/headless/en-sweep.mjs
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BRIEF_FRAMES, BRIEF_READ, briefBlocks } from './brief-read.mjs';
 import { chromium, envNum, openGame, pool, serve } from './lib.mjs';
@@ -67,14 +67,13 @@ function auditPage(o) {
     }
   }
   if (typeof window.__langEarly === 'number' && window.__langEarly !== 0) out.push(`Boot が言語を決める前に isEn・pick を ${window.__langEarly} 回呼んだ`);
-  // S6: ストアの説明と効く任務（折り返す文）の下端が左下の一言（原点 0,1・画面の下の帯）の上端より上
-  const st = g.scene.getScene('Store');
-  if (st && g.scene.isActive('Store') && st.missions) {
-    const m = st.missions;
-    const bottom = m.y + m.height * m.scaleY;
-    let hintTop = Infinity;
-    for (const t of st.children.list) if (t.type === 'Text' && t.visible && t.text !== '' && t.originY === 1 && t.y > 600) hintTop = Math.min(hintTop, t.y - t.height * t.scaleY);
-    if (bottom > hintTop + 0.5) out.push(`Store の説明の下端 ${bottom.toFixed(1)} が左下の一言の上端 ${hintTop.toFixed(1)} より下`);
+  // v0.13.7: ストアの説明の列（左端 32・見出しの下）の下端が、下の帯（y 480）より上（影の余白 8 を引く）
+  if (g.scene.isActive('Store')) {
+    for (const t of g.scene.getScene('Store').children.list) {
+      if (t.type !== 'Text' || !t.visible || t.text === '' || t.y > 470 || t.x - t.originX * t.width * t.scaleX > 40) continue;
+      const bottom = t.y + (1 - t.originY) * t.height * t.scaleY - 8;
+      if (bottom > 472) out.push(`Store の説明の下端 ${bottom.toFixed(1)} が下の帯にかかる ${JSON.stringify(t.text.slice(0, 40))}`);
+    }
   }
   return { out, texts };
 }
@@ -151,7 +150,9 @@ const CLASS_STORE = {
   }),
 };
 const ARMED = 'run:30'; // MenuButton は開いて 300 ms で押せる
-const cardsAll = (n) => Array.from({ length: n }, (_, i) => [`tapf:Store:cards.${i}`, 'run:2', 'audit']).flat();
+/** 艇の装備の札を 1 枚ずつ（品の数は data から＝増えても全部見る） */
+const GEAR_N = JSON.parse(readFileSync(join(import.meta.dirname, '../../data/store.json'), 'utf8')).items.length;
+const cardsAll = (n = GEAR_N) => Array.from({ length: n }, (_, i) => [`tapf:Store:cards.${i}`, 'run:2', 'audit']).flat();
 /**
  * v0.13.1 S1: 殴り込みのタブ＝隊の札（cards.0）とドック 4 つ（docks.N.btn）。v0.13.1 IP3-4: 艦級のタブ 5 つ（raid.chips.N）ごとに強化の 2 行（raid.rows.N.btn）を選ぶ
  */
@@ -217,12 +218,12 @@ const CASES = [
     { name: `hud/${id}${opt === '&hard' ? 'h' : opt === '&historical' ? 'hist' : ''}`, query: `mission=${id}&lang=en&seed=1${opt}&dawn=60`, steps: ['run:120', 'audit', 'run:900', 'audit', 'run:900', 'audit', 'run:900', 'audit', 'run:900', 'audit'] },
     { name: `result/${id}${opt === '&hard' ? 'h' : opt === '&historical' ? 'hist' : ''}`, query: `mission=${id}&lang=en&seed=1${opt}&dawn=25`, steps: ['run:1800', 'end:returned', 'run:30', 'audit', 'result:{"reason":"destroyed","returned":false,"objectiveDone":false,"ringDistM":1234,"hpLeft":0}', 'run:10', 'audit'] },
   ]),
-  // S6: ストア（殴り込みが開いた端末＝タブあり）。艇の装備の 9 枚 → 交換（2 回押し）→ 外す → 殴り込みのタブの札 3 枚とドック 4 つ（v0.13.1 S1）→ 第 1 ドックの配備と第 2 隊の交換（補強が「After Dock 1」から値段へ）→ Title
+  // S6: ストア（殴り込みが開いた端末＝タブあり）。艇の装備の札の全部 → 交換（2 回押し）→ 外す → 殴り込みのタブの札 3 枚とドック 4 つ（v0.13.1 S1）→ 第 1 ドックの配備と第 2 隊の交換（補強が「After Dock 1」から値段へ）→ Title
   {
     name: 'store/tabs',
     query: 'title&lang=en&unlock&store=1&points=1234567&raidopen&seed=1',
     steps: [
-      ARMED, 'goto:Store:{}', ARMED, 'audit', ...cardsAll(9),
+      ARMED, 'goto:Store:{}', ARMED, 'audit', ...cardsAll(),
       'tapf:Store:cards.0', 'run:2', 'tapf:Store:action.main', 'run:2', 'audit', 'tapf:Store:action.main', ARMED, 'audit', 'tapf:Store:action.main', ARMED, 'audit',
       'tapf:Store:tabs.1', ARMED, 'audit', ...allyAll(),
       'tapf:Store:docks.0.btn', 'run:2', 'tapf:Store:action.main', 'run:2', 'tapf:Store:action.main', ARMED, 'audit', 'tapf:Store:cards.0', 'run:2', 'tapf:Store:action.main', 'run:2', 'tapf:Store:action.main', ARMED, 'audit', ...allyAll(),
@@ -230,20 +231,20 @@ const CASES = [
     ],
   },
   // タブの無いストア（殴り込みが閉じている端末）・ご褒美の札・足りない点。艇の装備を全部持っている端末（装着中・外している）
-  { name: 'store/plain', query: 'title&lang=en&unlock&store=1&points=5000&seed=1', steps: [ARMED, 'goto:Store:{}', ARMED, 'audit', ...cardsAll(9)] },
-  { name: 'store/owned', query: 'title&lang=en&unlock&store=1&points=100000&raidopen&seed=1', storage: GEAR_STORE, steps: [ARMED, 'goto:Store:{}', ARMED, 'audit', ...cardsAll(9), 'tapf:Store:cards.2', 'run:2', 'tapf:Store:action.main', ARMED, 'audit'] },
+  { name: 'store/plain', query: 'title&lang=en&unlock&store=1&points=5000&seed=1', steps: [ARMED, 'goto:Store:{}', ARMED, 'audit', ...cardsAll()] },
+  { name: 'store/owned', query: 'title&lang=en&unlock&store=1&points=100000&raidopen&seed=1', storage: GEAR_STORE, steps: [ARMED, 'goto:Store:{}', ARMED, 'audit', ...cardsAll(), 'tapf:Store:cards.2', 'run:2', 'tapf:Store:action.main', ARMED, 'audit'] },
   // 点が 0 の店（殴り込みのタブ）と、編成の画面の「Add allies」から来た店（右上は「← Setup」→ 編成の画面）
   // v0.13.1 IP3-4b: まだ届いていない艦級の行の主ボタン「Go to Dock N」（押すとそのドックを選ぶ）
-  { name: 'store/poor', query: 'title&lang=en&unlock&store=1&points=0&raidopen&seed=1', steps: [ARMED, 'goto:Store:{"tab":"ally"}', ARMED, 'audit', ...allyAll(), 'tapf:Store:raid.chips.3', 'run:2', 'tapf:Store:action.main', 'run:2', 'audit', 'tapf:Store:tabs.0', ARMED, 'audit', ...cardsAll(9)] },
-  // v0.13.1 S2: 改装（第 1 ドック 駆逐艦 → 軽巡へ・第 3 ドック 重巡 → 戦艦へ／水上機母艦へ の 2 つの主ボタン・2 回押し・改装済み）と、改装した艦の並ぶ編成の画面
+  { name: 'store/poor', query: 'title&lang=en&unlock&store=1&points=0&raidopen&seed=1', steps: [ARMED, 'goto:Store:{"tab":"ally"}', ARMED, 'audit', ...allyAll(), 'tapf:Store:raid.chips.3', 'run:2', 'tapf:Store:action.main', 'run:2', 'audit', 'tapf:Store:tabs.0', ARMED, 'audit', ...cardsAll()] },
+  // v0.13.1 S2: 改装（第 1 ドック 駆逐艦 → 軽巡へ・第 3 ドック 重巡 → 水上機母艦へ〔改装の道の札で選ぶ〕・2 回押し・改装済み）と、改装した艦の並ぶ編成の画面
   {
     name: 'store/refits',
     query: 'title&lang=en&unlock&store=1&points=300000&raidopen&seed=1',
     storage: { ...REFIT_STORE, ...RAID_REACHED(3) },
     steps: [
       ARMED, 'goto:Store:{"tab":"ally"}', ARMED, 'audit', ...allyAll(),
-      // 重巡のドックを選ぶと主ボタンが 2 つに作り直される（MenuButton は作って 300 ms で押せる＝ARMED を待つ）
-      'tapf:Store:docks.2.btn', ARMED, 'audit', 'tapf:Store:action.alt', 'run:2', 'audit', 'tapf:Store:action.alt', ARMED, 'audit',
+      // v0.13.8: 重巡のドックの 2 択は改装の道の札で選ぶ（主ボタンは 1 つ）
+      'tapf:Store:docks.2.btn', ARMED, 'audit', 'tapf:Store:raid.chips.4', 'run:2', 'audit', 'tapf:Store:action.main', 'run:2', 'audit', 'tapf:Store:action.main', ARMED, 'audit',
       'tapf:Store:docks.0.btn', ARMED, 'tapf:Store:action.main', 'run:2', 'audit', 'tapf:Store:action.main', ARMED, 'audit', ...allyAll(),
       'tapf:Store:back', ARMED,
     ],
