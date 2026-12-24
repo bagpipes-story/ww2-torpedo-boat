@@ -3,8 +3,8 @@
 // 札は品が何件でも同じ形（9 でも 30 でも）。番号は表の順（entries と同じ）で、札の並びだけが種類の順。絵は後から来る（1 コマに 1 仕事）＝字とボタンはすぐ出る。
 // 交換の瞬間は registry の STORE_GEAR_FX_KEY を作る時に 1 回読んで消す（シーンが保存できた時だけ置く）。
 import Phaser from 'phaser';
-import { ensureBoat, ensureThumb, StoreArtQueue } from '../assets/store-art-queue';
-import { STORE_CATEGORY, STORE_CATS, STORE_CAT_JA, storeCatIndex, storeMissionNoJa, storeShownBoat, type StoreCat } from '../config/store-gear-config';
+import { ensureThumb, StoreArtQueue } from '../assets/store-art-queue';
+import { STORE_CATEGORY, STORE_CATS, STORE_CAT_JA, storeCatIndex, storeMissionNoJa, type StoreCat } from '../config/store-gear-config';
 import { GEAR_BODY, GEAR_SWIPE, STAGE_COL, STORE_GEAR_FX_KEY, gearGeo, type GearGeo } from '../config/store-stage-config';
 import type { StoreItem } from '../core/store';
 import { gearBuyable, nextGear, railPick } from '../core/store-next';
@@ -134,7 +134,6 @@ export class StoreGearView implements StoreTabView {
     seen.forEach(thumb);
     this.facts.request(this.queue);
     this.order.filter((i) => !seen.includes(i)).forEach(thumb);
-    for (const type of new Set(this.items.map(storeShownBoat))) this.queue.want(ensureBoat(scene, type), () => undefined);
   }
 
   // ---- 札・種類・説明 ----
@@ -178,7 +177,7 @@ export class StoreGearView implements StoreTabView {
       stats: isEn() ? storeGainsEn(data, it) : storeGains(data, it), accent: on ? STAGE_COL.gainOn : STAGE_COL.gain, text: storeMissionText(e.descJa, this.nos, isEn() ? STORE_STAGE_EN.missionNo : storeMissionNoJa), textY: GEAR_BODY.y, textH: GEAR_BODY.bottom - GEAR_BODY.y,
       ...(it.reward && !own ? { warn: e.subJa, warnColor: STAGE_COL.gold } : {}),
     });
-    this.facts.show(it, storeShownBoat(it), on);
+    this.facts.show(it, on);
   }
 
   private sway(time: number): void {

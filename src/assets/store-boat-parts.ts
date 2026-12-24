@@ -1,8 +1,7 @@
-// ストアの艇に重ねる小さい絵と、艇の上の置き場（v0.13.7）: 手前の舷の魚雷（発射管・Mk 8・Mk 13）・開いた船腹・檣のレーダーの覆い・金の縁の乗員。艇そのものは store-boat-paint。
+// ストアの艇に重ねる小さい絵と、艇の上の置き場（v0.13.7）: 手前の舷の魚雷（Mk 8・Mk 13）・開いた船腹・檣のレーダーの覆い・金の縁の乗員。艇そのものは store-boat-paint。
 // どの箱も単位は艇の長さ 800、(ox, oy) は箱の左上から基準の点まで: 艇は艇尾の喫水線・魚雷は甲板の縁・船腹は輪の中心・覆いは付く所・乗員は 2 人の足元の中央。
 // 人は影だけ（顔も服も描かない）。Phaser なし。
-import type { StoreBoatId } from '../config/store-gear-config';
-import { BOAT_PLANS } from './store-boat-plan';
+import { BOAT_PLAN } from './store-boat-plan';
 import { MK13_LOOK, strap, torpedo } from './store-gear-torpedo';
 import { COOL_RIM, INK, MAT, WORK_LAMP, box, flatG, glow, lathe, line, mix, paintLayers, plate, rgba, type PenCtx } from './store-pen';
 
@@ -30,8 +29,8 @@ export function storeDeckTilt(x: number): number {
 /** 手前の舷の魚雷の置き場（4 本の艇は 1 つ目と 3 つ目、6 本なら全部） */
 export const STORE_RACK_X = [204, 380, 556] as const;
 /** 艦橋の 2 人の基準の点（STORE_CREW_BOX を置く所）: 1 人目の足元 */
-export function storeCrewSpot(type: StoreBoatId): { x: number; y: number } {
-  const [a, b] = BOAT_PLANS[type].men;
+export function storeCrewSpot(): { x: number; y: number } {
+  const [a, b] = BOAT_PLAN.men;
   return { x: (a![0] + b![0]) / 2, y: a![1] };
 }
 
@@ -84,30 +83,12 @@ export function rackTorpedo(ctx: PenCtx, short: boolean): void {
   for (const s of [0.23, 0.77]) strap(ctx, s * L, r);
   ctx.restore();
 }
-/** 発射管 1 本（Elco 77。口は艇首＝右） */
-export function tube(ctx: PenCtx): void {
-  const y = -20;
-  for (const x of [-60, 60]) plate(ctx, [[x - 11, 1], [x - 6, -10], [x + 6, -10], [x + 11, 1]], 0x46525e, { hi: 0.35 });
-  lathe(ctx, [[-98, 7], [-92, 11], [-86, 12]], MAT.gun, y);
-  lathe(ctx, [[-86, 12], [92, 12]], MAT.steel, y);
-  for (const x of [-88, -50, -6, 40, 88]) lathe(ctx, [[x, 13.6], [x + 5, 13.6]], MAT.gun, y);
-  ctx.fillStyle = '#070b10';
-  ctx.beginPath();
-  ctx.ellipse(93, y, 2.4, 10.4, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = rgba(0xcfe0ee, 0.7);
-  ctx.lineWidth = 1;
-  ctx.stroke();
-  box(ctx, -34, y - 18, 20, 6, 0xb98634, { r: 2 });
-}
-
-/** 手前の舷の魚雷の絵（tube ＝ 発射管・long ＝ Mk 8・short ＝ Mk 13）。ctx は STORE_TORP_BOX の左上が原点 */
-export type StoreTorpLook = 'tube' | 'long' | 'short';
+/** 手前の舷の魚雷の絵（long ＝ Mk 8・short ＝ Mk 13）。ctx は STORE_TORP_BOX の左上が原点 */
+export type StoreTorpLook = 'long' | 'short';
 export function paintStoreTorp(ctx: PenCtx, look: StoreTorpLook): void {
   ctx.save();
   ctx.translate(STORE_TORP_BOX.ox, STORE_TORP_BOX.oy);
-  if (look === 'tube') tube(ctx);
-  else rackTorpedo(ctx, look === 'short');
+  rackTorpedo(ctx, look === 'short');
   ctx.restore();
 }
 
@@ -179,10 +160,10 @@ export function paintStoreDome(ctx: PenCtx): void {
 }
 
 /** 金の縁の艦橋の 2 人（歴戦の乗員を積んだ時に艇の 2 人へ重ねる。基準の点は 2 人の足元の中央） */
-export function paintStoreCrew(ctx: PenCtx, type: StoreBoatId): void {
-  const spot = storeCrewSpot(type);
+export function paintStoreCrew(ctx: PenCtx): void {
+  const spot = storeCrewSpot();
   ctx.save();
   ctx.translate(STORE_CREW_BOX.ox, STORE_CREW_BOX.oy);
-  for (const [x, y, k] of BOAT_PLANS[type].men) man(ctx, x - spot.x, spot.y - y, k, true);
+  for (const [x, y, k] of BOAT_PLAN.men) man(ctx, x - spot.x, spot.y - y, k, true);
   ctx.restore();
 }

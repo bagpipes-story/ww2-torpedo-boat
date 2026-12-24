@@ -120,7 +120,7 @@ export const ART = (await load('store-art-queue')) as {
   storeArtId(a: { art: string }, cat: string): string;
   ensureThumb(scene: ArtScene, id: string): Piece;
   ensureBig(scene: ArtScene, id: string): Piece;
-  ensureBoat(scene: ArtScene, type: string): Piece[];
+  ensureBoat(scene: ArtScene): Piece[];
   dropStoreTextures(scene: ArtScene): void;
 };
 export const PIER = (await load('store-pier-paint')) as {

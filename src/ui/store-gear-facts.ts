@@ -5,11 +5,11 @@ import { cardTextureKey, ensureCardTexture } from '../assets/poster-art';
 import type { StoreArtQueue } from '../assets/store-art-queue';
 import { DEPTH } from '../config/game-config';
 import type { GameData } from '../config/game-data';
-import { STORE_BOAT_IDS, STORE_BOAT_NAME, STORE_FITS_JA, STORE_STANDING_GUNS, STORE_WORKS_JA, storeShownBoatJa, storeStandingJa, type StoreBoatId } from '../config/store-gear-config';
+import { STORE_BOAT_IDS, STORE_BOAT_NAME, STORE_FITS_JA, STORE_SAMPLE_JA, STORE_WORKS_JA } from '../config/store-gear-config';
 import { GEAR_CAPTION as CAP, GEAR_FITS as F, GEAR_WORKS as M, STAGE_BLUE, STAGE_COL, STAGE_INFO, STAGE_M, STAGE_MS, STORE_ART_NAME, gearWorksW, type GearGeo } from '../config/store-stage-config';
 import type { StoreItem } from '../core/store';
 import { STORE_STAGE_EN } from '../i18n/en/store-stage';
-import { isEn, pick } from '../i18n/lang';
+import { pick } from '../i18n/lang';
 import { captionRoom, cellCrop } from './store-gear-layout';
 import { drawCheck } from './store-gear-card';
 import { storeFitCells, storeWorkCells } from './store-gains';
@@ -71,7 +71,7 @@ export class StoreGearFacts {
   }
 
   /** 選んだ品に替える（on は装着中＝Briefing の一言を明るく） */
-  show(item: StoreItem, boat: StoreBoatId, on: boolean): void {
+  show(item: StoreItem, on: boolean): void {
     const g = this.g.clear();
     storeWorkCells(this.data, item).forEach((c, i) => {
       const q = this.ids[i];
@@ -94,9 +94,7 @@ export class StoreGearFacts {
       t.move(x + (c.fits ? 28 : 10)).color(c.fits ? STAGE_COL.text : OFF_TEXT);
       x += w + F.gap;
     });
-    const guns = STORE_STANDING_GUNS[boat];
-    const name = STORE_BOAT_NAME[boat];
-    const own = [isEn() ? STORE_STAGE_EN.shown(name) : storeShownBoatJa(name), isEn() ? STORE_STAGE_EN.standing(guns) : storeStandingJa(guns)];
+    const own = pick(STORE_SAMPLE_JA, STORE_STAGE_EN.sample);
     const room = this.shown.map((t, i) => captionRoom(this.geo, this.width, t.set(own[i]!)));
     storeNoteLines(this.hint, [room[0]!, room[1]!], CAP.px).forEach((s, i) => {
       const t = (this.hints[i] ??= this.label(this.width - STAGE_M, CAP.y + i * CAP.lineH, CAP.px, STAGE_COL.soft, { align: 'right' }));

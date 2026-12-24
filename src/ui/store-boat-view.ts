@@ -1,4 +1,5 @@
-// ストアの「艇の装備」の図の艇（v0.13.7）: 艇の絵 1 枚に、手前の舷の魚雷・立っている砲・付いている品・選んだ品（まだなら薄く重ねて見せる）と輪を重ねる。艇は種類ごとに 1 回だけ描き、装備が替わっても
+// ストアの「艇の装備」の図の艇（v0.13.7。いつも同じ 1 隻＝品を選び替えても砲が出たり消えたりしない。v0.13.9）: 艇の絵 1 枚（連装の機銃 2 基は絵の中）に、手前の舷の魚雷・付いている品・
+// 選んだ品（まだなら薄く重ねて見せる）と輪を重ねる。艇は 1 回だけ描き、装備が替わっても
 // 描き直さない（重ねる絵だけを作り直す＝品を選んだ時だけ）。1 つの Container（単位は艇の長さ 800・原点は艇尾の喫水線）で、波の揺れは y だけを動かす。
 // 絵のテクスチャ（assets/store-art-queue の ensureBoat・ensureThumb）は呼ぶ側がそろえてから作る。
 import Phaser from 'phaser';
@@ -7,7 +8,7 @@ import {
 } from '../assets/store-boat-parts';
 import { storeKey } from '../assets/store-art-queue';
 import { ensureSparks } from '../assets/store-spark-art';
-import { STORE_GEAR_ART, STORE_STANDING_GUNS, type StoreBoatId, type StoreFit } from '../config/store-gear-config';
+import type { StoreFit } from '../config/store-gear-config';
 import { STAGE_AMBER, STAGE_BLUE, STAGE_MS, STORE_ART_NAME, type GearGeo } from '../config/store-stage-config';
 import { dashedEllipse } from './store-gear-layout';
 
@@ -29,8 +30,6 @@ export interface BoatLook {
   readonly mine: boolean;
 }
 
-/** はじめから立っている重い砲の絵の名（表は config/store-gear-config） */
-const standing = (type: StoreBoatId): string[] => STORE_STANDING_GUNS[type].map((g) => `gun_${g}`);
 /** 薄く見せる品の濃さ（架台の魚雷は少し薄い） */
 const PREVIEW_A = 0.9;
 const PREVIEW_TORP_A = 0.85;
@@ -38,9 +37,9 @@ const BLINK_A = 0.35;
 /** 波の揺れ px */
 const BOB_PX = 1.5;
 
-/** 図の艇に要る絵の名（吊りの大きい絵を除く）: 立っている砲と、付いている品・選んだ品の小さい絵 */
-export function boatThumbs(type: StoreBoatId, look: Pick<BoatLook, 'fitted' | 'sel'>): string[] {
-  const out = new Set<string>(standing(type));
+/** 図の艇に要る絵の名（吊りの大きい絵を除く）: 付いている品・選んだ品の小さい絵 */
+export function boatThumbs(look: Pick<BoatLook, 'fitted' | 'sel'>): string[] {
+  const out = new Set<string>();
   for (const p of [...look.fitted, look.sel]) if (p.fit.w > 0 && !p.fit.look) out.add(p.artId);
   return [...out];
 }
@@ -54,9 +53,9 @@ export class StoreBoatView {
   private readonly glow: Phaser.GameObjects.Image;
   private readonly ring: Phaser.GameObjects.Graphics;
 
-  constructor(private readonly scene: Phaser.Scene, private readonly g: GearGeo, readonly type: StoreBoatId, depth: number) {
+  constructor(private readonly scene: Phaser.Scene, private readonly g: GearGeo, depth: number) {
     this.root = scene.add.container(g.boatX, g.boatY).setScale(g.boatK).setDepth(depth).setName(STORE_ART_NAME);
-    this.root.add(this.image(`boat-${type}`, 0, 0, STORE_BOAT_BOX));
+    this.root.add(this.image('boat', 0, 0, STORE_BOAT_BOX));
     this.glow = scene.add.image(0, 0, ensureSparks(scene).glow).setBlendMode(Phaser.BlendModes.ADD);
     this.ring = scene.add.graphics();
     this.root.add([this.glow, this.ring]);
@@ -71,7 +70,6 @@ export class StoreBoatView {
     const on = (id: string): boolean => o.fitted.some((p) => p.id === id) || (o.sel.id === id && o.mode === 'on');
     const preview = o.mode === 'preview' ? o.sel : null;
     this.torpedoes(on, preview);
-    for (const id of standing(this.type)) if (!on(id)) this.piece({ id, artId: id, fit: STORE_GEAR_ART[id]!.fit });
     for (const p of o.fitted) this.piece(p);
     if (o.mode !== 'bare') {
       const from = this.parts.length;
@@ -126,7 +124,7 @@ export class StoreBoatView {
 
   /** 手前の舷の魚雷: 4 本の艇は前後の 2 つ・6 本なら 3 つ。Mk 13 を積めば短く太い魚雷。選んだまだの魚雷の品は、その架台の 1 本だけを薄く見せる */
   private torpedoes(on: (id: string) => boolean, preview: BoatPiece | null): void {
-    const look: StoreTorpLook = this.type === 'us_elco77' ? 'tube' : on('torp_mk13') ? 'short' : 'long';
+    const look: StoreTorpLook = on('torp_mk13') ? 'short' : 'long';
     const rack = preview?.fit.look === 'rack' ? preview : null;
     STORE_RACK_X.forEach((x, i) => {
       const mine = rack !== null && Math.abs(rack.fit.x - x) < 1;
@@ -142,8 +140,8 @@ export class StoreBoatView {
     const f = p.fit;
     if (f.look === 'rack') return;
     if (f.look === 'crew') {
-      const c = storeCrewSpot(this.type);
-      this.put(this.image(`crew-${this.type}`, c.x, -c.y, STORE_CREW_BOX));
+      const c = storeCrewSpot();
+      this.put(this.image('crew', c.x, -c.y, STORE_CREW_BOX));
     } else if (f.look === 'dome') this.put(this.image('dome', f.x, -f.y, STORE_DOME_BOX));
     else {
       if (f.cut) this.put(this.image('cut', f.x, -f.cy, STORE_CUT_BOX));

@@ -46,23 +46,10 @@ export const STORE_GAIN_JA: Readonly<Record<StoreGainKey, readonly [label: strin
   douse: ['消火', '秒'],
 };
 
-/** 米の艇（図に描ける艇。並びは「積める艇」の順）と名（固有名詞＝どちらの言語も同じ） */
+/** 米の艇（並びは「積める艇」の順）と名（固有名詞＝どちらの言語も同じ） */
 export type StoreBoatId = 'us_elco77' | 'us_elco80' | 'us_higgins78';
 export const STORE_BOAT_IDS: readonly StoreBoatId[] = ['us_elco77', 'us_elco80', 'us_higgins78'];
 export const STORE_BOAT_NAME: Readonly<Record<StoreBoatId, string>> = { us_elco77: 'Elco 77', us_elco80: 'Elco 80', us_higgins78: 'Higgins 78' };
-
-/** はじめから立っている重い砲（boats.json の guns と同じ＝tests/store-gains が結ぶ）。図の艇に描き、艇の名の下の一言にも出す（売っている砲と同じ絵なので、買った物と取り違えない） */
-export const STORE_STANDING_GUNS: Readonly<Record<StoreBoatId, readonly ('37mm' | '40mm')[]>> = { us_elco77: [], us_elco80: ['37mm', '40mm'], us_higgins78: ['40mm'] };
-
-/**
- * 図に出す艇（品の boats の中だけ＝付かない艇に付けて見せない）: 砲の品は重い砲の無い Elco 77（買った砲がはっきり見える）、ほかは Elco 80、
- * どちらにも付かなければ品の艇のうち表の順の 1 つ目
- */
-export function storeShownBoat(item: Pick<StoreItem, 'boats' | 'effect'>): StoreBoatId {
-  const fits = STORE_BOAT_IDS.filter((b) => item.boats.includes(b));
-  if (STORE_CATEGORY[item.effect.kind] === 'gun' && fits.includes('us_elco77')) return 'us_elco77';
-  return fits.includes('us_elco80') ? 'us_elco80' : fits[0]!; // 図に描ける艇が 1 つはある（config/store-data の V-S2）
-}
 
 /**
  * 艇の上の付く所（艇の単位: 艇の長さ 800・原点は艇尾の喫水線・y は上へ）: 絵の床の中心 (x, y) と箱の幅 w（0 は箱を置かない＝架台の魚雷・乗員）・輪の中心の高さ cy と半径 rx・ry。
@@ -125,6 +112,8 @@ export const STORE_FITS_JA = '積める艇';
 /** 今の点で交換できる物が無い間だけ、一番近い（安い）品の印: 札と見出し */
 export const STORE_NEXT_JA = '次';
 export const STORE_GOAL_JA = '次の目標';
-/** 図の艇の名と、その下の一言（立っている重い砲） */
-export const storeShownBoatJa = (name: string): string => `図の艇: ${name}`;
-export const storeStandingJa = (guns: readonly string[]): string => (guns.length === 0 ? '（標準は重い砲なし）' : `（${guns.join('・')} は標準装備）`);
+/**
+ * 図の艇の下の 2 行（どの品でも同じ）。図の艇はいつも同じ 1 隻（主力の Elco 80 の形。連装の機銃 2 基は初めから）で、装備は付けた物だけを載せて描く＝品を選び替えても砲が出たり消えたりしない
+ * （ユーザーの実機の言葉 2026-12-24「機銃があったりなかったりするので改善してください。」。前は砲の品だけ Elco 77 に替わり、Elco 80 の標準の 37mm・40mm が消えていた）
+ */
+export const STORE_SAMPLE_JA: readonly [string, string] = ['図は見本の艇', '（付けた装備だけを載せて描く）'];

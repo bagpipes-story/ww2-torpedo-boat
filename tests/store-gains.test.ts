@@ -4,7 +4,7 @@ import { applyStoreItems, effectiveStoreItems } from '../src/config/custom-loado
 import { gameData, type GameData } from '../src/config/game-data';
 import { getStoreCatalogue, pathValue } from '../src/config/store-data';
 import { getRadarData } from '../src/config/radar-mission-data';
-import { STORE_BOAT_IDS, STORE_CATEGORY, STORE_CATS, STORE_CAT_JA, STORE_GAIN_JA, STORE_GEAR_ART, STORE_STANDING_GUNS, storeCatIndex, storeGearArt, storeMissionNoJa, storeShownBoat, type StoreGainKey } from '../src/config/store-gear-config';
+import { STORE_BOAT_IDS, STORE_CATEGORY, STORE_CATS, STORE_CAT_JA, STORE_GAIN_JA, STORE_GEAR_ART, storeCatIndex, storeGearArt, storeMissionNoJa, type StoreGainKey } from '../src/config/store-gear-config';
 import type { StoreItem } from '../src/core/store';
 import { STORE_GAIN_EN, STORE_STAGE_EN } from '../src/i18n/en/store-stage';
 import { menuEntries } from '../src/core/briefing';
@@ -106,21 +106,8 @@ describe('種類・絵・付く所', () => {
       expect(fit.cy - fit.ry).toBeGreaterThanOrEqual(0);
     }
   });
-  it('図の艇は品の付く艇だけ（砲は重い砲の無い Elco 77）', () => {
-    for (const it of ITEMS) expect(it.boats, it.id).toContain(storeShownBoat(it));
-    for (const it of ITEMS) expect(storeShownBoat(it) === 'us_elco77', it.id).toBe(STORE_CATEGORY[it.effect.kind] === 'gun' && it.boats.includes('us_elco77'));
-    expect(storeShownBoat({ boats: ['us_higgins78'], effect: item('fuel_tank').effect })).toBe('us_higgins78');
-  });
   it('番号は任務の選択画面の札と同じ（core/briefing の menuEntries）', () => {
     expect(storeGearMissions(gameData).map((m) => [m.id, m.no])).toEqual(menuEntries(gameData.missionsSeed.missions, 'us_pt').map((m, i) => [m.id, i + 1]));
-  });
-  it('立っている重い砲の表は boats.json の装備と同じ（図の艇と一言の「標準装備」）', () => {
-    for (const b of STORE_BOAT_IDS) {
-      const groups = pathValue(boatOf(gameData, b), 'gun_battery.groups') as readonly { id: string; damage: number }[];
-      expect(groups.filter((g) => g.damage >= 8).length > 0, b).toBe(STORE_STANDING_GUNS[b].length > 0);
-      const guns = JSON.stringify(boatOf(gameData, b)['guns']);
-      for (const g of ['37mm', '40mm'] as const) expect(guns.includes(g), `${b} ${g}`).toBe(STORE_STANDING_GUNS[b].includes(g));
-    }
   });
   it('説明の文の任務の id は番号に（括弧の中が id だけなら消す）・画面の説明に id は残らない', () => {
     const no = new Map(storeGearMissions(gameData).map((m) => [m.id, m.no]));

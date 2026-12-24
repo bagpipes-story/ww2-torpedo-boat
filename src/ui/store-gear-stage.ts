@@ -3,7 +3,7 @@
 import Phaser from 'phaser';
 import { ensureBig, ensureBoat, ensureThumb, storeArtId, storeKey, type StoreArtPiece, type StoreArtQueue } from '../assets/store-art-queue';
 import { pierPiece, pierSmallPieces, scrimPiece } from '../assets/store-pier-paint';
-import { STORE_CATEGORY, storeGearArt, storeShownBoat } from '../config/store-gear-config';
+import { STORE_CATEGORY, storeGearArt } from '../config/store-gear-config';
 import { STORE_BG, STORE_EQUIPPED_JA } from '../config/store-layout-config';
 import { GEAR_FITTED as Q, STAGE_AMBER, STAGE_BLUE, STAGE_COL, STAGE_H, STAGE_MS, STORE_ART_NAME, type GearGeo } from '../config/store-stage-config';
 import type { StoreItem } from '../core/store';
@@ -37,7 +37,6 @@ export class StoreGearStage {
   private readonly all: Phaser.GameObjects.GameObject[] = [];
   private readonly lamps: Phaser.GameObjects.Image[] = [];
   private boat?: StoreBoatView;
-  private oldBoat?: StoreBoatView;
   private crane?: StoreCrane;
   private leader?: Phaser.GameObjects.Rectangle;
   private fly?: Phaser.GameObjects.Image;
@@ -80,17 +79,16 @@ export class StoreGearStage {
     this.turn++;
     if (this.plate) this.host.scene.tweens.killTweensOf(this.plate);
     if (this.fly) this.host.scene.tweens.killTweensOf(this.fly);
-    for (const x of [this.boat, this.oldBoat, this.crane, this.fly, this.plateText, ...this.all]) x?.destroy();
+    for (const x of [this.boat, this.crane, this.fly, this.plateText, ...this.all]) x?.destroy();
     this.all.length = this.lamps.length = 0;
-    this.boat = this.oldBoat = this.crane = this.fly = undefined;
+    this.boat = this.crane = this.fly = undefined;
   }
 
   /** 選んだ品の絵に要る物（艇・艇の上の品・吊りの大きい絵） */
   private scenery(): StoreArtPiece[] {
     const { scene } = this.host;
     const it = this.items[this.sel]!;
-    const type = storeShownBoat(it);
-    return [...ensureBoat(scene, type), ...boatThumbs(type, { fitted: this.fitted(it), sel: pieceOf(it) }).map((id) => ensureThumb(scene, id)), ensureBig(scene, gearArtId(it))];
+    return [...ensureBoat(scene), ...boatThumbs({ fitted: this.fitted(it), sel: pieceOf(it) }).map((id) => ensureThumb(scene, id)), ensureBig(scene, gearArtId(it))];
   }
 
   /** 絵がそろった（fresh ＝ 今描けた → 地の色が薄れて現れる。作り直しの後は初めから濃い） */
@@ -118,7 +116,7 @@ export class StoreGearStage {
 
   private place(now: boolean): void {
     const it = this.items[this.sel]!;
-    const at = hangSpot(this.g, storeGearArt(it).fit, storeShownBoat(it));
+    const at = hangSpot(this.g, storeGearArt(it).fit);
     const fx = this.fx?.id === it.id ? this.fx : null;
     this.fx = null;
     const own = this.host.state.owned.includes(it.id);
@@ -126,7 +124,7 @@ export class StoreGearStage {
     const buy = on && fx !== null && fx.price > 0;
     // 作り直しの後の 1 回: 交換・装着は台から艇へ降ろす（付くまでは破線の輪だけ・台は空のまま）、外すは艇から台へ上げる
     const down = on && fx !== null;
-    this.dress(it, down ? 'bare' : on ? 'on' : 'preview', own && !buy, now);
+    this.dress(it, down ? 'bare' : on ? 'on' : 'preview', own && !buy);
     this.crane!.show(gearArtId(it), at, down ? 'empty' : on ? 'fitted' : 'goods', now);
     this.lead(at, own && !buy, now);
     this.tag(at, on && !down, now);
@@ -153,20 +151,10 @@ export class StoreGearStage {
     if (!now) tweens.add({ targets: p, alpha: 1, delay: STAGE_MS.slide * 0.6, duration: STAGE_MS.slide * 0.6, onUpdate: () => show(p.alpha) });
   }
 
-  /** 艇の装備の並び。艇の型が替わる時は、新しい艇を下に置いて前の艇を薄くする（途中で透けない） */
-  private dress(it: StoreItem, mode: BoatPieceMode, mine: boolean, now: boolean): void {
-    const { scene } = this.host;
-    const type = storeShownBoat(it);
-    if (this.boat?.type !== type) {
-      this.oldBoat?.destroy();
-      const old = (this.oldBoat = this.boat);
-      this.boat = new StoreBoatView(scene, this.g, type, Z.boat);
-      if (old && !now) {
-        old.root.setDepth(Z.boat + 1);
-        scene.tweens.add({ targets: old.root, alpha: 0, duration: STAGE_MS.fadeIn, onComplete: () => { old.destroy(); if (this.oldBoat === old) this.oldBoat = undefined; } });
-      }
-    }
-    this.boat!.show({ fitted: this.fitted(it), sel: pieceOf(it), mode, mine });
+  /** 艇の装備の並び */
+  private dress(it: StoreItem, mode: BoatPieceMode, mine: boolean): void {
+    this.boat ??= new StoreBoatView(this.host.scene, this.g, Z.boat);
+    this.boat.show({ fitted: this.fitted(it), sel: pieceOf(it), mode, mine });
   }
 
   /** 台から輪への細い縦の線 */
@@ -212,18 +200,17 @@ export class StoreGearStage {
         big.setVisible(true);
         return;
       }
-      this.dress(it, 'on', true, true);
+      this.dress(it, 'on', true);
       this.lead(at, true, true);
       this.tag(at, true, false);
       if (buy) this.landed(this.sel);
     } });
   }
 
-  /** 図の艇に付いている品（選んだ品を除く）。描き手の無い品（木箱）は、選んだ時だけ艇に見せる（種類ごとに同じ所へ重なるので） */
+  /** 図の艇に付いている品（選んだ品を除く。どの艇に積む品も同じ見本の艇に載せる）。描き手の無い品（木箱）は、選んだ時だけ艇に見せる（種類ごとに同じ所へ重なるので） */
   private fitted(sel: StoreItem): BoatPiece[] {
     const { state: s } = this.host;
-    const type = storeShownBoat(sel);
-    return this.items.filter((it) => it !== sel && s.owned.includes(it.id) && !s.off.includes(it.id) && it.boats.includes(type) && storeGearArt(it).art !== '').map(pieceOf);
+    return this.items.filter((it) => it !== sel && s.owned.includes(it.id) && !s.off.includes(it.id) && storeGearArt(it).art !== '').map(pieceOf);
   }
 }
 

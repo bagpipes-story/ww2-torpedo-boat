@@ -1,7 +1,7 @@
 // ストアの絵の列（v0.13.7。assets/store-art-queue）: 1 コマに 1 つ・仕事が無ければ update を聞かない・描き終わるまで鍵が無い・閉じれば残さない・大きい絵は今と前の 2 枚・交換 20 回で増えない・
 // 出ている絵は消さない・ストアを出れば全部消す。品の表の art はどれも描け、無い品は種類の木箱。
 import { beforeEach, describe, expect, it } from 'vitest';
-import { STORE_BOAT_IDS, STORE_CATS, STORE_GEAR_ART, storeGearArt } from '../src/config/store-gear-config';
+import { STORE_CATS, STORE_GEAR_ART, storeGearArt } from '../src/config/store-gear-config';
 import { gameData } from '../src/config/game-data';
 import { ART, ArtScene, type Piece } from './store-art-kit';
 
@@ -108,17 +108,16 @@ describe('品の絵', () => {
     }
   });
 
-  it('図の艇は艇 1 枚と部品のまとめの 2 つの仕事。艇を替えても部品は描き直さない', () => {
+  it('図の艇は艇 1 枚と部品のまとめの 2 つの仕事（いつも同じ 1 隻）。もう一度頼んでも描き直さない', () => {
     const s = new ArtScene();
     const q = new StoreArtQueue(s);
     let told = 0;
-    for (const [n, type] of STORE_BOAT_IDS.entries()) {
-      q.want(ensureBoat(s, type), () => told++);
-      expect(q.left).toBe(2);
-      s.frame(2);
-      expect(told).toBe(n + 1);
-      expect(s.keys().length).toBe(5 + 2 * (n + 1)); // 部品 5 枚と、艇ごとの艇と乗員
-    }
+    q.want(ensureBoat(s), () => told++);
+    expect(q.left).toBe(2);
+    s.frame(2);
+    expect([told, s.keys().length]).toEqual([1, 6]); // 艇・乗員・魚雷 2 種・開いた船腹・覆い
+    q.want(ensureBoat(s), () => told++);
+    expect([told, q.left]).toEqual([2, 0]);
     for (const t of s.map.values()) expect(t.context.bad, t.key).toEqual([]);
   });
 

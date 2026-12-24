@@ -3,7 +3,7 @@
 import { gameData } from '../src/config/game-data';
 import { getStoreCatalogue } from '../src/config/store-data';
 import {
-  STORE_BOAT_NAME, STORE_CATEGORY, STORE_CATS, STORE_CAT_JA, STORE_FITS_JA, STORE_GOAL_JA, STORE_STANDING_GUNS, STORE_WORKS_JA, storeCatIndex, storeMissionNoJa, storeShownBoat, storeShownBoatJa, storeStandingJa,
+  STORE_BOAT_NAME, STORE_CATEGORY, STORE_CATS, STORE_CAT_JA, STORE_FITS_JA, STORE_GOAL_JA, STORE_SAMPLE_JA, STORE_WORKS_JA, storeCatIndex, storeMissionNoJa,
 } from '../src/config/store-gear-config';
 import { STORE_CONFIRM_JA, STORE_HINT_JA, STORE_SAVE_FAILED_JA, STORE_TITLE_JA } from '../src/config/store-layout-config';
 import {
@@ -225,9 +225,7 @@ export function gearPage(W: number, en: boolean, s: StoreState, sel: number, o: 
     const w = Math.max(...lines.map((l) => est(l, N.px)));
     lines.forEach((l, i) => p.text(l, W - STAGE_M - w - N.padX + N.textDx, N.textY + i * N.lineH, N.px, { v: 'mid' }));
   } else {
-    const id = storeShownBoat(it);
-    const boat = STORE_BOAT_NAME[id];
-    const own = [en ? STORE_STAGE_EN.shown(boat) : storeShownBoatJa(boat), en ? STORE_STAGE_EN.standing(STORE_STANDING_GUNS[id]) : storeStandingJa(STORE_STANDING_GUNS[id])];
+    const own = en ? STORE_STAGE_EN.sample : STORE_SAMPLE_JA;
     const room = own.map((l, i) => captionRoom(g, W, p.text(l, g.boatX + 2, GEAR_CAPTION.y + i * GEAR_CAPTION.lineH, GEAR_CAPTION.px)));
     storeNoteLines(hint[0]!, [room[0]!, room[1]!], GEAR_CAPTION.px).forEach((l, i) => p.text(l, W - STAGE_M, GEAR_CAPTION.y + i * GEAR_CAPTION.lineH, GEAR_CAPTION.px, { align: 'right' }));
   }

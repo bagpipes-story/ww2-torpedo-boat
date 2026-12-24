@@ -4,7 +4,7 @@
 // 大きい品の絵は今の品と前の品だけ持つ（画面に出ている絵は消さない）。ストアを出る時に dropStoreTextures で全部消す（タブと作り直しでは消さない）。
 import type Phaser from 'phaser';
 import { RENDER_SCALE } from '../config/game-config';
-import type { StoreBoatId, StoreCat, StoreGearArt } from '../config/store-gear-config';
+import type { StoreCat, StoreGearArt } from '../config/store-gear-config';
 import {
   paintStoreBoat, paintStoreCrew, paintStoreDome, paintStoreHullCut, paintStoreTorp, STORE_BOAT_BOX, STORE_CREW_BOX, STORE_CUT_BOX, STORE_DOME_BOX, STORE_TORP_BOX, type StorePaintBox, type StoreTorpLook,
 } from './store-boat-paint';
@@ -15,7 +15,7 @@ const PREFIX = 'tex-store-';
 /** 描いている途中の Canvas の鍵の尾 */
 const DRAFT = '~';
 
-/** ストアの絵の鍵（pier・port・boat-us_elco80・thumb-gun_37mm …） */
+/** ストアの絵の鍵（pier・port・boat・thumb-gun_37mm …） */
 export function storeKey(name: string): string {
   return PREFIX + name;
 }
@@ -213,17 +213,17 @@ function shown(list: readonly Phaser.GameObjects.GameObject[], key: string): boo
   return false;
 }
 
-/** 艇に重ねる部品（どの艇でも同じ。大きさと基準の点は store-boat-parts の STORE_*_BOX。魚雷は torp-tube／long／short） */
-const TORPS: readonly StoreTorpLook[] = ['tube', 'long', 'short'];
+/** 艇に重ねる魚雷（torp-long／short。大きさと基準の点は store-boat-parts の STORE_*_BOX） */
+const TORPS: readonly StoreTorpLook[] = ['long', 'short'];
 function boxed(scene: Phaser.Scene, name: string, b: StorePaintBox, paint: (ctx: PenCtx) => void): StoreArtPiece {
   return storePiece(scene, name, b.w, b.h, SHARP_K, (ctx) => [() => paint(ctx)]);
 }
-/** 図の艇: boat-<艇>・crew-<艇>（金の縁の 2 人）と、torp-*・cut（開いた船腹）・dome（レーダーの覆い）。仕事は 2 つ */
-export function ensureBoat(scene: Phaser.Scene, type: StoreBoatId): StoreArtPiece[] {
+/** 図の艇（いつも同じ 1 隻）: boat・crew（金の縁の 2 人）と、torp-*・cut（開いた船腹）・dome（レーダーの覆い）。仕事は 2 つ */
+export function ensureBoat(scene: Phaser.Scene): StoreArtPiece[] {
   return [
-    boxed(scene, `boat-${type}`, STORE_BOAT_BOX, (ctx) => paintStoreBoat(ctx, type)),
+    boxed(scene, 'boat', STORE_BOAT_BOX, paintStoreBoat),
     ...storeTogether([
-      boxed(scene, `crew-${type}`, STORE_CREW_BOX, (ctx) => paintStoreCrew(ctx, type)),
+      boxed(scene, 'crew', STORE_CREW_BOX, paintStoreCrew),
       ...TORPS.map((look) => boxed(scene, `torp-${look}`, STORE_TORP_BOX, (ctx) => paintStoreTorp(ctx, look))),
       boxed(scene, 'cut', STORE_CUT_BOX, paintStoreHullCut),
       boxed(scene, 'dome', STORE_DOME_BOX, paintStoreDome),

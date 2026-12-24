@@ -8,7 +8,6 @@ vi.mock('../src/ui/store-label', async () => { const k = await import('./store-g
 vi.mock('../src/ui/menu-ui', async () => ({ MenuButton: (await import('./store-gear-kit')).KitButton }));
 vi.mock('../src/assets/store-art-queue', async () => ({
   STORE_THUMB_W: 152, storeKey: (n: string) => `tex-store-${n}`, StoreArtQueue: (await import('./store-gear-kit')).KitQueue, ensureThumb: (_s: unknown, id: string) => ({ key: `thumb-${id}`, jobs: [] }),
-  ensureBoat: (_s: unknown, t: string) => [{ key: `boat-${t}`, jobs: [] }],
 }));
 vi.mock('../src/assets/store-spark-art', () => ({ STORE_GLOW_PX: 128, ensureSparks: () => ({ glow: 'glow', spark: 'spark' }) }));
 vi.mock('../src/assets/store-gear-misc', () => ({ STORE_GLYPH_UNITS: 26, storeGlyphKey: (c: string) => c }));
@@ -346,12 +345,11 @@ describe('種類の帯・絵の上の払い・約束', () => {
     const toggle = open({ sel: 0, state: { owned: ['fuel_tank'] }, fx: { id: 'fuel_tank', price: 0 } });
     expect([stages[2]!.fx, toggle.spends]).toEqual([{ id: 'fuel_tank', price: 0 }, []]);
   });
-  it('初めの絵の頼み: 見える札の絵が、隠れた札とほかの艇より先', () => {
+  it('初めの絵の頼み: 見える札の絵が、隠れた札より先', () => {
     const k = open({ n: 30, sel: 2 });
     const thumbs = KitQueue.wants.filter((x) => x.startsWith('thumb-'));
     expect(thumbs).toHaveLength(30);
     expect(thumbs.slice(0, k.v.strip.geo.k)).toContain('thumb-torp_mk13');
-    expect(KitQueue.wants.slice(-2)).toEqual(['boat-us_elco80', 'boat-us_elco77']);
   });
   it('説明: 装着中は青・まだは琥珀、ご褒美のまだの札だけ金の条件・見出しは種類の名だけ（n/m は持っている数にしか使わない）・任務の id は番号で。閉じる時に聞き手を全部外す', () => {
     const k = open({ sel: 0, state: { owned: ['fuel_tank'] } });
@@ -359,7 +357,7 @@ describe('種類の帯・絵の上の払い・約束', () => {
     expect(k.infos[0]!['warn']).toBeUndefined();
     k.v.show(8);
     expect(k.infos[1]).toMatchObject({ meta: '乗員', accent: '#ffe0a8', warn: k.list[8]!.subJa, warnColor: '#ffd76a' });
-    expect(facts[0]!.slice(1)).toEqual(['us_elco80', true]);
+    expect(facts[0]!.slice(1)).toEqual([true]);
     k.v.show(7);
     expect(k.infos[2]!['text']).not.toMatch(/us_\d/);
     k.v.show(8);

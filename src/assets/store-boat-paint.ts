@@ -1,8 +1,7 @@
-// ストアの艇の絵（v0.13.7）: 桟橋に着けた米の PT を横から（艇首は右）。形の表は store-boat-plan。艇の絵は 1 種類に 1 回だけ描き、装備は別の小さい絵（store-boat-parts と品の絵）を
+// ストアの艇の絵（v0.13.7）: 桟橋に着けた米の PT を横から（艇首は右）。形の表は store-boat-plan。艇の絵は 1 回だけ描き、装備は別の小さい絵（store-boat-parts と品の絵）を
 // 付く所へ重ねる＝装備を替えても描き直さない。単位は艇の長さ 800・原点は艇尾の喫水線（STORE_BOAT_BOX の (ox, oy)）。Phaser なし。
-import type { StoreBoatId } from '../config/store-gear-config';
-import { BOAT_PLANS, type BoatPlan } from './store-boat-plan';
-import { STORE_BOAT_BOX, STORE_RACK_X, man, rackTorpedo, storeDeckTilt, storeSheer, tube } from './store-boat-parts';
+import { BOAT_PLAN, type BoatPlan } from './store-boat-plan';
+import { STORE_BOAT_BOX, STORE_RACK_X, man, rackTorpedo, storeDeckTilt, storeSheer } from './store-boat-parts';
 import { COOL_RIM, INK, MAT, WORK_LAMP, box, dot, flatG, glow, line, mix, poly, posterRng, rgba, rod, rr, type PenCtx, type Pt } from './store-pen';
 
 export * from './store-boat-parts';
@@ -23,11 +22,24 @@ function mast(ctx: PenCtx): void {
   line(ctx, [[452, -140], [442, -244]], 0x9db4c8, 1.2, 0.45);
 }
 
-/** 銃座（丸い囲いと連装の銃・中の 1 人） */
+/**
+ * 銃座（丸い囲いと連装の 12.7mm・中の 1 人）。艇の標準の機銃で、どの品を選んでも同じに見える（v0.13.9。ユーザーの実機の言葉「機銃があったりなかったりするので改善してください。」）:
+ * 奥と手前の 2 挺を太く（機関部・穴の開いた筒・細い銃身と先）、灯りの縁をはっきり描く
+ */
 function tub(ctx: PenCtx, x: number, y: number, d: 1 | -1, house: number): void {
-  man(ctx, x - d * 3, -(y + 16), 0.78);
-  for (const q of [0, 4.5]) line(ctx, [[x + d * 4, -(y + 40 + q)], [x + d * 50, -(y + 52 + q)]], 0x28323c, 2.8);
-  line(ctx, [[x + d * 4, -(y + 46)], [x + d * 50, -(y + 58)]], 0xffd9a0, 1, 0.45);
+  man(ctx, x - d * 11, -(y + 21), 0.8);
+  const at = (s: number, up: number): Pt => [x + d * s, -(y + 37 + up + s * 0.24)]; // 銃の線の上の点（先へ行くほど上がる）
+  for (const [up, near] of [[7, false], [0, true]] as const) {
+    const steel = near ? 0x3d4a57 : 0x27313b;
+    line(ctx, [at(-3, up), at(15, up)], 0x0b1118, 9.4, 1, 'butt'); // 機関部
+    line(ctx, [at(-2, up), at(14, up)], steel, 7.4, 1, 'butt');
+    line(ctx, [at(14, up), at(54, up)], 0x0b1118, 6.2, 1, 'butt'); // 筒
+    line(ctx, [at(14, up), at(53, up)], mix(steel, WORK_LAMP, 0.12), 4.6, 1, 'butt');
+    line(ctx, [at(53, up), at(69, up)], 0x0b1118, 3.8);
+    line(ctx, [at(53, up), at(68, up)], mix(steel, WORK_LAMP, 0.25), 2.4);
+    for (let s = 19; s < 52; s += 6) dot(ctx, at(s, up)[0], at(s, up)[1], 1.1, 0x0b1118, 0.9);
+    line(ctx, [at(-2, up + 2.9), at(52, up + 1.9)], 0xffdcae, 1.1, near ? 0.85 : 0.45, 'butt');
+  }
   const g = ctx.createLinearGradient(x - 19, 0, x + 19, 0);
   g.addColorStop(0, rgba(mix(house, INK, 0.4), 1));
   g.addColorStop(0.28, rgba(mix(house, WORK_LAMP, 0.42), 1));
@@ -169,8 +181,8 @@ function deck(ctx: PenCtx): void {
 }
 
 /** 艇（装備なし）。ctx は STORE_BOAT_BOX の左上が原点 */
-export function paintStoreBoat(ctx: PenCtx, type: StoreBoatId): void {
-  const p = BOAT_PLANS[type];
+export function paintStoreBoat(ctx: PenCtx): void {
+  const p = BOAT_PLAN;
   ctx.save();
   ctx.translate(STORE_BOAT_BOX.ox, STORE_BOAT_BOX.oy);
   mast(ctx);
@@ -181,15 +193,13 @@ export function paintStoreBoat(ctx: PenCtx, type: StoreBoatId): void {
     ctx.translate(x + 14, -storeSheer(x + 14) - 4);
     ctx.rotate(-storeDeckTilt(x));
     ctx.scale(0.94, 0.94);
-    if (p.tubes) tube(ctx);
-    else rackTorpedo(ctx, false);
+    rackTorpedo(ctx, false);
     ctx.restore();
   }
-  for (const [x, y, d, far] of p.tubs) if (far) tub(ctx, x, y, d, mix(p.house, INK, 0.25));
   for (const [x, y, k] of p.men) man(ctx, x, -y, k);
   house(ctx, p);
   poly(ctx, up(p.screen), rgba(0x9fd0f0, 0.34), rgba(0xcfe6f8, 0.55), 1);
-  for (const [x, y, d, far] of p.tubs) if (!far) tub(ctx, x, y, d, p.house);
+  for (const [x, y, d] of p.tubs) tub(ctx, x, y, d, p.house);
   deck(ctx);
   hull(ctx, p);
   ctx.restore();

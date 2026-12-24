@@ -163,6 +163,7 @@
    "STORE_GAIN_JA": "0b64728a9bccf9e2",
    "STORE_GOAL_JA": "1915cee3ecc898b1",
    "STORE_NEXT_JA": "a78e663fd0f29ce9",
+   "STORE_SAMPLE_JA": "ef5721dcf9c3f6e9",
    "STORE_WORKS_JA": "80ff1248c4876a46"
   },
   "config/store-layout-config.ts": {

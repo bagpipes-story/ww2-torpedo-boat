@@ -21,8 +21,7 @@ export const STORE_STAGE_EN = {
   fits: 'Fits',
   next: 'Next',
   goal: 'Next goal',
-  shown: (boat: string): string => `Shown: ${boat}`,
-  standing: (guns: readonly string[]): string => (guns.length === 0 ? '(no standard heavy gun)' : `(${guns.join(' and ')} standard)`),
+  sample: ['Sample boat', '(shows fitted gear only)'] as readonly [string, string],
 } as const;
 
 /** 効きの数の名と単位（STORE_GAIN_JA の英語） */

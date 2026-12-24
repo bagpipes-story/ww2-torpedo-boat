@@ -10,7 +10,8 @@ import { STORE_GEAR_PAINTERS, paintStoreGear } from '../src/assets/store-gear-pa
 import { ensureStoreGlyphs, paintCrate, paintStoreGlyph, storeGlyphKey } from '../src/assets/store-gear-misc';
 import { GEAR_BOX_H, GEAR_BOX_W, GEAR_FLOOR, dropPenScratch, type PenCtx } from '../src/assets/store-pen';
 import { gameData } from '../src/config/game-data';
-import { STORE_BOAT_IDS, STORE_CATS, STORE_FIT_BY_CAT, STORE_GEAR_ART, storeGearArt } from '../src/config/store-gear-config';
+import { BOAT_PLAN } from '../src/assets/store-boat-plan';
+import { STORE_CATS, STORE_FIT_BY_CAT, STORE_GEAR_ART, storeGearArt } from '../src/config/store-gear-config';
 import type { StoreItem } from '../src/core/store';
 
 const ITEMS = gameData.store.items as unknown as readonly StoreItem[];
@@ -164,15 +165,19 @@ describe('種類の印', () => {
 });
 
 describe('艇の絵と、艇に重ねる小さい絵', () => {
-  it.each(STORE_BOAT_IDS)('%s: 箱の内で、互いに違う形', (type) => {
-    const f = check(type, (c) => paintStoreBoat(c, type), STORE_BOAT_BOX.w, STORE_BOAT_BOX.h, 1);
-    for (const o of STORE_BOAT_IDS) if (o !== type) expect(run((c) => paintStoreBoat(c, o)).log).not.toEqual(f.log);
+  it('図の艇は箱の内・いつも同じ 1 枚・連装の機銃の銃座 2 つは艇の絵の中（操舵室の前と後ろ。品を選び替えても消えない）', () => {
+    const f = check('boat', paintStoreBoat, STORE_BOAT_BOX.w, STORE_BOAT_BOX.h, 1);
+    expect(run(paintStoreBoat).log).toEqual(f.log);
+    expect(BOAT_PLAN.tubs.map(([, , d]) => d)).toEqual([-1, 1]);
+    const house = BOAT_PLAN.blocks.flat().map(([x]) => x);
+    expect(BOAT_PLAN.tubs[0]![0]).toBeLessThan(Math.min(...house));
+    expect(BOAT_PLAN.tubs[1]![0]).toBeGreaterThan(BOAT_PLAN.men[1]![0]);
   });
-  it('魚雷（発射管・Mk 8・Mk 13）・船腹・覆い・乗員は自分の箱の内', () => {
-    for (const look of ['tube', 'long', 'short'] as const) check(look, (c) => paintStoreTorp(c, look), STORE_TORP_BOX.w, STORE_TORP_BOX.h, 1);
+  it('魚雷（Mk 8・Mk 13）・船腹・覆い・乗員は自分の箱の内', () => {
+    for (const look of ['long', 'short'] as const) check(look, (c) => paintStoreTorp(c, look), STORE_TORP_BOX.w, STORE_TORP_BOX.h, 1);
     check('cut', paintStoreHullCut, STORE_CUT_BOX.w, STORE_CUT_BOX.h, 1);
     check('dome', paintStoreDome, STORE_DOME_BOX.w, STORE_DOME_BOX.h, 1);
-    for (const t of STORE_BOAT_IDS) check(`crew ${t}`, (c) => paintStoreCrew(c, t), STORE_CREW_BOX.w, STORE_CREW_BOX.h, 1);
+    check('crew', paintStoreCrew, STORE_CREW_BOX.w, STORE_CREW_BOX.h, 1);
   });
   it('付く所が艇に合う: 甲板の物は甲板の縁から 6 の内・開いた船腹は喫水線と甲板の間・乗員の輪に艦橋の 2 人', () => {
     const deck = Object.entries(STORE_GEAR_ART).filter(([, a]) => a.fit.w > 0 && !a.fit.cut && !a.fit.look);
@@ -184,7 +189,7 @@ describe('艇の絵と、艇に重ねる小さい絵', () => {
       expect(a.fit.cy + 23, id).toBeLessThanOrEqual(storeSheer(a.fit.x) + 2);
     }
     const ring = STORE_GEAR_ART.crew_veteran!.fit;
-    const spot = storeCrewSpot('us_elco80');
+    const spot = storeCrewSpot();
     expect(Math.abs(spot.x - ring.x)).toBeLessThan(ring.rx / 2);
     expect(spot.y + 20).toBeGreaterThan(ring.cy - ring.ry);
     expect(spot.y + 20).toBeLessThan(ring.cy + ring.ry);

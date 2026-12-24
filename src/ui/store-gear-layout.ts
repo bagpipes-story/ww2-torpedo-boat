@@ -1,6 +1,6 @@
 // ストアの「艇の装備」の絵の置き方（v0.13.7。純粋・Phaser なし＝tests/store-gear-place が node で読む）: 吊る品の台車の x と床の y・艇の上の輪への引き出し線・効く任務の絵の切り抜き。
-import { BOAT_PLANS } from '../assets/store-boat-plan';
-import type { StoreBoatId, StoreFit } from '../config/store-gear-config';
+import { BOAT_PLAN } from '../assets/store-boat-plan';
+import type { StoreFit } from '../config/store-gear-config';
 import { STAGE_M, type GearGeo } from '../config/store-stage-config';
 
 /** 台の半分の幅（品の絵の幅の割合） */
@@ -17,7 +17,7 @@ const PALLET = { over: 8, plank: 9, h: 16 } as const;
 const MEN = { half: 8.4, h: 47, gapX: 8, gapY: 4 } as const;
 /** これより短い引き出し線は傷に見えるので引かない */
 export const LEADER_MIN = 24;
-/** 艇の下の左右の一言を行に切る時の、間の下限（今の品の艇はどれも 32 px 以上離れる＝tests/store-gear-place） */
+/** 艇の下の左右の一言を行に切る時の、間の下限（今の文は 32 px 以上離れる＝tests/store-gear-place） */
 const CAPTION_GAP = 16;
 
 export interface HangSpot {
@@ -37,8 +37,8 @@ export interface HangSpot {
 }
 
 /** 艦橋の 2 人の影の左右と上（論理 px） */
-export function storeMenBox(g: GearGeo, type: StoreBoatId): { x0: number; x1: number; top: number } {
-  const { men } = BOAT_PLANS[type];
+export function storeMenBox(g: GearGeo): { x0: number; x1: number; top: number } {
+  const { men } = BOAT_PLAN;
   const k = g.boatK;
   return {
     x0: g.boatX + Math.min(...men.map(([x, , s]) => x - MEN.half * s)) * k, x1: g.boatX + Math.max(...men.map(([x, , s]) => x + MEN.half * s)) * k, top: g.boatY - Math.max(...men.map(([, y, s]) => y + MEN.h * s)) * k,
@@ -49,7 +49,7 @@ export function storeMenBox(g: GearGeo, type: StoreBoatId): { x0: number; x1: nu
  * 品を吊る所: 低い所へ付く品は輪の真上、檣の上へ付く品は横。台が艦橋の 2 人に掛かる時は、付く所の側へ寄せて 2 人の脇へ外す。左右の限りで寄せ切れなければ（狭い画面の艇首の側）、少し小さくして脇に収めるか、
  * 2 人の頭の上へ上げるか、絵の大きい方
  */
-export function hangSpot(g: GearGeo, f: StoreFit, type: StoreBoatId): HangSpot {
+export function hangSpot(g: GearGeo, f: StoreFit): HangSpot {
   const k = g.boatK;
   const mx = g.boatX + f.x * k;
   const my = g.boatY - f.cy * k;
@@ -63,7 +63,7 @@ export function hangSpot(g: GearGeo, f: StoreFit, type: StoreBoatId): HangSpot {
     return { x: Math.max(g.hangX0 + half, Math.min(g.hangX1 - half, want)), floor, w, half };
   };
   let p = at(tall ? g.floorMax : Math.min(g.floorMax, my - ry - 24), g.bigW);
-  const men = storeMenBox(g, type);
+  const men = storeMenBox(g);
   const pad = MEN.gapX + PALLET.over;
   if (p.x + p.half + pad > men.x0 && p.x - p.half - pad < men.x1 && p.floor + PALLET.h + MEN.gapY > men.top) {
     const s = p.x < (men.x0 + men.x1) / 2 ? -1 : 1;
