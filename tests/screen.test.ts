@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { landscapeSize, logicalWidthFor, renderScaleFor, screenBoxFor } from '../src/core/screen';
+import { landscapeSize, logicalWidthFor, renderScaleFor, screenBoxFor, shortViewPx } from '../src/core/screen';
 
 // iPhone 15 の CSS px（横 852 × 393）と safe-area（横: 左右 59・下 21、縦: 上 59・下 34）
 const LAND = { top: 0, right: 59, bottom: 21, left: 59 };
@@ -8,6 +8,14 @@ const PORT = { top: 59, right: 0, bottom: 34, left: 0 };
 const W = (w: number, h: number): number => logicalWidthFor(w, h, 720, 1280, 1584, 8);
 
 describe('画面の枠と論理幅（v0.5.1 実機 1 回目。core/screen）', () => {
+  it('短く開いた画面（v0.13.13）: 上の帯の分だけ足りない時だけ足りない px・足りている・端数・キーボードほど大きい差は 0。screen は向きに依らない', () => {
+    expect(shortViewPx(852, 334, 393, 852)).toBe(59);
+    expect(shortViewPx(393, 793, 393, 852)).toBe(59);
+    expect(shortViewPx(852, 393, 393, 852)).toBe(0);
+    expect(shortViewPx(852, 390, 393, 852)).toBe(0);
+    expect(shortViewPx(852, 180, 393, 852)).toBe(0);
+    expect(shortViewPx(393, 852, 852, 393)).toBe(0);
+  });
   it('枠: 左右と上の safe-area を引き、下（ホームバー）は引かない。iPhone 15 横で (59, 0) から 734 × 393', () => {
     expect(screenBoxFor(852, 393, LAND)).toEqual({ left: 59, top: 0, width: 734, height: 393 });
     expect(screenBoxFor(852, 393, { top: 0, right: 0, bottom: 0, left: 0 })).toEqual({ left: 0, top: 0, width: 852, height: 393 });
