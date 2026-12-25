@@ -177,8 +177,8 @@ describe('駆逐艦の補強（v0.10.3 S2）', () => {
 });
 
 describe('編成の画面の「装備」の文（config/raid-menu-config）', () => {
-  it('題（28 px）と 2 行目（20 px。3 品の短い名・デフォルトの語）は幅 420 の余白の内', () => {
-    const inner = RAID_MENU_LOADOUT_W - 64;
+  it('題（24 px）と 2 行目（18 px。3 品の短い名・デフォルトの語）は幅 300 の余白の内', () => {
+    const inner = RAID_MENU_LOADOUT_W - 32;
     expect(RAID_MENU_LOADOUT_SUB_MAX_PX).toBe(inner);
     for (const t of [BRIEF_LOADOUT_CUSTOM_JA, BRIEF_LOADOUT_DEFAULT_JA]) expect(textWidthPx(t, RAID_MENU_LOADOUT_PX), t).toBeLessThanOrEqual(inner);
     expect(textWidthPx(RAID_MENU_LOADOUT_DEFAULT_SUB_JA, RAID_MENU_LOADOUT_SUB_PX)).toBeLessThanOrEqual(inner);

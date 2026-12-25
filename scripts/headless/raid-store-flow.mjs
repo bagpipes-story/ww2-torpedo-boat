@@ -114,7 +114,7 @@ async function mainFlow() {
     return { title, tapped, menu: window.__hl.active('RaidMenu'), texts: window.__flow.texts('RaidMenu') };
   }, F);
   check(m1.title.includes('ストア') && m1.title.includes('殴り込み'), 'Title: 左上に「ストア」と「殴り込み」');
-  check(m1.tapped && m1.menu && ['編成（手持ち: 隊 1・駆逐艦 0 隻）', '1 隊（3 隻）', '味方を足す', '所持 50,000 点'].every((s) => m1.texts.includes(s)) && m1.texts.filter((s) => s === '未配備').length === 4 && !m1.texts.includes('装備: カスタム'), '編成の画面: 手持ち 1 隊・ドック 4 つとも未配備・「味方を足す」（所持 50,000 点）・装備の品が無いので「装備」は無い（v0.10.3）');
+  check(m1.tapped && m1.menu && ['友軍艦 まだ配備していない', '魚雷艇 1 隊（3 隻）', '味方を足す', '所持 50,000 点'].every((s) => m1.texts.includes(s)) && m1.texts.filter((s) => s === '未配備').length === 4 && !m1.texts.includes('装備: カスタム'), '編成の画面: 手持ち 1 隊・ドック 4 つとも未配備・「味方を足す」（所持 50,000 点）・装備の品が無いので「装備」は無い（v0.10.3）');
   await shot(page, 'menu-before');
 
   // 2) 「味方を足す」→ ストアの殴り込みのタブ（右上「← 編成」）→ 第 2 隊・第 3 隊・第 1 ドックへ配備・駆逐艦の遠距離雷撃を交換（桟橋は同じ所のまま次の隊へ）
@@ -162,7 +162,7 @@ async function mainFlow() {
     window.__flow.run(40, f);
     return { toAlly, back, menu: window.__hl.active('RaidMenu'), texts: window.__flow.texts('RaidMenu') };
   }, F);
-  check(t2.toAlly && t2.back && t2.menu && ['編成（手持ち: 隊 3・駆逐艦 1 隻 ・ 補強: 遠距離雷撃）', '3 隊（9 隻）', '駆逐艦', '所持 3,500 点'].every((s) => t2.texts.includes(s)), `「← 編成」: 手持ち 3 隊・駆逐艦 1・補強（初めての出撃は全部）（${t2.texts.filter((s) => /隊|駆逐艦|所持/.test(s)).join(' / ')}）`);
+  check(t2.toAlly && t2.back && t2.menu && ['友軍艦 1 隻 ・ 遠距離雷撃', '魚雷艇 3 隊（9 隻）', '駆逐艦', '所持 3,500 点'].every((s) => t2.texts.includes(s)), `「← 編成」: 手持ち 3 隊・駆逐艦 1・補強（初めての出撃は全部）（${t2.texts.filter((s) => /隊|駆逐艦|所持/.test(s)).join(' / ')}）`);
   check(['装備: カスタム', '機関'].every((s) => t2.texts.includes(s)), '編成の画面の左下に「装備: カスタム」（2 行目は効く品「機関」。初めはカスタム）');
   await shot(page, 'menu-after-buy');
 
@@ -207,7 +207,7 @@ async function mainFlow() {
     })();
     return { tapped, menu, toTitle, toStore, tab: sc.tab, back: sc.backKey, texts: window.__flow.texts('Store'), stored };
   }, F);
-  check(q1.tapped && q1.menu.includes(`所持 ${(3500 + want).toLocaleString('en-US')} 点`) && q1.menu.includes('3 隊（9 隻）'), '「編成へ」: 財布に夜の点・編成は 3 隊のまま');
+  check(q1.tapped && q1.menu.includes(`所持 ${(3500 + want).toLocaleString('en-US')} 点`) && q1.menu.includes('魚雷艇 3 隊（9 隻）'), '「編成へ」: 財布に夜の点・編成は 3 隊のまま');
   check(q1.toTitle && q1.toStore && q1.tab === 'gear' && q1.back === 'Title' && q1.texts.includes('← 任務一覧'), `Title の「ストア」: 艇の装備のタブ・「← 任務一覧」（${q1.tab} ${q1.back}）`);
   check(q1.stored[0] === null && q1.stored[1] === null, 'localStorage は書かない（財布と面の進みは ?debug の写し）');
   check(errors.length === 0, `ページのエラー 0（${errors.length}）${errors.slice(0, 3).join(' | ')}`);
@@ -321,7 +321,7 @@ async function docksFlow(lang) {
     window.__game.scene.getScene('Store').scene.start('RaidMenu', {});
     window.__flow.run(40, f);
     const menu = window.__game.scene.getScene('RaidMenu');
-    const dock = menu.dockBtns[0].titleText ? menu.dockBtns[0].titleText.text : null;
+    const dock = window.__flow.named('RaidMenu', 'raid-dock-1-class');
     const tiers = menu.dockTiers.slice();
     const tapped = window.__flow.tap('RaidMenu', en ? 'Sortie' : '出撃');
     for (let i = 0; i < 80 && !(window.__hl.battle() && window.__hl.active('RaidHud')); i++) window.__hl.frame(0);

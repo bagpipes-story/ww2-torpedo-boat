@@ -93,6 +93,13 @@ function raidAirSetup(data: GameData, rules: RaidRules, n: number, timeScale: nu
   };
 }
 
+/** 面の夜に飛び立つ敵の水上機の数（無い面は 0。編成の画面の「気を付ける事」。v0.13.11） */
+export function raidStagePlanes(data: GameData, rules: RaidRules, n: number): number {
+  const base = rules.stages[Math.min(n, rules.stages.length) - 1]!;
+  const fp = raidStageRule(rules, n, getEnemyRecord(data, base.flagship.enemyId).torpedo_hits_to_sink).floatplanes;
+  return fp === null ? 0 : raidSortieShips(fp).length;
+}
+
 /** data と面 → 1 夜の設定（夜ごとに変わらない。編成と seed は createRaidWorld へ）。rules を渡せば検査を繰り返さない */
 export function buildRaidSetup(data: GameData, stage = 1, checked?: RaidRules): RaidSetup {
   const rules = checked ?? validateRaid(data);

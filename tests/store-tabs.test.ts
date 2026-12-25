@@ -1,4 +1,4 @@
-// v0.10.2: ストアのタブ「艇の装備」「殴り込みの味方」（config/store-layout-config・ui/store-entries・scenes/store-scene）と編成の画面の「味方を足す」（config/raid-menu-config）・
+// v0.10.2: ストアのタブ「艇の装備」「殴り込みの味方」（config/store-layout-config・ui/store-entries・scenes/store-scene）・
 // 結果の板のストアの行（ui/raid-lines の raidStoreLineJa）を論理幅 1,280〜1,584 の 8 刻みの全部で確かめる。艇の装備のタブの中身は v0.9.2 と同じ（札・状態・主ボタン）。
 // menu-config・game-config は DOM を読むので import しない（DOM の側の値はソースを読んで結ぶ＝tests/store-layout と同じ）。
 // v0.10.3（ユーザーの決め U-A9）: 味方のタブは 8 品（3 番艦と駆逐艦の補強 2 つ）＝76 px の 4 段（下の段に補強）。
@@ -11,10 +11,6 @@ import { describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
 import { getRaidAllyCatalogue } from '../src/config/raid-store-data';
 import { RAID_END_LINE_GAP, RAID_END_LINE_PX, RAID_END_PANEL_TOP_Y, RAID_END_PANEL_W, RAID_END_TITLE_PX } from '../src/config/raid-hud-config';
-import {
-  RAID_MENU_LOADOUT_DEFAULT_SUB_JA, RAID_MENU_LOADOUT_PX, RAID_MENU_LOADOUT_SUB_MAX_PX, RAID_MENU_LOADOUT_SUB_PX, RAID_MENU_STORE_JA, RAID_MENU_STORE_PX, RAID_MENU_STORE_SUB_PX,
-  raidMenuForceRects, raidMenuLoadoutRect, raidMenuSortieRect, raidMenuStoreRect,
-} from '../src/config/raid-menu-config';
 import { getStoreCatalogue } from '../src/config/store-data';
 import { STORE_BACK_JA, STORE_BACK_RAID_JA, STORE_HINT_JA, STORE_TAB_ALLY_JA, STORE_TAB_GEAR_JA, type Rect } from '../src/config/store-layout-config';
 import { STAGE_BACK_PX, STAGE_TAB_PX, STAGE_TAB_SUB_PX, stageBackRect, stageTabRect, stageWalletRect } from '../src/config/store-stage-config';
@@ -23,7 +19,7 @@ import { getRaidRules } from '../src/config/raid-data';
 import { emptyStoreState, type StoreState } from '../src/core/store';
 import { storeAllyHintJa, storeEntriesOf, storeEntryAction, storeEntryState } from '../src/ui/store-entries';
 import { storeMainAction, storeTabSubs } from '../src/ui/store-scene-parts';
-import { storeCardState, walletJa } from '../src/ui/store-texts';
+import { storeCardState } from '../src/ui/store-texts';
 import { raidEndPanelLines, raidStoreLineJa } from '../src/ui/raid-lines';
 import type { RaidEndNote } from '../src/core/raid-progress';
 import { RAID_SETUP, raidWorld } from './raid-kit';
@@ -32,7 +28,6 @@ import { textWidthPx } from './pt-ui-kit';
 const src = (f: string): string => readFileSync(join(__dirname, '..', 'src', f), 'utf8');
 const numConst = (file: string, name: string): number => Number(new RegExp(`(?:export )?const ${name} = (\\d+);`).exec(src(file))![1]);
 const HUD_MARGIN = numConst('config/game-config.ts', 'HUD_MARGIN');
-const MENU_PAD_X = numConst('config/menu-config.ts', 'MENU_PAD_X');
 const RESULT_BUTTON_H = numConst('config/menu-config.ts', 'RESULT_BUTTON_H');
 const WIDTHS: number[] = [];
 for (let w = 1280; w <= 1584; w += 8) WIDTHS.push(w);
@@ -237,21 +232,7 @@ describe('艇の装備のタブ（v0.9.2 と同じ中身）', () => {
   });
 });
 
-describe('編成の画面の「味方を足す」と結果の板のストアの行', () => {
-  it('「出撃」の左 16・同じ高さ・左下の「装備」（v0.10.3）と 24 以上離れ・編成の段と重ならない・題と 2 行目（所持 999,999 点）が余白の内', () => {
-    for (const w of WIDTHS) {
-      const s = raidMenuSortieRect(w);
-      const b = raidMenuStoreRect(w);
-      const l = raidMenuLoadoutRect(w);
-      expect([b.y, b.h, s.x - (b.x + b.w), b.w], `${w}`).toEqual([s.y, s.h, 16, 280]);
-      expect([l.x, l.y, l.w, l.h], `${w}`).toEqual([64, s.y, 420, s.h]);
-      expect(b.x - (l.x + l.w), `${w}`).toBeGreaterThanOrEqual(24);
-      for (const g of [0, 1]) for (const r of [b, l]) expect(overlap(raidMenuForceRects(g).card, r) || overlap(raidMenuForceRects(g).next, r) || overlap(raidMenuForceRects(g).prev, r), `${w} ${g}`).toBe(false);
-    }
-    expect(raidMenuStoreRect(1280).x - (raidMenuLoadoutRect(1280).x + raidMenuLoadoutRect(1280).w)).toBe(156);
-    expect(textWidthPx(RAID_MENU_STORE_JA, RAID_MENU_STORE_PX)).toBeLessThanOrEqual(280 - 2 * MENU_PAD_X);
-    expect(textWidthPx(walletJa(999_999), RAID_MENU_STORE_SUB_PX)).toBeLessThanOrEqual(280 - 2 * MENU_PAD_X);
-  });
+describe('結果の板のストアの行（編成の画面の「味方を足す」の置き方は tests/raid-menu-view）', () => {
   it('ストアの行の文（任務の Result と同じ語）と、7 行の板の下端（画面の内）', () => {
     const n = { credited: 1530, granted: 0, total: 12345, saved: true, memory: false };
     expect(raidStoreLineJa(n)).toBe('ストア +1,530（計 12,345 点）');

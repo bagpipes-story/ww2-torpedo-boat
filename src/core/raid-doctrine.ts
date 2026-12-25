@@ -8,6 +8,7 @@
 // （wave_window_s）。Phaser 非依存・毎ステップ確保しない・乱数なし。stepRaidDoctrine は隊の 1 ステップの前に呼ぶ（sq.detected・sq.lit は前のステップの敵の目）。
 import { stepRaidDeadline } from './raid-deadline';
 import { RAID_DOCTRINE_ASSAULT, RAID_DOCTRINE_AUTO, RAID_DOCTRINE_DECOY_STEALTH, RAID_DOCTRINE_ENVELOP, RAID_DOCTRINE_IDS, RAID_DOCTRINE_WAVES, RAID_ROLE_ASSAULT, RAID_ROLE_DECOY, RAID_ROLE_FLANK, RAID_ROLE_STEALTH, raidDoctrineIndex } from './raid-data';
+import { raidAutoPick } from './raid-plan';
 import { RAID_FLAGSHIP, RAID_PH_APPROACH, RAID_PH_ATTACK, RAID_PH_ORBIT, type RaidSquad, type RaidWorld } from './raid-types';
 import { raidSquadTorpedoes } from './raid-units';
 import { bearingDeg } from './ship-ai';
@@ -27,18 +28,13 @@ export function raidSetDoctrine(w: RaidWorld, d: number): void {
   for (let i = 0; i < w.squads.length; i++) w.squads[i]!.detectedForS = 0;
 }
 
-/**
- * 自動の最初の選び（戦力と、出撃の前に分かる状況から）: 夜明けまで assault_below_s を切っていれば回り込む間が無いので強襲・2 隊以上で護衛が envelop_min_escorts 隻以上（厚い護衛）なら包囲連携・
- * ほかは陽動＋奇襲（1 隊なら奇襲）
- */
+/** 自動の最初の選び（規則は core/raid-plan の raidAutoPick＝編成の画面の作戦図と同じ関数）: まだ攻める隊と浮いている護衛を数えて渡す */
 function autoFirstPick(w: RaidWorld): number {
-  const au = w.setup.rules.doctrines.auto;
-  if (w.setup.stage.durationS - w.nowS < au.assaultBelowS) return RAID_DOCTRINE_ASSAULT;
   let active = 0;
   for (let i = 0; i < w.squads.length; i++) if (w.squads[i]!.leader >= 0 && w.squads[i]!.phase <= RAID_PH_ATTACK) active++;
   let escorts = 0;
   for (let i = 1; i < w.ships.length; i++) if (!w.ships[i]!.sinking) escorts++;
-  return active >= 2 && escorts >= au.envelopMinEscorts ? RAID_DOCTRINE_ENVELOP : RAID_DOCTRINE_DECOY_STEALTH;
+  return raidAutoPick(w.setup.stage.durationS - w.nowS, active, escorts, w.setup.rules.doctrines.auto);
 }
 
 /** 今効いている方針（自動なら自動が選んでいる方針） */

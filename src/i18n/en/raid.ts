@@ -181,23 +181,28 @@ export const RAID_MARK_EN = {
 
 /** 編成の画面（scenes/raid-menu-scene・ui/raid-menu-texts-en） */
 export const RAID_MENU_EN = {
-  title: 'Raid — Setup',
-  lead: 'Sink the flagship (battleship or heavy cruiser) to win. A win opens the next stage',
+  lead: 'Sink the flagship to open the next stage',
   back: '← Title',
   sortie: 'Sortie',
   addAllies: 'Add allies',
-  doctrineLabel: 'Doctrine (can also be changed on the pause screen)',
-  stageSub: (flagClass: string, hits: number, escorts: number, battleships: number, fleetKt: number, clock: string): string =>
-    `Flagship ${flagClass} (${hits} hits to sink)${SEP}${count(escorts, 'escort')}${battleships > 0 ? ` (${count(battleships, 'battleship')})` : ''}${SEP}${kt(fleetKt)}${SEP}Dawn in ${clock}`,
+  doctrineLabel: `Doctrine${SEP}can also be changed on the pause screen`,
+  meta: (n: number): string => `Raid stage ${n}`,
   won: 'Won',
-  notWon: 'Not won yet',
-  squads: (n: number, boats: number): string => `${count(n, 'squad')} (${boats} boats)`,
-  /** v0.13.1 S1: ドックの入り切り（題は艦の級の記号・2 行目はドックの番号） */
+  notWon: 'Open',
+  plus: '+',
+  flag: (flagClass: string): string => `Flagship ${flagClass}`,
+  flagship: 'Flagship',
+  decoy: 'Decoy',
+  /** 数の升（題は 2 行にならない短い語） */
+  stat: { hits: 'Hits to sink', escorts: 'Escorts', speed: 'Speed', dawn: 'Dawn in' } as const,
+  threat: { dawn: 'Dawn is close', radar: 'Enemy radar', planes: (n: number): string => count(n, 'enemy seaplane') } as const,
+  /** 魚雷艇と友軍艦の見出し */
+  squads: (n: number, boats: number, owned: number): string => `${count(n, 'PT squad')} (${boats} boats)${n < owned ? `${SEP}owned ${owned}` : ''}`,
+  ships: (n: number, owned: number, upgrades: string): string => (owned === 0 ? 'Allied ships: none based yet' : `${count(n, 'allied ship')}${n < owned ? `${SEP}owned ${owned}` : ''}${upgrades}`),
+  upgrades: (names: readonly string[], more: number): string => (names.length > 0 ? `${SEP}${names.join(', ')}${more > 0 ? ` +${more}` : ''}` : more > 0 ? `${SEP}${count(more, 'upgrade')}` : ''),
+  /** v0.13.1 S1: ドックの札の題（艦の級の記号）・まだのドック */
   dockClass: { dd: 'DD', cl: 'CL', ca: 'CA', bb: 'BB', av: 'AV' } as const,
   dockEmpty: 'Empty',
-  dockSub: (n: number): string => `Dock ${n}`,
-  owned: (squads: number, destroyers: number, upgrades: readonly string[], mixed = false, more = 0): string => {
-    const up = upgrades.length > 0 ? `${SEP}upgrades: ${upgrades.join(', ')}${more > 0 ? `, +${more} more` : ''}` : more > 0 ? `${SEP}${count(more, 'upgrade')}` : '';
-    return `Setup (owned: ${count(squads, 'squad')}${SEP}${count(destroyers, mixed ? 'ship' : 'destroyer')}${up})`;
-  },
+  /** 自動の札の 2 行目は方針の名だけ（一番長い「Decoy + Stealth」が 1,280 の札に 16 px で収まる） */
+  auto: (name: string): string => name,
 } as const;

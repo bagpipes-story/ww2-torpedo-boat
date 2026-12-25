@@ -78,15 +78,10 @@ export const RESULT_LIST_JA = '任務一覧';
 
 /**
  * 一時停止（v0.5.1 実機 1 回目。ホーム画面のアプリにはブラウザの「戻る」が無いので、任務の途中で一覧へ戻る道）。
- * 左の「一時停止」を押すと世界が止まり、この画面。右下「再開」（主ボタンの位置）、左下「任務をやめる」は 1 秒長押しで任務一覧へ（押し間違いで任務を捨てない）
+ * 左の「一時停止」を押すと世界が止まり、この画面。右下「再開」（主ボタンの位置）、左下「任務をやめる」は 1 秒長押しで任務一覧へ（押し間違いで任務を捨てない）。置き方と色は v0.13.12 から config/pause-config
  */
-export const PAUSE_DIM_ALPHA = 0.62;
 export const PAUSE_TITLE_JA = '一時停止';
-export const PAUSE_TITLE_Y = 200;
-export const PAUSE_TITLE_PX = 48;
-export const PAUSE_NOTE_JA = '任務は止まっています（夜明けの時計・敵・空襲・燃料も止まる）';
-export const PAUSE_NOTE_Y = 280;
-export const PAUSE_NOTE_PX = 22;
+export const PAUSE_NOTE_JA = '夜明けの時計・敵・空襲・燃料も止まっています';
 export const PAUSE_RESUME_JA = '再開';
 export const PAUSE_QUIT_JA = '任務をやめる';
 export const PAUSE_QUIT_SUB_JA = '1 秒長押しで任務一覧へ';
@@ -94,19 +89,5 @@ export const PAUSE_QUIT_HOLD_MS = 1000;
 /** 長押しの帯（警告の色）と太さ */
 export const PAUSE_QUIT_BAR_COLOR = 0xff8a7a;
 export const PAUSE_QUIT_BAR_H = 8;
-/** 下の HUD が透けて読みにくい所（上中央のビルド番号の行・2 つのボタン）に暗幕の上から敷く黒の濃さ（ヘッドレス確認: 「再開」の下に速力と魚雷ボタンが透けた） */
-export const PAUSE_BACKING_ALPHA = 0.85;
-/**
- * 一時停止の「音」ボタン（v0.7.1 S3。spec-v0710 §8）: 下の段の中央（左「任務をやめる」と右「再開」の間）。題は Title の「音」ボタンと同じ「音: オン」⇄「音: オフ」で、
- * 選んだ値も同じ（systems/sfx-settings）。論理幅 1280 で左右のボタンとの間は 136 px（tests/pause-sound）
- */
-export const PAUSE_SOUND_W = MENU_PRIMARY_W;
-export const PAUSE_SOUND_X = GAME_WIDTH / 2 - PAUSE_SOUND_W / 2;
-/**
- * 一時停止の「曲」ボタン（v0.7.2 S1。spec-v0720 §4.4・brief L16）: 「音」のすぐ上（同じ x・幅 320・高さ 96・間 16＝y 488〜584。下の段の 3 つはそのまま）。題は Title の「曲」と同じ
- * 「曲: オン」⇄「曲: オフ」で、選んだ値も同じ（systems/sfx-settings）。下の Hud が透けないよう黒を敷く（tests/pause-sound）
- */
-export const PAUSE_MUSIC_GAP = 16;
-export const PAUSE_MUSIC_Y = RESULT_BUTTON_Y - PAUSE_MUSIC_GAP - RESULT_BUTTON_H;
 /** 再開してから Hud が押下を受けない ms（右下の「再開」の 2 度押しが、下にある魚雷・扇のボタンに入らないように） */
 export const PAUSE_RESUME_GUARD_MS = 300;

@@ -67,16 +67,16 @@ export function raidSpeedLineJa(kt: number, headingDeg: number): string {
 
 /** v0.10.4 S0: 護衛の艦種の名詞（core/raid-events の RAID_SHIP_CLASS_IDS の番号。知らない番号は駆逐艦） */
 const ESCORT_NOUN_JA: readonly string[] = ['駆逐艦', '軽巡', '重巡', '戦艦', '水上機母艦']; // 水上機母艦は v0.10.4 S2c（日進）
-const escortNounJa = (code: number): string => ESCORT_NOUN_JA[code] ?? ESCORT_NOUN_JA[0]!;
+export const raidEscortNounJa = (code: number): string => ESCORT_NOUN_JA[code] ?? ESCORT_NOUN_JA[0]!;
 
 /** 出来事の文（core/raid-events の種類と a・b） */
 export function raidEventJa(kind: number, a: number, b: number): string {
   switch (kind) {
     case RAID_EV_FLAG_HIT: return `旗艦に命中 ${a}/${b}`;
     case RAID_EV_FLAG_DUD: return '旗艦に命中（不発）';
-    case RAID_EV_ESCORT_HIT: return `護衛の${escortNounJa(b)}に命中`;
-    case RAID_EV_ESCORT_DUD: return `護衛の${escortNounJa(b)}に命中（不発）`;
-    case RAID_EV_ESCORT_SUNK: return `${a % 2 === 1 ? '弾薬庫が誘爆！ ' : ''}護衛の${escortNounJa(a >> 1)}を撃沈`;
+    case RAID_EV_ESCORT_HIT: return `護衛の${raidEscortNounJa(b)}に命中`;
+    case RAID_EV_ESCORT_DUD: return `護衛の${raidEscortNounJa(b)}に命中（不発）`;
+    case RAID_EV_ESCORT_SUNK: return `${a % 2 === 1 ? '弾薬庫が誘爆！ ' : ''}護衛の${raidEscortNounJa(a >> 1)}を撃沈`;
     case RAID_EV_FLAG_SUNK: return a === 1 ? '弾薬庫が誘爆！ 旗艦撃沈' : '旗艦撃沈！';
     case RAID_EV_BOAT_SUNK: return `第 ${a + 1} 隊の艇が沈没（残り ${b} 隻）`;
     case RAID_EV_ALLY_SUNK: return `味方の${allyClassJa(b)} ${a + 1} 番艦が沈没`;

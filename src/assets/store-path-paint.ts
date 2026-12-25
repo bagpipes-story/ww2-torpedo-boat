@@ -19,7 +19,7 @@ export const PATH_ART_K = Math.max(1, RENDER_SCALE);
 export const SHIP_PAD = 14;
 const SHADE = { blur: 9, dx: 2, dy: 6, a: 0.8 } as const;
 /** 艇の青（味方の色を掛ける） */
-const ALLY_TINT = 0x9ad0ff;
+export const ALLY_TINT = 0x9ad0ff;
 
 /** 印（白。使う所で色を付ける）と札の地の鍵の名 */
 export const PATH_MARK = {
@@ -107,7 +107,7 @@ export function pathPieces(scene: Phaser.Scene, W: number): StoreArtPiece[] {
 }
 
 /** 絵 src（艦首が上）を長さ len・艦首を左に描き、下に影を敷く（2 倍より細かい絵は半分ずつ縮める） */
-function layDown(c: CanvasRenderingContext2D, src: CanvasImageSource & { width: number; height: number }, len: number, beam: number, k: number, tint: number | null): void {
+export function layDown(c: CanvasRenderingContext2D, src: CanvasImageSource & { width: number; height: number }, len: number, beam: number, k: number, tint: number | null): void {
   let img: CanvasImageSource & { width: number; height: number } = src;
   while (img.height > 2 * len * k) {
     const half = document.createElement('canvas');
@@ -170,6 +170,6 @@ export function boatPiece(scene: Phaser.Scene, data: GameData, W: number): Store
   const beam = (len * src.width) / src.height;
   return storePiece(scene, 'pt', len + 2 * SHIP_PAD, beam + 2 * SHIP_PAD, PATH_ART_K, (c) => [() => layDown(c, src, len, beam, PATH_ART_K, ALLY_TINT)]);
 }
-function source(scene: Phaser.Scene, key: string): HTMLCanvasElement {
+export function source(scene: Phaser.Scene, key: string): HTMLCanvasElement {
   return scene.textures.get(key).getSourceImage() as HTMLCanvasElement;
 }

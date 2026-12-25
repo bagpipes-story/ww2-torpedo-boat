@@ -5,6 +5,8 @@ export const HUD_COLOR_STRONG = '#e6eef7';
 export const HUD_COLOR_WARN = '#ff8a7a';
 /** 味方＝薄い青（docs/02 §7）の文字色。帰投地点・識別完了 */
 export const HOME_COLOR_TEXT = '#8fc8ff';
+/** これ未満の HP 比率で色を警告に（v0.13.12 で ui-config から移した。値は同じ。ui/hp-bar と一時停止の画面） */
+export const HP_LOW_RATIO = 0.3;
 /** 帰投地点までの距離の表示刻み m */
 export const HOME_MARKER_DISTANCE_STEP_M = 100;
 /** 浅瀬の警告の距離の刻み m */

@@ -4,6 +4,7 @@
 import Phaser from 'phaser';
 import { DEPTH } from '../config/game-config';
 import { MENU_FILL_ALPHA, MENU_FILL_COLOR, MENU_FILL_PRESSED_ALPHA, MENU_INPUT_DELAY_MS, MENU_STROKE_ALPHA, MENU_STROKE_PX, MENU_SUB_PX, MENU_TWO_LINE_DY } from '../config/menu-config';
+import type { TitleSkin } from '../config/title-layout-config';
 import { HUD_COLOR, HUD_COLOR_STRONG, hudTextStyle } from '../config/ui-config';
 
 export interface HoldConfirmSpec {
@@ -18,6 +19,9 @@ export interface HoldConfirmSpec {
   /** 帯の色と太さ */
   barColor: number;
   barH: number;
+  /** 見た目の組（v0.13.12。省けば MenuButton の既定と同じ） */
+  skin?: TitleSkin;
+  subPx?: number;
 }
 
 const NO_POINTER = -1;
@@ -40,13 +44,14 @@ export class HoldConfirmButton {
     delayMs: number = MENU_INPUT_DELAY_MS,
   ) {
     const { x, y, w, h } = spec;
-    this.rect = scene.add.rectangle(x + w / 2, y + h / 2, w, h, MENU_FILL_COLOR, MENU_FILL_ALPHA).setStrokeStyle(MENU_STROKE_PX, MENU_FILL_COLOR, MENU_STROKE_ALPHA).setDepth(DEPTH.hud).setInteractive();
+    const k = spec.skin;
+    this.rect = scene.add.rectangle(x + w / 2, y + h / 2, w, h, k?.fill ?? MENU_FILL_COLOR, k?.fillA ?? MENU_FILL_ALPHA).setStrokeStyle(MENU_STROKE_PX, k?.stroke ?? MENU_FILL_COLOR, k?.strokeA ?? MENU_STROKE_ALPHA).setDepth(DEPTH.hud).setInteractive();
     this.bar = scene.add.rectangle(x, y + h - spec.barH, 0, spec.barH, spec.barColor, 1).setOrigin(0, 0).setDepth(DEPTH.hud + 1);
     const cx = x + w / 2;
     const cy = y + h / 2;
     this.texts = [
-      scene.add.text(cx, cy - MENU_TWO_LINE_DY, spec.title, hudTextStyle(spec.titlePx, HUD_COLOR_STRONG)).setOrigin(0.5).setDepth(DEPTH.hud + 1),
-      scene.add.text(cx, cy + MENU_TWO_LINE_DY, spec.sub, hudTextStyle(MENU_SUB_PX, HUD_COLOR)).setOrigin(0.5).setDepth(DEPTH.hud + 1),
+      scene.add.text(cx, cy - MENU_TWO_LINE_DY, spec.title, hudTextStyle(spec.titlePx, k?.text ?? HUD_COLOR_STRONG)).setOrigin(0.5).setDepth(DEPTH.hud + 1),
+      scene.add.text(cx, cy + MENU_TWO_LINE_DY, spec.sub, hudTextStyle(spec.subPx ?? MENU_SUB_PX, k?.subText ?? HUD_COLOR)).setOrigin(0.5).setDepth(DEPTH.hud + 1),
     ];
     this.timer = scene.time.delayedCall(delayMs, () => {
       this.armed = true;
@@ -84,7 +89,7 @@ export class HoldConfirmButton {
     if (!this.armed || this.done || this.pointerId !== NO_POINTER) return;
     this.pointerId = p.id;
     this.pressedAt = this.scene.time.now;
-    this.rect.setFillStyle(MENU_FILL_COLOR, MENU_FILL_PRESSED_ALPHA);
+    this.rect.setFillStyle(this.spec.skin?.pressFill ?? MENU_FILL_COLOR, this.spec.skin?.pressA ?? MENU_FILL_PRESSED_ALPHA);
   }
 
   /** 離した・ボタンの外へ出た: 最初から（帯を戻す） */
@@ -93,6 +98,6 @@ export class HoldConfirmButton {
     this.pointerId = NO_POINTER;
     this.lastFrac = 0;
     this.bar.width = 0;
-    this.rect.setFillStyle(MENU_FILL_COLOR, MENU_FILL_ALPHA);
+    this.rect.setFillStyle(this.spec.skin?.fill ?? MENU_FILL_COLOR, this.spec.skin?.fillA ?? MENU_FILL_ALPHA);
   }
 }

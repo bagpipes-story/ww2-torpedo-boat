@@ -1,0 +1,175 @@
+// 殴り込みの編成の画面の海の図（v0.13.11）: 流れる夜の海（任務と同じ模様）・上から見た今夜の敵の艦隊（位置は夜の世界の置き方・艦の絵は戦闘の物）・探照灯・選んだ方針の攻め方の線と、その上を走る
+// 味方の艇。面を替えると艦隊が右から入り、方針か隊の数を替えると線を描き直す。物は初めに 1 回だけ作り（艦の枠は面の一番多い数まで足す）、毎フレームは位置と濃さだけ（§7。確保しない）。
+import type Phaser from 'phaser';
+import type { StoreArtQueue } from '../assets/store-art-queue';
+import { PATH_ART_K } from '../assets/store-path-paint';
+import { PLAN_KEY, enemyPiece, menuBoatPiece, paintPlan, planBox, scrimPiece } from '../assets/raid-menu-art';
+import { WAKE_FRAME_V, WAKE_TEX_H, WAKE_TEX_W } from '../config/fx-art-config';
+import { DEPTH, GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
+import { getEnemyRecord, type GameData } from '../config/game-data';
+import {
+  RAID_MENU_DECOY_JA, RAID_MENU_DECOY_PX, RAID_MENU_FLAGSHIP_JA, RAID_MENU_FLAGSHIP_PX, RAID_MENU_LIGHT as LT, RAID_MENU_MS as MS,
+} from '../config/raid-menu-config';
+import { SEA_TILE_LOCAL_H, SEA_TILE_LOCAL_W } from '../config/sea-art-config';
+import { STAGE_COL } from '../config/store-stage-config';
+import { SEARCHLIGHT_TEX_LENGTH_UNITS } from '../config/ui-config';
+import type { RaidLane } from '../core/raid-plan';
+import type { RaidStageSetup } from '../core/raid-types';
+import { pick } from '../i18n/lang';
+import { RAID_MENU_EN } from '../i18n/en/raid';
+import { curveAt, raidFleetPlan, raidLaneCurves, type FleetPlan, type LaneCurve } from './raid-menu-plan';
+import { StoreLabel } from './store-label';
+import { StorePic } from './store-pic';
+
+const D = DEPTH.hud - 4;
+const WEBGL = 2;
+/** 線の上の艇の 1 回りの秒（走る＋間） */
+const CYCLE = MS.run + MS.rest;
+
+interface FleetArt {
+  readonly pic: StorePic;
+  readonly wake: Phaser.GameObjects.Image;
+  x: number;
+  y: number;
+  len: number;
+  on: boolean;
+}
+
+export class RaidMenuChart {
+  private readonly sea: Phaser.GameObjects.TileSprite | null;
+  private readonly fleet: FleetArt[] = [];
+  private readonly lights: Phaser.GameObjects.Image[] = [];
+  private readonly runners: StorePic[] = [];
+  private readonly planImg: Phaser.GameObjects.Image;
+  private readonly flag: StoreLabel;
+  private readonly decoy: StoreLabel;
+  private readonly tween: Phaser.Tweens.Tween;
+  private plan: FleetPlan | null = null;
+  private curves: readonly LaneCurve[] = [];
+  /** 艦隊が入る進み（0 → 1）・線の上の艇の時計（ms）・見た目の時計（ms） */
+  private enter = 1;
+  private runMs = 0;
+  private ms = 0;
+  private last = 0;
+  private readonly pt = { x: 0, y: 0, deg: 0 };
+
+  constructor(private readonly scene: Phaser.Scene, private readonly art: StoreArtQueue, private readonly data: GameData, private readonly squadsMax: number) {
+    const W = GAME_WIDTH;
+    // 海: 任務と同じ模様（Canvas の端末は出さない＝任務の海と同じ）
+    this.sea = scene.sys.game.renderer.type === WEBGL
+      ? scene.add.tileSprite(0, 0, SEA_TILE_LOCAL_W, SEA_TILE_LOCAL_H, TEXTURE_KEYS.seaTile).setOrigin(0, 0).setScale(W / SEA_TILE_LOCAL_W, GAME_HEIGHT / SEA_TILE_LOCAL_H).setTileScale(SEA_TILE_LOCAL_W / W, SEA_TILE_LOCAL_H / GAME_HEIGHT).setTint(LT.sea).setDepth(D - 1)
+      : null;
+    new StorePic(scene, art, W / 2, GAME_HEIGHT / 2, D + 0.6).set(scrimPiece(scene), (img) => void img.setDisplaySize(W, GAME_HEIGHT));
+    for (let i = 0; i < LT.max; i++) {
+      this.lights.push(scene.add.image(0, 0, TEXTURE_KEYS.searchlight).setOrigin(0.5, 1).setAlpha(LT.a).setScale(LT.len / SEARCHLIGHT_TEX_LENGTH_UNITS / RENDER_SCALE).setDepth(D + 0.1).setVisible(false));
+    }
+    const b = planBox(W);
+    this.planImg = scene.add.image(b.x, b.y, '__DEFAULT').setOrigin(0, 0).setDepth(D + 0.8).setVisible(false);
+    const boat = menuBoatPiece(scene, data);
+    for (let i = 0; i < squadsMax; i++) this.runners.push(new StorePic(scene, art, 0, 0, D + 0.9).show(false).set(boat, (img) => void img.setScale(1 / PATH_ART_K)));
+    this.flag = new StoreLabel(scene, 0, 0, RAID_MENU_FLAGSHIP_PX, STAGE_COL.gold, { bold: true, align: 'center', v: 'bottom', depth: D + 1 });
+    this.decoy = new StoreLabel(scene, 0, 0, RAID_MENU_DECOY_PX, STAGE_COL.amber, { bold: true, align: 'center', v: 'top', depth: D + 1 });
+    this.tween = scene.tweens.addCounter({ from: 0, to: 1, duration: 60_000, repeat: -1, onUpdate: () => this.tick() });
+    this.last = scene.time.now;
+  }
+
+  /** 面の艦隊を出す（first は開いた時＝入る動きも同じ） */
+  setFleet(sg: RaidStageSetup): void {
+    const W = GAME_WIDTH;
+    const recs = sg.kits.map((k) => getEnemyRecord(this.data, k.enemyId));
+    const plan = raidFleetPlan(W, sg.stationBearingDeg, sg.stationRangeM, recs.map((r) => r.length_m), recs.map((r) => r.beam_m));
+    this.plan = plan;
+    while (this.fleet.length < plan.ships.length) {
+      this.fleet.push({
+        pic: new StorePic(this.scene, this.art, 0, 0, D + 0.4),
+        wake: this.scene.add.image(0, 0, TEXTURE_KEYS.wakeShip, WAKE_FRAME_V).setOrigin(0.5, 0).setAngle(-90).setDepth(D + 0.2).setVisible(false),
+        x: 0, y: 0, len: 0, on: false,
+      });
+    }
+    let lit = 0;
+    this.fleet.forEach((f, i) => {
+      const s = plan.ships[i];
+      const kit = sg.kits[i];
+      f.on = s !== undefined && kit !== undefined;
+      f.pic.show(f.on);
+      f.wake.setVisible(f.on);
+      if (!s || !kit) return;
+      f.x = s.x;
+      f.y = s.y;
+      f.len = s.len;
+      f.pic.set(enemyPiece(this.scene, this.data, kit.enemyId, W), (img) => void img.setScale(plan.shrink / PATH_ART_K));
+      f.wake.setScale((s.len * 0.16 + 6) / WAKE_TEX_W, (s.len * 0.9 + 20) / WAKE_TEX_H);
+      // 探照灯は前の方の護衛から（艦首の側の 2 隻）
+      if (i > 0 && lit < LT.max && s.x < plan.fx) this.lights[lit++]!.setPosition(s.x - s.len * 0.3, s.y).setData('deg', s.y < plan.fy ? -62 : -118);
+    });
+    this.lights.forEach((l, i) => l.setVisible(i < lit));
+    this.enter = 0;
+    this.flag.set(pick(RAID_MENU_FLAGSHIP_JA, RAID_MENU_EN.flagship));
+    this.flag.move(plan.fx, plan.fy - plan.ships[0]!.beam / 2 - 15);
+  }
+
+  /** 攻め方の線（隊の札の上から。面か方針か隊の数を替えた時） */
+  setLanes(lanes: readonly RaidLane[]): void {
+    const { plan } = this;
+    if (!plan) return;
+    this.curves = raidLaneCurves(GAME_WIDTH, this.squadsMax, plan, lanes);
+    paintPlan(this.scene, GAME_WIDTH, plan, this.curves);
+    if (this.scene.textures.exists(PLAN_KEY)) {
+      const b = planBox(GAME_WIDTH);
+      this.planImg.setTexture(PLAN_KEY).setDisplaySize(b.w, b.h).setVisible(true);
+    }
+    const d = this.curves.find((c) => c.lane.role === 'decoy');
+    this.decoy.set(d ? pick(RAID_MENU_DECOY_JA, RAID_MENU_EN.decoy) : '');
+    if (d) this.decoy.move(d.p[3][0] + 6, d.p[3][1] + 12);
+    this.runners.forEach((r, i) => r.show(i < this.curves.length));
+    this.runMs = 0;
+    this.run();
+  }
+
+  /** 毎フレーム: 海の流れ・艦隊が入る動き・探照灯の振り・線の上の艇 */
+  private tick(): void {
+    const now = this.scene.time.now;
+    const dt = Math.min(100, Math.max(0, now - this.last));
+    this.last = now;
+    this.ms += dt;
+    this.sea?.setTilePosition(-(this.ms / 1000) * MS.seaPxS, (this.ms / 1000) * MS.seaPxS * 0.25);
+    if (this.enter < 1) this.enter = Math.min(1, this.enter + dt / MS.fleetIn);
+    const e = 1 - (1 - this.enter) ** 3;
+    for (let i = 0; i < this.fleet.length; i++) {
+      const f = this.fleet[i]!;
+      if (!f.on) continue;
+      const x = f.x + (1 - e) * MS.fleetDx + Math.sin(this.ms / 2100 + i * 1.7) * 1.6;
+      const y = f.y + Math.sin(this.ms / 1700 + i * 2.3) * 1.1;
+      f.pic.img.setPosition(x, y);
+      f.pic.alpha(e);
+      f.wake.setPosition(x + f.len * 0.42, y).setAlpha(0.34 * e);
+    }
+    for (let i = 0; i < this.lights.length; i++) {
+      const l = this.lights[i]!;
+      if (l.visible) l.setAlpha(LT.a * e).setAngle((l.getData('deg') as number) + Math.sin((this.ms / MS.sweep) * Math.PI * 2 + i * 2.1) * LT.swing);
+    }
+    this.planImg.setAlpha(e);
+    this.flag.alpha(e);
+    this.runMs += dt;
+    this.run();
+  }
+
+  private run(): void {
+    for (let i = 0; i < this.curves.length; i++) {
+      const c = this.curves[i]!;
+      const t = ((this.runMs + CYCLE - ((c.lane.order * MS.wave) % CYCLE)) % CYCLE) / MS.run;
+      const r = this.runners[i]!;
+      if (t > 1) {
+        r.alpha(0);
+        continue;
+      }
+      curveAt(c.p, t * 0.97, this.pt);
+      r.img.setPosition(this.pt.x, this.pt.y).setAngle(this.pt.deg + 180);
+      r.alpha(Math.min(1, t * 8, (1 - t) * 7));
+    }
+  }
+
+  destroy(): void {
+    this.tween.remove();
+  }
+}

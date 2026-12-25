@@ -7,8 +7,6 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { gameData, getEnemyRecord } from '../src/config/game-data';
 import { getRaidAllyCatalogue } from '../src/config/raid-store-data';
-import { raidMenuDockRect, raidMenuDockTitlePx, raidMenuForceRects, RAID_MENU_DOCK_PAD_X, RAID_MENU_DOCK_PX, RAID_MENU_DOCK_SUB_JA, RAID_MENU_DOCK_SUB_PX } from '../src/config/raid-menu-config';
-import { DOCK_CLASS_JA, DOCK_EMPTY_JA } from '../src/config/store-dock-config';
 import { PORT_DOCK, portGeo } from '../src/config/store-port-config';
 import { raidDockClassOf, raidDockFitOf, raidDockFits, raidDockOfItem, raidDocksOfStore, raidDockSwitch, raidDockTiers, type RaidDockClass } from '../src/core/raid-docks';
 import { purchaseAlly, raidTierReached } from '../src/core/raid-allies';
@@ -27,7 +25,6 @@ import { RaidFxBridge } from '../src/systems/raid-fx-bridge';
 import { raidForceOf } from '../src/systems/raid-setup';
 import { raidEventJa } from '../src/ui/raid-lines';
 import { RAID_RULES, RAID_SETUP } from './raid-kit';
-import { textWidthPx } from './pt-ui-kit';
 
 const ALLIES = getRaidAllyCatalogue(gameData).allies;
 const src = (p: string): string => readFileSync(join(__dirname, '../src', p), 'utf8');
@@ -110,29 +107,12 @@ describe('世界の味方の艦のドックの番号（知らせにだけ使う�
 });
 
 describe('編成の画面のドックの入り切り（v0.13.1 S1）', () => {
-  it('駆逐艦の数の組（◀ 札 ▶）と同じ所を data の数で分ける・重ならず・字（題 24 px・2 行目 18 px）が余白の内', () => {
-    const g = raidMenuForceRects(1);
-    const n = RAID_RULES.allies.destroyersMax;
-    const rs = Array.from({ length: n }, (_, k) => raidMenuDockRect(k, n));
-    expect(rs[0]!.x).toBe(g.prev.x);
-    expect(rs[n - 1]!.x + rs[n - 1]!.w).toBeCloseTo(g.next.x + g.next.w, 6);
-    for (const r of rs) expect([r.y, r.h]).toEqual([g.card.y, g.card.h]);
-    for (let k = 1; k < n; k++) expect(rs[k]!.x).toBeGreaterThan(rs[k - 1]!.x + rs[k - 1]!.w);
-    const inner = rs[0]!.w - 2 * RAID_MENU_DOCK_PAD_X;
-    for (const t of [DOCK_CLASS_JA.dd, DOCK_EMPTY_JA]) expect(textWidthPx(t, RAID_MENU_DOCK_PX), t).toBeLessThanOrEqual(inner);
-    // v0.13.1 IP1: 艦の級はみな入り切りの内に収まる（「水上機母艦」は縮める。ほかは 24 px のまま）
-    for (const t of Object.values(DOCK_CLASS_JA)) {
-      const px = raidMenuDockTitlePx(t, 0, 4);
-      expect(textWidthPx(t, px), t).toBeLessThanOrEqual(inner);
-      expect(px, t).toBeGreaterThanOrEqual(t === DOCK_CLASS_JA.av ? 16 : RAID_MENU_DOCK_PX);
-    }
-    for (let k = 1; k <= n; k++) expect(textWidthPx(RAID_MENU_DOCK_SUB_JA(k), RAID_MENU_DOCK_SUB_PX)).toBeLessThanOrEqual(inner);
-  });
   it('配線: 配備したドックだけ押せる・押すとビットを入れ替え・出撃はドックの番号と数を渡す', () => {
     const m = src('scenes/raid-menu-scene.ts');
-    expect(m).toContain('      const on = k < this.owned.destroyers;\n');
-    expect(m).toContain('        () => this.setDocks(this.docks ^ (1 << k)),\n');
-    expect(m).toContain('      b.setEnabled(on);\n');
+    // v0.13.11: 札は ui/raid-menu-force（置き方と字の収まりは tests/raid-menu-view）
+    expect(src('ui/raid-menu-force.ts')).toContain('      const own = k < spec.ownedShips;\n');
+    expect(src('ui/raid-menu-force.ts')).toContain('() => on.dock(k));\n      btn.setEnabled(own);\n');
+    expect(m).toContain('{ dock: (k) => this.setDocks(this.docks ^ (1 << k)), ');
     expect(m).toContain('    const v = mask & ((1 << this.owned.destroyers) - 1);\n');
     expect(m).toContain('    const docks = raidDocksOf(this.docks);\n');
     expect(m).not.toContain('setDestroyers');
@@ -246,7 +226,7 @@ describe('ドックの艦を買った艦級へ替える（v0.13.1 IP4-1）', () 
     for (const m of ['us_01', 'us_02', 'us_06']) expect(effectiveStoreItems(gameData, m, equippedItemIds(sw)), m).toEqual(effectiveStoreItems(gameData, m, equippedItemIds(plain)));
   });
   it('配線: 編成の画面のドックの段は保存の off も読む（systems/raid-entry）', () => {
-    expect(src('scenes/raid-menu-scene.ts')).toContain('raidDockTiersStored(this.data0, dmax);');
+    expect(src('scenes/raid-menu-scene.ts')).toContain('raidDockTiersStored(this.data0, allies.destroyersMax);');
     expect(src('systems/raid-entry.ts')).toContain('return raidDockTiers(Array.from({ length: n }, (_, k) => k + 1), s.owned, getRaidAllyCatalogue(data).allies, s.off);');
   });
 });
