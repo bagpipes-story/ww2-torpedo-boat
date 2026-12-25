@@ -1,0 +1,162 @@
+// 殴り込みモード（v0.13.13）の波状攻撃＝縦深の波（core/raid-waves）: 波の割り振り・波の間・前の波の煙の幕・待ちぼうけ・謎の U ターン・人の乗り降り・方針の切り替え・夜明けの近い面。
+import { describe, expect, it } from 'vitest';
+import { RAID_ROLE_FLANK, RAID_ROLE_STEALTH, RAID_ROLE_WAVE, raidDoctrineIndex } from '../src/core/raid-data';
+import { raidSetDoctrine } from '../src/core/raid-doctrine';
+import { RAID_END_NONE, RAID_FLAGSHIP, RAID_PH_APPROACH, RAID_PH_ATTACK, RAID_PH_RUN_IN, RAID_PH_WITHDRAW, type RaidSquad, type RaidWorld } from '../src/core/raid-types';
+import { raidSetManual, raidSquadActive, raidSquadTorpedoes } from '../src/core/raid-units';
+import { bearingDeg } from '../src/core/ship-ai';
+import { wrapDeg180 } from '../src/core/units';
+import { RAID_SETUP, raidRun, raidSetup, raidWorld } from './raid-kit';
+
+const wv = RAID_SETUP.rules.doctrines.waves;
+const sizes = (w: RaidWorld): number[] => {
+  const n: number[] = [];
+  for (const q of w.squads) n[q.wave] = (n[q.wave] ?? 0) + 1;
+  return n;
+};
+const finite = (w: RaidWorld): boolean => w.boats.every((b) => Number.isFinite(b.state.x) && Number.isFinite(b.state.y) && Number.isFinite(b.state.headingDeg));
+
+describe('波の割り振り', () => {
+  it('波の数は隊 ÷ wave_size の切り上げで 2 隊以上なら 2 つ以上・近い隊ほど前の波・後ろの波は左右へ spread_deg おき', () => {
+    expect(wv.waveSize).toBe(3);
+    for (const [n, want] of [[2, [1, 1]], [3, [2, 1]], [4, [2, 2]], [5, [3, 2]], [6, [3, 3]], [7, [3, 3, 1]], [8, [3, 3, 2]]] as const) {
+      const w = raidWorld(n, 0, 'waves', 1);
+      raidRun(w, 0.1);
+      expect(w.squads.every((q) => q.role === RAID_ROLE_WAVE)).toBe(true);
+      expect(sizes(w), `${n} 隊`).toEqual(want);
+      if (n < 6) continue;
+      const side = w.squads.filter((q) => q.wave === 1).map((q) => wrapDeg180(q.sideDeg - w.waveAxisDeg)).sort((a, b) => a - b);
+      expect(side.map((x) => Math.round(x))).toEqual([-wv.spreadDeg, 0, wv.spreadDeg]);
+    }
+    // 1 隊だけの夜は重ねる波が無い＝奇襲（陽動＋奇襲の 1 隊と同じ）
+    const one = raidWorld(1, 0, 'waves', 1);
+    raidRun(one, 0.1);
+    expect(one.squads[0]!.role).toBe(RAID_ROLE_STEALTH);
+  });
+});
+
+describe('波の間と煙の幕', () => {
+  it('前の波は遠め・後ろの波は近くで撃ち、波どうしは interval_s ほど離れ、波の中はほぼ同時。回り込まない（撃つ方位は味方の側から 90° の内）', () => {
+    let within = 0;
+    let gaps = 0;
+    let nights = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const w = raidWorld(8, 3, 'waves', seed, raidSetup(5));
+      const off = new Map<number, number>();
+      let curtain = 0;
+      raidRun(w, 200, () => {
+        const f = w.ships[RAID_FLAGSHIP]!.state;
+        for (const q of w.squads) {
+          if (q.leader < 0) continue;
+          const b = q.boats[q.leader]!.state;
+          if (q.phase === RAID_PH_ATTACK && !off.has(q.index)) off.set(q.index, Math.abs(wrapDeg180(bearingDeg(f.x, f.y, b.x, b.y) - w.waveAxisDeg)));
+          // 前の波は撃った後、旗艦から遠ざかる針路でなく横切る（煙を張りながら）
+          if (q.wave === 0 && q.phase === RAID_PH_WITHDRAW && w.nowS - q.firstFireS > 2 && w.nowS - q.firstFireS < wv.crossS && q.smokeLive) {
+            if (Math.abs(wrapDeg180(b.headingDeg - bearingDeg(f.x, f.y, b.x, b.y))) > 60) curtain++;
+          }
+        }
+      });
+      const first = (k: number): number[] => w.squads.filter((q) => q.wave === k && q.firstFireS >= 0).map((q) => q.firstFireS);
+      for (const q of w.squads) if (q.firstFireS >= 0) expect(q.firstFireRangeM, `seed ${seed}`).toBeLessThanOrEqual(q.wave === 0 ? wv.frontFireRangeM : wv.fireRangeM);
+      for (const o of off.values()) expect(o, `seed ${seed}`).toBeLessThan(100);
+      expect(curtain, `seed ${seed}`).toBeGreaterThan(0);
+      if (first(0).length === 0 || first(1).length === 0) continue;
+      nights++;
+      gaps += Math.min(...first(1)) - Math.min(...first(0));
+      within += Math.max(...first(0)) - Math.min(...first(0));
+    }
+    expect(nights).toBeGreaterThan(8);
+    expect(gaps / nights).toBeGreaterThan(wv.intervalS * 0.7);
+    expect(gaps / nights).toBeLessThan(wv.intervalS * 1.5);
+    expect(within / nights).toBeLessThan(wv.intervalS / 2);
+  }, 120_000);
+
+  it('前の波は撃った後みな同じ向きへ転舵する（1 枚の煙の幕）・乱数は強襲と同じ系列だけ（同じ seed は同じ夜）', () => {
+    const a = raidWorld(8, 0, 'waves', 3);
+    const b = raidWorld(8, 0, 'waves', 3);
+    raidRun(a, 420);
+    raidRun(b, 420);
+    expect([a.nowS, a.torpedoHits, a.torpedoesFired]).toEqual([b.nowS, b.torpedoHits, b.torpedoesFired]);
+    expect(Math.abs(a.waveTurnSign)).toBe(1);
+  });
+});
+
+describe('どの編成・どの面でも魚雷を持ったまま待ちぼうけにならず、謎の U ターンも無い', () => {
+  it('1〜8 隊 × 1・4（夜明けまで 111 秒）・5・10 面（レーダー）: 夜明けに浮いている隊は撃っている・灯りの外で寄る隊が 6 秒の内に艇首を 150° 返さない・位置は数', () => {
+    let turns = 0;
+    for (const stage of [1, 4, 5, 10]) {
+      const su = raidSetup(stage);
+      for (let n = 1; n <= 8; n++) {
+        const seed = stage * 10 + n;
+        const w = raidWorld(n, n % 4, 'waves', seed, su);
+        const hist: number[][] = w.squads.map(() => []);
+        const every = 6;
+        raidRun(w, su.stage.durationS + 1, () => {
+          if (w.steps % every !== 0) return;
+          for (const q of w.squads) {
+            const h = hist[q.index]!;
+            if (q.leader < 0 || q.lit || q.phase >= RAID_PH_ATTACK || q.boats[q.leader]!.state.speedMps < 1) {
+              h.length = 0;
+              continue;
+            }
+            const hd = q.boats[q.leader]!.state.headingDeg;
+            if (h.some((x) => Math.abs(wrapDeg180(x - hd)) >= 150)) {
+              turns++;
+              h.length = 0;
+            }
+            h.push(hd);
+            if (h.length > 6 / (su.stepS * every)) h.shift();
+          }
+        });
+        expect(w.end).not.toBe(RAID_END_NONE);
+        expect(finite(w), `${stage} 面 ${n} 隊`).toBe(true);
+        if (w.dawn) for (const q of w.squads) if (raidSquadActive(q) > 0) expect(q.fired, `${stage} 面 ${n} 隊 第 ${q.index + 1} 隊`).toBeGreaterThan(0);
+      }
+    }
+    expect(turns).toBe(0);
+  }, 240_000);
+});
+
+describe('人の乗り降りと方針の切り替え', () => {
+  const pendingSide = (q: RaidSquad): boolean => q.wave >= 0 && Number.isFinite(q.sideDeg);
+
+  it('前の波の隊に人が乗っても後ろの波は出る。降りた隊は波を割り振り直されて撃つ', () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const w = raidWorld(6, 0, 'waves', seed);
+      raidRun(w, 5);
+      const front = w.squads.filter((q) => q.wave === 0);
+      for (const q of front) raidSetManual(w, q.index, true); // 止まったまま（人が何もしない）
+      raidRun(w, 90);
+      expect(w.squads.filter((q) => q.wave === 1 && q.firstFireS >= 0).length, `seed ${seed}`).toBeGreaterThan(0);
+      if (w.end !== RAID_END_NONE) continue;
+      const back = front.find((q) => raidSquadActive(q) > 0 && raidSquadTorpedoes(q) > 0);
+      if (!back) continue;
+      raidSetManual(w, back.index, false);
+      raidRun(w, 0.1);
+      expect(pendingSide(back), `seed ${seed}`).toBe(true);
+      raidRun(w, 200);
+      expect(back.fired > 0 || raidSquadActive(back) === 0 || w.end !== RAID_END_NONE, `seed ${seed}`).toBe(true);
+      expect(finite(w)).toBe(true);
+    }
+  }, 60_000);
+
+  it('夜の途中で 包囲連携 → 波状攻撃・波状攻撃 → 包囲連携 に替えても、寄る前の隊は新しい役になり、出た隊はそのまま撃つ', () => {
+    for (const seed of [1, 2, 3, 4]) {
+      for (const [from, to, role] of [['envelop', 'waves', RAID_ROLE_WAVE], ['waves', 'envelop', RAID_ROLE_FLANK]] as const) {
+        const w = raidWorld(8, 2, from, seed, raidSetup(2));
+        raidRun(w, 25);
+        const waiting = w.squads.filter((q) => q.phase === RAID_PH_APPROACH && q.leader >= 0);
+        const gone = w.squads.filter((q) => q.phase === RAID_PH_RUN_IN);
+        const keep = gone.map((q) => q.role);
+        raidSetDoctrine(w, raidDoctrineIndex(to));
+        raidRun(w, 0.1);
+        for (const q of waiting) expect(q.role, `${from} → ${to} seed ${seed}`).toBe(role);
+        expect(gone.map((q) => q.role)).toEqual(keep);
+        raidRun(w, 420);
+        expect(w.end).not.toBe(RAID_END_NONE);
+        expect(finite(w)).toBe(true);
+        if (w.dawn) for (const q of w.squads) if (raidSquadActive(q) > 0) expect(q.fired).toBeGreaterThan(0);
+      }
+    }
+  }, 120_000);
+});

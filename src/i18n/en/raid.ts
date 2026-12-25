@@ -17,7 +17,7 @@ export const RAID_DOCTRINE_DESC_EN: readonly string[] = [
 ];
 
 /** 隊の役と段の語（ui/raid-lines の ROLE_JA・raidSquadDoingJa） */
-export const RAID_ROLE_EN = { assault: 'Assault', stealth: 'Stealth', decoy: 'Decoy', flank: 'Flank' } as const;
+export const RAID_ROLE_EN = { assault: 'Assault', stealth: 'Stealth', decoy: 'Decoy', flank: 'Flank', wave: 'Waves' } as const;
 export const RAID_PHASE_EN = { lost: 'Wiped out', gone: 'Withdrawn', withdraw: 'Withdrawing', attack: 'Attacking' } as const;
 
 /** 護衛の艦種の名詞（core/raid-events の RAID_SHIP_CLASS_IDS の番号＝ESCORT_NOUN_JA と同じ並び） */

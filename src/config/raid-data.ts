@@ -235,6 +235,9 @@ export function validateRaid(data: GameData): RaidRules {
   if (!(po.decoy.orbitM + po.decoy.orbitBandM <= po.decoy.flashRevealM)) bad('V-G4', 'doctrines.decoy は orbit_m + orbit_band_m ≤ flash_reveal_m（輪の上の閃光が見える）');
   if (!(po.decoy.orbitM - po.decoy.orbitBandM > r.enemy.turnAwayM)) bad('V-G4', 'doctrines.decoy の輪（orbit_m − orbit_band_m）は enemy.turn_away_m の外（旗艦を逃がさずに目だけ引く）');
   if (!(po.flank.standoffM > r.enemy.turnAwayM && po.flank.fireRangeM < po.flank.standoffM)) bad('V-G4', 'doctrines.flank は fire_range_m < standoff_m で、standoff_m は enemy.turn_away_m の外');
+  // v0.13.13: 波状攻撃は前の波が遠め・後ろの波が近くで撃ち、待つ円は旗艦が逃げ始める距離の外（待つ波が旗艦を逃がさない）
+  const wv = po.waves;
+  if (!(wv.fireRangeM < wv.frontFireRangeM && wv.frontFireRangeM < wv.standoffM && wv.standoffM > r.enemy.turnAwayM && wv.frontFireRangeM <= torpRange)) bad('V-G4', 'doctrines.waves は fire_range_m < front_fire_range_m < standoff_m で、standoff_m は enemy.turn_away_m の外・魚雷の射程の内');
   if (!(po.aimErrorSilentDeg <= po.aimErrorFullDeg)) bad('V-G4', 'doctrines.aim_error_silent_deg は aim_error_full_deg 以下');
   // V-G5（1 面だけ）
   const s1 = r.stages[0]!;

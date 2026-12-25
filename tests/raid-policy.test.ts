@@ -107,7 +107,7 @@ describe('陽動＋奇襲', () => {
   });
 });
 
-describe('包囲連携と波状攻撃（側面の役）', () => {
+describe('包囲連携（側面の役。波状攻撃は tests/raid-waves）', () => {
   /** 旗艦から見た隊長艇の方位（度） */
   const bearingOf = (w: ReturnType<typeof raidWorld>, i: number): number => {
     const f = w.ships[RAID_FLAGSHIP]!;
@@ -138,24 +138,6 @@ describe('包囲連携と波状攻撃（側面の役）', () => {
       expect(releasedAt[0]!, `seed ${seed}`).toBeLessThan(NIGHT - 60);
       for (const sq of w.squads) if (sq.fired > 0) expect(sq.firstFireRangeM, `seed ${seed}`).toBeLessThanOrEqual(po.flank.fireRangeM);
       expect(w.torpedoesFired, `seed ${seed}`).toBeGreaterThan(0);
-    }
-  });
-
-  it('波状攻撃: 着いた隊から wave_interval_s 以上の間を置いて 1 隊ずつ寄る', () => {
-    for (const seed of SEEDS) {
-      const w = raidWorld(3, 0, 'waves', seed);
-      const releasedAt: number[] = [];
-      const seen = new Set<number>();
-      raidRun(w, NIGHT, () => {
-        w.squads.forEach((sq, i) => {
-          if (sq.released && !seen.has(i)) {
-            seen.add(i);
-            releasedAt.push(w.nowS);
-          }
-        });
-      });
-      expect(releasedAt.length, `seed ${seed}`).toBeGreaterThanOrEqual(2);
-      for (let i = 1; i < releasedAt.length; i++) expect(releasedAt[i]! - releasedAt[i - 1]!, `seed ${seed}`).toBeGreaterThanOrEqual(po.flank.waveIntervalS - 1e-6);
     }
   });
 });
