@@ -35,7 +35,7 @@ export const STORE_GAIN_JA: Readonly<Record<StoreGainKey, readonly [label: strin
   torpedoes: ['魚雷', '本'],
   heavy: ['重い砲', '発/分'],
   magazine: ['弾倉', '発'],
-  fuel: ['燃料の割当', ''],
+  fuel: ['積む燃料', ''],
   top: ['最大速力', 'kt'],
   accel: ['加速', ''],
   smoke: ['煙幕', '秒'],
@@ -114,6 +114,7 @@ export const STORE_NEXT_JA = '次';
 export const STORE_GOAL_JA = '次の目標';
 /**
  * 図の艇の下の 2 行（どの品でも同じ）。図の艇はいつも同じ 1 隻（主力の Elco 80 の形。連装の機銃 2 基は初めから）で、装備は付けた物だけを載せて描く＝品を選び替えても砲が出たり消えたりしない
- * （ユーザーの実機の言葉 2026-12-24「機銃があったりなかったりするので改善してください。」。前は砲の品だけ Elco 77 に替わり、Elco 80 の標準の 37mm・40mm が消えていた）
+ * （ユーザーの実機の言葉 2026-12-24「機銃があったりなかったりするので改善してください。」。前は砲の品だけ Elco 77 に替わり、Elco 80 の標準の 37mm・40mm が消えていた）。
+ * v0.13.10: 2 行目で標準の機銃を名指す（同 2026-12-25「元から積んである機銃って操縦席の前後にある連装の黒いやつ？ちょっと分かりづらいですね。」）
  */
-export const STORE_SAMPLE_JA: readonly [string, string] = ['図は見本の艇', '（付けた装備だけを載せて描く）'];
+export const STORE_SAMPLE_JA: readonly [string, string] = ['図は見本の艇', '前後の連装機銃は標準・ほかは付けた装備'];

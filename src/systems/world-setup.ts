@@ -114,7 +114,6 @@ export function buildWorldSetup(data: GameData, missionId: string, o: SetupOptio
   const boatParams = boatParamsFromData(boatRecord);
   const fuelCurve = getBoatFuelCurve(data, mission.playerBoatId);
   const fuelAllotmentGal = effectiveFuelAllotmentGal(data, mission, debugFuelAllotmentGal);
-  if (fuelAllotmentGal > fuelCurve.capacityGal) throw new Error(`${mission.id}: fuel_allotment_gal が艇の fuel_capacity_gal を超えている`);
   const vis = getVisibilityParams(data, mission.moon, historical, rescueMoonFactor(data, mission)); // 昼の倍率（v0.8.5 S0。us_07 の rescue.daylight だけ。無い任務は今の月の係数）
   const visRange = playerVisRangeM(vis);
   const baseDetectM = destroyer ? destroyer.baseDetectM : barges ? barges.baseDetectM : ptBoats ? ptBoats.baseDetectM : visRange; // 艦艇のいない夜の哨戒機の任務（v0.6.7。jp_02）は自艇の視程

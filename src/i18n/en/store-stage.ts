@@ -21,7 +21,7 @@ export const STORE_STAGE_EN = {
   fits: 'Fits',
   next: 'Next',
   goal: 'Next goal',
-  sample: ['Sample boat', '(shows fitted gear only)'] as readonly [string, string],
+  sample: ['Sample boat + fitted gear', 'Twin guns are standard'] as readonly [string, string],
 } as const;
 
 /** 効きの数の名と単位（STORE_GAIN_JA の英語） */
@@ -32,7 +32,7 @@ export const STORE_GAIN_EN: Readonly<Record<StoreGainKey, readonly [label: strin
   torpedoes: ['Torpedoes', ''],
   heavy: ['Heavy gun', 'rds/min'],
   magazine: ['Magazine', ''],
-  fuel: ['Fuel allotment', ''],
+  fuel: ['Fuel load', ''],
   top: ['Top speed', 'kt'],
   accel: ['Accel', ''],
   smoke: ['Smoke', 's'],

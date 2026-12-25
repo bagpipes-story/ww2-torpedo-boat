@@ -23,22 +23,26 @@ function mast(ctx: PenCtx): void {
 }
 
 /**
- * 銃座（丸い囲いと連装の 12.7mm・中の 1 人）。艇の標準の機銃で、どの品を選んでも同じに見える（v0.13.9。ユーザーの実機の言葉「機銃があったりなかったりするので改善してください。」）:
- * 奥と手前の 2 挺を太く（機関部・穴の開いた筒・細い銃身と先）、灯りの縁をはっきり描く
+ * 銃座（丸い囲いと連装の 12.7mm・中の 1 人）。艇の標準の機銃で、どの品を選んでも同じに見える（v0.13.9。ユーザーの実機の言葉「機銃があったりなかったりするので改善してください。」）。
+ * v0.13.10（同 2026-12-25「…操縦席の前後にある連装の黒いやつ？ちょっと分かりづらいですね。」）: 夜の海に溶けていた黒い銃を明るい鋼の色にし、2 挺の間を空けて 1 割長く。
+ * 機関部・穴の開いた太い筒・細い銃身と先の輪・真鍮の弾帯と弾の箱で機銃と分かるように。後ろの銃は寝かせる（吊った品の台と手前の魚雷の間に収まる）
  */
 function tub(ctx: PenCtx, x: number, y: number, d: 1 | -1, house: number): void {
-  man(ctx, x - d * 11, -(y + 21), 0.8);
-  const at = (s: number, up: number): Pt => [x + d * s, -(y + 37 + up + s * 0.24)]; // 銃の線の上の点（先へ行くほど上がる）
-  for (const [up, near] of [[7, false], [0, true]] as const) {
-    const steel = near ? 0x3d4a57 : 0x27313b;
-    line(ctx, [at(-3, up), at(15, up)], 0x0b1118, 9.4, 1, 'butt'); // 機関部
-    line(ctx, [at(-2, up), at(14, up)], steel, 7.4, 1, 'butt');
-    line(ctx, [at(14, up), at(54, up)], 0x0b1118, 6.2, 1, 'butt'); // 筒
-    line(ctx, [at(14, up), at(53, up)], mix(steel, WORK_LAMP, 0.12), 4.6, 1, 'butt');
-    line(ctx, [at(53, up), at(69, up)], 0x0b1118, 3.8);
-    line(ctx, [at(53, up), at(68, up)], mix(steel, WORK_LAMP, 0.25), 2.4);
-    for (let s = 19; s < 52; s += 6) dot(ctx, at(s, up)[0], at(s, up)[1], 1.1, 0x0b1118, 0.9);
-    line(ctx, [at(-2, up + 2.9), at(52, up + 1.9)], 0xffdcae, 1.1, near ? 0.85 : 0.45, 'butt');
+  man(ctx, x - d * 13, -(y + 21), 0.8);
+  const slope = d > 0 ? 0.22 : 0.05;
+  const at = (s: number, up: number): Pt => [x + d * s, -(y + 38 + up + s * slope)]; // 銃の線の上の点（先へ行くほど上がる）
+  for (const [up, near] of [[10.5, false], [0, true]] as const) {
+    const steel = near ? 0xa3b3c1 : 0x74848f;
+    line(ctx, [at(-7, up), at(18, up)], 0x070c12, 11.4, 1, 'butt'); // 機関部
+    line(ctx, [at(-5.6, up), at(16.6, up)], mix(steel, INK, 0.28), 8.6, 1, 'butt');
+    line(ctx, [at(18, up), at(58, up)], 0x070c12, 8.6, 1, 'butt'); // 穴の開いた筒
+    line(ctx, [at(18, up), at(57, up)], steel, 6, 1, 'butt');
+    line(ctx, [at(58, up), at(80, up)], 0x070c12, 5, 1, 'butt'); // 銃身と先の輪
+    line(ctx, [at(57, up), at(79, up)], steel, 2.8, 1, 'butt');
+    line(ctx, [at(74.5, up), at(79, up)], steel, 4.6, 1, 'butt');
+    for (let s = 22; s < 56; s += 6.4) dot(ctx, at(s, up)[0], at(s, up)[1], 1.5, 0x070c12);
+    line(ctx, [at(-5, up + 3.6), at(16, up + 3.6)], 0xffdcae, 1.2, near ? 0.9 : 0.55, 'butt');
+    line(ctx, [at(18, up + 2.5), at(57, up + 2.5)], 0xfff0d8, 1.1, near ? 0.9 : 0.5, 'butt');
   }
   const g = ctx.createLinearGradient(x - 19, 0, x + 19, 0);
   g.addColorStop(0, rgba(mix(house, INK, 0.4), 1));
@@ -48,6 +52,9 @@ function tub(ctx: PenCtx, x: number, y: number, d: 1 | -1, house: number): void 
   g.addColorStop(1, rgba(mix(house, COOL_RIM, 0.3), 1));
   rr(ctx, x - 19, -(y + 34), 38, 36, 6, g, rgba(INK, 0.55), 1);
   line(ctx, [[x - 17, -(y + 33.4)], [x + 17, -(y + 33.4)]], WORK_LAMP, 1.8, 0.75, 'butt');
+  // 囲いの外の弾の箱と、機関部へ上がる真鍮の弾帯
+  box(ctx, x + d * 13 - 8, -(y + 26), 16, 13, 0x5d6b45, { r: 1.5 });
+  for (let i = 0; i < 5; i++) line(ctx, [[x + d * (9 + i * 0.7) - 3.4, -(y + 27 + i * 2.7)], [x + d * (9 + i * 0.7) + 3.4, -(y + 27 + i * 2.7)]], i % 2 ? 0xe9b84e : 0xc98f2c, 1.9, 1, 'butt');
 }
 
 /** 操舵室と艦橋 */

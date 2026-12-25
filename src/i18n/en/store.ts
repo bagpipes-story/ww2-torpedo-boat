@@ -43,7 +43,7 @@ export const LOADOUT_EN = {
 
 /** 品の説明（store.json の items の id ごと。日本語の desc_ja の英語。数は日本語と同じ物を含む＝tests/i18n-raid-store） */
 export const STORE_DESC_EN: Readonly<Record<string, string>> = {
-  fuel_tank: `Mission fuel allotment ×1.25 (never above a full tank). All 3 US boats (us_01 to us_07)`,
+  fuel_tank: `Carries ×1.25 the mission fuel. All 3 US boats (us_01 to us_07)`,
   smoke_large: `Smoke lasts 5${NBSP}s → 8${NBSP}s and recharges in 20${NBSP}s → 15${NBSP}s. The 3 US boats with smoke`,
   torp_mk13: `On the Mk 8 missions (us_02, us_04) carries Mk 13 instead (33.5${NBSP}kt, range 5,760${NBSP}m, 3% duds; the historical record). Elco 80 and Higgins`,
   torp_rack6: 'Torpedoes 4 → 6. Rack-launching Elco 80 and Higgins (us_02 to us_07)',

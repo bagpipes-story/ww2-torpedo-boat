@@ -19,12 +19,12 @@
       "kind": "equipment",
       "name_ja": "増設燃料タンク",
       "short_ja": "燃料",
-      "desc_ja": "任務の燃料の割当を 1.25 倍にする（艇の満タンは超えない）。米の 3 艇（us_01〜us_07）",
+      "desc_ja": "任務に積む燃料を 1.25 倍にする。米の 3 艇（us_01〜us_07）",
       "price": 3000,
       "boats": ["us_elco77", "us_elco80", "us_higgins78"],
       "exclude_missions": [],
       "effect": { "kind": "mission_fuel_factor", "factor": 1.25 },
-      "source": "design (spec-v0900 §4.2。燃料の点は割当に対する残りの % なので少し上がる＝カスタムの印で区別)"
+      "source": "design (spec-v0900 §4.2。燃料の点は割当に対する残りの % なので少し上がる＝カスタムの印で区別。v0.13.10: 史実の艇の満タン fuel_capacity_gal を上限にしない＝ユーザーの言葉「艇の満タンは超えないという記載は消して、実際に史実の艇の満タンに縛られることなく、増加するようにしてください」)"
     },
     {
       "id": "smoke_large",

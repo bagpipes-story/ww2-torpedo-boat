@@ -1,6 +1,6 @@
 // ストアの品の表と貯め方（v0.9.0。data/store.json。spec-v0900 §4.2・§7）の読み出しと Boot の検査 V-S1〜V-S4。例外は鍵を名指す日本語（ほかの *-mission-data と同じ作法）。
 // V-S1 形（鍵・id の重複なし・値段は正の整数・効きの形は 8 つだけ〔v0.9.1 で重い砲 boat_gun_heavy・機関 boat_engine、v0.9.2 でレーダー mission_radar〕・source は design。v0.9.0 IP3 から kind reward＝値段の代わりに reward_rule）・V-S2 名指した艇・任務・魚雷・キャンペーンが data にあり、艇は米の 3 艇だけで boat_condition を満たす
-// （燃料は満タンを超えない）・V-S3 2 つの品が同じ鍵を触らない・V-S4 自艇の記録を自艇以外も読む所（us_01 の僚艇・jp_03 の 18 隻・us_07 の味方の艇の "player_full"）の読む鍵に
+// （燃料は艇の満タンを上限にしない＝v0.13.10 のユーザーの言葉「史実の艇の満タンに縛られることなく、増加するように」）・V-S3 2 つの品が同じ鍵を触らない・V-S4 自艇の記録を自艇以外も読む所（us_01 の僚艇・jp_03 の 18 隻・us_07 の味方の艇の "player_full"）の読む鍵に
 // 品が触るなら、その品の shared_ok に名がある。全任務の組み立ては Boot ではしない（tests/custom-loadout が 13 任務×ハード×品で組む）。window を読まない（tests と scripts から読める）。
 import type { GameData } from './game-data';
 import { playableMissionIds } from './campaign-data';
@@ -232,11 +232,6 @@ function readItem(data: GameData, raw: unknown, i: number, seen: Set<string>): S
   for (const m of targets) {
     const proto = m['v0_1_prototype'] as Rec;
     const boatId = m['player_boat'] as string;
-    if (e.kind === 'mission_fuel_factor') {
-      const gal = (proto['fuel_allotment_gal'] as number) * e.factor;
-      const cap = boatRecord(data, boatId)?.['fuel_capacity_gal'];
-      if (!(typeof cap === 'number' && gal <= cap)) bad('V-S2', `${L}: ${String(m['id'])} の燃料 ${gal} gal が艇 ${boatId} の fuel_capacity_gal（${String(cap)}）を超える`);
-    }
     // V-S2（v0.9.1）: 米PT・S ボートの隊は「突撃・追撃の速さ＞自艇の最大速力」（config/pt-mission-data）＝機関の品は隊のいる任務（us_07）に効かせない
     if (e.kind === 'mission_radar') checkRadarMission(proto, `${L}: ${String(m['id'])}`);
     if (e.kind === 'boat_engine' && proto['pt_boats'] !== undefined) bad('V-S2', `${L}: ${String(m['id'])} には米PT・S ボートの隊（pt_boats）がいる（追撃は自艇の最大速力より速い＝振り切れない設計。boats か exclude_missions で外す）`);

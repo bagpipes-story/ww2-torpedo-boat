@@ -100,6 +100,19 @@ describe('効く品と効き', () => {
     expect(d.hitRateModel).toBe(FROZEN.hitRateModel);
     expect(JSON.stringify(gameData)).toBe(before);
   });
+  it('増設燃料タンクは艇の満タン（史実の fuel_capacity_gal）を上限にしない（v0.13.10。ユーザーの言葉「史実の艇の満タンに縛られることなく、増加するようにしてください」）: 米の 7 任務とも割当 × 1.25・満タンが割当と同じ艇でも同じだけ増える', () => {
+    for (const id of ['us_01', 'us_02', 'us_03', 'us_04', 'us_05', 'us_06', 'us_07']) {
+      const base = buildWorldSetup(FROZEN, id).fuelAllotmentGal;
+      const s = buildWorldSetup(applyStoreItems(FROZEN, id, ['fuel_tank']), id);
+      expect(s.fuelAllotmentGal, id).toBe(base * 1.25);
+      expect(s.fuelStartGal, id).toBe(base * 1.25);
+    }
+    const small = clone();
+    const elco80 = (small.boats.boats as unknown as Rec[]).find((x) => x['id'] === 'us_elco80')!;
+    elco80['fuel_capacity_gal'] = 38; // us_02 の割当と同じ＝増やせば必ず超える
+    expect(() => validateStore(small)).not.toThrow();
+    expect(buildWorldSetup(applyStoreItems(small, 'us_02', ['fuel_tank']), 'us_02').fuelAllotmentGal).toBe(38 * 1.25);
+  });
   it('us_01 の僚艇（同じ us_elco77）は燃料・煙幕・乗員では変わらない（V-S4: 僚艇が読む鍵に触らない）', () => {
     const a = buildWorldSetup(applyStoreItems(FROZEN, 'us_01', [...V090, 'gun_37mm', 'gun_40mm']), 'us_01');
     expect(a.escort).toEqual(buildWorldSetup(FROZEN, 'us_01').escort); // 砲の 2 品も僚艇の読む鍵に触らない
@@ -180,7 +193,6 @@ describe('Boot の検査（validateStore の V-S1〜V-S4）', () => {
     ['V-S2', '艇が無い', (s: Rec) => (items(s)[0]!['boats'] = ['us_elco99'])],
     ['V-S2', '艇が条件を満たさない（Elco 77 は架台でない）', (s: Rec) => (items(s)[3]!['boats'] = ['us_elco77', 'us_elco80'])],
     ['V-S2', '魚雷が無い', (s: Rec) => ((items(s)[2]!['effect'] as Rec)['torpedo_id'] = 'us_mk99')],
-    ['V-S2', '燃料が満タンを超える', (s: Rec) => ((items(s)[0]!['effect'] as Rec)['factor'] = 100)],
     ['V-S2', 'キャンペーンが無い', (s: Rec) => ((s['open'] as Rec)['campaigns'] = ['us_pt', 'zz'])],
     ['V-S2', '除く任務が無い', (s: Rec) => (items(s)[0]!['exclude_missions'] = ['us_99'])],
     ['V-S2', '日本の艇（図に描けない・品を置かない艇）', (s: Rec) => items(s).push({ ...byId(s, 'smoke_large'), id: 'jp_smoke', boats: ['jp_t14'], boat_condition: {}, effect: { ...(items(s)[2]!['effect'] as Rec) } })],

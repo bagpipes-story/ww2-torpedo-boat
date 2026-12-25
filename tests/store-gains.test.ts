@@ -26,7 +26,7 @@ describe('効きの数', () => {
     expect(row('torp_rack6')).toBe('魚雷 4>6本');
     expect(row('gun_37mm')).toBe('重い砲 0>75発/分 | 弾倉 50>80発');
     expect(row('gun_40mm')).toBe('重い砲 ->+75発/分 | 弾倉 ->+30発');
-    expect(row('fuel_tank')).toBe('燃料の割当 1>1.25×');
+    expect(row('fuel_tank')).toBe('積む燃料 1>1.25×');
     expect(row('engine_tuned')).toBe('最大速力 39>41kt | 加速 1>1.1×');
     expect(row('smoke_large')).toBe('煙幕 5>8秒 | 次の煙幕まで 20>15秒 less');
     expect(row('radar_so')).toBe('映る距離 ->4000m | 掃引 ->3秒');

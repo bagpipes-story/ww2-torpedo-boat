@@ -1,23 +1,23 @@
 // 殴り込みの軽巡の星弾の絵（v0.13.9 の追加装備。core/raid-star-shell の状態を読むだけ＝世界は 1 ビットも変えない・乱数を引かない）。
 // 照らされた敵の艦の上に落下傘の光を 1 つ出し、艦に付いて動かす（照らされた艦へ撃つ友軍艦の砲がみな締まる＝どの艦が効いているかを光で見せる）: 青みの白のやわらかい光の溜まり
-// （艦の傷みの照り返しの絵を加算で。船体の上に重ねる＝艦そのものが明るく見える）と、上から降りてくる星の芯（砲口の閃光の絵）。開いた瞬間は芯が大きく、終わり（艦の starUntilS）へ向けて薄れる。
+// （艦の傷みの照り返しの絵を加算で。船体の上に重ねる＝艦そのものが明るく見える）と、上から降りてくる芯（同じ絵を小さく＝縁の溶ける丸い光）。1 秒かけてともり、終わり（艦の starUntilS）へ向けて薄れる。
+// v0.13.10（ユーザーの実機の言葉 2026-12-25「照明弾の星がストロボ的な白色すぎて少し眩しく感じます。」）: 芯の光芒・速い明滅・開く瞬間の閃きをやめた。
 // 敵の星弾とブラックキャットの照明弾は縁のある円（TEXTURE_KEYS.starshell）のまま＝形で見分ける（同じ円では、探照灯の扇と円が重なる深い面でどれが味方の星弾か分からなかった）。
 // 水上機母艦の「魚雷艇の誘導」（ブラックキャットが艇の求めで旗艦を照らした）も同じ形の光を金色で旗艦の上に出す: 光っている間（data の distract_s）が、旗艦の見張りが引かれている＝突撃の好機。
 // 枠は軽巡 1 隻に 1 つ（1 隻は gap_s に 1 発・光るのは duration_s ≦ gap_s＝重ならない）と誘導に 1 つを作る時だけ確保する。どちらも持っていない夜は作らない（of が null）。音は systems/raid-art の口。
 import type Phaser from 'phaser';
-import { EXPLOSION_RING_RADIUS_UNITS } from '../assets/art-dims';
 import { ensureShipDamageTextures } from '../assets/ship-damage-art';
 import { BLEND_ADD } from '../config/fx-art-config';
-import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
+import { DEPTH } from '../config/game-config';
 import {
-  RAID_CALL_TINT, RAID_STAR_ALPHA, RAID_STAR_CORE_FLICKER, RAID_STAR_CORE_FLICKER_HZ, RAID_STAR_CORE_M, RAID_STAR_FALL_M, RAID_STAR_GLOW_DEPTH, RAID_STAR_OPEN_S, RAID_STAR_OPEN_SCALE, RAID_STAR_RADIUS_M, RAID_STAR_TINT,
+  RAID_CALL_TINT, RAID_STAR_ALPHA, RAID_STAR_CORE_ALPHA, RAID_STAR_CORE_FLICKER, RAID_STAR_CORE_FLICKER_HZ, RAID_STAR_CORE_M, RAID_STAR_FALL_M, RAID_STAR_GLOW_DEPTH, RAID_STAR_OPEN_S, RAID_STAR_OPEN_SCALE, RAID_STAR_RADIUS_M, RAID_STAR_TINT,
 } from '../config/raid-art-config';
 import { RENDERER_WEBGL } from '../config/sea-art-config';
 import { SHIP_GLOW_TEX_KEY, SHIP_GLOW_TEX_PX } from '../config/ship-damage-art-config';
 import { RAID_FLAGSHIP, type RaidWorld } from '../core/raid-types';
 
-/** 星の芯の半径 1 m → 閃光の絵（爆発の輪と同じ半径 40 単位）の scale */
-const CORE_PER_M = 1 / EXPLOSION_RING_RADIUS_UNITS / RENDER_SCALE;
+/** 光の半径 1 m → 照り返しの絵の scale */
+const PER_M = 2 / SHIP_GLOW_TEX_PX;
 
 export class RaidStarView {
   private readonly glows: Phaser.GameObjects.Image[] = [];
@@ -41,8 +41,8 @@ export class RaidStarView {
     const add = scene.sys.game.renderer.type === RENDERER_WEBGL;
     for (let k = 0; k < slots; k++) {
       const tint = k === call ? RAID_CALL_TINT : RAID_STAR_TINT;
-      const glow = scene.add.image(0, 0, SHIP_GLOW_TEX_KEY).setTint(tint).setDepth(RAID_STAR_GLOW_DEPTH).setScale((2 * RAID_STAR_RADIUS_M) / SHIP_GLOW_TEX_PX).setVisible(false);
-      const core = scene.add.image(0, 0, TEXTURE_KEYS.muzzleFlash).setTint(tint).setDepth(DEPTH.aircraft).setVisible(false);
+      const glow = scene.add.image(0, 0, SHIP_GLOW_TEX_KEY).setTint(tint).setDepth(RAID_STAR_GLOW_DEPTH).setScale(RAID_STAR_RADIUS_M * PER_M).setVisible(false);
+      const core = scene.add.image(0, 0, SHIP_GLOW_TEX_KEY).setTint(tint).setDepth(DEPTH.aircraft).setVisible(false);
       if (add) {
         glow.setBlendMode(BLEND_ADD);
         core.setBlendMode(BLEND_ADD);
@@ -88,8 +88,8 @@ export class RaidStarView {
     const a = Math.min(1, t / RAID_STAR_OPEN_S);
     const f = Math.min(1, 1.3 - fell); // ほかの照明弾と同じ終わりの薄れ
     const size = (1 + (RAID_STAR_OPEN_SCALE - 1) * (1 - a)) * (1 + RAID_STAR_CORE_FLICKER * Math.sin(t * RAID_STAR_CORE_FLICKER_HZ * 2 * Math.PI));
-    this.glows[k]!.setPosition(s.state.x, s.state.y).setAlpha(RAID_STAR_ALPHA * f * (0.4 + 0.6 * a));
-    this.cores[k]!.setPosition(s.state.x, s.state.y - RAID_STAR_FALL_M * (1 - fell)).setScale(RAID_STAR_CORE_M * CORE_PER_M * size).setAlpha(f);
+    this.glows[k]!.setPosition(s.state.x, s.state.y).setAlpha(RAID_STAR_ALPHA * f * a);
+    this.cores[k]!.setPosition(s.state.x, s.state.y - RAID_STAR_FALL_M * (1 - fell)).setScale(RAID_STAR_CORE_M * PER_M * size).setAlpha(RAID_STAR_CORE_ALPHA * f * a);
   }
 
   /** 毎フレーム（艦の絵の後）。点いている枠だけ */

@@ -160,10 +160,10 @@
   "config/store-gear-config.ts": {
    "STORE_CAT_JA": "cead44ad7657c9a0",
    "STORE_FITS_JA": "5fd1004a004fd348",
-   "STORE_GAIN_JA": "0b64728a9bccf9e2",
+   "STORE_GAIN_JA": "413a2edfbef0d945",
    "STORE_GOAL_JA": "1915cee3ecc898b1",
    "STORE_NEXT_JA": "a78e663fd0f29ce9",
-   "STORE_SAMPLE_JA": "ef5721dcf9c3f6e9",
+   "STORE_SAMPLE_JA": "b2f3dd81fb9ec2a3",
    "STORE_WORKS_JA": "80ff1248c4876a46"
   },
   "config/store-layout-config.ts": {

@@ -126,17 +126,20 @@ export function raidFlashScale(hitLength: number): number {
 }
 /**
  * 軽巡 星弾（systems/raid-star-view）: 照らされた艦の上の落下傘の光。光の溜まりの半径 m（やわらかい縁。1 隻を照らすのが分かる大きさ）・色（青みの白＝敵の照明弾の橙・ブラックキャットの黄みの白と
- * 見分ける）・濃さ（加算）・重ねる深さ（船体と焼け跡の上・艇の下）・芯の半径 m と揺らぎ（割合と 1 秒の回数）・開く時の芯の倍と開き切る実秒・芯が降りてくる高さ m（艦の上から）
+ * 見分ける）・濃さ（加算）・重ねる深さ（船体と焼け跡の上・艇の下）・芯の半径 m と濃さと揺らぎ（割合と 1 秒の回数）・開く時の芯の倍と開き切る実秒・芯が降りてくる高さ m（艦の上から）。
+ * v0.13.10（ユーザーの実機の言葉 2026-12-25「照明弾の星がストロボ的な白色すぎて少し眩しく感じます。」）: 芯は光芒の星（砲口の閃光の絵）をやめて縁の溶ける丸い光に・1 秒に 3 回の明滅をやめて
+ * ゆっくりした揺らぎに・開く瞬間の 3 倍の閃きをやめて 1 秒かけてともる・色と濃さを落とした
  */
 export const RAID_STAR_RADIUS_M = 430;
-export const RAID_STAR_TINT = 0xcfe4ff;
-export const RAID_STAR_ALPHA = 0.42;
+export const RAID_STAR_TINT = 0xa8c4ea;
+export const RAID_STAR_ALPHA = 0.3;
 export const RAID_STAR_GLOW_DEPTH = 9.7;
-export const RAID_STAR_CORE_M = 58;
-export const RAID_STAR_CORE_FLICKER = 0.14;
-export const RAID_STAR_CORE_FLICKER_HZ = 3;
-export const RAID_STAR_OPEN_SCALE = 3;
-export const RAID_STAR_OPEN_S = 0.4;
+export const RAID_STAR_CORE_M = 52;
+export const RAID_STAR_CORE_ALPHA = 0.8;
+export const RAID_STAR_CORE_FLICKER = 0.05;
+export const RAID_STAR_CORE_FLICKER_HZ = 0.5;
+export const RAID_STAR_OPEN_SCALE = 1.4;
+export const RAID_STAR_OPEN_S = 1;
 export const RAID_STAR_FALL_M = 130;
 /** 水上機母艦 魚雷艇の誘導: 求めで照らされた旗艦の光の色（同じ形の光を金色で＝軽巡の星弾の青みの白・火災の橙と見分ける。光っている間が突撃の好機） */
 export const RAID_CALL_TINT = 0xffdf8a;
