@@ -63,6 +63,8 @@ export interface LaneCurve {
   readonly lane: RaidLane;
   /** 3 次の曲線の 4 点（始点は隊の札の上・終点は撃つ所） */
   readonly p: readonly [PlanPt, PlanPt, PlanPt, PlanPt];
+  /** 波状攻撃の 1 列目だけ: 撃った後に横へ曲がる続きの曲線（ui/raid-menu-waves） */
+  readonly turn?: readonly [PlanPt, PlanPt, PlanPt, PlanPt];
 }
 /** 曲線の上の点と向き（度。右が 0） */
 export function curveAt(p: LaneCurve['p'], t: number, out: { x: number; y: number; deg: number }): void {

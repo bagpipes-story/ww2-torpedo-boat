@@ -1,6 +1,6 @@
 // 殴り込みの編成の画面（v0.13.11 で作り直し。scenes/raid-menu-scene・ui/raid-menu-*）と Title の入口の置き方・色・秒・語。論理 px（高さ 720・幅 W = 1280〜1584。どれも W の関数）。
 // 画面は 1 枚の夜の海＝今夜の海図: 上の段（面の帯・味方を足す・戻る）→ 海（左に面の中身・右に上から見た敵の艦隊と、選んだ方針の攻め方の線）→ 味方の段（左にドックの友軍艦・右に魚雷艇の隊
-// ＝線はこの隊の札から艦隊へ伸びる）→ 全体方針 5 枚 → 下の段（装備・方針の説明・出撃）。色の決めはストアと同じ（琥珀＝選んでいる・次に押す／青＝自分の物で出す／灰＝まだ）。
+// ＝線はこの隊の札から艦隊へ伸びる。波状攻撃だけは海の上に並ぶ波の列から）→ 全体方針 5 枚 → 下の段（装備・方針の説明・出撃）。色の決めはストアと同じ（琥珀＝選んでいる・次に押す／青＝自分の物で出す／灰＝まだ）。
 // 値の import は store-stage-config の置き方の関数だけ（tests が node で読める）。ゲームの強さの値ではない（data/raid.json と別）。
 import { STAGE_M, STAGE_TOP_H, STAGE_TOP_Y, stageBackRect, stageLerp, type StageRect } from './store-stage-config';
 import type { TitleSkin } from './title-layout-config';
@@ -85,6 +85,17 @@ export const RAID_MENU_FLAGSHIP_PX = 18;
 export const RAID_MENU_DECOY_JA = '陽動';
 export const RAID_MENU_DECOY_PX = 17;
 
+/**
+ * 波状攻撃の図（v0.13.13。ui/raid-menu-waves）: 艦隊を上へ寄せる px・撃つ所の縮尺（px/m。前後 kx と左右 ky）・艦にかからない余り・待つ列（一番後ろの列の下の余り・列の間〔3 列・2 列〕・後ろの列の艇の間）・
+ * 1 列目の曲がりの長さと隣との間と曲がり始めのふくらみ・扇の終わりが旗艦へ向く長さ・煙の幕（左右の余り・線より上へ・高さ・濃さ）・波の番号の印
+ */
+export const RAID_MENU_WAVES = {
+  lift: 36, kx: 0.155, ky: 0.078, clear: 10, rowBottom: 15, rowGap: 20, rowGap2: 30, colGap: 58, turn: 94, turnGap: 14, turnUp: 9, aim: 34,
+  bandPad: 34, bandUp: 4, bandH: 50, smokeA: 0.66, smokeMaxA: 1, badgeDx: 32, badgeR: 9.5, badgePx: 16,
+} as const;
+/** 波状攻撃の動きの ms: 波が出る間・1 列目が撃つ所まで・曲がって幕を引く・後ろの波が走る・次の回までの間・現れて消える */
+export const RAID_MENU_WAVE_MS = { gap: 950, front: 600, turn: 950, fan: 1900, rest: 900, fade: 220 } as const;
+
 // ---- 味方の段: 左に 4 つのドック・右に魚雷艇の隊（−・8 つの札・＋） ----
 export const RAID_MENU_FORCE = { capY: 416, capPx: 17, y: 441, h: 82, gap: 8, groupGap: 20 } as const;
 const arrowW = (W: number): number => Math.round(stageLerp(W, 60, 72));
@@ -159,7 +170,7 @@ export const RAID_MENU_SKIN_PICK: TitleSkin = { fill: 0x33291a, fillA: 0.9, pres
 export const RAID_MENU_SKIN_OFF: TitleSkin = { fill: 0x060c16, fillA: 0.62, pressFill: 0x060c16, pressA: 0.62, stroke: 0x8fa9c2, strokeA: 0.2, selStroke: 0x8fa9c2 };
 /** 線の色: 攻める隊（青）・陽動（琥珀）・敵（赤みの灰）・旗艦（金） */
 export const RAID_MENU_LINE = { lane: 0x8fc8ff, decoy: 0xffc66b, enemy: 0xff9a8a, flag: 0xffd76a } as const;
-/** 動きの秒: 艦隊が入る・海の流れ px/秒・線の上の艇が 1 回走る秒と間・波状攻撃の 1 隊ごとのずれ・探照灯の振り */
-export const RAID_MENU_MS = { fleetIn: 420, fleetDx: 60, seaPxS: 9, run: 3000, rest: 500, wave: 520, sweep: 5200 } as const;
+/** 動きの秒: 艦隊が入る・海の流れ px/秒・線の上の艇が 1 回走る秒と間・艦隊が上下へ寄る・探照灯の振り */
+export const RAID_MENU_MS = { fleetIn: 420, fleetDx: 60, seaPxS: 9, run: 3000, rest: 500, lift: 260, sweep: 5200 } as const;
 /** 探照灯（先頭の駆逐艦 2 隻まで）: 濃さ・長さ px・振れ幅（度）と、海の色（暗い青に寄せる） */
 export const RAID_MENU_LIGHT = { a: 0.22, len: 250, swing: 26, max: 2, sea: 0x6f8fbe } as const;

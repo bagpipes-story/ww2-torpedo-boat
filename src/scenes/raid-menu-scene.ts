@@ -235,7 +235,7 @@ export class RaidMenuScene extends Phaser.Scene {
     const d = this.doctrineIndex;
     const name = pick(RAID_DOCTRINE_JA, RAID_DOCTRINE_EN)[auto] ?? '';
     this.cards.set(d, isEn() ? RAID_MENU_EN.auto(name) : RAID_MENU_AUTO_JA(name));
-    this.chart.setLanes(raidPlanLanes(d === RAID_DOCTRINE_AUTO ? auto : d, this.squads, au.decoyMinSquads));
+    this.chart.setLanes(raidPlanLanes(d === RAID_DOCTRINE_AUTO ? auto : d, this.squads, au.decoyMinSquads, this.rules.doctrines.waves));
   }
 
   /** 「装備」の入れ替え（押した時だけ。覚えるのは出撃の時） */

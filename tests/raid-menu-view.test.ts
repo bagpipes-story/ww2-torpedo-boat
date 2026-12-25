@@ -40,6 +40,7 @@ const plan = (W: number, n: number) => {
   const r = sg.kits.map((k) => getEnemyRecord(gameData, k.enemyId));
   return { sg, p: raidFleetPlan(W, sg.stationBearingDeg, sg.stationRangeM, r.map((x) => x.length_m), r.map((x) => x.beam_m)) };
 };
+const lanesOf = (d: number, squads: number) => raidPlanLanes(d, squads, RULES.doctrines.auto.decoyMinSquads, RULES.doctrines.waves);
 const src = (f: string): string => readFileSync(join(__dirname, '..', 'src', f), 'utf8');
 /** 縮めて入れた時の字の大きさ（StoreLabel の set(文, 幅, 下限)） */
 const fit = (t: string, px: number, w: number): number => Math.min(px, (px * w) / textWidthPx(t, px));
@@ -171,15 +172,15 @@ describe('敵の艦隊の図（ui/raid-menu-plan）', () => {
 });
 
 describe('方針の線（core/raid-plan・ui/raid-menu-plan）', () => {
-  it('役の割り振り: 強襲は全隊が手前・陽動＋奇襲は 2 隊以上で第 1 隊が陽動・包囲連携と波状攻撃は左右の数をそろえ・波状攻撃だけ順がある', () => {
+  it('役の割り振り: 強襲は全隊が手前・陽動＋奇襲は 2 隊以上で第 1 隊が陽動・包囲連携は左右の数をそろえる・波状攻撃は手前だけ', () => {
     for (let n = 1; n <= S; n++) {
-      const at = (d: number) => raidPlanLanes(d, n, RULES.doctrines.auto.decoyMinSquads);
+      const at = (d: number) => lanesOf(d, n);
       expect(at(0).every((l) => l.role === 'assault' && !l.far)).toBe(true);
       const ds = at(RAID_DOCTRINE_DECOY_STEALTH);
       expect(ds.filter((l) => l.role === 'decoy').length).toBe(n >= RULES.doctrines.auto.decoyMinSquads ? 1 : 0);
       expect(ds.filter((l) => l.role === 'stealth').every((l) => l.far)).toBe(true);
-      for (const d of [RAID_DOCTRINE_ENVELOP, RAID_DOCTRINE_WAVES]) expect(Math.abs(at(d).filter((l) => l.far).length - at(d).filter((l) => !l.far).length)).toBeLessThanOrEqual(1);
-      expect(at(RAID_DOCTRINE_WAVES).map((l) => l.order)).toEqual(Array.from({ length: n }, (_, i) => i));
+      expect(Math.abs(at(RAID_DOCTRINE_ENVELOP).filter((l) => l.far).length - at(RAID_DOCTRINE_ENVELOP).filter((l) => !l.far).length)).toBeLessThanOrEqual(1);
+      if (n > 1) expect(at(RAID_DOCTRINE_WAVES).some((l) => l.far)).toBe(false); // 波状攻撃は回り込まない（tests/raid-menu-waves）
       expect(at(RAID_DOCTRINE_ENVELOP).every((l) => l.order === 0)).toBe(true);
     }
   });
@@ -192,9 +193,10 @@ describe('方針の線（core/raid-plan・ui/raid-menu-plan）', () => {
   it('線: 始まりは自分の隊の札の真ん中の上・終わりは艦の上でない所・陽動は艦隊の前・途中も画面の内（上はボタンの下まで）', () => {
     const out = { x: 0, y: 0, deg: 0 };
     for (const w of EDGE) for (const n of [1, 4, 6, 10, 18, 24]) for (let d = 0; d < RAID_DOCTRINE_AUTO; d++) for (const squads of [1, 2, 4, S]) {
+      if (d === RAID_DOCTRINE_WAVES && squads > 1) continue; // 波の列は札からでなく海の上から（tests/raid-menu-waves）
       const { p } = plan(w, n);
       const berths = raidMenuSquadRects(w, S).berths;
-      const cs = raidLaneCurves(w, S, p, raidPlanLanes(d, squads, RULES.doctrines.auto.decoyMinSquads));
+      const cs = raidLaneCurves(w, S, p, lanesOf(d, squads));
       expect(cs.length).toBe(squads);
       for (const c of cs) {
         const b = berths[c.lane.squad]!;
@@ -213,7 +215,7 @@ describe('方針の線（core/raid-plan・ui/raid-menu-plan）', () => {
 });
 
 describe('配線（ソース）', () => {
-  const FILES = ['scenes/raid-menu-scene.ts', ...['raid-menu-chart', 'raid-menu-stages', 'raid-menu-info', 'raid-menu-force', 'raid-menu-desc', 'raid-doctrine-cards', 'raid-menu-plan'].map((f) => `ui/${f}.ts`), 'assets/raid-menu-art.ts', 'config/raid-menu-config.ts'];
+  const FILES = ['scenes/raid-menu-scene.ts', ...['raid-menu-chart', 'raid-menu-stages', 'raid-menu-info', 'raid-menu-force', 'raid-menu-desc', 'raid-doctrine-cards', 'raid-menu-plan', 'raid-menu-waves'].map((f) => `ui/${f}.ts`), 'assets/raid-menu-art.ts', 'config/raid-menu-config.ts'];
   it('300 行まで・update を持たない・乱数と DOM を読まない・字は StoreLabel と MenuButton だけ（毎フレームの setText なし）', () => {
     for (const f of FILES) {
       const s = src(f);
@@ -223,7 +225,7 @@ describe('配線（ソース）', () => {
   });
   it('毎フレームの仕事（図の tick と run）は位置と濃さだけ＝確保しない・画面を出る時に絵と tween を片付ける', () => {
     const s = src('ui/raid-menu-chart.ts');
-    const body = s.slice(s.indexOf('  private tick(): void {'), s.indexOf('  destroy(): void {'));
+    const body = s.slice(s.indexOf('  private tick(): void {'), s.indexOf('  destroy(): void {')) + src('ui/raid-menu-waves.ts').split('// ---- 線の上の艇と幕の濃さ')[1]!.replace(/^export const .*$/gm, '').replace('out: { x: number; y: number; deg: number }', 'out');
     expect(body).not.toMatch(/\bnew |\.map\(|\.filter\(|=> |\[\]|\{ x:/);
     expect(s).toContain('    this.tween.remove();\n');
     expect(src('scenes/raid-menu-scene.ts')).toContain('      dropStoreTextures(this);\n');

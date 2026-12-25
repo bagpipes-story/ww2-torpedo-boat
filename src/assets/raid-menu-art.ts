@@ -5,11 +5,12 @@ import type Phaser from 'phaser';
 import { allyTierTextureKey } from '../config/ally-tier-art-config';
 import { boatTextureKey } from '../config/game-config';
 import { getEnemyRecord, type GameData } from '../config/game-data';
-import { RAID_MENU_BERTH, RAID_MENU_DOCTRINE, RAID_MENU_LINE, raidMenuDockShipK, raidMenuFieldRect, raidMenuShipK } from '../config/raid-menu-config';
+import { RAID_MENU_BERTH, RAID_MENU_DOCTRINE, RAID_MENU_LINE, RAID_MENU_WAVES, raidMenuDockShipK, raidMenuFieldRect, raidMenuShipK } from '../config/raid-menu-config';
 import { getRaidRules } from '../config/raid-data';
 import { shipArtKey } from '../config/ship-art-config';
 import type { RaidTierId } from '../core/raid-refit';
 import type { FleetPlan, LaneCurve } from '../ui/raid-menu-plan';
+import { raidWaveBadges } from '../ui/raid-menu-waves';
 import { ensureAllyTierTextures } from './ally-tier-art';
 import { generateDestroyerTexture } from './destroyer-art';
 import { storeKey, storePiece, storeTogether, type StoreArtPiece } from './store-art-queue';
@@ -64,6 +65,29 @@ export function scrimPiece(scene: Phaser.Scene): StoreArtPiece {
   }]);
 }
 
+// ---- 煙の幕（波状攻撃の 1 列目が旗艦の前に引く。横に伸ばして使う） ----
+const [SMOKE_W, SMOKE_H] = [280, 56] as const;
+/** 横に連なる煙の玉（x0〜x1。下の列は暗い影・上の列は月明かり。玉は芯まで詰まった形＝1 枚の幕に見える。揺れは番号から＝乱数なし） */
+function smokeBank(c: Ctx, x0: number, x1: number, y: number, r: number, n: number, a: number): void {
+  const wob = (i: number, k: number): number => Math.sin(i * k + k * 3.1);
+  for (const [dy, col, s, al] of [[0.42, 0x3f5268, 0.95, 0.9], [0.05, 0x8fa3b6, 1, 0.85], [-0.34, 0xdfe9f2, 0.66, 0.8]] as const) {
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.5) / n;
+      const end = Math.min(1, 0.45 + 4 * Math.min(t, 1 - t));
+      const q = r * s * (0.9 + 0.16 * wob(i, 3.9)) * end;
+      const x = x0 + (x1 - x0) * t + wob(i, 2.3) * r * 0.2;
+      const py = y + (dy + wob(i, 1.7) * 0.16) * r;
+      const g = c.createRadialGradient(x, py, 0, x, py, q);
+      for (const [at, k] of [[0, 1], [0.45, 0.72], [0.78, 0.24], [1, 0]] as const) g.addColorStop(at, rgba(col, a * al * k));
+      c.fillStyle = g;
+      c.fillRect(x - q, py - q, 2 * q, 2 * q);
+    }
+  }
+}
+export function smokePiece(scene: Phaser.Scene): StoreArtPiece {
+  return storePiece(scene, 'rm-smoke', SMOKE_W, SMOKE_H, PATH_ART_K, (c) => [() => smokeBank(c, 16, SMOKE_W - 16, SMOKE_H / 2, 19, 19, 0.6)]);
+}
+
 // ---- 方針の印（敵は赤い船の形・味方の矢は青・陽動は琥珀） ----
 const { glyphW: GW, glyphH: GH } = RAID_MENU_DOCTRINE;
 const hull = (c: Ctx, x: number, y: number, l: number, b: number): void => {
@@ -105,16 +129,21 @@ function head(c: Ctx, x: number, y: number, a: number, s: number): void {
   c.restore();
 }
 const L = RAID_MENU_LINE;
+/** 敵の船の形の高さ（波状攻撃だけ上へ寄せ、下に幕と波を置く） */
+const GLYPH_HULL_Y = [23, 23, 23, 10, 23] as const;
 const GLYPH: readonly ((c: Ctx) => void)[] = [
   (c) => { for (const x of [21, 37, 53]) arrow(c, [[x + (x - 37) * 0.25, 52], [x, 35]], L.lane); },
   (c) => { arrow(c, [[20, 52], [8, 44], [9, 32]], L.decoy); arrow(c, [[46, 52], [78, 46], [70, 4], [45, 9]], L.lane); },
   (c) => { arrow(c, [[28, 52], [31, 36]], L.lane); arrow(c, [[48, 52], [80, 46], [70, 4], [45, 9]], L.lane); },
   (c) => {
-    arrow(c, [[24, 52], [28, 36]], L.lane);
-    c.globalAlpha = 0.72;
-    arrow(c, [[48, 52], [80, 46], [70, 4], [45, 9]], L.lane);
-    c.globalAlpha = 0.42;
-    arrow(c, [[44, 52], [46, 36]], L.lane);
+    // 味方の側に前後に並ぶ波（矢じりの列）と、その前の煙の幕。先の波は幕を抜けて旗艦へ
+    c.fillStyle = rgba(L.lane, 1);
+    for (const [y, a] of [[37, 1], [49, 0.62]] as const) {
+      c.globalAlpha = a;
+      for (const x of [20, 37, 54]) head(c, x, y, -Math.PI / 2, 7);
+    }
+    c.globalAlpha = 1;
+    smokeBank(c, 7, 67, 25, 7.5, 10, 1);
   },
   (c) => {
     c.setLineDash([4, 5]);
@@ -133,7 +162,7 @@ export const doctrineRef = (d: number): StoreArtPiece => ({ key: storeKey(`rm-do
 export function doctrinePieces(scene: Phaser.Scene): StoreArtPiece[] {
   return storeTogether(GLYPH.map((paint, d) => storePiece(scene, `rm-doc-${d}`, GW, GH, PATH_ART_K, (c) => [() => {
     c.fillStyle = rgba(L.enemy, 1);
-    hull(c, 37, 23, 40, 10);
+    hull(c, 37, GLYPH_HULL_Y[d]!, 40, 10);
     paint(c);
   }])));
 }
@@ -160,12 +189,13 @@ export function paintPlan(scene: Phaser.Scene, W: number, plan: FleetPlan, curve
   bracket(c, plan.fx, plan.fy, plan.ships[0]!.len / 2 + 9, plan.ships[0]!.beam / 2 + 11);
   c.lineCap = 'round';
   c.lineJoin = 'round';
-  for (const { lane, p } of curves) {
+  for (const { lane, p, turn } of curves) {
     const color = lane.role === 'decoy' ? L.decoy : L.lane;
     const trace = (): void => {
       c.beginPath();
       c.moveTo(p[0][0], p[0][1]);
       c.bezierCurveTo(p[1][0], p[1][1], p[2][0], p[2][1], p[3][0], p[3][1]);
+      if (turn) c.bezierCurveTo(turn[1][0], turn[1][1], turn[2][0], turn[2][1], turn[3][0], turn[3][1]);
     };
     c.strokeStyle = rgba(color, 0.13);
     c.lineWidth = 9;
@@ -179,7 +209,8 @@ export function paintPlan(scene: Phaser.Scene, W: number, plan: FleetPlan, curve
     c.setLineDash([]);
     c.fillStyle = rgba(color, 1);
     const [ex, ey] = p[3];
-    head(c, ex, ey, Math.atan2(ey - p[2][1], ex - p[2][0]), 10);
+    const q = turn ?? p;
+    head(c, q[3][0], q[3][1], Math.atan2(q[3][1] - q[2][1], q[3][0] - q[2][0]), turn ? 8 : 10);
     if (lane.role === 'decoy') continue;
     // 撃つ魚雷の筋（旗艦へ）
     c.strokeStyle = rgba(0xe8f3ff, 0.5);
@@ -190,6 +221,19 @@ export function paintPlan(scene: Phaser.Scene, W: number, plan: FleetPlan, curve
     c.lineTo(ex + (plan.fx - ex) * 0.72, ey + (plan.fy - ey) * 0.78);
     c.stroke();
     c.setLineDash([]);
+  }
+  // 波の番号の地（字は ui/raid-menu-chart）と、番号から列の端までの細い線＝どの艇が同じ波か
+  c.fillStyle = rgba(L.lane, 1);
+  c.strokeStyle = rgba(L.lane, 0.34);
+  c.lineWidth = 1.5;
+  for (const g of raidWaveBadges(curves)) {
+    c.beginPath();
+    c.moveTo(g.x, g.y);
+    c.lineTo(g.x1, g.y);
+    c.stroke();
+    c.beginPath();
+    c.arc(g.x, g.y, RAID_MENU_WAVES.badgeR, 0, Math.PI * 2);
+    c.fill();
   }
   tex.refresh();
 }

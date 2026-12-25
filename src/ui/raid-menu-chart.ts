@@ -3,12 +3,12 @@
 import type Phaser from 'phaser';
 import type { StoreArtQueue } from '../assets/store-art-queue';
 import { PATH_ART_K } from '../assets/store-path-paint';
-import { PLAN_KEY, enemyPiece, menuBoatPiece, paintPlan, planBox, scrimPiece } from '../assets/raid-menu-art';
+import { PLAN_KEY, enemyPiece, menuBoatPiece, paintPlan, planBox, scrimPiece, smokePiece } from '../assets/raid-menu-art';
 import { WAKE_FRAME_V, WAKE_TEX_H, WAKE_TEX_W } from '../config/fx-art-config';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
 import { getEnemyRecord, type GameData } from '../config/game-data';
 import {
-  RAID_MENU_DECOY_JA, RAID_MENU_DECOY_PX, RAID_MENU_FLAGSHIP_JA, RAID_MENU_FLAGSHIP_PX, RAID_MENU_LIGHT as LT, RAID_MENU_MS as MS,
+  RAID_MENU_DECOY_JA, RAID_MENU_DECOY_PX, RAID_MENU_FLAGSHIP_JA, RAID_MENU_FLAGSHIP_PX, RAID_MENU_LIGHT as LT, RAID_MENU_MS as MS, RAID_MENU_WAVES as WV,
 } from '../config/raid-menu-config';
 import { SEA_TILE_LOCAL_H, SEA_TILE_LOCAL_W } from '../config/sea-art-config';
 import { STAGE_COL } from '../config/store-stage-config';
@@ -18,6 +18,7 @@ import type { RaidStageSetup } from '../core/raid-types';
 import { pick } from '../i18n/lang';
 import { RAID_MENU_EN } from '../i18n/en/raid';
 import { curveAt, raidFleetPlan, raidLaneCurves, type FleetPlan, type LaneCurve } from './raid-menu-plan';
+import { raidPlanLift, raidPlanLifted, raidWaveBadges, raidWaveBand, raidWaveCurves, raidWaveCycle, raidWaveRunner, raidWaveSmoke } from './raid-menu-waves';
 import { StoreLabel } from './store-label';
 import { StorePic } from './store-pic';
 
@@ -43,9 +44,17 @@ export class RaidMenuChart {
   private readonly planImg: Phaser.GameObjects.Image;
   private readonly flag: StoreLabel;
   private readonly decoy: StoreLabel;
+  /** 波状攻撃の煙の幕と波の番号 */
+  private readonly smoke: StorePic;
+  private readonly nums: StoreLabel[] = [];
+  private band: ReturnType<typeof raidWaveBand> = null;
   private readonly tween: Phaser.Tweens.Tween;
   private plan: FleetPlan | null = null;
   private curves: readonly LaneCurve[] = [];
+  /** 波の数（波状攻撃の線の時だけ。ほかは 0）・艦隊を上へ寄せている px と行き先 */
+  private ranks = 0;
+  private lift = 0;
+  private liftTo = 0;
   /** 艦隊が入る進み（0 → 1）・線の上の艇の時計（ms）・見た目の時計（ms） */
   private enter = 1;
   private runMs = 0;
@@ -67,8 +76,10 @@ export class RaidMenuChart {
     this.planImg = scene.add.image(b.x, b.y, '__DEFAULT').setOrigin(0, 0).setDepth(D + 0.8).setVisible(false);
     const boat = menuBoatPiece(scene, data);
     for (let i = 0; i < squadsMax; i++) this.runners.push(new StorePic(scene, art, 0, 0, D + 0.9).show(false).set(boat, (img) => void img.setScale(1 / PATH_ART_K)));
+    this.smoke = new StorePic(scene, art, 0, 0, D + 0.85).show(false);
     this.flag = new StoreLabel(scene, 0, 0, RAID_MENU_FLAGSHIP_PX, STAGE_COL.gold, { bold: true, align: 'center', v: 'bottom', depth: D + 1 });
     this.decoy = new StoreLabel(scene, 0, 0, RAID_MENU_DECOY_PX, STAGE_COL.amber, { bold: true, align: 'center', v: 'top', depth: D + 1 });
+    for (let i = 0; i < squadsMax; i++) this.nums.push(new StoreLabel(scene, 0, 0, WV.badgePx, STAGE_COL.ink, { bold: true, flat: true, align: 'center', v: 'mid', depth: D + 1 }));
     this.tween = scene.tweens.addCounter({ from: 0, to: 1, duration: 60_000, repeat: -1, onUpdate: () => this.tick() });
     this.last = scene.time.now;
   }
@@ -100,19 +111,21 @@ export class RaidMenuChart {
       f.pic.set(enemyPiece(this.scene, this.data, kit.enemyId, W), (img) => void img.setScale(plan.shrink / PATH_ART_K));
       f.wake.setScale((s.len * 0.16 + 6) / WAKE_TEX_W, (s.len * 0.9 + 20) / WAKE_TEX_H);
       // 探照灯は前の方の護衛から（艦首の側の 2 隻）
-      if (i > 0 && lit < LT.max && s.x < plan.fx) this.lights[lit++]!.setPosition(s.x - s.len * 0.3, s.y).setData('deg', s.y < plan.fy ? -62 : -118);
+      if (i > 0 && lit < LT.max && s.x < plan.fx) this.lights[lit++]!.setPosition(s.x - s.len * 0.3, s.y - this.lift).setData({ y: s.y, deg: s.y < plan.fy ? -62 : -118 });
     });
     this.lights.forEach((l, i) => l.setVisible(i < lit));
     this.enter = 0;
     this.flag.set(pick(RAID_MENU_FLAGSHIP_JA, RAID_MENU_EN.flagship));
-    this.flag.move(plan.fx, plan.fy - plan.ships[0]!.beam / 2 - 15);
+    this.placeFlag();
   }
 
   /** 攻め方の線（隊の札の上から。面か方針か隊の数を替えた時） */
   setLanes(lanes: readonly RaidLane[]): void {
-    const { plan } = this;
-    if (!plan) return;
-    this.curves = raidLaneCurves(GAME_WIDTH, this.squadsMax, plan, lanes);
+    if (!this.plan) return;
+    this.liftTo = raidPlanLift(lanes);
+    const plan = raidPlanLifted(this.plan, this.liftTo);
+    const waves = this.liftTo > 0;
+    this.curves = waves ? raidWaveCurves(plan, lanes) : raidLaneCurves(GAME_WIDTH, this.squadsMax, plan, lanes);
     paintPlan(this.scene, GAME_WIDTH, plan, this.curves);
     if (this.scene.textures.exists(PLAN_KEY)) {
       const b = planBox(GAME_WIDTH);
@@ -121,9 +134,32 @@ export class RaidMenuChart {
     const d = this.curves.find((c) => c.lane.role === 'decoy');
     this.decoy.set(d ? pick(RAID_MENU_DECOY_JA, RAID_MENU_EN.decoy) : '');
     if (d) this.decoy.move(d.p[3][0] + 6, d.p[3][1] + 12);
+    const badges = raidWaveBadges(this.curves);
+    this.ranks = badges.length;
+    this.nums.forEach((t, i) => {
+      const b = badges[i];
+      t.set(b ? String(b.n) : '');
+      if (b) t.move(b.x, b.y);
+    });
+    const band = raidWaveBand(this.curves);
+    this.smoke.show(band !== null);
+    if (band) {
+      this.band = band;
+      this.smoke.set(smokePiece(this.scene), () => this.placeSmoke()); // 初めて波状攻撃を選んだ時に 1 回だけ描く
+      if (this.smoke.ready) this.placeSmoke();
+    }
     this.runners.forEach((r, i) => r.show(i < this.curves.length));
     this.runMs = 0;
     this.run();
+  }
+
+  private placeSmoke(): void {
+    const b = this.band;
+    if (b) this.smoke.img.setPosition(b.x, b.y).setDisplaySize(b.w, WV.bandH);
+  }
+  private placeFlag(): void {
+    const { plan } = this;
+    if (plan) this.flag.move(plan.fx, plan.fy - this.lift - plan.ships[0]!.beam / 2 - 15);
   }
 
   /** 毎フレーム: 海の流れ・艦隊が入る動き・探照灯の振り・線の上の艇 */
@@ -135,29 +171,47 @@ export class RaidMenuChart {
     this.sea?.setTilePosition(-(this.ms / 1000) * MS.seaPxS, (this.ms / 1000) * MS.seaPxS * 0.25);
     if (this.enter < 1) this.enter = Math.min(1, this.enter + dt / MS.fleetIn);
     const e = 1 - (1 - this.enter) ** 3;
+    if (this.lift !== this.liftTo) {
+      const step = (dt / MS.lift) * WV.lift;
+      this.lift = this.lift < this.liftTo ? Math.min(this.liftTo, this.lift + step) : Math.max(this.liftTo, this.lift - step);
+      this.placeFlag();
+    }
+    const settled = 1 - Math.abs(this.lift - this.liftTo) / WV.lift; // 艦隊が寄る間、線は薄くから
     for (let i = 0; i < this.fleet.length; i++) {
       const f = this.fleet[i]!;
       if (!f.on) continue;
       const x = f.x + (1 - e) * MS.fleetDx + Math.sin(this.ms / 2100 + i * 1.7) * 1.6;
-      const y = f.y + Math.sin(this.ms / 1700 + i * 2.3) * 1.1;
+      const y = f.y - this.lift + Math.sin(this.ms / 1700 + i * 2.3) * 1.1;
       f.pic.img.setPosition(x, y);
       f.pic.alpha(e);
       f.wake.setPosition(x + f.len * 0.42, y).setAlpha(0.34 * e);
     }
     for (let i = 0; i < this.lights.length; i++) {
       const l = this.lights[i]!;
-      if (l.visible) l.setAlpha(LT.a * e).setAngle((l.getData('deg') as number) + Math.sin((this.ms / MS.sweep) * Math.PI * 2 + i * 2.1) * LT.swing);
+      if (l.visible) l.setY((l.getData('y') as number) - this.lift).setAlpha(LT.a * e).setAngle((l.getData('deg') as number) + Math.sin((this.ms / MS.sweep) * Math.PI * 2 + i * 2.1) * LT.swing);
     }
-    this.planImg.setAlpha(e);
+    this.planImg.setAlpha(e * settled);
+    for (let i = 0; i < this.ranks; i++) this.nums[i]!.alpha(e * settled);
     this.flag.alpha(e);
     this.runMs += dt;
     this.run();
   }
 
   private run(): void {
+    if (this.ranks > 0) {
+      const cycle = raidWaveCycle(this.ranks);
+      const ms = this.runMs % cycle;
+      this.smoke.alpha(raidWaveSmoke(ms, cycle));
+      for (let i = 0; i < this.curves.length; i++) {
+        const r = this.runners[i]!;
+        r.alpha(raidWaveRunner(this.curves[i]!, ms, this.pt));
+        r.img.setPosition(this.pt.x, this.pt.y).setAngle(this.pt.deg + 180);
+      }
+      return;
+    }
     for (let i = 0; i < this.curves.length; i++) {
       const c = this.curves[i]!;
-      const t = ((this.runMs + CYCLE - ((c.lane.order * MS.wave) % CYCLE)) % CYCLE) / MS.run;
+      const t = (this.runMs % CYCLE) / MS.run;
       const r = this.runners[i]!;
       if (t > 1) {
         r.alpha(0);

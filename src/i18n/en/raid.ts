@@ -11,8 +11,8 @@ export const RAID_DOCTRINE_EN: readonly string[] = ['Assault', 'Decoy + Stealth'
 export const RAID_DOCTRINE_DESC_EN: readonly string[] = [
   'All squads close at full speed, fire from medium range, then lay smoke and pull away',
   "1 squad shows itself at long range to draw the enemy's eyes and guns; the others creep in quietly from the far side and fire up close (with 1 squad: stealth)",
-  'Squads split to both beams, swing around and close in together from several directions',
-  'Squads split left and right; as they arrive they go in 1 squad at a time, spaced apart',
+  'Squads split up, circle round to both sides of the flagship and all attack at the same time',
+  'Waves in turn from our side: wave 1 makes the flagship dodge and hides the next in smoke; the next fires close. Needs many squads and a long night (1 squad: stealth)',
   'Picks for you: Assault when dawn is near, Envelop with 2+ squads against a heavy escort, else Decoy + Stealth (to Envelop if stealth squads keep getting spotted)',
 ];
 

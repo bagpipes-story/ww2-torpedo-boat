@@ -54,6 +54,9 @@ function etaS(w: RaidWorld, sq: RaidSquad): number {
   return (Math.max(0, d - fireRangeM(w, sq)) / closing + (lack * lack) / (2 * bp.speedMaxMps * bp.accelMps2)) / w.setup.timeScale;
 }
 
+/** 横に並ぶ隊の数（波 1 つの幅）: 夜の始まりは 2 隊以上なら 2 つ以上の波に分ける（2＝1＋1・3＝2＋1・4＝2＋2・6＝3＋3・8＝3＋3＋2）。前の波がもう出た後（after）は wave_size で割るだけ。編成の画面の線（core/raid-plan）も同じ関数 */
+export const raidWaveWidth = (squads: number, waveSize: number, after = false): number => Math.ceil(squads / Math.max(squads >= 2 && !after ? 2 : 1, Math.ceil(squads / waveSize)));
+
 /** 波の割り振り: まだ波の決まっていない待つ隊がいれば（夜の始まり・方針を替えた・人が降りた）、待つ隊みなを近い順に波へ、波の中は方位の順に寄る方位（sideDeg）へ。出た隊の波は替えず、その後ろの番号から */
 function planWaves(w: RaidWorld): void {
   const wv = w.setup.rules.doctrines.waves;
@@ -77,7 +80,7 @@ function planWaves(w: RaidWorld): void {
   }
   if (!open) return;
   if (Number.isNaN(w.waveAxisDeg)) w.waveAxisDeg = bearingDeg(f.x, f.y, sx / n, sy / n);
-  const width = Math.ceil(n / Math.max(n >= 2 && first === 0 ? 2 : 1, Math.ceil(n / wv.waveSize)));
+  const width = raidWaveWidth(n, wv.waveSize, first > 0);
   if (n === 1) first = Math.max(first, 1);
   for (let i = 0; i < w.squads.length; i++) if (waiting(w.squads[i]!)) w.squads[i]!.wave = -1;
   for (let k = 0; k < n; k++) {
