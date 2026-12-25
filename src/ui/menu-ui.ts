@@ -2,6 +2,7 @@
 // 押下はボタンの上で、同じ指をボタンの上で離すと決定（外で離す・iOS がタッチを取り消せば取り消し）。画面ができてから delayMs は押下を受けない（前の画面から押しっぱなしの指・2 度押しで進まない）。
 // v0.11.0 S1: 英語の時だけ、題・2 行目・右の文が中に収まらなければ作る時と文を替えた時に縮める（EN_FIT_MIN_SCALE まで。日本語は縮めない＝今の物のまま）。
 // 余白（padX）と物の名（name。Title の言語のボタン）を選べる（省けば今のまま）。
+// v0.13.7: 題も 2 行目も無い枠（bare。ストアの札・ドック・タブ）は字の物を作らない＝字は呼ぶ側が別に置く。
 // v0.13.5: 後から見た目の組を替えられる（setSkin）・center 揃えの 2 行目は '\n' で 2 行以上にできる（出撃準備の 2 択のボタン。1 行の 2 行目は今までの置き方のまま）。
 import Phaser from 'phaser';
 import { DEPTH, GAME_WIDTH, HUD_MARGIN } from '../config/game-config';
@@ -43,6 +44,8 @@ export interface MenuButtonSpec {
   fitPx?: number;
   /** center 揃えの題と 1 行の 2 行目を、字の大きさに合わせて 1 つの塊に置く（v0.13.5。大きい題の「出撃」。省けば上下へ MENU_TWO_LINE_DY。2 行以上はいつも塊） */
   stack?: boolean;
+  /** 押せる枠だけ＝字の物を作らない（v0.13.7。title は使わない） */
+  bare?: boolean;
 }
 
 /** 左揃えの題・2 行目と右の文の間（英語の縮めの幅） */
@@ -57,16 +60,15 @@ export function fitTextEn(t: Phaser.GameObjects.Text, w: number): Phaser.GameObj
   return t;
 }
 
-/** 題と n 行の 2 行目の行の高さ（字の大きさの倍） */
+/** 題と n 行の 2 行目の行の高さ（字の大きさの倍）と、押していない印（Phaser の pointer.id は 0 以上） */
 const MENU_SUB_LINE = 1.2;
-
-/** 押していない印（Phaser の pointer.id は 0 以上） */
 const NO_POINTER = -1;
 
 export class MenuButton {
   private readonly rect: Phaser.GameObjects.Rectangle;
   private readonly texts: Phaser.GameObjects.Text[] = [];
-  private readonly titleText: Phaser.GameObjects.Text;
+  /** 題（bare なら無い） */
+  private readonly titleText: Phaser.GameObjects.Text | null = null;
   private readonly subText: Phaser.GameObjects.Text | null = null;
   private readonly rightText: Phaser.GameObjects.Text | null = null;
   /** 英語の縮めの幅を出すための幅・余白・揃え */
@@ -117,7 +119,8 @@ export class MenuButton {
       return t;
     };
     const subPx = this.subPx;
-    if (spec.align === 'card') {
+    if (spec.bare === true) this.centerY = NaN;
+    else if (spec.align === 'card') {
       // 任務の札（v0.13.3）: 題は左下（1〜2 行）、2 行目は左上（番号）
       const padY = spec.padY ?? MENU_PAD_Y;
       this.titleText = add(x + padX, y + h - padY, spec.title, spec.titlePx, strong, 0, 1);
@@ -178,7 +181,7 @@ export class MenuButton {
 
   /** 題を変える（難易度の切り替えなど。変わったときだけ setText。v0.4.5） */
   setTitle(text: string): void {
-    if (this.titleText.text === text) return;
+    if (!this.titleText || this.titleText.text === text) return;
     this.titleText.setText(text);
     this.fit();
   }
@@ -195,15 +198,18 @@ export class MenuButton {
   setSkin(k: TitleSkin): void {
     this.skin = k;
     this.rect.setFillStyle(k.fill, k.fillA).setStrokeStyle(MENU_STROKE_PX, k.stroke, k.strokeA);
-    this.titleText.setColor(k.text ?? HUD_COLOR_STRONG);
-    this.subText?.setColor(k.subText ?? HUD_COLOR);
+    this.ink(this.titleText, k.text ?? HUD_COLOR_STRONG);
+    this.ink(this.subText, k.subText ?? HUD_COLOR);
+  }
+  private ink(t: Phaser.GameObjects.Text | null, c: string): void {
+    if (t && t.style.color !== c) t.setColor(c); // 違う時だけ（描き直しは重い）
   }
 
   /** 文を中の幅に収める: fitPx のあるボタンはどちらの言語でも字の下限まで、ほかは英語だけ */
   private fit(): void {
     if (this.fitPx > 0) {
       const inner = this.w - 2 * this.padX;
-      this.fitOne(this.titleText, this.titlePx, inner);
+      if (this.titleText) this.fitOne(this.titleText, this.titlePx, inner);
       if (this.subText) this.fitOne(this.subText, this.subPx, inner);
     } else if (isEn()) this.fitEn();
   }
@@ -218,16 +224,17 @@ export class MenuButton {
     const inner = this.w - 2 * this.padX;
     const left = this.align === 'left' && this.rightText ? inner - this.rightText.width * this.rightText.scaleX - FIT_GAP : inner;
     if (this.rightText) fitTextEn(this.rightText, inner);
-    fitTextEn(this.titleText, left);
+    if (this.titleText) fitTextEn(this.titleText, left);
     if (this.subText) fitTextEn(this.subText, left);
   }
 
   /** 題と 2 行目の右端の x（left 揃えの行。Title の達成の印が左の文を避ける＝ui/title-achieved。v0.9.0 IP2。作る時に 1 回読むだけ） */
   get titleRight(): number {
-    return this.titleText.x + this.titleText.width * this.titleText.scaleX; // 英語で縮めた時も（日本語は倍率 1＝今の width のまま）
+    const t = this.titleText;
+    return t ? t.x + t.width * t.scaleX : this.rect.x; // 英語で縮めた時も（日本語は倍率 1＝今の width のまま）
   }
   get subRight(): number {
-    return this.subText ? this.subText.x + this.subText.width * this.subText.scaleX : this.titleText.x;
+    return this.subText ? this.subText.x + this.subText.width * this.subText.scaleX : (this.titleText?.x ?? this.rect.x);
   }
 
   destroy(): void {
@@ -245,7 +252,7 @@ export class MenuButton {
     const h = n * this.subPx * MENU_SUB_LINE;
     const block = n > 1 || (n === 1 && this.stack);
     const up = n === 0 ? 0 : block ? h / 2 + 3 : MENU_TWO_LINE_DY;
-    this.titleText.setY(this.centerY - up);
+    this.titleText?.setY(this.centerY - up);
     this.subText?.setY(this.centerY + (block ? (this.titlePx * MENU_SUB_LINE + h) / 2 - up : MENU_TWO_LINE_DY));
     if (n > 1) this.subText?.setAlign('center');
   }

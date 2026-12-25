@@ -7,6 +7,8 @@
 // 写さない歩（押す・遷移・呼ぶ）も戻り値を比べる（片方だけボタンが無い・押せないのも違い）。どちらかのページのエラー（pageerror・console の error）と歩の例外も件の失敗。
 // 時計: lib.mjs の偽の時計（rAF を止めて __hl.frame）に加えて、ページの Date.now を偽の時計から作る（Phaser の TweenManager は Date.now で進む＝自艇の沈む絵・帰投の輪の脈・魚雷のボタンの揺れが
 // 壁の時計に依らない。seed の無い sortieSeed も同じ値）。決まった待ち（sleep）は使わない。
+// ストアを作り直した版（v0.13.7）を前の版と比べる時は SKIP_SCENES=Store NAME_DROP=store-art（store/*・brief-gear・raidmenu/own83 はストアを通る＝飛ばさなければそこで違いが出て、後の Briefing と編成の画面が比べられない。
+// ストアの画面そのものは en-sweep の store/*・raid-store-flow・tests/store-stage が見る）。
 // v0.13.6: Result だけは行の集まり（文の中身）を比べる（置き方は brief-result と en-sweep が見る）。
 // 件の組（各 W。既定 W=1280,1560）:
 //   title/*   Title: 何も無い端末（日本のタブは閉じている）・&unlock（米 → 日本 → 米）・&store=1&raidopen&points（左上のストアと殴り込み。届いた面は localStorage の写し）・
@@ -580,7 +582,7 @@ function buildCases() {
       tap('Store', { field: 'tabs.1' }),
       run(SETTLE),
       cap('ally'),
-      ...[0, 1, 2, 3].flatMap((i) => [call('Store', 'select', [i]), run(1), cap(`select${i}`)]),
+      ...[0, 1, 2, 3, 4, 5].flatMap((i) => [call('Store', 'select', [i]), run(1), cap(`select${i}`)]), // 隊と、v0.13.9 から駆逐艦の強化の札 5 枚（前は 4 つ目から軽巡）
       ['poke', 'buyId', 'raid_squad_2'],
       run(SETTLE),
       cap('squad2'),
@@ -590,6 +592,9 @@ function buildCases() {
       ['poke', 'buyId', 'raid_dd_far'],
       run(SETTLE),
       cap('far'),
+      ['poke', 'buyId', 'raid_dd_sonar'], // v0.13.9 の追加装備
+      run(SETTLE),
+      cap('sonar'),
       ['poke', 'buyId', 'raid_squad_3'],
       run(SETTLE),
       cap('squad3'),

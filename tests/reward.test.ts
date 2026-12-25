@@ -14,13 +14,14 @@ import { gameData } from '../src/config/game-data';
 import { hasHardVariant } from '../src/config/mission-data';
 import { getStoreCatalogue, storeItemById } from '../src/config/store-data';
 import { briefTrophyJa, rewardResultJa, storeRewardJa, storeRewardProgressJa } from '../src/config/trophy-config';
-import { storeActionRect } from '../src/config/store-layout-config';
+import { STAGE_ACTION, stageActionRect } from '../src/config/store-stage-config';
 import { BRF_CUP_GAP, BRF_CUP_LABEL_DX, BRF_CUP_PX, BRF_CUP_Y } from '../src/config/briefing-layout-config';
 import { achievedVariantBit, parseDebugAchieved, serializeAchievedRecord } from '../src/core/achieved-record';
 import { emptyStoreState, grantRewards, purchaseItem, serializeStoreState } from '../src/core/store';
 import { clearStoreMemory, enableStoreMemory, loadStoreState, purchaseStoreItem, recordStoreSortie, setStoreItemEquipped } from '../src/systems/store-storage';
 
-import { storeCardState, storeCardSubJa } from '../src/ui/store-texts';
+import { storeEntriesOf } from '../src/ui/store-entries';
+import { storeCardState } from '../src/ui/store-texts';
 import { missionLayoutJa } from './briefing-layout-kit';
 import { textWidthPx } from './pt-ui-kit';
 
@@ -130,16 +131,16 @@ describe('ストアの札（ui/store-texts）', () => {
     expect(storeCardState(s, CREW, { done: 4, total: 13 })).toEqual({ text: '4/13', tone: 'short' });
     expect(storeCardState({ ...s, owned: ['crew_veteran'] }, CREW, { done: 13, total: 13 })).toEqual({ text: '装着中', tone: 'on' });
     expect(storeCardState({ ...s, owned: ['crew_veteran'], off: ['crew_veteran'] }, CREW)).toEqual({ text: '外している', tone: 'off' });
-    expect(storeCardSubJa(gameData, CREW)).toBe('ご褒美（ハード史実デフォルト全13任務達成）');
     expect(storeRewardJa(13)).toBe('ご褒美（ハード史実デフォルト全13任務達成）');
-    expect(storeCardSubJa(gameData, storeItemById(cat, 'fuel_tank')!)).toBe('燃料の割当 ×1.25');
+    // 札の 2 行目はご褒美だけ（ほかの品の効きは升。v0.13.7）
+    expect(storeEntriesOf(gameData, 'gear').map((e) => e.subJa).filter((t) => t !== '')).toEqual(['ご褒美（ハード史実デフォルト全13任務達成）']);
     expect(storeRewardProgressJa(4, 13)).toBe('ハード史実デフォルト 4/13');
   });
-  it('幅（論理 px の見積もり）: 進み「ハード史実デフォルト 13/13」は主ボタン（320）の余白の内（札の幅は tests/store-layout）', () => {
-    const menuNum = (name: string): number => Number(new RegExp(`export const ${name} = (\\d+);`).exec(src('config/menu-config.ts'))![1]); // DOM を読む config なのでソースから
-    const [MENU_PAD_X, MENU_SUB_PX] = [menuNum('MENU_PAD_X'), menuNum('MENU_SUB_PX')];
-    expect([MENU_PAD_X, MENU_SUB_PX]).toEqual([32, 18]);
-    expect(textWidthPx(storeRewardProgressJa(13, 13), MENU_SUB_PX) + 2 * MENU_PAD_X).toBeLessThanOrEqual(storeActionRect(1280).w);
+  it('幅（論理 px の見積もり）: 進み「ハード史実デフォルト 13/13」は主ボタン（330）の杯の右の幅の内（v0.13.7。札は n/13 だけ＝tests/store-layout）', () => {
+    expect(textWidthPx(storeRewardProgressJa(13, 13), STAGE_ACTION.rewardSubPx)).toBeLessThanOrEqual(STAGE_ACTION.rewardW);
+    const left = STAGE_ACTION.rewardCx - STAGE_ACTION.rewardW / 2;
+    expect(left).toBeGreaterThanOrEqual(STAGE_ACTION.cupX + STAGE_ACTION.cupPx);
+    expect(STAGE_ACTION.rewardCx + STAGE_ACTION.rewardW / 2).toBeLessThanOrEqual(stageActionRect(1280).w);
   });
 });
 

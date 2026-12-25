@@ -1,6 +1,7 @@
 // 殴り込みのストアの艦級の補強の英語（v0.13.1 IP3。ユーザーの決め U-A22・U-A23）: data/store.json の allies の軽巡・重巡・戦艦・水上機母艦の補強 34 品の名と説明（id ごと）。
 // 数は data の desc_ja と同じ（表の値を字で持つ＝日本語と同じ作法。tests/raid-class-upgrades が日本語の数を全部含むかを見る）。値の import は ./format だけ（R8）。
-// v0.13.1 IP3-4: ストアの殴り込みのタブの艦級のタブ・見出し・強化の行・説明の 2 行目の語（STORE_RAID_EN。日本語は config/store-raid-config）。
+// v0.13.1 IP3-4: ストアの殴り込みのタブの艦級のタブ・見出し・強化の札・説明の列の数の語（STORE_RAID_EN。日本語は config/store-raid-config）。
+import type { StoreTrackSecondKind, StoreTrackWords } from '../../config/store-raid-config';
 import type { RaidAllyEffectKind } from '../../core/raid-allies';
 import type { RaidTierId } from '../../core/raid-refit';
 import { NBSP, SEP, pts } from './format';
@@ -75,14 +76,34 @@ export function classUpgradeRowsEn(): Record<string, AllyRowEn> {
 
 /** ドックの番号の並び（1 つは「Dock 2」・2 つから「Docks 2, 3」） */
 const docksEn = (docks: readonly number[]): string => (docks.length === 1 ? `Dock ${docks[0]}` : `Docks ${docks.join(', ')}`);
-/** 値の頭と尾（日本語の UNIT_JA と同じ分かれ） */
-const UNIT: Readonly<Record<RaidAllyEffectKind, readonly [string, string]>> = {
-  ally_torpedo_range: ['Range', `${NBSP}m`],
-  ally_hull_factor: ['Hull', ''],
-  ally_gun_rate: ['Rate', `${NBSP}per min`],
-  ally_gun_damage: ['Damage', ''],
-  ally_gun_dispersion: ['Spread', `${NBSP}m`],
-  ally_black_cats: ['Planes', ''],
+/** 強化の値の語（日本語の STORE_TRACK_WORDS_JA と同じ分かれ: 札の 1 行の頭と尾・説明の列の数の名と単位） */
+const WORDS: Readonly<Record<RaidAllyEffectKind, StoreTrackWords>> = {
+  ally_torpedo_range: { card: ['Range ', `${NBSP}m`], stat: ['Range', 'm'] },
+  ally_hull_factor: { card: ['Hull ', ''], stat: ['Hull', ''] },
+  ally_gun_rate: { card: ['Rate ', '/min'], stat: ['Rate', 'per min'] },
+  ally_gun_damage: { card: ['Damage ', ''], stat: ['Damage', ''] },
+  ally_gun_dispersion: { card: ['Spread ', `${NBSP}m`], stat: ['Spread', 'm'] },
+  ally_black_cats: { card: ['Planes ', ''], stat: ['Planes', ''] },
+  // v0.13.9 の追加装備
+  ally_sonar: { card: ['Hears ', `${NBSP}m`], stat: ['Hears a torpedo at', 'm'] },
+  ally_cic: { card: ['Spread ', `${NBSP}m`], stat: ['5-inch spread', 'm'] },
+  ally_warhead: { card: ['1 hit = ', ''], stat: ['One hit counts as', ''] },
+  ally_flashless: { card: ['Hit by ', '%', 'Hits taken '], stat: ['Shell hits taken', '%'] },
+  ally_star_shell: { card: ['Spread ', '%', 'Ally spread '], stat: ['Spread on the lit ship', '%'] },
+  ally_gun_reach: { card: ['Range ', `${NBSP}m`], stat: ['6-inch range', 'm'] },
+  ally_ready_ammo: { card: ['Rate ', '/min'], stat: ['5-inch rate', 'per min'] },
+  ally_pump: { card: ['Heal ', '%/min'], stat: ['Hull back per minute', '%'] },
+  ally_ship_aa: { card: ['AA ', `${NBSP}m`], stat: ['Anti-aircraft range', 'm'] },
+  ally_torpedo_hits: { card: ['Sinks at ', ' hits'], stat: ['Type 93 hits to sink', ''] },
+  ally_second_battery: { card: ['', ' mounts', 'Own aim: '], stat: ['Mounts on another target', ''] },
+  ally_power: { card: ['Guns ', '%', 'Crippled guns '], stat: ['Guns when crippled', '%'] },
+  ally_cat_radar: { card: ['Launch ', `${NBSP}s`], stat: ['Launch after', 's'] },
+  ally_cat_call: { card: ['Every ', `${NBSP}s`, 'Flare every '], stat: ['Lights the flagship every', 's'] },
+  ally_cat_bomb: { card: ['Damage ', ''], stat: ['Bomb damage', ''] },
+};
+/** 説明の列の 2 つ目の数の名と単位（日本語の STORE_TRACK_SECOND_JA） */
+const SECOND: Readonly<Record<StoreTrackSecondKind, readonly [string, string]>> = {
+  ally_cic: ['Torpedo spacing', 'deg'], ally_power: ['Speed when crippled', '%'], ally_cat_radar: ['Air speed', 'kt'], ally_hull_factor: ['Type 93 hits to sink', ''],
 };
 
 const SHIP = { dd: 'Fletcher class', cl: 'Cleveland class', ca: 'Baltimore class', bb: 'North Carolina class', av: 'Curtiss (tender)' } as const;
@@ -99,20 +120,29 @@ export const STORE_RAID_EN = {
     if (!open) return `${ship}${SEP}${t === 'dd' ? 'Deploy to unlock' : 'Refit to unlock'}`;
     return docks.length === 0 ? `${ship}${SEP}None in docks` : `${ship}${SEP}${docksEn(docks)}`;
   },
+  /** 強化の名（説明の列の題） */
   track: {
-    ally_torpedo_range: 'Long-range attack',
-    ally_hull_factor: 'Damage control',
-    ally_gun_rate: 'Rapid fire',
-    ally_gun_damage: 'Super-heavy shells',
-    ally_gun_dispersion: 'Fire-control radar',
-    ally_black_cats: 'Black Cats',
+    ally_torpedo_range: 'Long-range attack', ally_hull_factor: 'Damage control', ally_gun_rate: 'Rapid fire', ally_gun_damage: 'Super-heavy shells', ally_gun_dispersion: 'Fire-control radar', ally_black_cats: 'Black Cats',
+    // v0.13.9 の追加装備
+    ally_sonar: 'Sonar watch', ally_cic: 'Combat info center', ally_warhead: 'Big warhead',
+    ally_flashless: 'Flashless powder', ally_star_shell: 'Star shells', ally_gun_reach: 'Mk 8 radar',
+    ally_ready_ammo: 'Ready ammunition', ally_pump: 'Damage pumps', ally_ship_aa: 'VT fuze',
+    ally_torpedo_hits: 'Torpedo defense', ally_second_battery: '5-inch director', ally_power: 'Backup power',
+    ally_cat_radar: 'Search radar', ally_cat_call: 'PT guide radio', ally_cat_bomb: '1,000 lb bombs',
   } as const satisfies Readonly<Record<RaidAllyEffectKind, string>>,
-  delta: (kind: RaidAllyEffectKind, now: string, next: string | null): string => {
-    const [pre, suf] = UNIT[kind];
-    return next === null ? `${pre} ${now}${suf} (max)` : `${pre} ${now} → ${next}${suf}`;
-  },
-  where: (kind: RaidAllyEffectKind, docks: readonly number[], ladder: readonly string[]): string =>
-    `${docks.length === 0 ? 'Docks: none now' : docksEn(docks)}${SEP}Levels: ${ladder.join('/')}${UNIT[kind][1]}`,
+  /** 強化の札の短い名（狭い札で 16 px 以上に収まる 14 字まで） */
+  card: {
+    ally_torpedo_range: 'Long range', ally_hull_factor: 'Damage control', ally_gun_rate: 'Rapid fire', ally_gun_damage: 'Heavy shells', ally_gun_dispersion: 'Gun radar', ally_black_cats: 'Black Cats',
+    ally_sonar: 'Sonar watch', ally_cic: 'CIC', ally_warhead: 'Big warhead',
+    ally_flashless: 'Flashless', ally_star_shell: 'Star shells', ally_gun_reach: 'Mk 8 radar',
+    ally_ready_ammo: 'Ready ammo', ally_pump: 'Pumps', ally_ship_aa: 'VT fuze',
+    ally_torpedo_hits: 'Torp. defense', ally_second_battery: '5-in director', ally_power: 'Backup power',
+    ally_cat_radar: 'Search radar', ally_cat_call: 'PT guide', ally_cat_bomb: '1,000 lb bombs',
+  } as const satisfies Readonly<Record<RaidAllyEffectKind, string>>,
+  words: WORDS,
+  second: SECOND,
+  /** 応急修理の説明の沈む本数を、いま持っている水中防御の本数に（日本語の storeRepairSinkJa） */
+  repairSink: (text: string, hits: number): string => text.replace(/\b\d+(?= Type 93 torpedoes still sink one)/, String(hits)),
   needs: (t: RaidTierId): string => (t === 'dd' ? 'Deploy Dock 1 first' : `Needs a ${CLS_LOWER[t]}`),
   /** IP3-4b: 最大の段・まだ届いていない艦級の主ボタン・財布の下の引いた点と交換の後の点 */
   max: 'Max',

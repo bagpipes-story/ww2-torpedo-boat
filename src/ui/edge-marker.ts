@@ -46,6 +46,9 @@ export class EdgeMarker {
   private my = 0;
   /** 矢印の大きさの倍率（v0.8.5 IP5） */
   private arrowK = 1;
+  /** ひとときの色（setHighlight。ふだんは null）とラベルの元の色 */
+  private highlight: { readonly tint: number; readonly text: string } | null = null;
+  private readonly baseColor: string;
 
   constructor(
     scene: Phaser.Scene,
@@ -58,6 +61,7 @@ export class EdgeMarker {
       .setOrigin(0.5, opts.labelAbove ? 1 : 0)
       .setDepth(DEPTH.hud)
       .setVisible(false);
+    this.baseColor = String(this.label.style.color);
   }
 
   /**
@@ -134,6 +138,16 @@ export class EdgeMarker {
     if (k === this.arrowK) return;
     this.arrowK = k;
     this.arrow.setScale(k / RENDER_SCALE);
+  }
+
+  /** 矢印とラベルの色をひとときだけ替える（v0.13.9 殴り込みの旗艦の印。null で元の色。同じなら何もしない＝字の描き直しは替わる時だけ） */
+  setHighlight(color: { readonly tint: number; readonly text: string } | null): void {
+    if (color === this.highlight) return;
+    this.highlight = color;
+    if (color) this.arrow.setTintFill(color.tint);
+    else if (this.opts.tint !== undefined) this.arrow.setTint(this.opts.tint);
+    else this.arrow.clearTint();
+    this.label.setColor(color ? color.text : this.baseColor);
   }
 
   /**

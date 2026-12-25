@@ -18,7 +18,7 @@ export function raidSquadsEn(squads: number, boatsPerSquad: number): string {
   return RAID_MENU_EN.squads(squads, squads * boatsPerSquad);
 }
 
-/** 編成の段の見出し: 「Setup (owned: 1 squad · 0 destroyers)」。持っている補強は id から短い名を並べる */
-export function raidOwnedLabelEn(squads: number, destroyers: number, upgradeIds: readonly string[] = [], mixed = false): string {
-  return RAID_MENU_EN.owned(squads, destroyers, upgradeIds.map((id) => RAID_ALLY_EN[id]?.short ?? id), mixed);
+/** 編成の段の見出し: 「Setup (owned: 1 squad · 0 destroyers)」。持っている補強は id から短い名を並べる・駆逐艦の追加装備は数だけ（v0.13.9。「+3 more」） */
+export function raidOwnedLabelEn(squads: number, destroyers: number, upgradeIds: readonly string[] = [], mixed = false, more = 0): string {
+  return RAID_MENU_EN.owned(squads, destroyers, upgradeIds.map((id) => RAID_ALLY_EN[id]?.short ?? id), mixed, more);
 }

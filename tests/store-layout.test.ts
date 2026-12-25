@@ -1,6 +1,5 @@
-// v0.9.0 S1（spec-v0900 §4.6）: ストアの画面の置き方（config/store-layout-config）を論理幅 1,280〜1,584 の 8 刻みの全部で確かめる。
-// - Title の左上の「ストア」: 画面の内・タブ（上端 108）の上・ロゴとビルド番号から 24 px 以上・右上の「曲」と左右対称。題と 2 行目はボタンに収まる。
-// - ストアの画面: 品の枠は画面の内（左右 24 以上）・互いに重ならず・「← 任務一覧」と一言の下・説明の上。説明と左下の一言は右下の主ボタンにかからない。題・文・状態は枠に収まる。
+// v0.9.0 S1・v0.13.7: Title からの入口・「艇の装備」のタブの置き方（config/store-stage-config・core/store-strip）を論理幅 1,280〜1,584 の 8 刻みの全部で・Briefing の「装備」。
+// - 種類の帯・札の帯・主ボタン・絵の払いの所は重ならず、触る所は 64 px 以上（9・16・30 品）。札の名と状態は枠の内で 16 px 以上（日本語と英語）。字の重なりは tests/store-stage、動きは tests/store-gear-view。
 // - Briefing の「装備」: 出撃の左 16・同じ高さ・史実メモの下端の上限 576 より下・画面の内。題と 2 行目はボタンに収まる。遊べる任務に港の空襲（同じ帯）は無い。
 // menu-config・game-config は DOM を読むので import しない（DOM の側の値はソースを読んで結ぶ＝tests/title-sound と同じ）。
 import { readFileSync } from 'node:fs';
@@ -9,48 +8,20 @@ import { describe, expect, it } from 'vitest';
 import { gameData, getRaidParams } from '../src/config/game-data';
 import { getPrototypeMission, hasHardVariant } from '../src/config/mission-data';
 import { getStoreCatalogue } from '../src/config/store-data';
-import {
-  BRIEF_LOADOUT_CUSTOM_JA,
-  BRIEF_LOADOUT_DEFAULT_JA,
-  BRIEF_LOADOUT_DEFAULT_SUB_JA,
-  STORE_CARD_DENSE_PAD_Y,
-  STORE_CARD_STATE_PX,
-  STORE_CARD_SUB_PX,
-  STORE_CARD_TITLE_PX,
-  STORE_DESC_GAP,
-  STORE_DESC_LINE_GAP,
-  STORE_DESC_PX,
-  STORE_DESC_WRAP,
-  STORE_HINT_JA,
-  STORE_HINT_PX,
-  STORE_LEAD_JA,
-  STORE_LEAD_PX,
-  STORE_LEAD_Y,
-  STORE_MARGIN,
-  STORE_TITLE_X,
-  STORE_UNEQUIPPED_JA,
-  storeActionRect,
-  storeBackRect,
-  storeCardH,
-  storeCardPadY,
-  storeCardRect,
-  storeGridBottom,
-  storeGridGapY,
-  storeGridLeft,
-  type Rect,
-} from '../src/config/store-layout-config';
+import { BRIEF_LOADOUT_CUSTOM_JA, BRIEF_LOADOUT_DEFAULT_JA, BRIEF_LOADOUT_DEFAULT_SUB_JA, STORE_UNEQUIPPED_JA, type Rect } from '../src/config/store-layout-config';
+import { STORE_CATS } from '../src/config/store-gear-config';
+import { GEAR_CAP, GEAR_CARD, GEAR_LINE, GEAR_SWIPE, STAGE_M, gearGeo, gearRailRect, stageActionRect, stageBackRect, stageTabRect, stageWalletRect } from '../src/config/store-stage-config';
+import { STRIP_Y0, STRIP_Y1, stripCardX, stripGeo } from '../src/core/store-strip';
+import { STORE_EN, STORE_SHORT_EN } from '../src/i18n/en/store';
 import { BRF_LOADOUT_PX, BRF_LOADOUT_SUB_PX, BRF_RAIL_ADD, BRF_RAIL_MIN } from '../src/config/briefing-layout-config';
-import { formatPoints, loadoutSubJa, storeCardSubJa } from '../src/ui/store-texts';
+import { formatPoints, loadoutSubJa } from '../src/ui/store-texts';
 import { textWidthPx } from './pt-ui-kit';
 
 const src = (f: string): string => readFileSync(join(__dirname, '..', 'src', f), 'utf8');
 const numConst = (file: string, name: string): number => Number(new RegExp(`export const ${name} = (\\d+);`).exec(src(file))![1]);
 const HUD_MARGIN = numConst('config/game-config.ts', 'HUD_MARGIN');
-const MENU_PAD_X = numConst('config/menu-config.ts', 'MENU_PAD_X');
-const MENU_PRIMARY_W = numConst('config/menu-config.ts', 'MENU_PRIMARY_W');
 const WIDTHS: number[] = [];
 for (let w = 1280; w <= 1584; w += 8) WIDTHS.push(w);
-const LINE_H = 1.25;
 const overlap = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const ITEMS = getStoreCatalogue(gameData).items;
 
@@ -66,58 +37,54 @@ describe('Title の「ストア」の入口（置き場と字の収まりは tes
   });
 });
 
-describe('ストアの画面', () => {
-  it('品の枠: 2 列（597・間 24＝1,218 を中心に）・画面の内（左右 24 以上）・互いに重ならず・一言と「← 任務一覧」の下・説明の上（論理幅の全部）', () => {
-    const n = ITEMS.length;
-    for (const w of WIDTHS) {
-      const back = storeBackRect(w);
-      expect([back.w, back.h, back.y, back.x + back.w]).toEqual([240, 96, HUD_MARGIN, w - HUD_MARGIN]);
-      expect(STORE_TITLE_X + textWidthPx(STORE_LEAD_JA, STORE_LEAD_PX), `${w}`).toBeLessThan(back.x - 24); // 一言は「← 任務一覧」にかからない
-      const rects = ITEMS.map((_, i) => storeCardRect(i, n, w));
-      expect(storeGridLeft(w), `${w}`).toBeGreaterThanOrEqual(HUD_MARGIN);
-      for (const [i, r] of rects.entries()) {
-        expect(r.x, `${w} ${i}`).toBeGreaterThanOrEqual(HUD_MARGIN);
-        expect(r.x + r.w, `${w} ${i}`).toBeLessThanOrEqual(w - HUD_MARGIN);
-        expect(r.y, `${w} ${i}`).toBeGreaterThanOrEqual(Math.max(back.y + back.h, STORE_LEAD_Y + STORE_LEAD_PX * LINE_H));
-        expect(r.y + r.h, `${w} ${i}`).toBeLessThanOrEqual(storeGridBottom(n));
-        for (let k = 0; k < i; k++) expect(overlap(r, rects[k]!), `${w} ${i} ${k}`).toBe(false);
+describe('ストアの「艇の装備」のタブの置き方（v0.13.7）', () => {
+  /** 札の帯の見える札（端のボタンの内） */
+  const cards = (W: number, n: number): Rect[] => {
+    const g = stripGeo(W, n);
+    return Array.from({ length: g.k }, (_, i) => ({ x: stripCardX(g, i, 0), y: STRIP_Y0, w: g.w, h: STRIP_Y1 - STRIP_Y0 }));
+  };
+  it('押す所はどれも 64 × 64 以上・画面の内（左右 24）・互いに重ならない（9・16・30 品・論理幅の全部）', () => {
+    expect(STAGE_M).toBe(HUD_MARGIN);
+    for (const W of WIDTHS) {
+      for (const n of [9, 16, 30]) {
+        const caps = stripGeo(W, n).scroll ? [44, W - 44].map((cx) => ({ x: cx - GEAR_CAP.w / 2, y: GEAR_CARD.y, w: GEAR_CAP.w, h: GEAR_CARD.h })) : [];
+        const taps: Rect[] = [stageTabRect(0, W), stageTabRect(1, W), stageBackRect(W), stageActionRect(W), ...STORE_CATS.map((_, i) => gearRailRect(i, W)), ...cards(W, n)];
+        for (const r of taps) {
+          expect(Math.min(r.w, r.h), `${W} ${n}`).toBeGreaterThanOrEqual(64);
+          expect(r.x, `${W} ${n}`).toBeGreaterThanOrEqual(STAGE_M);
+          expect(r.x + r.w, `${W} ${n}`).toBeLessThanOrEqual(W - STAGE_M + 0.01);
+          expect(r.y + r.h, `${W} ${n}`).toBeLessThanOrEqual(720);
+        }
+        const all = [...taps, ...caps, stageWalletRect(W)];
+        for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) expect(overlap(all[i]!, all[j]!), `${W} ${n} ${i} ${j}`).toBe(false);
+        expect(caps.every(() => Math.min(GEAR_CAP.hitW, GEAR_CAP.hitH) >= 64)).toBe(true);
       }
-      const action = storeActionRect(w);
-      expect([action.x + action.w, action.y + action.h, action.w, action.h]).toEqual([w - HUD_MARGIN, 720 - HUD_MARGIN, MENU_PRIMARY_W, 112]);
-      expect(storeGridLeft(w) + STORE_DESC_WRAP, `${w}`).toBeLessThanOrEqual(action.x - 16); // 説明と左下の一言は主ボタンにかからない
-      expect(storeGridBottom(n) + STORE_DESC_GAP, `${w}`).toBeLessThan(action.y);
+      // 絵の上の払いの所は、上の段・種類の帯・説明の列にかからない
+      const g = gearGeo(W);
+      expect(GEAR_SWIPE.y0).toBeGreaterThanOrEqual(stageBackRect(W).y + stageBackRect(W).h);
+      expect(GEAR_SWIPE.y1).toBeLessThanOrEqual(gearRailRect(0, W).y);
+      expect(g.heroX, `${W}`).toBeGreaterThanOrEqual(32 + g.colW);
+      expect(g.boatX + g.boatL, `${W}`).toBeLessThan(W); // 艇首は画面の内
+      expect(GEAR_LINE.y + GEAR_LINE.h).toBeLessThan(720);
     }
-    expect(storeCardRect(0, n, 1280).x).toBe(31);
-    expect(storeCardRect(1, n, 1560).x).toBe(780 + 12);
   });
-  it('左下の一言の各行（18 px）は説明の幅（832）に収まり折り返さない', () => {
-    for (const l of STORE_HINT_JA.split('\n')) expect(textWidthPx(l, STORE_HINT_PX), l).toBeLessThanOrEqual(STORE_DESC_WRAP);
+  it('9 品: 幅 1,480 までは払う帯（丸ごとの札 7 枚から）・1,560 では全部並ぶ。30 品でも同じ高さと同じ札の幅の内（150〜200）', () => {
+    expect([stripGeo(1280, 9).scroll, stripGeo(1280, 9).k, stripGeo(1560, 9).scroll]).toEqual([true, 7, false]);
+    for (const W of WIDTHS) for (const n of [9, 16, 30]) {
+      const g = stripGeo(W, n);
+      expect(g.w, `${W} ${n}`).toBeGreaterThanOrEqual(150);
+      expect(g.w, `${W} ${n}`).toBeLessThanOrEqual(200);
+    }
   });
-  it('7 品からは詰めた行（76 px）でも 4 段が説明の上に収まる（殴り込みの味方などを足した時）', () => {
-    expect(storeCardRect(7, 8, 1280).y + storeCardRect(7, 8, 1280).h).toBe(storeGridBottom(8));
-    expect(storeGridBottom(8)).toBeLessThan(storeActionRect(1280).y - 80);
-  });
-  it('9 品から（v0.9.2 の SO レーダー）は 64 px・間 8・余白 5 で 5 段の下端 492（8 品の 4 段 480 と 12 違い）。説明の 3 行と効く任務（22 px）が左下の一言（2 行）の上に収まり、題と 2 行目が枠の内', () => {
-    expect(ITEMS).toHaveLength(9);
-    expect([storeCardH(8), storeCardH(9), storeGridGapY(8), storeGridGapY(9), storeCardPadY(6), storeCardPadY(8), storeCardPadY(9)]).toEqual([76, 64, 12, 8, undefined, 10, 5]);
-    expect([storeGridBottom(8), storeGridBottom(9), storeGridBottom(10)]).toEqual([480, 492, 492]);
-    expect(storeCardRect(8, 9, 1280)).toEqual({ x: 31, y: 140 + 4 * 72, w: 597, h: 64 });
-    const descTop = storeGridBottom(9) + STORE_DESC_GAP;
-    const descBottom = descTop + 3 * STORE_DESC_PX * LINE_H + STORE_DESC_LINE_GAP + STORE_DESC_PX * LINE_H; // 説明 3 行＋効く任務 1 行
-    const hintTop = 720 - STORE_MARGIN - STORE_HINT_JA.split('\n').length * STORE_HINT_PX * LINE_H;
-    expect(descBottom).toBeLessThan(hintTop);
-    // 品の説明は 3 行まで（見積もりの幅・22 px で 832 を 3 本）
-    for (const it of ITEMS) expect(Math.ceil(textWidthPx(it.descJa, STORE_DESC_PX) / STORE_DESC_WRAP), it.id).toBeLessThanOrEqual(3);
-    // 題（26 px）の上端＋行の高さ ≤ 2 行目（18 px）の上端＋2（字の箱が 2 px まで重なってよい＝字形は離れる。ヘッドレスの画面写しで確かめた）
-    expect(STORE_CARD_DENSE_PAD_Y + STORE_CARD_TITLE_PX * LINE_H).toBeLessThanOrEqual(64 - STORE_CARD_DENSE_PAD_Y - STORE_CARD_SUB_PX * LINE_H + 2);
-  });
-  it('1 枚の題（26 px）＋右の状態（22 px）と 2 行目（18 px。効きの短い文・ご褒美は札）は枠の余白の内（品の全部・状態のいちばん長い物。ご褒美の進み 13/13 も）', () => {
-    expect(ITEMS.filter((x) => x.reward).map((x) => x.id)).toEqual(['crew_veteran']); // v0.9.0 IP3
+  it('札の短い名（18 px）と状態（値段・外している・Unequipped・13/13）は一番狭い札（150）の内に縮めず収まる（日本語と英語）', () => {
+    const w = 150;
     for (const it of ITEMS) {
-      const states = [it.reward ? '13/13' : `${formatPoints(it.price)} 点`, STORE_UNEQUIPPED_JA];
-      for (const s of states) expect(textWidthPx(it.nameJa, STORE_CARD_TITLE_PX) + 24 + textWidthPx(s, STORE_CARD_STATE_PX), `${it.id} ${s}`).toBeLessThanOrEqual(597 - 2 * MENU_PAD_X);
-      for (const s of states) expect(textWidthPx(storeCardSubJa(gameData, it), STORE_CARD_SUB_PX) + 24 + textWidthPx(s, STORE_CARD_STATE_PX), `${it.id} ${s}`).toBeLessThanOrEqual(597 - 2 * MENU_PAD_X);
+      for (const name of [it.shortJa, STORE_SHORT_EN[it.id] ?? it.id]) expect(textWidthPx(name, GEAR_CARD.namePx), name).toBeLessThanOrEqual(w - 2 * GEAR_CARD.nameDx);
+      for (const s of [`${formatPoints(it.price)} 点`, STORE_EN.price(it.price, formatPoints(it.price))]) expect(textWidthPx(s, 19), s).toBeLessThanOrEqual(w - 12);
     }
+    for (const s of [STORE_UNEQUIPPED_JA, STORE_EN.unequipped, STORE_EN.equipped]) expect(textWidthPx(s, 17), s).toBeLessThanOrEqual(w - 12);
+    for (const s of ['装着中', STORE_EN.equipped]) expect(textWidthPx(s, 17) / 2 + 8 + 12, s).toBeLessThanOrEqual(w / 2); // 左に印
+    expect(ITEMS.filter((x) => x.reward).map((x) => x.id)).toEqual(['crew_veteran']); // v0.9.0 IP3
   });
 });
 

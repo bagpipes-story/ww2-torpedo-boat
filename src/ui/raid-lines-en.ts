@@ -5,7 +5,7 @@ import { RAID_DOCTRINE_AUTO, RAID_ROLE_ASSAULT, RAID_ROLE_DECOY, RAID_ROLE_FLANK
 import { raidEndlessTailK } from '../core/raid-endless';
 import {
   RAID_EV_AIR_BOMB_HIT, RAID_EV_AIR_DOWN, RAID_EV_AIR_FLARE, RAID_EV_AIR_FLARE_ME, RAID_EV_AIR_GROUNDED, RAID_EV_AIR_LAUNCH, RAID_EV_AIR_RUN_ME, RAID_EV_ALLY_SUNK, RAID_EV_ALLY_TORPEDOED, RAID_EV_AUTO, RAID_EV_CAT_ARRIVE, RAID_EV_CAT_RECALL, RAID_EV_TENDER_ATTACK, RAID_EV_BOARD, RAID_EV_BOAT_SUNK, RAID_EV_DAWN_RUSH, RAID_EV_DOCTRINE, RAID_EV_DOCTRINE_SET, RAID_EV_ENEMY_TORPEDO, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_HIT, RAID_EV_ESCORT_SUNK,
-  RAID_EV_FLAG_DUD, RAID_EV_FLAG_HIT, RAID_EV_FLAG_SUNK, RAID_EV_LAUNCH, RAID_EV_MANUAL, RAID_EV_SHOT_DOWN,
+  RAID_EV_FLAG_CALL, RAID_EV_FLAG_DUD, RAID_EV_FLAG_HIT, RAID_EV_FLAG_SUNK, RAID_EV_LAUNCH, RAID_EV_MANUAL, RAID_EV_SHOT_DOWN, RAID_EV_SONAR, RAID_EV_STAR,
 } from '../core/raid-events';
 import type { RaidEndNote } from '../core/raid-progress';
 import type { RaidStoreNote } from '../core/raid-allies';
@@ -92,6 +92,9 @@ export function raidEventEn(kind: number, a: number, b: number): string {
     case RAID_EV_CAT_ARRIVE: return RAID_EVENT_EN.catArrive;
     case RAID_EV_CAT_RECALL: return RAID_EVENT_EN.catRecall;
     case RAID_EV_TENDER_ATTACK: return RAID_EVENT_EN.tenderAttack;
+    case RAID_EV_SONAR: return RAID_EVENT_EN.sonar(a + 1);
+    case RAID_EV_STAR: return RAID_EVENT_EN.star;
+    case RAID_EV_FLAG_CALL: return RAID_EVENT_EN.flagCall;
     case RAID_EV_DOCTRINE_SET: return RAID_EVENT_EN.doctrineSet(RAID_DOCTRINE_EN[a] ?? '');
     case RAID_EV_DAWN_RUSH: return RAID_EVENT_EN.dawnRush;
     case RAID_EV_AIR_LAUNCH: return RAID_EVENT_EN.airLaunch;
@@ -117,13 +120,15 @@ export function raidEndTitleEn(end: number, magazine: boolean): string {
 /** 夜の終わりの板の行（ui/raid-lines の raidEndLinesJa と同じ並び。面の名は英語の名＝c.stageNameJa は使わない） */
 export function raidEndLinesEn(c: RaidEndCounts, nameEn: string): string[] {
   const lines = [
-    RAID_END_EN.flagHits(c.flagHits, c.flagHitsToSink, c.flagGun ?? 0, c.catRuns !== undefined && c.catRuns !== null),
+    RAID_END_EN.flagHits(c.flagHits, c.flagHitsToSink, c.flagGun ?? 0, c.catRuns !== undefined && c.catRuns !== null, c.flagWarhead ?? 0),
     RAID_END_EN.torpedoes(c.fired, c.hits, c.shotDown),
     RAID_END_EN.escorts(c.escortsSunk, c.escorts),
     `${RAID_END_EN.boats(c.boatsSunk, c.boats)}${c.allies > 0 ? RAID_END_EN.allies(c.alliesSunk, c.allies, c.alliesMixed === true) : ''}${c.catRuns !== undefined && c.catRuns !== null ? RAID_END_EN.catRuns(c.catRuns, c.catBombHits ?? 0) : ''}`,
     RAID_END_EN.tail(raidStageEn(c.stage, nameEn), raidDoctrineLineEn(c.doctrine, c.autoPick), raidClockJa(c.endS)),
   ];
-  if (c.air) lines.splice(4, 0, RAID_END_EN.air(c.air.flares, c.air.bombs, c.air.bombHits, c.air.downed)); // 沈んだ艇の行の下
+  const gear = RAID_END_EN.gear(c.sonarTurns ?? 0, c.starShells ?? 0, c.flagCalls ?? 0);
+  if (gear !== '') lines.splice(4, 0, gear); // v0.13.9: 水上機の行の下
+  if (c.air) lines.splice(4, 0, RAID_END_EN.air(c.air.flares, c.air.bombs, c.air.bombHits, c.air.downed, c.air.byShips ?? 0)); // 沈んだ艇の行の下
   return lines;
 }
 

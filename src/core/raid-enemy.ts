@@ -275,8 +275,9 @@ export function stepRaidEnemy(w: RaidWorld, dt: number, realDt: number): void {
         b.lit = true;
         w.squads[b.squad]!.lit = true;
       }
-      const halfL = isBoat ? su.boatHalfLengthM : w.allies[s.target - boats.length]!.kit.lengthM / 2;
-      const halfB = isBoat ? su.boatHalfBeamM : w.allies[s.target - boats.length]!.kit.beamM / 2;
+      const al = isBoat ? null : w.allies[s.target - boats.length]!;
+      const halfL = al === null ? su.boatHalfLengthM : (al.kit.lengthM / 2) * su.allyTiers[al.tier]!.fit.shellLength; // v0.13.9: 軽巡の無閃光火薬＝敵弾の当たりを見る半長（買っていなければ × 1）
+      const halfB = al === null ? su.boatHalfBeamM : al.kit.beamM / 2;
       updateGuns(g, s.state, tgt, true, halfL, halfB, gp, w.rng.enemyGun, gunDt, dt, s.events);
     }
   }

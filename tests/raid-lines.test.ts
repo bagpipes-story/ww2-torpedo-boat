@@ -139,6 +139,7 @@ function hotBodies(src: string): string[] {
 describe('戦闘の絵と HUD のファイルの作法（CLAUDE.md §7・tests/art-rules と同じ）', () => {
   const FILES = [
     'src/systems/raid-art.ts', 'src/systems/raid-ships-view.ts', 'src/systems/raid-boats-view.ts', 'src/systems/raid-torpedo-view.ts', 'src/systems/raid-mg-view.ts', 'src/systems/raid-battle.ts',
+    'src/systems/raid-star-view.ts', 'src/systems/raid-sonar-view.ts', 'src/systems/raid-vt-puffs.ts', // v0.13.9: 友軍艦の追加装備の絵
     'src/scenes/raid-scene.ts', 'src/scenes/raid-hud-scene.ts', 'src/ui/raid-hud.ts', 'src/ui/raid-panel.ts', 'src/ui/raid-markers.ts',
   ];
   it.each(FILES)('%s: 毎フレームの口の本体で new・.map(・.filter(・オブジェクトのリテラル・tween を作らない。Math.random を使わない。300 行以下', (f) => {

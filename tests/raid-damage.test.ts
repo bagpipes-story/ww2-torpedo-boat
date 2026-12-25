@@ -244,7 +244,9 @@ describe('source の pin', () => {
     expect(tender).toBeGreaterThan(0);
     expect(level).toBeGreaterThan(tender);
     expect(src.slice(tender, level)).toMatch(/return;\n\s*\}/);
-    expect(src).toContain('steerShip(a.state, heading, kit.ai.maxSpeedMps * dm.allies.speed[dk]!, kit.ai.turnRateDegS, kit.ai.accelMps2, dt)');
+    // v0.13.9: 倍率は段の表（setup.allyTiers の damageSpeed・damageGunRate）から＝応急電源を買っていなければ damage.allies そのもの（同じ物。tests/raid-fittings-store）
+    expect(src).toContain('steerShip(a.state, heading, kit.ai.maxSpeedMps * tr.damageSpeed[dk]!, kit.ai.turnRateDegS, kit.ai.accelMps2, dt)');
+    expect(src).toContain('const gunDt = realDt * tr.damageGunRate[dk]!;');
     expect(src.match(/updateGuns\([^\n]*\bgunDt, dt, a\.events\)/g)?.length).toBe(2);
     expect(src).not.toMatch(/updateGuns\([^\n]*\brealDt, dt/);
     expect(src).toContain('a.salvoTimerS -= realDt;');

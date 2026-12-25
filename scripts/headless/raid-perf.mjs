@@ -3,6 +3,11 @@
 // 記録: 進める（updateFrame＝headlessStep）と描く（render）の 1 フレームの ms の p95、Raid の画面の物の数の 30 秒ごとの最小（増えない＝漏れなし）・ページのエラー。
 // 門: 18 面 / 10 面 の p95 の比（進める・進める＋描く）が LIMIT（既定 1.35）以下・画面の物が増えない・エラー 0。数はヘッドレスの相対値（iPhone の FPS は実機の確かめ）。
 // 実行: SITE=<VITE_BASE=/ww2-torpedo-boat/ でビルドした site> [ROUNDS=3] [WIN=60] [LIMIT=1.35] [ONLY=10,18] node scripts/headless/raid-perf.mjs（終了コード 1 は門の ✗）
+// FIT=1（v0.13.9。友軍艦の追加装備 15 品の重さ）: FITSTAGE（既定 18）面・8 隊＋友軍艦 FITTIERS（既定 bb,bb,bb,bb＝両用砲の別の組が 4 つ）の同じ seed の夜を、追加装備 15 品だけ持たない頁
+//   （前の強化はみな持つ）と全部持つ頁の 2 つで開き、CHUNK（既定 30）フレームずつ交互に「進める＋描く（最後に 1 画素読んで描き終わりを待つ）」。同じ瞬間の組の比なので、機械の混みに強い。
+//   門: 組の比の中央（と全部の和の比）が FITLIMIT（既定 1.05）以下・物が増えない・エラー 0。見えている途中の閃光と水柱の枠を使い直した数も出す（systems/raid-art の枠 RAID_BATTERY_*_ADD の根拠）。
+//   夜の中身（沈む艦）は装備で変わるので、窓は撃ち合いの始まりから FITWIN（既定 30）秒だけ見る。FITNULL=1 は両方の頁を装備なしにした組＝測り方のぶれ。「JS だけの比」は GL の命令の列が詰まった時の待ちも混じる＝目安。
+import { readFileSync } from 'node:fs';
 import { FRAME_MS, chromium, envNum, openGame, serve } from './lib.mjs';
 
 const site = process.env.SITE;
@@ -56,8 +61,95 @@ function perfRun(o) {
   return { ships: w.ships.length, frames, winS: w.nowS - t0, end: w.end, updP95: 0, allP95: 0, upd, all, mins, lightsPerFrame: lights / Math.max(1, frames) };
 }
 
+/** FIT=1 のページの中: 使い直した枠（まだ見えている閃光・水柱）を数える口を付け、撃ち合いの始まり（open_fire_s）まで描かずに進める */
+function fitInit(o) {
+  const hl = window.__hl;
+  const w = hl.battle().w;
+  const art = hl.game().scene.getScene('Raid').art;
+  const f = (window.__fit = { flashCut: 0, splashCut: 0 });
+  const flash = art.flash.bind(art);
+  art.flash = (...a) => { if (art.flashAge[art.nextFlash] !== Infinity) f.flashCut++; flash(...a); };
+  const sp = art.splashes;
+  const splash = sp.splash.bind(sp);
+  sp.splash = (...a) => { if (sp.ages[sp.next] !== Infinity) f.splashCut++; splash(...a); };
+  while (w.nowS < w.setup.rules.enemy.openFireS) hl.frame(o.frameMs);
+  hl.render();
+}
+/** 1 組ぶん: n フレーム進めて描き、描き終わり（1 画素の読み）まで。js は描画の命令を積むまでの ms・ms は描き終わりまで */
+function fitChunk(o) {
+  const hl = window.__hl;
+  const g = hl.game();
+  const w = hl.battle().w;
+  const gl = g.renderer.gl;
+  const px = new Uint8Array(4);
+  if (gl) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  const a = performance.now();
+  for (let i = 0; i < o.n; i++) {
+    hl.frame(o.frameMs);
+    hl.render();
+  }
+  const js = performance.now() - a;
+  if (gl) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  const art = g.scene.getScene('Raid').art;
+  return { ms: performance.now() - a, js, objs: g.scene.getScene('Raid').children.list.length, end: w.end, afloat: w.allies.filter((x) => x.afloat).length, flashes: art.flashes.length, splashes: art.splashes.images.length, ...window.__fit };
+}
+
 const srv = await serve(site);
 let failed = 0;
+if (process.env.FIT === '1') {
+  const NEW = /^ally_(sonar|cic|warhead|flashless|star_shell|gun_reach|ready_ammo|pump|ship_aa|torpedo_hits|second_battery|power|cat_radar|cat_call|cat_bomb)$/;
+  const ups = JSON.parse(readFileSync(new URL('../../data/store.json', import.meta.url), 'utf8')).allies.filter((a) => a.effect);
+  const CASES = [['追加装備なし', ups.filter((a) => !NEW.test(a.effect.kind)).map((a) => a.id)], ['全部', ups.map((a) => a.id)]];
+  const st = envNum('FITSTAGE', 18);
+  const tiers = process.env.FITTIERS ?? 'bb,bb,bb,bb';
+  const seed = envNum('SEED', 1);
+  if (process.env.FITNULL === '1') CASES[1] = ['装備なし（2 つ目）', CASES[0][1]];
+  const n = envNum('CHUNK', 30);
+  const chunks = Math.round((envNum('FITWIN', 30) * 60) / n);
+  const ratios = [];
+  const jsRatios = [];
+  const sum = [0, 0];
+  let bad = 0;
+  try {
+    for (let r = 0; r < ROUNDS; r++) {
+      const browser = await chromium.launch();
+      try {
+        const pages = [];
+        for (const c of CASES) {
+          const g = await openGame(browser, srv.base, `raid=${st}&raidforce=8,${tiers.split(',').length}&tiers=${tiers}&doctrine=auto&seed=${seed + r}&custom=${c[1].join(',')}`, { raid: true });
+          await g.page.evaluate(fitInit, { frameMs: FRAME_MS });
+          pages.push(g);
+        }
+        const first = [];
+        let last = [];
+        for (let k = 0; k < chunks; k++) {
+          const res = [];
+          for (const i of k % 2 === 0 ? [0, 1] : [1, 0]) res[i] = await pages[i].page.evaluate(fitChunk, { n, frameMs: FRAME_MS });
+          if (res.some((x) => x.end !== 0)) break;
+          if (k === 0) first.push(res[0].objs, res[1].objs);
+          last = res;
+          if (k === 0) continue; // 初めの組は絵の読み込みが混じる
+          ratios.push(res[1].ms / res[0].ms);
+          jsRatios.push(res[1].js / res[0].js);
+          sum[0] += res[0].ms;
+          sum[1] += res[1].ms;
+        }
+        const errs = pages.map((g) => g.errors.length);
+        const grew = last.some((x, i) => x.objs > first[i]);
+        if (grew || errs.some((x) => x > 0)) bad++;
+        console.log(`round ${r + 1}（seed ${seed + r}）: 浮いている友軍艦 ${last.map((x) => x.afloat).join(' / ')}・物 ${last.map((x) => x.objs).join(' / ')}${grew ? '（増えた）' : ''}・使い直した枠 閃光 ${last.map((x) => `${x.flashCut}/${x.flashes}`).join(' と ')} 水柱 ${last.map((x) => `${x.splashCut}/${x.splashes}`).join(' と ')}・エラー ${errs.join(' / ')}・ここまでの組の比の中央 ${f3(med(ratios))}`);
+      } finally {
+        await browser.close();
+      }
+    }
+  } finally {
+    await srv.close();
+  }
+  const lim = envNum('FITLIMIT', 1.05);
+  const ok = med(ratios) <= lim && sum[1] / sum[0] <= lim && bad === 0;
+  console.log(`${ok ? '✓' : '✗'} ${st} 面（${tiers}）${CASES[1][0]} / ${CASES[0][0]}: 進める＋描く の組の比 中央 ${f3(med(ratios))}（25%〜75% ${f3(q(ratios, 0.25))}〜${f3(q(ratios, 0.75))}・${ratios.length} 組）・和の比 ${f3(sum[1] / sum[0])}・JS だけの比 ${f3(med(jsRatios))}（門 ≤ ${lim}）`);
+  process.exit(ok ? 0 : 1);
+}
 const byStage = new Map(STAGES.map((s) => [s, { upd: [], all: [], errors: 0, grew: false, ships: 0, lights: [] }]));
 try {
   for (let r = 0; r < ROUNDS; r++) {

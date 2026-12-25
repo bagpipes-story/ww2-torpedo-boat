@@ -120,9 +120,12 @@ describe('駆逐艦の補強（v0.10.3 S2）', () => {
     ...lvIds('raid_cl_rapid', 3), ...lvIds('raid_cl_repair', 5), ...lvIds('raid_ca_shell', 3), ...lvIds('raid_ca_repair', 5),
     ...lvIds('raid_bb_radar', 3), ...lvIds('raid_bb_repair', 5), ...lvIds('raid_av_cats', 5), ...lvIds('raid_av_repair', 5),
   ];
+  const FIT_UPS = [
+    'dd_sonar', 'dd_cic', 'dd_warhead', 'cl_flashless', 'cl_star', 'cl_reach', 'ca_ready', 'ca_pump', 'ca_vt', 'bb_tds', 'bb_battery', 'bb_power', 'av_radar', 'av_call', 'av_bomb',
+  ].flatMap((k) => lvIds(`raid_${k}`, k === 'bb_tds' ? 2 : 3));
   const enemyOf = (d: GameData, id: string): Rec => (d.enemies.enemies as readonly Rec[]).find((r) => r['id'] === id)!;
   it('補強の id は表の順（補強でない品・表に無い id は落とす）。補強なしは base そのもの', () => {
-    expect(raidUpgradeIds(gameData, ALLY_IDS)).toEqual(['raid_dd_far', ...REPAIRS, ...CLASS_UPS]); // v0.13.0 IP1: 応急修理 Lv1〜5・v0.13.1 IP3: 艦級の補強 34 品（表の順）
+    expect(raidUpgradeIds(gameData, ALLY_IDS)).toEqual(['raid_dd_far', ...REPAIRS, ...CLASS_UPS, ...FIT_UPS]); // v0.13.0 IP1: 応急修理 Lv1〜5・v0.13.1 IP3: 艦級の補強 34 品・v0.13.9: 追加装備 44 品（表の順）
     expect(raidUpgradeIds(gameData, ['raid_dd_repair', 'nope', 'raid_destroyer_1', 'engine_tuned', 'raid_dd_far'])).toEqual(UPS);
     expect(applyRaidUpgrades(gameData, [])).toBe(gameData);
     expect(applyRaidUpgrades(gameData, ['raid_destroyer_1', 'raid_squad_2', 'engine_tuned'])).toBe(gameData);

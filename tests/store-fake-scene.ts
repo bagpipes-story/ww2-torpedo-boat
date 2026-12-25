@@ -58,11 +58,50 @@ export class FakeObj {
     return this;
   }
   setScale(s: number): this {
-    this.scale = s;
+    this.scale = this.scaleX = s;
     return this;
+  }
+  /** 白い光の写し（ui/store-dock の glint）が読む所 */
+  scaleX = 1;
+  readonly originX = 0;
+  get texture(): { readonly key: string } {
+    return { key: this.tex || this.key };
   }
   setAngle(a: number): this {
     this.angle = a;
+    return this;
+  }
+  // v0.13.8（殴り込みのタブの母港。ui/store-raid-view ほか）
+  tex = '';
+  width = 100;
+  height = 50;
+  flipX = false;
+  setPosition(x: number, y: number): this {
+    this.x = x;
+    this.y = y;
+    return this;
+  }
+  setTexture(key: string): this {
+    this.tex = key;
+    return this;
+  }
+  setDisplaySize(w: number, h: number): this {
+    this.width = w;
+    this.height = h;
+    return this;
+  }
+  setSize(w: number, h: number): this {
+    return this.setDisplaySize(w, h);
+  }
+  setFlipX(v: boolean): this {
+    this.flipX = v;
+    return this;
+  }
+  setCrop(): this {
+    return this;
+  }
+  setTint(c: number): this {
+    this.tint = c;
     return this;
   }
   setStrokeStyle(_w?: number, c?: number): this {
@@ -108,6 +147,11 @@ export class FakeButton {
   }
   setSelected(v: boolean): void {
     this.selected = v;
+  }
+  /** 見た目の組（v0.13.8 の改装の道の札） */
+  skin: unknown = null;
+  setSkin(k: unknown): void {
+    this.skin = k;
   }
   tap(): void {
     this.onTap();
@@ -214,6 +258,9 @@ export class FakeScene {
     text: (x: number, y: number, s: string, style: { color?: string }): FakeObj => this.put(new FakeObj('text', x, y).setText(s).setColor(style.color ?? '')),
     image: (x: number, y: number, key: string): FakeObj => this.put(new FakeObj('image', x, y, 0, 0, key)),
   };
+  /** 描けているテクスチャの鍵（v0.13.8。ui/store-pic が見る） */
+  readonly keys = new Set<string>();
+  readonly textures = { exists: (k: string): boolean => this.keys.has(k) };
   private put(o: FakeObj): FakeObj {
     this.objects.push(o);
     return o;

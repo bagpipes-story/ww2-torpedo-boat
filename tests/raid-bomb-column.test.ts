@@ -157,8 +157,8 @@ describe('source の pin（systems/raid-cat-view・raid-art）', () => {
   it('外れは bombColumn（柱）・当たりは bombBurst（爆発）。水柱のプールの splash は使わない', () => {
     const view = code('src/systems/raid-cat-view.ts');
     expect(view).not.toContain('.splash(');
-    expect(view).toContain('this.art.bombColumn(this.pt.x, this.pt.y, RAID_CAT_BOMB_COLUMN)');
-    expect(view).toContain('if (hit) this.art.bombBurst(this.pt.x, this.pt.y);');
+    expect(view).toContain('this.art.bombColumn(this.pt.x, this.pt.y, RAID_CAT_BOMB_COLUMN * this.bombSize)'); // v0.13.9: 1,000 ポンド爆弾は大きい（買っていなければ 1 倍）
+    expect(view).toContain('if (hit) this.art.bombBurst(this.pt.x, this.pt.y, this.bombSize);');
     expect(view).toContain('bombColumn(x: number, y: number, size: number): void;');
   });
   it('柱は水上機母艦のいる夜だけ作り（無ければ主砲の柱を借りる）、大きい水柱の音・毎フレーム進めて破棄で消す', () => {

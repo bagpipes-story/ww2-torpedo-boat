@@ -41,8 +41,9 @@ function stepGroup(w: RaidWorld, s: RaidShip, gr: RaidGunGroup, dt: number, real
   }
   g.illuminated = ally >= 0 ? !raidSmokeBlocked(w, s.state.x, s.state.y, st.x, st.y) : s.gunnery.illuminated;
   const isBoat = u < w.boats.length;
-  const ak = isBoat ? null : w.allies[u - w.boats.length]!.kit; // v0.13.1 S2: 段の船体の大きさ（駆逐艦は今の値）
-  updateGuns(g, s.state, st, true, ak === null ? su.boatHalfLengthM : ak.lengthM / 2, ak === null ? su.boatHalfBeamM : ak.beamM / 2, gr.params, w.rng.shipGun, realDt, dt, gr.events);
+  const al = isBoat ? null : w.allies[u - w.boats.length]!; // v0.13.1 S2: 段の船体の大きさ（駆逐艦は今の値）
+  // v0.13.9: 軽巡の無閃光火薬は当たりの半長 × fit.shellLength（買っていなければ × 1。core/raid-enemy の light の組と同じ）
+  updateGuns(g, s.state, st, true, al === null ? su.boatHalfLengthM : (al.kit.lengthM / 2) * su.allyTiers[al.tier]!.fit.shellLength, al === null ? su.boatHalfBeamM : al.kit.beamM / 2, gr.params, w.rng.shipGun, realDt, dt, gr.events);
 }
 
 /**

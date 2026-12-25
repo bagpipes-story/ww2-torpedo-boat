@@ -10,6 +10,9 @@
 // v0.13.1 IP4（ユーザーの要望 2026-12-20「ブラックキャットは水上機母艦がいなくなったら画面外にフェードアウトするようにしてください。（基地に帰投）」）: 飛んでいる機は母艦が沈むと
 //   嫌がらせをやめて基地へ帰る（段 RTB。旗艦から機への向きの延長が海の縁を出る点の rtb_out_m 先へ＝艦隊の上を越えて帰らない）。輪に着いていた機は onStation から外れ、
 //   その母艦の機がみな帰れば艦隊の見張りと味方の艦の砲の観測の倍率も終わる。落ちている爆弾はそのまま着く・まだ飛び立っていない機は出ない（段 GONE）。乱数は引かない。
+// v0.13.9（追加装備の魚雷艇の誘導）: 買った夜は、最初の機が輪に着いてから flag_call_s の内の一時を引き（決まった秒にすると Lv1 から効きすぎた）、その後 flag_call_s おきに次の航過の的を
+//   旗艦に替える＝照らされて見張りを引かれた旗艦は distract_s の間 艇を目標にせず、艇から逃げもしない＝突撃の好機。艦隊で 1 つの時計（母艦と機を増やしても回数は増えない）。
+//   的の乱数は今までどおり先に引く（買った夜だけ +65 を 1 回多く引く）。対水上レーダーと 1,000 ポンド爆弾は launch_s・speed_mps・bomb_damage の写しだけ。
 // 速さは世界の m/s（dt は game の秒）・時刻は実秒。Phaser 非依存・毎ステップ確保しない。
 import { SeededRng } from './rng';
 import { raidAllyDamageShip } from './raid-ally';
@@ -47,6 +50,8 @@ export interface RaidCat {
   /** v0.13.1 IP4: 基地へ帰る時の行き先（海の縁の外の点。帰り始めるまでは 0） */
   exitX: number;
   exitY: number;
+  /** v0.13.9: 艇の求めで旗艦へ向かっている航過 */
+  called: boolean;
 }
 
 export interface RaidCats {
@@ -59,6 +64,9 @@ export interface RaidCats {
   bombHits: number;
   /** 母艦 1 隻の機の数（艦隊の見張りの倍率を母艦ごとに重ねる数え方。v0.13.1 S2） */
   readonly perTender: number;
+  /** v0.13.9（魚雷艇の誘導）: 次に旗艦を照らしに行く秒（買っていなければ読まない）・呼ばれて旗艦へ行った数 */
+  nextFlagS: number;
+  flagCalls: number;
   readonly rng: SeededRng;
 }
 
@@ -71,11 +79,11 @@ export function createRaidCats(setup: RaidSetup, allies: readonly RaidAlly[], se
     const a = allies[i]!;
     if (a.tier !== RAID_TIER_AV) continue;
     for (let k = 0; k < per; k++) {
-      cats.push({ tender: i, launchS: bc.launchS + cats.length * bc.staggerS, phase: CAT_PH_WAIT, x: a.state.x, y: a.state.y, headingDeg: a.state.headingDeg, angle: 0, target: -1, nextRunS: 0, arrived: false, bombAtS: NaN, bombShip: -1, exitX: 0, exitY: 0 });
+      cats.push({ tender: i, launchS: bc.launchS + cats.length * bc.staggerS, phase: CAT_PH_WAIT, x: a.state.x, y: a.state.y, headingDeg: a.state.headingDeg, angle: 0, target: -1, nextRunS: 0, arrived: false, bombAtS: NaN, bombShip: -1, exitX: 0, exitY: 0, called: false });
     }
   }
   if (cats.length === 0) return null;
-  return { cats, onStation: 0, runs: 0, bombHits: 0, perTender: per, rng: new SeededRng((seed + RAID_SEED_BLACK_CAT) >>> 0) };
+  return { cats, onStation: 0, runs: 0, bombHits: 0, perTender: per, nextFlagS: 0, flagCalls: 0, rng: new SeededRng((seed + RAID_SEED_BLACK_CAT) >>> 0) };
 }
 
 /** (x, y) から (tx, ty) へ step m 進む。着けば true */
@@ -131,6 +139,7 @@ function landBombs(w: RaidWorld, cs: RaidCats, i: number, c: RaidCat): void {
 function recallCat(w: RaidWorld, cs: RaidCats, i: number, c: RaidCat, fx: number, fy: number): void {
   if (c.arrived) cs.onStation--;
   c.target = -1;
+  c.called = false; // v0.13.9: 旗艦へ呼ばれた航過も捨てる（照らしていない＝数えない）
   c.phase = CAT_PH_RTB;
   let ux = c.x - fx;
   let uy = c.y - fy;
@@ -207,6 +216,8 @@ export function stepRaidCats(w: RaidWorld, dt: number): void {
           c.arrived = true;
           cs.onStation++;
           c.nextRunS = w.nowS + bc.harassGapS;
+          const callS = w.setup.rules.allies.fittings.flagCallS;
+          if (callS > 0 && cs.nextFlagS === 0) cs.nextFlagS = w.nowS + callS * cs.rng.next(); // v0.13.9: 最初の求めは、最初の機が輪に着いてから間隔の内の夜ごとの一時（買った夜だけ +65 を 1 回多く引く）
           w.fx?.onCatArrive?.(i);
         }
       }
@@ -219,6 +230,12 @@ export function stepRaidCats(w: RaidWorld, dt: number): void {
       c.headingDeg = (c.angle * 180) / Math.PI + 90;
       if (w.nowS >= c.nextRunS) {
         c.target = pickTarget(w, cs.rng);
+        const callS = w.setup.rules.allies.fittings.flagCallS;
+        if (callS > 0 && w.nowS >= cs.nextFlagS && !w.ships[RAID_FLAGSHIP]!.sinking) {
+          c.target = RAID_FLAGSHIP; // v0.13.9: 艇の求めで旗艦へ（艦隊で 1 つの時計＝母艦の数に依らない。的の乱数は引いた後）
+          cs.nextFlagS = w.nowS + callS;
+          c.called = true;
+        }
         if (c.target >= 0) c.phase = CAT_PH_RUN;
         else c.nextRunS = w.nowS + bc.harassGapS;
       }
@@ -239,6 +256,11 @@ export function stepRaidCats(w: RaidWorld, dt: number): void {
       s.flareUntilS = w.nowS + bc.flareS;
       cs.runs++;
       w.fx?.onCatDrop?.(i, c.target, c.x, c.y);
+      if (c.called) {
+        c.called = false;
+        cs.flagCalls++;
+        w.fx?.onFlagCall?.(i);
+      }
       c.bombAtS = w.nowS + bc.bombFallS;
       c.bombShip = c.target;
       c.target = -1;

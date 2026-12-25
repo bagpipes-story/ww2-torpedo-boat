@@ -111,6 +111,10 @@ export const RAID_EVENT_EN = {
   catArrive: 'Black Cats over the enemy fleet (flares and bombs)',
   catRecall: 'Black Cats returning to base',
   tenderAttack: 'Seaplane tender moves in to fire',
+  /** v0.13.9: 友軍艦の追加装備（水中聴音・星弾・魚雷艇の誘導） */
+  sonar: (n: number): string => `Destroyer ${n} hears a torpedo and turns`,
+  star: 'Light cruiser lights the enemy: star shell',
+  flagCall: 'Black Cat lights the flagship — attack now',
   doctrineSet: (name: string): string => `Doctrine now ${name} (for squads not yet attacking)`,
   dawnRush: 'Dawn is near: waiting squads attack',
   airLaunch: 'Enemy floatplanes launched (hunting wakes)',
@@ -130,15 +134,30 @@ export const RAID_END_EN = {
   dawn: 'Dawn — The flagship got away',
   spent: 'Out of torpedoes — Flagship afloat',
   wiped: 'Wiped out',
-  /** v0.13.1 S2: 戦艦・重巡の砲の魚雷 1 本ぶんを足して「(N by gunfire)」 */
-  flagHits: (a: number, b: number, gun = 0, bombs = false): string => (gun > 0 ? `Flagship hits ${a + gun}/${b} (${gun} by ${bombs ? 'guns/bombs' : 'gunfire'})` : `Flagship hits ${a}/${b}`),
+  /** v0.13.1 S2: 戦艦・重巡の砲の魚雷 1 本ぶんを足して「(N by gunfire)」・v0.13.9: 大型弾頭の分があれば「(N by gunfire, M by big warheads)」（沈む本数を超えて見せない） */
+  flagHits: (a: number, b: number, gun = 0, bombs = false, warhead = 0): string => {
+    const guns = `${gun} by ${bombs ? 'guns/bombs' : 'gunfire'}`;
+    if (warhead > 0) return `Flagship hits ${Math.min(a + gun + warhead, b)}/${b} (${gun > 0 ? `${guns}, ` : ''}${warhead} by big warheads)`;
+    return gun > 0 ? `Flagship hits ${a + gun}/${b} (${guns})` : `Flagship hits ${a}/${b}`;
+  },
   torpedoes: (fired: number, hits: number, shotDown: number): string => `Torpedoes fired ${fired}${SEP}Hits ${hits}${SEP}Destroyed by enemy fire ${shotDown}`,
   escorts: (a: number, b: number): string => `Escorts sunk ${a}/${b}`,
   boats: (a: number, b: number): string => `Boats lost ${a}/${b}`,
   allies: (a: number, b: number, mixed = false): string => `${SEP}${mixed ? 'Ships' : 'Destroyers'} lost ${a}/${b}`,
   /** v0.13.1 S2: ブラックキャットの航過（沈んだ艇の行の後ろ） */
   catRuns: (n: number, hits = 0): string => `${SEP}Black Cat runs ${n} (${hits} hit)`,
-  air: (flares: number, bombs: number, hits: number, downed: number): string => `Floatplanes: ${count(flares, 'flare')}${SEP}${count(bombs, 'bomb')} (${hits} hit)${SEP}${downed} shot down`,
+  air: (flares: number, bombs: number, hits: number, downed: number, byShips = 0): string =>
+    byShips > 0 // v0.13.9: 重巡の VT 信管が落とした夜（日本語と同じく短い形＝板の幅へ 0.8 倍まで縮めて収まる）
+      ? `Planes: ${count(flares, 'flare')}${SEP}${count(bombs, 'bomb')} (${hits} hit)${SEP}downed ${downed} (ships ${byShips})`
+      : `Floatplanes: ${count(flares, 'flare')}${SEP}${count(bombs, 'bomb')} (${hits} hit)${SEP}${downed} shot down`,
+  /** v0.13.9: 友軍艦の追加装備が働いた数（0 でない物だけ。どれも 0 なら ''） */
+  gear: (turns: number, stars: number, calls: number): string => {
+    const parts: string[] = [];
+    if (turns > 0) parts.push(count(turns, 'evasive turn'));
+    if (stars > 0) parts.push(count(stars, 'star shell'));
+    if (calls > 0) parts.push(`flagship lit ${calls}×`);
+    return parts.length > 0 ? `Gear: ${parts.join(SEP)}` : '';
+  },
   tail: (stage: string, doctrine: string, clock: string): string => `${stage}${SEP}${doctrine}${SEP}${clock}`,
   /** 面の進みの行（題のすぐ下） */
   opened: (stage: number): string => `Stage ${stage} unlocked`,
@@ -177,6 +196,8 @@ export const RAID_MENU_EN = {
   dockClass: { dd: 'DD', cl: 'CL', ca: 'CA', bb: 'BB', av: 'AV' } as const,
   dockEmpty: 'Empty',
   dockSub: (n: number): string => `Dock ${n}`,
-  owned: (squads: number, destroyers: number, upgrades: readonly string[], mixed = false): string =>
-    `Setup (owned: ${count(squads, 'squad')}${SEP}${count(destroyers, mixed ? 'ship' : 'destroyer')}${upgrades.length > 0 ? `${SEP}upgrades: ${upgrades.join(', ')}` : ''})`,
+  owned: (squads: number, destroyers: number, upgrades: readonly string[], mixed = false, more = 0): string => {
+    const up = upgrades.length > 0 ? `${SEP}upgrades: ${upgrades.join(', ')}${more > 0 ? `, +${more} more` : ''}` : more > 0 ? `${SEP}${count(more, 'upgrade')}` : '';
+    return `Setup (owned: ${count(squads, 'squad')}${SEP}${count(destroyers, mixed ? 'ship' : 'destroyer')}${up})`;
+  },
 } as const;

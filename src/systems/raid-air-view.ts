@@ -3,6 +3,7 @@
 // 照明弾の色で。濃さは config/raid-art-config の RAID_FLARE_ALPHA_FACTOR 倍）・落ちる爆弾（爆発の輪の絵を灰色で）。発進ごとに 1 組を作る時だけ確保し、毎フレームは位置・向き・濃さと
 // 見える・見えないが変わった時だけ setVisible。機は凍結の seaplanePose（狙っている隊長艇からの相対）。着弾は systems/raid-fx-bridge の airOut の口で（当たれば小さめの爆発・外れは大きい水柱）。
 // 水上機のいない面は何も作らない。
+// v0.13.9（重巡の追加装備 VT 信管）: 射程の内を飛ぶ機の近くに小さな炸裂の煙（systems/raid-vt-puffs。持っている重巡のいる夜だけ作る）。
 import type Phaser from 'phaser';
 import { paintMissionAircraft } from '../assets/aircraft-art';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
@@ -11,7 +12,8 @@ import { BOMB_SCALE_FROM, BOMB_SCALE_TO, BOMB_TINT, SEAPLANE_FLARE_TINT, STARSHE
 import type { AircraftPose } from '../core/friendly';
 import type { RaidWorld } from '../core/raid-types';
 import { seaplaneActive, seaplanePose } from '../core/seaplane';
-import type { RaidAirOut } from './raid-fx-bridge';
+import type { RaidAirOut } from './raid-fx-ports';
+import { RaidVtPuffs } from './raid-vt-puffs';
 
 /** 着弾の見た目の口（systems/raid-art） */
 export interface RaidAirArt {
@@ -32,6 +34,8 @@ export class RaidAirView implements RaidAirOut {
   private readonly flareShown: Uint8Array;
   private readonly bombShown: Uint8Array;
   private readonly pose: AircraftPose = { dx: 0, dy: 0, headingDeg: 0, alpha: 0 };
+  /** v0.13.9: 重巡の VT 信管の炸裂（持っていない夜は null） */
+  private readonly vt: RaidVtPuffs | null;
 
   constructor(scene: Phaser.Scene, private readonly w: RaidWorld, private readonly art: RaidAirArt) {
     const air = w.air;
@@ -40,6 +44,7 @@ export class RaidAirView implements RaidAirOut {
     this.planeShown = new Uint8Array(n);
     this.flareShown = new Uint8Array(n);
     this.bombShown = new Uint8Array(n * per);
+    this.vt = RaidVtPuffs.of(scene, w);
     if (air === null) return;
     paintMissionAircraft(scene, w.setup.rules.enemy.air.planeId);
     const p = air.setup.plane;
@@ -76,6 +81,7 @@ export class RaidAirView implements RaidAirOut {
   update(): void {
     const air = this.w.air;
     if (air === null) return;
+    this.vt?.update();
     const p = air.setup.plane;
     for (let i = 0; i < air.sorties.length; i++) {
       const o = air.sorties[i]!;
@@ -89,6 +95,7 @@ export class RaidAirView implements RaidAirOut {
       if (show) {
         const q = seaplanePose(s, p, this.pose);
         plane.setPosition(o.check.boat.x + q.dx, o.check.boat.y + q.dy).setAngle(q.headingDeg).setAlpha(q.alpha);
+        if (q.alpha > 0) this.vt?.plane(i, plane.x, plane.y);
       }
       const f = s.ordnance.flare;
       const lit = o.launched && f.leftS > 0;
@@ -116,6 +123,7 @@ export class RaidAirView implements RaidAirOut {
   }
 
   destroy(): void {
+    this.vt?.destroy();
     for (const x of this.planes) x.destroy();
     for (const x of this.flares) x.destroy();
     for (const x of this.bombs) x.destroy();

@@ -12,7 +12,8 @@ import { getStoreCatalogue, storeItemById, validateStore } from '../src/config/s
 import { getRadarData, getRadarParams, validateRadarMissions } from '../src/config/radar-mission-data';
 import { directSortie } from '../src/core/sortie';
 import { buildWorldSetup } from '../src/systems/world-setup';
-import { storeItemMissionIds, storeEffectJa, loadoutSubJa } from '../src/ui/store-texts';
+import { storeGains } from '../src/ui/store-gains';
+import { storeItemMissionIds, loadoutSubJa } from '../src/ui/store-texts';
 
 type Rec = Record<string, unknown>;
 const clone = (): GameData => JSON.parse(JSON.stringify(gameData)) as GameData;
@@ -48,10 +49,10 @@ describe('品の表（data/store.json の radar_so）', () => {
     expect(it.descJa).toContain('1943 年半ば');
     expect(it.descJa).toContain('us_01・us_02');
   });
-  it('効きの短い文は型の値から（艦の射程・掃引）・Briefing の 2 行目は「レーダー」', () => {
+  it('効きの升は型の値から（映る距離・掃引）・Briefing の 2 行目は「レーダー」', () => {
     const it = storeItemById(getStoreCatalogue(gameData), ID)!;
     const m = getRadarData(gameData).models['so_early']!;
-    expect(storeEffectJa(gameData, it)).toBe(`艦の位置 ${m.ship_range_m.toLocaleString('en-US')} m ・ 掃引 ${m.sweep_s} 秒`);
+    expect(storeGains(gameData, it).map((s) => [s.label, s.to, s.unit])).toEqual([['映る距離', m.ship_range_m, 'm'], ['掃引', m.sweep_s, '秒']]);
     expect(loadoutSubJa([it.shortJa], 336, 17)).toBe('レーダー');
   });
 });

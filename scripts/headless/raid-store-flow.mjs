@@ -1,14 +1,13 @@
-// 殴り込みの味方の通しの試し（v0.10.2。ヘッドレス。lib.mjs の偽の時計）: ?debug&raidopen&store=1&points=40000 で開き（IP1 の値段＝第 2 隊 7,500・第 3 隊と駆逐艦 1 番艦 12,500）、Title の「殴り込み」→ 編成の画面（手持ち 1 隊・駆逐艦 0・
-// 「味方を足す」）→ ストアの「殴り込み」のタブ（左上。右上「← 編成」）で第 2 隊・第 3 隊・駆逐艦 1 番艦を交換（2 回押し）→ 艇の装備のタブへ切り替えて戻る →「← 編成」→ 手持ち 3 隊・駆逐艦 1
-// （初めての出撃は手持ちの全部）→ 出撃 → 決着 → 結果の板のストアの行「ストア +N（計 T 点）」（N は命中・撃沈した護衛・勝ちから。「試し（保存しない）」は面の進みの行に 1 回）→「編成へ」の財布 →
-// 「← タイトルへ」→ Title の「ストア」は艇の装備のタブ・右上「← 任務一覧」で開く（来る所が {} を渡す）。財布と面の進みは写し（localStorage は書かない）。
-// v0.10.3: 点は 50,000 で開き、駆逐艦 1 番艦の後に補強「駆逐艦の遠い雷撃」（10,000）も交換 → 編成の見出しに「補強: 遠い雷撃」・夜の味方の駆逐艦の撃つ距離 4,500 m（船体は 300 のまま）。
-// v0.10.3 IP1: 補強の名は「駆逐艦の遠距離雷撃」（照らされた時だけ 3,800 m）・味方のタブの札は種類ごとに次の品 1 枚（第 2 隊 → 第 3 隊 → 第 4 隊と同じ所で替わる・隊は第 8 隊まで）。
-//   艇の装備のタブで機関の整備（6,000）を交換して装着 → 編成の画面の左下「装備: カスタム」・夜の艇は 41 kt・HUD の左上「［カスタム］」。
+// 殴り込みの味方の通しの試し（v0.10.2。ヘッドレス。lib.mjs の偽の時計。v0.13.7 で今の画面〔ストアの作り直し・ドックの入り切り・今の値段〕に合わせて書き直した＝札の字でなく物の道 cards.0・docks.N.btn・
+// raid.rows.N.btn・action.main を押す。前の版の「札 4 枚」「先に駆逐艦 1 番艦を交換」「持っている」の確かめは画面に無くなったので消した）:
+//   ?debug&raidopen&store=1&points=50000 で開き、Title の「殴り込み」→ 編成の画面（手持ち 1 隊・ドック 4 つとも未配備・「味方を足す」）→ ストアの「殴り込み」のタブ（右上「← 編成」）で 第 2 隊 7,500・第 3 隊 10,500・
+//   第 1 ドックへ駆逐艦 12,500・駆逐艦の遠距離雷撃 10,000（強化の札の 1 枚目）を交換（2 回押し）→ 艇の装備のタブで機関の整備 6,000 を交換（付いた品は装着中）→「← 編成」→ 手持ち 3 隊・駆逐艦 1・補強・「装備: カスタム」→ 出撃
+//   （艇は 41 kt・HUD の左上「［カスタム］」・照らされた駆逐艦の撃つ距離 3,800 m）→ 決着 → 結果の板のストアの行「ストア +N（計 T 点）」→「編成へ」の財布 →「← タイトルへ」→ Title の「ストア」は艇の装備のタブ・
+//   「← 任務一覧」。財布と面の進みは写し（localStorage は書かない）。
 // v0.13.1 IP4-1（ユーザーの要望「特定のドッグを選択中に左側の駆逐艦〜水上機母艦までのボタンのうち、購入済みの艦種を選んだ場合はその艦種にチェンジできるように」）: 別のページで
 //   ドックの艦の入れ替え（docksFlow。点は localStorage に置く＝本当の保存。日本語と英語）: 第 1 ドックを配備 → 軽巡 → 重巡へ改装 → 第 1 ドックを選んで駆逐艦のタブ＝主ボタン「駆逐艦にする」
-//   → 押すと第 1 ドックは駆逐艦（読み直しても）→ 編成の画面の第 1 ドックは駆逐艦・出撃の段は 0 → 重巡のタブで戻す → 戦艦のタブ（まだ）は強化の行を選ぶ。PART=docks で docksFlow だけ
-//   （前の通しの試しはドックの前の画面の文を見る＝S1 から合わない）。
+//   → 追加装備（v0.13.9。強化の札 5 枚）: 駆逐艦の水中聴音・CIC と大型弾頭を交換（2 回押し・札の段と財布・3 秒で戻る・読み直しても残る）
+//   → 押すと第 1 ドックは駆逐艦（読み直しても）→ 編成の画面の第 1 ドックは駆逐艦・出撃の段は 0 → 重巡のタブで戻す → 戦艦の札は戦艦への改装に → 水上機母艦の強化から「第 1 ドックへ」で主ボタンが水上機母艦への改装に（v0.13.7）。PART=docks で docksFlow だけ。
 // 実行: SITE=<VITE_BASE=/ww2-torpedo-boat/ でビルドした site> [SHOTDIR=<dir>] [W=1560|1280] [SEED=17] [PART=docks] node scripts/headless/raid-store-flow.mjs（終了コード 1 は失敗あり）
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { FRAME_MS, chromium, openGame, serve } from './lib.mjs';
@@ -61,15 +60,21 @@ function tools() {
       const o = window.__game.scene.getScene(key)?.children.getByName(name);
       return o ? o.text : null;
     },
-    /** 品の札を選んで主ボタンを 2 回押す（交換）。押す間にボタンが押せるようになるまで回す */
-    buy(name, ms) {
-      const picked = this.tap('Store', name);
-      this.run(2, ms);
-      const first = this.tap('Store', '交換する');
-      this.run(2, ms);
-      const second = this.tap('Store', '本当に交換');
-      this.run(30, ms);
-      return picked && first && second;
+    /** 物の道の札を選んで主ボタンを 2 回押す（交換）。1 回目の後の主ボタンの字も返す */
+    buy(field, ms) {
+      const picked = this.tapf('Store', field);
+      this.run(4, ms);
+      const first = this.tapf('Store', 'action.main');
+      this.run(4, ms);
+      const words = this.texts('Store');
+      const second = this.tapf('Store', 'action.main');
+      this.run(60, ms);
+      return { ok: picked && first && second, words };
+    },
+    /** 今の選びと財布 */
+    store() {
+      const sc = window.__game.scene.getScene('Store');
+      return { id: sc.entries[sc.selected].id, points: sc.state.points, owned: sc.state.owned.slice(), tab: sc.tab, back: sc.backKey, words: this.texts('Store') };
     },
   };
 }
@@ -109,54 +114,55 @@ async function mainFlow() {
     return { title, tapped, menu: window.__hl.active('RaidMenu'), texts: window.__flow.texts('RaidMenu') };
   }, F);
   check(m1.title.includes('ストア') && m1.title.includes('殴り込み'), 'Title: 左上に「ストア」と「殴り込み」');
-  check(m1.tapped && m1.menu && ['編成（手持ち: 隊 1・駆逐艦 0 隻）', '1 隊（3 隻）', '駆逐艦 0 隻', '味方を足す', '所持 50,000 点'].every((s) => m1.texts.includes(s)) && !m1.texts.includes('装備: カスタム'), '編成の画面: 手持ち 1 隊・駆逐艦 0・「味方を足す」（所持 50,000 点）・装備の品が無いので「装備」は無い（v0.10.3）');
+  check(m1.tapped && m1.menu && ['編成（手持ち: 隊 1・駆逐艦 0 隻）', '1 隊（3 隻）', '味方を足す', '所持 50,000 点'].every((s) => m1.texts.includes(s)) && m1.texts.filter((s) => s === '未配備').length === 4 && !m1.texts.includes('装備: カスタム'), '編成の画面: 手持ち 1 隊・ドック 4 つとも未配備・「味方を足す」（所持 50,000 点）・装備の品が無いので「装備」は無い（v0.10.3）');
   await shot(page, 'menu-before');
 
-  // 2) 「味方を足す」→ ストアの味方のタブ（右上「← 編成」）→ 第 2 隊・第 3 隊・駆逐艦 1 番艦・補強「駆逐艦の遠距離雷撃」を交換（隊の札は交換ごとに次の隊へ替わる）
+  // 2) 「味方を足す」→ ストアの殴り込みのタブ（右上「← 編成」）→ 第 2 隊・第 3 隊・第 1 ドックへ配備・駆逐艦の遠距離雷撃を交換（桟橋は同じ所のまま次の隊へ）
   const s1 = await page.evaluate((f) => {
     const tapped = window.__flow.tap('RaidMenu', '味方を足す');
-    window.__flow.run(40, f);
-    const store = window.__hl.active('Store');
-    const before = window.__flow.texts('Store');
-    const sc = window.__game.scene.getScene('Store');
-    const lockedFirst = window.__flow.tap('Store', '駆逐艦の遠距離雷撃');
-    window.__flow.run(2, f);
-    const lockedAction = window.__flow.texts('Store').filter((s) => s.startsWith('先に'));
-    const b2 = window.__flow.buy('第 2 隊', f);
-    const mid = window.__flow.texts('Store');
-    const b3 = window.__flow.buy('第 3 隊', f);
-    const d1 = window.__flow.buy('駆逐艦 1 番艦', f);
-    const far = window.__flow.buy('駆逐艦の遠距離雷撃', f);
-    return { tapped, store, before, lockedFirst, lockedAction, b2, mid, b3, d1, far, after: window.__flow.texts('Store'), tab: window.__game.scene.getScene('Store').tab, back: sc.backKey };
+    window.__flow.run(60, f);
+    const active = window.__hl.active('Store');
+    const before = window.__flow.store();
+    window.__flow.tapf('Store', 'raid.rows.0.btn'); // 駆逐艦の遠距離雷撃はまだ＝主ボタンは「第 1 ドックへ」
+    window.__flow.run(4, f);
+    const locked = window.__flow.store();
+    window.__flow.tapf('Store', 'action.main');
+    window.__flow.run(4, f);
+    const went = window.__flow.store();
+    const b2 = window.__flow.buy('cards.0', f);
+    const mid = window.__flow.store();
+    const b3 = window.__flow.buy('cards.0', f);
+    const d1 = window.__flow.buy('docks.0.btn', f);
+    const far = window.__flow.buy('raid.rows.0.btn', f);
+    return { tapped, active, before, locked, went, b2, mid, b3, d1, far, after: window.__flow.store() };
   }, F);
-  check(s1.tapped && s1.store && s1.tab === 'ally' && s1.back === 'RaidMenu', `「味方を足す」→ ストアの味方のタブ（戻り先は編成の画面）（${s1.tab} ${s1.back}）`);
-  check(['殴り込み', '艇の装備', '選択中', 'タップで切替', '← 編成', '第 2 隊', '駆逐艦 1 番艦', '駆逐艦の遠距離雷撃', '駆逐艦の応急修理', '照らされたら 3,800 m から雷撃', '船体 ×1.5（300 → 450）', 'ストア ・ 殴り込みの味方（隊・駆逐艦・補強）を点と交換する'].every((s) => s1.before.includes(s)) && s1.before.filter((s) => s === '駆逐艦 1 番艦の後').length === 2 && !['第 3 隊', '第 4 隊', '駆逐艦 2 番艦', 'ストア'].some((s) => s1.before.includes(s)), `味方のタブ: 札は種類ごとに次の品 4 枚（第 2 隊・駆逐艦 1 番艦・補強 2 つ）・補強は駆逐艦 1 番艦の後・左上のタブ 2 つ・一言（題は一言の頭）（${s1.before.filter((s) => /隊|駆逐艦/.test(s)).join(' / ')}）`);
-  check(s1.lockedFirst && s1.lockedAction.includes('先に駆逐艦 1 番艦を交換'), '補強は駆逐艦 1 番艦の前には交換できない（「先に駆逐艦 1 番艦を交換」）');
-  check(s1.b2 && s1.mid.includes('第 3 隊') && !s1.mid.includes('第 2 隊'), '第 2 隊を交換すると、隊の札は第 3 隊に替わる（同じ所）');
-  check(s1.b2 && s1.b3 && s1.d1 && s1.far, '第 2 隊・第 3 隊・駆逐艦 1 番艦・駆逐艦の遠距離雷撃を 2 回押しで交換');
-  check(s1.tab === 'ally' && s1.after.includes('所持 7,500 点') && ['第 4 隊', '駆逐艦 2 番艦', '駆逐艦の遠距離雷撃', '駆逐艦の応急修理'].every((s) => s1.after.includes(s)) && s1.after.filter((s) => s === '持っている').length === 1 && s1.after.includes('持っていればいつも効く'), `交換の後: 所持 7,500 点・札は第 4 隊・駆逐艦 2 番艦・補強 2 つ（遠距離雷撃は「持っている」・主ボタンは「持っていればいつも効く」）（${s1.after.filter((s) => /所持|持って|隊|駆逐艦/.test(s)).join(' / ')}）`);
+  check(s1.tapped && s1.active && s1.before.tab === 'ally' && s1.before.back === 'RaidMenu' && s1.before.words.includes('← 編成'), `「味方を足す」→ ストアの殴り込みのタブ（戻り先は編成の画面）（${s1.before.tab} ${s1.before.back}）`);
+  check(s1.locked.id === 'raid_dd_far' && s1.locked.words.includes('第 1 ドックへ') && s1.went.id === 'raid_destroyer_1' && s1.went.words.includes('配備する'), `駆逐艦の強化は配備の前には交換できず、主ボタンが第 1 ドックへ案内する（${s1.locked.id} → ${s1.went.id}）`);
+  check(s1.b2.ok && s1.b2.words.includes('本当に交換') && s1.b2.words.includes('→ 42,500 点') && s1.mid.id === 'raid_squad_3' && s1.mid.points === 42_500, `第 2 隊を 2 回押しで交換（1 回目は「本当に交換」と財布の「→ 42,500 点」）・同じ所が第 3 隊に替わる（${s1.mid.id} ${s1.mid.points}）`);
+  check(s1.b3.ok && s1.d1.ok && s1.d1.words.includes('本当に配備') && s1.far.ok && ['raid_squad_2', 'raid_squad_3', 'raid_destroyer_1', 'raid_dd_far'].every((id) => s1.after.owned.includes(id)) && s1.after.points === 9500, `第 3 隊・第 1 ドックへ配備・駆逐艦の遠距離雷撃を交換（残り ${s1.after.points} 点・${s1.after.owned.join(',')}）`);
   await shot(page, 'store-ally');
 
-  // 3) タブを艇の装備へ（v0.10.3: 機関の整備を交換＝殴り込みでも効く品）・味方へ戻す（戻り先は保つ）
+  // 3) タブを艇の装備へ（機関の整備を交換＝殴り込みでも効く品。交換した品は装着中）・殴り込みへ戻す（戻り先は保つ）
   const t1 = await page.evaluate((f) => {
-    const toGear = window.__flow.tap('Store', '艇の装備');
-    window.__flow.run(40, f);
-    const sc = window.__game.scene.getScene('Store');
-    const gear = { tab: sc.tab, back: sc.backKey, texts: window.__flow.texts('Store') };
-    const engine = window.__flow.buy('機関の整備（高オクタン）', f);
-    return { toGear, gear, engine, after: window.__flow.texts('Store') };
+    window.__flow.tapf('Store', 'tabs.0');
+    window.__flow.run(60, f);
+    const gear = window.__flow.store();
+    const cards = window.__game.scene.getScene('Store').cards.length;
+    const i = window.__game.scene.getScene('Store').entries.findIndex((e) => e.id === 'engine_tuned');
+    const engine = window.__flow.buy(`cards.${i}`, f);
+    return { gear, cards, items: window.__game.scene.getScene('Store').entries.length, engine, after: window.__flow.store() };
   }, F);
-  check(t1.toGear && t1.gear.tab === 'gear' && t1.gear.back === 'RaidMenu' && ['増設燃料タンク', 'SO レーダー', '歴戦の乗員', 'ストア ・ 任務と殴り込みの得点が点として貯まり、装備と味方に交換できる', '← 編成'].every((s) => t1.gear.texts.includes(s)), '艇の装備のタブ: 9 品・一言・右上は「← 編成」のまま');
-  check(t1.engine && t1.after.includes('所持 1,500 点') && t1.after.includes('装着中'), `機関の整備を交換して装着（所持 1,500 点）（${t1.after.filter((s) => /所持|装着/.test(s)).join(' / ')}）`);
+  check(t1.gear.tab === 'gear' && t1.gear.back === 'RaidMenu' && t1.gear.words.includes('← 編成') && t1.cards === t1.items, `艇の装備のタブ: 札は品の数だけ（${t1.cards}）・右上は「← 編成」のまま`);
+  check(t1.engine.ok && t1.after.points === 3500 && t1.after.owned.includes('engine_tuned') && t1.after.words.includes('装着中') && t1.after.words.includes('外す'), `機関の整備を交換して装着（残り ${t1.after.points} 点・主ボタンは「外す」）`);
   await shot(page, 'store-gear');
   const t2 = await page.evaluate((f) => {
-    const toAlly = window.__flow.tap('Store', '殴り込み');
+    const toAlly = window.__flow.tapf('Store', 'tabs.1');
     window.__flow.run(40, f);
-    const back = window.__flow.tap('Store', '← 編成');
+    const back = window.__flow.tapf('Store', 'back');
     window.__flow.run(40, f);
     return { toAlly, back, menu: window.__hl.active('RaidMenu'), texts: window.__flow.texts('RaidMenu') };
   }, F);
-  check(t2.toAlly && t2.back && t2.menu && ['編成（手持ち: 隊 3・駆逐艦 1 隻 ・ 補強: 遠距離雷撃）', '3 隊（9 隻）', '駆逐艦 1 隻', '所持 1,500 点'].every((s) => t2.texts.includes(s)), `「← 編成」: 手持ち 3 隊・駆逐艦 1・補強（初めての出撃は全部）（${t2.texts.filter((s) => /隊|駆逐艦|所持/.test(s)).join(' / ')}）`);
+  check(t2.toAlly && t2.back && t2.menu && ['編成（手持ち: 隊 3・駆逐艦 1 隻 ・ 補強: 遠距離雷撃）', '3 隊（9 隻）', '駆逐艦', '所持 3,500 点'].every((s) => t2.texts.includes(s)), `「← 編成」: 手持ち 3 隊・駆逐艦 1・補強（初めての出撃は全部）（${t2.texts.filter((s) => /隊|駆逐艦|所持/.test(s)).join(' / ')}）`);
   check(['装備: カスタム', '機関'].every((s) => t2.texts.includes(s)), '編成の画面の左下に「装備: カスタム」（2 行目は効く品「機関」。初めはカスタム）');
   await shot(page, 'menu-after-buy');
 
@@ -177,8 +183,8 @@ async function mainFlow() {
   check(e1.ally.litRangeM === 3800 && e1.ally.rangeM === 3300 && e1.ally.hullHp === 300, `補強が効く: 味方の駆逐艦の撃つ距離は照らされた時 ${e1.ally.litRangeM} m・ほかは ${e1.ally.rangeM} m（遠距離雷撃）・船体 ${e1.ally.hullHp}（応急修理は無し）`);
   const want = e1.hits * 100 + e1.escorts * 300 + (e1.end === 1 ? 1000 : 0);
   check(e1.tapped && e1.force.squads === 3 && e1.force.allies === 1, `出撃: 3 隊・駆逐艦 1（${JSON.stringify(e1.force)}）`);
-  check(e1.end !== 0 && e1.store !== null && e1.store.credited === want && e1.store.total === 1500 + want && e1.store.memory === true, `夜の点: 命中 ${e1.hits}・護衛 ${e1.escorts}・${e1.end === 1 ? '勝ち' : `end ${e1.end}`} → +${want}（${JSON.stringify(e1.store)}）`);
-  const line = `ストア +${want.toLocaleString('en-US')}（計 ${(1500 + want).toLocaleString('en-US')} 点）`; // 「試し（保存しない）」は上の面の進みの行に 1 回
+  check(e1.end !== 0 && e1.store !== null && e1.store.credited === want && e1.store.total === 3500 + want && e1.store.memory === true, `夜の点: 命中 ${e1.hits}・護衛 ${e1.escorts}・${e1.end === 1 ? '勝ち' : `end ${e1.end}`} → +${want}（${JSON.stringify(e1.store)}）`);
+  const line = `ストア +${want.toLocaleString('en-US')}（計 ${(3500 + want).toLocaleString('en-US')} 点）`; // 「試し（保存しない）」は上の面の進みの行に 1 回
   check(e1.texts.includes(line), `結果の板: 「${line}」`);
   await shot(page, 'result');
 
@@ -201,7 +207,7 @@ async function mainFlow() {
     })();
     return { tapped, menu, toTitle, toStore, tab: sc.tab, back: sc.backKey, texts: window.__flow.texts('Store'), stored };
   }, F);
-  check(q1.tapped && q1.menu.includes(`所持 ${(1500 + want).toLocaleString('en-US')} 点`) && q1.menu.includes('3 隊（9 隻）'), '「編成へ」: 財布に夜の点・編成は 3 隊のまま');
+  check(q1.tapped && q1.menu.includes(`所持 ${(3500 + want).toLocaleString('en-US')} 点`) && q1.menu.includes('3 隊（9 隻）'), '「編成へ」: 財布に夜の点・編成は 3 隊のまま');
   check(q1.toTitle && q1.toStore && q1.tab === 'gear' && q1.back === 'Title' && q1.texts.includes('← 任務一覧'), `Title の「ストア」: 艇の装備のタブ・「← 任務一覧」（${q1.tab} ${q1.back}）`);
   check(q1.stored[0] === null && q1.stored[1] === null, 'localStorage は書かない（財布と面の進みは ?debug の写し）');
   check(errors.length === 0, `ページのエラー 0（${errors.length}）${errors.slice(0, 3).join(' | ')}`);
@@ -250,6 +256,37 @@ async function docksFlow(lang) {
     return { opened, steps, cls: window.__flow.named('Store', 'dock-1-class'), stored: JSON.parse(localStorage.getItem('night-hunters.store')) };
   }, { f: F, toStore: toStore.toString() });
   check(b1.opened && b1.steps.every(Boolean) && b1.cls === (en ? 'Heavy cruiser' : '重巡') && ['raid_destroyer_1', 'raid_dock_1_cl', 'raid_dock_1_ca'].every((id) => b1.stored.owned.includes(id)), `${tag}第 1 ドックを配備 → 軽巡 → 重巡（${b1.cls}・${b1.stored.owned.join(',')}）`);
+  // 1b) v0.13.9: 追加装備。重巡のドックのまま駆逐艦の強化の札（道の札 → その強化は「替える先」になるので、番号で選ぶ）→ 5 枚の札の 3〜5 枚目を 1 段ずつ交換
+  const fit = await page.evaluate((f) => {
+    const sc = () => window.__game.scene.getScene('Store');
+    const at = (id) => sc().entries.findIndex((e) => e.id === id);
+    const state = () => JSON.parse(localStorage.getItem('night-hunters.store'));
+    const before = state().points;
+    const seen = [];
+    for (const [k, id] of [[2, 'raid_dd_sonar'], [3, 'raid_dd_cic'], [4, 'raid_dd_warhead']]) {
+      sc().select(at('raid_dd_repair'));
+      window.__flow.run(4, f);
+      const picked = window.__flow.tapf('Store', `raid.rows.${k}.btn`);
+      window.__flow.run(4, f);
+      const on = sc().entries[sc().selected].id;
+      const row = () => sc().raid.rows[k];
+      const line = row().value.t.text;
+      window.__flow.tapf('Store', 'action.main');
+      window.__flow.run(4, f);
+      const blink = row().blinkJ;
+      window.__flow.run(220, f); // 3 秒で取り消し
+      const lapsed = [row().blinkJ, state().owned.includes(id)];
+      window.__flow.tapf('Store', 'action.main');
+      window.__flow.run(2, f);
+      window.__flow.tapf('Store', 'action.main');
+      window.__flow.run(40, f);
+      seen.push({ id, picked, on, line, blink, lapsed, owned: state().owned.includes(id), next: sc().entries[sc().selected].id, level: sc().raid.rows[k].view.level });
+    }
+    return { seen, spent: before - state().points, cards: sc().raid.rows.length };
+  }, F);
+  check(fit.cards === 5 && fit.seen.every((x) => x.picked && x.on === x.id && x.blink === 0 && x.lapsed[0] === -1 && x.lapsed[1] === false && x.owned && x.next === `${x.id}_2` && x.level === 1), `${tag}追加装備 3 つ: 押した札を選ぶ・1 回目は次の段の印が点滅し 3 秒で戻る（交換しない）・2 回で交換・同じ札が次の段に（${fit.seen.map((x) => `${x.id} ${x.line}`).join(' / ')}）`);
+  check(fit.spent === 24000, `${tag}引いた点は 7,000 + 8,000 + 9,000（${fit.spent}）`);
+  b1.stored = await page.evaluate(() => JSON.parse(localStorage.getItem('night-hunters.store')));
   // 2) 第 1 ドックを選んで駆逐艦のタブ: ドックは選んだまま・主ボタンは「駆逐艦にする」「第 1 ドック ・ 無料」
   const a1 = await page.evaluate((f) => {
     const sc = window.__game.scene.getScene('Store');
@@ -260,8 +297,8 @@ async function docksFlow(lang) {
     return { tab, swap: sc.swapTier, sel: sc.entries[sc.selected].dock, texts: window.__flow.texts('Store'), ghost: sc.docks[0].ghost ? sc.docks[0].ghost.visible : null };
   }, F);
   const armedJa = en ? ['Use Destroyer', 'Dock 1 · free'] : ['駆逐艦にする', '第 1 ドック ・ 無料'];
-  check(a1.tab && a1.swap === 'dd' && a1.sel === 1 && armedJa.every((t) => a1.texts.includes(t)) && a1.ghost === false, `${tag}駆逐艦のタブ: 主ボタン「${armedJa.join('」「')}」・第 1 ドックを選んだまま・影は隠す（${a1.swap} ${a1.sel} ${a1.ghost}）`);
-  check(a1.texts.some((t) => t.startsWith(en ? 'Swap via class tabs (free): DD · CL · CA' : '左の艦級のタブで替える（無料）: 駆逐艦 ・ 軽巡 ・ 重巡')), `${tag}説明の 2 行目に替えられる艦`);
+  check(a1.tab && a1.swap === 'dd' && a1.sel === 1 && armedJa.every((t) => a1.texts.includes(t)) && a1.ghost === true, `${tag}駆逐艦のタブ: 主ボタン「${armedJa.join('」「')}」・第 1 ドックを選んだまま・ドックに替わる艦が見える（${a1.swap} ${a1.sel} ${a1.ghost}）`);
+  check(a1.texts.filter((t) => t === (en ? 'Swap (free)' : '無料で替える')).length === 2, `${tag}改装の道の札: 持っている駆逐艦と軽巡に「${en ? 'Swap (free)' : '無料で替える'}」`); // v0.13.8: 説明の 2 行目だった
   await shot(page, `docks-armed-${lang}`);
   // 3) 主ボタンを 1 回押す: 第 1 ドックは駆逐艦（保存の off に軽巡と重巡）・点は同じ
   const s2 = await page.evaluate((f) => {
@@ -289,11 +326,15 @@ async function docksFlow(lang) {
     const tapped = window.__flow.tap('RaidMenu', en ? 'Sortie' : '出撃');
     for (let i = 0; i < 80 && !(window.__hl.battle() && window.__hl.active('RaidHud')); i++) window.__hl.frame(0);
     const raid = window.__game.scene.getScene('Raid');
-    return { cls, dock, tiers, tapped, start: raid && raid.raidStart ? { tiers: raid.raidStart.tiers, docks: raid.raidStart.docks } : null };
+    const ups = JSON.parse(localStorage.getItem('night-hunters.store')).owned.filter((id) => /^raid_dd_(?:sonar|cic|warhead)$/.test(id)).length;
+    const b = window.__hl.battle();
+    const night = b ? { hear: b.w.setup.rules.allies.fittings.sonarHearM, head: b.w.setup.rules.allies.fittings.warheadFactor, fan: b.w.setup.rules.allies.torpedoSpreadDeg } : null;
+    return { cls, dock, tiers, tapped, ups, night, start: raid && raid.raidStart ? { tiers: raid.raidStart.tiers, docks: raid.raidStart.docks } : null };
   }, { f: F, toStore: toStore.toString(), en });
   check(r1.cls === (en ? 'Destroyer' : '駆逐艦') && r1.tiers[0] === 0 && r1.dock === (en ? 'DD' : '駆逐艦'), `${tag}読み直しても駆逐艦・編成の画面の第 1 ドック「${r1.dock}」・段 ${JSON.stringify(r1.tiers)}`);
   check(r1.tapped && r1.start !== null && r1.start.tiers[0] === 0, `${tag}出撃の段（RaidStart.tiers）の 1 隻目は 0＝駆逐艦（${JSON.stringify(r1.start)}）`);
-  // 5) ストアへ戻って重巡のタブで重巡へ戻す・戦艦のタブ（まだ）は強化の行を選ぶ
+  check(r1.ups === 3 && r1.night !== null && r1.night.hear === 800 && r1.night.head === 1.5 && r1.night.fan === 2.8, `${tag}読み直しても追加装備 3 つを持ち、出撃の夜に効いている（${JSON.stringify(r1.night)}）`);
+  // 5) ストアへ戻って重巡のタブで重巡へ戻す・戦艦の札（次の改装）は主ボタンを戦艦への改装に（v0.13.8）
   const c1 = await page.evaluate(({ f, toStore }) => {
     const go = new Function(`return (${toStore})`)();
     go(f);
@@ -311,12 +352,23 @@ async function docksFlow(lang) {
     window.__flow.tapf('Store', 'raid.chips.3');
     window.__flow.run(30, f);
     const e = sc().entries[sc().selected];
-    return { swap, cls, off: JSON.parse(localStorage.getItem('night-hunters.store')).off, bb: { track: e.track ? e.track.tier : null, swap: sc().swapTier } };
+    return { swap, cls, off: JSON.parse(localStorage.getItem('night-hunters.store')).off, bb: { dock: e.dock, swap: sc().swapTier, branch: sc().branchK, texts: window.__flow.texts('Store') } };
   }, { f: F, toStore: toStore.toString() });
   check(c1.swap === 'ca' && c1.cls === (en ? 'Heavy cruiser' : '重巡') && c1.off.length === 0, `${tag}重巡のタブで重巡へ戻す（off=${JSON.stringify(c1.off)}）`);
-  check(c1.bb.track === 'bb' && c1.bb.swap === null, `${tag}戦艦のタブ（第 1 ドックはまだ）は強化の行を選ぶ（${JSON.stringify(c1.bb)}）`);
+  check(c1.bb.dock === 1 && c1.bb.swap === null && c1.bb.branch === 0 && c1.bb.texts.includes(en ? '→ Battleship' : '戦艦へ改装'), `${tag}戦艦の札（第 1 ドックの次の改装）は第 1 ドックを選んだまま主ボタンが「${en ? '→ Battleship' : '戦艦へ改装'}」（dock ${c1.bb.dock} branch ${c1.bb.branch}）`); // v0.13.8: 前は強化の行
+  // 6) 水上機母艦の強化（まだ届いていない）の主ボタン「第 1 ドックへ」→ 重巡のドックは水上機母艦への改装を選んだ形で開く（戦艦を出さない＝最終段は替えられない）
+  const g1 = await page.evaluate((f) => {
+    const sc = window.__game.scene.getScene('Store');
+    sc.select(sc.entries.findIndex((e) => e.id === 'raid_av_cats'));
+    window.__flow.run(4, f);
+    const before = window.__flow.texts('Store');
+    window.__flow.tapf('Store', 'action.main');
+    window.__flow.run(4, f);
+    return { before, dock: sc.entries[sc.selected].dock, branch: sc.branchK, words: window.__flow.texts('Store') };
+  }, F);
+  check(g1.before.includes(en ? 'Go to Dock 1' : '第 1 ドックへ') && g1.dock === 1 && g1.branch === 1 && g1.words.includes(en ? '→ Seaplane tender' : '水上機母艦へ改装'), `${tag}水上機母艦の強化から第 1 ドックへ＝主ボタンは「${en ? '→ Seaplane tender' : '水上機母艦へ改装'}」（dock ${g1.dock} branch ${g1.branch}）`);
   check(errors.length === 0, `${tag}ページのエラー 0（${errors.length}）${errors.slice(0, 3).join(' | ')}`);
-  out[`docks-${lang}`] = { b1: { ...b1, stored: undefined }, a1: { ...a1, texts: undefined }, s2: { ...s2, texts: undefined }, r1, c1, errors };
+  out[`docks-${lang}`] = { b1: { ...b1, stored: undefined }, a1: { ...a1, texts: undefined }, s2: { ...s2, texts: undefined }, r1, c1: { ...c1, bb: { ...c1.bb, texts: undefined } }, errors };
   await ctx.close();
 }
 if (shotDir) writeFileSync(`${shotDir}/raid-store-flow.json`, JSON.stringify({ ...out, shots }, null, 1));

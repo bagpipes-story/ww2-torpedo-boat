@@ -1,6 +1,7 @@
 // 殴り込みモード（v0.10.0 S0）の魚雷: 1 つのプール（艇の本数 × 艇 ＋ 味方の駆逐艦の本数＝上限の固定長）・斉射（salvo_interval_s おきに 1 本・扇は隣どうし salvo_spacing_deg）・
 // 走る → 艦の船体に当たる（武装の距離の後・不発は当たって消えるだけ）→ 沈む本数か弾薬庫の誘爆（記録の magazine。core/magazine-detonation を seed+58 の系列で）で沈み始める。
 // 魚雷の運動・信頼性・当たりは凍結の core/torpedo・torpedo-solver をそのまま呼ぶ。信頼性の乱数は seed+55（1 本 3 回: 不発・蛇行・蛇行の偏り）。Phaser 非依存・確保しない。
+// v0.13.9（追加装備の大型弾頭）: 味方の駆逐艦の魚雷の命中 1 本を段の warheadFactor 本ぶんに沈む本数へ数える（端数は艦ごとに持ち越す）。艇の魚雷と不発は 1 本のまま・乱数は増えない。
 import type { BoatState } from './boat-motion';
 import { rollMagazine } from './magazine-detonation';
 import { raidSinkShip } from './raid-enemy';
@@ -84,15 +85,24 @@ export function stepRaidTorpedoes(w: RaidWorld, dt: number, realDt: number): voi
       const dy = t.y - s.state.y;
       if (dx * dx + dy * dy > s.kit.passRadius2 || !pointHitsHull(t.x, t.y, s.circles)) continue;
       t.active = false;
-      w.fx?.onTorpedoHit(k, t.x, t.y, t.dud);
+      // v0.13.9: 駆逐艦の大型弾頭＝1 本を factor 本ぶんに数える（端数は艦ごとに持ち越す。弾薬庫の 3・4 本目と命中の数には数えない。旗艦の分は点に入る＝core/raid-allies の raidNightCountsOf。factor は 0.25 の倍数＝端数は 2 進で割り切れる）。
+      // 余計に数えるのは沈む本数まで（最後の 1 本が 2 本ぶんでも「36/36」＝板と知らせの数が沈む本数を超えない）
+      const power = owner >= boatsN && !t.dud ? su.allyTiers[w.allies[owner - boatsN]!.tier]!.fit.warheadFactor : 1;
+      const extra = power > 1 ? Math.min(Math.floor(s.warheadAcc + power - 1), Math.max(0, s.kit.hitsToSink - s.hitsTaken - 1)) : 0;
+      w.fx?.onTorpedoHit(k, t.x, t.y, t.dud, 1 + extra, power);
       if (t.dud) break;
-      s.hitsTaken++;
+      s.hitsTaken += 1 + extra;
+      if (power > 1) {
+        s.warheadAcc += power - 1 - extra;
+        s.warheadExtra += extra;
+        if (k === RAID_FLAGSHIP) w.flagWarheadExtra += extra;
+      }
       w.torpedoHits++;
       if (k === RAID_FLAGSHIP) w.flagshipHits++;
       if (owner < boatsN) w.squads[w.boats[owner]!.squad]!.hits++;
       if (s.hitsTaken >= s.kit.hitsToSink) raidSinkShip(w, s, false);
       // 弾薬庫の誘爆は魚雷の命中の本数で数える（v0.13.1 S2: 戦艦・重巡の砲の魚雷 1 本ぶん〔旗艦だけ〕は U-Q1 の「3 本目・4 本目の命中」に数えない）
-      else if (rollMagazine(w.magazine, k, s.kit.magazine, k === RAID_FLAGSHIP ? s.hitsTaken - w.flagGunTorpedoes : s.hitsTaken, w.nowS, w.rng.magazine)) raidSinkShip(w, s, true);
+      else if (rollMagazine(w.magazine, k, s.kit.magazine, (k === RAID_FLAGSHIP ? s.hitsTaken - w.flagGunTorpedoes : s.hitsTaken) - s.warheadExtra, w.nowS, w.rng.magazine)) raidSinkShip(w, s, true);
       break;
     }
   }

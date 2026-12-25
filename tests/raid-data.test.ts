@@ -3,8 +3,10 @@
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
 import { validateRaid } from '../src/config/raid-data';
+import { validateRaidFittings } from '../src/config/raid-fittings-data';
 import { RAID_DOCTRINE_AUTO, RAID_DOCTRINE_IDS, RAID_HANDMADE_STAGES, raidDoctrineIndex, raidStageRule } from '../src/core/raid-data';
 import {
+  RAID_SEED_AIR, RAID_SEED_AIR_AA, RAID_SEED_AIR_DODGE, RAID_SEED_ALLY_AA, RAID_SEED_ALLY_BATTERY, RAID_SEED_BLACK_CAT,
   RAID_SEED_ALLY_GUN, RAID_SEED_BOAT_HIT, RAID_SEED_ENEMY_GUN, RAID_SEED_ENEMY_TORPEDO, RAID_SEED_LOOKOUT, RAID_SEED_MAGAZINE, RAID_SEED_NIGHT, RAID_SEED_POLICY, RAID_SEED_SHIP_GUN, RAID_SEED_TORPEDO,
 } from '../src/core/raid-types';
 import { ktToMps } from '../src/core/units';
@@ -42,6 +44,34 @@ describe('data/raid.json（殴り込みモード）', () => {
   it('乱数の系列は seed+51〜+58 と、魚雷への射撃の +59、v0.10.1 IP2 の砲の組 +60・護衛の雷撃 +61（今までの +50 までと重ならない）', () => {
     const offs = [RAID_SEED_NIGHT, RAID_SEED_LOOKOUT, RAID_SEED_ENEMY_GUN, RAID_SEED_BOAT_HIT, RAID_SEED_TORPEDO, RAID_SEED_POLICY, RAID_SEED_ALLY_GUN, RAID_SEED_MAGAZINE, TORPEDO_DEFENSE_SEED_OFFSET, RAID_SEED_SHIP_GUN, RAID_SEED_ENEMY_TORPEDO];
     expect(offs).toEqual([51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61]);
+    // その後: 水上機 +62〜+64・ブラックキャット +65・v0.13.9 の追加装備（VT 信管 +66・両用砲の別の組 +67）
+    expect([RAID_SEED_AIR, RAID_SEED_AIR_DODGE, RAID_SEED_AIR_AA, RAID_SEED_BLACK_CAT, RAID_SEED_ALLY_AA, RAID_SEED_ALLY_BATTERY]).toEqual([62, 63, 64, 65, 66, 67]);
+  });
+
+  it('v0.13.9: 追加装備の値 allies.fittings は買っていない値（V-G12）で、壊れた形は鍵を名指して止まる（V-G1）', () => {
+    const f = RAID_RULES.allies.fittings;
+    expect(f).toEqual({
+      sonarHearM: 0, sonarPassM: 160, sonarHoldS: 2, warheadFactor: 1, flashlessHitLength: 1, flashlessLengthGain: 1.4, star: { dispersionFactor: 1, rangeM: 6500, gapS: 25, durationS: 15 }, pumpHullPerS: 0,
+      aaRangeM: 0, aaRatePerS: 0.05, batteryMounts: 0, batteryRangeM: 5000, batteryPool: 24, powerKeep: 0, flagCallS: 0,
+    });
+    expect(() => validateRaidFittings(gameData)).not.toThrow();
+    // 買った値が base に残っていれば V-G12（出撃の写しでは見ない＝validateRaid は通る）
+    const on: [string, (x: Rec) => void][] = [
+      ['sonar_hear_m', (x) => (x['sonar_hear_m'] = 800)], ['warhead_factor', (x) => (x['warhead_factor'] = 1.25)], ['flashless_hit_length', (x) => (x['flashless_hit_length'] = 0.9)],
+      ['star_shell\\.dispersion_factor', (x) => (at(x, 'star_shell')['dispersion_factor'] = 0.9)], ['pump_hull_per_min', (x) => (x['pump_hull_per_min'] = 8)], ['aa_range_m', (x) => (x['aa_range_m'] = 2500)],
+      ['second_battery\\.mounts', (x) => (at(x, 'second_battery')['mounts'] = 2)], ['power_keep', (x) => (x['power_keep'] = 0.2)], ['flag_call_s', (x) => (x['flag_call_s'] = 100)],
+    ];
+    for (const [key, mut] of on) {
+      const d = raidDataWith((r) => mut(at(r, 'allies', 'fittings')));
+      expect(() => validateRaid(d), key).not.toThrow();
+      expect(() => validateRaidFittings(d), key).toThrow(new RegExp(`V-G12.*allies\\.fittings\\.${key} は`));
+    }
+    const broken: [string, (x: Rec) => void][] = [
+      ['sonar_pass_m', (x) => delete x['sonar_pass_m']], ['extra', (x) => (x['extra'] = 1)], ['warhead_factor', (x) => (x['warhead_factor'] = 0.5)], ['flashless_hit_length', (x) => (x['flashless_hit_length'] = 1.1)],
+      ['flashless_length_gain', (x) => (x['flashless_length_gain'] = 0.9)], ['flashless_length_gain', (x) => Object.assign(x, { flashless_hit_length: 0.4, flashless_length_gain: 1.8 })], // 当たりの長さが無くなる組も止まる
+      ['gap_s', (x) => (at(x, 'star_shell')['gap_s'] = 0)], ['duration_s', (x) => (at(x, 'star_shell')['duration_s'] = 26)], ['mounts', (x) => (at(x, 'second_battery')['mounts'] = 1.5)], ['power_keep', (x) => (x['power_keep'] = 1.5)],
+    ];
+    for (const [key, mut] of broken) expect(() => validateRaid(raidDataWith((r) => mut(at(r, 'allies', 'fittings')))), key).toThrow(new RegExp(`V-G1.*${key}`));
   });
 
   it('v0.10.1 IP2: 味方の駆逐艦は史実の Mk 15・舷側の発射管、護衛は九三式を 4 本ずつ 2 回、扶桑型・最上の主砲は記録の ship_guns（殴り込みだけ）', () => {

@@ -13,7 +13,7 @@ import { raidUpgradeChains, type RaidAlly } from '../src/core/raid-allies';
 import { NBSP } from '../src/i18n/en/format';
 import { RAID_ALLY_EN } from '../src/i18n/en/store';
 import { formatFactor, formatPoints } from '../src/ui/store-texts';
-import { ALLIES, RULES, gunOf } from './raid-class-kit';
+import { ALLIES, RULES, gunOf, isFit } from './raid-class-kit';
 
 type Kind = NonNullable<RaidAlly['effect']>['kind'];
 /** 説明の括弧の中の「前 → 今」の頭と尾（日本語・英語。data/store.json の desc_ja と i18n/en/store-raid の DESC と同じ形） */
@@ -25,7 +25,8 @@ const AROUND: Partial<Record<Kind, { ja: [string, string]; en: [string, string] 
   ally_black_cats: { ja: ['', ' 機。'], en: ['', ', launched closer'] },
 };
 const fmt = (kind: Kind, v: number): string => (kind === 'ally_gun_rate' ? formatFactor(v) : formatPoints(v));
-const chains = raidUpgradeChains(ALLIES).filter((c) => c[0]!.tier !== 'dd');
+/** 前の 8 本（v0.13.9 の追加装備の説明の数は tests/raid-fittings-store） */
+const chains = raidUpgradeChains(ALLIES).filter((c) => c[0]!.tier !== 'dd' && !isFit(c[0]!));
 
 /** 出撃の写しが当てる値（説明の数と同じでなければならない） */
 function applied(a: RaidAlly): number {
@@ -35,6 +36,7 @@ function applied(a: RaidAlly): number {
   if (e.kind === 'ally_hull_factor') return raidHullHp(d, rec);
   if (e.kind === 'ally_black_cats') return getRaidRules(d).allies.refits.av.blackCats;
   if (e.kind === 'ally_torpedo_range') return getRaidRules(d).allies.litTorpedoRangeM;
+  if (e.kind !== 'ally_gun_rate' && e.kind !== 'ally_gun_damage' && e.kind !== 'ally_gun_dispersion') throw new Error(`${a.id} は追加装備（tests/raid-fittings-store）`);
   const field = { ally_gun_rate: 'rof_per_min', ally_gun_damage: 'damage', ally_gun_dispersion: 'dispersion_m' }[e.kind];
   return gunOf(d, rec, e.gunId)[field] as number;
 }
@@ -53,7 +55,7 @@ describe('艦級の補強の説明の数（v0.13.1 IP3。駆逐艦の段は test
       chain.forEach((a, k) => {
         const e = a.effect!;
         const around = AROUND[e.kind]!;
-        const prev = k === 0 ? raidUpgradeBase(gameData, RULES, a) : raidUpgradeValue(gameData, RULES, chain[k - 1]!);
+        const prev = k === 0 ? raidUpgradeBase(gameData, RULES, a)! : raidUpgradeValue(gameData, RULES, chain[k - 1]!);
         const v = raidUpgradeValue(gameData, RULES, a);
         expect(applied(a), a.id).toBe(v);
         expect(v, a.id).not.toBe(prev); // 段ごとに値が替わる

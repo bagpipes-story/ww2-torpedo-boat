@@ -5,10 +5,12 @@
 //   switch ［切替］で第 2 隊へ（第 1 隊は方針に戻る）・Tab の代わりに switchTap。一時停止（Raid が止まり Pause の左下が「出撃をやめる」）→ 再開。
 //   markers 全戦力（8 隊＋駆逐艦 3）の自動と包囲連携・seed 1 を決着まで回し、10 フレームおきに出ている端の印（旗艦・隊）の矢印とラベルの箱が互いに重ならないか（v0.10.3 IP2:
 //          ui/edge-pack の並べ直し。実機の画面写しで「第2隊」「第8隊」が重なった）。
+//   fit    v0.13.9 の友軍艦の追加装備: 10 面・8 隊＋駆逐艦・軽巡・重巡・水上機母艦（&tiers）・&custom=all の夜を決着まで回し、知らせ 3 つ（転舵・星弾・旗艦を照らした）が出て、星弾の光・金色の光・
+//          水中聴音の輪・VT 信管の炸裂が 1 度は見え、夜の終わりの板に「装備:」の行があって板の高さが 8 行の時と同じか。同じ夜を装備なしでも回し、新しい絵の物が 1 つも無く「装備:」の行が無いか。
 //   shots  SHOTDIR がある時だけ: 全戦力・自動・seed 1 を毎フレーム描きながら（ズーム 0.32＝見張りの引き）、旗艦に一番近い隊へ乗り換えて見る。engaged（探照灯と砲弾）・hit（魚雷の命中
 //          ＝HUD の 3 行目の出来事）・end（夜の終わりの板）の 3 枚（W × 720・dpr 1。名前は raid-<場面>-w<W>.png）と、描く 1 フレームの ms。EVERY=n は撮るまでの間を n フレームに 1 回だけ描く
 //          （速い。カメラの追いかけは描く時だけ進むので、engaged は撮る前に 30 回描いて寄せ切る。hit の後の 14 フレームと決着の後は今のまま。既定 1＝毎フレーム）。
-// 実行: SITE=<VITE_BASE=/ww2-torpedo-boat/ でビルドした site> [SHOTDIR=<dir>] [STAGE=1] [W=1560|1280] [EVERY=1] [CASES=auto,manual,switch,shots] node scripts/headless/raid-smoke.mjs（終了コード 1 は失敗あり）
+// 実行: SITE=<VITE_BASE=/ww2-torpedo-boat/ でビルドした site> [SHOTDIR=<dir>] [STAGE=1] [W=1560|1280] [EVERY=1] [CASES=auto,manual,switch,markers,fit,shots] node scripts/headless/raid-smoke.mjs（終了コード 1 は失敗あり）
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { FRAME_MS, chromium, openGame, serve } from './lib.mjs';
 
@@ -16,7 +18,7 @@ const site = process.env.SITE;
 if (!site) throw new Error('SITE=<site> が要る');
 const shotDir = process.env.SHOTDIR ?? '';
 const stage = Number(process.env.STAGE ?? 1);
-const cases = (process.env.CASES ?? 'auto,manual,switch,markers,shots').split(',');
+const cases = (process.env.CASES ?? 'auto,manual,switch,markers,fit,shots').split(',');
 /** 画面（CSS px・dpr 1）: W=1560（iPhone 15 の論理幅）か W=1280（iPhone SE・16:9）。高さ 720＝論理の 1 px が 1 CSS px */
 const VIEW = { width: Number(process.env.W ?? 1560), height: 720 };
 /** 撮るまでの間に描くフレームの間隔（shots） */
@@ -192,6 +194,39 @@ function markersRun(o) {
   return { samples, overlaps, shownMax, bad, end: w.end, squads: w.squads.length };
 }
 
+/** v0.13.9: 友軍艦の追加装備の夜。決着まで描かずに回し、新しい知らせの数・新しい絵が見えたフレームの数・夜の終わりの板の行と高さを返す（絵の持ち主は raid-scene の art・air） */
+function fitRun(o) {
+  const hl = window.__hl;
+  const b = hl.battle();
+  const w = b.w;
+  const sc = hl.raid();
+  const stars = sc.art.stars;
+  const sonar = sc.art.sonar;
+  const vt = sc.air ? sc.air.vt : null;
+  const on = (list) => list.some((g) => g.visible);
+  const seen = { star: 0, call: 0, sonar: 0, vt: 0 };
+  const events = {};
+  let seq = b.events.seq;
+  for (let k = 0; k < o.maxFrames && w.end === 0; k++) {
+    hl.frame(o.frameMs);
+    while (seq < b.events.seq) {
+      const kind = b.events.kind[seq % b.events.kind.length];
+      events[kind] = (events[kind] ?? 0) + 1;
+      seq++;
+    }
+    if (stars) {
+      const last = stars.call >= 0 ? stars.glows.length - 1 : stars.glows.length;
+      if (on(stars.glows.slice(0, last))) seen.star++;
+      if (stars.call >= 0 && stars.glows[last].visible) seen.call++;
+    }
+    if (sonar && on(sonar.rings)) seen.sonar++;
+    if (vt && on(vt.puffs)) seen.vt++;
+  }
+  for (let i = 0; i < o.tailFrames; i++) hl.frame(o.frameMs);
+  const p = hl.game().scene.getScene('RaidHud').endPanel;
+  return { end: w.end, endS: w.endS, counts: [w.sonarTurns, w.starShells, w.shipAaDowned, w.flagWarheadExtra, w.cats ? w.cats.flagCalls : 0], seen, events, views: [!!stars, !!sonar, !!vt], panelH: p ? p.objs[0].height : 0, lines: p ? p.objs.slice(2).map((t) => t.text) : [] };
+}
+
 /** 描きながら回し、3 つの場面で止める（返すのは場面の名と、その時の HUD の文）。撮るのは呼ぶ側。乗る隊は旗艦に一番近い隊（乗るだけ＝方針のまま。世界は変わらない） */
 function shotStep(o) {
   const hl = window.__hl;
@@ -315,6 +350,23 @@ try {
       check(r.overlaps === 0, `markers ${doctrine}: 端の印の矢印とラベルが重ならない（重なった組 ${r.overlaps}${r.bad.length ? `・${r.bad.join('／')}` : ''}）`);
       await ctx.close();
     }
+  }
+  if (cases.includes('fit')) {
+    const res = [];
+    for (const extra of ['&custom=all', '']) {
+      const { page, ctx, errors } = await openGame(browser, sv.base, `raid=10&raidforce=8,4&tiers=dd,cl,ca,av&seed=1${extra}`, { raid: true, viewport: VIEW });
+      const r = await page.evaluate(fitRun, { maxFrames: 60 * 60 * 10, frameMs: FRAME_MS, tailFrames: 240 });
+      res.push(r);
+      console.log(`fit${extra === '' ? '（装備なし）' : ''}`, JSON.stringify(r));
+      check(errors.length === 0, `fit${extra === '' ? '（装備なし）' : ''}: ページのエラー 0（${errors.length}）`);
+      await ctx.close();
+    }
+    const [f, n] = res;
+    out.fit = res;
+    check((f.events[29] ?? 0) > 0 && f.events[30] === 1 && (f.events[31] ?? 0) === f.counts[4] && f.counts[4] > 0, `fit: 知らせ 転舵 ${f.events[29] ?? 0}・星弾 ${f.events[30] ?? 0}（夜に 1 回）・旗艦を照らした ${f.events[31] ?? 0}`);
+    check(f.seen.star > 0 && f.seen.call > 0 && f.seen.sonar > 0 && f.seen.vt > 0, `fit: 見えたフレーム 星弾 ${f.seen.star}・誘導の光 ${f.seen.call}・聴音の輪 ${f.seen.sonar}・VT の炸裂 ${f.seen.vt}`);
+    check(f.lines.some((t) => t.startsWith('装備: ')) && f.panelH === n.panelH, `fit: 板に「装備:」の行・高さは装備なしの板と同じ（${f.panelH} と ${n.panelH}）`);
+    check(!n.views.some(Boolean) && !n.lines.some((t) => t.startsWith('装備: ')) && !Object.keys(n.events).some((k) => Number(k) >= 29), 'fit（装備なし）: 新しい絵・知らせ・板の行は無い');
   }
   if (cases.includes('shots') && shotDir) {
     mkdirSync(shotDir, { recursive: true });

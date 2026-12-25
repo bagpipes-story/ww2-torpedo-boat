@@ -97,7 +97,7 @@ describe('U7: 魚雷の命中の水柱', () => {
     expect(ms.split("dud, 'torpedo')").length - 1).toBe(1);
     expect(ms).toContain("onTorpedoHit: (x, y, dud) => {\n      playExplosion(this, x, y, dud, 'torpedo');");
     const ef = code('src/systems/explosion-fx.ts');
-    expect(ef).toContain('if (torpedo && !dud) this.column.play(x, y);');
+    expect(ef).toContain('if (torpedo && !dud) this.column.play(x, y, size);'); // v0.13.9: size は殴り込みの大型弾頭だけ 1 でない
     expect(ef).toContain('this.blast.play(i, x, y, dud, torpedo, size);'); // v0.8.2 S2b で直した: 誘爆の大きい版の大きさの倍 size（既定 1＝今の値。systems/magazine-fx だけが 1 でない値を渡す）
     const bf = code('src/systems/blast-fx.ts');
     expect(bf).toContain('if (!torpedo) this.sparks.drops(x, y, SPARK_DROPS_BIG);');

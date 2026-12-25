@@ -19,8 +19,9 @@ import { raidForceOf } from '../src/systems/raid-setup';
 import { raidStartChecked } from '../src/systems/raid-start';
 import { allyClassJa, raidEndLinesJa, raidEventJa, type RaidEndCounts } from '../src/ui/raid-lines';
 import { raidEndLinesEn, raidEventEn } from '../src/ui/raid-lines-en';
-import { storeEntriesOf, storeEntryAction, storeEntryState } from '../src/ui/store-entries';
+import { storeEntriesOf, storeEntryAction, storeEntryState, type StoreEntry } from '../src/ui/store-entries';
 import { storeEntriesOfEn, storeEntryActionEn } from '../src/ui/store-entries-en';
+import { raidInfoOf, type RaidInfo } from '../src/ui/store-raid-info';
 import { RAID_RULES, RAID_SETUP, raidSetup } from './raid-kit';
 
 const ALLIES = getRaidAllyCatalogue(gameData).allies;
@@ -89,8 +90,10 @@ describe('ストアのドックの札（ui/store-entries）', () => {
     expect([d1!.ship, d1!.id, storeEntryState(s, d1!, p).text, storeEntryAction(s, d1!, p).title]).toEqual(['dd', 'raid_dock_1_cl', '改装 12,000 点', '軽巡へ改装']);
     expect([d2!.ship, d2!.id, d2!.alt?.id, storeEntryAction(s, d2!, p).title]).toEqual(['ca', 'raid_dock_2_bb', 'raid_dock_2_av', '戦艦へ改装']);
     expect([d3!.ship, storeEntryState(s, d3!, p).text, storeEntryAction(s, d3!, p)]).toEqual(['bb', '改装済み', { title: '改装済み', sub: '編成の画面で選べる', enabled: false, act: 'none' }]);
-    expect(d1!.descJa).toContain('次の改装: 軽巡（クリーブランド級）');
-    expect(d3!.descJa).toContain('戦艦（ノースカロライナ級）: 16 インチ砲・船体 2,200');
+    // 今の艦と次の改装の級・数は説明の列（v0.13.8。ui/store-raid-info）
+    const info = (entry: StoreEntry): RaidInfo => raidInfoOf({ data: gameData, state: s, entry, branch: 0, swap: null });
+    expect(info(d1!).meta).toBe('第 1 ドック ・ フレッチャー級 → クリーブランド級');
+    expect(info(d3!).stats.map((x) => [x.label, x.to])).toEqual([['船体', 2200], ['主砲', 16]]);
     const en = storeEntriesOfEn(gameData, 'ally', s.owned).filter((e) => e.dock > 0);
     expect(storeEntryActionEn(s, en[0]!, p).title).toBe('→ Light cruiser');
     expect(en.map((e) => e.id)).toEqual(docks(s.owned).map((e) => e.id));
