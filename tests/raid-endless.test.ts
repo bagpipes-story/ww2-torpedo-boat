@@ -74,8 +74,8 @@ describe('11 面からの艦隊（endless.steps。ユーザーの決め U-A16＝
   });
   it('旗艦の本数は steps の hitsAdd の和（減らない）・steps の間は見張り・速さ・之字が 10 面のまま・尾で本数 +2・速さ・之字が伸びる', () => {
     const hits = (n: number): number => raidStageSetup(gameData, RAID_RULES, n).kits[0]!.hitsToSink;
-    expect([10, 11, 12, 13, 14, 15, 16, 17, 18].map(hits)).toEqual([36, 36, 36, 37, 38, 38, 38, 39, 39]);
-    expect([19, 20, 24].map(hits)).toEqual([41, 43, 51]);
+    expect([10, 11, 12, 13, 14, 15, 16, 17, 18].map(hits)).toEqual([36, 37, 38, 39, 40, 40, 40, 41, 41]); // v0.13.13 で和を 3 → 5 本に（自動の 8 隊が波状攻撃）
+    expect([19, 20, 24].map(hits)).toEqual([43, 45, 53]);
     for (let n = 11; n <= 10 + K; n++) {
       const s = raidStageRule(RAID_RULES, n, 6);
       expect([s.fleetSpeedKt, s.zigzagS, s.detectionMultiplier]).toEqual([14, 8, 1.3]);

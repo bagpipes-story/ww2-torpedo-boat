@@ -1,9 +1,9 @@
-// 殴り込みモード（v0.13.13）の波状攻撃＝縦深の波（core/raid-waves）: 波の割り振り・波の間・前の波の煙の幕・待ちぼうけ・謎の U ターン・人の乗り降り・方針の切り替え・夜明けの近い面。
+// 殴り込みモード（v0.13.13）の波状攻撃＝縦深の波（core/raid-waves）: 波の割り振り・波の間・前の波の煙の幕・待ちぼうけ・待つ間に照らされる・前の波が沈む・軸・謎の U ターン・人の乗り降り・方針の切り替え・夜明けの近い面。
 import { describe, expect, it } from 'vitest';
 import { RAID_ROLE_FLANK, RAID_ROLE_STEALTH, RAID_ROLE_WAVE, raidDoctrineIndex } from '../src/core/raid-data';
 import { raidSetDoctrine } from '../src/core/raid-doctrine';
 import { RAID_END_NONE, RAID_FLAGSHIP, RAID_PH_APPROACH, RAID_PH_ATTACK, RAID_PH_RUN_IN, RAID_PH_WITHDRAW, type RaidSquad, type RaidWorld } from '../src/core/raid-types';
-import { raidSetManual, raidSquadActive, raidSquadTorpedoes } from '../src/core/raid-units';
+import { raidSetManual, raidSinkBoat, raidSquadActive, raidSquadTorpedoes } from '../src/core/raid-units';
 import { bearingDeg } from '../src/core/ship-ai';
 import { wrapDeg180 } from '../src/core/units';
 import { RAID_SETUP, raidRun, raidSetup, raidWorld } from './raid-kit';
@@ -115,6 +115,68 @@ describe('どの編成・どの面でも魚雷を持ったまま待ちぼうけ�
     }
     expect(turns).toBe(0);
   }, 240_000);
+});
+
+describe('待つ波の守り', () => {
+  /** 後ろの波がまだ待っている秒（前の波が撃つ前） */
+  const waitingRear = (w: RaidWorld): RaidSquad[] => w.squads.filter((q) => q.wave > 0 && q.phase === RAID_PH_APPROACH && q.leader >= 0);
+
+  it('待つ間に照らされた隊は、止まって撃たれずにすぐ全速で出る', () => {
+    const w = raidWorld(8, 0, 'waves', 1);
+    raidRun(w, 10);
+    const q = waitingRear(w)[0]!;
+    expect(q.released).toBe(false);
+    q.lit = true;
+    raidRun(w, 0.02);
+    expect(q.phase).toBe(RAID_PH_RUN_IN);
+    expect(waitingRear(w).length).toBeGreaterThan(0); // ほかの待つ隊は合図のまま
+  });
+
+  it('前の波が沈んでも、後ろの波は待ちぼうけにならずに撃つ', () => {
+    for (const seed of [1, 2, 3]) {
+      const w = raidWorld(6, 0, 'waves', seed);
+      raidRun(w, 8);
+      for (const q of w.squads) if (q.wave === 0) for (const b of q.boats) raidSinkBoat(w, b);
+      raidRun(w, 120);
+      const rear = w.squads.filter((q) => q.wave === 1);
+      expect(rear.length).toBe(3);
+      expect(rear.some((q) => q.firstFireS >= 0), `seed ${seed}`).toBe(true);
+      for (const q of rear) if (raidSquadActive(q) > 0) expect(q.fired, `seed ${seed}`).toBeGreaterThan(0);
+    }
+  });
+
+  it('軸: 1 隊が加わる（人が降りる）だけなら待つほかの波の軸は回らない・方針を替えて始めるならその時の味方の側へ取り直す', () => {
+    const w = raidWorld(8, 0, 'waves', 2);
+    raidRun(w, 5);
+    const axis = w.waveAxisDeg;
+    const q = waitingRear(w)[0]!;
+    raidSetManual(w, q.index, true);
+    raidRun(w, 1);
+    raidSetManual(w, q.index, false);
+    raidRun(w, 0.1);
+    expect(q.wave).toBeGreaterThanOrEqual(0);
+    expect(w.waveAxisDeg).toBe(axis);
+    // 同じ方針を選び直しても（自動 → 波状攻撃など）波も軸も替わらない
+    const waves = w.squads.map((x) => x.wave);
+    raidSetDoctrine(w, raidDoctrineIndex('waves'));
+    raidRun(w, 0.1);
+    expect(w.squads.map((x) => x.wave)).toEqual(waves);
+    expect(w.waveAxisDeg).toBe(axis);
+    const e = raidWorld(4, 0, 'envelop', 2);
+    raidRun(e, 40);
+    raidSetDoctrine(e, raidDoctrineIndex('waves'));
+    raidRun(e, 0.02);
+    const f = e.ships[RAID_FLAGSHIP]!.state;
+    const mine = e.squads.filter((x) => x.role === RAID_ROLE_WAVE && x.wave >= 0);
+    expect(mine.length).toBeGreaterThan(1);
+    let x = 0;
+    let y = 0;
+    for (const m of mine) {
+      x += m.boats[m.leader]!.state.x / mine.length;
+      y += m.boats[m.leader]!.state.y / mine.length;
+    }
+    expect(Math.abs(wrapDeg180(bearingDeg(f.x, f.y, x, y) - e.waveAxisDeg))).toBeLessThan(1);
+  });
 });
 
 describe('人の乗り降りと方針の切り替え', () => {

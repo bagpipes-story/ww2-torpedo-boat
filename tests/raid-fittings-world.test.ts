@@ -1,4 +1,5 @@
 // 殴り込みの友軍艦の追加装備（v0.13.9）の夜の同一: ① 新しい品を 1 つも持っていない夜は、追加装備の前（v0.13.7 IP1＝551a156）の世界と 1 ビットも同じ（下の指紋は 551a156 の世界で取った値）。
+// 6 隊以上の自動は v0.13.13 から波状攻撃＝指紋は raidBeforeWaves の写しで見る。
 // ② どの艦級の品も、その艦級の艦がいない夜には何も変えない（15 本の鎖の一番上の段）。
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -10,6 +11,7 @@ import { createRaidWorld, stepRaidWorld } from '../src/core/raid-world';
 import { buildRaidSetup, raidForceOf } from '../src/systems/raid-setup';
 import { ALLIES, isFit } from './raid-class-kit';
 import { fitWorld } from './raid-fittings-kit';
+import { raidBeforeWaves, raidDataWith } from './raid-kit';
 
 const r6 = (v: number): number => Math.round(v * 1e6) / 1e6;
 
@@ -28,7 +30,9 @@ function digest(w: RaidWorld): string {
 
 /** 追加装備の前からある補強 40 品 */
 const OLD_UPS = ALLIES.filter((a) => a.kind === 'upgrade' && !isFit(a)).map((a) => a.id);
-const GEARED = applyRaidGear(gameData, raidSimGear(gameData));
+/** v0.13.13: 指紋は自動が波状攻撃を選ばず、11 面からの旗艦の本数も前の値の写しで見る（tests/raid-kit の raidBeforeWaves） */
+const BEFORE = raidDataWith(raidBeforeWaves);
+const GEARED = applyRaidGear(BEFORE, raidSimGear(BEFORE));
 
 describe('追加装備を持っていない夜は 551a156 と 1 ビットも同じ', () => {
   it.each([

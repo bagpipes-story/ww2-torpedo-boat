@@ -2,18 +2,24 @@
 // ここは出撃の前に分かる形だけ＝図は見本（夜は敵の見つけ方・照明弾・締め切りで変わる）。自動の最初の選びは夜の世界と同じ関数（raidAutoPick）を呼ぶ＝図と夜が食い違わない。Phaser 非依存・乱数なし。
 import { RAID_DOCTRINE_ASSAULT, RAID_DOCTRINE_AUTO, RAID_DOCTRINE_DECOY_STEALTH, RAID_DOCTRINE_ENVELOP, RAID_DOCTRINE_WAVES } from './raid-data';
 import { raidWaveWidth } from './raid-waves';
+import { ktToMps } from './units';
 
 /** 自動の選びに要る data の値（doctrines.auto の一部） */
 export interface RaidAutoRule {
   readonly assaultBelowS: number;
   readonly envelopMinEscorts: number;
+  readonly wavesMinSquads: number;
+  readonly wavesSlowFleetKt: number;
+  readonly wavesSlowMinSquads: number;
+  readonly wavesMinLeftS: number;
 }
 /**
- * 自動の最初の選び（戦力と、出撃の前に分かる状況から）: 夜明けまで assault_below_s を切っていれば回り込む間が無いので強襲・2 隊以上で護衛が envelop_min_escorts 隻以上（厚い護衛）なら包囲連携・
- * ほかは陽動＋奇襲（1 隊なら奇襲）
+ * 自動の最初の選び（戦力と、出撃の前に分かる状況から）: 夜明けまで assault_below_s を切っていれば回り込む間が無いので強襲・夜明けまで waves_min_left_s 以上あって隊が waves_min_squads 以上
+ * （waves_slow_fleet_kt より遅い艦隊は回り込めるので waves_slow_min_squads 以上）なら波状攻撃（v0.13.13）・2 隊以上で護衛が envelop_min_escorts 隻以上（厚い護衛）なら包囲連携・ほかは陽動＋奇襲（1 隊なら奇襲）
  */
-export function raidAutoPick(leftS: number, squads: number, escorts: number, au: RaidAutoRule): number {
+export function raidAutoPick(leftS: number, squads: number, escorts: number, fleetSpeedMps: number, au: RaidAutoRule): number {
   if (leftS < au.assaultBelowS) return RAID_DOCTRINE_ASSAULT;
+  if (leftS >= au.wavesMinLeftS && squads >= (fleetSpeedMps < ktToMps(au.wavesSlowFleetKt) ? au.wavesSlowMinSquads : au.wavesMinSquads)) return RAID_DOCTRINE_WAVES;
   return squads >= 2 && escorts >= au.envelopMinEscorts ? RAID_DOCTRINE_ENVELOP : RAID_DOCTRINE_DECOY_STEALTH;
 }
 

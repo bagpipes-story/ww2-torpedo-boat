@@ -5,8 +5,8 @@
 //   後ろの波（wave 1〜）: 静音で standoff_m まで詰め、艦隊へ艇首を向けて待ち、前の波が撃って interval_s 後に着くように全速で出て、spread_deg おきに左右へ開いた方位から fire_range_m（近く）で撃つ
 //     ＝前の波の魚雷に艦首か艦尾を向けた旗艦の横腹に、左右どちらへ曲がっていても当たる。撃ったらふだんの離脱（煙幕・真っ直ぐ）。
 // 波の数は隊 ÷ wave_size の切り上げ（2 隊以上なら 2 つ以上: 2＝1＋1・4＝2＋2・6＝3＋3・8＝3＋3＋2）。近い隊ほど前の波・波の中は今いる方位の順（交差しない）。1 隊だけなら後ろの波の扱い（近くで撃つ）。
-// 待つ波を縛るのは、まだ撃っていない前の波と最後に撃った秒（w.waveLastS）だけ＝前の波が沈む・人が乗る・撃ち終えるなら次が出る。夜明けが近ければ core/raid-deadline が突撃させる。
-// 乱数なし・毎ステップ確保しない・Phaser 非依存。stepRaidWaves は core/raid-doctrine が締め切りの前に、raidWaveStep と raidWaveCrossDeg は core/raid-policy が呼ぶ。
+// 待つ波を縛るのは、まだ撃っていない前の波と最後に撃った秒（w.waveLastS）だけ＝前の波が沈む・人が乗る・撃ち終えるなら次が出る。待つ間に照らされた隊は止まって撃たれずにすぐ出る（側面の役と同じ扱い）。
+// 夜明けが近ければ core/raid-deadline が突撃させる。乱数なし・毎ステップ確保しない・Phaser 非依存。stepRaidWaves は core/raid-doctrine が締め切りの前に、raidWaveStep と raidWaveWithdrawDeg は core/raid-policy が呼ぶ。
 import type { BoatInput } from './boat-motion';
 import { RAID_ROLE_WAVE } from './raid-data';
 import { raidBeginAttack, raidFlagDist2 } from './raid-policy';
@@ -16,11 +16,6 @@ import { bearingDeg } from './ship-ai';
 import { startSmoke } from './smoke';
 import { interceptHeadingDeg, velocityFromHeading } from './torpedo-solver';
 import { degToRad, wrapDeg180, wrapDeg360 } from './units';
-
-/** 狙う点は撃つ距離のこの割合の所（着く前に必ず撃つ距離に入る） */
-const AIM_INSIDE = 0.8;
-/** 近づく速さの見積もりの下限（全速の割合。逃げる旗艦を追う秒が発散しない） */
-const MIN_CLOSING = 0.25;
 
 /** 出る合図を待っている波の隊 */
 function waiting(sq: RaidSquad): boolean {
@@ -49,7 +44,7 @@ function etaS(w: RaidWorld, sq: RaidSquad): number {
   const d = Math.sqrt(dx * dx + dy * dy);
   const h = degToRad(f.headingDeg);
   const toward = d > 0 ? ((Math.sin(h) * dx - Math.cos(h) * dy) / d) * f.speedMps : 0;
-  const closing = Math.max(bp.speedMaxMps + toward, bp.speedMaxMps * MIN_CLOSING);
+  const closing = Math.max(bp.speedMaxMps + toward, bp.speedMaxMps * w.setup.rules.doctrines.waves.minClosingFrac);
   const lack = Math.max(0, bp.speedMaxMps - lb.speedMps);
   return (Math.max(0, d - fireRangeM(w, sq)) / closing + (lack * lack) / (2 * bp.speedMaxMps * bp.accelMps2)) / w.setup.timeScale;
 }
@@ -57,12 +52,16 @@ function etaS(w: RaidWorld, sq: RaidSquad): number {
 /** 横に並ぶ隊の数（波 1 つの幅）: 夜の始まりは 2 隊以上なら 2 つ以上の波に分ける（2＝1＋1・3＝2＋1・4＝2＋2・6＝3＋3・8＝3＋3＋2）。前の波がもう出た後（after）は wave_size で割るだけ。編成の画面の線（core/raid-plan）も同じ関数 */
 export const raidWaveWidth = (squads: number, waveSize: number, after = false): number => Math.ceil(squads / Math.max(squads >= 2 && !after ? 2 : 1, Math.ceil(squads / waveSize)));
 
-/** 波の割り振り: まだ波の決まっていない待つ隊がいれば（夜の始まり・方針を替えた・人が降りた）、待つ隊みなを近い順に波へ、波の中は方位の順に寄る方位（sideDeg）へ。出た隊の波は替えず、その後ろの番号から */
+/**
+ * 波の割り振り: まだ波の決まっていない待つ隊がいれば（夜の始まり・方針を替えた・人が降りた）、待つ隊みなを近い順に波へ、波の中は方位の順に寄る方位（sideDeg）へ。出た隊の波は替えず、その後ろの番号から。
+ * 軸は、待つ隊のどれも波が決まっていない時（夜の始まり・方針を替えた・最後の 1 隊から人が降りた）だけ、その隊のいる側へ取り直す（1 隊が加わるだけなら、待っているほかの波の軸を回さない）
+ */
 function planWaves(w: RaidWorld): void {
   const wv = w.setup.rules.doctrines.waves;
   const f = w.ships[RAID_FLAGSHIP]!.state;
   let n = 0;
   let open = false;
+  let planned = false;
   let sx = 0;
   let sy = 0;
   let first = 0;
@@ -74,12 +73,16 @@ function planWaves(w: RaidWorld): void {
     }
     n++;
     if (sq.wave < 0) open = true;
+    else planned = true;
     const lb = sq.boats[sq.leader]!.state;
     sx += lb.x;
     sy += lb.y;
   }
   if (!open) return;
-  if (Number.isNaN(w.waveAxisDeg)) w.waveAxisDeg = bearingDeg(f.x, f.y, sx / n, sy / n);
+  if (!planned) {
+    w.waveAxisDeg = bearingDeg(f.x, f.y, sx / n, sy / n);
+    if (first === 0) w.waveTurnSign = 0;
+  }
   const width = raidWaveWidth(n, wv.waveSize, first > 0);
   if (n === 1) first = Math.max(first, 1);
   for (let i = 0; i < w.squads.length; i++) if (waiting(w.squads[i]!)) w.squads[i]!.wave = -1;
@@ -118,7 +121,7 @@ function planWaves(w: RaidWorld): void {
   }
 }
 
-/** 波の 1 ステップ: 割り振り → 前の波から順に、波が撃つ秒（前の波の撃つ秒 ＋ interval_s か、波の一番遅い隊が着く秒の遅い方）に合わせて、全速で出ないと間に合わない隊へ合図（released） */
+/** 波の 1 ステップ: 割り振り → 前の波から順に、波が撃つ秒（前の波の撃つ秒 ＋ interval_s か、波の一番遅い隊が着く秒の遅い方）に合わせて、全速で出ないと間に合わない隊と、照らされた隊へ合図（released） */
 export function stepRaidWaves(w: RaidWorld): void {
   const intervalS = w.setup.rules.doctrines.waves.intervalS;
   planWaves(w);
@@ -135,7 +138,7 @@ export function stepRaidWaves(w: RaidWorld): void {
     const at = Math.max(next, w.nowS + eta);
     for (let i = 0; i < w.squads.length; i++) {
       const sq = w.squads[i]!;
-      if (waiting(sq) && sq.wave === k && w.nowS + etaS(w, sq) >= at - w.setup.stepS) sq.released = true;
+      if (waiting(sq) && sq.wave === k && (sq.lit || w.nowS + etaS(w, sq) >= at - w.setup.stepS)) sq.released = true;
     }
     next = at + intervalS;
   }
@@ -174,8 +177,8 @@ export function raidWaveStep(w: RaidWorld, sq: RaidSquad, lead: RaidBoat, out: B
     }
   }
   const a = degToRad(sq.sideDeg);
-  const tx = f.state.x + Math.sin(a) * r * AIM_INSIDE;
-  const ty = f.state.y - Math.cos(a) * r * AIM_INSIDE;
+  const tx = f.state.x + Math.sin(a) * r * wv.aimInsideFrac;
+  const ty = f.state.y - Math.cos(a) * r * wv.aimInsideFrac;
   const v = w.scratch.vel;
   velocityFromHeading(f.state.headingDeg, f.state.speedMps, v);
   out.headingDeg = interceptHeadingDeg(lead.state.x, lead.state.y, bp.speedMaxMps, tx, ty, v.x, v.y) ?? bearingDeg(lead.state.x, lead.state.y, tx, ty);

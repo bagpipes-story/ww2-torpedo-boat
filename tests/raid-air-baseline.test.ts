@@ -7,13 +7,14 @@
 // v0.13.1 IP7-2（ユーザーの言葉「中破と大破は速力と砲撃力に影響あっていいと思います」・殴り込みだけ）: 中破・大破の艦は遅く・砲が間遠になる＝艦が中破に達した夜は替わる。
 // S2 の前の指紋は raidBeforeOpenFire が先に呼ぶ raidBeforeDamage（倍率を 1 に・IP7-2b の較正の値を前に）の写しでそのまま通る。NOW は IP7-2c で取り直した。
 // v0.13.1 IP7-2d（見直し）: 5 面の旗艦の沈む本数を 18 → 17（6 面との差が誤差の内だった）＝NOW の 5 面だけ取り直した（ほかの面は IP7-2c の値のまま）。
+// v0.13.13（自動が 6 隊から波状攻撃を選ぶ）: 自動が波状攻撃を選ばない写し（tests/raid-kit の raidAutoNoWaves）で、NOW の値は取り直さずに通る＝波状攻撃のほかの方針の夜は 1 ビットも同じ。
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
 import { runRaidNight, type RaidTrial } from '../src/core/raid-sim';
 import type { RaidSetup } from '../src/core/raid-types';
 import { buildRaidSetup, raidForceOf } from '../src/systems/raid-setup';
-import { RAID_RULES, raidBeforeOpenFire, raidDataWith, raidRun, raidSetup, raidWorld } from './raid-kit';
+import { RAID_RULES, raidAutoNoWaves, raidBeforeOpenFire, raidDataWith, raidRun, raidSetup, raidWorld } from './raid-kit';
 
 const sha = (s: string): string => createHash('sha256').update(s).digest('hex').slice(0, 16);
 const r6 = (v: number): number => Math.round(v * 1e6) / 1e6;
@@ -32,6 +33,9 @@ const SEEDS = [1, 2];
 /** v0.13.1 IP4-4: open_fire_s 0 と IP4-4 の前の旗艦の沈む本数の写し（tests/raid-kit の raidBeforeOpenFire） */
 const DATA0 = raidDataWith(raidBeforeOpenFire);
 const setup0 = (n: number): RaidSetup => buildRaidSetup(DATA0, n);
+/** v0.13.13: 今の data で、自動が波状攻撃を選ばない写し */
+const DATA_NW = raidDataWith(raidAutoNoWaves);
+const setupNoWaves = (n: number): RaidSetup => buildRaidSetup(DATA_NW, n);
 
 function stageHash(setup: RaidSetup): string {
   const rows: unknown[] = [];
@@ -98,7 +102,7 @@ describe('殴り込みの水上機（v0.10.4 S2）の前の指紋: 水上機の�
     expect(traceHash(setup0(n))).toBe(want);
   });
   it.each([1, 2, 3, 4, 5, 6, 7, 8, 9])('%i 面: 今の data（開戦 6 秒は撃たない・中破と大破の艦は遅く砲が間遠）の記録が v0.13.1 IP7-2c の指紋と同じ', (n) => {
-    expect(stageHash(raidSetup(n))).toBe(NOW[n]);
+    expect(stageHash(setupNoWaves(n))).toBe(NOW[n]);
   });
   it.each([1, 9])('%i 面: 今の data の 4 隊＋駆逐艦 2・seed 7 の位置の跡が v0.13.1 IP7-2c の指紋と同じ', (n) => {
     expect(traceHash(raidSetup(n))).toBe(NOW_TRACE[n]);

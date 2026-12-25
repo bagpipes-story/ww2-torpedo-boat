@@ -4,6 +4,7 @@
 // v0.13.1 IP4-4（ユーザーの決め: 開戦 6 秒は艦が撃たない＝enemy.open_fire_s 6）はどの夜も替える。夜の指紋（nights・trace）は open_fire_s を 0 にした data の写しで
 // S3 の前と同じ（0 なら前の夜と 1 ビットも同じ）を見て、今の data の夜は IP4-4 で取った NOW で固める。面の設定は IP4-4 の前の data の写し（tests/raid-kit の raidBeforeOpenFire＝
 // 3・4 面の旗艦の沈む本数も前の値）で見る。水上機の設定は open_fire_s も沈む本数も持たない＝今の data のまま。
+// v0.13.13（自動が 6 隊から波状攻撃を選ぶ）: 自動が波状攻撃を選ばない写し（tests/raid-kit の raidAutoNoWaves）で、NOW の値は取り直さずに通る。
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
@@ -11,7 +12,7 @@ import { runRaidNight, type RaidTrial } from '../src/core/raid-sim';
 import type { RaidSetup } from '../src/core/raid-types';
 import { buildRaidSetup, raidForceOf, raidStageSetup } from '../src/systems/raid-setup';
 import { validateRaid } from '../src/config/raid-data';
-import { raidBeforeOpenFire, raidDataWith, raidRun, raidSetup, raidWorld } from './raid-kit';
+import { raidAutoNoWaves, raidBeforeOpenFire, raidDataWith, raidRun, raidWorld } from './raid-kit';
 
 const sha = (s: string): string => createHash('sha256').update(s).digest('hex').slice(0, 16);
 const r6 = (v: number): number => Math.round(v * 1e6) / 1e6;
@@ -76,8 +77,9 @@ describe('殴り込みの 11 面からの伸び（v0.10.4 S3）の前の指紋: 
     expect(traceHash(SETUP10_0)).toBe(BEFORE.trace);
   }, 60_000);
   it('10 面: 今の data（開戦 6 秒は撃たない・中破と大破の艦は遅く砲が間遠）の記録と位置の跡が v0.13.1 IP7-2c の指紋と同じ', () => {
-    expect(nightsHash(raidSetup(10))).toBe(NOW.nights);
-    expect(traceHash(raidSetup(10))).toBe(NOW.trace);
+    const su = buildRaidSetup(raidDataWith(raidAutoNoWaves), 10);
+    expect(nightsHash(su)).toBe(NOW.nights);
+    expect(traceHash(su)).toBe(NOW.trace);
   }, 60_000);
   it('1〜10 面の 1 夜の敵の設定（艦・位置・速さ・見張り・魚雷への射撃）が S3 の前と同じ', () => {
     const all: unknown[] = [];

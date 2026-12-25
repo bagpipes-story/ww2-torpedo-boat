@@ -1,7 +1,8 @@
 // 殴り込みモード（v0.10.0 S0b）の艦隊の全体方針（ユーザーの決め U-A3「部隊ごとの方針は辞めて全体方針に」）: 方針は艦隊に 1 つで、どの隊がどの役（強襲・奇襲・陽動・側面・波）かをここが割り振る。
 // 強襲＝全隊が強襲／陽動＋奇襲＝まだ攻める隊が decoy_min_squads 以上なら番号の小さい隊が陽動・ほかは奇襲（1 隊なら奇襲）／包囲連携＝全隊が側面の役で左右の正横へ分かれ、みな着いたら
 // （照らされた隊は着いた扱い・envelop_wait_max_s 待ったら）そろって寄る＝旗艦が片方から艦尾を向けて逃げればもう片方へ艦首を向ける／波状攻撃＝全隊が波の役で、回り込まず味方の側から、横に
-// 並んだ波が前後に重なって寄る（v0.13.13。core/raid-waves）／自動＝夜明けが近ければ強襲・厚い護衛なら包囲連携・ほかは陽動＋奇襲で始め、寄る前の奇襲の隊が switch_detected_s 続けて見つかったら（レーダーや厚い護衛）switch_to に替える。
+// 並んだ波が前後に重なって寄る（v0.13.13。core/raid-waves）／自動＝夜明けが近ければ強襲・隊が多ければ波状攻撃（v0.13.13）・厚い護衛なら包囲連携・ほかは陽動＋奇襲で始め、陽動＋奇襲の夜だけ、寄る前の奇襲の隊が switch_detected_s
+// 続けて見つかったら（レーダーや厚い護衛）switch_to に替える（波状攻撃と包囲連携を選んだ夜は替えない）。
 // 役を替えるのは寄る前の隊（段が APPROACH か陽動の輪）だけ: 寄り始めた・撃っている・離れている隊・照らされて寄っている奇襲の隊と人が操縦している隊はそのまま＝方針は夜の間（一時停止の画面）に
 // 替えても壊れない。側面の役の左右は、両方の正横の数をそろえつつ今いる方位に近い方（v0.10.1 IP1。自動が包囲連携へ替えた時に遠い正横へ回す U ターンが無い）。
 // v0.10.3 IP2: 役の割り振りの後に夜明けの締め切り（core/raid-deadline。間に合わなくなる待っている隊を突撃させる。突撃が始まった夜は陽動を新しく選ばない）。
@@ -20,14 +21,12 @@ export function raidCheckDoctrine(d: number): void {
   if (!(Number.isInteger(d) && d >= 0 && d < RAID_DOCTRINE_IDS.length)) throw new Error(`殴り込みの方針の番号 ${d} は無い（${RAID_DOCTRINE_IDS.join(' / ')}）`);
 }
 
-/** 全体方針を替える（出撃の時と、夜の間＝一時停止の画面。ユーザーの決め U-A2）。寄る前の隊の役は次の stepRaidDoctrine で割り振り直す。自動は陽動＋奇襲から始め直す */
+/** 全体方針を替える（出撃の時と、夜の間＝一時停止の画面。ユーザーの決め U-A2）。寄る前の隊の役は次の stepRaidDoctrine で割り振り直す。自動はその時の状況（残りの秒・まだ攻める隊・浮いている護衛）で選び直す */
 export function raidSetDoctrine(w: RaidWorld, d: number): void {
   raidCheckDoctrine(d);
   w.doctrine = d;
   w.autoPick = autoFirstPick(w);
   w.flankReadyS = NaN;
-  w.waveAxisDeg = NaN;
-  w.waveTurnSign = 0;
   for (let i = 0; i < w.squads.length; i++) w.squads[i]!.detectedForS = 0;
 }
 
@@ -37,7 +36,7 @@ function autoFirstPick(w: RaidWorld): number {
   for (let i = 0; i < w.squads.length; i++) if (w.squads[i]!.leader >= 0 && w.squads[i]!.phase <= RAID_PH_ATTACK) active++;
   let escorts = 0;
   for (let i = 1; i < w.ships.length; i++) if (!w.ships[i]!.sinking) escorts++;
-  return raidAutoPick(w.setup.stage.durationS - w.nowS, active, escorts, w.setup.rules.doctrines.auto);
+  return raidAutoPick(w.setup.stage.durationS - w.nowS, active, escorts, w.setup.stage.fleetSpeedMps, w.setup.rules.doctrines.auto);
 }
 
 /** 今効いている方針（自動なら自動が選んでいる方針） */
@@ -66,7 +65,7 @@ function setRole(sq: RaidSquad, role: number): void {
   sq.wave = -1;
 }
 
-/** 自動: 寄る前の奇襲の隊が続けて見つかっている秒を数え、switch_detected_s に届いたら方針を switch_to に替える（1 回だけ） */
+/** 自動: 陽動＋奇襲を選んでいる夜だけ、寄る前の奇襲の隊が続けて見つかっている秒を数え、switch_detected_s に届いたら方針を switch_to に替える（1 回だけ。波状攻撃・包囲連携・強襲を選んだ夜は替えない） */
 function stepAuto(w: RaidWorld, realDt: number): void {
   if (w.doctrine !== RAID_DOCTRINE_AUTO || w.autoPick !== RAID_DOCTRINE_DECOY_STEALTH) return;
   const au = w.setup.rules.doctrines.auto;

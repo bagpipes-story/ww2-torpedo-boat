@@ -231,7 +231,7 @@ export class RaidMenuScene extends Phaser.Scene {
   private refreshPlan(): void {
     if (!this.ready) return;
     const au = this.rules.doctrines.auto;
-    const auto = raidAutoPick(this.sg.durationS, this.squads, this.sg.kits.length - 1, au);
+    const auto = raidAutoPick(this.sg.durationS, this.squads, this.sg.kits.length - 1, this.sg.fleetSpeedMps, au);
     const d = this.doctrineIndex;
     const name = pick(RAID_DOCTRINE_JA, RAID_DOCTRINE_EN)[auto] ?? '';
     this.cards.set(d, isEn() ? RAID_MENU_EN.auto(name) : RAID_MENU_AUTO_JA(name));

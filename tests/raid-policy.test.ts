@@ -1,6 +1,6 @@
 // 殴り込みモード（v0.10.0 S0・S0b）の全体方針（core/raid-doctrine）と役の動き（core/raid-policy・raid-decoy・raid-squads）を小さな決まった夜で見る（ユーザーの決め U-A3）:
-// 強襲は全隊が全速で寄って中距離で撃つ・陽動＋奇襲は 1 隊が輪で目を引きほかは静音で正横から近くで撃つ・包囲連携は左右の正横へ分かれてそろって寄る・波状攻撃は間を置いて 1 隊ずつ・
-// 自動は戦力と状況で選ぶ。1 隊でもどの方針も撃つ所まで行く。方針は夜の間に替えても壊れない。
+// 強襲は全隊が全速で寄って中距離で撃つ・陽動＋奇襲は 1 隊が輪で目を引きほかは静音で正横から近くで撃つ・包囲連携は左右の正横へ分かれてそろって寄る・波状攻撃は tests/raid-waves・
+// 自動は戦力と状況で選ぶ（波状攻撃を選ぶ条件は tests/raid-auto-waves）。1 隊でもどの方針も撃つ所まで行く。方針は夜の間に替えても壊れない。
 import { describe, expect, it } from 'vitest';
 import { RAID_DOCTRINE_ASSAULT, RAID_DOCTRINE_DECOY_STEALTH, RAID_DOCTRINE_ENVELOP, RAID_DOCTRINE_IDS, RAID_ROLE_ASSAULT, RAID_ROLE_DECOY, RAID_ROLE_FLANK, RAID_ROLE_STEALTH } from '../src/core/raid-data';
 import { raidActiveDoctrine, raidSetDoctrine } from '../src/core/raid-doctrine';
