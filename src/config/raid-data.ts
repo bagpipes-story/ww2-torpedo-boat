@@ -274,10 +274,14 @@ export function validateRaid(data: GameData): RaidRules {
     if (a.winMaxPct === null || b.winMaxPct === null || a.winMinPct === null || b.winMinPct === null) bad('V-G6', `stages[${i - 1}]・stages[${i}] の target_win_pct が無い`);
     else if (!(b.winMaxPct < a.winMaxPct && b.winMinPct < a.winMinPct)) bad('V-G6', `stages[${i}].target_win_pct は前の面より低い（面ごとに難しくなる）`);
   }
-  // V-G4（帯の編成が確かめられてから。v0.13.13）: 自動が波状攻撃を選ぶ条件。標準の戦力（帯と面の狙いを測る編成の一番多い隊）では選ばない＝1 面の帯と面の狙いは前の自動のまま・遅い艦隊には同じか多い隊・強襲を選ぶ残りの秒より長い
+  // V-G4（帯の編成が確かめられてから。v0.13.13）: 自動が波状攻撃を選ぶ条件。標準の戦力（帯と面の狙いを測る編成の一番多い隊）でも最後の手作りの面（11 面からの伸びの基）でも選ばない＝帯・面の狙い・
+  // 11 面からの曲線・友軍艦の装備の較正は前の自動のまま。強襲を選ぶ残りの秒より長い
   const au = po.auto;
   const bandSquads = Math.max(...r.bands.map((b) => b.squads));
-  if (!(au.wavesMinSquads > bandSquads && au.wavesSlowMinSquads >= au.wavesMinSquads)) bad('V-G4', `doctrines.auto は waves_min_squads が帯の編成の隊（${bandSquads}）より多く、waves_slow_min_squads が waves_min_squads 以上`);
+  const lastEscorts = r.stages[r.stages.length - 1]!.escorts.length;
+  if (!(au.wavesMinSquads > bandSquads)) bad('V-G4', `doctrines.auto.waves_min_squads は帯の編成の隊（${bandSquads}）より多い`);
+  if (!(au.wavesMaxEscorts < lastEscorts)) bad('V-G4', `doctrines.auto.waves_max_escorts は最後の手作りの面の護衛（${lastEscorts} 隻）より少ない`);
+  if (!(au.wavesGunshipMaxEscorts <= au.wavesMaxEscorts)) bad('V-G4', 'doctrines.auto.waves_gunship_max_escorts は waves_max_escorts 以下');
   if (!(au.wavesMinLeftS > au.assaultBelowS && au.wavesMinLeftS < r.sea.durationS)) bad('V-G4', 'doctrines.auto.waves_min_left_s は assault_below_s より長く、sea.duration_s より短い');
   // V-G7
   getTorpedoDefenseParams(data);

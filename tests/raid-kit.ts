@@ -38,27 +38,19 @@ export function raidDamageOff(raid: Rec): void {
   }
 }
 
-/** v0.13.13: 自動が波状攻撃を選ばない写し（waves_min_squads を隊の上限より多く＝v0.13.12 までの自動。6 隊以上の自動の夜を前の指紋と比べる・包囲連携の動きを自動で見る試験が使う） */
+/** v0.13.13: 自動が波状攻撃を選ばない写し（waves_min_squads を隊の上限より多く＝v0.13.12 までの自動。6 隊以上の自動の夜を前の指紋と比べる試験が使う） */
 export function raidAutoNoWaves(raid: Rec): void {
-  const au = (raid['doctrines'] as Rec)['auto'] as Rec;
-  au['waves_min_squads'] = 99;
-  au['waves_slow_min_squads'] = 99;
-}
-
-/** v0.13.13 の前の data の写し: 自動が波状攻撃を選ばず（raidAutoNoWaves）、11 面からの旗艦の本数の足し（endless.steps の flagship_hits_add）も前の値（和 3 本） */
-export function raidBeforeWaves(raid: Rec): void {
-  raidAutoNoWaves(raid);
-  ((raid['endless'] as Rec)['steps'] as Rec[]).forEach((s, i) => (s['flagship_hits_add'] = [0, 0, 1, 1, 0, 0, 1, 0][i]!));
+  ((raid['doctrines'] as Rec)['auto'] as Rec)['waves_min_squads'] = 99;
 }
 
 /**
  * v0.13.1 IP7-2b の前の data の写し: 傷みの効きを切り（raidDamageOff）、IP7-2b で帯を戻すために動かした値を前の値に
  * （旗艦の沈む本数 1 面 13 → 12・2 面 12 → 13・3 面 8 → 7・5 面 17〔IP7-2b は 18・IP7-2d の見直しで 17〕→ 19 と、4 面の夜明けまでの秒 111 → 109。4 面の本数は 23 のまま）。
- * v0.13.13: 先に raidBeforeWaves（8 隊の自動の夜も前の規則で選ぶ・11 面からの本数も前の値）。
+ * v0.13.13: 先に raidAutoNoWaves（8 隊の自動の夜も前の規則で選ぶ）。
  * 倍率 1 は値を変えず、傷みで遅い護衛の規則（core/raid-damage の raidLaggingSpeedMps）も倍率 < 1 の艦だけが通るので、この写しの夜は IP7-2 の前の夜と 1 ビットも同じ
  */
 export function raidBeforeDamage(raid: Rec): void {
-  raidBeforeWaves(raid);
+  raidAutoNoWaves(raid);
   raidDamageOff(raid);
   const st = raid['stages'] as Rec[];
   (st[0]!['flagship'] as Rec)['torpedo_hits_to_sink'] = 12;

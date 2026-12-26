@@ -186,7 +186,7 @@ describe('方針の線（core/raid-plan・ui/raid-menu-plan）', () => {
   });
   it('自動の最初の選びは夜の世界と同じ関数（core/raid-doctrine が raidAutoPick を呼ぶ）: 1 隊は奇襲・厚い護衛は包囲連携・残り 60 秒を切れば強襲', () => {
     const au = RULES.doctrines.auto;
-    expect([raidAutoPick(420, 1, 9, 6, au), raidAutoPick(420, 2, au.envelopMinEscorts, 6, au), raidAutoPick(420, 2, au.envelopMinEscorts - 1, 6, au), raidAutoPick(au.assaultBelowS - 1, 8, 9, 6, au)]).toEqual([RAID_DOCTRINE_DECOY_STEALTH, RAID_DOCTRINE_ENVELOP, RAID_DOCTRINE_DECOY_STEALTH, 0]);
+    expect([raidAutoPick(420, 1, 9, 6, 0, au), raidAutoPick(420, 2, au.envelopMinEscorts, 6, 0, au), raidAutoPick(420, 2, au.envelopMinEscorts - 1, 6, 0, au), raidAutoPick(au.assaultBelowS - 1, 8, 9, 6, 0, au)]).toEqual([RAID_DOCTRINE_DECOY_STEALTH, RAID_DOCTRINE_ENVELOP, RAID_DOCTRINE_DECOY_STEALTH, 0]);
     expect(src('core/raid-doctrine.ts')).toMatch(/return raidAutoPick\(/);
     expect(src('scenes/raid-menu-scene.ts')).toContain('d === RAID_DOCTRINE_AUTO ? auto : d');
   });
