@@ -1,9 +1,9 @@
 // 殴り込みモード（v0.13.13）の全体方針「波状攻撃」＝縦深の波。ユーザーの要望（2026-12-25）「包囲殲滅と波状攻撃の攻める線が同じで違いがわかりません。…波状攻撃の動きを抜本的に見直す必要がありそうです」。
 // 回り込まず、味方のいる側（axis＝旗艦から見た隊の重心の方位）から、横に並んだ 2〜3 隊の波が interval_s おきに前後に重なって寄る:
-//   前の波（wave 0）: 撃つ距離 ＋ front_smoke_m から煙幕を張りながら全速で寄り、front_fire_range_m（遠め）で撃って、みな同じ向き（艦隊の艦尾の側）へ cross_deg 転舵し、cross_s の間、旗艦の前を横切って
-//     煙の幕を引いてから離脱する。旗艦は雷跡を梳いて（core/ship-ai の evade）遅くなり、向きが決まる。
+//   前の波（wave 0）: 煙幕を取っておいて全速で寄り、front_fire_range_m（遠め）で撃って、みな同じ向き（艦隊の艦尾の側）へ cross_deg 転舵し、cross_s の間、煙幕を張りながら旗艦の前を横切って
+//     1 枚の煙の幕を引いてから離脱する（寄る間に張ると、冷却で横切る間に張れず、幕でなく寄った道の煙の筋になる）。旗艦は雷跡を梳いて（core/ship-ai の evade）遅くなり、向きが決まる。
 //   後ろの波（wave 1〜）: 静音で standoff_m まで詰め、艦隊へ艇首を向けて待ち、前の波が撃って interval_s 後に着くように全速で出て、spread_deg おきに左右へ開いた方位から fire_range_m（近く）で撃つ
-//     ＝前の波の魚雷に艦首か艦尾を向けた旗艦の横腹に、左右どちらへ曲がっていても当たる。撃ったらふだんの離脱（煙幕・真っ直ぐ）。
+//     ＝前の波の魚雷に艦首か艦尾を向けた旗艦の横腹に、左右どちらへ曲がっていても当たる。撃ったらふだんの離脱（煙幕・真っ直ぐ）。さらに後ろに波がいれば、撃つ距離 ＋ screen_smoke_m から煙幕を張って遮る。
 // 波の数は隊 ÷ wave_size の切り上げ（2 隊以上なら 2 つ以上: 2＝1＋1・4＝2＋2・6＝3＋3・8＝3＋3＋2）。近い隊ほど前の波・波の中は今いる方位の順（交差しない）。1 隊だけなら後ろの波の扱い（近くで撃つ）。
 // 待つ波を縛るのは、まだ撃っていない前の波と最後に撃った秒（w.waveLastS）だけ＝前の波が沈む・人が乗る・撃ち終えるなら次が出る。待つ間に照らされた隊は止まって撃たれずにすぐ出る（側面の役と同じ扱い）。
 // 夜明けが近ければ core/raid-deadline が突撃させる。乱数なし・毎ステップ確保しない・Phaser 非依存。stepRaidWaves は core/raid-doctrine が締め切りの前に、raidWaveStep と raidWaveWithdrawDeg は core/raid-policy が呼ぶ。
@@ -167,7 +167,8 @@ export function raidWaveStep(w: RaidWorld, sq: RaidSquad, lead: RaidBoat, out: B
     speedMps = d2 <= wv.standoffM * wv.standoffM ? 0 : d2 <= po.stealth.quietM * po.stealth.quietM ? bp.silentMaxMps * po.stealth.silentSpeedFrac : bp.speedCruiseMps;
   } else {
     sq.phase = RAID_PH_RUN_IN;
-    if (d2 <= (r + wv.screenSmokeM) * (r + wv.screenSmokeM) && hasFollower(w, sq)) startSmoke(sq.smoke, w.setup.smoke);
+    // 前の波は張らない: 煙幕は撃った後に横切る間（離脱の頭の startSmoke）に使う
+    if (sq.wave > 0 && d2 <= (r + wv.screenSmokeM) * (r + wv.screenSmokeM) && hasFollower(w, sq)) startSmoke(sq.smoke, w.setup.smoke);
     if (d2 <= r * r) {
       raidBeginAttack(w, sq, lead);
       w.waveLastS = w.nowS;

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { RAID_ROLE_FLANK, RAID_ROLE_STEALTH, RAID_ROLE_WAVE, raidDoctrineIndex } from '../src/core/raid-data';
 import { raidSetDoctrine } from '../src/core/raid-doctrine';
-import { RAID_END_NONE, RAID_FLAGSHIP, RAID_PH_APPROACH, RAID_PH_ATTACK, RAID_PH_RUN_IN, RAID_PH_WITHDRAW, type RaidSquad, type RaidWorld } from '../src/core/raid-types';
+import { RAID_END_NONE, RAID_END_WIPED, RAID_FLAGSHIP, RAID_PH_APPROACH, RAID_PH_ATTACK, RAID_PH_RUN_IN, RAID_PH_WITHDRAW, type RaidSquad, type RaidWorld } from '../src/core/raid-types';
 import { raidSetManual, raidSinkBoat, raidSquadActive, raidSquadTorpedoes } from '../src/core/raid-units';
 import { bearingDeg } from '../src/core/ship-ai';
 import { wrapDeg180 } from '../src/core/units';
@@ -70,6 +70,32 @@ describe('波の間と煙の幕', () => {
     expect(gaps / nights).toBeLessThan(wv.intervalS * 1.5);
     expect(within / nights).toBeLessThan(wv.intervalS / 2);
   }, 120_000);
+
+  it('前の波の煙は寄った道の筋でなく、旗艦の前を横切る 1 枚の幕（v0.13.14）: 煙は撃った後だけ・煙の間に大きなすき間なし・旗艦から見て奥行きより横に長い', () => {
+    const spans: number[][] = [];
+    for (const seed of [1, 2, 3]) {
+      const w = raidWorld(8, 3, 'waves', seed, raidSetup(5));
+      raidRun(w, 200, () => {
+        for (const q of w.squads) if (q.wave === 0 && q.phase <= RAID_PH_ATTACK) expect(q.smokeLive, `seed ${seed} 第 ${q.index + 1} 隊`).toBe(false);
+        const front = w.squads.filter((q) => q.wave === 0 && q.leader >= 0 && q.firstFireS >= 0);
+        if (front.length < 3 || w.nowS - Math.max(...front.map((q) => q.firstFireS)) < wv.crossS + 1 || front.some((q) => q.phase !== RAID_PH_WITHDRAW)) return;
+        const f = w.ships[RAID_FLAGSHIP]!.state;
+        const a = (w.waveAxisDeg * Math.PI) / 180;
+        const pts = front.flatMap((q) => q.smoke.puffs.filter((p) => p.active)).map((p) => ({ across: (p.x - f.x) * Math.cos(a) + (p.y - f.y) * Math.sin(a), deep: (p.x - f.x) * Math.sin(a) - (p.y - f.y) * Math.cos(a) }));
+        const across = pts.map((p) => p.across).sort((x, y) => x - y);
+        const deep = pts.map((p) => p.deep);
+        const width = across[across.length - 1]! - across[0]!;
+        spans.push([width, Math.max(...deep) - Math.min(...deep), Math.max(...across.slice(1).map((x, i) => x - across[i]!))]);
+        w.end = RAID_END_WIPED; // ここで見終わり
+      });
+    }
+    expect(spans.length).toBe(3);
+    for (const [width, depth, gap] of spans) {
+      expect(width).toBeGreaterThan(1000);
+      expect(width).toBeGreaterThan(depth! * 1.5);
+      expect(gap).toBeLessThan(RAID_SETUP.smoke.puffRadiusM * 4); // 煙の中心どうし（すき間は煙 1 つぶんまで）
+    }
+  }, 60_000);
 
   it('前の波は撃った後みな同じ向きへ転舵する（1 枚の煙の幕）・乱数は強襲と同じ系列だけ（同じ seed は同じ夜）', () => {
     const a = raidWorld(8, 0, 'waves', 3);
