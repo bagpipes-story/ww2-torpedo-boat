@@ -12,7 +12,7 @@ export const RAID_DOCTRINE_DESC_EN: readonly string[] = [
   'All squads close at full speed, fire from medium range, then lay smoke and pull away',
   "1 squad shows itself far out to draw fire; the others creep in from the far side and fire up close (1 squad: stealth)",
   'Squads split up, circle round to both sides of the flagship and all attack at the same time',
-  'Waves in turn from our side: wave 1 fires far out, the next goes in closer while the flagship is busy dodging. Weak with few squads or a short night',
+  'Waves in turn from our side: wave 1 fires far out, the next close in as the flagship dodges. Needs many squads and a long night',
   'Picks for you: Waves with 6+ squads, a long night and a fast, smaller fleet; else Envelop against a heavy escort, or Decoy + Stealth (to Envelop if spotted for long)',
 ];
 
