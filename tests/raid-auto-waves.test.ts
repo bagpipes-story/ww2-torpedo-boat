@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { validateRaid } from '../src/config/raid-data';
 import { RAID_DOCTRINE_ASSAULT, RAID_DOCTRINE_AUTO, RAID_DOCTRINE_DECOY_STEALTH as DS, RAID_DOCTRINE_ENVELOP as EN, RAID_DOCTRINE_WAVES as WV, RAID_ROLE_WAVE } from '../src/core/raid-data';
 import { raidActiveDoctrine, raidSetDoctrine } from '../src/core/raid-doctrine';
-import { raidAutoPick, raidGunTier } from '../src/core/raid-plan';
+import { raidAutoPick, raidCruiserTier } from '../src/core/raid-plan';
 import { runRaidNight } from '../src/core/raid-sim';
 import { RAID_PH_APPROACH } from '../src/core/raid-types';
 import { createRaidWorld } from '../src/core/raid-world';
@@ -15,9 +15,9 @@ import { RAID_RULES, raidAutoNoWaves, raidDataWith, raidRun, raidSetup, raidWorl
 type Rec = Record<string, unknown>;
 const au = RAID_RULES.doctrines.auto;
 /** n 面で squads 隊の自動の最初の選び（編成の画面と同じ呼び方） */
-const pickAt = (n: number, squads: number, gunships = 0): number => {
+const pickAt = (n: number, squads: number, cruisers = 0, battleships = 0): number => {
   const sg = raidSetup(n).stage;
-  return raidAutoPick(sg.durationS, squads, sg.kits.length - 1, sg.fleetSpeedMps, gunships, au);
+  return raidAutoPick(sg.durationS, squads, sg.kits.length - 1, sg.fleetSpeedMps, cruisers, battleships, au);
 };
 
 describe('自動が波状攻撃を選ぶ面と隊の数', () => {
@@ -29,22 +29,22 @@ describe('自動が波状攻撃を選ぶ面と隊の数', () => {
     for (const n of Object.keys(want).map(Number)) expect([5, 6, 7, 8].map((q) => pickAt(n, q)), `${n} 面`).toEqual(want[n]);
     for (let n = 1; n <= 10; n++) for (let q = 1; q < au.wavesMinSquads; q++) expect(pickAt(n, q)).not.toBe(WV);
   });
-  it('砲で護衛を減らす友軍艦（軽巡・重巡・戦艦）が 1 隻でもいれば、護衛 8 隻の 6・9 面は包囲連携（駆逐艦と水上機母艦だけなら波状攻撃）', () => {
-    expect([0, 1, 2, 3, 4].map(raidGunTier)).toEqual([false, true, true, true, false]);
-    for (const n of [3, 5, 8]) expect(pickAt(n, 8, 1), `${n} 面`).toBe(WV);
-    for (const n of [6, 9]) expect(pickAt(n, 8, 1), `${n} 面`).toBe(EN);
-    const night = (tier: number): number => createRaidWorld(raidSetup(9), raidForceOf(8, 2, 'auto', [1, 2], [0, tier]), 1).autoPick;
-    expect([0, 1, 3, 4].map(night)).toEqual([WV, EN, EN, WV]);
+  it('友軍の軽巡・重巡が 2 隻以上いて戦艦がいなければ、護衛 8 隻の 6・9 面は包囲連携（最初の 1 隻の改装や、戦艦のいる艦隊では波状攻撃のまま）', () => {
+    expect([0, 1, 2, 3, 4].map(raidCruiserTier)).toEqual([false, true, true, false, false]);
+    for (const n of [3, 5, 8]) expect(pickAt(n, 8, 4), `${n} 面`).toBe(WV);
+    for (const n of [6, 9]) expect([pickAt(n, 8, 1), pickAt(n, 8, 2), pickAt(n, 8, 3, 1), pickAt(n, 8, 0, 4)], `${n} 面`).toEqual([WV, EN, WV, WV]);
+    const night = (a: number, b: number): number => createRaidWorld(raidSetup(9), raidForceOf(8, 2, 'auto', [1, 2], [a, b]), 1).autoPick;
+    expect([night(0, 0), night(0, 1), night(1, 2), night(2, 3), night(3, 4)]).toEqual([WV, WV, EN, WV, WV]);
   });
   it('条件の境: 隊の数・艦隊の速さ・護衛の数・残りの秒', () => {
     const v = ktToMps(au.wavesMinFleetKt);
-    expect(raidAutoPick(au.wavesMinLeftS, au.wavesMinSquads, 8, v, 0, au)).toBe(WV);
-    expect(raidAutoPick(au.wavesMinLeftS - 0.1, au.wavesMinSquads, 8, v, 0, au)).toBe(EN);
-    expect(raidAutoPick(au.wavesMinLeftS, au.wavesMinSquads - 1, 8, v, 0, au)).toBe(EN);
-    expect(raidAutoPick(420, 8, 8, v - 0.01, 0, au)).toBe(EN);
-    expect(raidAutoPick(420, 8, au.wavesMaxEscorts, v, 0, au)).toBe(WV);
-    expect(raidAutoPick(420, 8, au.wavesMaxEscorts + 1, v, 0, au)).toBe(EN);
-    expect(raidAutoPick(au.assaultBelowS - 1, 8, 8, v, 0, au)).toBe(RAID_DOCTRINE_ASSAULT);
+    expect(raidAutoPick(au.wavesMinLeftS, au.wavesMinSquads, 8, v, 0, 0, au)).toBe(WV);
+    expect(raidAutoPick(au.wavesMinLeftS - 0.1, au.wavesMinSquads, 8, v, 0, 0, au)).toBe(EN);
+    expect(raidAutoPick(au.wavesMinLeftS, au.wavesMinSquads - 1, 8, v, 0, 0, au)).toBe(EN);
+    expect(raidAutoPick(420, 8, 8, v - 0.01, 0, 0, au)).toBe(EN);
+    expect(raidAutoPick(420, 8, au.wavesMaxEscorts, v, 0, 0, au)).toBe(WV);
+    expect(raidAutoPick(420, 8, au.wavesMaxEscorts + 1, v, 0, 0, au)).toBe(EN);
+    expect(raidAutoPick(au.assaultBelowS - 1, 8, 8, v, 0, 0, au)).toBe(RAID_DOCTRINE_ASSAULT);
   });
 });
 
@@ -104,7 +104,7 @@ describe('壊した data は V-G4 で止まる', () => {
   it.each([
     ['帯の編成（4 隊）で選ぶ', (r: Rec): void => void (auto(r)['waves_min_squads'] = 4), /V-G4.*waves_min_squads/],
     ['最後の手作りの面（11 面からの基）で選ぶ', (r: Rec): void => void (auto(r)['waves_max_escorts'] = 10), /V-G4.*waves_max_escorts/],
-    ['砲の艦がいる時の護衛の方が多い', (r: Rec): void => void (auto(r)['waves_gunship_max_escorts'] = 9), /V-G4.*waves_gunship_max_escorts/],
+    ['巡洋艦がいる時の護衛の方が多い', (r: Rec): void => void (auto(r)['waves_cruiser_max_escorts'] = 9), /V-G4.*waves_cruiser_max_escorts/],
     ['残りの秒が強襲より短い', (r: Rec): void => void (auto(r)['waves_min_left_s'] = 60), /V-G4.*waves_min_left_s/],
     ['残りの秒が夜より長い', (r: Rec): void => void (auto(r)['waves_min_left_s'] = 420), /V-G4.*waves_min_left_s/],
   ] as const)('%s', (_name, f, re) => {

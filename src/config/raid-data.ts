@@ -281,7 +281,7 @@ export function validateRaid(data: GameData): RaidRules {
   const lastEscorts = r.stages[r.stages.length - 1]!.escorts.length;
   if (!(au.wavesMinSquads > bandSquads)) bad('V-G4', `doctrines.auto.waves_min_squads は帯の編成の隊（${bandSquads}）より多い`);
   if (!(au.wavesMaxEscorts < lastEscorts)) bad('V-G4', `doctrines.auto.waves_max_escorts は最後の手作りの面の護衛（${lastEscorts} 隻）より少ない`);
-  if (!(au.wavesGunshipMaxEscorts <= au.wavesMaxEscorts)) bad('V-G4', 'doctrines.auto.waves_gunship_max_escorts は waves_max_escorts 以下');
+  if (!(au.wavesCruiserMaxEscorts <= au.wavesMaxEscorts)) bad('V-G4', 'doctrines.auto.waves_cruiser_max_escorts は waves_max_escorts 以下');
   if (!(au.wavesMinLeftS > au.assaultBelowS && au.wavesMinLeftS < r.sea.durationS)) bad('V-G4', 'doctrines.auto.waves_min_left_s は assault_below_s より長く、sea.duration_s より短い');
   // V-G7
   getTorpedoDefenseParams(data);

@@ -24,7 +24,8 @@ import { BRIEF_LOADOUT_CUSTOM_JA, BRIEF_LOADOUT_DEFAULT_JA } from '../config/sto
 import { TITLE_SKIN_GOLD, TITLE_SWIPE_MIN, type TitleSkin } from '../config/title-layout-config';
 import { raidUpgradesOwned } from '../core/raid-allies';
 import { RAID_DOCTRINE_AUTO, RAID_DOCTRINE_IDS, type RaidRules } from '../core/raid-data';
-import { raidAutoPick, raidGunTier, raidPlanLanes } from '../core/raid-plan';
+import { raidAutoPick, raidCruiserTier, raidPlanLanes } from '../core/raid-plan';
+import { RAID_TIER_BB } from '../core/raid-refit';
 import { raidDocksOf, raidMenuInitial, type RaidLoadout, type RaidOwned } from '../core/raid-progress';
 import type { RaidStageSetup } from '../core/raid-types';
 import { RAID_DOCTRINE_DESC_EN, RAID_DOCTRINE_EN, RAID_MENU_EN } from '../i18n/en/raid';
@@ -225,15 +226,15 @@ export class RaidMenuScene extends Phaser.Scene {
     if (v === this.docks) return;
     this.docks = v;
     this.force.setDocks(v);
-    this.refreshPlan(); // 自動は砲の友軍艦がいるかで替わる（v0.13.13）
+    this.refreshPlan(); // 自動は友軍の巡洋艦と戦艦の数で替わる（v0.13.14）
   }
 
   /** 攻め方の線と方針の札（面・方針・隊の数・ドックのどれかが替わった時。自動は今夜の最初の選びの線） */
   private refreshPlan(): void {
     if (!this.ready) return;
     const au = this.rules.doctrines.auto;
-    const gunships = raidDocksOf(this.docks).filter((k) => raidGunTier(this.dockTiers[k - 1] ?? 0)).length;
-    const auto = raidAutoPick(this.sg.durationS, this.squads, this.sg.kits.length - 1, this.sg.fleetSpeedMps, gunships, au);
+    const tiers = raidDocksOf(this.docks).map((k) => this.dockTiers[k - 1] ?? 0);
+    const auto = raidAutoPick(this.sg.durationS, this.squads, this.sg.kits.length - 1, this.sg.fleetSpeedMps, tiers.filter(raidCruiserTier).length, tiers.filter((t) => t === RAID_TIER_BB).length, au);
     const d = this.doctrineIndex;
     const name = pick(RAID_DOCTRINE_JA, RAID_DOCTRINE_EN)[auto] ?? '';
     this.cards.set(d, isEn() ? RAID_MENU_EN.auto(name) : RAID_MENU_AUTO_JA(name));

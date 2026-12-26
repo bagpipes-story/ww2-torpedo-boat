@@ -28,6 +28,12 @@ function fireRangeM(w: RaidWorld, sq: RaidSquad): number {
   return sq.wave === 0 ? wv.frontFireRangeM : wv.fireRangeM;
 }
 
+/** もう撃つ距離の内にいるか（人が旗艦の近くで降りた隊。待たせると止まって艇首を返す） */
+function inFireRange(w: RaidWorld, sq: RaidSquad): boolean {
+  const r = fireRangeM(w, sq);
+  return raidFlagDist2(w, sq.boats[sq.leader]!) <= r * r;
+}
+
 /** 味方の側の軸から測った隊長艇の方位（旗艦から見て。−180〜180） */
 function offAxisDeg(w: RaidWorld, sq: RaidSquad): number {
   const f = w.ships[RAID_FLAGSHIP]!.state;
@@ -54,14 +60,14 @@ function etaS(w: RaidWorld, sq: RaidSquad): number {
 export const raidWaveWidth = (squads: number, waveSize: number, after = false): number => Math.ceil(squads / Math.max(squads >= 2 && !after ? 2 : 1, Math.ceil(squads / waveSize)));
 
 /**
- * 波の割り振り: まだ波の決まっていない待つ隊がいれば（夜の始まり・方針を替えた・人が降りた）、待つ隊みなを近い順に波へ、波の中は方位の順に寄る方位（sideDeg）へ。出た隊の波は替えず、その後ろの番号から。
- * 軸は、待つ隊のどれも波が決まっていない時（夜の始まり・方針を替えた・最後の 1 隊から人が降りた）だけ、その隊のいる側へ取り直す（1 隊が加わるだけなら、待っているほかの波の軸を回さない）
+ * 波の割り振り: まだ波の決まっていない待つ隊（夜の始まり・方針を替えた・人が降りた）を近い順に波へ、波の中は方位の順に寄る方位（sideDeg）へ。
+ * もう波の決まっている隊は、出た隊も待つ隊も替えず、その後ろの番号から（v0.13.14: 待つ隊まで組み直すと、遠くで人が降りた隊と同じ波になった隊が、その隊を待って止まった）。
+ * 軸は、待つ隊のどれも波が決まっていない時だけ、その隊のいる側へ取り直す（1 隊が加わるだけなら、待っているほかの波の軸を回さない）
  */
 function planWaves(w: RaidWorld): void {
   const wv = w.setup.rules.doctrines.waves;
   const f = w.ships[RAID_FLAGSHIP]!.state;
   let n = 0;
-  let open = false;
   let planned = false;
   let sx = 0;
   let sy = 0;
@@ -72,21 +78,24 @@ function planWaves(w: RaidWorld): void {
       if (sq.role === RAID_ROLE_WAVE && !sq.manual) first = Math.max(first, sq.wave + 1);
       continue;
     }
+    if (sq.wave >= 0) {
+      planned = true;
+      first = Math.max(first, sq.wave + 1);
+      continue;
+    }
     n++;
-    if (sq.wave < 0) open = true;
-    else planned = true;
     const lb = sq.boats[sq.leader]!.state;
     sx += lb.x;
     sy += lb.y;
   }
-  if (!open) return;
+  if (n === 0) return;
   if (!planned) {
     w.waveAxisDeg = bearingDeg(f.x, f.y, sx / n, sy / n);
     if (first === 0) w.waveTurnSign = 0;
   }
   const width = raidWaveWidth(n, wv.waveSize, first > 0);
   if (n === 1) first = Math.max(first, 1);
-  for (let i = 0; i < w.squads.length; i++) if (waiting(w.squads[i]!)) w.squads[i]!.wave = -1;
+  const base = first;
   for (let k = 0; k < n; k++) {
     let pick = -1;
     let best = Infinity;
@@ -103,7 +112,7 @@ function planWaves(w: RaidWorld): void {
   }
   for (let i = 0; i < w.squads.length; i++) {
     const sq = w.squads[i]!;
-    if (!waiting(sq)) continue;
+    if (!waiting(sq) || sq.wave < base) continue; // もう決まっていた隊は替えない
     const mine = offAxisDeg(w, sq);
     let m = 0;
     let rank = 0;
@@ -122,7 +131,7 @@ function planWaves(w: RaidWorld): void {
   }
 }
 
-/** 波の 1 ステップ: 割り振り → 前の波から順に、波が撃つ秒（前の波の撃つ秒 ＋ interval_s か、波の一番遅い隊が着く秒の遅い方）に合わせて、全速で出ないと間に合わない隊と、照らされた隊へ合図（released） */
+/** 波の 1 ステップ: 割り振り → 前の波から順に、波が撃つ秒（前の波の撃つ秒 ＋ interval_s か、波の一番遅い隊が着く秒の遅い方）に合わせて、全速で出ないと間に合わない隊と、照らされた隊と、もう撃つ距離の内にいる隊（人が近くで降りた）へ合図（released） */
 export function stepRaidWaves(w: RaidWorld): void {
   const intervalS = w.setup.rules.doctrines.waves.intervalS;
   planWaves(w);
@@ -139,7 +148,7 @@ export function stepRaidWaves(w: RaidWorld): void {
     const at = Math.max(next, w.nowS + eta);
     for (let i = 0; i < w.squads.length; i++) {
       const sq = w.squads[i]!;
-      if (waiting(sq) && sq.wave === k && (sq.lit || w.nowS + etaS(w, sq) >= at - w.setup.stepS)) sq.released = true;
+      if (waiting(sq) && sq.wave === k && (sq.lit || inFireRange(w, sq) || w.nowS + etaS(w, sq) >= at - w.setup.stepS)) sq.released = true;
     }
     next = at + intervalS;
   }

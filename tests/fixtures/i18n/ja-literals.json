@@ -520,7 +520,7 @@
   "dev\u0000doctrines の fire_range_m が魚雷の射程より遠い": 1,
   "dev\u0000doctrines.aim_error_silent_deg は aim_error_full_deg 以下": 1,
   "dev\u0000doctrines.auto.switch_to は自動のほかの方針の語": 1,
-  "dev\u0000doctrines.auto.waves_gunship_max_escorts は waves_max_escorts 以下": 1,
+  "dev\u0000doctrines.auto.waves_cruiser_max_escorts は waves_max_escorts 以下": 1,
   "dev\u0000doctrines.auto.waves_max_escorts は最後の手作りの面の護衛（${} 隻）より少ない": 1,
   "dev\u0000doctrines.auto.waves_min_left_s は assault_below_s より長く、sea.duration_s より短い": 1,
   "dev\u0000doctrines.auto.waves_min_squads は帯の編成の隊（${}）より多い": 1,

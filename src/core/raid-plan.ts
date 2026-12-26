@@ -1,7 +1,7 @@
 // 殴り込みの作戦図（v0.13.11。編成の画面と一時停止の画面の、方針の攻め方の線）: 全体方針と隊の数から、どの隊がどの役でどちらの側から寄るか。割り振りの元は core/raid-doctrine（夜の世界）で、
 // ここは出撃の前に分かる形だけ＝図は見本（夜は敵の見つけ方・照明弾・締め切りで変わる）。自動の最初の選びは夜の世界と同じ関数（raidAutoPick）を呼ぶ＝図と夜が食い違わない。Phaser 非依存・乱数なし。
 import { RAID_DOCTRINE_ASSAULT, RAID_DOCTRINE_AUTO, RAID_DOCTRINE_DECOY_STEALTH, RAID_DOCTRINE_ENVELOP, RAID_DOCTRINE_WAVES } from './raid-data';
-import { RAID_TIER_BB, RAID_TIER_CL } from './raid-refit';
+import { RAID_TIER_CA, RAID_TIER_CL } from './raid-refit';
 import { raidWaveWidth } from './raid-waves';
 import { ktToMps } from './units';
 
@@ -12,23 +12,24 @@ export interface RaidAutoRule {
   readonly wavesMinSquads: number;
   readonly wavesMinFleetKt: number;
   readonly wavesMaxEscorts: number;
-  readonly wavesGunshipMaxEscorts: number;
+  readonly wavesCruiserFrom: number;
+  readonly wavesCruiserMaxEscorts: number;
   readonly wavesMinLeftS: number;
 }
 /**
  * 自動の最初の選び（戦力と、出撃の前に分かる状況から）: 夜明けまで assault_below_s を切っていれば回り込む間が無いので強襲・夜明けまで waves_min_left_s 以上あって隊が waves_min_squads 以上
  * で、艦隊が waves_min_fleet_kt 以上の速さで（遅い艦隊は回り込める）護衛が waves_max_escorts 隻まで（大艦隊は一方からでは崩れない）
- * なら波状攻撃（v0.13.13）。砲で護衛を減らす友軍艦（gunships＝軽巡・重巡・戦艦の数）が 1 隻でもいれば、回り込む間に護衛が減る包囲連携の方がよいので waves_gunship_max_escorts 隻まで・2 隊以上で護衛が envelop_min_escorts 隻以上（厚い護衛）なら包囲連携・ほかは陽動＋奇襲（1 隊なら奇襲）
+ * なら波状攻撃（v0.13.14）。友軍の軽巡・重巡（cruisers）が waves_cruiser_from 隻以上いて戦艦（battleships）がいなければ、回り込む間に護衛が減る包囲連携の方がよいので waves_cruiser_max_escorts 隻まで（戦艦がいれば 1 波目でも旗艦が弱り、波状攻撃が同じか上）・2 隊以上で護衛が envelop_min_escorts 隻以上（厚い護衛）なら包囲連携・ほかは陽動＋奇襲（1 隊なら奇襲）
  */
-export function raidAutoPick(leftS: number, squads: number, escorts: number, fleetSpeedMps: number, gunships: number, au: RaidAutoRule): number {
+export function raidAutoPick(leftS: number, squads: number, escorts: number, fleetSpeedMps: number, cruisers: number, battleships: number, au: RaidAutoRule): number {
   if (leftS < au.assaultBelowS) return RAID_DOCTRINE_ASSAULT;
-  const maxEscorts = gunships > 0 ? au.wavesGunshipMaxEscorts : au.wavesMaxEscorts;
+  const maxEscorts = battleships === 0 && cruisers >= au.wavesCruiserFrom ? au.wavesCruiserMaxEscorts : au.wavesMaxEscorts;
   if (leftS >= au.wavesMinLeftS && squads >= au.wavesMinSquads && fleetSpeedMps >= ktToMps(au.wavesMinFleetKt) && escorts <= maxEscorts) return RAID_DOCTRINE_WAVES;
   return squads >= 2 && escorts >= au.envelopMinEscorts ? RAID_DOCTRINE_ENVELOP : RAID_DOCTRINE_DECOY_STEALTH;
 }
 
-/** 砲で護衛を減らす友軍艦の段か（軽巡・重巡・戦艦。駆逐艦は雷撃が主・水上機母艦は撃ちに行かない＝core/raid-refit の段） */
-export const raidGunTier = (tier: number): boolean => tier >= RAID_TIER_CL && tier <= RAID_TIER_BB;
+/** 友軍の巡洋艦の段か（軽巡・重巡） */
+export const raidCruiserTier = (tier: number): boolean => tier === RAID_TIER_CL || tier === RAID_TIER_CA;
 
 /** 線の役: 強襲・陽動・奇襲（反対の側から静かに）・側面（左右の正横）・波の 1 列目（遠めで撃ち、そろって横へ曲がって煙の幕を引く）・後ろの波（幕を抜けて扇に開き、近くで撃つ） */
 export type RaidLaneRole = 'assault' | 'decoy' | 'stealth' | 'flank' | 'front' | 'fan';

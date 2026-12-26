@@ -228,6 +228,49 @@ describe('人の乗り降りと方針の切り替え', () => {
     }
   }, 60_000);
 
+  it('遠くで人が降りても、待つほかの隊の波と寄る方位は替わらず、その隊を待って止まらない（v0.13.14）', () => {
+    for (const seed of [1, 2, 3]) {
+      const w = raidWorld(8, 2, 'waves', seed, raidSetup(8));
+      raidRun(w, 5);
+      const mine = w.squads.filter((q) => q.wave === 0)[0]!;
+      raidSetManual(w, mine.index, true); // 止まったまま＝ほかの隊より遠くに残る
+      raidRun(w, 25);
+      const others = w.squads.filter((q) => q !== mine && q.phase === RAID_PH_APPROACH && !q.released && q.leader >= 0);
+      expect(others.length, `seed ${seed}`).toBeGreaterThan(0);
+      const before = others.map((q) => [q.wave, q.sideDeg]);
+      const last = Math.max(...w.squads.filter((q) => q !== mine).map((q) => q.wave));
+      raidSetManual(w, mine.index, false);
+      raidRun(w, 0.02);
+      expect(others.map((q) => [q.wave, q.sideDeg]), `seed ${seed}`).toEqual(before);
+      expect(mine.wave).toBe(last + 1);
+      expect(Number.isFinite(mine.sideDeg)).toBe(true);
+    }
+  });
+
+  it('撃つ距離の内で人が降りた隊は、止まって艇首を返さずにすぐ撃つ段へ進む（v0.13.14）', () => {
+    for (const seed of [1, 2, 3]) {
+      const w = raidWorld(8, 0, 'waves', seed, raidSetup(5));
+      raidRun(w, 20);
+      const q = w.squads.find((x) => x.phase === RAID_PH_APPROACH && !x.released && x.leader >= 0)!;
+      raidSetManual(w, q.index, true);
+      const f = w.ships[RAID_FLAGSHIP]!.state;
+      const lb = q.boats[q.leader]!.state;
+      const d = Math.hypot(lb.x - f.x, lb.y - f.y);
+      const k = 1 - (wv.fireRangeM - 100) / d;
+      const dx = (f.x - lb.x) * k;
+      const dy = (f.y - lb.y) * k;
+      for (const b of q.boats) {
+        b.state.x += dx;
+        b.state.y += dy;
+      }
+      raidSetManual(w, q.index, false);
+      raidRun(w, 0.1);
+      expect(q.phase, `seed ${seed}`).toBeGreaterThanOrEqual(RAID_PH_ATTACK);
+      raidRun(w, 15);
+      if (raidSquadActive(q) > 0) expect(q.fired, `seed ${seed}`).toBeGreaterThan(0);
+    }
+  });
+
   it('夜の途中で 包囲連携 → 波状攻撃・波状攻撃 → 包囲連携 に替えても、寄る前の隊は新しい役になり、出た隊はそのまま撃つ', () => {
     for (const seed of [1, 2, 3, 4]) {
       for (const [from, to, role] of [['envelop', 'waves', RAID_ROLE_WAVE], ['waves', 'envelop', RAID_ROLE_FLANK]] as const) {
