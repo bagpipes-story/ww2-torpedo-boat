@@ -40,6 +40,8 @@ import { ObjectiveLine } from '../ui/objective-line';
 import { objectiveSpecOf } from '../ui/objective-specs';
 import { WeaponPanel } from '../ui/weapon-panel';
 import type { BoatTelemetry } from '../core/boat-motion';
+import { TrackLog } from '../core/track-log';
+import { TRACK_JUMP_M, TRACK_POINTS, TRACK_STEP_M } from '../config/pause-config';
 import { HUD_BADGE_EN, debugSummaryEn } from '../i18n/en/hud';
 import { isEn, pick } from '../i18n/lang';
 
@@ -65,6 +67,9 @@ export class HudScene extends Phaser.Scene {
   private toggles?: ControlToggleButtons;
   private sfx?: MissionSfx; // 任務の間の音（v0.7.1 S3。ループ 5 本。テレメトリを読むだけ。一時停止・終わりは自分で Hud の出来事を聞く）
   private telemetry!: BoatTelemetry;
+  /** 自艇の航跡（v0.13.12。一時停止の海図だけが読む）と、帰投地点（自艇の位置を出す） */
+  track = new TrackLog(TRACK_POINTS, TRACK_STEP_M, TRACK_JUMP_M);
+  private home = { x: 0, y: 0 };
   /** Mission が launch で渡す Sortie の任務（v0.4.0） */
   private missionId: string = PROTOTYPE_MISSION_ID;
   /** 難易度ハード（v0.4.5。出撃から） */
@@ -95,6 +100,8 @@ export class HudScene extends Phaser.Scene {
     this.telemetry = this.registry.get(REGISTRY_KEY_TELEMETRY) as BoatTelemetry;
     // 1 行目に割当と夜明けを出す（?debug&fuel=…&dawn=… の上書きが効いているかを実機で確かめられる）
     const mission = getPrototypeMission(data, this.missionId, this.hard);
+    this.home = mission.returnPoint;
+    this.track = new TrackLog(TRACK_POINTS, TRACK_STEP_M, TRACK_JUMP_M);
     const fuelGal = effectiveFuelAllotmentGal(data, mission, DEBUG_FUEL_ALLOTMENT_GAL);
     const dawnS = Number.isFinite(DEBUG_DAWN_S) ? DEBUG_DAWN_S : mission.durationS;
 
@@ -174,6 +181,7 @@ export class HudScene extends Phaser.Scene {
     this.engineHud?.refresh(this.telemetry, this.time.now);
     this.markers?.refresh(this.telemetry);
     this.dawnBanner?.refresh(this.telemetry, this.time.now);
+    this.track.push(this.home.x - this.telemetry.homeDx, this.home.y - this.telemetry.homeDy);
     this.toggles?.refresh(); // 静音・倍速の見た目（v0.8.3。変わった時だけ）
     this.panel?.update(this.telemetry, this.time.now);
     this.sfx?.update(this.telemetry, delta); // 音は最後（HUD の描き換えの後。HUD には触らない）

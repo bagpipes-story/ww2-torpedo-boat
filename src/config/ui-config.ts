@@ -3,7 +3,7 @@ import type Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, HUD_MARGIN, RENDER_SCALE } from './game-config';
 import { markerRightMargin, pinchMaxX, speedHudRightX } from './hud-layout-config';
 // 文の色と距離の刻みは hud-text-config（v0.6.1。DOM 無しで ui/hud-lines・ui/dawn-lines が読む）。速力段・見出し・3 行目の文字サイズも（v0.6.7。ui/result-body が読む）
-export { HOME_COLOR_TEXT, HOME_MARKER_DISTANCE_STEP_M, HUD_COLOR_STRONG, HUD_COLOR_WARN, HUD_FONT_HEADING_PX, HUD_FONT_STATUS_PX, HUD_FONT_STEP_PX, PLANE_DISTANCE_STEP_M, SHALLOW_WARN_STEP_M } from './hud-text-config';
+export { HOME_COLOR_TEXT, HOME_MARKER_DISTANCE_STEP_M, HP_LOW_RATIO, HUD_COLOR_STRONG, HUD_COLOR_WARN, HUD_FONT_HEADING_PX, HUD_FONT_STATUS_PX, HUD_FONT_STEP_PX, PLANE_DISTANCE_STEP_M, SHALLOW_WARN_STEP_M } from './hud-text-config';
 
 export const HUD_FONT = 'Menlo, Consolas, monospace';
 export const HUD_COLOR = '#9fb3c8';
@@ -90,8 +90,6 @@ export const HP_BAR_OFFSET_Y = HUD_DEBUG_LINE_HEIGHT * 2 + 6;
 export const HP_FONT_PX = 18;
 export const HP_COLOR_OK = 0x7fd38a;
 export const HP_COLOR_LOW = 0xff8a7a;
-/** これ未満の HP 比率で色を警告に */
-export const HP_LOW_RATIO = 0.3;
 
 /** 燃料計（左上、HP バーの下。docs/02 §6.7）。HP バーのテクスチャを流用。バー＝残り、青い目盛り＝全速で帰投地点の輪まで戻るのに要る燃料（v0.3.3。v0.3.0〜v0.3.2 は巡航基準） */
 export const FUEL_GAUGE_OFFSET_Y = HP_BAR_OFFSET_Y + HP_FONT_PX + HUD_TEXT_GAP + HP_BAR_HEIGHT + HUD_TEXT_GAP;

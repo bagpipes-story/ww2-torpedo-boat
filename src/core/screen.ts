@@ -31,6 +31,19 @@ export function screenBoxFor(innerWidth: number, innerHeight: number, ins: Inset
   };
 }
 
+/** ホーム画面のアプリの不具合で足りない高さと数える範囲（CSS px）: 縦の上の帯は iPhone で 20〜62。これより小さい差は端数、大きい差はキーボードなど別のわけ */
+const SHORT_VIEW_MIN = 18;
+const SHORT_VIEW_MAX = 90;
+/**
+ * iOS のホーム画面のアプリで、ページの高さが画面より何 px 足りないか（v0.13.13。足りていれば 0）。iOS は開いた時に縦の上の帯の分だけ短い高さを返すことがある
+ * （実機の画面写し 2026-12-25: 横の 393 px が 334 px で、下に 59 px の黒い帯）。screen の幅と高さは向きに依らない＝短い辺と長い辺で見る
+ */
+export function shortViewPx(innerWidth: number, innerHeight: number, screenW: number, screenH: number): number {
+  const full = innerWidth >= innerHeight ? Math.min(screenW, screenH) : Math.max(screenW, screenH);
+  const d = full - innerHeight;
+  return d >= SHORT_VIEW_MIN && d <= SHORT_VIEW_MAX ? d : 0;
+}
+
 /**
  * 横持ちにしたときの枠の幅と高さ（論理幅を決めるため）。縦持ちで起動したとき（ホーム画面は縦）は、
  * 横にしたときの左右の safe-area を縦の上の safe-area（ノッチ・Dynamic Island の幅。iPhone では横の左右と同じ値）と見なして見積もる。

@@ -1,7 +1,7 @@
 // 殴り込みの戦闘の HUD の文と夜の終わりの板の英語（v0.11.0 S6。ui/raid-lines の日本語と同じ分かれ・同じ数の並び）。句は i18n/en/raid。
 // 呼ぶ側（ui/raid-hud・ui/raid-end-panel・scenes/raid-menu-scene）が isEn() ? 英語 : 日本語。キャッシュの鍵は日本語の側と同じ（文を作るのは鍵が変わった時だけ）。
 // 面の名は data の日本語の名から表で（core/raid-data の raidStageNameJa と同じ選び＝手作りの面・11 面からの step・尾の「大艦隊 +k」）。
-import { RAID_DOCTRINE_AUTO, RAID_ROLE_ASSAULT, RAID_ROLE_DECOY, RAID_ROLE_FLANK, RAID_ROLE_STEALTH, type RaidRules } from '../core/raid-data';
+import { RAID_DOCTRINE_AUTO, RAID_ROLE_ASSAULT, RAID_ROLE_DECOY, RAID_ROLE_FLANK, RAID_ROLE_STEALTH, RAID_ROLE_WAVE, type RaidRules } from '../core/raid-data';
 import { raidEndlessTailK } from '../core/raid-endless';
 import {
   RAID_EV_AIR_BOMB_HIT, RAID_EV_AIR_DOWN, RAID_EV_AIR_FLARE, RAID_EV_AIR_FLARE_ME, RAID_EV_AIR_GROUNDED, RAID_EV_AIR_LAUNCH, RAID_EV_AIR_RUN_ME, RAID_EV_ALLY_SUNK, RAID_EV_ALLY_TORPEDOED, RAID_EV_AUTO, RAID_EV_CAT_ARRIVE, RAID_EV_CAT_RECALL, RAID_EV_TENDER_ATTACK, RAID_EV_BOARD, RAID_EV_BOAT_SUNK, RAID_EV_DAWN_RUSH, RAID_EV_DOCTRINE, RAID_EV_DOCTRINE_SET, RAID_EV_ENEMY_TORPEDO, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_HIT, RAID_EV_ESCORT_SUNK,
@@ -53,6 +53,7 @@ export function raidSquadDoingEn(role: number, phase: number): string {
   if (role === RAID_ROLE_STEALTH) return RAID_ROLE_EN.stealth;
   if (role === RAID_ROLE_DECOY) return RAID_ROLE_EN.decoy;
   if (role === RAID_ROLE_FLANK) return RAID_ROLE_EN.flank;
+  if (role === RAID_ROLE_WAVE) return RAID_ROLE_EN.wave;
   return '';
 }
 

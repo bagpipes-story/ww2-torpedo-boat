@@ -10,14 +10,14 @@ export const RAID_DOCTRINE_EN: readonly string[] = ['Assault', 'Decoy + Stealth'
 /** 全体方針の説明（ui/raid-menu-texts の RAID_DOCTRINE_DESC_JA と同じ並び。編成の画面の 20 px・2 行まで） */
 export const RAID_DOCTRINE_DESC_EN: readonly string[] = [
   'All squads close at full speed, fire from medium range, then lay smoke and pull away',
-  "1 squad shows itself at long range to draw the enemy's eyes and guns; the others creep in quietly from the far side and fire up close (with 1 squad: stealth)",
-  'Squads split to both beams, swing around and close in together from several directions',
-  'Squads split left and right; as they arrive they go in 1 squad at a time, spaced apart',
-  'Picks for you: Assault when dawn is near, Envelop with 2+ squads against a heavy escort, else Decoy + Stealth (to Envelop if stealth squads keep getting spotted)',
+  "1 squad shows itself far out to draw fire; the others creep in from the far side and fire up close (1 squad: stealth)",
+  'Squads split up, circle round to both sides of the flagship and all attack at the same time',
+  'Waves in turn from our side: wave 1 fires far out, the next close in as the flagship dodges. Needs many squads and a long night',
+  'Picks for you: Waves with 6+ squads, a long night and a fast, smaller fleet; else Envelop against a heavy escort, or Decoy + Stealth (to Envelop if spotted for long)',
 ];
 
 /** 隊の役と段の語（ui/raid-lines の ROLE_JA・raidSquadDoingJa） */
-export const RAID_ROLE_EN = { assault: 'Assault', stealth: 'Stealth', decoy: 'Decoy', flank: 'Flank' } as const;
+export const RAID_ROLE_EN = { assault: 'Assault', stealth: 'Stealth', decoy: 'Decoy', flank: 'Flank', wave: 'Waves' } as const;
 export const RAID_PHASE_EN = { lost: 'Wiped out', gone: 'Withdrawn', withdraw: 'Withdrawing', attack: 'Attacking' } as const;
 
 /** 護衛の艦種の名詞（core/raid-events の RAID_SHIP_CLASS_IDS の番号＝ESCORT_NOUN_JA と同じ並び） */
@@ -181,23 +181,28 @@ export const RAID_MARK_EN = {
 
 /** 編成の画面（scenes/raid-menu-scene・ui/raid-menu-texts-en） */
 export const RAID_MENU_EN = {
-  title: 'Raid — Setup',
-  lead: 'Sink the flagship (battleship or heavy cruiser) to win. A win opens the next stage',
+  lead: 'Sink the flagship to open the next stage',
   back: '← Title',
   sortie: 'Sortie',
   addAllies: 'Add allies',
-  doctrineLabel: 'Doctrine (can also be changed on the pause screen)',
-  stageSub: (flagClass: string, hits: number, escorts: number, battleships: number, fleetKt: number, clock: string): string =>
-    `Flagship ${flagClass} (${hits} hits to sink)${SEP}${count(escorts, 'escort')}${battleships > 0 ? ` (${count(battleships, 'battleship')})` : ''}${SEP}${kt(fleetKt)}${SEP}Dawn in ${clock}`,
+  doctrineLabel: `Doctrine${SEP}can also be changed on the pause screen`,
+  meta: (n: number): string => `Raid stage ${n}`,
   won: 'Won',
-  notWon: 'Not won yet',
-  squads: (n: number, boats: number): string => `${count(n, 'squad')} (${boats} boats)`,
-  /** v0.13.1 S1: ドックの入り切り（題は艦の級の記号・2 行目はドックの番号） */
+  notWon: 'Open',
+  plus: '+',
+  flag: (flagClass: string): string => `Flagship ${flagClass}`,
+  flagship: 'Flagship',
+  decoy: 'Decoy',
+  /** 数の升（題は 2 行にならない短い語） */
+  stat: { hits: 'Hits to sink', escorts: 'Escorts', speed: 'Speed', dawn: 'Dawn in' } as const,
+  threat: { dawn: 'Dawn is close', radar: 'Enemy radar', planes: (n: number): string => count(n, 'enemy seaplane') } as const,
+  /** 魚雷艇と友軍艦の見出し */
+  squads: (n: number, boats: number, owned: number): string => `${count(n, 'PT squad')} (${boats} boats)${n < owned ? `${SEP}owned ${owned}` : ''}`,
+  ships: (n: number, owned: number, upgrades: string): string => (owned === 0 ? 'Allied ships: none based yet' : `${count(n, 'allied ship')}${n < owned ? `${SEP}owned ${owned}` : ''}${upgrades}`),
+  upgrades: (names: readonly string[], more: number): string => (names.length > 0 ? `${SEP}${names.join(', ')}${more > 0 ? ` +${more}` : ''}` : more > 0 ? `${SEP}${count(more, 'upgrade')}` : ''),
+  /** v0.13.1 S1: ドックの札の題（艦の級の記号）・まだのドック */
   dockClass: { dd: 'DD', cl: 'CL', ca: 'CA', bb: 'BB', av: 'AV' } as const,
   dockEmpty: 'Empty',
-  dockSub: (n: number): string => `Dock ${n}`,
-  owned: (squads: number, destroyers: number, upgrades: readonly string[], mixed = false, more = 0): string => {
-    const up = upgrades.length > 0 ? `${SEP}upgrades: ${upgrades.join(', ')}${more > 0 ? `, +${more} more` : ''}` : more > 0 ? `${SEP}${count(more, 'upgrade')}` : '';
-    return `Setup (owned: ${count(squads, 'squad')}${SEP}${count(destroyers, mixed ? 'ship' : 'destroyer')}${up})`;
-  },
+  /** 自動の札の 2 行目は方針の名だけ（一番長い「Decoy + Stealth」が 1,280 の札に 16 px で収まる） */
+  auto: (name: string): string => name,
 } as const;

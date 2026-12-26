@@ -36,6 +36,9 @@ const TREE: Record<string, string> = {
   'ui/ns-lang.ts': `import * as L from '../i18n/lang';\nexport const N = L.isEn() ? 'N' : '名';\n`,
   'ui/ns-texts.ts': `import * as T from './texts';\nexport function s(): string { return T.C_JA; }\n`,
   'ui/dyn.ts': `export async function d(): Promise<string> { const m = await import('./texts'); return m.D_JA; }\n`,
+  // R9 にしない所: ページの入口 boot.ts が main を読むだけ（戻りを捨てる）。ほかの file か、ほかの module なら違反
+  'boot.ts': `const done = (): void => undefined;\nconst go = (): void => void import('./main');\nconst go2 = (): void => void import('./main').then(done, done);\ngo();\ngo2();\n`,
+  'ui/boot.ts': `export const go = (): void => void import('./texts');\n`,
   // 同じ名前のほかの pick（言語の選びに数えない）
   'ui/foreign.ts': `function pick(a: string, b: string): string { return a + b; }\nexport function fp(): string { return pick('外字', 'x'); }\n`,
   // R2: pick の引数
@@ -112,8 +115,12 @@ describe('別名と名前空間の import・値の import()', () => {
     expect(row('乙')?.state).toBe('picked');
   });
 
-  it.each(['ui/ns-lang.ts', 'ui/ns-texts.ts', 'ui/dyn.ts', 'ui/ns-export.ts', 'ui/glob.ts', 'ui/leak.js'])('%s は R9', (f) => {
+  it.each(['ui/ns-lang.ts', 'ui/ns-texts.ts', 'ui/dyn.ts', 'ui/boot.ts', 'ui/ns-export.ts', 'ui/glob.ts', 'ui/leak.js'])('%s は R9', (f) => {
     expect(ruled('R9', f), rules.join('\n')).toBe(true);
+  });
+
+  it('boot.ts の void import(./main) だけは良い（v0.13.13 の入口）', () => {
+    expect(ruled('R9', 'boot.ts'), rules.join('\n')).toBe(false);
   });
 
   it('同じ名前のほかの pick は言語の選びでない（規則なし・選ばれていない）', () => {

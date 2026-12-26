@@ -99,6 +99,7 @@ export function raidSetManual(w: RaidWorld, i: number, on: boolean): void {
   sq.ready = false;
   sq.holdAtS = NaN;
   sq.released = false;
+  sq.wave = -1; // 波状攻撃は降りた所から波を割り振り直す
   // 奇襲の側は降りた所から選び直す（側面の役の正横は全体方針が割り振ったまま）。円を回る向きはどの役も選び直す
   if (sq.role !== RAID_ROLE_FLANK) sq.sideDeg = NaN;
   sq.sideTimerS = 0;

@@ -1,16 +1,17 @@
 // 殴り込みモード（v0.10.0 S0・S0b）の隊の役ごとの動き。役（RAID_ROLE_*）は艦隊の全体方針が割り振り（core/raid-doctrine。ユーザーの決め U-A3）、進路は役が決める。隊長艇の指令（針路・速さ）と
 // 段の移り・撃ち始めをここで決める。強襲: 全速で旗艦の見越し点へ寄り、fire_range_m で撃つ。奇襲: 巡航 → 静音で standoff_m の円を回って探照灯の向いていない側の正横へ着き、wave_size 隊ずつの
-// 波でそろって静音のまま寄り、近くで撃つ（照らされたら破れて全速で寄る。同じ波の隊が撃ち始めたら破れた時の距離の内でそろって撃つ）。側面（包囲連携・波状攻撃の隊）: 割り当てられた正横へ
+// 波でそろって静音のまま寄り、近くで撃つ（照らされたら破れて全速で寄る。同じ波の隊が撃ち始めたら破れた時の距離の内でそろって撃つ）。側面（包囲連携の隊）: 割り当てられた正横へ
 // 同じ円を静かに回って着き、全体方針の合図（released）で全速で寄って撃つ。円を回って正横で待つ動き（艦隊と速度を合わせて並んで走る）と奇襲の側の選びは core/raid-station（v0.10.1 IP1）。
-// 陽動は core/raid-decoy。離脱: 煙幕を張り、旗艦から真っ直ぐ遠ざかって最寄りの縁から出る。
+// 陽動は core/raid-decoy・波状攻撃の波は core/raid-waves（v0.13.13）。離脱: 煙幕を張り、旗艦から真っ直ぐ遠ざかって最寄りの縁から出る。
 // Phaser 非依存・毎ステップ確保しない。乱数は seed+55（撃ち始めの狙いのずれ。艇ごとに 1 回）。
 import type { BoatInput } from './boat-motion';
-import { RAID_ROLE_DECOY, RAID_ROLE_FLANK, RAID_ROLE_STEALTH } from './raid-data';
+import { RAID_ROLE_DECOY, RAID_ROLE_FLANK, RAID_ROLE_STEALTH, RAID_ROLE_WAVE } from './raid-data';
 import { raidDecoyStep } from './raid-decoy';
 import { raidStationStep, raidStealthSide } from './raid-station';
 import { RAID_FLAGSHIP, RAID_PH_APPROACH, RAID_PH_ATTACK, RAID_PH_RUN_IN, RAID_PH_WITHDRAW, type RaidBoat, type RaidSquad, type RaidWorld } from './raid-types';
 import { raidBoatActive, raidSquadTorpedoes } from './raid-units';
 import { bearingDeg } from './ship-ai';
+import { raidWaveStep, raidWaveWithdrawDeg } from './raid-waves';
 import { startSmoke } from './smoke';
 import { interceptHeadingDeg, velocityFromHeading } from './torpedo-solver';
 import { clamp, wrapDeg180, wrapDeg360 } from './units';
@@ -136,7 +137,7 @@ function stealthStep(w: RaidWorld, sq: RaidSquad, lead: RaidBoat, out: BoatInput
   }
 }
 
-/** 側面の役（包囲連携・波状攻撃）: 割り当てられた正横（sideDeg＝旗艦から見た方位。core/raid-doctrine が割り振る）へ円を回って待ち、合図（released）で全速で寄って flank.fire_range_m で撃つ。待つ間に照らされたら着いた扱い（合図を待たせない） */
+/** 側面の役（包囲連携）: 割り当てられた正横（sideDeg＝旗艦から見た方位。core/raid-doctrine が割り振る）へ円を回って待ち、合図（released）で全速で寄って flank.fire_range_m で撃つ。待つ間に照らされたら着いた扱い（合図を待たせない） */
 function flankStep(w: RaidWorld, sq: RaidSquad, lead: RaidBoat, out: BoatInput): void {
   const fk = w.setup.rules.doctrines.flank;
   if (sq.phase === RAID_PH_APPROACH && sq.released) sq.phase = RAID_PH_RUN_IN;
@@ -156,7 +157,7 @@ function withdrawStep(w: RaidWorld, sq: RaidSquad, lead: RaidBoat, out: BoatInpu
   const su = w.setup;
   if (sq.detected) startSmoke(sq.smoke, su.smoke);
   const f = w.ships[RAID_FLAGSHIP]!.state;
-  out.headingDeg = bearingDeg(f.x, f.y, lead.state.x, lead.state.y);
+  out.headingDeg = raidWaveWithdrawDeg(w, sq, bearingDeg(f.x, f.y, lead.state.x, lead.state.y));
   out.speed01 = su.rules.doctrines.withdrawSpeed01;
 }
 
@@ -178,6 +179,7 @@ export function raidPolicyStep(w: RaidWorld, sq: RaidSquad, lead: RaidBoat, real
   if (sq.role === RAID_ROLE_DECOY) raidDecoyStep(w, sq, lead, out, realDt);
   else if (sq.role === RAID_ROLE_STEALTH) stealthStep(w, sq, lead, out, realDt);
   else if (sq.role === RAID_ROLE_FLANK) flankStep(w, sq, lead, out);
+  else if (sq.role === RAID_ROLE_WAVE) raidWaveStep(w, sq, lead, out);
   else raidAssaultStep(w, sq, lead, out, w.setup.rules.doctrines.assault.fireRangeM);
   if (sq.phase === RAID_PH_WITHDRAW) withdrawStep(w, sq, lead, out);
 }

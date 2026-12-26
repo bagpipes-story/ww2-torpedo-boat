@@ -10,10 +10,7 @@ import { getRaidRules } from '../src/config/raid-data';
 import { R_SKILL, SKILL_FONT_PX } from '../src/config/hud-layout-config';
 import { RAID_END_LINE_PX, RAID_END_PANEL_W, RAID_END_TITLE_PX, RAID_LINE_PX, RAID_SPEED_LINE_EM, RAID_SPEED_PX } from '../src/config/raid-hud-config';
 import {
-  RAID_MENU_ARROW_PX, RAID_MENU_BACK_PX, RAID_MENU_CARD_PAD_X, RAID_MENU_DOCTRINE_DESC_PX, RAID_MENU_DOCTRINE_PX, RAID_MENU_FORCE_CARD_W, RAID_MENU_FORCE_PX, RAID_MENU_LABEL_PX, RAID_MENU_LEAD_PX,
-  RAID_MENU_LOADOUT_PX, RAID_MENU_LOADOUT_SUB_PX, RAID_MENU_LOADOUT_W, RAID_MENU_SORTIE_PX, RAID_MENU_STAGE_STATE_PX, RAID_MENU_STAGE_SUB_PX, RAID_MENU_STAGE_TITLE_PX, RAID_MENU_STORE_PX, RAID_MENU_STORE_SUB_PX,
-  RAID_MENU_TITLE_PX, RAID_MENU_TITLE_X, raidMenuBackRect, raidMenuDescWrap, raidMenuDoctrineRect, raidMenuStageRects, raidMenuStoreRect, raidMenuSortieRect,
-  RAID_MENU_DOCK_PAD_X, RAID_MENU_DOCK_PX, RAID_MENU_DOCK_SUB_PX, raidMenuDockRect,
+  RAID_MENU_LOADOUT_PX, RAID_MENU_LOADOUT_SUB_MAX_PX, RAID_MENU_LOADOUT_SUB_PX, RAID_MENU_LOADOUT_W, RAID_MENU_META_JA, RAID_MENU_SHIPS_JA, RAID_MENU_SQUADS_JA, RAID_MENU_THREAT_JA,
 } from '../src/config/raid-menu-config';
 import { getRaidAllyCatalogue } from '../src/config/raid-store-data';
 import { getStoreCatalogue } from '../src/config/store-data';
@@ -22,11 +19,9 @@ import { RAID_DOCTRINE_AUTO, RAID_DOCTRINE_IDS, RAID_ROLE_ASSAULT, RAID_ROLE_DEC
 import { RAID_EV_DOCTRINE, RAID_EV_DOCTRINE_SET, RAID_EV_FLAG_CALL, RAID_SHIP_CLASS_IDS } from '../src/core/raid-events';
 import type { RaidEndNote } from '../src/core/raid-progress';
 import type { RaidStoreNote } from '../src/core/raid-allies';
-import { raidUpgradesOwned } from '../src/core/raid-allies';
 import { RAID_END_DAWN, RAID_END_NONE, RAID_END_SPENT, RAID_END_WIN, RAID_END_WIPED, RAID_PH_APPROACH, RAID_PH_ATTACK, RAID_PH_GONE, RAID_PH_LOST, RAID_PH_ORBIT, RAID_PH_RUN_IN, RAID_PH_WITHDRAW } from '../src/core/raid-types';
 import { emptyStoreState, type StoreState } from '../src/core/store';
 import { SeededRng } from '../src/core/rng';
-import { mpsToKt } from '../src/core/units';
 import { GUN_BUTTON_EN, SKILL_LABELS_EN } from '../src/i18n/en/hud';
 import { DOCK_EN, LOADOUT_EN, RAID_ALLY_EN, STORE_DESC_EN, STORE_EN, STORE_NAME_EN, STORE_SHORT_EN } from '../src/i18n/en/store';
 import * as RAID from '../src/i18n/en/raid';
@@ -39,8 +34,8 @@ import {
 import {
   raidEndLinesEn, raidEndPanelLinesEn, raidEndTitleEn, raidEventEn, raidProgressLineEn, raidSpeedLineEn, raidSquadLineEn, raidStageEn, raidStageNameEn, raidStoreLineEn, raidTopLineEn,
 } from '../src/ui/raid-lines-en';
-import { RAID_DOCTRINE_DESC_JA, raidEnemyNameJa, raidEscortBattleships, raidLabelUpgrades, raidOwnedLabelJa, raidSquadsJa, raidStageStateJa, raidStageSubJa } from '../src/ui/raid-menu-texts';
-import { raidOwnedLabelEn, raidSquadsEn, raidStageStateEn, raidStageSubEn } from '../src/ui/raid-menu-texts-en';
+import { RAID_DOCTRINE_DESC_JA, raidEscortsJa } from '../src/ui/raid-menu-texts';
+import { raidEscortsEn } from '../src/ui/raid-menu-texts-en';
 import { storeAllyHintJa, storeEntriesOf, storeEntryAction, storeEntryState, storeRefitAction, type StoreEntry } from '../src/ui/store-entries';
 import { storeAllyHintEn, storeDockSwitchActionEn, storeEntriesOfEn, storeEntryActionEn, storeEntryStateEn, storeRefitActionEn } from '../src/ui/store-entries-en';
 import { storeDockSwitchAction } from '../src/ui/store-entries';
@@ -78,30 +73,6 @@ function clean(en: string): void {
   expect(en, en).not.toMatch(/·\s*·/);
   expect(en, en).not.toMatch(/torpedos|  /);
   expect(en, en).toMatch(ALLOWED);
-}
-/** Phaser の advanced wrap の行の数（空白で切った 1 つずつを詰める＝tests/store-tabs と同じ見積もり） */
-function wrapLines(text: string, px: number, width: number): number {
-  let lines = 0;
-  for (const para of text.split('\n')) {
-    let n = 1;
-    let cur = 0;
-    const space = textWidthPx(' ', px);
-    for (const run of para.split(' ')) {
-      const w = textWidthPx(run, px);
-      if (cur > 0 && cur + space + w <= width) cur += space + w;
-      else if (cur === 0 && w <= width) cur = w;
-      else {
-        n += cur > 0 ? 1 : 0;
-        cur = w;
-        while (cur > width) {
-          n++;
-          cur -= width;
-        }
-      }
-    }
-    lines += n;
-  }
-  return lines;
 }
 const pickOf = <T>(r: SeededRng, xs: readonly T[]): T => xs[Math.floor(r.next() * xs.length)]!;
 const W_MIN = 1280;
@@ -270,87 +241,48 @@ describe('殴り込みの夜の終わりの板（英語）', () => {
 
 // ---------- 編成の画面 ----------
 
-describe('殴り込みの編成の画面（英語）', () => {
-  it('面の札: 1〜30 面の題と 2 行目と右が英語・同じ数の並び・札の中（2 行目は 16 px 以上に縮めて）', () => {
-    const rects = raidMenuStageRects(W_MIN);
-    const inner = rects.card.w - 2 * RAID_MENU_CARD_PAD_X;
+describe('殴り込みの編成の画面（英語。置き方と字の収まりは tests/raid-menu-view・見出しは tests/raid-menu-label）', () => {
+  it('面の中身: 1〜30 面の旗艦の型・護衛・気を付ける事が英語・同じ数の並び', () => {
+    const J = RAID_MENU_THREAT_JA;
+    const E = RAID.RAID_MENU_EN.threat;
     for (let n = 1; n <= 30; n++) {
       const sg = raidStageSetup(gameData, RAID_RULES, n);
-      const flag = sg.kits[0]!;
-      const kt = mpsToKt(sg.fleetSpeedMps);
-      const bb = raidEscortBattleships(sg);
-      const ja = raidStageSubJa(raidEnemyNameJa(gameData, flag.enemyId), flag.hitsToSink, sg.kits.length - 1, kt, sg.durationS, bb);
-      const en = raidStageSubEn(flag.enemyId, flag.hitsToSink, sg.kits.length - 1, kt, sg.durationS, bb);
+      const ja = raidEscortsJa(sg);
+      const en = raidEscortsEn(sg);
       clean(en);
       expect(digits(en), `${n}: ${ja} ⇔ ${en}`).toEqual(digits(ja));
-      expect(en, en).not.toContain('warship'); // 旗艦の型が表にある
-      expect(fitPx(en, RAID_MENU_STAGE_SUB_PX, inner), `${n}: ${en}`).toBeGreaterThanOrEqual(16);
-      const title = raidStageEn(n, raidStageNameEn(RAID_RULES, n));
-      for (const reached of [n, n + 1]) {
-        const st = raidStageStateEn(n, reached);
-        expect(st === RAID.RAID_MENU_EN.won).toBe(raidStageStateJa(n, reached) === '勝利済み');
-        expect(textWidthPx(title, RAID_MENU_STAGE_TITLE_PX) + 24 + textWidthPx(st, RAID_MENU_STAGE_STATE_PX), title).toBeLessThanOrEqual(inner);
-      }
+      const flag = RAID.RAID_MENU_EN.flag(RAID.raidFlagshipClassEn(sg.kits[0]!.enemyId));
+      clean(flag);
+      expect(flag).not.toContain('warship'); // 旗艦の型が表にある
+      expect(digits(RAID.RAID_MENU_EN.meta(n))).toEqual(digits(RAID_MENU_META_JA(n)));
     }
+    for (const t of [E.dawn, E.radar, E.planes(6), RAID.RAID_MENU_EN.lead, RAID.RAID_MENU_EN.doctrineLabel, ...Object.values(RAID.RAID_MENU_EN.stat)]) clean(t);
+    expect(digits(E.planes(6))).toEqual(digits(J.planes(6)));
+    expect(E.planes(1)).toBe('1 enemy seaplane');
   });
-  it('全体方針: 名はボタンの中・説明は 2 行まで（日本語と同じ数）', () => {
+  it('全体方針の説明（日本語と同じ数）・隊と友軍艦の見出し・「装備」の 2 行目', () => {
     expect(RAID.RAID_DOCTRINE_DESC_EN.length).toBe(RAID_DOCTRINE_IDS.length);
     RAID_DOCTRINE_DESC_JA.forEach((ja, i) => {
       const en = RAID.RAID_DOCTRINE_DESC_EN[i]!;
       clean(en);
       expect(sortedDigits(en), `${ja} ⇔ ${en}`).toEqual(sortedDigits(ja));
-      expect(wrapLines(en, RAID_MENU_DOCTRINE_DESC_PX, raidMenuDescWrap(W_MIN)), en).toBeLessThanOrEqual(2);
-      const r = raidMenuDoctrineRect(i, RAID_DOCTRINE_IDS.length, W_MIN);
-      const name = RAID.RAID_DOCTRINE_EN[i]!;
-      // MenuButton は中（左右の余白の内）へ 0.8 倍まで縮める。それでも入らなければ四角の内（一時停止の段と同じ名＝v0.11.0 S2）
-      expect(textWidthPx(name, RAID_MENU_DOCTRINE_PX) * Math.max(MIN_SCALE, Math.min(1, (r.w - 2 * MENU_PAD_X) / textWidthPx(name, RAID_MENU_DOCTRINE_PX))), name).toBeLessThanOrEqual(r.w);
     });
-  });
-  it('編成の札・見出し・ボタン: 同じ数の並び・枠の中', () => {
-    const allies = getRaidAllyCatalogue(gameData).allies;
-    // 編成の画面が出すのは鎖ごとに一番上の段だけ（core/raid-allies の raidUpgradesOwned。v0.13.0 IP1 の応急修理 Lv1〜5）
-    // v0.13.1 IP3: 見出しに出すのは駆逐艦の段の補強だけ（raidLabelUpgrades。艦級の補強は出撃には入る）
-    const sets = [[], raidUpgradesOwned(['raid_dd_far'], allies), raidUpgradesOwned(['raid_destroyer_1', 'raid_dd_far', 'raid_dd_repair', 'raid_dd_repair_2', 'raid_dd_repair_3'], allies), raidUpgradesOwned(allies.map((a) => a.id), allies)].map(raidLabelUpgrades);
-    expect(sets[3]!.map((x) => x.id)).toEqual(['raid_dd_far', 'raid_dd_repair_5']);
     for (let s = 1; s <= 8; s++)
-      for (let d = 0; d <= RAID_RULES_EN_DDMAX; d++)
-        for (const u of sets) {
-          const ja = raidOwnedLabelJa(s, d, u.map((x) => x.shortJa));
-          const en = raidOwnedLabelEn(s, d, u.map((x) => x.id));
-          clean(en);
-          expect(digits(en), `${ja} ⇔ ${en}`).toEqual(digits(ja));
-          expect(en.includes('upgrades'), en).toBe(ja.includes('補強'));
-          expect(RAID_MENU_TITLE_X + textWidthPx(en, RAID_MENU_LABEL_PX), en).toBeLessThanOrEqual(W_MIN - RAID_MENU_TITLE_X);
-        }
-    for (let s = 1; s <= 8; s++) {
-      const en = raidSquadsEn(s, 3);
+      for (const own of [s, 8]) {
+        const en = RAID.RAID_MENU_EN.squads(s, 3 * s, own);
+        clean(en);
+        expect(digits(en)).toEqual(digits(RAID_MENU_SQUADS_JA(s, 3 * s, own)));
+      }
+    for (let d = 0; d <= RAID_RULES_EN_DDMAX; d++) {
+      const en = RAID.RAID_MENU_EN.ships(d, RAID_RULES_EN_DDMAX, '');
       clean(en);
-      expect(digits(en)).toEqual(digits(raidSquadsJa(s, 3)));
-      expect(fitPx(en, RAID_MENU_FORCE_PX, RAID_MENU_FORCE_CARD_W - 2 * RAID_MENU_CARD_PAD_X), en).toBeGreaterThanOrEqual(16);
+      expect(digits(en)).toEqual(digits(RAID_MENU_SHIPS_JA(d, RAID_RULES_EN_DDMAX, '')));
     }
-    const M = RAID.RAID_MENU_EN;
-    // v0.13.1 S1: ドックの入り切り（題 24 px・2 行目 18 px）は縮めずに余白の内
-    const dockInner = raidMenuDockRect(0, RAID_RULES_EN_DDMAX).w - 2 * RAID_MENU_DOCK_PAD_X;
-    for (const t of [M.dockClass.dd, M.dockEmpty]) expect(textWidthPx(t, RAID_MENU_DOCK_PX), t).toBeLessThanOrEqual(dockInner);
-    for (let k = 1; k <= RAID_RULES_EN_DDMAX; k++) {
-      clean(M.dockSub(k));
-      expect(textWidthPx(M.dockSub(k), RAID_MENU_DOCK_SUB_PX)).toBeLessThanOrEqual(dockInner);
-    }
-    for (let w = W_MIN; w <= 1584; w += 8) {
-      expect(RAID_MENU_TITLE_X + textWidthPx(M.lead, RAID_MENU_LEAD_PX), `${w}`).toBeLessThan(raidMenuBackRect(w).x - 24); // 右上の「← Title」にかからない
-      expect(RAID_MENU_TITLE_X + textWidthPx(M.title, RAID_MENU_TITLE_PX)).toBeLessThan(raidMenuBackRect(w).x - 24);
-    }
-    expect(textWidthPx(M.back, RAID_MENU_BACK_PX)).toBeLessThanOrEqual(raidMenuBackRect(W_MIN).w - 2 * MENU_PAD_X);
-    expect(textWidthPx(M.sortie, RAID_MENU_SORTIE_PX)).toBeLessThanOrEqual(raidMenuSortieRect(W_MIN).w - 2 * MENU_PAD_X);
-    expect(textWidthPx(M.addAllies, RAID_MENU_STORE_PX)).toBeLessThanOrEqual(raidMenuStoreRect(W_MIN).w - 2 * MENU_PAD_X);
-    expect(textWidthPx(walletEn(1_234_567), RAID_MENU_STORE_SUB_PX)).toBeLessThanOrEqual(raidMenuStoreRect(W_MIN).w - 2 * MENU_PAD_X);
-    expect(textWidthPx(M.doctrineLabel, RAID_MENU_LABEL_PX)).toBeLessThanOrEqual(raidMenuDescWrap(W_MIN));
-    // 「装備: カスタム」の 2 行目（殴り込みで効く 3 品の短い名）とデフォルトの 2 行目
-    const sub = loadoutSubEn(['engine_tuned', 'smoke_large', 'torp_mk13'].map((id) => STORE_SHORT_EN[id]!), RAID_MENU_LOADOUT_W - 64, RAID_MENU_LOADOUT_SUB_PX);
-    expect(sub).toBe('Engine · Big smoke · Mk 13');
-    for (const t of [LOADOUT_EN.defaultSub, sub]) expect(textWidthPx(t, RAID_MENU_LOADOUT_SUB_PX)).toBeLessThanOrEqual(RAID_MENU_LOADOUT_W - 2 * MENU_PAD_X);
-    for (const t of [LOADOUT_EN.customTitle, LOADOUT_EN.defaultTitle]) expect(textWidthPx(t, RAID_MENU_LOADOUT_PX)).toBeLessThanOrEqual(RAID_MENU_LOADOUT_W - 2 * MENU_PAD_X);
-    expect(RAID_MENU_ARROW_PX).toBeGreaterThan(0);
+    // 「装備: カスタム」の 2 行目（殴り込みで効く 3 品の短い名。入り切らなければ +N）とデフォルトの 2 行目
+    const inner = RAID_MENU_LOADOUT_W - 2 * 12;
+    const sub = loadoutSubEn(['engine_tuned', 'smoke_large', 'torp_mk13'].map((id) => STORE_SHORT_EN[id]!), RAID_MENU_LOADOUT_SUB_MAX_PX, RAID_MENU_LOADOUT_SUB_PX);
+    for (const t of [LOADOUT_EN.defaultSub, sub]) expect(fitPx(t, RAID_MENU_LOADOUT_SUB_PX, inner), t).toBeGreaterThanOrEqual(16);
+    for (const t of [LOADOUT_EN.customTitle, LOADOUT_EN.defaultTitle]) expect(textWidthPx(t, RAID_MENU_LOADOUT_PX)).toBeLessThanOrEqual(inner);
   });
 });
 
@@ -537,9 +469,10 @@ describe('英語の表（i18n/en/raid・store）と呼ぶ側', () => {
     expect(store).toContain('t !== null ? storeDockSwitchAction(e, t) : alt ? storeRefitAction(s, alt) : storeEntryAction(s, e, progress)');
     expect(src('ui/store-raid-parts.ts')).toContain('const st = isEn() ? storeEntryStateEn(s, e, NONE) : storeEntryState(s, e, NONE);');
     expect(src('ui/store-raid-view.ts')).toContain('const v = isEn() ? raidInfoOfEn(o) : raidInfoOf(o);');
-    const menu = src('scenes/raid-menu-scene.ts');
-    expect(menu).toContain('isEn() ? raidStageEn(v, raidStageNameEn(this.rules, v)) : raidStageJa(v, raidStageNameJa(this.rules, v))');
-    expect(menu).toContain('RaidMenuScene.put(this.stageCard?.sub, sub, inner);');
+    const info = src('ui/raid-menu-info.ts'); // v0.13.11: 面の中身は ui/raid-menu-info
+    expect(info).toContain('isEn() ? raidStageNameEn(this.rules, n) : raidStageNameJa(this.rules, n)');
+    expect(info).toContain('isEn() ? raidEscortsEn(sg) : raidEscortsJa(sg)');
+    expect(src('scenes/raid-menu-scene.ts')).toContain('this.desc.set(pick(RAID_DOCTRINE_DESC_JA, RAID_DOCTRINE_DESC_EN)');
     // 英語の札の欄は日本語の札と同じ形（並べる側は 1 つの型）
     expect(Object.keys(storeEntriesOfEn(gameData, 'gear')[0]!).sort()).toEqual(Object.keys(storeEntriesOf(gameData, 'gear')[0]!).sort());
     expect(RAID.RAID_EN_KEYS.flagships.length).toBeGreaterThanOrEqual(5);

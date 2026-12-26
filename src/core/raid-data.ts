@@ -10,7 +10,7 @@ import { isMoonPhase, type MoonPhase } from './visibility';
 
 /**
  * 艦隊の全体方針（v0.10.0 S0b。ユーザーの決め U-A3: 方針は隊ごとでなく艦隊に 1 つ。どの隊がどの役かは方針が割り振る＝core/raid-doctrine）の番号（data の doctrines.enabled の語と同じ順）:
- * 強襲（全隊）・陽動＋奇襲（1 隊が陽動・ほかは奇襲）・包囲連携（両方の正横へ分かれてそろって撃つ）・波状攻撃（左右から間を置いて 1 隊ずつ）・自動（戦力と状況で選ぶ）
+ * 強襲（全隊）・陽動＋奇襲（1 隊が陽動・ほかは奇襲）・包囲連携（両方の正横へ分かれてそろって撃つ）・波状攻撃（味方の側から横に並んだ波が前後に重なって寄る＝core/raid-waves。v0.13.13）・自動（戦力と状況で選ぶ）
  */
 export const RAID_DOCTRINE_ASSAULT = 0;
 export const RAID_DOCTRINE_DECOY_STEALTH = 1;
@@ -19,11 +19,12 @@ export const RAID_DOCTRINE_WAVES = 3;
 export const RAID_DOCTRINE_AUTO = 4;
 export const RAID_DOCTRINE_IDS = ['assault', 'decoy_stealth', 'envelop', 'waves', 'auto'] as const;
 export type RaidDoctrineId = (typeof RAID_DOCTRINE_IDS)[number];
-/** 隊の役（方針が割り振る内側の値。人は選ばない）: 強襲・奇襲・陽動・側面（包囲連携と波状攻撃の隊＝割り当てられた正横へ静かに回り、合図で全速で寄って撃つ） */
+/** 隊の役（方針が割り振る内側の値。人は選ばない）: 強襲・奇襲・陽動・側面（包囲連携の隊＝割り当てられた正横へ静かに回り、合図で全速で寄って撃つ）・波（波状攻撃の隊＝core/raid-waves） */
 export const RAID_ROLE_ASSAULT = 0;
 export const RAID_ROLE_STEALTH = 1;
 export const RAID_ROLE_DECOY = 2;
 export const RAID_ROLE_FLANK = 3;
+export const RAID_ROLE_WAVE = 4;
 
 export interface RaidStation { readonly bearingDeg: number; readonly rangeM: number }
 export interface RaidEscortRule { readonly enemyId: string; readonly station: RaidStation }
@@ -71,8 +72,10 @@ export interface RaidRules {
       readonly separationM: number; readonly separationMps: number;
     };
     readonly decoy: { readonly orbitM: number; readonly orbitBandM: number; readonly orbitCorrectDeg: number; readonly loiterArcDeg: number; readonly zigzagDeg: number; readonly zigzagS: number; readonly flashRevealM: number; readonly flashHoldS: number; readonly attackWhenAlone: boolean; readonly minBoats: number };
-    readonly flank: { readonly standoffM: number; readonly fireRangeM: number; readonly envelopWaitMaxS: number; readonly waveIntervalS: number; readonly waveWindowS: number };
-    readonly auto: { readonly decoyMinSquads: number; readonly assaultBelowS: number; readonly envelopMinEscorts: number; readonly switchDetectedS: number; readonly switchTo: RaidDoctrineId };
+    readonly flank: { readonly standoffM: number; readonly fireRangeM: number; readonly envelopWaitMaxS: number };
+    /** v0.13.13: 波状攻撃（縦深の波）の値（core/raid-waves の頭） */
+    readonly waves: { readonly waveSize: number; readonly standoffM: number; readonly frontFireRangeM: number; readonly fireRangeM: number; readonly intervalS: number; readonly frontLaneDeg: number; readonly spreadDeg: number; readonly crossDeg: number; readonly screenSmokeM: number; readonly keepDeg: number; readonly aimInsideFrac: number; readonly minClosingFrac: number };
+    readonly auto: { readonly decoyMinSquads: number; readonly assaultBelowS: number; readonly envelopMinEscorts: number; readonly wavesMinSquads: number; readonly wavesMinFleetKt: number; readonly wavesMaxEscorts: number; readonly wavesCruiserFrom: number; readonly wavesCruiserMaxEscorts: number; readonly wavesMinLeftS: number; readonly switchDetectedS: number; readonly switchTo: RaidDoctrineId };
     /** v0.10.3 IP2: 夜明けの締め切り（寄る前の隊が、全速で撃つ距離まで寄る秒 × approachFactor ＋ 魚雷の走る秒 ＋ marginS を夜明けまでの残りが切れば突撃。core/raid-deadline） */
     readonly deadline: { readonly approachFactor: number; readonly marginS: number };
   };
@@ -143,13 +146,14 @@ const KEYS = {
   root: ['$schema_note', 'version', 'sea', 'player', 'doctrines', 'enemy', 'stages', 'endless', 'allies', 'damage', 'sim'],
   sea: ['width_m', 'height_m', 'moon', 'duration_s', 'exit_margin_m', 'sink_s', 'source'],
   player: ['boat_id', 'torpedo_id', 'squads_max', 'boats_per_squad', 'squads_start', 'start_x_m', 'start_y_m', 'start_heading_deg', 'column_gap_m', 'follow_gain_per_s', 'follow_slack_m', 'fire_align_deg', 'ai_extinguish_s', 'smoke_pool', 'source'],
-  doctrines: ['enabled', 'withdraw_speed01', 'attack_window_s', 'aim_error_full_deg', 'aim_error_silent_deg', 'assault', 'stealth', 'decoy', 'flank', 'auto', 'deadline', 'source'],
+  doctrines: ['enabled', 'withdraw_speed01', 'attack_window_s', 'aim_error_full_deg', 'aim_error_silent_deg', 'assault', 'stealth', 'decoy', 'flank', 'waves', 'auto', 'deadline', 'source'],
   assault: ['fire_range_m', 'source'],
   stealth: ['standoff_m', 'arc_step_deg', 'arrive_deg', 'arrive_ahead_deg', 'arrive_band_m', 'quiet_m', 'silent_speed_frac', 'fire_range_m', 'blown_fire_range_m', 'side_flip_cos', 'side_flip_hold_s', 'circle_keep_deg', 'hold_gain_per_s', 'hold_ahead_m', 'hold_keep_deg', 'hold_regrip_s', 'run_in_turn_deg', 'wave_size', 'waves_max', 'lane_spacing_m', 'separation_m', 'separation_mps', 'source'],
   decoy: ['orbit_m', 'orbit_band_m', 'orbit_correct_deg', 'loiter_arc_deg', 'zigzag_deg', 'zigzag_s', 'flash_reveal_m', 'flash_hold_s', 'attack_when_alone', 'min_boats', 'source'],
-  flank: ['standoff_m', 'fire_range_m', 'envelop_wait_max_s', 'wave_interval_s', 'wave_window_s', 'source'],
+  flank: ['standoff_m', 'fire_range_m', 'envelop_wait_max_s', 'source'],
+  waves: ['wave_size', 'standoff_m', 'front_fire_range_m', 'fire_range_m', 'interval_s', 'front_lane_deg', 'spread_deg', 'cross_deg', 'screen_smoke_m', 'keep_deg', 'aim_inside_frac', 'min_closing_frac', 'source'],
   deadline: ['approach_factor', 'margin_s', 'source'],
-  auto: ['decoy_min_squads', 'assault_below_s', 'envelop_min_escorts', 'switch_detected_s', 'switch_to', 'source'],
+  auto: ['decoy_min_squads', 'assault_below_s', 'envelop_min_escorts', 'waves_min_squads', 'waves_min_fleet_kt', 'waves_max_escorts', 'waves_cruiser_from', 'waves_cruiser_max_escorts', 'waves_min_left_s', 'switch_detected_s', 'switch_to', 'source'],
   enemy: ['start', 'jitter', 'station_gain_per_s', 'station_slack_m', 'retarget_ratio', 'turn_away_m', 'shell_pool', 'open_fire_s', 'ship_fire', 'torpedo_attack', 'air', 'source'],
   shipFire: ['priority_gun_ids', 'shell_pool', 'ally_floor_ratio', 'ally_main_hits', 'source'],
   torpedoAttack: ['ship_ids', 'torpedo_id', 'torpedoes', 'salvo', 'salvo_gap_s', 'fire_range_m', 'spread_deg', 'aim_error_deg', 'tube_arc_deg', 'tube_positions', 'hits_to_sink_ally', 'source'],
@@ -274,6 +278,7 @@ export function raidRulesFromData(raw: unknown): RaidRules {
   const st = block(po, 'stealth', KEYS.stealth, 'doctrines.stealth');
   const de = block(po, 'decoy', KEYS.decoy, 'doctrines.decoy');
   const fk = block(po, 'flank', KEYS.flank, 'doctrines.flank');
+  const wv = block(po, 'waves', KEYS.waves, 'doctrines.waves');
   const au = block(po, 'auto', KEYS.auto, 'doctrines.auto');
   const dl = block(po, 'deadline', KEYS.deadline, 'doctrines.deadline');
   if (typeof de['attack_when_alone'] !== 'boolean') bad('doctrines.decoy.attack_when_alone は真偽');
@@ -321,8 +326,9 @@ export function raidRulesFromData(raw: unknown): RaidRules {
         wavesMax: num(st, 'waves_max', 'doctrines.stealth', 1, 8, true), laneSpacingM: num(st, 'lane_spacing_m', 'doctrines.stealth', 0), separationM: num(st, 'separation_m', 'doctrines.stealth', 0), separationMps: num(st, 'separation_mps', 'doctrines.stealth', 0),
       },
       decoy: { orbitM: pos(de, 'orbit_m', 'doctrines.decoy'), orbitBandM: pos(de, 'orbit_band_m', 'doctrines.decoy'), orbitCorrectDeg: num(de, 'orbit_correct_deg', 'doctrines.decoy', 0, 89), loiterArcDeg: num(de, 'loiter_arc_deg', 'doctrines.decoy', 1, 90), zigzagDeg: num(de, 'zigzag_deg', 'doctrines.decoy', 0, 80), zigzagS: pos(de, 'zigzag_s', 'doctrines.decoy'), flashRevealM: num(de, 'flash_reveal_m', 'doctrines.decoy', 0), flashHoldS: num(de, 'flash_hold_s', 'doctrines.decoy', 0), attackWhenAlone: de['attack_when_alone'] as boolean, minBoats: num(de, 'min_boats', 'doctrines.decoy', 1, 4, true) },
-      flank: { standoffM: pos(fk, 'standoff_m', 'doctrines.flank'), fireRangeM: pos(fk, 'fire_range_m', 'doctrines.flank'), envelopWaitMaxS: pos(fk, 'envelop_wait_max_s', 'doctrines.flank'), waveIntervalS: num(fk, 'wave_interval_s', 'doctrines.flank', 0), waveWindowS: num(fk, 'wave_window_s', 'doctrines.flank', 0) },
-      auto: { decoyMinSquads: num(au, 'decoy_min_squads', 'doctrines.auto', 2, 99, true), assaultBelowS: num(au, 'assault_below_s', 'doctrines.auto', 0), envelopMinEscorts: num(au, 'envelop_min_escorts', 'doctrines.auto', 1, 99, true), switchDetectedS: num(au, 'switch_detected_s', 'doctrines.auto', 0), switchTo: switchTo as RaidDoctrineId },
+      flank: { standoffM: pos(fk, 'standoff_m', 'doctrines.flank'), fireRangeM: pos(fk, 'fire_range_m', 'doctrines.flank'), envelopWaitMaxS: pos(fk, 'envelop_wait_max_s', 'doctrines.flank') },
+      waves: { waveSize: num(wv, 'wave_size', 'doctrines.waves', 1, 8, true), standoffM: pos(wv, 'standoff_m', 'doctrines.waves'), frontFireRangeM: pos(wv, 'front_fire_range_m', 'doctrines.waves'), fireRangeM: pos(wv, 'fire_range_m', 'doctrines.waves'), intervalS: num(wv, 'interval_s', 'doctrines.waves', 0), frontLaneDeg: num(wv, 'front_lane_deg', 'doctrines.waves', 0, 90), spreadDeg: num(wv, 'spread_deg', 'doctrines.waves', 0, 150), crossDeg: num(wv, 'cross_deg', 'doctrines.waves', 0, 90), screenSmokeM: num(wv, 'screen_smoke_m', 'doctrines.waves', 0), keepDeg: num(wv, 'keep_deg', 'doctrines.waves', 0, 180), aimInsideFrac: num(wv, 'aim_inside_frac', 'doctrines.waves', 0.1, 1), minClosingFrac: num(wv, 'min_closing_frac', 'doctrines.waves', 0.05, 1) },
+      auto: { decoyMinSquads: num(au, 'decoy_min_squads', 'doctrines.auto', 2, 99, true), assaultBelowS: num(au, 'assault_below_s', 'doctrines.auto', 0), envelopMinEscorts: num(au, 'envelop_min_escorts', 'doctrines.auto', 1, 99, true), wavesMinSquads: num(au, 'waves_min_squads', 'doctrines.auto', 2, 99, true), wavesMinFleetKt: num(au, 'waves_min_fleet_kt', 'doctrines.auto', 0), wavesMaxEscorts: num(au, 'waves_max_escorts', 'doctrines.auto', 0, 99, true), wavesCruiserFrom: num(au, 'waves_cruiser_from', 'doctrines.auto', 1, 99, true), wavesCruiserMaxEscorts: num(au, 'waves_cruiser_max_escorts', 'doctrines.auto', 0, 99, true), wavesMinLeftS: num(au, 'waves_min_left_s', 'doctrines.auto', 0), switchDetectedS: num(au, 'switch_detected_s', 'doctrines.auto', 0), switchTo: switchTo as RaidDoctrineId },
       deadline: { approachFactor: num(dl, 'approach_factor', 'doctrines.deadline', 1, 4), marginS: num(dl, 'margin_s', 'doctrines.deadline', 0) },
     },
     enemy: {

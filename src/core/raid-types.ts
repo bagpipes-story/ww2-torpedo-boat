@@ -273,6 +273,8 @@ export interface RaidSquad {
   /** 側面の役: 割り当てられた正横の印（割り振った時の旗艦の哨戒の針路から ±1 × 90°。左右の数を数える。着く点は sideDeg）と、寄ってよい合図が出たか */
   flankSign: number;
   released: boolean;
+  /** v0.13.13: 波状攻撃の波の番号（0 が前の波・-1 は未定。core/raid-waves が割り振る。released は波の合図も兼ねる・sideDeg は寄る方位） */
+  wave: number;
   /** 寄っている間に見つかっている続きの実秒（自動が方針を替える判断） */
   detectedForS: number;
   /** 煙の玉が残っている（煙幕の遮りの走査を飛ばす旗） */
@@ -477,11 +479,14 @@ export interface RaidWorld {
   /** 艦隊の之字運動: 今の振りの向き（±1）と次に振るまでの実秒 */
   zigSign: number;
   zigLeftS: number;
-  /** 艦隊の全体方針（RAID_DOCTRINE_*。raidSetDoctrine が書く）と、自動が今選んでいる方針・包囲連携の最初の隊が着いた秒・波状攻撃の前の合図の秒 */
+  /** 艦隊の全体方針（RAID_DOCTRINE_*。raidSetDoctrine が書く）と、自動が今選んでいる方針・包囲連携の最初の隊が着いた秒・波状攻撃の波が最後に撃ち始めた秒 */
   doctrine: number;
   autoPick: number;
   flankReadyS: number;
   waveLastS: number;
+  /** v0.13.13: 波状攻撃の軸（旗艦から見た味方の側の方位。NaN は未定）と、前の波が撃った後に横切る向き（±1。0 は未定。波のみなが同じ向き） */
+  waveAxisDeg: number;
+  waveTurnSign: number;
   /** v0.10.3 IP2: 夜明けの締め切りで初めて隊を突撃させた秒（NaN はまだ。core/raid-deadline。systems/raid-battle が出来事の行で 1 回知らせる） */
   dawnRushS: number;
   nowS: number;

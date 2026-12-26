@@ -235,6 +235,9 @@ export function validateRaid(data: GameData): RaidRules {
   if (!(po.decoy.orbitM + po.decoy.orbitBandM <= po.decoy.flashRevealM)) bad('V-G4', 'doctrines.decoy は orbit_m + orbit_band_m ≤ flash_reveal_m（輪の上の閃光が見える）');
   if (!(po.decoy.orbitM - po.decoy.orbitBandM > r.enemy.turnAwayM)) bad('V-G4', 'doctrines.decoy の輪（orbit_m − orbit_band_m）は enemy.turn_away_m の外（旗艦を逃がさずに目だけ引く）');
   if (!(po.flank.standoffM > r.enemy.turnAwayM && po.flank.fireRangeM < po.flank.standoffM)) bad('V-G4', 'doctrines.flank は fire_range_m < standoff_m で、standoff_m は enemy.turn_away_m の外');
+  // v0.13.13: 波状攻撃は前の波が遠め・後ろの波が近くで撃ち、待つ円は旗艦が逃げ始める距離の外（待つ波が旗艦を逃がさない）
+  const wv = po.waves;
+  if (!(wv.fireRangeM < wv.frontFireRangeM && wv.frontFireRangeM < wv.standoffM && wv.standoffM > r.enemy.turnAwayM && wv.frontFireRangeM <= torpRange)) bad('V-G4', 'doctrines.waves は fire_range_m < front_fire_range_m < standoff_m で、standoff_m は enemy.turn_away_m の外・魚雷の射程の内');
   if (!(po.aimErrorSilentDeg <= po.aimErrorFullDeg)) bad('V-G4', 'doctrines.aim_error_silent_deg は aim_error_full_deg 以下');
   // V-G5（1 面だけ）
   const s1 = r.stages[0]!;
@@ -271,6 +274,15 @@ export function validateRaid(data: GameData): RaidRules {
     if (a.winMaxPct === null || b.winMaxPct === null || a.winMinPct === null || b.winMinPct === null) bad('V-G6', `stages[${i - 1}]・stages[${i}] の target_win_pct が無い`);
     else if (!(b.winMaxPct < a.winMaxPct && b.winMinPct < a.winMinPct)) bad('V-G6', `stages[${i}].target_win_pct は前の面より低い（面ごとに難しくなる）`);
   }
+  // V-G4（帯の編成が確かめられてから。v0.13.13）: 自動が波状攻撃を選ぶ条件。標準の戦力（帯と面の狙いを測る編成の一番多い隊）でも最後の手作りの面（11 面からの伸びの基）でも選ばない＝帯・面の狙い・
+  // 11 面からの曲線・友軍艦の装備の較正は前の自動のまま。強襲を選ぶ残りの秒より長い
+  const au = po.auto;
+  const bandSquads = Math.max(...r.bands.map((b) => b.squads));
+  const lastEscorts = r.stages[r.stages.length - 1]!.escorts.length;
+  if (!(au.wavesMinSquads > bandSquads)) bad('V-G4', `doctrines.auto.waves_min_squads は帯の編成の隊（${bandSquads}）より多い`);
+  if (!(au.wavesMaxEscorts < lastEscorts)) bad('V-G4', `doctrines.auto.waves_max_escorts は最後の手作りの面の護衛（${lastEscorts} 隻）より少ない`);
+  if (!(au.wavesCruiserMaxEscorts <= au.wavesMaxEscorts)) bad('V-G4', 'doctrines.auto.waves_cruiser_max_escorts は waves_max_escorts 以下');
+  if (!(au.wavesMinLeftS > au.assaultBelowS && au.wavesMinLeftS < r.sea.durationS)) bad('V-G4', 'doctrines.auto.waves_min_left_s は assault_below_s より長く、sea.duration_s より短い');
   // V-G7
   getTorpedoDefenseParams(data);
   const last = r.stages[r.stages.length - 1]!;

@@ -1,10 +1,9 @@
 // 殴り込みモード（v0.10.3 IP2）の味方の隊の動きの直し。実機のユーザーの感想（2026-12-08）「味方の艇の動きが固まりすぎる時が散見されるのと、行動が遅くて魚雷撃たずに夜明けになることが
 // ありました。もう少し賢く作戦行動できないでしょうか？」: 同じ側で待つ隊は筋に分かれる（core/raid-station の raidLaneDeg）・筋へ向かう途中も近づけば離れる・奇襲の波は多くても 2 つ・
-// 波状攻撃の間は隊が多いほど短い・夜明けに間に合わなくなる待っている隊は突撃する（core/raid-deadline）・突撃は出来事の行で 1 回知らせる。
+// 夜明けに間に合わなくなる待っている隊は突撃する（core/raid-deadline）・突撃は出来事の行で 1 回知らせる。
 import { describe, expect, it } from 'vitest';
 import { RAID_DOCTRINE_DECOY_STEALTH, RAID_ROLE_ASSAULT, RAID_ROLE_DECOY, RAID_ROLE_FLANK, RAID_ROLE_STEALTH } from '../src/core/raid-data';
 import { stepRaidDeadline, raidDawnLate } from '../src/core/raid-deadline';
-import { raidWavesIntervalS } from '../src/core/raid-doctrine';
 import { RAID_EV_DAWN_RUSH } from '../src/core/raid-events';
 import { raidStealthWaveSize } from '../src/core/raid-policy';
 import { raidLaneDeg } from '../src/core/raid-station';
@@ -122,7 +121,7 @@ describe('筋（core/raid-station の raidLaneDeg）', () => {
   }, 120_000);
 });
 
-describe('奇襲の波と波状攻撃の間（core/raid-policy・core/raid-doctrine）', () => {
+describe('奇襲の波（core/raid-policy）', () => {
   it('奇襲の 1 波: 4 隊（奇襲 3）までは wave_size・8 隊（奇襲 7）は 4 隊＝波は waves_max（2）まで', () => {
     expect(st.wavesMax).toBe(2);
     for (const [squads, size] of [[2, st.waveSize], [3, st.waveSize], [4, st.waveSize], [6, 3], [8, 4]] as const) {
@@ -134,16 +133,6 @@ describe('奇襲の波と波状攻撃の間（core/raid-policy・core/raid-doctr
       expect(raidStealthWaveSize(w), `${squads} 隊`).toBe(size);
       expect(Math.ceil(stealth / raidStealthWaveSize(w))).toBeLessThanOrEqual(st.wavesMax);
     }
-  });
-
-  it('波状攻撃の間: 4 隊までは wave_interval_s（25 秒）・8 隊は wave_window_s ÷ 7', () => {
-    const w4 = raidWorld(4, 0, 'waves', 1);
-    raidRun(w4, 1, () => undefined);
-    expect(raidWavesIntervalS(w4)).toBe(fk.waveIntervalS);
-    const w8 = raidWorld(8, 0, 'waves', 1);
-    raidRun(w8, 1, () => undefined);
-    expect(raidWavesIntervalS(w8)).toBeCloseTo(fk.waveWindowS / 7, 9);
-    expect(raidWavesIntervalS(w8)).toBeLessThan(fk.waveIntervalS);
   });
 });
 

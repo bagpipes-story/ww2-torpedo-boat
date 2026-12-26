@@ -52,7 +52,7 @@
    "BRIEF_NOTE_LABEL_JA": "27c56442d7c765ae",
    "BRIEF_SORTIE_JA": "659584ed968f7afc",
    "BRIEF_SORTIE_WAIT_JA": "222056b305327842",
-   "PAUSE_NOTE_JA": "f4e26f90ad9765ee",
+   "PAUSE_NOTE_JA": "235b36668e163fdb",
    "PAUSE_QUIT_JA": "1f5daed14e96ac9d",
    "PAUSE_QUIT_SUB_JA": "443d2dd38dd4cb5a",
    "PAUSE_RESUME_JA": "d0d373ede88f8892",
@@ -88,6 +88,14 @@
    "OBJECTIVE_FAIL_JA": "20da174fb7103859",
    "OBJECTIVE_TAG_JA": "7c04b8d70627eb83"
   },
+  "config/pause-config.ts": {
+   "PAUSE_CELL_JA": "3886d81c80d51ad0",
+   "PAUSE_CHART_JA": "ae77c21893e88bcd",
+   "PAUSE_DOCTRINE_NOTE_JA": "5082f9147a51758f",
+   "PAUSE_MAP_JA": "b9302d20f687bf62",
+   "PAUSE_TAG_JA": "0d8cd5a52683d275",
+   "PAUSE_UNIT_JA": "28163518438a2d92"
+  },
   "config/pt-config.ts": {
    "PT_NAME_DEFAULT_JA": "82810830a98c7b9a",
    "PT_SUNK_DEFAULT_JA": "a81fc35b015a95af"
@@ -101,8 +109,7 @@
   },
   "config/raid-hud-config.ts": {
    "RAID_NEXT_JA": "194c0cb02db5e366",
-   "RAID_PAUSE_DOCTRINE_LABEL_JA": "2661b652af86dc33",
-   "RAID_PAUSE_NOTE_JA": "77384aaa6ac50fe6",
+   "RAID_PAUSE_NOTE_JA": "44b4dda071fa35d4",
    "RAID_PAUSE_QUIT_JA": "ebba81000575c4f6",
    "RAID_PAUSE_QUIT_SUB_JA": "27f184f81fab0c8e",
    "RAID_RETRY_JA": "65dca7376cf1fec9",
@@ -110,12 +117,19 @@
   },
   "config/raid-menu-config.ts": {
    "RAID_MENU_BACK_JA": "708503817413818c",
-   "RAID_MENU_DOCTRINE_LABEL_JA": "090bc8df46d7612c",
-   "RAID_MENU_LEAD_JA": "8b813283fc32b715",
+   "RAID_MENU_DECOY_JA": "959e0bb4f930c715",
+   "RAID_MENU_DOCTRINE_LABEL_JA": "eea845d8b2c54940",
+   "RAID_MENU_FLAGSHIP_JA": "74dc56f9a8c18c5a",
+   "RAID_MENU_LEAD_JA": "d5946a84dcbadfdd",
    "RAID_MENU_LOADOUT_DEFAULT_SUB_JA": "6e8b414390e3c010",
+   "RAID_MENU_NOT_WON_JA": "29ce1a869672dbc4",
+   "RAID_MENU_PLUS_JA": "4154e13a4057b565",
    "RAID_MENU_SORTIE_JA": "03e59b64d7661438",
+   "RAID_MENU_STAT_JA": "4007a45b4469cc36",
    "RAID_MENU_STORE_JA": "0505f329d84cf1e7",
-   "RAID_MENU_TITLE_JA": "28e9b55fa5579b33",
+   "RAID_MENU_THREAT_JA": "d0d8544de39a4fce",
+   "RAID_MENU_UNIT_JA": "a45c4acd241b9094",
+   "RAID_MENU_WON_JA": "71142a8cc5ff5adf",
    "TITLE_RAID_JA": "99a75b24ee8d0fd1"
   },
   "config/recon-hud-config.ts": {
@@ -352,6 +366,8 @@
   "ui/objective-specs.ts": {},
   "ui/patrol-lines.ts": {},
   "ui/patrol-result-lines.ts": {},
+  "ui/pause-mission.ts": "unimportable",
+  "ui/pause-status.ts": {},
   "ui/pt-chase-lines.ts": {},
   "ui/pt-gun-lines.ts": {},
   "ui/pt-lines.ts": {},
@@ -361,8 +377,9 @@
    "RAID_DOCTRINE_JA": "3870f59eaae94669"
   },
   "ui/raid-markers.ts": {},
+  "ui/raid-menu-info.ts": "unimportable",
   "ui/raid-menu-texts.ts": {
-   "RAID_DOCTRINE_DESC_JA": "068e1910c1028286"
+   "RAID_DOCTRINE_DESC_JA": "09d0459270d72986"
   },
   "ui/raid-panel.ts": "unimportable",
   "ui/recon-result.ts": {

@@ -1,24 +1,12 @@
-// 殴り込みの編成の画面の文の英語（v0.11.0 S6。ui/raid-menu-texts の日本語と同じ分かれ・同じ数の並び）。句は i18n/en/raid。呼ぶ側（scenes/raid-menu-scene）が isEn() ? 英語 : 日本語。
-import { RAID_MENU_EN, raidFlagshipClassEn } from '../i18n/en/raid';
+// 殴り込みの編成の画面の文の英語（v0.11.0 S6・v0.13.11 で作り直し。ui/raid-menu-texts の日本語と同じ分かれ・同じ数の並び）。句は i18n/en/raid。呼ぶ側が isEn() ? 英語 : 日本語。
+import type { RaidStageSetup } from '../core/raid-types';
+import { RAID_MENU_EN } from '../i18n/en/raid';
 import { RAID_ALLY_EN } from '../i18n/en/store';
-import { raidClockJa } from './raid-lines';
+import { raidEscortCounts } from './raid-menu-texts';
 
-/** 面の札の 2 行目: 「Flagship Fuso class (20 hits to sink) · 4 escorts · 12 kt · Dawn in 7:00」（護衛に戦艦がいれば「16 escorts (5 battleships)」） */
-export function raidStageSubEn(flagEnemyId: string, flagHitsToSink: number, escorts: number, fleetKt: number, durationS: number, escortBattleships = 0): string {
-  return RAID_MENU_EN.stageSub(raidFlagshipClassEn(flagEnemyId), flagHitsToSink, escorts, escortBattleships, Math.round(fleetKt), raidClockJa(durationS));
-}
+/** 艦種の短い語（core/raid-events の RAID_SHIP_CLASS_IDS の番号）と、2 隻からの形 */
+const CLASS_EN: readonly (readonly [one: string, many: string])[] = [['destroyer', 'destroyers'], ['light cruiser', 'light cruisers'], ['heavy cruiser', 'heavy cruisers'], ['battleship', 'battleships'], ['tender', 'tenders']];
+export const raidEscortsEn = (sg: Pick<RaidStageSetup, 'kits'>): string => raidEscortCounts(sg).map((x) => `${x.n} ${CLASS_EN[x.code]![x.n === 1 ? 0 : 1]}`).join(', ');
 
-/** 面の札の右: 勝った面（届いた面より前）は「Won」・届いた面は「Not won yet」 */
-export function raidStageStateEn(stage: number, reached: number): string {
-  return stage < reached ? RAID_MENU_EN.won : RAID_MENU_EN.notWon;
-}
-
-/** 隊の札「2 squads (6 boats)」・駆逐艦の札「1 destroyer」 */
-export function raidSquadsEn(squads: number, boatsPerSquad: number): string {
-  return RAID_MENU_EN.squads(squads, squads * boatsPerSquad);
-}
-
-/** 編成の段の見出し: 「Setup (owned: 1 squad · 0 destroyers)」。持っている補強は id から短い名を並べる・駆逐艦の追加装備は数だけ（v0.13.9。「+3 more」） */
-export function raidOwnedLabelEn(squads: number, destroyers: number, upgradeIds: readonly string[] = [], mixed = false, more = 0): string {
-  return RAID_MENU_EN.owned(squads, destroyers, upgradeIds.map((id) => RAID_ALLY_EN[id]?.short ?? id), mixed, more);
-}
+/** 持っている駆逐艦の補強（id から短い名） */
+export const raidUpgradeTailEn = (ids: readonly string[], more: number): string => RAID_MENU_EN.upgrades(ids.map((id) => RAID_ALLY_EN[id]?.short ?? id), more);

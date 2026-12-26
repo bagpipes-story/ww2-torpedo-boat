@@ -9,6 +9,7 @@
 // 壁の時計に依らない。seed の無い sortieSeed も同じ値）。決まった待ち（sleep）は使わない。
 // ストアを作り直した版（v0.13.7）を前の版と比べる時は SKIP_SCENES=Store NAME_DROP=store-art（store/*・brief-gear・raidmenu/own83 はストアを通る＝飛ばさなければそこで違いが出て、後の Briefing と編成の画面が比べられない。
 // ストアの画面そのものは en-sweep の store/*・raid-store-flow・tests/store-stage が見る）。
+// 編成と一時停止を作り直した版（v0.13.11・v0.13.12）を前の版と比べる時は SKIP_SCENES=RaidMenu,Pause（編成の画面は raid-flow・raid-store-flow・en-sweep の raidmenu/*、一時停止は en-sweep の pause/* が見る。再開した後の Mission と Hud はここで比べる）。
 // v0.13.6: Result だけは行の集まり（文の中身）を比べる（置き方は brief-result と en-sweep が見る）。
 // 件の組（各 W。既定 W=1280,1560）:
 //   title/*   Title: 何も無い端末（日本のタブは閉じている）・&unlock（米 → 日本 → 米）・&store=1&raidopen&points（左上のストアと殴り込み。届いた面は localStorage の写し）・
@@ -106,10 +107,12 @@ function sxInit(cfg) {
     /** 写す: running と（止まっていて見える）シーンの物。MUTATE は写す前に各シーンの最初の見えている Text に 'X' を足す */
     cap(point) {
       const g = window.__game;
+      const paused = cfg.skipScenes.includes('Pause') && g.scene.isActive('Pause');
       const keys = [];
       for (const s of g.scene.scenes) {
         const k = s.sys.settings.key;
         if (cfg.skipScenes.includes(k)) continue;
+        if (paused && (k === 'Hud' || k === 'RaidHud')) continue; // v0.13.12: 止めている間は HUD を隠す（SKIP_SCENES=Pause の時は止めた HUD を比べない。再開の後は比べる）
         if (g.scene.isActive(k) || (g.scene.isPaused(k) && g.scene.isVisible(k))) keys.push(k);
       }
       const nth = sx.caps++;

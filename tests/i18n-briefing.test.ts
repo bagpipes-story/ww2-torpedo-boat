@@ -9,7 +9,6 @@ import { hasHardVariant } from '../src/config/mission-data';
 import {
   BRF_BACK_PAD, BRF_BACK_PX, BRF_BACK_W, BRF_CTA_PX, BRF_CTA_WAIT_PX, BRF_HEAD_GAP, BRF_LABEL_PX, BRF_LOADOUT_PX, BRF_LOADOUT_SUB_PX, BRF_M, BRF_MIN_PX, BRF_RAIL_MIN, BRF_TAG_GAP, BRF_TAG_PAD, BRF_X,
 } from '../src/config/briefing-layout-config';
-import { EN_FIT_MIN_SCALE } from '../src/config/lang-config';
 import { setLang } from '../src/i18n/lang';
 import { AIM_LEVELS_EN, BRIEF_EN, BRIEF_LABELS_EN, BRIEF_TROPHY_EN, CHART_EN, ENEMIES_EN, RAID_EN, RISKS_EN } from '../src/i18n/en/briefing';
 import { MISSIONS_EN } from '../src/i18n/en/data-missions';
@@ -17,7 +16,6 @@ import { MARKER_EN } from '../src/i18n/en/hud';
 import { PAUSE_EN } from '../src/i18n/en/pause';
 import { RAID_DOCTRINE_EN } from '../src/i18n/en/raid';
 import { LOADOUT_EN, STORE_SHORT_EN } from '../src/i18n/en/store';
-import { EN_TITLE } from '../src/i18n/en/title';
 import { dateEn } from '../src/i18n/en/format';
 import { loadoutSubEn } from '../src/ui/store-texts';
 import { briefingCasesEn } from './briefing-en-kit';
@@ -28,12 +26,7 @@ const src = (f: string): string => readFileSync(join(__dirname, '..', 'src', f),
 const numConst = (file: string, name: string): number => Number(new RegExp(`export const ${name} = (\\d+);`).exec(src(file))![1]);
 const M = 'config/menu-config.ts';
 const MENU_PAD_X = numConst(M, 'MENU_PAD_X');
-const MENU_PRIMARY_W = numConst(M, 'MENU_PRIMARY_W');
-const MENU_SUB_PX = numConst(M, 'MENU_SUB_PX');
-const RESULT_BUTTON_PX = numConst(M, 'RESULT_BUTTON_PX');
-const PAUSE_NOTE_PX = numConst(M, 'PAUSE_NOTE_PX');
 const GAME_W = 1280;
-const HUD_MARGIN = 24;
 /** 英語の字（ASCII と · × — → ← − ✓ ° NBSP。← − は日本語の画面と同じ「← 任務一覧」「HP −20」の字） */
 const ALLOWED = /^[\x20-\x7e·×—→←−✓°\u00a0]*$/;
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -147,23 +140,10 @@ describe('英語の Briefing の置き方（v0.11.0 S2。v0.13.5 で出撃準備
   });
 });
 
-describe('英語の一時停止（v0.11.0 S2）', () => {
-  it('題の下の一言は画面の幅に入り、ボタンの文は 0.8 倍までの縮めで入る（字は 16 px 以上）', () => {
-    for (const t of [PAUSE_EN.note, PAUSE_EN.raidNote]) expect(textWidthPx(t, PAUSE_NOTE_PX), t).toBeLessThanOrEqual(GAME_W - 2 * HUD_MARGIN);
-    const inner = MENU_PRIMARY_W - 2 * MENU_PAD_X;
-    // MenuButton（再開・音・曲）は英語だけ 0.8 倍まで縮める。長押しのボタン（やめる）は縮めない＝そのままの幅で入る
-    for (const t of [PAUSE_EN.resume, EN_TITLE.soundOn, EN_TITLE.soundOff, EN_TITLE.musicOn, EN_TITLE.musicOff]) expect(textWidthPx(t, RESULT_BUTTON_PX) * EN_FIT_MIN_SCALE, t).toBeLessThanOrEqual(inner);
-    for (const t of [PAUSE_EN.quit, PAUSE_EN.raidQuit]) expect(textWidthPx(t, RESULT_BUTTON_PX), t).toBeLessThanOrEqual(inner);
-    for (const t of [PAUSE_EN.quitSub, PAUSE_EN.raidQuitSub]) expect(textWidthPx(t, MENU_SUB_PX), t).toBeLessThanOrEqual(inner);
-    for (const t of Object.values(PAUSE_EN)) expect(t).toMatch(ALLOWED);
-  });
-
-  it('殴り込みの全体方針の段（5 つのボタンに 0.8 倍までの縮めで左右 12 px を残して入る・見出しは画面の幅）', () => {
-    const PX = numConst('config/raid-hud-config.ts', 'RAID_PAUSE_DOCTRINE_PX');
-    const LABEL_PX = numConst('config/raid-hud-config.ts', 'RAID_PAUSE_DOCTRINE_LABEL_PX');
-    const GAP = numConst('config/raid-hud-config.ts', 'RAID_PAUSE_DOCTRINE_GAP');
-    const w = (GAME_W - 2 * 64 - 4 * GAP) / 5;
-    for (const t of RAID_DOCTRINE_EN) expect(textWidthPx(t, PX) * Math.max(EN_FIT_MIN_SCALE, Math.min(1, (w - 2 * MENU_PAD_X) / textWidthPx(t, PX))), t).toBeLessThanOrEqual(w - 2 * 12);
-    expect(textWidthPx(PAUSE_EN.doctrineLabel, LABEL_PX)).toBeLessThanOrEqual(GAME_W - 2 * 64);
+describe('英語の一時停止（v0.11.0 S2。置き方と字の収まりは tests/pause-view）', () => {
+  it('語は英語の字だけ', () => {
+    const words = (o: object): string[] => Object.values(o).flatMap((x): string[] => (typeof x === 'string' ? [x] : typeof x === 'object' && x !== null ? words(x) : []));
+    expect(words(PAUSE_EN).length).toBeGreaterThan(30);
+    for (const t of [...words(PAUSE_EN), PAUSE_EN.flag('Yamato class', 1), PAUSE_EN.flag('Yamato class', 0), PAUSE_EN.doctrine('Auto'), PAUSE_EN.chart.home('900'), PAUSE_EN.chart.detect('800'), PAUSE_EN.map.flag('900')]) expect(t).toMatch(ALLOWED);
   });
 });

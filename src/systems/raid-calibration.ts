@@ -81,13 +81,14 @@ export function raidStageChecks(rules: RaidRules, cells: ReadonlyMap<string, Rai
     prevBest = best;
     if (n <= rules.stages.length) {
       bestOther.push(RAID_DOCTRINE_IDS[bi]!);
-      if (wins[auto]! < best * RAID_AUTO_FLOOR) autoDecent = false;
+      // v0.13.14: 狙いの下限が 0% の面（10 面＝標準の戦力では勝てない面）は 400 夜に 1〜2 勝の数え違いで倍率が決まるので T2 に数えない（M の「どちらも 0%」と同じ扱い）
+      if (sg!.winMinPct !== 0 && wins[auto]! < best * RAID_AUTO_FLOOR) autoDecent = false;
       if (wins[auto]! < best) autoBestEverywhere = false;
     }
   }
   if (bestOther.length >= 2) {
     out.push({ id: 'T1', text: `一番良い方針（自動のほか）が面で替わる: ${bestOther.join(' → ')}`, ok: new Set(bestOther).size >= 2 });
-    out.push({ id: 'T2', text: `自動はどの面でも一番良い方針の ${RAID_AUTO_FLOOR} 倍以上`, ok: autoDecent });
+    out.push({ id: 'T2', text: `自動はどの面でも一番良い方針の ${RAID_AUTO_FLOOR} 倍以上（狙いの下限が 0% の面は数えない）`, ok: autoDecent });
     out.push({ id: 'T3', text: '自動がどの面でも一番、ではない', ok: !autoBestEverywhere });
   }
   return out;

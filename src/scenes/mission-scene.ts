@@ -19,16 +19,10 @@ import { getAimAssistLevels, getGameData, type GameData } from '../config/game-d
 import { sortieGameData } from '../config/custom-loadout';
 import { recordsHitKpi } from '../config/campaign-data';
 import {
-  BOAT_HIT_SHAKE_INTENSITY,
-  CAMERA_LOOK_AHEAD_M,
-  HIT_SHAKE_INTENSITY,
-  HIT_SHAKE_MS,
-  MISSION_END_DELAY_MS,
-  STORM_SLAM_SHAKE_INTENSITY,
-  STORM_SLAM_SHAKE_MS,
-  ZOOM_LERP,
+  BOAT_HIT_SHAKE_INTENSITY, CAMERA_LOOK_AHEAD_M, HIT_SHAKE_INTENSITY, HIT_SHAKE_MS, MISSION_END_DELAY_MS, STORM_SLAM_SHAKE_INTENSITY, STORM_SLAM_SHAKE_MS, ZOOM_LERP,
 } from '../config/ui-config';
 import type { BoatTelemetry } from '../core/boat-motion';
+import type { PauseMissionSource } from '../ui/pause-mission';
 import { startMissionInput, type InputState } from '../core/input-state';
 import { AIM_ASSIST_LEAD_MARKER_TIME, AIM_ASSIST_NONE, aimAssistLevelFor } from '../core/progress';
 import { dawnCallNeedS, updateReturnCalls, type MissionEndReason } from '../core/mission-flow';
@@ -186,6 +180,9 @@ export class MissionScene extends Phaser.Scene {
       this.debugRanges = undefined;
     });
   }
+
+  /** 一時停止の画面の中身の元（v0.13.12。読むだけ＝ui/pause-mission） */
+  get pauseSource(): PauseMissionSource { return { setup: this.world.setup, sortie: this.sortie, data: this.sortieData, telemetry: this.telemetry }; }
 
   override update(_time: number, delta: number): void {
     if (this.ended) return;

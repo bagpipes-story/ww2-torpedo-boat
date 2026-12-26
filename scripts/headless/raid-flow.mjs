@@ -74,15 +74,15 @@ try {
     const menu = window.__hl.active('RaidMenu');
     const before = window.__flow.texts('RaidMenu');
     const tapEnv = window.__flow.tap('RaidMenu', '包囲連携');
-    const tapLess = window.__flow.tap('RaidMenu', '◀', 468, 556);
+    const tapLess = window.__flow.tap('RaidMenu', '−');
     window.__flow.run(2, f);
     return { tapped, menu, before, tapEnv, tapLess, after: window.__flow.texts('RaidMenu') };
   }, F);
   check(m1.tapped && m1.menu, '「殴り込み」→ 編成の画面');
   // v0.13.1 S1 から駆逐艦の数の札「駆逐艦 2 隻」は無く、ドックの入り切り（題は艦の級「駆逐艦」）が手持ちの 2 つ（IP7-2c で直した。0cf6cbe でもこの ✗ が出ていた）
-  check(['1 面 前衛の艦隊', '未勝利', '4 隊（12 隻）', '編成（手持ち: 隊 4・駆逐艦 2 隻）'].every((s) => m1.before.includes(s)) && m1.before.filter((s) => s === '駆逐艦').length === 2, `編成の画面の初め: 1 面・手持ちの全部（${m1.before.filter((s) => /面|隊|駆逐艦/.test(s)).join(' / ')}）`);
+  check(['殴り込み 1 面', '前衛の艦隊', '未勝利', '魚雷艇 4 隊（12 隻）', '友軍艦 2 隻'].every((s) => m1.before.includes(s)) && m1.before.filter((s) => s === '駆逐艦').length === 2, `編成の画面の初め: 1 面・手持ちの全部（${m1.before.filter((s) => /面|隊|駆逐艦/.test(s)).join(' / ')}）`);
   check(m1.before.some((s) => s.startsWith('状況で選ぶ')), '初めの方針は自動（説明の文）');
-  check(m1.tapEnv && m1.tapLess && m1.after.includes('3 隊（9 隻）') && m1.after.some((s) => s.startsWith('隊が左右の正横へ分かれて回り込み')), '包囲連携を選び隊を 3 つに（説明と札が替わる）');
+  check(m1.tapEnv && m1.tapLess && m1.after.includes('魚雷艇 3 隊（9 隻） ・ 手持ち 4 隊') && m1.after.some((s) => s.startsWith('隊が左右へ分かれて旗艦の両側へ回り込み')), '包囲連携を選び隊を 3 つに（説明と札が替わる）');
   await shot(page, 'menu');
 
   // 3) 出撃: 選んだ値で戦闘（全体方針 包囲連携・3 隊・駆逐艦 2）
@@ -106,7 +106,7 @@ try {
     const doctrine = b.w.doctrine;
     return { paused, texts, tapped, doctrine };
   }, F);
-  check(p1.paused && p1.texts.includes('全体方針（替えると寄る前の隊から替わる）') && ['強襲', '陽動＋奇襲', '包囲連携', '波状攻撃', '自動'].every((s) => p1.texts.includes(s)), '一時停止: 全体方針の段（5 つ）');
+  check(p1.paused && p1.texts.includes('全体方針を替えると、まだ寄り始めていない隊から替わる') && ['強襲', '陽動＋奇襲', '包囲連携', '波状攻撃', '自動'].every((s) => p1.texts.includes(s)), '一時停止: 全体方針の段（5 つ）');
   check(p1.tapped && p1.doctrine === 0, '一時停止で「強襲」→ 全体方針が強襲に');
   check(p1.texts.includes('1 秒長押しで編成へ'), '一時停止の左下は「出撃をやめる」（1 秒長押しで編成へ）');
   await shot(page, 'pause');
@@ -141,7 +141,7 @@ try {
   if (won) check(n1.tapped && n1.fresh && n1.stage === 2 && n1.doctrine === 0 && n1.squads === 3, `次の面へ: 2 面・強襲・3 隊（${JSON.stringify(n1)}）`);
   else check(!n1.fresh, '負けた夜の「次の面へ」は押せない');
 
-  // 7) 一時停止の「出撃をやめる」→ 編成の画面（勝っていれば 1 面の札は「勝利済み」・▶ で 2 面へ）
+  // 7) 一時停止の「出撃をやめる」→ 編成の画面（勝っていれば 1 面の札は「勝利」・▶ で 2 面へ）
   const q1 = await page.evaluate((f) => {
     window.__game.scene.getScene('RaidHud').pause.open();
     window.__flow.run(30, f);
@@ -149,14 +149,14 @@ try {
     window.__flow.run(40, f);
     const menu = window.__hl.active('RaidMenu') && !window.__hl.active('Raid') && !window.__hl.active('RaidHud');
     const before = window.__flow.texts('RaidMenu');
-    const next = window.__flow.tap('RaidMenu', '▶', 140, 236);
+    const next = window.__flow.tap('RaidMenu', '▶');
     window.__flow.run(2, f);
     return { menu, before, next, after: window.__flow.texts('RaidMenu') };
   }, F);
   check(q1.menu, '一時停止の「出撃をやめる」→ 編成の画面（Raid と RaidHud は止まる）');
   if (won) {
-    check(q1.before.includes('勝利済み'), `編成の画面: 勝った面は「勝利済み」（${q1.before.filter((s) => /面/.test(s)).join(' / ')}）`);
-    check(q1.after.includes('2 面 厚い護衛') && q1.after.includes('未勝利'), '▶ で 2 面（未勝利）へ');
+    check(q1.before.includes('勝利'), `編成の画面: 勝った面は「勝利」（${q1.before.filter((s) => /面/.test(s)).join(' / ')}）`);
+    check(q1.after.includes('殴り込み 2 面') && q1.after.includes('厚い護衛') && q1.after.includes('未勝利'), '▶ で 2 面（未勝利）へ');
   }
   await shot(page, 'menu-after');
 

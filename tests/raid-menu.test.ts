@@ -1,40 +1,22 @@
-// 殴り込みモード（v0.10.1 S1b）の編成の画面（scenes/raid-menu-scene・config/raid-menu-config・ui/raid-menu-texts）と Title の入口（ui/title-corner・systems/raid-entry）と
+// 殴り込みモード（v0.10.1 S1b）の編成の画面の文と配線（scenes/raid-menu-scene・ui/raid-menu-texts。v0.13.11 で作り直した置き方と図は tests/raid-menu-view）と Title の入口（ui/title-corner・systems/raid-entry）と
 // 手持ちと初めの選びの規則（core/raid-progress の raidOwnedOf・raidMenuInitial）と結果の画面の配線（scenes/raid-scene・raid-hud-scene・ui/raid-end-panel）。
 // menu-config・game-config は DOM を読むので import しない（値はソースを読んで結ぶ＝tests/store-layout と同じ）。ui/raid-end-panel は計算したパスで読む。
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
-import {
-  RAID_MENU_DOCTRINE_DESC_PX, RAID_MENU_DOCTRINE_DESC_Y, RAID_MENU_DOCTRINE_LABEL_JA, RAID_MENU_DOCTRINE_LABEL_Y, RAID_MENU_DOCTRINE_PX, RAID_MENU_FORCE_LABEL_Y, RAID_MENU_FORCE_PX, RAID_MENU_LABEL_PX,
-  RAID_MENU_LEAD_JA, RAID_MENU_LEAD_PX, RAID_MENU_LEAD_Y, RAID_MENU_MARGIN, RAID_MENU_STAGE_STATE_PX, RAID_MENU_STAGE_SUB_PX, RAID_MENU_STAGE_TITLE_PX,
-  RAID_MENU_TITLE_X, raidMenuBackRect, raidMenuDescWrap, raidMenuDoctrineRect, raidMenuForceRects, raidMenuSortieRect,
-  raidMenuLoadoutRect, raidMenuStageRects, raidMenuStoreRect, type RaidMenuRect,
-} from '../src/config/raid-menu-config';
 import { validateRaid } from '../src/config/raid-data';
 import { RAID_DOCTRINE_IDS } from '../src/core/raid-data';
 import { RAID_PROGRESS_DEFAULT, parseRaidProgress, raidMenuInitial, raidOwnedOf, type RaidEndNote } from '../src/core/raid-progress';
-import { mpsToKt } from '../src/core/units';
 import { raidStageSetup } from '../src/systems/raid-setup';
-import { RAID_DOCTRINE_JA, raidEndPanelLines, raidStageJa } from '../src/ui/raid-lines';
+import { raidEndPanelLines } from '../src/ui/raid-lines';
 import {
-  RAID_DOCTRINE_DESC_JA, raidDoctrineIndexOf, raidEnemyNameJa, raidEscortBattleships, raidOwnedLabelJa, raidSquadsJa, raidStageStateJa, raidStageSubJa, raidTitleSubJa,
+  RAID_DOCTRINE_DESC_JA, raidDoctrineIndexOf, raidEnemyNameJa, raidEscortCounts, raidEscortsJa, raidTitleSubJa, raidUpgradeTailJa,
 } from '../src/ui/raid-menu-texts';
-import { textWidthPx } from './pt-ui-kit';
 import { RAID_SETUP, raidWorld } from './raid-kit';
 
 const src = (f: string): string => readFileSync(join(__dirname, '..', 'src', f), 'utf8');
-const numConst = (file: string, name: string): number => Number(new RegExp(`export const ${name} = (\\d+);`).exec(src(file))![1]);
-const HUD_MARGIN = numConst('config/game-config.ts', 'HUD_MARGIN');
-const MENU_PAD_X = numConst('config/menu-config.ts', 'MENU_PAD_X');
-const HUD_FONT_DEBUG_PX = numConst('config/ui-config.ts', 'HUD_FONT_DEBUG_PX');
-const WIDTHS: number[] = [];
-for (let w = 1280; w <= 1584; w += 8) WIDTHS.push(w);
-const H = 720;
-const LINE_H = 1.25;
 const RULES = validateRaid(gameData);
-const overlap = (a: RaidMenuRect, b: RaidMenuRect): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-const inside = (r: RaidMenuRect, w: number): boolean => r.x >= HUD_MARGIN && r.x + r.w <= w - HUD_MARGIN && r.y >= 0 && r.y + r.h <= H;
 
 describe('Title の「殴り込み」の入口（ui/title-corner。置き場と字の収まりは tests/title-layout）', () => {
   it('配線（ソース）: 開いている端末だけ（13 任務の達成＝ストアと同じ条件か ?debug&raidopen）・編成の画面へは {}・Title は作った入口を SHUTDOWN で壊す', () => {
@@ -46,67 +28,13 @@ describe('Title の「殴り込み」の入口（ui/title-corner。置き場と�
   });
 });
 
-describe('編成の画面の置き方（config/raid-menu-config）', () => {
-  it('論理幅 1,280〜1,584 の全部: 物はみな画面の内・互いに重ならず・字の段は物と重ならない', () => {
-    for (const w of WIDTHS) {
-      const s = raidMenuStageRects(w);
-      const f0 = raidMenuForceRects(0);
-      const f1 = raidMenuForceRects(1);
-      const n = RAID_DOCTRINE_IDS.length;
-      // v0.10.2 の「味方を足す」・v0.10.3 の左下の「装備」（どちらもストアが開いている端末だけ）も重ならない
-      const rects: RaidMenuRect[] = [
-        raidMenuBackRect(w), s.prev, s.card, s.next, ...Array.from({ length: n }, (_, i) => raidMenuDoctrineRect(i, n, w)), f0.prev, f0.card, f0.next, f1.prev, f1.card, f1.next, raidMenuSortieRect(w),
-        raidMenuStoreRect(w), raidMenuLoadoutRect(w),
-      ];
-      for (const [i, r] of rects.entries()) {
-        expect(inside(r, w), `${w} ${i}`).toBe(true);
-        for (let j = i + 1; j < rects.length; j++) expect(overlap(r, rects[j]!), `${w} ${i}×${j}`).toBe(false);
-      }
-      // 字の段（見出し・説明）は物と重ならない: 説明は 2 行まで（v0.10.2 の左下の一言は v0.10.3 でやめた＝そこに「装備」）
-      const text = (y: number, px: number, lines: number, width: number): RaidMenuRect => ({ x: RAID_MENU_TITLE_X, y, w: width, h: px * LINE_H * lines });
-      const descLines = Math.max(...RAID_DOCTRINE_DESC_JA.map((d) => Math.ceil(textWidthPx(d, RAID_MENU_DOCTRINE_DESC_PX) / raidMenuDescWrap(w))));
-      expect(descLines, `${w}`).toBeLessThanOrEqual(2);
-      const texts = [
-        text(RAID_MENU_LEAD_Y, RAID_MENU_LEAD_PX, 1, textWidthPx(RAID_MENU_LEAD_JA, RAID_MENU_LEAD_PX)),
-        text(RAID_MENU_DOCTRINE_LABEL_Y, RAID_MENU_LABEL_PX, 1, textWidthPx(RAID_MENU_DOCTRINE_LABEL_JA, RAID_MENU_LABEL_PX)),
-        text(RAID_MENU_DOCTRINE_DESC_Y, RAID_MENU_DOCTRINE_DESC_PX, descLines, raidMenuDescWrap(w)),
-        // いちばん長い見出し＝全部の味方と補強 2 つ（v0.10.3）
-        text(RAID_MENU_FORCE_LABEL_Y, RAID_MENU_LABEL_PX, 1, textWidthPx(raidOwnedLabelJa(RULES.player.squadsMax, RULES.allies.destroyersMax, ['遠距離雷撃', '応急修理']), RAID_MENU_LABEL_PX)),
-      ];
-      for (const [i, t] of texts.entries()) for (const [j, r] of rects.entries()) expect(overlap(t, r), `${w} 字 ${i}×物 ${j}`).toBe(false);
-    }
-  });
-  it('札とボタンの字が収まる（いちばん狭い 1,280）: 面の札（題と右の状態・2 行目）・方針の 5 つ・隊と駆逐艦の札', () => {
-    const w = 1280;
-    const card = raidMenuStageRects(w).card;
-    // v0.10.4 S0: 手作りの 10 面と伸びの面（護衛に戦艦がいる面は「（戦艦 N）」が付く）
-    for (let n = 1; n <= 13; n++) {
-      const sg = raidStageSetup(gameData, RULES, n);
-      const flag = sg.kits[0]!;
-      const title = raidStageJa(n, RULES.stages[n - 1]?.nameJa ?? '');
-      const sub = raidStageSubJa(raidEnemyNameJa(gameData, flag.enemyId), flag.hitsToSink, sg.kits.length - 1, mpsToKt(sg.fleetSpeedMps), sg.durationS, raidEscortBattleships(sg));
-      expect(textWidthPx(title, RAID_MENU_STAGE_TITLE_PX) + textWidthPx('勝利済み', RAID_MENU_STAGE_STATE_PX) + 3 * 24, `${n} 面`).toBeLessThanOrEqual(card.w);
-      expect(textWidthPx(sub, RAID_MENU_STAGE_SUB_PX) + 2 * 24, `${n} 面 ${sub}`).toBeLessThanOrEqual(card.w);
-    }
-    const n = RAID_DOCTRINE_IDS.length;
-    for (let i = 0; i < n; i++) expect(textWidthPx(RAID_DOCTRINE_JA[i]!, RAID_MENU_DOCTRINE_PX), RAID_DOCTRINE_JA[i]).toBeLessThanOrEqual(raidMenuDoctrineRect(i, n, w).w - 16);
-    const fc = raidMenuForceRects(0).card;
-    expect(textWidthPx(raidSquadsJa(RULES.player.squadsMax, RULES.player.boatsPerSquad), RAID_MENU_FORCE_PX)).toBeLessThanOrEqual(fc.w - 2 * 24);
-    // 駆逐艦の札は v0.13.1 S1 からドックの入り切り（tests/raid-docks）
-    expect(RAID_MENU_TITLE_X + textWidthPx(RAID_MENU_LEAD_JA, RAID_MENU_LEAD_PX)).toBeLessThan(raidMenuBackRect(w).x - 24);
-  });
-});
-
 describe('編成の画面の文（ui/raid-menu-texts）', () => {
-  it('面の札・状態・隊と駆逐艦・手持ち・Title の 2 行目・艦の名・方針の説明の並び', () => {
-    expect(raidStageSubJa('戦艦（扶桑型）', 8, 4, 12, 420)).toBe('旗艦 戦艦（扶桑型）・魚雷 8 本で沈む ・ 護衛 4 隻 ・ 12 kt ・ 夜明けまで 7:00');
-    // v0.10.4 S0: 護衛に戦艦がいる面
-    expect(raidStageSubJa('戦艦（大和型）', 20, 11, 14, 420, 2)).toBe('旗艦 戦艦（大和型）・魚雷 20 本で沈む ・ 護衛 11 隻（戦艦 2） ・ 14 kt ・ 夜明けまで 7:00');
-    expect([1, 5, 6, 7, 8, 9, 10].map((n) => raidEscortBattleships(raidStageSetup(gameData, RULES, n)))).toEqual([0, 0, 1, 1, 0, 1, 2]);
-    expect([raidStageStateJa(1, 2), raidStageStateJa(2, 2)]).toEqual(['勝利済み', '未勝利']);
-    expect([raidSquadsJa(2, 3), raidOwnedLabelJa(1, 0), raidTitleSubJa(3)]).toEqual(['2 隊（6 隻）', '編成（手持ち: 隊 1・駆逐艦 0 隻）', '届いた面 3 面']); // v0.13.1 S1: 駆逐艦の数の札はドックの入り切りへ
-    expect(raidOwnedLabelJa(4, 3, ['遠距離雷撃', '応急修理'])).toBe('編成（手持ち: 隊 4・駆逐艦 3 隻 ・ 補強: 遠距離雷撃・応急修理）'); // v0.10.3
-    expect(raidOwnedLabelJa(8, 4, [], true)).toBe('編成（手持ち: 隊 8・友軍艦 4 隻）'); // v0.13.1 S2: 改装した艦がいる
+  it('護衛の艦種ごとの数・補強の尾・Title の 2 行目・艦の名・方針の説明の並び', () => {
+    const at = (n: number) => raidStageSetup(gameData, RULES, n);
+    expect([1, 3, 6, 10, 18].map((n) => raidEscortsJa(at(n)))).toEqual(['駆逐艦 4', raidEscortsJa(at(3)), '戦艦 1・軽巡 1・駆逐艦 6', '戦艦 2・重巡 2・軽巡 1・駆逐艦 4・水上機母艦 1', '戦艦 5・重巡 5・駆逐艦 4・水上機母艦 1']);
+    for (let n = 1; n <= 20; n++) expect(raidEscortCounts(at(n)).reduce((a, x) => a + x.n, 0), `${n} 面`).toBe(at(n).kits.length - 1);
+    expect([raidUpgradeTailJa([], 0), raidUpgradeTailJa([], 2), raidUpgradeTailJa(['遠距離雷撃', '応急修理'], 0), raidUpgradeTailJa(['応急修理 Lv5'], 3)]).toEqual(['', ' ・ 補強 2', ' ・ 遠距離雷撃・応急修理', ' ・ 応急修理 Lv5 ほか 3']);
+    expect(raidTitleSubJa(3)).toBe('届いた面 3 面');
     expect(raidEnemyNameJa(gameData, 'ijn_battleship_fuso')).toBe('戦艦（扶桑型）');
     expect(raidEnemyNameJa(gameData, 'no_such_ship')).toBe('no_such_ship');
     expect(RAID_DOCTRINE_DESC_JA.length).toBe(RAID_DOCTRINE_IDS.length);
