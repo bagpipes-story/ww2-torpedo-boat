@@ -1,10 +1,10 @@
 // 殴り込みモード（v0.13.13）の全体方針「波状攻撃」＝縦深の波。ユーザーの要望（2026-12-25）「包囲殲滅と波状攻撃の攻める線が同じで違いがわかりません。…波状攻撃の動きを抜本的に見直す必要がありそうです」。
 // 回り込まず、味方のいる側（axis＝旗艦から見た隊の重心の方位）から、横に並んだ 2〜3 隊の波が interval_s おきに前後に重なって寄る:
-//   前の波（wave 0）: 煙幕を取っておいて全速で寄り、front_fire_range_m（遠め）で撃って、みな同じ向き（艦隊の艦尾の側）へ cross_deg 転舵し、cross_s の間、煙幕を張りながら旗艦の前を横切って
-//     1 枚の煙の幕を引いてから離脱する（寄る間に張ると、冷却で横切る間に張れず、幕でなく寄った道の煙の筋になる）。旗艦は雷跡を梳いて（core/ship-ai の evade）遅くなり、向きが決まる。
+//   前の波（wave 0）: 煙幕を取っておいて全速で寄り、front_fire_range_m（遠め）で撃って、煙幕を張っている間はみな同じ向き（艦隊の艦尾の側）へ cross_deg だけ斜めに離れ、
+//     煙幕が切れたら真っ直ぐ下がる（v0.13.14 IP1。ユーザーの案。寄る間に張ると、冷却で離れる間に張れない）。旗艦は雷跡を梳いて（core/ship-ai の evade）遅くなり、向きが決まる。
 //   後ろの波（wave 1〜）: 静音で standoff_m まで詰め、艦隊へ艇首を向けて待ち、前の波が撃って interval_s 後に着くように全速で出て、spread_deg おきに左右へ開いた方位から fire_range_m（近く）で撃つ
 //     ＝前の波の魚雷に艦首か艦尾を向けた旗艦の横腹に、左右どちらへ曲がっていても当たる。撃ったらふだんの離脱（煙幕・真っ直ぐ）。さらに後ろに波がいれば、撃つ距離 ＋ screen_smoke_m から煙幕を張る。
-//   煙の幕が守るのは主に前の波の離脱（v0.13.14 の測り・6 隊＋駆逐艦 2: 5 面で前の波の沈む艇 3.45 → 2.23 隻/夜。後ろの波が照らされる割合と命中は幕の有無で同じ＝次の波はほぼ隠れない）。強さの元は、旗艦がよけて遅い間に次の波が撃つこと。
+//   煙が守るのは前の波の離脱（前の波の 9 隻のうち沈む艇は煙なし 2.9・煙あり 1.9 隻。後ろの波が照らされる割合と命中は煙の有無で同じ＝次の波はほぼ隠れない。角度は浅いほど沈まず、勝ちは変わらない）。強さの元は、旗艦がよけて遅い間に次の波が撃つこと。
 // 波の数は隊 ÷ wave_size の切り上げ（2 隊以上なら 2 つ以上: 2＝1＋1・4＝2＋2・6＝3＋3・8＝3＋3＋2）。近い隊ほど前の波・波の中は今いる方位の順（交差しない）。1 隊だけなら後ろの波の扱い（近くで撃つ）。
 // 待つ波を縛るのは、まだ撃っていない前の波と最後に撃った秒（w.waveLastS）だけ＝前の波が沈む・人が乗る・撃ち終えるなら次が出る。待つ間に照らされた隊は止まって撃たれずにすぐ出る（側面の役と同じ扱い）。
 // 夜明けが近ければ core/raid-deadline が突撃させる。乱数なし・毎ステップ確保しない・Phaser 非依存。stepRaidWaves は core/raid-doctrine が締め切りの前に、raidWaveStep と raidWaveWithdrawDeg は core/raid-policy が呼ぶ。
@@ -177,12 +177,12 @@ export function raidWaveStep(w: RaidWorld, sq: RaidSquad, lead: RaidBoat, out: B
     speedMps = d2 <= wv.standoffM * wv.standoffM ? 0 : d2 <= po.stealth.quietM * po.stealth.quietM ? bp.silentMaxMps * po.stealth.silentSpeedFrac : bp.speedCruiseMps;
   } else {
     sq.phase = RAID_PH_RUN_IN;
-    // 前の波は張らない: 煙幕は撃った後に横切る間（離脱の頭の startSmoke）に使う
+    // 前の波は張らない: 煙幕は撃った後に斜めに離れる間（離脱の頭の startSmoke）に使う
     if (sq.wave > 0 && d2 <= (r + wv.screenSmokeM) * (r + wv.screenSmokeM) && hasFollower(w, sq)) startSmoke(sq.smoke, w.setup.smoke);
     if (d2 <= r * r) {
       raidBeginAttack(w, sq, lead);
       w.waveLastS = w.nowS;
-      // 前の波の転舵の向き: 軸から見て艦隊の艦尾の側（波のみなが同じ向き＝1 枚の煙の幕）
+      // 前の波の転舵の向き: 軸から見て艦隊の艦尾の側（波のみなが同じ向き＝斜めの煙の筋が並ぶ）
       if (sq.wave === 0 && w.waveTurnSign === 0) w.waveTurnSign = wrapDeg180(f.aiState.patrolHeadingDeg - w.waveAxisDeg) >= 0 ? -1 : 1;
       return;
     }
@@ -196,8 +196,11 @@ export function raidWaveStep(w: RaidWorld, sq: RaidSquad, lead: RaidBoat, out: B
   out.speed01 = speedMps / bp.speedMaxMps;
 }
 
-/** 前の波が撃った後に旗艦の前を横切って煙の幕を引く針路（cross_s の間だけ。away は旗艦から真っ直ぐ遠ざかる針路）。ほかの隊・ほかの時は away のまま */
+/**
+ * 前の波が離脱する針路（away は旗艦から真っ直ぐ遠ざかる針路）: 撃った後の煙幕を張っている間は cross_deg だけ斜めに離れ（みな同じ向き＝斜めの煙の筋が並ぶ）、煙幕が切れたら真っ直ぐ下がる。
+ * 見つかって張り直す 2 回目からの煙幕（冷却の後）では曲がらない。ほかの隊は away のまま
+ */
 export function raidWaveWithdrawDeg(w: RaidWorld, sq: RaidSquad, awayDeg: number): number {
-  const wv = w.setup.rules.doctrines.waves;
-  return sq.role === RAID_ROLE_WAVE && sq.wave === 0 && w.nowS - sq.firstFireS < wv.crossS ? awayDeg + w.waveTurnSign * wv.crossDeg : awayDeg;
+  const slant = sq.role === RAID_ROLE_WAVE && sq.wave === 0 && sq.smoke.activeLeftS > 0 && w.nowS - sq.firstFireS < w.setup.smoke.cooldownS;
+  return slant ? awayDeg + w.waveTurnSign * w.setup.rules.doctrines.waves.crossDeg : awayDeg;
 }

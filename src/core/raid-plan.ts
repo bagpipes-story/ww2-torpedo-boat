@@ -31,7 +31,7 @@ export function raidAutoPick(leftS: number, squads: number, escorts: number, fle
 /** 友軍の巡洋艦の段か（軽巡・重巡） */
 export const raidCruiserTier = (tier: number): boolean => tier === RAID_TIER_CL || tier === RAID_TIER_CA;
 
-/** 線の役: 強襲・陽動・奇襲（反対の側から静かに）・側面（左右の正横）・波の 1 列目（遠めで撃ち、そろって横へ曲がって煙の幕を引く）・後ろの波（幕を抜けて扇に開き、近くで撃つ） */
+/** 線の役: 強襲・陽動・奇襲（反対の側から静かに）・側面（左右の正横）・波の 1 列目（遠めで撃ち、そろって斜めに煙を引いて離れる）・後ろの波（煙の間を抜けて扇に開き、近くで撃つ） */
 export type RaidLaneRole = 'assault' | 'decoy' | 'stealth' | 'flank' | 'front' | 'fan';
 /** 波状攻撃の線に要る data の値（doctrines.waves の一部） */
 export interface RaidWaveRule {

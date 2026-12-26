@@ -65,9 +65,9 @@ export function scrimPiece(scene: Phaser.Scene): StoreArtPiece {
   }]);
 }
 
-// ---- 煙の幕（波状攻撃の 1 列目が旗艦の前に引く。横に伸ばして使う） ----
+// ---- 煙の筋（波状攻撃の 1 列目が斜めに離れながら引く。長さに合わせて縮め、傾けて使う） ----
 const [SMOKE_W, SMOKE_H] = [280, 56] as const;
-/** 横に連なる煙の玉（x0〜x1。下の列は暗い影・上の列は月明かり。玉は芯まで詰まった形＝1 枚の幕に見える。揺れは番号から＝乱数なし） */
+/** 横に連なる煙の玉（x0〜x1。下の列は暗い影・上の列は月明かり。玉は芯まで詰まった形＝切れ目の無い筋に見える。揺れは番号から＝乱数なし） */
 function smokeBank(c: Ctx, x0: number, x1: number, y: number, r: number, n: number, a: number): void {
   const wob = (i: number, k: number): number => Math.sin(i * k + k * 3.1);
   for (const [dy, col, s, al] of [[0.42, 0x3f5268, 0.95, 0.9], [0.05, 0x8fa3b6, 1, 0.85], [-0.34, 0xdfe9f2, 0.66, 0.8]] as const) {
@@ -129,21 +129,27 @@ function head(c: Ctx, x: number, y: number, a: number, s: number): void {
   c.restore();
 }
 const L = RAID_MENU_LINE;
-/** 敵の船の形の高さ（波状攻撃だけ上へ寄せ、下に幕と波を置く） */
+/** 敵の船の形の高さ（波状攻撃だけ上へ寄せ、下に煙と波を置く） */
 const GLYPH_HULL_Y = [23, 23, 23, 10, 23] as const;
 const GLYPH: readonly ((c: Ctx) => void)[] = [
   (c) => { for (const x of [21, 37, 53]) arrow(c, [[x + (x - 37) * 0.25, 52], [x, 35]], L.lane); },
   (c) => { arrow(c, [[20, 52], [8, 44], [9, 32]], L.decoy); arrow(c, [[46, 52], [78, 46], [70, 4], [45, 9]], L.lane); },
   (c) => { arrow(c, [[28, 52], [31, 36]], L.lane); arrow(c, [[48, 52], [80, 46], [70, 4], [45, 9]], L.lane); },
   (c) => {
-    // 味方の側に前後に並ぶ波（矢じりの列）と、その前の煙の幕。先の波は幕を抜けて旗艦へ
+    // 味方の側に前後に並ぶ波（矢じりの列）と、その前に並ぶ斜めの煙の筋
     c.fillStyle = rgba(L.lane, 1);
     for (const [y, a] of [[37, 1], [49, 0.62]] as const) {
       c.globalAlpha = a;
       for (const x of [20, 37, 54]) head(c, x, y, -Math.PI / 2, 7);
     }
     c.globalAlpha = 1;
-    smokeBank(c, 7, 67, 25, 7.5, 10, 1);
+    for (const x of [17, 37, 57]) {
+      c.save();
+      c.translate(x, 24);
+      c.rotate(0.46);
+      smokeBank(c, -11, 11, 0, 5, 5, 1);
+      c.restore();
+    }
   },
   (c) => {
     c.setLineDash([4, 5]);

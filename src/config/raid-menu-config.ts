@@ -87,13 +87,13 @@ export const RAID_MENU_DECOY_PX = 17;
 
 /**
  * 波状攻撃の図（v0.13.13。ui/raid-menu-waves）: 艦隊を上へ寄せる px・撃つ所の縮尺（px/m。前後 kx と左右 ky）・艦にかからない余り・待つ列（一番後ろの列の下の余り・列の間〔3 列・2 列〕・後ろの列の艇の間）・
- * 1 列目の曲がりの長さと隣との間と曲がり始めのふくらみ・扇の終わりが旗艦へ向く長さ・煙の幕（左右の余り・線より上へ・高さ・濃さ）・波の番号の印
+ * 1 列目が斜めに離れる線の横の長さと隣との間と曲がり始めのふくらみと傾き（下へ/横へ。data の cross_deg を kx・ky で見た傾き）・扇の終わりが旗艦へ向く長さ・煙の筋（両端の余り・太さ・濃さ）・波の番号の印
  */
 export const RAID_MENU_WAVES = {
-  lift: 36, kx: 0.155, ky: 0.078, clear: 10, rowBottom: 15, rowGap: 20, rowGap2: 30, colGap: 58, turn: 94, turnGap: 14, turnUp: 9, aim: 34,
-  bandPad: 34, bandUp: 4, bandH: 50, smokeA: 0.66, smokeMaxA: 1, badgeDx: 32, badgeR: 9.5, badgePx: 16,
+  lift: 36, kx: 0.155, ky: 0.078, clear: 10, rowBottom: 15, rowGap: 20, rowGap2: 30, colGap: 58, turn: 78, turnGap: 4, turnUp: 7, slant: 0.5, aim: 34,
+  bandPad: 11, bandH: 30, smokeA: 0.66, smokeMaxA: 1, badgeDx: 32, badgeR: 9.5, badgePx: 16,
 } as const;
-/** 波状攻撃の動きの ms: 波が出る間・1 列目が撃つ所まで・曲がって幕を引く・後ろの波が走る・次の回までの間・現れて消える */
+/** 波状攻撃の動きの ms: 波が出る間・1 列目が撃つ所まで・斜めに煙を引いて離れる・後ろの波が走る・次の回までの間・現れて消える */
 export const RAID_MENU_WAVE_MS = { gap: 950, front: 600, turn: 950, fan: 1900, rest: 900, fade: 220 } as const;
 
 // ---- 味方の段: 左に 4 つのドック・右に魚雷艇の隊（−・8 つの札・＋） ----

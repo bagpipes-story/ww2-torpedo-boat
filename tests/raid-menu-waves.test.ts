@@ -1,5 +1,5 @@
 // 殴り込みの編成の画面の「波状攻撃」の図（v0.13.13。core/raid-plan の波の線・ui/raid-menu-waves の幾何）: 夜の世界（core/raid-waves）と同じ波の割り振りと撃つ方位・距離・包囲連携と紛れない形
-// （手前だけ・波が前後・1 列目は遠めで撃って横へ曲がる・後ろの波は幕を抜けて扇で近く）・画面の中・動きの順。
+// （手前だけ・波が前後・1 列目は遠めで撃って斜めに煙を引いて離れる・後ろの波は煙の間を抜けて扇で近く）・画面の中・動きの順。
 import { describe, expect, it } from 'vitest';
 import { gameData, getEnemyRecord } from '../src/config/game-data';
 import { validateRaid } from '../src/config/raid-data';
@@ -9,7 +9,7 @@ import { raidPlanLanes } from '../src/core/raid-plan';
 import { wrapDeg180 } from '../src/core/units';
 import { raidStageSetup } from '../src/systems/raid-setup';
 import { curveAt, raidFleetPlan } from '../src/ui/raid-menu-plan';
-import { raidPlanLift, raidPlanLifted, raidWaveBadges, raidWaveBand, raidWaveCurves, raidWaveCycle, raidWaveRunner, raidWaveSmoke } from '../src/ui/raid-menu-waves';
+import { raidPlanLift, raidPlanLifted, raidWaveBadges, raidWaveCurves, raidWaveCycle, raidWaveRunner, raidWaveSmoke, raidWaveSmokes } from '../src/ui/raid-menu-waves';
 import { raidRun, raidWorld } from './raid-kit';
 
 const RULES = validateRaid(gameData);
@@ -65,8 +65,7 @@ describe('波の図（ui/raid-menu-waves）', () => {
         expect(o.y > plan.y1 && o.y <= RAID_MENU_SEA.bottom && o.x > f.x && o.x < W - 24, `${W} ${stage} 面 ${n} 隊 ${o.x.toFixed(0)},${o.y.toFixed(0)}`).toBe(true);
       }
       for (const b of raidWaveBadges(cs)) expect(b.x - V.badgeR > f.x && b.y + V.badgeR < RAID_MENU_SEA.bottom).toBe(true);
-      const band = raidWaveBand(cs)!;
-      expect(band.x - band.w / 2 > f.x && band.x + band.w / 2 < W).toBe(true);
+      for (const m of raidWaveSmokes(cs)) expect(m.x - m.w / 2 > f.x && m.x + m.w / 2 < W).toBe(true);
     }
     expect(lanesOf(4, RAID_DOCTRINE_ENVELOP).some((l) => l.far)).toBe(true);
   });
@@ -82,12 +81,17 @@ describe('波の図（ui/raid-menu-waves）', () => {
       const front = cs.filter((c) => c.turn);
       const fan = cs.filter((c) => !c.turn);
       expect(Math.max(...fan.map((c) => c.p[3][1]))).toBeLessThan(Math.min(...front.map((c) => c.p[3][1])) - 30);
-      const band = raidWaveBand(cs)!;
-      for (const c of fan) expect(c.p[0][1] > band.y && c.p[3][1] < band.y).toBe(true); // 幕の手前から出て、幕を抜ける
+      const smokes = raidWaveSmokes(cs);
+      expect(smokes.length).toBe(front.length); // 1 列目の隊ごとに 1 本・みな同じ向きの斜め
+      for (const m of smokes) {
+        expect(m.deg).toBeGreaterThan(15);
+        expect(m.deg).toBeCloseTo(smokes[0]!.deg, 6);
+        for (const c of fan) expect(c.p[0][1] > m.y - V.bandH / 2 && c.p[3][1] < m.y).toBe(true); // 後ろの波は煙より手前から出て、向こうで撃つ
+      }
       for (const c of front) {
         expect(c.p[0][0]).toBe(c.p[3][0]); // 平行に真っ直ぐ
         expect(c.turn![3][0]).toBeGreaterThan(c.p[3][0] + 30); // そろって艦尾の側（右）へ
-        expect(Math.abs(c.turn![3][1] - c.p[3][1])).toBeLessThanOrEqual(2);
+        expect((c.turn![3][1] - c.p[3][1]) / (c.turn![3][0] - c.p[3][0])).toBeCloseTo(V.slant, 6); // 斜め手前へ離れる
       }
     }
   });
@@ -101,7 +105,11 @@ describe('波の図（ui/raid-menu-waves）', () => {
     expect([fan[0]!.p[3][0] - plan.fx, fan[2]!.p[3][0] - plan.fx]).toEqual([expect.closeTo(-side, 6), expect.closeTo(side, 6)]);
     expect(cs[1]!.p[3][1] - plan.fy).toBeCloseTo(wv.frontFireRangeM * V.ky, 6);
   });
-  it('動き: 後ろの波は前の波が行くまで列で待ち、1 列目が幕を引いた後に幕を抜ける。1 回りの終わりにはみな消え、幕は base へ戻る', () => {
+  it('斜めの傾きは夜の角度（data の cross_deg）を図の縮尺で見た傾きと同じ', () => {
+    const a = (wv.crossDeg * Math.PI) / 180;
+    expect(V.slant).toBeCloseTo((Math.cos(a) * V.ky) / (Math.sin(a) * V.kx), 1);
+  });
+  it('動き: 後ろの波は前の波が行くまで列で待ち、1 列目が煙を引いた後に抜ける。1 回りの終わりにはみな消え、煙は base へ戻る', () => {
     const { cs } = at(1280, 1, S);
     const o = { x: 0, y: 0, deg: 0 };
     const cycle = raidWaveCycle(3);

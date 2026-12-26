@@ -1,10 +1,11 @@
-// 殴り込みモード（v0.13.13）の波状攻撃＝縦深の波（core/raid-waves）: 波の割り振り・波の間・前の波の煙の幕・待ちぼうけ・待つ間に照らされる・前の波が沈む・軸・謎の U ターン・人の乗り降り・方針の切り替え・夜明けの近い面。
+// 殴り込みモード（v0.13.13）の波状攻撃＝縦深の波（core/raid-waves）: 波の割り振り・波の間・前の波の離れ方・待ちぼうけ・待つ間に照らされる・前の波が沈む・軸・謎の U ターン・人の乗り降り・方針の切り替え・夜明けの近い面。
 import { describe, expect, it } from 'vitest';
 import { RAID_ROLE_FLANK, RAID_ROLE_STEALTH, RAID_ROLE_WAVE, raidDoctrineIndex } from '../src/core/raid-data';
 import { raidSetDoctrine } from '../src/core/raid-doctrine';
-import { RAID_END_NONE, RAID_END_WIPED, RAID_FLAGSHIP, RAID_PH_APPROACH, RAID_PH_ATTACK, RAID_PH_RUN_IN, RAID_PH_WITHDRAW, type RaidSquad, type RaidWorld } from '../src/core/raid-types';
+import { RAID_END_NONE, RAID_FLAGSHIP, RAID_PH_APPROACH, RAID_PH_ATTACK, RAID_PH_RUN_IN, RAID_PH_WITHDRAW, type RaidSquad, type RaidWorld } from '../src/core/raid-types';
 import { raidSetManual, raidSinkBoat, raidSquadActive, raidSquadTorpedoes } from '../src/core/raid-units';
 import { bearingDeg } from '../src/core/ship-ai';
+import { raidWaveWithdrawDeg } from '../src/core/raid-waves';
 import { wrapDeg180 } from '../src/core/units';
 import { RAID_SETUP, raidRun, raidSetup, raidWorld } from './raid-kit';
 
@@ -35,7 +36,7 @@ describe('波の割り振り', () => {
   });
 });
 
-describe('波の間と煙の幕', () => {
+describe('波の間と離れ方', () => {
   it('前の波は遠め・後ろの波は近くで撃ち、波どうしは interval_s ほど離れ、波の中はほぼ同時。回り込まない（撃つ方位は味方の側から 90° の内）', () => {
     let within = 0;
     let gaps = 0;
@@ -43,23 +44,17 @@ describe('波の間と煙の幕', () => {
     for (let seed = 1; seed <= 12; seed++) {
       const w = raidWorld(8, 3, 'waves', seed, raidSetup(5));
       const off = new Map<number, number>();
-      let curtain = 0;
       raidRun(w, 200, () => {
         const f = w.ships[RAID_FLAGSHIP]!.state;
         for (const q of w.squads) {
           if (q.leader < 0) continue;
           const b = q.boats[q.leader]!.state;
           if (q.phase === RAID_PH_ATTACK && !off.has(q.index)) off.set(q.index, Math.abs(wrapDeg180(bearingDeg(f.x, f.y, b.x, b.y) - w.waveAxisDeg)));
-          // 前の波は撃った後、旗艦から遠ざかる針路でなく横切る（煙を張りながら）
-          if (q.wave === 0 && q.phase === RAID_PH_WITHDRAW && w.nowS - q.firstFireS > 2 && w.nowS - q.firstFireS < wv.crossS && q.smokeLive) {
-            if (Math.abs(wrapDeg180(b.headingDeg - bearingDeg(f.x, f.y, b.x, b.y))) > 60) curtain++;
-          }
         }
       });
       const first = (k: number): number[] => w.squads.filter((q) => q.wave === k && q.firstFireS >= 0).map((q) => q.firstFireS);
       for (const q of w.squads) if (q.firstFireS >= 0) expect(q.firstFireRangeM, `seed ${seed}`).toBeLessThanOrEqual(q.wave === 0 ? wv.frontFireRangeM : wv.fireRangeM);
       for (const o of off.values()) expect(o, `seed ${seed}`).toBeLessThan(100);
-      expect(curtain, `seed ${seed}`).toBeGreaterThan(0);
       if (first(0).length === 0 || first(1).length === 0) continue;
       nights++;
       gaps += Math.min(...first(1)) - Math.min(...first(0));
@@ -71,33 +66,50 @@ describe('波の間と煙の幕', () => {
     expect(within / nights).toBeLessThan(wv.intervalS / 2);
   }, 120_000);
 
-  it('前の波の煙は寄った道の筋でなく、旗艦の前を横切る 1 枚の幕（v0.13.14）: 煙は撃った後だけ・煙の間に大きなすき間なし・旗艦から見て奥行きより横に長い', () => {
-    const spans: number[][] = [];
-    for (const seed of [1, 2, 3]) {
-      const w = raidWorld(8, 3, 'waves', seed, raidSetup(5));
-      raidRun(w, 200, () => {
-        for (const q of w.squads) if (q.wave === 0 && q.phase <= RAID_PH_ATTACK) expect(q.smokeLive, `seed ${seed} 第 ${q.index + 1} 隊`).toBe(false);
-        const front = w.squads.filter((q) => q.wave === 0 && q.leader >= 0 && q.firstFireS >= 0);
-        if (front.length < 3 || w.nowS - Math.max(...front.map((q) => q.firstFireS)) < wv.crossS + 1 || front.some((q) => q.phase !== RAID_PH_WITHDRAW)) return;
-        const f = w.ships[RAID_FLAGSHIP]!.state;
-        const a = (w.waveAxisDeg * Math.PI) / 180;
-        const pts = front.flatMap((q) => q.smoke.puffs.filter((p) => p.active)).map((p) => ({ across: (p.x - f.x) * Math.cos(a) + (p.y - f.y) * Math.sin(a), deep: (p.x - f.x) * Math.sin(a) - (p.y - f.y) * Math.cos(a) }));
-        const across = pts.map((p) => p.across).sort((x, y) => x - y);
-        const deep = pts.map((p) => p.deep);
-        const width = across[across.length - 1]! - across[0]!;
-        spans.push([width, Math.max(...deep) - Math.min(...deep), Math.max(...across.slice(1).map((x, i) => x - across[i]!))]);
-        w.end = RAID_END_WIPED; // ここで見終わり
-      });
-    }
-    expect(spans.length).toBe(3);
-    for (const [width, depth, gap] of spans) {
-      expect(width).toBeGreaterThan(1000);
-      expect(width).toBeGreaterThan(depth! * 1.5);
-      expect(gap).toBeLessThan(RAID_SETUP.smoke.puffRadiusM * 4); // 煙の中心どうし（すき間は煙 1 つぶんまで）
+  it('前の波は煙幕を張っている間だけ斜めに離れ、煙幕が切れたら真っ直ぐ下がる（v0.13.14 IP1）: 煙は撃った後だけ・大型煙幕でも同じ・張り直した煙幕では曲がらない', () => {
+    const base = raidSetup(5);
+    const setups = [base, { ...base, smoke: { ...base.smoke, durationS: 8, cooldownS: 15 } }]; // 標準と大型煙幕（data/store.json の smoke_large）
+    for (const su of setups) {
+      let slant = 0;
+      let straight = 0;
+      let again = 0;
+      for (const seed of [1, 2, 3]) {
+        const w = raidWorld(8, 3, 'waves', seed, su);
+        const ended = w.squads.map(() => NaN);
+        raidRun(w, 200, () => {
+          const f = w.ships[RAID_FLAGSHIP]!.state;
+          for (const q of w.squads) {
+            if (q.wave !== 0 || q.leader < 0) continue;
+            if (q.phase <= RAID_PH_ATTACK) expect(q.smokeLive, `seed ${seed} 第 ${q.index + 1} 隊`).toBe(false);
+            if (q.phase !== RAID_PH_WITHDRAW || q.manual) continue;
+            const off = raidWaveWithdrawDeg(w, q, 0);
+            const smoking = q.smoke.activeLeftS > 0;
+            const b = q.boats[q.leader]!.state;
+            const turned = wrapDeg180(b.headingDeg - bearingDeg(f.x, f.y, b.x, b.y)) * w.waveTurnSign;
+            if (smoking && Number.isNaN(ended[q.index]!)) {
+              expect(off).toBe(w.waveTurnSign * wv.crossDeg);
+              if (q.smoke.activeLeftS < 1) {
+                slant++;
+                expect(turned, `seed ${seed} 斜め`).toBeGreaterThan(25);
+                expect(turned, `seed ${seed} 斜め`).toBeLessThan(65);
+              }
+            } else {
+              if (Number.isNaN(ended[q.index]!)) ended[q.index] = w.nowS;
+              expect(off).toBe(0);
+              if (smoking) again++;
+              if (w.nowS - ended[q.index]! > 4) {
+                straight++;
+                expect(Math.abs(turned), `seed ${seed} 真っ直ぐ`).toBeLessThan(15);
+              }
+            }
+          }
+        });
+      }
+      expect([slant > 0, straight > 0, again > 0]).toEqual([true, true, true]);
     }
   }, 60_000);
 
-  it('前の波は撃った後みな同じ向きへ転舵する（1 枚の煙の幕）・乱数は強襲と同じ系列だけ（同じ seed は同じ夜）', () => {
+  it('前の波は撃った後みな同じ向きへ斜めに離れる（煙の筋が並ぶ）・乱数は強襲と同じ系列だけ（同じ seed は同じ夜）', () => {
     const a = raidWorld(8, 0, 'waves', 3);
     const b = raidWorld(8, 0, 'waves', 3);
     raidRun(a, 420);

@@ -225,7 +225,7 @@ describe('配線（ソース）', () => {
   });
   it('毎フレームの仕事（図の tick と run）は位置と濃さだけ＝確保しない・画面を出る時に絵と tween を片付ける', () => {
     const s = src('ui/raid-menu-chart.ts');
-    const body = s.slice(s.indexOf('  private tick(): void {'), s.indexOf('  destroy(): void {')) + src('ui/raid-menu-waves.ts').split('// ---- 線の上の艇と幕の濃さ')[1]!.replace(/^export const .*$/gm, '').replace('out: { x: number; y: number; deg: number }', 'out');
+    const body = s.slice(s.indexOf('  private tick(): void {'), s.indexOf('  destroy(): void {')) + src('ui/raid-menu-waves.ts').split('// ---- 線の上の艇と煙の濃さ')[1]!.replace(/^export const .*$/gm, '').replace('out: { x: number; y: number; deg: number }', 'out');
     expect(body).not.toMatch(/\bnew |\.map\(|\.filter\(|=> |\[\]|\{ x:/);
     expect(s).toContain('    this.tween.remove();\n');
     expect(src('scenes/raid-menu-scene.ts')).toContain('      dropStoreTextures(this);\n');

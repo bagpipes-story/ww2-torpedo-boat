@@ -18,7 +18,7 @@ import type { RaidStageSetup } from '../core/raid-types';
 import { pick } from '../i18n/lang';
 import { RAID_MENU_EN } from '../i18n/en/raid';
 import { curveAt, raidFleetPlan, raidLaneCurves, type FleetPlan, type LaneCurve } from './raid-menu-plan';
-import { raidPlanLift, raidPlanLifted, raidWaveBadges, raidWaveBand, raidWaveCurves, raidWaveCycle, raidWaveRunner, raidWaveSmoke } from './raid-menu-waves';
+import { raidPlanLift, raidPlanLifted, raidWaveBadges, raidWaveSmokes, raidWaveCurves, raidWaveCycle, raidWaveRunner, raidWaveSmoke, type WaveSmoke } from './raid-menu-waves';
 import { StoreLabel } from './store-label';
 import { StorePic } from './store-pic';
 
@@ -44,10 +44,10 @@ export class RaidMenuChart {
   private readonly planImg: Phaser.GameObjects.Image;
   private readonly flag: StoreLabel;
   private readonly decoy: StoreLabel;
-  /** 波状攻撃の煙の幕と波の番号 */
-  private readonly smoke: StorePic;
+  /** 波状攻撃の煙の筋（1 列目の隊ごと。初めて要る時に足す）と波の番号 */
+  private readonly smokes: StorePic[] = [];
   private readonly nums: StoreLabel[] = [];
-  private band: ReturnType<typeof raidWaveBand> = null;
+  private streaks: readonly WaveSmoke[] = [];
   private readonly tween: Phaser.Tweens.Tween;
   private plan: FleetPlan | null = null;
   private curves: readonly LaneCurve[] = [];
@@ -76,7 +76,6 @@ export class RaidMenuChart {
     this.planImg = scene.add.image(b.x, b.y, '__DEFAULT').setOrigin(0, 0).setDepth(D + 0.8).setVisible(false);
     const boat = menuBoatPiece(scene, data);
     for (let i = 0; i < squadsMax; i++) this.runners.push(new StorePic(scene, art, 0, 0, D + 0.9).show(false).set(boat, (img) => void img.setScale(1 / PATH_ART_K)));
-    this.smoke = new StorePic(scene, art, 0, 0, D + 0.85).show(false);
     this.flag = new StoreLabel(scene, 0, 0, RAID_MENU_FLAGSHIP_PX, STAGE_COL.gold, { bold: true, align: 'center', v: 'bottom', depth: D + 1 });
     this.decoy = new StoreLabel(scene, 0, 0, RAID_MENU_DECOY_PX, STAGE_COL.amber, { bold: true, align: 'center', v: 'top', depth: D + 1 });
     for (let i = 0; i < squadsMax; i++) this.nums.push(new StoreLabel(scene, 0, 0, WV.badgePx, STAGE_COL.ink, { bold: true, flat: true, align: 'center', v: 'mid', depth: D + 1 }));
@@ -141,21 +140,22 @@ export class RaidMenuChart {
       t.set(b ? String(b.n) : '');
       if (b) t.move(b.x, b.y);
     });
-    const band = raidWaveBand(this.curves);
-    this.smoke.show(band !== null);
-    if (band) {
-      this.band = band;
-      this.smoke.set(smokePiece(this.scene), () => this.placeSmoke()); // 初めて波状攻撃を選んだ時に 1 回だけ描く
-      if (this.smoke.ready) this.placeSmoke();
-    }
+    this.streaks = raidWaveSmokes(this.curves);
+    while (this.smokes.length < this.streaks.length) this.smokes.push(new StorePic(this.scene, this.art, 0, 0, D + 0.85));
+    this.smokes.forEach((p, k) => {
+      p.show(k < this.streaks.length);
+      if (k >= this.streaks.length) return;
+      p.set(smokePiece(this.scene), () => this.placeSmoke(k)); // 絵は初めて波状攻撃を選んだ時に 1 回だけ描く
+      if (p.ready) this.placeSmoke(k);
+    });
     this.runners.forEach((r, i) => r.show(i < this.curves.length));
     this.runMs = 0;
     this.run();
   }
 
-  private placeSmoke(): void {
-    const b = this.band;
-    if (b) this.smoke.img.setPosition(b.x, b.y).setDisplaySize(b.w, WV.bandH);
+  private placeSmoke(k: number): void {
+    const b = this.streaks[k];
+    if (b) this.smokes[k]!.img.setPosition(b.x, b.y).setDisplaySize(b.w, WV.bandH).setAngle(b.deg);
   }
   private placeFlag(): void {
     const { plan } = this;
@@ -201,7 +201,8 @@ export class RaidMenuChart {
     if (this.ranks > 0) {
       const cycle = raidWaveCycle(this.ranks);
       const ms = this.runMs % cycle;
-      this.smoke.alpha(raidWaveSmoke(ms, cycle));
+      const a = raidWaveSmoke(ms, cycle);
+      for (let i = 0; i < this.smokes.length; i++) this.smokes[i]!.alpha(a);
       for (let i = 0; i < this.curves.length; i++) {
         const r = this.runners[i]!;
         r.alpha(raidWaveRunner(this.curves[i]!, ms, this.pt));
