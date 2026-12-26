@@ -10,10 +10,10 @@ export const RAID_DOCTRINE_EN: readonly string[] = ['Assault', 'Decoy + Stealth'
 /** 全体方針の説明（ui/raid-menu-texts の RAID_DOCTRINE_DESC_JA と同じ並び。編成の画面の 20 px・2 行まで） */
 export const RAID_DOCTRINE_DESC_EN: readonly string[] = [
   'All squads close at full speed, fire from medium range, then lay smoke and pull away',
-  "1 squad shows itself at long range to draw the enemy's eyes and guns; the others creep in quietly from the far side and fire up close (with 1 squad: stealth)",
+  "1 squad shows itself far out to draw fire; the others creep in from the far side and fire up close (1 squad: stealth)",
   'Squads split up, circle round to both sides of the flagship and all attack at the same time',
-  'Waves in turn from our side: wave 1 makes the flagship dodge and hides the next in smoke; the next fires close. Needs many squads and a long night (1 squad: stealth)',
-  'Picks for you: Assault near dawn, Waves with many squads, Envelop against a heavy escort, else Decoy + Stealth (to Envelop if stealth squads keep getting spotted)',
+  'Waves in turn from our side: wave 1 fires far out, the next goes in closer while the flagship is busy dodging. Weak with few squads or a short night',
+  'Picks for you: Waves with 6+ squads, a long night and a fast, smaller fleet; else Envelop against a heavy escort, or Decoy + Stealth (to Envelop if spotted for long)',
 ];
 
 /** 隊の役と段の語（ui/raid-lines の ROLE_JA・raidSquadDoingJa） */

@@ -105,7 +105,7 @@ describe('字の収まり（一番狭い 1,280。縮めても 16 px 以上）', 
     const C = RAID_MENU_DOCTRINE;
     const cw = raidMenuDoctrineRect(0, RAID_DOCTRINE_IDS.length, W).w - C.glyphX - C.glyphW - 10;
     for (const t of [...RAID_DOCTRINE_JA, ...RAID_DOCTRINE_EN]) ok(t, C.px, cw);
-    const subs = [0, 1, 2].flatMap((d) => [RAID_MENU_AUTO_JA(RAID_DOCTRINE_JA[d]!), RAID_MENU_EN.auto(RAID_DOCTRINE_EN[d]!)]);
+    const subs = [0, 1, 2, 3].flatMap((d) => [RAID_MENU_AUTO_JA(RAID_DOCTRINE_JA[d]!), RAID_MENU_EN.auto(RAID_DOCTRINE_EN[d]!)]);
     for (const t of subs) ok(t, C.subPx, cw + 0.5);
     for (const gear of [true, false]) {
       const r = raidMenuDescRect(W, gear);

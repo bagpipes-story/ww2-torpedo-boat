@@ -33,14 +33,13 @@ describe('iOS の器（v0.12.0 S0）', () => {
     expect(isNativeShellProtocol('capacitor:')).toBe(true);
     for (const p of ['https:', 'http:', 'file:', '']) expect(isNativeShellProtocol(p)).toBe(false);
     const sw = read('src/pwa/register-sw.ts');
-    const skip = sw.indexOf('if (isNativeShellProtocol(window.location.protocol)) return;');
-    expect(skip).toBeGreaterThan(0);
-    expect(skip).toBeGreaterThan(sw.indexOf("if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;"));
-    expect(skip).toBeLessThan(sw.indexOf(".has('nosw')"));
+    expect(sw).toContain("const usable = import.meta.env.PROD && 'serviceWorker' in navigator && !isNativeShellProtocol(window.location.protocol);");
+    expect(sw).toContain('if (!usable || nosw) return;');
+    expect(sw).toContain('if (usable && nosw) void clearServiceWorker()');
   });
 
   it('PWA の bundle に Capacitor を入れない（src は @capacitor を import しない）', () => {
-    const files = ['src/pwa/register-sw.ts', 'src/pwa/native-shell.ts', 'src/main.ts'];
+    const files = ['src/pwa/register-sw.ts', 'src/pwa/native-shell.ts', 'src/main.ts', 'src/boot.ts'];
     for (const f of files) expect(read(f), f).not.toMatch(/(from|import\()\s*['"]@capacitor\//);
   });
 

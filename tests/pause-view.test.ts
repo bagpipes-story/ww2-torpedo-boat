@@ -121,7 +121,7 @@ describe('字の収まり（一番狭い 1,280。縮めても 16 px 以上）', 
     for (const list of [RAID_DOCTRINE_DESC_JA, RAID_DOCTRINE_DESC_EN]) list.forEach((d, i) => {
       if (i === RAID_DOCTRINE_AUTO) return; // 自動は今選んでいる方針の説明を出す
       const h = Math.min(...PAUSE_RAID.descPx.map((px) => wrapPara(d, px, w).length * px * PAUSE_RAID.descLhK));
-      expect(PAUSE_RAID.docY + PAUSE_RAID.descDy + h, d).toBeLessThanOrEqual(PAUSE_RAID.descBottom + 8);
+      expect(PAUSE_RAID.docY + PAUSE_RAID.descDy + h, d).toBeLessThanOrEqual(PAUSE_RAID.descBottom);
     });
     expect(PAUSE_RAID.gridY + 2 * PAUSE_RAID.rowH).toBeLessThanOrEqual(PAUSE_RAID.docY - 4);
   });

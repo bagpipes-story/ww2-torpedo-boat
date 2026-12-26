@@ -1,8 +1,9 @@
 // ページの入口（v0.13.13）: iOS のホーム画面のアプリで画面の高さが短く開いた時だけ、広がるのを待ってからゲームを読む（論理幅は起動の時に 1 回だけ決まる＝config/game-config）。
-// ほかの端末・Safari・足りている時は待たずに読む。
+// ほかの端末・Safari・足りている時は待たずに読む。Service Worker の登録は main を読み終えて（失敗でも）から: 先に登録すると、起動と同じ時に同じファイルをもう 1 回取りに行き、最初の起動が遅くなる（v0.13.14）。
+import { registerServiceWorker } from './pwa/register-sw';
 import { settleView } from './pwa/view-height';
 
-const start = (): void => void import('./main');
+const start = (): void => void import('./main').then(registerServiceWorker, registerServiceWorker);
 const wait = settleView();
 if (wait) void wait.then(start);
 else start();

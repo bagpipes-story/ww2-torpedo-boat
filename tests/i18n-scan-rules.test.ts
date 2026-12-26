@@ -37,7 +37,7 @@ const TREE: Record<string, string> = {
   'ui/ns-texts.ts': `import * as T from './texts';\nexport function s(): string { return T.C_JA; }\n`,
   'ui/dyn.ts': `export async function d(): Promise<string> { const m = await import('./texts'); return m.D_JA; }\n`,
   // R9 にしない所: ページの入口 boot.ts が main を読むだけ（戻りを捨てる）。ほかの file か、ほかの module なら違反
-  'boot.ts': `const go = (): void => void import('./main');\ngo();\n`,
+  'boot.ts': `const done = (): void => undefined;\nconst go = (): void => void import('./main');\nconst go2 = (): void => void import('./main').then(done, done);\ngo();\ngo2();\n`,
   'ui/boot.ts': `export const go = (): void => void import('./texts');\n`,
   // 同じ名前のほかの pick（言語の選びに数えない）
   'ui/foreign.ts': `function pick(a: string, b: string): string { return a + b; }\nexport function fp(): string { return pick('外字', 'x'); }\n`,
