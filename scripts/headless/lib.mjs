@@ -165,7 +165,7 @@ export async function openGame(browser, base, query, opts = {}) {
   if (!REAL_DATE) await page.addInitScript(fakeDate);
   if (opts.init) await page.addInitScript(opts.init);
   await page.goto(`${base}?debug&nosw${query ? `&${query}` : ''}`);
-  await page.waitForFunction(() => window.__game && window.__game.isBooted, null, { timeout: 60000 });
+  await page.waitForFunction(() => window.__game && window.__game.isBooted, null, { timeout: 60000, polling: 50 }); // v0.13.13 から main は後から読まれる（src/boot.ts）。rAF は止めてある＝時間で見る
   // delta 0 のフレームで Boot → Mission（と Hud）まで（固定ステップは回らない）。opts.raid（v0.10.1 S1a）は Raid（と RaidHud）まで
   await page.evaluate((o) => {
     const ready = () => (o.title ? window.__hl.active('Title') : o.raid ? window.__hl.battle() && window.__hl.active('RaidHud') : window.__hl.world() && window.__hl.active('Hud'));

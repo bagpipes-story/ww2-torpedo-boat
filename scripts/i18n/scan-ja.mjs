@@ -9,6 +9,7 @@
 //   初期値と static ブロック。言語は Boot が全部の import の後に決める。頭の宣言から呼ぶ別の関数の中は構文では見えない＝S1 から lang.ts の数えで試験が見る）・
 //   R6 英語の側（whenTrue）に日本語の字を置かない・R7 src/i18n の日本語の字は表の鍵（プロパティの名前）だけ・R8 src/i18n/en の値の import と export … from は
 //   src/i18n の中だけ（ui・core からは import type だけ＝循環で落ちない）・R9 src の module を名前空間（import * as）と値の import() で読まない（参照を記号で数えられない）。
+//   例外は 1 つだけ: ページの入口 boot.ts の `void import('./main')`（v0.13.13。戻りを捨てる＝名前を読まないので数えに関わらない）。
 // - 分け方: 模擬の file の名（SIM_FILE）でも main.ts から値の import で届く file は ui（ゲームが読むので）。
 // - 保存の基準（tests/fixtures/i18n/ja-literals.json）: src/i18n を除く日本語の字の多重集合（字の中身だけ。`${}` の中の式は比べない）。動かすのは良く、
 //   書き換え・消し・足しは不可（足してよいのは ALLOWED_ADDITIONS だけ）。後の版で日本語の文を変えた時は --write-baseline で作り直す（CHANGELOG に書く）。
@@ -512,7 +513,8 @@ export function scan(opts = {}) {
       if (ts.isImportDeclaration(n) && n.moduleSpecifier.text.startsWith('.') && n.importClause && !n.importClause.isTypeOnly && n.importClause.namedBindings && ts.isNamespaceImport(n.importClause.namedBindings)) {
         rules.push(`R9 ${rel}:${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1}: '${n.moduleSpecifier.text}' を import * as で読んでいる（名前を並べて import する）`);
       }
-      if (ts.isCallExpression(n) && n.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      const entryImport = rel === 'boot.ts' && ts.isVoidExpression(n.parent ?? n) && n.arguments?.length === 1 && n.arguments[0].text === './main'; // 入口だけ（戻りを捨てる）
+      if (ts.isCallExpression(n) && n.expression.kind === ts.SyntaxKind.ImportKeyword && !entryImport) {
         rules.push(`R9 ${rel}:${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1}: 値の import() で読んでいる（静的な import にする）`);
       }
       if (ts.isExportDeclaration(n) && n.moduleSpecifier && n.moduleSpecifier.text.startsWith('.') && n.exportClause && ts.isNamespaceExport(n.exportClause)) {

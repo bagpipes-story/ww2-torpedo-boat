@@ -312,7 +312,7 @@ async function docksFlow(lang) {
   await shot(page, `docks-switched-${lang}`);
   // 4) 読み直しても駆逐艦（保存）→ 編成の画面の第 1 ドックは駆逐艦 → 出撃の段は 0
   await page.reload();
-  await page.waitForFunction(() => window.__game && window.__game.isBooted, null, { timeout: 60000 });
+  await page.waitForFunction(() => window.__game && window.__game.isBooted, null, { timeout: 60000, polling: 50 });
   const r1 = await page.evaluate(({ f, toStore, en }) => {
     for (let i = 0; i < 60 && !window.__hl.active('Title'); i++) window.__hl.frame(0);
     const go = new Function(`return (${toStore})`)();
