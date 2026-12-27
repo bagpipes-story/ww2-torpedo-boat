@@ -6,7 +6,7 @@ import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
 import { SMOKE_POOL_SIZE, SMOKE_PUFF_ALPHA, SMOKE_PUFF_TEX_RADIUS_UNITS } from '../config/ui-config';
 import { mixRgb } from '../assets/sea-shape';
 import { WIND_DEG, WIND_MPS } from '../config/fire-art-config';
-import { SCREEN_DAY_HAZE, SCREEN_DAY_SOFT, SCREEN_DAY_TINTS, SCREEN_DRIFT_MAX, SCREEN_GROW_S, SCREEN_LAYERS, SCREEN_WIND } from '../config/water-art-config';
+import { SCREEN_DAY_HAZE, SCREEN_DAY_SOFT, SCREEN_DAY_TINTS, SCREEN_DRIFT_MAX, SCREEN_FADE_S, SCREEN_GROW_S, SCREEN_LAYERS, SCREEN_WIND } from '../config/water-art-config';
 import type { SmokeParams, SmokeState } from '../core/smoke';
 import { gfxLevel } from './gfx-level';
 import { seaPhase } from './sea-phase';
@@ -58,7 +58,7 @@ export class SmokeScreen {
         const old = Math.min(1, age / (life * 0.7));
         const born = Math.min(1, age / SCREEN_GROW_S);
         const grow = 0.4 + 0.6 * (1 - (1 - born) * (1 - born));
-        const fade = Math.min(1, (p.leftS / life) * 1.5) * Math.min(1, age / 0.25);
+        const fade = Math.min(1, p.leftS / SCREEN_FADE_S) * Math.min(1, age / 0.25);
         const r = R * L.size * grow * (1 + 0.07 * Math.sin(seaPhase.t * 0.6 + i * 1.7 + l) + L.vary * Math.sin(i * 4.3 + l * 2.1));
         if (!pen.near(p.x, p.y, r * 1.6)) continue;
         const a = 0.4 * Math.sin(i * 2.4 + l * 1.3) + 0.5 * Math.sin(L.spin * age * 2 + i); // 上からの光で描いた玉＝大きくは回さず、ゆっくり転がす

@@ -242,7 +242,8 @@ export const MIST_WIND = 0.7;
 /**
  * 煙幕（core/smoke の煙の円 1 つに煙の玉を 4 枚）: 縁のほつれ（円の EDGE 倍まで淡く届く＝円の並びに見えない）→ 下の暗い塊 → 中の塊 → 月に照らされた頂。全部の煙をこの順に重ねる＝1 つの土手に見える。
  * 円の半径の内はどこも隠れて見える（論理の広さ。濃さ 0.8 以上）。煙はどの煙とも同じ風の SCREEN_WIND 倍で風下へ流れるが、ずれは円の半径の DRIFT_MAX 倍まで（隠れる広さに嘘をつかない）。
- * 新しい煙（艇尾の側）は明るくもくもくと盛り上がり、古い煙は平たく灰色に
+ * 新しい煙（艇尾の側）は明るくもくもくと盛り上がり、古い煙は平たく灰色に。
+ * 夜の色は青みの無い白に近い灰（v0.13.16 IP1: 青い灰は海と航跡の泡に溶け、使っている間も分からなかった）。濃さは消える直前の SCREEN_FADE_S 秒まで保つ
  */
 export interface ScreenLayer {
   /** 絵の体の半径（円の半径の倍）・色 [新しい, 古い]・濃さ [新しい, 古い]・コマ [始め, 終わり]・回る速さ・画面の上への持ち上げ（円の半径の倍） */
@@ -259,10 +260,10 @@ export interface ScreenLayer {
   readonly fine: boolean;
 }
 export const SCREEN_LAYERS: readonly ScreenLayer[] = [
-  { size: 1.6, tint: [0x6b84a6, 0x566a85], alpha: [0.4, 0.32], frame: [4.6, 7], spin: 0.09, lift: -0.02, vary: 0.13, every: [1, 0], fine: true },
-  { size: 1.24, tint: [0x6982a5, 0x54667f], alpha: [0.9, 0.86], frame: [2.4, 5], spin: 0.05, lift: -0.06, vary: 0.1, every: [1, 0], fine: false },
-  { size: 0.99, tint: [0x98b3d6, 0x6e829d], alpha: [0.74, 0.56], frame: [1.6, 5.2], spin: -0.08, lift: 0.1, vary: 0.24, every: [2, 0], fine: false },
-  { size: 0.98, tint: [0xbed4f0, 0x8498b3], alpha: [0.5, 0.22], frame: [2, 5.6], spin: 0.1, lift: 0.24, vary: 0.2, every: [2, 1], fine: true },
+  { size: 1.6, tint: [0xacadab, 0x949694], alpha: [0.4, 0.32], frame: [4.6, 7], spin: 0.09, lift: -0.02, vary: 0.13, every: [1, 0], fine: true },
+  { size: 1.24, tint: [0xbdbebb, 0xa5a7a6], alpha: [0.9, 0.86], frame: [2.4, 5], spin: 0.05, lift: -0.06, vary: 0.1, every: [1, 0], fine: false },
+  { size: 0.99, tint: [0xdfdfda, 0xc0c2c0], alpha: [0.74, 0.56], frame: [1.6, 5.2], spin: -0.08, lift: 0.1, vary: 0.24, every: [2, 0], fine: false },
+  { size: 0.98, tint: [0xf0efe9, 0xd2d3cf], alpha: [0.5, 0.22], frame: [2, 5.6], spin: 0.1, lift: 0.24, vary: 0.2, every: [2, 1], fine: true },
 ];
 /** 昼の光の中の煙幕の層ごとの色 [新しい, 古い]（夜明けの明るさで夜の色から移る。昼の海より明るい、白い煙の土手）。濃さは同じ＝隠れる広さは変わらない */
 export const SCREEN_DAY_TINTS: readonly (readonly [number, number])[] = [[0xc2d0dc, 0xaebccb], [0xb9c8d5, 0xa8b7c5], [0xcfdce7, 0xb8c5d2], [0xe2ecf4, 0xc6d2dd]];
@@ -270,6 +271,8 @@ export const SCREEN_DAY_TINTS: readonly (readonly [number, number])[] = [[0xc2d0
 export const SCREEN_DAY_HAZE = { r: 1.25, tint: 0x9aaabb, alpha: 0.42 } as const;
 export const SCREEN_DAY_SOFT = 0.42;
 export const SCREEN_GROW_S = 1.6;
+/** 煙が薄れ始める残りの秒（それまでは濃いまま＝遮っている間は目で分かる） */
+export const SCREEN_FADE_S = 5;
 export const SCREEN_WIND = 0.24;
 export const SCREEN_DRIFT_MAX = 0.25;
 /** 画面の上の縁の暗がり（systems/hud-veil。HUD の字の下・世界の上）: 縁の濃さと色・0 になる論理の y */

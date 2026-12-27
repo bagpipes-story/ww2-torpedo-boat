@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FAST_FROM, HULL_WATER, HULL_WATER_PARTS } from '../src/config/hull-water-config';
 import {
-  BEAM_DAY_FLAT, BEAM_DAY_RGB, BEAM_EDGE, COLUMN_TALL_M, SCREEN_DRIFT_MAX, SCREEN_LAYERS, SPOUT_ART, STRIP_COL, STRIP_PAD, STRIP_TEX_W, TORP_TALL_MUL, TRACK_END_S, TRACK_FADE_S, TRACK_REST, WRECK_FOAM_OUT_S, WRECK_LINE_ROWS,
+  BEAM_DAY_FLAT, BEAM_DAY_RGB, BEAM_EDGE, COLUMN_TALL_M, SCREEN_DRIFT_MAX, SCREEN_FADE_S, SCREEN_LAYERS, SPOUT_ART, STRIP_COL, STRIP_PAD, STRIP_TEX_W, TORP_TALL_MUL, TRACK_END_S, TRACK_FADE_S, TRACK_REST, WRECK_FOAM_OUT_S, WRECK_LINE_ROWS,
 } from '../src/config/water-art-config';
 import { COLUMN_ART } from '../src/assets/water-column-shape';
 import { HullWater } from '../src/systems/hull-water';
@@ -77,6 +77,16 @@ describe('灯りの縁は規則の広さ', () => {
     expect(loose).toHaveLength(1);
     expect(Math.max(...loose[0]!.alpha)).toBeLessThan(0.5);
     expect(SCREEN_DRIFT_MAX).toBeLessThanOrEqual(0.25);
+  });
+  it('煙幕: 夜の色は青みの無い明るい灰（海と航跡の泡に溶けない）・遮っている間は濃いまま（消える直前だけ薄れる）', () => {
+    for (const l of SCREEN_LAYERS) {
+      for (const c of l.tint) {
+        const [r, g, b] = [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+        expect(b - r).toBeLessThanOrEqual(4);
+        expect(0.299 * r + 0.587 * g + 0.114 * b).toBeGreaterThanOrEqual(140);
+      }
+    }
+    expect(SCREEN_FADE_S).toBeLessThanOrEqual(6);
   });
 });
 
