@@ -1,7 +1,7 @@
 // 煙幕の玉の描画（WebGL の自前の pipeline。GLSL は下）: ふつうの絵の貼り方に、「船体のまわりのすき間」を足しただけ＝玉の数も塗りの回数も前と同じ。Boot で 1 回だけ作り、ペン（systems/smoke-pen）へ渡す。
 // 使えない時は渡さない＝持ち主（systems/smoke-screen）は前の薄い円で描く。§7: 描く間に確保しない。GLSL の中の注は ASCII だけ。
 import Phaser from 'phaser';
-import { GAP_D2, GAP_RAGGED, GAP_REST, GAP_SWIRL, GAP_SWIRL_PER_S } from '../config/smoke-gap-config';
+import { GAP_D2, GAP_RAGGED, GAP_REST, GAP_SWIRL, GAP_SWIRL_PER_S, HULL_PATCH } from '../config/smoke-gap-config';
 import { seaPhase } from './sea-phase';
 import { setSmokePipe } from './smoke-pen';
 
@@ -54,9 +54,12 @@ varying vec4 vTint;
 /* close to a sine, without sin: this shader covers the whole smoke screen several times */
 vec4 wave (vec4 x) { x = fract(x * 0.159155) * 2.0 - 1.0; return 4.0 * x * (1.0 - abs(x)); }
 /* what is left of the smoke near two gaps. The smoke swirls slowly around the hull (the place in the gap is bent), and the bright
-   billows of the puff hold on longer than its hollows: a torn edge, never a round hole */
+   billows of the puff hold on longer than its hollows: a torn edge, never a round hole. Thick patches drift over a hull (the same
+   place for every puff, so they add up): it fades in and out. A gap that is fully open hardly has them */
 float left (vec4 v, vec4 phase, vec2 deep, float billow) {
-  v += ${f(GAP_SWIRL)} * (wave(v.yxwz * vec4(1.9, 3.1, 2.4, 1.7) + phase) + 0.6 * wave(v.yxwz * vec4(5.3, 4.4, 4.1, 5.6) - phase.yxwz * 1.7));
+  vec4 w = wave(v.yxwz * vec4(1.9, 3.1, 2.4, 1.7) + phase) + 0.6 * wave(v.yxwz * vec4(5.3, 4.4, 4.1, 5.6) - phase.yxwz * 1.7);
+  v += ${f(GAP_SWIRL)} * w;
+  deep *= 1.0 - ${f(4 * HULL_PATCH)} * deep * (1.0 - deep) * clamp(0.5 + 0.35 * (w.xz + w.yw), 0.0, 1.0);
   vec2 d = vec2(dot(v.xy, v.xy), dot(v.zw, v.zw));
   vec2 s = clamp((d * (1.0 + ${f(GAP_RAGGED)} * billow) - ${f(GAP_D2[0])}) * ${f(1 / (GAP_D2[1] - GAP_D2[0]))}, 0.0, 1.0);
   s *= s * (3.0 - 2.0 * s);

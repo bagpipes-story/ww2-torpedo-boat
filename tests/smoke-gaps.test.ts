@@ -1,8 +1,8 @@
-// 煙幕の中のすき間（systems/smoke-gaps・v0.13.16）: 遊ぶ人にはいつも、自分の艇の場所と艇首の向きが見える（厚い煙の土手にしたら、中の自艇がまるで見えなくなった）。船体の外では煙は厚いまま・敵の艦は煙ごしに形が分かるまで・見えない船体にはすき間を開けない。
+// 煙幕の中の船体と印（systems/smoke-gaps・v0.13.16 IP2）: 船体は煙の薄い所で透け、重なった所で隠れる（ユーザーの言葉「薄けりゃ見えるし、濃ければ見えないくらいの見え隠れの感覚」）。危険と目標の印（機雷・ブイ・生存者）は煙の中でも見える・見えない船体にはすき間を開けない。
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { FX_DEPTH } from '../src/config/fx-depth-config';
-import { GAP_BUOY_M, GAP_D2, GAP_MINE_M, GAP_NEAR, GAP_REST } from '../src/config/smoke-gap-config';
+import { GAP_BUOY_M, GAP_D2, GAP_MINE_M, GAP_NEAR, GAP_REST, HULL_K, HULL_PATCH } from '../src/config/smoke-gap-config';
 import { SCREEN_LAYERS } from '../src/config/water-art-config';
 
 interface Hull { x: number; y: number; fx: number; fy: number; len: number; beam: number; alpha: number }
@@ -11,7 +11,7 @@ interface Gaps { readonly n: number; readonly at: Float64Array; readonly near: I
 const load = async (f: string): Promise<Record<string, unknown>> => (await import(/* @vite-ignore */ new URL(f, import.meta.url).pathname)) as Record<string, unknown>;
 const G = await load('../src/systems/smoke-gaps.ts');
 const SmokeGaps = G['SmokeGaps'] as new (scene: object) => Gaps;
-const gapKeep = G['gapKeep'] as (d2: number, k?: number) => number;
+const gapKeep = G['gapKeep'] as (d2: number, k?: number, patch?: number) => number;
 const COLS = G['GAP_COLS'] as number;
 const roundMark = G['roundMark'] as (img: Img, m: number) => object;
 const registerSmokeMarks = G['registerSmokeMarks'] as (scene: object, l: readonly object[]) => () => void;
@@ -19,11 +19,14 @@ const registerHulls = (await load('../src/systems/hull-near.ts'))['registerHulls
 
 const R = 60; // boats.json の puff_radius_m
 /** 東へ全速で張った煙幕の 11 個の円（40 m おき） */
-const puffs = Array.from({ length: 11 }, (_, i) => ({ active: true, x: 1000 + i * 40, y: 1000, leftS: 18 }));
+type Puff = { active: boolean; x: number; y: number; leftS: number };
+const row: readonly Puff[] = Array.from({ length: 11 }, (_, i) => ({ active: true, x: 1000 + i * 40, y: 1000, leftS: 18 }));
+/** 止まったまま張った煙（同じ所に 10 個） */
+const pile: readonly Puff[] = Array.from({ length: 10 }, () => ({ active: true, x: 1200, y: 1000, leftS: 18 }));
 const boat = (x: number, y: number, deg: number, o: Partial<Hull> = {}): Hull => ({ x, y, fx: Math.sin((deg * Math.PI) / 180), fy: -Math.cos((deg * Math.PI) / 180), len: 49, beam: 12.6, alpha: 1, ...o });
 
-/** 点 (x, y) で煙ごしに下が見える割合（玉の体の内は絵の濃さ 0.85、縁へ 0。systems/smoke-screen と同じ重ね方） */
-function seen(g: Gaps, x: number, y: number): number {
+/** 点 (x, y) で煙ごしに下が見える割合（patch＝流れる濃い所の今の強さ。玉の体の内は絵の濃さ 0.85、縁へ 0。systems/smoke-screen と同じ重ね方） */
+function seen(g: Gaps, x: number, y: number, patch = 0, puffs = row): number {
   let t = 1;
   for (const L of SCREEN_LAYERS) {
     for (let i = L.every[1]; i < puffs.length; i += L.every[0]) {
@@ -37,14 +40,14 @@ function seen(g: Gaps, x: number, y: number): number {
         if (k < 0) continue;
         const o = k * COLS;
         const [dx, dy] = [x - g.at[o]!, y - g.at[o + 1]!];
-        keep *= gapKeep((dx * g.at[o + 2]! + dy * g.at[o + 3]!) ** 2 + (dx * g.at[o + 4]! + dy * g.at[o + 5]!) ** 2, g.at[o + 6]!);
+        keep *= gapKeep((dx * g.at[o + 2]! + dy * g.at[o + 3]!) ** 2 + (dx * g.at[o + 4]! + dy * g.at[o + 5]!) ** 2, g.at[o + 6]!, patch);
       }
       t *= 1 - L.alpha[1] * 0.85 * Math.min(1, (1.3 - q) / 0.4) * keep;
     }
   }
   return t;
 }
-function world(hulls: readonly Hull[], marks: readonly object[] = [], scale = 1.23): Gaps {
+function world(hulls: readonly Hull[], marks: readonly object[] = [], scale = 1.23, puffs = row): Gaps {
   const scene = {};
   registerHulls(scene, hulls);
   registerSmokeMarks(scene, marks);
@@ -74,29 +77,33 @@ describe('煙幕の中の船体と印', () => {
     old();
     expect(count()).toBe(2);
   });
-  it('自艇は、煙幕の中でどちらを向いても、艇首から艇尾まで見える（どの点でも 6 割より多く下が見える）。船体から離れれば煙は厚いまま（1 割より少ない）', () => {
+  it('自艇は見え隠れする: 煙の縁では透け、真ん中では薄い影ほど、濃い所が流れてくるか、止まって煙が積もれば隠れる', () => {
     for (const deg of [0, 45, 90, 200, 315]) {
-      const h = boat(1200, 1006, deg);
-      const g = world([h]);
-      for (const [a, b] of [[1, 0], [0.6, 1], [0.6, -1], [0, 0], [-1, 1], [-1, -1]] as const) expect(seen(g, ...on(h, a, b)), `${deg} 度 ${a},${b}`).toBeGreaterThan(0.6);
-      for (const dx of [-110, 110]) expect(seen(g, 1200 + dx, 1004), `${deg} 度 ${dx}`).toBeLessThan(0.1);
+      const [edge, mid] = [boat(1200, 1068, deg), boat(1200, 1006, deg)];
+      const [ge, gm, gp] = [world([edge]), world([mid]), world([boat(1200, 1000, deg)], [], 1.23, pile)];
+      const at = (g: Gaps, h: Hull, patch: number, puffs = row): number => seen(g, h.x, h.y, patch, puffs);
+      expect(at(ge, edge, 0), `${deg} 縁`).toBeGreaterThan(0.6);
+      expect(at(gm, mid, 0), `${deg} 真ん中`).toBeGreaterThan(0.25);
+      expect(at(gm, mid, 0), `${deg} 真ん中`).toBeLessThan(0.55);
+      expect(at(gm, mid, 1), `${deg} 濃い所`).toBeLessThan(0.18);
+      expect(at(gp, mid, 0.5, pile), `${deg} 積もった`).toBeLessThan(0.12);
+      for (const patch of [0, 0.5, 1]) expect(at(ge, edge, patch), `${deg}`).toBeGreaterThan(1.4 * at(gm, mid, patch)); // 同じ時なら、いつも縁の方がずっと見える
+      for (const dy of [-22, 22]) expect(seen(world([boat(1200, 1000, 90)]), 1200, 1000 + dy), `${dy}`).toBeLessThan(0.1); // 艇のまわりに海の見える穴を開けない
     }
-    expect(seen(world([]), 1200, 1006)).toBeLessThan(0.02); // すき間が無ければ、何も見えない（直す前の見え方）
+    expect(seen(world([]), 1200, 1006)).toBeLessThan(0.02);
   });
-  it('殴り込み: 縦に並んだ隊の 3 隻も、隣の隊の艇も、みな見える（1 つの玉に掛かるすき間は近い順に GAP_NEAR 個まで）', () => {
-    const hulls = [boat(1060, 1000, 90), boat(1130, 1008, 95), boat(1200, 996, 85), boat(1290, 1010, 90), boat(1360, 1000, 90)];
-    const g = world(hulls);
-    expect(g.n).toBe(5);
-    expect(g.near).toHaveLength(GAP_NEAR);
-    for (const h of hulls) for (const a of [0.9, 0, -0.9]) expect(seen(g, ...on(h, a, 0)), `${h.x}`).toBeGreaterThan(0.55);
-  });
-  it('引いた画面でもすき間は点にしぼまない・敵の艦は煙ごしに形が分かるまで（自分の艇ほどは開かない）', () => {
-    const h = boat(1200, 1000, 90);
-    expect(seen(world([h], [], 0.52), 1200, 1000 + 17)).toBeGreaterThan(seen(world([h], [], 3), 1200, 1000 + 17));
-    const ship = boat(1200, 1000, 90, { len: 236, beam: 22 });
-    const t = seen(world([ship]), 1200, 1000);
-    expect(t).toBeGreaterThan(0.25);
-    expect(t).toBeLessThan(0.65);
+  it('殴り込み: 縦に並んだ隊の 3 隻も、隣の隊の艇も、同じ見え隠れ（1 つの玉に掛かるすき間は近い順に GAP_NEAR 個まで）・艦も同じ規則', () => {
+    const hulls = [boat(1060, 1000, 90), boat(1130, 1008, 95), boat(1200, 996, 85), boat(1290, 1010, 90), boat(1360, 1000, 90), boat(1200, 1000, 90, { len: 236, beam: 22 })];
+    for (const set of [hulls.slice(0, 5), hulls.slice(5)]) {
+      const g = world(set);
+      expect(g.n).toBe(set.length);
+      expect(g.near).toHaveLength(GAP_NEAR);
+      for (const h of set) {
+        const t = seen(g, ...on(h, 0, 0));
+        expect(t, `${h.x}`).toBeGreaterThan(0.2);
+        expect(t, `${h.x}`).toBeLessThan(0.6);
+      }
+    }
   });
   it('見えない船体・隠した印にはすき間を開けない（見つかっていない敵と、見えていない機雷を教えない）', () => {
     const mine = { x: 1200, y: 1000, visible: false, alpha: 1, rotation: 0 };
@@ -112,6 +119,9 @@ describe('煙幕の中の船体と印', () => {
     expect(gapKeep(9)).toBe(1);
     for (let d = 0.05; d < 4; d += 0.05) expect(gapKeep(d)).toBeGreaterThanOrEqual(gapKeep(d - 0.05));
     expect(GAP_REST).toBeLessThan(0.08);
+    expect(gapKeep(0, 1, 1)).toBeLessThan(0.18); // 印は、濃い所が流れてきてもほとんど隠れない
+    expect(gapKeep(0, HULL_K, 1)).toBeGreaterThan(2.5 * gapKeep(0, HULL_K));
+    expect(HULL_PATCH).toBeLessThanOrEqual(1);
   });
 });
 
@@ -121,6 +131,7 @@ describe('煙幕の描き手', () => {
     const s = read('src/systems/smoke-pipeline.ts');
     expect(s).toContain('s *= s * (3.0 - 2.0 * s);\n  s = 1.0 - deep * (1.0 - s * s * s);');
     expect(s).toContain('vDepth = inDepth * ${f(1 - GAP_REST)};');
+    expect(s).toContain('deep *= 1.0 - ${f(4 * HULL_PATCH)} * deep * (1.0 - deep) * clamp(');
     expect(s).toContain('const CLEAR_D2 = (Math.sqrt(GAP_D2[1]) * 1.05 + 1.6 * GAP_SWIRL) ** 2;'); // ゆがみ（2 段の和 1.6 倍）を引いても、すき間の断面が 1 に戻り切った所から外
     expect(gapKeep((Math.sqrt(GAP_D2[1]) * 1.05) ** 2)).toBe(1);
     expect(s).toContain('if (min(min(d.x, d.y), min(d.z, d.w)) < CLEAR_D2) {');

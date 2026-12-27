@@ -1,7 +1,7 @@
-// 煙幕の中の「すき間」の持ち主（規則は 1 つ）: 煙幕の下に入った船体（自艇・隊の艇・僚艇・敵の艦。systems/wake-fx が登録した一覧）と印（水路のブイ・機雷・生存者の群・味方の艇。systems/rescue-view が登録）のまわりで、煙が船体に沿ってほどける。
+// 煙幕の中の「すき間」の持ち主: 煙幕の下に入った船体（自艇・隊の艇・僚艇・敵の艦。systems/wake-fx が登録した一覧）のまわりは煙が少し薄い＝薄い煙なら透け、重なれば隠れる。印（水路のブイ・機雷・生存者の群。systems/rescue-view が登録）のまわりでは煙がほどけて見える。
 // 見えない物（α 0・隠した絵）にはすき間を開けない＝見つかっていない敵を教えない。Phaser は型だけ。§7: 確保は constructor と登録の時だけ。
 import type Phaser from 'phaser';
-import { GAP_AHEAD, GAP_D2, GAP_MAX, GAP_NEAR, GAP_OUT_M, GAP_OUT_PX, GAP_REST, GAP_SHIP_FROM_M, GAP_SHIP_K, GAP_SHIP_OUT_M } from '../config/smoke-gap-config';
+import { GAP_D2, GAP_MAX, GAP_NEAR, GAP_OUT_M, GAP_OUT_PX, GAP_REST, HULL_K, HULL_OUT_M, HULL_OUT_PX, HULL_PATCH } from '../config/smoke-gap-config';
 import type { SmokePuff } from '../core/smoke';
 import { hullsOf } from './hull-near';
 
@@ -13,14 +13,10 @@ export interface SmokeMark {
   readonly dy: number;
   readonly k: number;
 }
-/** 船体の外への m と深さ（艇と艦で違う） */
-const outOf = (lenM: number, i: 0 | 1): number => (lenM >= GAP_SHIP_FROM_M ? GAP_SHIP_OUT_M : GAP_OUT_M[i]);
-const deepOf = (lenM: number): number => (lenM >= GAP_SHIP_FROM_M ? GAP_SHIP_K : 1);
 /** 印 1 つ: 絵の中心から outM まで（丸い印）か、船体の絵 w × h（縦が前後）のまわり */
 export const roundMark = (img: SmokeMark['img'], outM: number, dy = 0, tallM = outM, k = 1): SmokeMark => ({ img, halfL: tallM, halfB: outM, dy, k });
 export const hullMark = (img: SmokeMark['img'] & { readonly displayWidth: number; readonly displayHeight: number }): SmokeMark => {
-  const len = img.displayHeight;
-  return { img, halfL: len / 2 + outOf(len, 0), halfB: img.displayWidth / 2 + outOf(len, 1), dy: 0, k: deepOf(len) };
+  return { img, halfL: img.displayHeight / 2 + HULL_OUT_M[0], halfB: img.displayWidth / 2 + HULL_OUT_M[1], dy: 0, k: HULL_K };
 };
 const marks = new WeakMap<Phaser.Scene, readonly SmokeMark[]>();
 const NONE: readonly SmokeMark[] = [];
@@ -32,11 +28,13 @@ export function registerSmokeMarks(scene: Phaser.Scene, list: readonly SmokeMark
   };
 }
 
-/** 楕円の中の場所の 2 乗 d2（1＝すき間の線）での、残る煙の割合（GLSL の式と同じ。縁の崩しは別） */
-export function gapKeep(d2: number, k = 1): number {
+/** 楕円の中の場所の 2 乗 d2（1＝すき間の線）での、残る煙の割合（GLSL の式と同じ。縁の崩しは別）。patch 0〜1＝流れる濃い所の今の強さ */
+export function gapKeep(d2: number, k = 1, patch = 0): number {
+  const full = k * (1 - GAP_REST);
+  const deep = full * (1 - 4 * HULL_PATCH * full * (1 - full) * patch);
   const t = Math.min(1, Math.max(0, (d2 - GAP_D2[0]) / (GAP_D2[1] - GAP_D2[0])));
   const s = t * t * (3 - 2 * t);
-  return 1 - k * (1 - GAP_REST) * (1 - s * s * s);
+  return 1 - deep * (1 - s * s * s);
 }
 
 /** すき間 1 つの数: 中心 x・y、前の向き / 長い半径、右の向き / 短い半径、深さ、長い半径 */
@@ -66,14 +64,14 @@ export class SmokeGaps {
       x1 = Math.max(x1, p.x);
       y1 = Math.max(y1, p.y);
     }
-    const out = Math.max(0, GAP_OUT_PX / scale - GAP_OUT_M[1]);
+    const out = Math.max(0, GAP_OUT_PX / scale - GAP_OUT_M);
+    const hullOut = Math.max(0, HULL_OUT_PX / scale - HULL_OUT_M[1]);
     const hulls = hullsOf(this.scene);
     for (let i = 0; i < hulls.length; i++) {
       const h = hulls[i]!;
-      const a = h.len / 2 + outOf(h.len, 0) + out;
+      const a = h.len / 2 + HULL_OUT_M[0] + hullOut;
       if (h.alpha <= 0 || h.x < x0 - r - a || h.x > x1 + r + a || h.y < y0 - r - a || h.y > y1 + r + a) continue;
-      const s = h.len >= GAP_SHIP_FROM_M ? 0 : h.len * GAP_AHEAD;
-      this.add(h.x + h.fx * s, h.y + h.fy * s, h.fx, h.fy, a, h.beam / 2 + outOf(h.len, 1) + out, h.alpha * deepOf(h.len));
+      this.add(h.x, h.y, h.fx, h.fy, a, h.beam / 2 + HULL_OUT_M[1] + hullOut, h.alpha * HULL_K);
     }
     const list = marks.get(this.scene) ?? NONE;
     for (let i = 0; i < list.length; i++) {
