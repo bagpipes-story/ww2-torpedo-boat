@@ -55,12 +55,19 @@ export const BUOY_GREEN = 0x3fa15a;
 export const BUOY_SPACING_M = 420;
 export const BUOY_MAX = 24;
 export const BUOY_INSET_M = 10;
+/** 引いた画面でのブイの白い輪の直径の下限（論理の px。見張りで点にしぼまない） */
+export const BUOY_MIN_PX = 12.5;
 
-/** 水路の帯（任務の開始に 1 回描く Graphics）の薄い色: 色と濃さ。機雷原の区画の赤い色は v0.8.5 IP1 で消した（区画を描かない。ユーザー「わざわざ赤くエリアを示さなくていい」） */
+/** 水路の帯（systems/lane-view）の薄い色: 色と濃さ。機雷原の区画の赤い色は v0.8.5 IP1 で消した（区画を描かない。ユーザー「わざわざ赤くエリアを示さなくていい」） */
 export const LANE_FILL_COLOR = 0xbfe6ff;
-export const LANE_FILL_ALPHA = 0.085;
-/** 帯を重ねる幅の倍（外ほど淡い。1 が水路の本当の広さ） */
-export const LANE_SOFT: readonly number[] = [1, 0.95, 0.9, 0.84];
+export const LANE_FILL_ALPHA = 0.12;
+/** 縁の消えていく幅 m（水路の本当の広さの内側） */
+export const LANE_SOFT_M = 12;
+/** 両縁に沿うやわらかい光の筋（どこまでが掃海済みか、引いた画面でも分かる）: 幅 m と画面での最小の幅 px・色・山の濃さ */
+export const LANE_LINE_M = 17;
+export const LANE_LINE_PX = 11;
+export const LANE_LINE_COLOR = 0xd8efff;
+export const LANE_LINE_ALPHA = 0.27;
 
 /** フィッチ: 輪の色（味方の青）と濃さ・艦名の字の大きさ・色・艦の下へのずれ（単位） */
 export const FITCH_RING_COLOR = 0x9ad0ff;
@@ -89,8 +96,6 @@ export const FRIENDLY_LABEL_MERGE_M = 120;
 
 /**
  * 210 mm の砲台の見せ方（v0.8.5 IP5。実機 2 回目「沿岸砲もきちんと描画してください」。systems/shore-guns → systems/shore-battery の artScale）: 絵・砲・砲身・反動・閃光の倍率
- * （us_03 の 75 mm の絵 120 m → 約 190 m。位置は data のまま＝岸の線から陸へ inland_m 600 m）と、砲台の後ろ（南）へ足す陸の幅 m（data の coast.land_m 600 m の陸の端に砲台が載り、
- * 絵の南の半分が陸の外＝背景の色に出ていた。陸の塗りを砲台の y ＋ この幅まで伸ばす。見た目だけ）
+ * （us_03 の 75 mm の絵 120 m → 約 190 m。位置は data のまま＝岸の線から陸へ inland_m 600 m。砲台の後ろまで陸が続くのは陸の塗りの奥行き＝sea-art-config の LAND_BEYOND.depthM）
  */
 export const SHORE_GUNS_ART_SCALE = 1.6;
-export const SHORE_GUNS_LAND_PAD_M = 500;

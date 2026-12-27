@@ -4,13 +4,14 @@
 // 乱数を引かない（揺れは core/damage-smoke の決まった hash）。§7: 確保は constructor だけ（Image のプール・型付き配列）。
 import type Phaser from 'phaser';
 import {
-  SHIP_SMOKE_ALPHA, SHIP_SMOKE_DRIFT_JITTER_DEG, SHIP_SMOKE_HIDE_S, SHIP_SMOKE_JITTER_SHARE, SHIP_SMOKE_LIFE_S,
-  SHIP_SMOKE_PUFFS_MAX, SHIP_SMOKE_PUFFS_PER_SHIP, SHIP_SMOKE_R0_M, SHIP_SMOKE_R1_M, SHIP_SMOKE_SIZE_POW, SHIP_SMOKE_SPEED_JITTER, SHIP_SMOKE_SPIN, SHIP_SMOKE_CLEAR_BEAMS, SHIP_SMOKE_OVER_DECK, SHIP_SMOKE_PUSH_MPS, SHIP_SMOKE_R0_BEAMS, SHIP_SMOKE_TINT_STEP, SHIP_SMOKE_TINTS,
+  SHIP_SMOKE_ALPHA, SHIP_SMOKE_DRIFT_JITTER_DEG, SHIP_SMOKE_FROM, SHIP_SMOKE_HIDE_S, SHIP_SMOKE_JITTER_SHARE, SHIP_SMOKE_JOIN_S, SHIP_SMOKE_LIFE_S, SHIP_SMOKE_STRETCH,
+  SHIP_SMOKE_PUFFS_MAX, SHIP_SMOKE_PUFFS_PER_SHIP, SHIP_SMOKE_R0_M, SHIP_SMOKE_R1_M, SHIP_SMOKE_SIZE_POW, SHIP_SMOKE_SPEED_JITTER, SHIP_SMOKE_SPIN, SHIP_SMOKE_CLEAR_BEAMS, SHIP_SMOKE_OVER_DECK, SHIP_SMOKE_PUSH_MPS, SHIP_SMOKE_R0_BEAMS, SHIP_SMOKE_TINT_STEP, SHIP_SMOKE_TINTS, SHIP_SMOKE_UNDERLIT_EVERY, SHIP_SMOKE_UNDERLIT_TINTS,
 } from '../config/ship-damage-art-config';
 import { SMOKE_FRAMES } from '../assets/fire-atlas';
 import { FIRE_TEX_B, WIND_DEG, WIND_MPS } from '../config/fire-art-config';
 import { FX_DEPTH } from '../config/fx-depth-config';
 import { smokeHash01 } from '../core/damage-smoke';
+import { SHIP_DAMAGE_HEAVY } from '../core/ship-damage';
 import type { FireView } from './fire-view';
 import { SMOKE_PER_M, smokeAlpha, smokeFrame, smokeRadius } from './smoke-field';
 
@@ -46,6 +47,11 @@ export class ShipSmokeFx {
   /** 玉の形（コマ送りの組）と今のコマ（v0.13.16） */
   private readonly form: Uint8Array;
   private readonly frame: Int8Array;
+  /** 下の炎に照らされた玉（1） */
+  private readonly under: Uint8Array;
+  /** 走る艦の細い煙: 進む向きへ伸ばす倍（玉ごと）と、艦ごとの直前の玉 */
+  private readonly long: Float32Array;
+  private readonly prev: Int16Array;
   private next = 0;
 
   constructor(scene: Phaser.Scene, private readonly ships: readonly SmokeHull[], private readonly view: FireView | null) {
@@ -64,6 +70,9 @@ export class ShipSmokeFx {
     this.tint = new Int8Array(n).fill(-1);
     this.form = new Uint8Array(n);
     this.frame = new Int8Array(n).fill(-1);
+    this.under = new Uint8Array(n);
+    this.long = new Float32Array(n).fill(1);
+    this.prev = new Int16Array(ships.length).fill(-1);
     for (let k = 0; k < n; k++) this.puffs.push(scene.add.image(0, 0, FIRE_TEX_B, SMOKE_FRAMES[0]![0]).setDepth(FX_DEPTH.shipSmoke).setVisible(false));
   }
 
@@ -97,7 +106,16 @@ export class ShipSmokeFx {
     this.tint[k] = -1;
     this.form[k] = Math.floor(smokeHash01(n + 8) * SMOKE_FRAMES.length);
     this.frame[k] = -1;
-    this.puffs[k]!.setRotation(smokeHash01(n + 6) - 0.5).setFlipX(smokeHash01(n + 9) < 0.5); // 上からの光で描いた玉＝大きくは回さない（v0.13.16）
+    this.under[k] = st === SHIP_DAMAGE_HEAVY && c % SHIP_SMOKE_UNDERLIT_EVERY === 0 ? 1 : 0;
+    // 直前の玉はもう後ろへ離れている: その間を埋めるだけ、離れた向きへ伸ばす（走る艦の煙が 1 本の筋につながる。離れた玉の列は、海の上の染みか足跡に見えた）
+    const b = this.prev[i]!;
+    this.prev[i] = k;
+    const gx = b >= 0 && this.owner[b] === i && this.age[b]! < SHIP_SMOKE_JOIN_S ? x - this.px[b]! : 0;
+    const gy = gx !== 0 ? y - this.py[b]! : 0;
+    const long = Math.min(SHIP_SMOKE_STRETCH[st]!, Math.sqrt(gx * gx + gy * gy) / (1.5 * this.r0[k]!));
+    this.long[k] = Math.max(1, long);
+    const turn = this.under[k] === 1 ? Math.PI : long > 1.2 ? Math.atan2(gy, gx) : 0;
+    this.puffs[k]!.setRotation((smokeHash01(n + 6) - 0.5) * (long > 1.2 ? 0.3 : 1) + turn).setFlipX(smokeHash01(n + 9) < 0.5); // 上からの光で描いた玉＝大きくは回さない（v0.13.16）
   }
 
   /** 毎フレーム（vis[i]＝艦 i の見え方 SMOKE_OWNER_*） */
@@ -135,19 +153,19 @@ export class ShipSmokeFx {
       }
       this.px[k] = this.px[k]! + this.vx[k]! * realDt;
       this.py[k] = this.py[k]! + this.vy[k]! * realDt;
-      const tints = SHIP_SMOKE_TINTS[st]!;
+      const tints = this.under[k] === 1 ? SHIP_SMOKE_UNDERLIT_TINTS : SHIP_SMOKE_TINTS[st]!;
       const step = Math.min(tints.length - 1, Math.floor(u / SHIP_SMOKE_TINT_STEP));
       if (step !== this.tint[k]) {
         this.tint[k] = step;
         img.setTint(tints[step]!);
       }
-      const fr = smokeFrame(u);
+      const fr = smokeFrame(SHIP_SMOKE_FROM[st]! + (1 - SHIP_SMOKE_FROM[st]!) * u);
       if (fr !== this.frame[k]) {
         this.frame[k] = fr;
         img.setFrame(SMOKE_FRAMES[this.form[k]!]![fr]!, false, false);
       }
       const seen = this.view === null || this.view.count(this.px[k]!, this.py[k]!, r); // 画面の外の玉は隠す（年は進む）
-      img.setPosition(this.px[k]!, this.py[k]!).setScale(r * SMOKE_PER_M).setAlpha(a);
+      img.setPosition(this.px[k]!, this.py[k]!).setScale(r * SMOKE_PER_M * (1 + (this.long[k]! - 1) * (1 - u) * (1 - u)), r * SMOKE_PER_M).setAlpha(a);
       img.rotation += this.spin[k]! * realDt;
       if (seen !== img.visible) img.setVisible(seen);
     }

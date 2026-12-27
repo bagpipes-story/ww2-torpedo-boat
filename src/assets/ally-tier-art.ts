@@ -12,7 +12,8 @@ import { paintAllyCapitalTexture, paintAllyFletcherTexture } from './destroyer-a
 import { paintAircraftShadow } from './aircraft-art';
 import { reliefAircraft } from './relief-aircraft';
 import { paintAirRelief } from './relief-texture';
-import { RELIEF_PALETTES } from '../config/relief-art-config';
+import { NIGHT_PLANE_COLOR, RELIEF_PALETTES } from '../config/relief-art-config';
+import { MAT } from './relief-field';
 
 const ALL_TIERS: readonly AllyTierArtId[] = ['dd', 'cl', 'ca', 'bb', 'av'];
 
@@ -38,12 +39,13 @@ export function blackCatUnits(spriteScale: number): { span: number; len: number 
   return { span: BLACK_CAT_SPAN_M * spriteScale, len: BLACK_CAT_LENGTH_M * spriteScale };
 }
 
-/** ブラックキャットの絵（水上機母艦のいる夜に 1 回）。表示は 1 / (RENDER_SCALE × BLACK_CAT_TEX_DENSITY)。ほかの機と同じ立体の絵（assets/relief-aircraft）で、暗い塗装と味方の青い縁＝夜の海でも形が読める */
+/** ブラックキャットの絵（水上機母艦のいる夜に 1 回）。表示は 1 / (RENDER_SCALE × BLACK_CAT_TEX_DENSITY)。ほかの機と同じ立体の絵（assets/relief-aircraft）で、明るい灰青と淡い縁＝照らされた波の上でも形が読める */
 export function ensureBlackCatTexture(scene: Phaser.Scene, spriteScale: number): void {
   if (scene.textures.exists(BLACK_CAT_TEX)) return;
   const { span, len } = blackCatUnits(spriteScale);
   const s = RENDER_SCALE * BLACK_CAT_TEX_DENSITY;
   const [w, h] = [Math.ceil(span * s), Math.ceil(len * s)];
   const model = { lay: BLACK_CAT_LAYOUT, span, len, blister: BLACK_CAT_BLISTER, dark: BLACK_CAT_DARK, marks: false };
-  paintAirRelief(scene, BLACK_CAT_TEX, w, h, BLACK_CAT_TEX_DENSITY, { lengthUnits: len, beamUnits: span }, 'ally', (d, rw, rh, pad) => reliefAircraft(model, RELIEF_PALETTES.ally, d, rw, rh, pad), (mask) => paintAircraftShadow(scene, BLACK_CAT_TEX, mask, w, h));
+  const pal = RELIEF_PALETTES.ally.map((c, i) => (i === MAT.plane ? NIGHT_PLANE_COLOR : c));
+  paintAirRelief(scene, BLACK_CAT_TEX, w, h, BLACK_CAT_TEX_DENSITY, { lengthUnits: len, beamUnits: span }, 'nightPlane', (d, rw, rh, pad) => reliefAircraft(model, pal, d, rw, rh, pad), (mask) => paintAircraftShadow(scene, BLACK_CAT_TEX, mask, w, h));
 }

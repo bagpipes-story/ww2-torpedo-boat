@@ -7,7 +7,8 @@ import { hullsOf } from './hull-near';
 import type { HullWater } from './hull-water';
 import type { LightFx } from './light-fx';
 import type { LightSlots } from './light-slots';
-import { beamCut, litSourcesOf, type LitBeam, type LitPool } from './sea-light';
+import { litSourcesOf } from './sea-light';
+import { beamCut, type LitBeam, type LitPool } from './sea-light-probe';
 import { hullsLit, shipDay, shipLightOffer, shipLightsBegin, shipLightsEnd } from './ship-lights';
 
 const DEG = Math.PI / 180;
@@ -62,7 +63,7 @@ function offerPool(p: LitPool, hulls: readonly HullWater[], day: number): void {
   const o = p.img;
   if (!o.visible) return;
   const R = p.softM > 0 ? p.softM : o.displayWidth / 2;
-  const f = SHIP_FLARE_LIGHT.gain * Math.min(1, o.alpha / p.base) * p.share * day;
+  const f = SHIP_FLARE_LIGHT.gain * Math.min(1, o.alpha / p.base) * (p.share < 0 ? 1 : p.share) * day; // −1＝ともったばかり（重なりは次に描く時に決まる）
   if (f <= 0) return;
   let n = SHIP_COOL_IDLE;
   for (let i = 0; i < hulls.length; i++) {

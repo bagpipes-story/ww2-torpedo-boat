@@ -29,6 +29,12 @@ export function packTint(rgb: number, a: number): number {
   return ((k << 24) | rgb) >>> 0;
 }
 
+/** 足す光の色（濃さを掛け終えた 0xrrggbb） */
+export function packGlow(rgb: number, a: number): number {
+  const k = a <= 0 ? 0 : a >= 1 ? 1 : a;
+  return (Math.round(((rgb >> 16) & 255) * k) << 16) | (Math.round(((rgb >> 8) & 255) * k) << 8) | Math.round((rgb & 255) * k);
+}
+
 export class QuadPen {
   private pipe: Pipe | null = null;
   private tex: unknown = null;
@@ -184,6 +190,14 @@ export function muteImage(img: Phaser.GameObjects.Image): void {
   (img as unknown as Drawable).renderWebGL = MUTE;
 }
 const MUTE = (): void => {};
+/** 描く時に on が真の間だけ、Image の絵を出さない（偽になればいつもの描き方に戻る＝戦闘の途中で絵の重さの段が替わっても付いて来る） */
+export function muteImageWhile(img: Phaser.GameObjects.Image, on: () => boolean): void {
+  const o = img as unknown as { renderWebGL: (r: unknown, src: unknown, cam: unknown, parent: unknown) => void };
+  const draw = o.renderWebGL as (this: unknown, r: unknown, src: unknown, cam: unknown, parent: unknown) => void;
+  o.renderWebGL = (r, src, cam, parent) => {
+    if (!on()) draw.call(img, r, src, cam, parent); // Phaser の描き方は this（Image）を読む
+  };
+}
 
 /** 中身を draw が積む層を 1 つ作る（深さ depth。位置は持たない） */
 export function addQuadLayer(scene: Phaser.Scene, depth: number, draw: (pen: QuadPen) => void): Phaser.GameObjects.Image {

@@ -4,11 +4,13 @@
 // 使えない時（Canvas・作れない GPU・?debug&noshiplight・自動の切り下げ）は、鍵の絵＝決まった向きの光で焼いた 1 枚をふつうの描画で出す。
 import Phaser from 'phaser';
 import { DEBUG_ENABLED } from '../config/game-config';
-import { BOUNCE_COLOR, DAY_SKY_COLOR, MOON_COLOR, MOON_DIR, SKY_COLOR, SUN_COLOR } from '../config/relief-art-config';
+import { BOUNCE_COLOR, DAY_SKY_COLOR, MOON_COLOR, MOON_DIR, SHADOW_DEPTH, SKY_COLOR, SUN_COLOR, type RimLook } from '../config/relief-art-config';
+import { farShare } from '../assets/far-shape';
 import { RELIEF_LEVELS } from '../assets/relief-atlas';
 import { SHIP_LIGHT_FS, SHIP_LIGHT_VS } from './ship-light-shader';
 import type { LitSource } from './lit-textures';
-import { shipLightQuality } from './ship-light-quality';
+import { drawFar, type FarSource } from './flat-far';
+import { gfxLevel } from './gfx-level';
 import { LIGHT_COL, LIGHT_DIR, LIGHT_POS, LIGHT_STATE, SHIP_LIGHT, shipDay } from './ship-lights';
 
 type GlTexture = Phaser.Renderer.WebGL.Wrappers.WebGLTextureWrapper;
@@ -29,11 +31,12 @@ export interface LitTexture {
   /** 鍵の絵 1 画素に入る表の画素（1 辺）・海に落ちる影の長さ（単位） */
   readonly fine: number;
   readonly cast: number;
-  /** 縁の帯の色（0〜255）と、引いた時に白くまとめる強さ */
-  readonly rim: readonly [number, number, number];
-  readonly fill: number;
+  /** 縁の帯の見せ方（config/relief-art-config） */
+  readonly rim: RimLook;
   /** 飛ぶ機（海の側の影と泡を描かない） */
   readonly air: boolean;
+  /** 段 2 の引いた画面用の、縮めた絵 */
+  readonly far: FarSource;
 }
 interface Mat { a: number; b: number; c: number; d: number; e: number; f: number }
 interface Crop { x: number; y: number; width: number; height: number }
@@ -52,7 +55,6 @@ export const SHIP_LIGHT_COUNT = { quads: 0, flushes: 0 };
 export class ShipLightPipeline extends Phaser.Renderer.WebGL.WebGLPipeline {
   private bound: LitTexture | null = null;
   private sent = -1;
-  private drawn = 0;
 
   constructor(game: Phaser.Game) {
     super({
@@ -62,13 +64,6 @@ export class ShipLightPipeline extends Phaser.Renderer.WebGL.WebGLPipeline {
         { name: 'inTint', size: 4, type: { enum: 0x1401, size: 1 }, normalized: true },
       ],
     } as unknown as Phaser.Types.Renderer.WebGL.WebGLPipelineConfig);
-  }
-
-  /** この 1 コマに描いた艦の数（読むと 0 へ） */
-  takeDrawn(): number {
-    const n = this.drawn;
-    this.drawn = 0;
-    return n;
   }
 
   /** 先に 1 回だけ、見えない点を描く: GPU の側の組み立てを起動の間に済ませる（最初の艦が出た瞬間に止まらない） */
@@ -120,18 +115,45 @@ export class ShipLightPipeline extends Phaser.Renderer.WebGL.WebGLPipeline {
     this.set4f('uHull', g.pad + (g.B * g.d) / 2, 2 / (g.B * g.d), g.pad, 1 / (g.L * g.d));
     this.set4f('uEdge', g.reach, 1 / g.pad, 1 / g.d, Math.max(1, Math.min(3, 150 / g.L)));
     this.set1f('uCast', g.cast * g.d);
-    this.set4f('uRim', g.rim[0] / 255, g.rim[1] / 255, g.rim[2] / 255, g.fill);
+    const { color, px, alpha, fill, swell, shade, umbra, stop } = g.rim;
+    this.set4f('uRim', color[0] / 255, color[1] / 255, color[2] / 255, fill);
+    this.set4f('uRimPx', px[0], px[1], swell, shade);
+    this.set4f('uRimA', alpha[0], alpha[1], umbra ?? SHADOW_DEPTH, stop ?? 0);
+  }
+
+  /** 焼いた 1 枚の絵で描く（引いた画面では縮めた絵へ移る＝白い艇と艦の縁が点々に割れない。systems/flat-far） */
+  private drawFlat(obj: LitObject, camera: Phaser.Cameras.Scene2D.Camera, g: LitTexture): void {
+    const m = (camera as unknown as { matrix: Mat }).matrix;
+    const share = farShare(1 / Math.max(1e-6, Math.hypot(m.a, m.b)));
+    const far = share > 0 ? g.far.use() : null;
+    if (share < 1 || far === null) (this.manager!.default as unknown as Batcher).batchSprite(obj, camera);
+    if (far !== null) drawFar(this.manager!.default, obj, camera, g.far.size, far, share);
   }
 
   /** Image の描画の口（Phaser の ImageWebGLRenderer が呼ぶ） */
   batchSprite(obj: LitObject, camera: Phaser.Cameras.Scene2D.Camera, parent?: Phaser.GameObjects.Components.TransformMatrix): void {
     const g = (obj.texture.customData as { lit?: LitTexture }).lit;
-    if (g === undefined || parent || shipLightQuality.flat || obj.tintFill) {
+    if (g === undefined || parent || obj.tintFill) {
       (this.manager!.default as unknown as Batcher).batchSprite(obj, camera, parent);
       return;
     }
-    const alpha = camera.alpha * obj.alpha;
+    const m = (camera as unknown as { matrix: Mat }).matrix;
+    const sx = obj.scaleX / g.fine;
+    const sy = obj.scaleY / g.fine;
+    const cx = camera.scrollX * obj.scrollFactorX;
+    const cy = camera.scrollY * obj.scrollFactorY;
+    const zoom = Math.hypot(m.a, m.b);
+    const far = Math.hypot(g.rw * sx, g.rh * sy) * zoom; // 画面の外の船体は描かない（絵ごとに描画が分かれるので、見えない艦隊の分だけ描画の回数が増える）
+    const midX = (obj.x - cx) * m.a + (obj.y - cy) * m.c + m.e;
+    const midY = (obj.x - cx) * m.b + (obj.y - cy) * m.d + m.f;
+    if (midX < -far || midX > camera.width + far || midY < -far || midY > camera.height + far) return;
+    if (gfxLevel.flat) {
+      this.drawFlat(obj, camera, g);
+      return;
+    }
+    const alpha = camera.alpha * obj.alpha * (1 - gfxLevel.plain);
     if (alpha <= 0) return;
+    if (gfxLevel.plain > 0) this.drawFlat(obj, camera, g); // 焼いた 1 枚の絵へ溶け合う間
     this.manager!.set(this, obj);
     if (this.sent !== LIGHT_STATE.version) {
       this.flush();
@@ -143,13 +165,10 @@ export class ShipLightPipeline extends Phaser.Renderer.WebGL.WebGLPipeline {
     }
     if (this.shouldFlush(6)) this.flush();
     this.setTexture2D(g.src.use());
-    const m = (camera as unknown as { matrix: Mat }).matrix;
     const cos = Math.cos(obj.rotation);
     const sin = Math.sin(obj.rotation);
-    const sx = obj.scaleX / g.fine;
-    const sy = obj.scaleY / g.fine;
     // 画面の 1 画素に入る表の画素の数 → 縮小の段
-    const tpp = 1 / Math.max(1e-6, Math.hypot(m.a, m.b) * Math.abs(sy));
+    const tpp = 1 / Math.max(1e-6, zoom * Math.abs(sy));
     const l0 = Math.log2(tpp);
     const lod = Math.min(RELIEF_LEVELS - 1.001, Math.max(0, l0 + LOD_SHARP * Math.min(1, Math.max(0, 2 - l0)) + LOD_SOFT * Math.min(1, Math.max(0, l0 - 1))));
     const cut = obj.isCropped === true ? obj._crop! : null;
@@ -161,8 +180,6 @@ export class ShipLightPipeline extends Phaser.Renderer.WebGL.WebGLPipeline {
     const y1 = cut ? y0 + cut.height * g.fine : g.rh - inset;
     const ox = g.pad + obj.width * g.fine * obj.originX;
     const oy = g.pad + obj.height * g.fine * obj.originY;
-    const cx = camera.scrollX * obj.scrollFactorX;
-    const cy = camera.scrollY * obj.scrollFactorY;
     const px = (tpp / g.d) * (cut || g.air ? -1 : 1);
     const tint = (((alpha * 255) & 0xff) << 24) | obj.tintTopLeft;
     const F = this.vertexViewF32;
@@ -189,7 +206,6 @@ export class ShipLightPipeline extends Phaser.Renderer.WebGL.WebGLPipeline {
     }
     this.vertexCount += 6;
     this.currentBatch!.count = this.vertexCount - this.currentBatch!.start;
-    this.drawn++;
     SHIP_LIGHT_COUNT.quads++;
   }
 }
@@ -203,9 +219,8 @@ export function installShipLight(game: Phaser.Game): void {
     r.pipelines.add(SHIP_LIGHT, p);
     p.warm();
     LIGHT_STATE.ready = true;
-    game.events.on(Phaser.Core.Events.POST_RENDER, () => shipLightQuality.frame(game.loop.rawDelta, p.takeDrawn()));
   } catch (e) {
     console.warn('ship-light: using the flat pictures', e);
-    shipLightQuality.flat = true;
+    gfxLevel.broken = true;
   }
 }

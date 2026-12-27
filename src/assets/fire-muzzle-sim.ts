@@ -1,10 +1,11 @@
 // 砲口のコマ送り（v0.13.16。Phaser に依らない）。原点（砲口）は横 MUZZLE_ORIGIN_X・縦の中央、砲身の向きが絵の右。
-// 大砲は 3 つの部分: 細く長い噴き出し・左右 35° の短い舌・前で弾ける不揃いな火の玉（1 枚の葉の形では切り抜きに見えた）。0.07 秒で一番大きく、0.18 秒で橙、0.35 秒で火が消える。
+// 大砲は 3 つの部分: 細く長い噴き出し・左右 35° の短い舌・前で弾ける不揃いな火の玉（1 枚の葉の形では切り抜きに見えた）。0.07 秒で一番大きい。火は外の玉から順に消えて芯へ縮む＝終わりまで黄色い芯が残り、0.2 秒で消える
+// （全部の玉が一緒に冷えると、0.15 秒から一色の橙の「もみじの葉」に見えた）。
 // 冷えた玉は薄くなって縁からちぎれ、海が透ける（前は固い灰色の塊が 2 秒残って「岩」に見えた）。後に残るのは流れる煙（systems/smoke-field）だけ。
 // 星形の光芒は描かない（ユーザーの言葉「照明弾の星がストロボ的な白色すぎて少し眩しく感じます」）。
 import { MG_AT_S, MG_H, MG_W, MUZZLE_AT_S, MUZZLE_H, MUZZLE_ORIGIN_X, MUZZLE_W } from '../config/fire-art-config';
 import { SeededRng } from '../core/rng';
-import { BillowCanvas, PUFF_STRIDE, P_DENS, P_ERODE, P_HEAT, P_R, P_ROT, P_U, P_V, P_X, P_Y, P_Z, coolingInto, frameMidS, billowAge, type BillowLook } from './fire-billow';
+import { BillowCanvas, PUFF_STRIDE, P_DENS, P_ERODE, P_HEAT, P_R, P_ROT, P_U, P_V, P_X, P_Y, P_Z, frameMidS, billowAge, type BillowLook } from './fire-billow';
 
 const LOOK: BillowLook = { smoke: [74, 78, 88], ambient: 0.36, key: 0.5, bump: 1, grain: 1.05, opacity: 1.1, crack: -0.12, relief: 0.3, bleed: 1.7, glow: 0.28, halo: 0.45 };
 /** 火が消えた後（しわを浅く） */
@@ -12,6 +13,21 @@ const LOOK_COOL: BillowLook = { ...LOOK, bump: 0.7, relief: 0.14, opacity: 2.1 }
 const LOOK_MG: BillowLook = { ...LOOK, bump: 0.6, grain: 1.2, crack: 0, glow: 0.15, halo: 0.6 };
 
 const mix = (a: number, b: number, t: number): number => a + (b - a) * Math.min(1, Math.max(0, t));
+
+/** 玉が燃えている秒（芯 → 外の端）・消える時に冷える速さ（秒）・煙の薄い濃さへ落ちるまでの秒 */
+const BURN_S: readonly [number, number] = [0.215, 0.07];
+const DIE_S = 0.013;
+const THIN_S = 0.07;
+
+/** 玉の熱・濃さ・削れ（out へ）: 燃えている間は黄色のまま（わずかに冷える）、die を過ぎると 2 コマほどで赤を通って薄い煙に */
+function burnInto(out: Float32Array, t: number, die: number, hot: number): void {
+  const q = t / die;
+  const late = Math.max(0, t - die);
+  out[0] = hot * (1 - 0.25 * Math.min(1, q)) * Math.exp(-late / DIE_S);
+  const k = Math.min(1, late / THIN_S);
+  out[1] = 0.95 * (1 - 0.7 * k);
+  out[2] = 0.32 * k + 0.6 * Math.min(1, late / 0.8);
+}
 
 export function* simulateMuzzle(seed: number, draw: (f: number, px: Uint8ClampedArray) => void): Generator<void> {
   const rng = new SeededRng(seed);
@@ -25,7 +41,8 @@ export function* simulateMuzzle(seed: number, draw: (f: number, px: Uint8Clamped
   const x1 = new Float32Array(n); // 着く点（砲口から）
   const y1 = new Float32Array(n);
   const r0 = new Float32Array(n);
-  const cool = new Float32Array(n);
+  /** 芯から外への割合（0〜1）＝消える順 */
+  const far = new Float32Array(n);
   const hot = new Float32Array(n);
   const spin = new Float32Array(n);
   const late = new Float32Array(n);
@@ -51,8 +68,8 @@ export function* simulateMuzzle(seed: number, draw: (f: number, px: Uint8Clamped
       x1[i] = Math.cos(a) * d;
       y1[i] = Math.sin(a) * d;
       r0[i] = H * (0.03 + 0.085 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.12 + u * 0.88)), 0.8)) * rng.nextRange(0.75, 1.2);
-      cool[i] = rng.nextRange(1.05, 1.5) + u * 0.5;
-      hot[i] = 1.2;
+      far[i] = 0.25 + 0.75 * Math.abs(u - 0.5) * 2 + rng.nextRange(-0.12, 0.12);
+      hot[i] = 1.12;
     } else if (i < NJ + NL) {
       const side = i % 2 === 0 ? 1 : -1;
       const u = Math.floor((i - NJ) / 2) / (NL / 2 - 1);
@@ -61,7 +78,7 @@ export function* simulateMuzzle(seed: number, draw: (f: number, px: Uint8Clamped
       x1[i] = Math.cos(a) * d;
       y1[i] = Math.sin(a) * d;
       r0[i] = H * (0.075 * (1 - u) + 0.028) * rng.nextRange(0.8, 1.2);
-      cool[i] = rng.nextRange(1.9, 2.6) + u * 0.8;
+      far[i] = 0.7 + 0.3 * u + rng.nextRange(-0.1, 0.1);
       hot[i] = 1.12;
     } else {
       const j = i % jets;
@@ -71,8 +88,8 @@ export function* simulateMuzzle(seed: number, draw: (f: number, px: Uint8Clamped
       x1[i] = bx + Math.cos(a) * bR * u;
       y1[i] = by + Math.sin(a) * bR * u;
       r0[i] = H * (0.115 - 0.055 * Math.min(1, u)) * rng.nextRange(0.7, 1.25);
-      cool[i] = rng.nextRange(0.72, 1.15) + u * 0.35;
-      hot[i] = 1.18 - 0.12 * Math.min(1, u);
+      far[i] = Math.min(1, u) * 0.95 + rng.nextRange(-0.14, 0.14);
+      hot[i] = 1.12 - 0.14 * Math.min(1, u);
       late[i] = rng.nextRange(0, 0.018);
     }
     spin[i] = rng.nextRange(-1.5, 1.5);
@@ -86,8 +103,9 @@ export function* simulateMuzzle(seed: number, draw: (f: number, px: Uint8Clamped
   for (let f = 0; f < N; f++) {
     const t = frameMidS(MUZZLE_AT_S, f);
     age.soft = 1 + 1.8 * Math.min(1, t * 2.4);
-    age.smooth = t < 0.1 ? 0 : t < 0.15 ? 2 : t < 0.3 ? 4 : 6;
-    age.veil = t < 0.3 ? 1 : t < 0.45 ? mix(1, 0.55, (t - 0.3) / 0.15) : mix(0.55, 0, (t - 0.45) / 0.75);
+    age.smooth = t < 0.09 ? 0 : t < 0.13 ? 1 : t < 0.2 ? 3 : 6;
+    age.opacity = t < 0.09 ? 1 : mix(1, 0.62, (t - 0.09) / 0.12); // 縁がにじむ
+    age.veil = t < 0.25 ? 1 : t < 0.42 ? mix(1, 0.55, (t - 0.25) / 0.17) : mix(0.55, 0, (t - 0.42) / 0.7);
     age.swirl = 3.5 + 8.5 * (1 - Math.exp(-4 * t));
     age.fine = 2.4;
     age.cx = W * MUZZLE_ORIGIN_X;
@@ -99,7 +117,7 @@ export function* simulateMuzzle(seed: number, draw: (f: number, px: Uint8Clamped
       const ti = Math.max(0, t - late[i]!);
       const go = 0.3 + 0.7 * (1 - Math.exp(-42 * ti));
       const slow = 1 + 0.22 * ti; // 着いた後もゆっくり前へ広がる
-      coolingInto(out, ti, cool[i]!, hot[i]!, 0.95);
+      burnInto(out, ti, mix(BURN_S[0], BURN_S[1], far[i]!), hot[i]!);
       const r = r0[i]! * (0.55 + 0.5 * (1 - Math.exp(-34 * ti))) * (1 + 0.5 * Math.min(1, ti));
       const reachX = W - 2 - r * 1.3;
       const roomY = H * 0.485 - r * 1.3; // 枠の縁に掛からない

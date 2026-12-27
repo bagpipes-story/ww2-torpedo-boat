@@ -6,7 +6,6 @@
 // 出る時に消す。選んだ札・札の帯の位置・種類ごとの前の札は作り直しをまたいで渡す。
 // 札の並び（表の順）・状態・主ボタンの act は ui/store-entries のまま。重巡のドックの改装の 2 択は主ボタン 1 つと、改装の道の札で選ぶ branch（0 戦艦・1 水上機母艦。v0.13.7）。
 import Phaser from 'phaser';
-import { finishRelief } from '../assets/relief-queue';
 import { dropStoreTextures } from '../assets/store-art-queue';
 import { GAME_HEIGHT, GAME_WIDTH, REGISTRY_KEY_DATA, RENDER_SCALE, SCENE_KEYS } from '../config/game-config';
 import { getGameData } from '../config/game-data';
@@ -27,6 +26,7 @@ import { StoreActions } from '../ui/store-actions';
 import { storeDockSwitchFx, storeRaidFxPrice, storeRaidFxValue, type StoreEntry, type StoreTab } from '../ui/store-entries';
 import { StoreGearView } from '../ui/store-gear-view';
 import { StoreInfo } from '../ui/store-info';
+import { spreadLabels } from '../ui/store-label';
 import { StoreRaidView } from '../ui/store-raid-view';
 import { storeConfirmText, storeHintLines, storeMainAction, storeTabEntries, storeTabSubs } from '../ui/store-scene-parts';
 import { StoreShell } from '../ui/store-shell';
@@ -90,7 +90,6 @@ export class StoreScene extends Phaser.Scene {
   }
 
   create(): void {
-    finishRelief(); // 艦と艇の絵の残り（ふつうは Title の間に済んでいる。海の面は使わない）
     this.cameras.main.setZoom(RENDER_SCALE).centerOn(GAME_WIDTH / 2, GAME_HEIGHT / 2).setBackgroundColor(STORE_BG);
     this.leaving = false;
     const data = getGameData(this.registry, REGISTRY_KEY_DATA);
@@ -105,6 +104,7 @@ export class StoreScene extends Phaser.Scene {
     const want = nat(this.came.selected);
     this.selected = want === undefined ? openingEntry(s, this.entries, (i) => storeItemMissionIds(data, this.entries[i]!.item!).length) : want < this.entries.length ? want : 0;
 
+    spreadLabels(this, `store-${this.tab}`);
     const W = GAME_WIDTH;
     const back = this.backKey === SCENE_KEYS.raidMenu ? pick(STORE_BACK_RAID_JA, STORE_EN.backRaid) : pick(STORE_BACK_JA, STORE_EN.back);
     const note = storeHintLines(data, this.tab)[1] ?? '';

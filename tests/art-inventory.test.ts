@@ -73,7 +73,7 @@ const PLANNED_NEW: Readonly<Record<string, 'redraw-new' | 'fx'>> = {
   // v0.10.4 S1: 殴り込みの戦艦 金剛型・大和型・重巡 妙高型・軽巡 長良型（assets/raid-ship-art が戦闘の始めに 1 回ずつ＝Boot は作らない）。鍵は ship-art-config の表だけ
   'tex-battleship-kongo': 'redraw-new', 'tex-battleship-yamato': 'redraw-new', 'tex-cruiser-myoko': 'redraw-new', 'tex-cruiser-nagara': 'redraw-new',
   'tex-tender-nisshin': 'redraw-new', // v0.10.4 S2c: 殴り込みの 10 面の水上機母艦 日進（新しい形 'nisshin'）。鍵は ship-art-config の表だけ
-  'tex-splash': 'fx', 'tex-muzzle-flash': 'fx', 'tex-fireball': 'fx', 'tex-flame': 'fx', 'tex-wake-boat': 'fx', 'tex-wake-ship': 'fx', 'tex-wake-puff': 'fx',
+  'tex-muzzle-flash': 'fx',
   'tex-sea-tile': 'fx', 'tex-dawn-glow': 'fx', 'tex-glint': 'fx', 'tex-coast-strip': 'fx',
   'tex-oil-slick': 'fx', // S4（spec の D2 の外。沈没の油の輪が水柱の絵の流用で星形に見えた＝独立の見え方の検査の指摘）
   'tex-spark': 'fx', 'tex-shockwave': 'fx', // IP1b（U3「もっと派手な演出」: 火花・水滴と水面の衝撃波）

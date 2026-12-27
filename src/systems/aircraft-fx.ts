@@ -4,7 +4,8 @@ import type Phaser from 'phaser';
 import { aircraftShadowKey } from '../assets/aircraft-art';
 import { AIRCRAFT_SHADOW_ALPHA, AIRCRAFT_SHADOW_OFFSET, AIRCRAFT_SHADOW_SCALE } from '../config/aircraft-art-config';
 import { BLACK_CAT_TEX } from '../config/ally-tier-art-config';
-import { DEPTH, TEXTURE_KEYS } from '../config/game-config';
+import { ARMS_WRECK_SCALE_TO } from '../config/arms-config';
+import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
 import { dressBombs } from './bomb-fall';
 import { SHIP_LIGHT } from './ship-lights';
 
@@ -36,8 +37,9 @@ export class AircraftFx {
       const show = p.visible && p.alpha > 0;
       if (s.visible !== show) s.setVisible(show);
       if (!show) continue;
+      const high = p.texture.key === TEXTURE_KEYS.enemyAircraft ? Math.min(1, Math.max(0, (p.scaleX * RENDER_SCALE - ARMS_WRECK_SCALE_TO) / (1 - ARMS_WRECK_SCALE_TO))) : 1; // 落ちる機（小さくなる）は、海に近づくほど影と重なる
       // 影の絵は鍵の絵の半分の細かさ
-      s.setPosition(p.x + AIRCRAFT_SHADOW_OFFSET[0], p.y + AIRCRAFT_SHADOW_OFFSET[1]).setRotation(p.rotation).setAlpha(p.alpha * AIRCRAFT_SHADOW_ALPHA).setScale(p.scaleX * 2 * AIRCRAFT_SHADOW_SCALE, p.scaleY * 2 * AIRCRAFT_SHADOW_SCALE);
+      s.setPosition(p.x + AIRCRAFT_SHADOW_OFFSET[0] * high, p.y + AIRCRAFT_SHADOW_OFFSET[1] * high).setRotation(p.rotation).setAlpha(p.alpha * AIRCRAFT_SHADOW_ALPHA).setScale(p.scaleX * 2 * AIRCRAFT_SHADOW_SCALE, p.scaleY * 2 * AIRCRAFT_SHADOW_SCALE);
     }
   }
 

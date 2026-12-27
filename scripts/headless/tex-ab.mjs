@@ -20,6 +20,8 @@ const SCALES = [{ name: 'k1.09', width: 1560 }, ...(process.env.K2 === '0' ? [] 
 const CHECK = process.env.CHECK === '1';
 /** v0.13.15 で寸法か原点を替えた鍵（弾・曳光弾は光の筋・海は 1,024 px の面）。ここに書いた鍵だけ、寸法と原点の門から外して並べる */
 const REDRAWN = new Set((process.env.REDRAWN ?? 'tex-shell,tex-gun-tracer,tex-tracer,tex-sea-tile').split(','));
+/** v0.13.15 で使うのをやめて消した鍵（水柱・火球・炎・航跡・艦の傷みの煙。どれもこま送りの束 assets/water-*・fire-atlas へ。tests/fx-art と sfx-inventory が鍵の表の側を固定する）。ここに書いた鍵だけ「B に無い」の門から外して並べる */
+const RETIRED = new Set((process.env.RETIRED ?? 'tex-splash,tex-fireball,tex-flame,tex-wake-boat,tex-wake-ship,tex-wake-puff,tex-ship-smoke').split(','));
 const MB = 1048576;
 const SEA_NIGHT = 0x0b1020;
 const SEA_DAY = 0x3b5670;
@@ -262,6 +264,7 @@ async function main() {
     const rows = res.filter((r) => r.sc.name === sc.name);
     const dimsBad = [];
     const redrawn = [];
+    const retired = new Set();
     const missing = [];
     const added = new Set();
     const originBad = [];
@@ -271,7 +274,8 @@ async function main() {
       errs += r.a.errors.length + r.b.errors.length;
       for (const [key, ta] of Object.entries(r.a.tex)) {
         const tb = r.b.tex[key];
-        if (!tb) missing.push(`${key}@${r.m}`);
+        if (!tb && RETIRED.has(key)) retired.add(key);
+        else if (!tb) missing.push(`${key}@${r.m}`);
         else if (ta.w / ta.density !== tb.w / tb.density || ta.h / ta.density !== tb.h / tb.density) (REDRAWN.has(key) ? redrawn : dimsBad).push(`${key}@${r.m} ${ta.w}x${ta.h}/${ta.density} → ${tb.w}x${tb.h}/${tb.density}`);
       }
       for (const key of Object.keys(r.b.tex)) if (!r.a.tex[key]) added.add(`${key} ${r.b.tex[key].w}x${r.b.tex[key].h}${r.b.tex[key].density > 1 ? `/${r.b.tex[key].density}` : ''}`);
@@ -288,6 +292,7 @@ async function main() {
     console.log(`== ${sc.name}（Hud のカメラのズーム＝RENDER_SCALE ${f2(k)}・${rows.length} 任務）`);
     console.log(`  既存の鍵の寸法: ${dimsBad.length === 0 ? '✓ すべて同じ' : `✗ ${dimsBad.length} 件: ${dimsBad.join(' / ')}`}`);
     if (redrawn.length > 0) console.log(`  寸法を替えた鍵（REDRAWN）: ${[...new Set(redrawn.map((q) => q.replace(/@\S+/, '')))].join(' / ')}`);
+    if (retired.size > 0) console.log(`  使うのをやめた鍵（RETIRED）: ${[...retired].join(' / ')}`);
     console.log(`  B に無い鍵: ${missing.length === 0 ? '✓ なし' : `✗ ${missing.join(' / ')}`}`);
     console.log(`  新しい鍵（B だけ）: ${added.size === 0 ? 'なし' : [...added].sort().join(' / ')}`);
     console.log(`  Mission の絵の原点: ${originBad.length === 0 ? '✓ 鍵ごとに同じ' : `✗ ${originBad.join(' / ')}`}`);

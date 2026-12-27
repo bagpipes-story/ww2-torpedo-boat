@@ -2,7 +2,7 @@
 // play の size は高さ 190 m の倍（46 cm 0.75・35.6 cm 0.6・20.3 cm 0.4＝config/raid-art-config）＝口径が高さで読める。絵と動きは systems/water-spouts。§7: 確保は constructor だけ。
 import type Phaser from 'phaser';
 import { FX_DEPTH } from '../config/fx-depth-config';
-import { ART_SEED_WATER, COLUMN_SLOTS, COLUMN_TALL_M, TORP_TALL_MUL } from '../config/water-art-config';
+import { ART_SEED_WATER, COLUMN_SLOTS, COLUMN_TALL_M, DUD_TALL_M, TORP_TALL_MUL } from '../config/water-art-config';
 import { WaterSpouts } from './water-spouts';
 
 export class TorpedoColumnFx {
@@ -14,6 +14,11 @@ export class TorpedoColumnFx {
 
   play(x: number, y: number, size = 1): void {
     this.spouts.play(this.kind, x, y, COLUMN_TALL_M * size * (this.kind === 'torp' ? TORP_TALL_MUL : 1));
+  }
+
+  /** 不発の魚雷: 舷側の細い水しぶきと小さな泡 */
+  dud(x: number, y: number): void {
+    this.spouts.play('dud', x, y, DUD_TALL_M);
   }
 
   update(realDt: number): void {

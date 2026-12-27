@@ -2,15 +2,15 @@
 // 全部の艦艇を上げたままだと 1 枚 1〜4 MB × 30 枚。戦いに出ている艦艇の分だけなら、その半分より少ない。型だけ phaser を import する。
 import type Phaser from 'phaser';
 
-type GlTexture = Phaser.Renderer.WebGL.Wrappers.WebGLTextureWrapper;
+export type GlTexture = Phaser.Renderer.WebGL.Wrappers.WebGLTextureWrapper;
 export interface LitPixels { readonly data: Uint8Array; readonly w: number; readonly h: number }
-interface Gl { readonly gl: { readonly LINEAR: number; readonly CLAMP_TO_EDGE: number; readonly RGBA: number }; createTexture2D(...p: unknown[]): GlTexture; deleteTexture(t: GlTexture): void }
+export interface LitGl { readonly gl: { readonly LINEAR: number; readonly CLAMP_TO_EDGE: number; readonly RGBA: number }; createTexture2D(...p: unknown[]): GlTexture; deleteTexture(t: GlTexture): void }
 
 /** 1 枚の表の、今の GPU の絵（無ければ null） */
 export class LitSource {
   tex: GlTexture | null = null;
 
-  constructor(private readonly r: Gl, private readonly px: LitPixels) {}
+  constructor(private readonly r: LitGl, private readonly px: LitPixels) {}
 
   /** 描く時に: 無ければ上げる */
   use(): GlTexture {
@@ -26,12 +26,17 @@ export class LitSource {
     if (this.tex === null) return;
     this.r.deleteTexture(this.tex);
     this.tex = null;
-    live.splice(live.indexOf(this), 1);
+    const i = live.indexOf(this);
+    if (i >= 0) live.splice(i, 1);
   }
 }
-const live: LitSource[] = [];
+const live: { drop(): void }[] = [];
+/** 上げた物を、世界の絵を捨てる時に下ろす列へ（systems/flat-far の縮めた絵も） */
+export function keepLit(o: { drop(): void }): void {
+  live.push(o);
+}
 
 /** 上がっている物を全部下ろす（世界の絵の持ち主 raid-art・world-art の destroy） */
 export function dropLitTextures(): void {
-  while (live.length > 0) live[live.length - 1]!.drop();
+  while (live.length > 0) live.pop()!.drop();
 }

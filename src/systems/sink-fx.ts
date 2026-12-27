@@ -6,10 +6,11 @@ import type Phaser from 'phaser';
 import { sinkBlastAtInto, sinkBlastTimes } from '../assets/blast-shape';
 import { OIL_FRAMES } from '../assets/fire-atlas';
 import { ART_SEED_SINK } from '../config/blast-art-config';
+import { FIRE_SMOKE_BUSY_STRETCH, FIRE_TEX_B, LIGHT_AIR_SHARE, OIL_PX, SMOKE_OIL, SMOKE_PYRE, SMOKE_PYRE_LIT, WIND_DEG } from '../config/fire-art-config';
 import {
-  CAPITAL_BEAM_M, CAPITAL_FIRE_FROM_S, FIRE_SMOKE_BUSY_STRETCH, FIRE_TEX_B, LIGHT_AIR_SHARE, OIL_PX, SINK_BOAT_S, SINK_DECK_FIRES, SINK_FIRE_BOAT, SINK_FIRE_CAPITAL, SINK_FIRE_SHIP, SINK_OIL_ALPHA, SINK_OIL_R, SINK_OIL_TAIL_S, SINK_REF_BEAM_M, SINK_SHIP_PER_BEAM_S, SINK_SHIP_S,
-  SINK_WRECK_SLOTS, SMOKE_OIL, WIND_DEG,
-} from '../config/fire-art-config';
+  CAPITAL_BEAM_M, CAPITAL_LATE_BLAST, CAPITAL_OIL_FROM_S, PYRE, SINK_BOAT_S, SINK_DECK_FIRES, SINK_FIRE_BOAT, SINK_FIRE_CAPITAL, SINK_FIRE_SHIP, SINK_OIL_ALPHA, SINK_OIL_R, SINK_OIL_TAIL_S,
+  SINK_REF_BEAM_M, SINK_SHIP_PER_BEAM_S, SINK_SHIP_S, SINK_SPLIT_S, SINK_WRECK_SLOTS,
+} from '../config/sink-art-config';
 import { FX_DEPTH } from '../config/fx-depth-config';
 import { SFX_SINK_SMALL_RATE } from '../config/sfx-config';
 import { SeededRng } from '../core/rng';
@@ -28,6 +29,7 @@ export interface SinkHull {
   readonly displayWidth: number;
   readonly displayHeight: number;
   readonly texture?: { readonly key: string };
+  readonly tintTopLeft?: number;
 }
 const N = SINK_WRECK_SLOTS;
 const DEG = Math.PI / 180;
@@ -87,7 +89,7 @@ export class SinkFx {
     this.beam[s] = beamM;
     this.kind[s] = kind;
     this.blastsDone[s] = 0;
-    this.smokeIn[s] = kind === CAPITAL ? 1.2 : 0.5;
+    this.smokeIn[s] = kind === CAPITAL ? PYRE.fromS : 0.5;
     this.smokeN[s] = 0;
     this.gone[s] = 0;
     this.tilt[s] = (r.next() - 0.5) * 30;
@@ -96,7 +98,7 @@ export class SinkFx {
     this.capital.start(s);
     const F = kind === CAPITAL ? SINK_FIRE_CAPITAL : kind === SHIP ? SINK_FIRE_SHIP : SINK_FIRE_BOAT;
     this.fireS[s] = F.lastS;
-    this.fires.light(s, ship ? lenM * F.spread : beamM, rot, F.lengthM + F.beams * beamM, F.lastS, F.patches, kind === CAPITAL ? CAPITAL_FIRE_FROM_S : undefined);
+    this.fires.light(s, ship ? lenM * F.spread : beamM, rot, F.lengthM + F.beams * beamM, F.lastS, F.patches, kind === CAPITAL ? CAPITAL_OIL_FROM_S : undefined);
     if (!silent) sfxAt('sink', x, y, 1, ship ? 1 : SFX_SINK_SMALL_RATE); // 沈み始めの音（v0.7.1 S2。泡ときしみ。小艇は高く短く）
   }
 
@@ -131,7 +133,7 @@ export class SinkFx {
       while (this.blastsDone[s]! < times.length && a >= times[this.blastsDone[s]!]!) {
         this.blastsDone[s] = this.blastsDone[s]! + 1;
         sinkBlastAtInto(this.at, this.x[s]!, this.y[s]!, this.rot[s]!, this.len[s]!, this.beam[s]!, this.rng.nextRange(-0.5, 0.5), this.rng.nextRange(-0.5, 0.5));
-        this.explosions.secondary(this.at[0]!, this.at[1]!, ship ? Math.pow(this.beam[s]! / SINK_REF_BEAM_M, 0.8) : 0.6, this.silent[s] === 1);
+        this.explosions.secondary(this.at[0]!, this.at[1]!, ship ? Math.pow(this.beam[s]! / SINK_REF_BEAM_M, 0.8) * (this.kind[s] === CAPITAL && a > SINK_SPLIT_S ? CAPITAL_LATE_BLAST : 1) : 0.6, this.silent[s] === 1);
       }
       if (a >= this.fireS[s]! + SINK_OIL_TAIL_S) this.close(s);
     }
@@ -164,17 +166,22 @@ export class SinkFx {
     oil.setPosition(this.x[s]!, this.y[s]!).setRotation((WIND_DEG - 90 + this.tilt[s]!) * DEG).setScale((2.7 * R) / OIL_PX, (1.35 * R) / OIL_PX).setAlpha(Math.min(1, a / 1.6) * Math.min(1, (last + SINK_OIL_TAIL_S - a) / 11) * SINK_OIL_ALPHA); // 風下へ長い膜
     if (!oil.visible) oil.setVisible(true);
     const heat = this.fires.burn(s, this.x[s]!, this.y[s]!, a);
-    const w = (ship ? this.len[s]! * 1.15 : 90) / 2;
+    const w = kind === CAPITAL ? this.len[s]! * PYRE.reach : (ship ? this.len[s]! * 1.15 : 90) / 2;
     this.fires.seatInto(this.at, s, this.x[s]!, this.y[s]!, a, 0); // 光は一番大きい火の所（風下へ流れる火と一緒に動く）
-    this.sparks.kit.light.burn(this.lightAt + s, this.at[0]!, this.at[1]!, w, w * 0.8, Math.PI / 2, 0.6 * heat, w, w * 0.8, LIGHT_AIR_SHARE);
-    if (a > last * 0.86 || heat <= 0.04) return; // 火が細れば煙も止む
+    this.sparks.kit.light.burn(this.lightAt + s, this.at[0]!, this.at[1]!, w, w * 0.8, Math.PI / 2, (kind === CAPITAL ? PYRE.light : 0.6) * heat, w, w * 0.8, LIGHT_AIR_SHARE);
+    if (a > last * 0.86 || (heat <= 0.04 && kind !== CAPITAL)) return; // 火が細れば煙も止む
     this.smokeIn[s] = this.smokeIn[s]! - dt;
     if (this.smokeIn[s]! > 0) return;
-    this.smokeIn[s] = (kind === CAPITAL ? 0.36 : ship ? 0.45 : 0.7) * (this.sparks.kit.view.busy ? FIRE_SMOKE_BUSY_STRETCH : 1);
+    this.smokeIn[s] = (kind === CAPITAL ? PYRE.everyS : ship ? 0.45 : 0.7) * (this.sparks.kit.view.busy ? FIRE_SMOKE_BUSY_STRETCH : 1);
     const k = this.smokeN[s]!;
     this.smokeN[s] = k + 1;
-    this.fires.seatInto(this.at, s, this.x[s]!, this.y[s]!, a, k % 4 === 3 ? 1 : k % 4 === 1 ? 2 : 0);
-    this.sparks.kit.smoke.puff(this.rng, SMOKE_OIL, this.at[0]!, this.at[1]!, (kind === CAPITAL ? this.beam[s]! * 0.62 : ship ? 12 + this.beam[s]! * 0.42 : 8) * (0.4 + 0.6 * heat) * this.rng.nextRange(0.8, 1.2));
+    this.fires.seatInto(this.at, s, this.x[s]!, this.y[s]!, a, kind === CAPITAL ? 0 : k % 4 === 3 ? 1 : k % 4 === 1 ? 2 : 0);
+    if (kind === CAPITAL) {
+      // 太い煙の柱: 根元は火に照らされて赤く、上は黒く、風に傾いて立つ
+      this.sparks.kit.smoke.puff(this.rng, k % 3 === 0 ? SMOKE_PYRE_LIT : SMOKE_PYRE, this.at[0]! + this.rng.nextRange(-0.45, 0.45) * this.beam[s]!, this.at[1]! + this.rng.nextRange(-0.1, 0.2) * this.beam[s]!, this.beam[s]! * PYRE.beams * (0.75 + 0.25 * heat) * this.rng.nextRange(0.8, 1.2));
+      return;
+    }
+    this.sparks.kit.smoke.puff(this.rng, SMOKE_OIL, this.at[0]!, this.at[1]!, (ship ? 12 + this.beam[s]! * 0.42 : 8) * (0.4 + 0.6 * heat) * this.rng.nextRange(0.8, 1.2));
   }
 
   private close(s: number): void {

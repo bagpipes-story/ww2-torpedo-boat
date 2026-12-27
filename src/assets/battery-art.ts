@@ -18,6 +18,6 @@ export function ensureShoreBatteryTextures(scene: Phaser.Scene): number {
   const S = BATTERY_ART_SIZE_M;
   const none = (): void => undefined;
   if (!scene.textures.exists(TEXTURE_KEYS.shoreBattery)) paintAirRelief(scene, TEXTURE_KEYS.shoreBattery, Math.ceil(S * k), Math.ceil(S * k), 1, { lengthUnits: S, beamUnits: S }, 'land', (d, w, h, pad) => reliefBatteryBase(S, d, w, h, pad), none);
-  if (!scene.textures.exists(TEXTURE_KEYS.shoreGun)) paintAirRelief(scene, TEXTURE_KEYS.shoreGun, Math.ceil(GUN_TEX_W_M * k), Math.ceil(GUN_TEX_H_M * k), 1, { lengthUnits: GUN_TEX_H_M, beamUnits: GUN_TEX_W_M }, 'enemy', (d, w, h, pad) => reliefBatteryGun(GUN_TEX_W_M, d, w, h, pad), none);
+  if (!scene.textures.exists(TEXTURE_KEYS.shoreGun)) paintAirRelief(scene, TEXTURE_KEYS.shoreGun, Math.ceil(GUN_TEX_W_M * k), Math.ceil(GUN_TEX_H_M * k), 1, { lengthUnits: GUN_TEX_H_M, beamUnits: GUN_TEX_W_M }, 'shoreGun', (d, w, h, pad) => reliefBatteryGun(GUN_TEX_W_M, d, w, h, pad), none);
   return 1 / k;
 }

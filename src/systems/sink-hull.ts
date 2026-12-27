@@ -4,12 +4,16 @@
 // §7: 確保は constructor だけ。start・update は書くだけ（切り抜きは Phaser の setCrop）。乱数は呼ぶ側の絵だけの rng。
 import type Phaser from 'phaser';
 import { FLAME_FRAMES, OIL_FRAMES } from '../assets/fire-atlas';
+import { FIRE_TEX_A, FIRE_TEX_B, FLAME_BASE_Y, FLAME_BODY_PX, FLAME_LOOP_S, FLAME_N, WIND_DEG } from '../config/fire-art-config';
 import {
-  CAPITAL_FIRE_FROM_S, FIRE_TEX_A, FIRE_TEX_B, FLAME_BASE_Y, FLAME_BODY_PX, FLAME_LOOP_S, FLAME_N, SINK_DECK_FIRES, SINK_DECK_FIRE_BEAMS, SINK_HOLD_S, SINK_ROLL, SINK_SPLIT_DEG, SINK_SPLIT_S, SINK_SWING_DEG, WIND_DEG,
-} from '../config/fire-art-config';
+  CAPITAL_DECK_FIRE_BEAMS, CAPITAL_FIRE_FROM_S, SINK_DECK_FIRES, SINK_DECK_FIRE_BEAMS, SINK_HOLD_S, SINK_ROLL, SINK_SPLIT_DEG, SINK_SPLIT_GAP, SINK_SPLIT_OPEN_S, SINK_SPLIT_S, SINK_SWING_DEG,
+} from '../config/sink-art-config';
 import { FX_DEPTH } from '../config/fx-depth-config';
+import { HULL_STATIONS } from '../config/hull-water-config';
 import { SHIP_BURN_TEX_KEY } from '../config/ship-damage-art-config';
 import type { SeededRng } from '../core/rng';
+import { hullProfile } from './hull-profile';
+import { SHIP_LIGHT } from './ship-lights';
 import type { SinkHull } from './sink-fx';
 import type { WreckFoam } from './wreck-foam';
 
@@ -25,6 +29,8 @@ export class SinkHullArt {
   /** 焼け跡（艦だけ。傷みの大破と同じ絵を同じ切り抜きで） */
   private readonly burnt: Img[] = [];
   private readonly hulls: (SinkHull | null)[];
+  /** 水線の形（艦首からの輪切りごとの半幅の割合） */
+  private readonly shape: (Float32Array | null)[];
   private readonly x: Float32Array;
   private readonly y: Float32Array;
   private readonly rot: Float32Array;
@@ -32,6 +38,8 @@ export class SinkHullArt {
   private readonly beam: Float32Array;
   private readonly split: Uint8Array;
   private readonly scorch: Uint8Array;
+  /** 元の船体の絵の色（味方の艇の青・傷んだ艦の暗さ） */
+  private readonly tint: Uint32Array;
   /** 船尾から沈む（1）か艦首から（−1）・傾く側（±1）・折れ目（艦首からの割合） */
   private readonly end: Int8Array;
   private readonly side: Int8Array;
@@ -48,9 +56,10 @@ export class SinkHullArt {
   private now = 0;
 
   /** foam の枠は 1 隻に 2 つ（呑まれる線 2 本） */
-  constructor(scene: Phaser.Scene, private readonly slots: number, private readonly foam: WreckFoam) {
+  constructor(private readonly scene: Phaser.Scene, private readonly slots: number, private readonly foam: WreckFoam) {
     const n = slots;
     this.hulls = new Array<SinkHull | null>(n).fill(null);
+    this.shape = new Array<Float32Array | null>(n).fill(null);
     this.x = new Float32Array(n);
     this.y = new Float32Array(n);
     this.rot = new Float32Array(n);
@@ -58,6 +67,7 @@ export class SinkHullArt {
     this.beam = new Float32Array(n);
     this.split = new Uint8Array(n);
     this.scorch = new Uint8Array(n);
+    this.tint = new Uint32Array(n).fill(0xffffff);
     this.end = new Int8Array(n).fill(1);
     this.side = new Int8Array(n).fill(1);
     this.crack = new Float32Array(n);
@@ -71,7 +81,7 @@ export class SinkHullArt {
     for (let i = 0; i < n * 2; i++) {
       if (scorched) this.burnt.push(scene.add.image(0, 0, SHIP_BURN_TEX_KEY, 'p2').setDepth(FX_DEPTH.wreck + 0.001).setVisible(false));
       this.lo.push(scene.add.image(0, 0, FIRE_TEX_B, OIL_FRAMES[0]!).setDepth(FX_DEPTH.wreckBelow).setVisible(false));
-      this.up.push(scene.add.image(0, 0, FIRE_TEX_B, OIL_FRAMES[0]!).setDepth(FX_DEPTH.wreck).setVisible(false));
+      this.up.push(scene.add.image(0, 0, FIRE_TEX_B, OIL_FRAMES[0]!).setDepth(FX_DEPTH.wreck).setPipeline(SHIP_LIGHT).setVisible(false)); // 沈む間も月と火の光を受ける
     }
   }
 
@@ -87,11 +97,14 @@ export class SinkHullArt {
     this.side[s] = rng.next() < 0.5 ? 1 : -1;
     this.crack[s] = rng.nextRange(0.43, 0.55);
     this.hulls[s] = hull;
+    this.shape[s] = hull?.texture ? hullProfile(this.scene, hull.texture.key) : null;
+    this.tint[s] = hull?.tintTopLeft ?? 0xffffff;
+    const band = split ? CAPITAL_DECK_FIRE_BEAMS : SINK_DECK_FIRE_BEAMS;
     for (let k = 0; k < NF; k++) {
       const i = s * NF + k;
       this.fu[i] = fires === 1 ? 0.55 : 0.16 + (0.68 * (k + rng.nextRange(0.15, 0.85))) / fires;
       this.fq[i] = rng.nextRange(-0.2, 0.2);
-      this.fd[i] = k < fires ? beamM * rng.nextRange(SINK_DECK_FIRE_BEAMS[0], SINK_DECK_FIRE_BEAMS[1]) : 0;
+      this.fd[i] = k < fires ? beamM * rng.nextRange(band[0], band[1]) : 0;
       this.fp[i] = rng.next();
     }
     for (let k = s * 2; k < s * 2 + 2; k++) {
@@ -133,7 +146,7 @@ export class SinkHullArt {
     const cy = this.y[s]! - Math.cos(rot) * slip;
     this.put(s, 0, e > 0 ? 0 : p, e > 0 ? 1 - p : 1, cx, cy, rot, roll, 1 - 0.5 * u, 0.5 * Math.min(1, u * 5) * (1 - u));
     if (this.split[s] === 1) return;
-    this.line(s, 0, e > 0 ? 1 - p : p, cx, cy, rot, Math.min(1, u * 6));
+    this.line(s, 0, e > 0 ? 1 - p : p, cx, cy, rot, Math.min(1, u * 6), roll, e);
   }
 
   /** 折れた半分（k 0＝艦首の側・1＝船尾の側）: 折れ目から呑まれ、互いに反対へ回る。船尾が先・艦首が最後 */
@@ -145,12 +158,12 @@ export class SinkHullArt {
     const p = Math.pow(u, 1.7);
     const u0 = k === 0 ? 0 : c + (1 - c) * p; // 残っている部分（艦首からの割合）
     const u1 = k === 0 ? c * (1 - p) : 1;
-    const open = ease(b / 3.2);
+    const open = ease(b / SINK_SPLIT_OPEN_S);
     const L = this.len[s]!;
     const rot0 = this.rot[s]!;
     const rot = rot0 + (k === 0 ? 1 : -1) * this.side[s]! * SINK_SPLIT_DEG * DEG * (open + 0.5 * p);
     const mid = k === 0 ? c / 2 : (1 + c) / 2; // 回る中心（半分の真ん中）
-    const out = (0.5 - mid) * L + (k === 0 ? 1 : -1) * L * 0.035 * open; // 中心から艦首への距離（折れ目が開く）
+    const out = (0.5 - mid) * L + (k === 0 ? 1 : -1) * L * SINK_SPLIT_GAP * open; // 中心から艦首への距離（折れ目が開く）
     const px = this.x[s]! + Math.sin(rot0) * out;
     const py = this.y[s]! - Math.cos(rot0) * out;
     const back = (mid - 0.5) * L;
@@ -160,12 +173,12 @@ export class SinkHullArt {
       this.up[s * 2 + k]!.setVisible(false);
       this.lo[s * 2 + k]!.setVisible(false);
       this.burnt[s * 2 + k]?.setVisible(false);
-      this.foam.clear(s * 2 + k);
+      this.foam.settle(s * 2 + k);
       for (let f = 0; f < NF; f++) if ((this.fu[s * NF + f]! < c ? 0 : 1) === k) this.fires[s * NF + f]!.setVisible(false);
       return;
     }
     this.put(s, k, u0, u1, cx, cy, rot, 1 - SINK_ROLL * 0.8 * ease(b / 5), 1 - 0.5 * u, 0.5 * Math.min(1, u * 5) * (1 - u));
-    this.line(s, k, k === 0 ? u1 : u0, cx, cy, rot, Math.min(1, b * 2.5) * (1 - u * u));
+    this.line(s, k, k === 0 ? u1 : u0, cx, cy, rot, Math.min(1, b * 2.5), 1 - SINK_ROLL * 0.8 * ease(b / 5), k === 0 ? 1 : -1);
   }
 
   /** 切り抜いた 1 切れを置く（u0〜u1 は艦首からの割合） */
@@ -178,7 +191,7 @@ export class SinkHullArt {
     const sx = (this.beam[s]! * roll) / fw;
     const sy = this.len[s]! / fh;
     const y0 = Math.round(fh * u0);
-    up.setCrop(0, y0, fw, Math.max(1, Math.round(fh * u1) - y0)).setPosition(cx, cy).setRotation(rot).setScale(sx, sy).setTint(shade(lit)).setAlpha(1);
+    up.setCrop(0, y0, fw, Math.max(1, Math.round(fh * u1) - y0)).setPosition(cx, cy).setRotation(rot).setScale(sx, sy).setTint(shade(lit, this.tint[s]!)).setAlpha(1);
     const c = this.crack[s]!;
     const h0 = this.split[s] === 1 && k === 1 ? Math.round(fh * c) : 0; // 水の下の影は、折れた後は自分の半分だけ
     const h1 = this.split[s] === 1 && k === 0 ? Math.round(fh * c) : fh;
@@ -226,10 +239,14 @@ export class SinkHullArt {
     this.t += dt;
   }
 
-  /** 呑まれる線の泡（at は艦首からの割合） */
-  private line(s: number, k: number, at: number, cx: number, cy: number, rot: number, level: number): void {
+  /** 呑まれる線の泡（at は艦首からの割合・roll は傾いて縮んだ幅の倍・dir は残っている船体の側＝艇首 1・船尾 −1） */
+  private line(s: number, k: number, at: number, cx: number, cy: number, rot: number, level: number, roll: number, dir: number): void {
     const d = (0.5 - at) * this.len[s]!;
-    this.foam.put(s * 2 + k, cx + Math.sin(rot) * d, cy - Math.cos(rot) * d, rot, this.beam[s]!, level);
+    const p = this.shape[s] ?? null;
+    const j = Math.min(HULL_STATIONS - 1.001, Math.max(0, at * (HULL_STATIONS - 1)));
+    const i = Math.floor(j);
+    const w = p === null ? 1 : p[i]! + (p[i + 1]! - p[i]!) * (j - i);
+    this.foam.put(s * 2 + k, cx + Math.sin(rot) * d, cy - Math.cos(rot) * d, rot, this.beam[s]!, level, (this.beam[s]! / 2) * w * roll, dir);
   }
 
   clear(s: number): void {
@@ -238,7 +255,7 @@ export class SinkHullArt {
       this.up[k]!.setVisible(false);
       this.lo[k]!.setVisible(false);
       this.burnt[k]?.setVisible(false);
-      this.foam.clear(k);
+      this.foam.settle(k);
     }
     for (let f = s * NF; f < (s + 1) * NF; f++) this.fires[f]!.setVisible(false);
   }
@@ -251,9 +268,10 @@ export class SinkHullArt {
   }
 }
 
-/** 灰の濃さ v（0〜1）の tint（沈むほど暗く、少し青く） */
-function shade(v: number): number {
-  const c = Math.round(255 * v);
-  const b = Math.min(255, Math.round(255 * (v * 0.92 + 0.08)));
-  return (c << 16) | (Math.round(c * 0.97) << 8) | b;
+/** 元の色 rgb を、明るさ v（0〜1）で暗く（沈むほど暗く、少し青く） */
+export function shade(v: number, rgb: number): number {
+  const r = ((rgb >> 16) & 255) * v;
+  const g = ((rgb >> 8) & 255) * v * 0.97;
+  const b = (rgb & 255) * Math.min(1, v * 0.92 + 0.08);
+  return (Math.round(r) << 16) | (Math.round(g) << 8) | Math.round(b);
 }

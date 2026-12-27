@@ -1,5 +1,5 @@
 // 世界の兵装（v0.6.8。spec-v068 §3.2）: systems/arms-step の ArmsStep（Phaser 非依存の段）を継ぎ、絵を足す: 艦への機銃の曳光弾（弾の状態に合わせる。barge-hunt の syncShells）・
-// 砲口の閃光・対空の曳光弾（AA_TRACER_POOL 本を使い回し、行き先のずれは決まった表＝乱数なし）・撃墜した機の落ちる絵（ARMS_WRECK_POOL 枚。回りながら小さく薄くなり、最後に水柱）。
+// 砲口の閃光・対空の曳光弾（AA_TRACER_POOL 本を使い回し、行き先のずれは決まった表＝乱数なし）・撃墜した機の落ちる絵（ARMS_WRECK_POOL 枚。火の尾と一緒に回りながら小さく落ち、着いた所に水柱）。
 // 艦への弾の水柱と撃墜の水柱は世界の SplashPool、撃墜の爆発と命中スローは世界の onSunk（大発の撃破と同じ。固定ステップの中で呼ぶ）。
 // MissionWorld が敵の側・危険の後に 1 回だけ作る（+24・+25 の系列は ArmsStep が使う任務だけで作る）。§7: 絵は constructor で作り、毎フレームは transform/alpha/visible だけ。
 // ?debug&aa=<p>（config/game-config の DEBUG_AA_CHANCE）は 1 発の撃墜の確率を上書きする（実機で撃墜を見るため）。
@@ -22,6 +22,7 @@ import { radToDeg } from '../core/units';
 import { ArmsStep, type ArmsKit } from './arms-step';
 import type { MissionWorld } from './mission-world';
 import { dressTracers, gunMountsForSprite, syncShellSprites } from './mount-shells';
+import { PLANE_FALL_S, planeFallInto } from './plane-fall';
 import type { SplashPool } from './splash-pool';
 import type { ExplosionLook } from './world-events';
 
@@ -39,6 +40,8 @@ export class WorldArms extends ArmsStep {
   private readonly wrecks: Phaser.GameObjects.Image[] = [];
   private readonly wreckAge: Float32Array;
   private readonly wreckAngle: Float32Array;
+  /** 撃たれた点（枠 × x, y） */
+  private readonly wreckAt: Float64Array;
   private wreckNext = 0;
   /** 銃座（v0.10.1 IP1。無ければ艇の中心から）: 艦への機銃の弾の口・対空に使う組（速い組＝最後の組）・自艇の姿勢・砲口の点 */
   private readonly shipMuzzles: ShellMuzzles;
@@ -68,6 +71,7 @@ export class WorldArms extends ArmsStep {
     this.aaAge = new Float32Array(aa ? AA_TRACER_POOL : 0).fill(Infinity);
     this.wreckAge = new Float32Array(aa ? ARMS_WRECK_POOL : 0).fill(Infinity);
     this.wreckAngle = new Float32Array(aa ? ARMS_WRECK_POOL : 0);
+    this.wreckAt = new Float64Array(aa ? ARMS_WRECK_POOL * 2 : 0);
     if (aa) {
       for (let i = 0; i < AA_TRACER_POOL; i++) this.aaImgs.push(scene.add.image(0, 0, TEXTURE_KEYS.gunTracer).setScale(1 / RENDER_SCALE).setTint(GUN_TRACER_TINT).setDepth(DEPTH.aircraft).setVisible(false));
       for (let i = 0; i < ARMS_WRECK_POOL; i++) this.wrecks.push(scene.add.image(0, 0, TEXTURE_KEYS.enemyAircraft).setScale(1 / RENDER_SCALE).setDepth(DEPTH.aircraft).setVisible(false));
@@ -128,6 +132,8 @@ export class WorldArms extends ArmsStep {
     this.wreckNext = (i + 1) % ARMS_WRECK_POOL;
     this.wreckAge[i] = 0;
     this.wreckAngle[i] = headingDeg;
+    this.wreckAt[i * 2] = x;
+    this.wreckAt[i * 2 + 1] = y;
     this.wrecks[i]!.setPosition(x, y).setAngle(headingDeg).setScale(1 / RENDER_SCALE).setAlpha(1).setVisible(true);
     this.onSunk(x, y, 'plane'); // 火を引いて落ちる（v0.13.16）
   }
@@ -161,15 +167,20 @@ export class WorldArms extends ArmsStep {
       if (age === Infinity) continue;
       const a = age + realDt;
       const img = this.wrecks[i]!;
+      const p = this.pt;
+      planeFallInto(p, this.wreckAt[i * 2]!, this.wreckAt[i * 2 + 1]!, a); // 火の尾と同じ道（systems/plane-fall）
       if (a >= ARMS_WRECK_S) {
         this.wreckAge[i] = Infinity;
-        img.setVisible(false);
-        this.splashes.bomb(img.x, img.y, 0.55); // 海へ落ちた機
+        this.splashes.bomb(p.x, p.y, 0.55); // 落ちた所に水柱
         continue;
       }
       this.wreckAge[i] = a;
-      const u = a / ARMS_WRECK_S;
-      img.setAngle(this.wreckAngle[i]! + ARMS_WRECK_SPIN_DEG * u).setScale((1 - (1 - ARMS_WRECK_SCALE_TO) * u) / RENDER_SCALE).setAlpha(1 - u);
+      const u = Math.min(1, a / PLANE_FALL_S);
+      if (u >= 1) {
+        if (img.visible) img.setVisible(false); // 海に着いた
+        continue;
+      }
+      img.setPosition(p.x, p.y).setAngle(this.wreckAngle[i]! + ARMS_WRECK_SPIN_DEG * u).setScale((1 - (1 - ARMS_WRECK_SCALE_TO) * u) / RENDER_SCALE);
     }
   }
 

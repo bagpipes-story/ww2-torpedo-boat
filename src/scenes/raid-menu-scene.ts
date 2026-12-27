@@ -5,7 +5,6 @@
 // Title の「殴り込み」と結果の板の「編成へ」・一時停止の「出撃をやめる」から来る。出撃は選びを覚えて（systems/raid-storage の recordRaidChoice。1 回の setItem）新しい夜（seed は sortieSeed）で Raid へ。
 // 曲は Title と同じメニューの曲（戦闘では systems/raid-art が止める）。update は持たない（動くのは ui/raid-menu-chart の tween だけ）。
 import Phaser from 'phaser';
-import { ensureScreenArt } from '../assets/fx-art-queue';
 import { StoreArtQueue, dropStoreTextures } from '../assets/store-art-queue';
 import { pathPieces } from '../assets/store-path-paint';
 import { DEBUG_RAID_TIERS } from '../config/debug-raid';
@@ -49,6 +48,7 @@ import { RaidMenuInfo } from '../ui/raid-menu-info';
 import { RaidMenuStages } from '../ui/raid-menu-stages';
 import { RAID_DOCTRINE_DESC_JA, raidLabelMore, raidLabelUpgrades, raidUpgradeTailJa } from '../ui/raid-menu-texts';
 import { raidUpgradeTailEn } from '../ui/raid-menu-texts-en';
+import { spreadLabels } from '../ui/store-label';
 import { loadoutSubEn, loadoutSubJa, walletJa } from '../ui/store-texts';
 import { walletEn } from '../ui/store-texts-en';
 
@@ -99,7 +99,6 @@ export class RaidMenuScene extends Phaser.Scene {
   }
 
   create(): void {
-    ensureScreenArt(this.game); // 海と艦艇の絵の残り（ふつうは Title の間に済んでいる）
     this.cameras.main.setZoom(RENDER_SCALE).centerOn(GAME_WIDTH / 2, GAME_HEIGHT / 2);
     this.data0 = getGameData(this.registry, REGISTRY_KEY_DATA);
     this.rules = validateRaid(this.data0);
@@ -112,6 +111,7 @@ export class RaidMenuScene extends Phaser.Scene {
     const W = GAME_WIDTH;
     const { player, allies } = this.rules;
     const art = new StoreArtQueue(this);
+    spreadLabels(this, 'raid-menu');
     art.want(pathPieces(this, W), () => undefined);
     this.chart = new RaidMenuChart(this, art, this.data0, player.squadsMax);
     addBuildLabel(this);

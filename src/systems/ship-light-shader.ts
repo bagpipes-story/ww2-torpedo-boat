@@ -3,7 +3,7 @@
 // GLSL の文字列の中の注は ASCII だけ（WebGL 1 は字の種類を狭く決めている）。色の決め: 昼は暗い甲板を持ち上げ砲塔を抑える（DAY_LIFT）・つやは陣営の色を保つ（GLOSS_HUE）・爆発の側の縁は金色。
 // 重さと組み立ての秒: 材料は 2 つの縮小の段を混ぜて 1 回だけ光を当てる（光の本体を何度も展開しない）。短い光は 1 つの輪の中で、影を落とすのは強い順の SHIP_LIGHT_SHADOWED 個だけ。
 import {
-  DAY_LIFT, FOAM_ALPHA, FOAM_COLOR, FOAM_DAY_COLOR, FOAM_FAR, FOAM_WIDTH, FORM_MOON, GLOSS_GAIN, GLOSS_HUE, GLOW_COLOR, RIM_ALPHA, RIM_MIN_PX, RIM_SHADE, RIM_WIDTH_UNITS, SEA_CONTACT, SEA_SHADE, SEA_SHADOW, SHADOW_DEPTH, TONE_CURVE, TONE_GAIN,
+  DAY_LIFT, FOAM_ALPHA, FOAM_COLOR, FOAM_DAY_COLOR, FOAM_FAR, FOAM_WIDTH, FORM_MOON, GLOSS_GAIN, GLOSS_HUE, GLOW_COLOR, RIM_BEAM_SHARE, RIM_WIDTH_UNITS, SEA_CONTACT, SEA_SHADE, SEA_SHADOW, TONE_CURVE, TONE_GAIN,
 } from '../config/relief-art-config';
 import { LAMP_CAP, LAMP_FAR, LAMP_FORM, LAMP_NEAR_M, LAMP_NEUTRAL, SHIP_LIGHT_MAX, SHIP_LIGHT_SHADOWED, SHIP_LIGHT_WARM } from '../config/ship-light-config';
 
@@ -72,6 +72,8 @@ uniform vec4 uPage;
 uniform vec4 uHull;   /* centre x, 1 / half beam, bow y, 1 / length (level 0 texels) */
 uniform vec4 uEdge;   /* reach of the distance scale, 1 / pad, texel to units, foam grain */
 uniform vec4 uRim;    /* rim colour, far fill */
+uniform vec4 uRimPx;  /* least rim width in screen px (near, far); swell in px (far); share on the dark side */
+uniform vec4 uRimA;   /* rim alpha (near, far); depth of the shadows on the hull; how far lamps stop the exposure down */
 uniform vec3 uMoon;
 uniform vec3 uMoonColor;
 uniform vec3 uSky;
@@ -106,8 +108,12 @@ float litFrom (vec2 uv, float s, vec2 d) {
 void main () {
   vec4 a = mix(texture2D(uMainSampler, vA.xy), texture2D(uMainSampler, vA.zw), vScale.w);
   float px = vPose.z;
-  float d = (a.a * 255.0 - 128.0) / 127.0 * uEdge.x;
-  float cov = clamp(d / px + 0.5, 0.0, 1.0);
+  float far = smoothstep(0.85, 1.9, px);
+  float raw = (a.a * 255.0 - 128.0) / 127.0;
+  float d = raw * uEdge.x + min(uRimPx.z * far * px, max(0.0, uEdge.x - 0.6 * px));
+  float cov = clamp(d / px + 0.5, 0.0, 1.0) * smoothstep(-0.99, -0.86, raw); /* the distance scale ends at -1: never paint the far sea of the page, however small the picture */
+  vec2 e = min(vAt.xy, uPage.xy - vAt.xy) * uEdge.y; /* 0 at the border of the page, 1 at the box of the hull */
+  cov *= smoothstep(0.5, 0.66, min(e.x, e.y)); /* the small mip levels mix in the next page there */
   vec2 big = vec2(clamp((vAt.x - uHull.x) * uHull.y, -1.0, 1.0), 0.0);
   float along = (vAt.y - uHull.z) * uHull.w;
   big.y = clamp((along - 0.5) * 1.4, -0.7, 0.7);
@@ -121,7 +127,7 @@ void main () {
     vec3 alb = a.rgb * a.rgb;
     vec3 tone = alb / max(0.0005, max(alb.r, max(alb.g, alb.b)));
     alb = mix(alb, alb * ${f(DAY_LIFT[0])} + tone * ${f(DAY_LIFT[1])}, uDay.x);
-    float sh = 1.0 - (1.0 - mix(litFrom(vS.xy, vScale.x, M.xy), litFrom(vS.zw, vScaleB, M.xy), vScale.y)) * ${f(SHADOW_DEPTH)};
+    float sh = 1.0 - (1.0 - mix(litFrom(vS.xy, vScale.x, M.xy), litFrom(vS.zw, vScaleB, M.xy), vScale.y)) * uRimA.z;
     float ndl = max(dot(n, M), 0.0) * sh * (1.0 + ${f(FORM_MOON)} * dot(big, M.xy));
     vec3 H = normalize(M + vec3(0.0, 0.0, 1.0));
     float spec = pow(max(dot(n, H), 0.0), 18.0) * b.z * ${f(GLOSS_GAIN)} * sh * (1.0 - 0.72 * n.z);
@@ -168,25 +174,25 @@ void main () {
     float cap = ${f(LAMP_CAP)} / (${f(LAMP_CAP)} + max(all.r, max(all.g, all.b)));
     float lum = dot(alb, vec3(0.35, 0.45, 0.2));
     x += (mix(alb, vec3(lum * 1.1 + 0.07), ${f(LAMP_NEUTRAL)}) * warm + alb * cool + shine * hue) * cap;
+    x /= 1.0 + uRimA.w * cap * max(all.r, max(all.g, all.b)); /* white boats: keep guns, shadows and the warm tint */
 
     vec3 col = sqrt(1.0 - exp(-${f(TONE_GAIN)} * x));
     col = mix(col, col * col * (3.0 - 2.0 * col), ${f(TONE_CURVE)}) + b.w * ${v3(GLOW_COLOR)};
     /* far view: small own boats become one white shape; the rim never gets thinner than a pixel */
-    float far = smoothstep(0.85, 1.9, px);
     col = mix(col, max(col, uRim.rgb * 0.94), uRim.w * far);
-    float rw = max(${f(RIM_WIDTH_UNITS)}, ${f(RIM_MIN_PX)} * px);
+    float rw = max(${f(RIM_WIDTH_UNITS)}, mix(uRimPx.x, uRimPx.y, far) * px);
+    rw = min(rw, max(1.5 * px, ${f(RIM_BEAM_SHARE)} * uEdge.z / uHull.y)); /* the rim must not cover the deck */
     float band = clamp(1.0 - abs(d - rw * 0.5) / rw, 0.0, 1.0);
     vec2 outw = normalize(vec2(big.x, big.y * 0.4) + vec2(0.0001, 0.0));
-    float side = mix(${f(RIM_SHADE)}, 1.0, smoothstep(-0.5, 0.6, dot(outw, M.xy) * 1.27));
+    float side = mix(uRimPx.w, 1.0, smoothstep(-0.5, 0.6, dot(outw, M.xy) * 1.27));
     vec3 rim = uRim.rgb * side;
     rim += (vec3(1.0) - exp(-(warm + cool * 0.4) * cap * 0.5)) * (vec3(1.0, 0.86, 0.66) - rim) * 0.8;
-    col = mix(col, rim, band * mix(${f(RIM_ALPHA[0])}, ${f(RIM_ALPHA[1])}, far));
+    col = mix(col, rim, band * mix(uRimA.x, uRimA.y, far));
     outc = vec4(col * vTint.rgb * cov, cov);
   }
 
   if (cov < 1.0 && vScale.z > 0.5) {
     float gap = max(0.0, -d);
-    vec2 e = min(vAt.xy, uPage.xy - vAt.xy) * uEdge.y;
     float fade = clamp(min(e.x, e.y) * 2.2 - 0.5, 0.0, 1.0);
     /* shadow on the sea: the distance field read towards the moon (2 taps), so its edge is smooth */
     vec2 to = normalize(M.xy) * uCast;

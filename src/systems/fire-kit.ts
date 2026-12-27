@@ -6,8 +6,8 @@ import { BLAST_FRAMES, MG_FRAMES, MUZZLE_FRAMES } from '../assets/fire-atlas';
 import { ensureFxArt } from '../assets/fx-art-queue';
 import {
   BLAST_AT_S, BLAST_BODY, BLAST_PACE, BLAST_POOL, BLAST_PX, FIRE_TEX_A, FIRE_TEX_B, GUN_POOL, GUN_SHOCK_ALPHA, GUN_SHOCK_S, GUN_SHOCK_SHARE, GUN_SHOCK_TINT, HIT_EMBER_FROM_MM, HIT_R_M, LIGHT_BLAST, LIGHT_GUN,
-  LIGHT_MAIN_FROM_MM, MG_AT_S, MG_BARREL_M, MG_LIGHT_AIR, MG_LIGHT_PEAK, MG_LIGHT_R_M, MG_LIGHT_S, MG_POOL, MG_TWIN_TO_MM, MG_W, MUZZLE_AT_S, MUZZLE_BIG_FROM_MM, MUZZLE_MG_BOOST, MUZZLE_MG_FAR, MUZZLE_ORIGIN_X,
-  MUZZLE_PACE, MUZZLE_W, SMOKE_BLAST, SMOKE_GUN, WIND_DEG, WIND_MPS, muzzleWidthM,
+  LIGHT_MAIN_FROM_MM, MG_AT_S, MG_BARREL_M, MG_LIGHT_AIR, MG_LIGHT_PEAK, MG_LIGHT_R_M, MG_LIGHT_S, MG_POOL, MG_TWIN_TO_MM, MG_W, MUZZLE_AT_S, MUZZLE_BIG_FAR, MUZZLE_BIG_FROM_MM, MUZZLE_MG_BOOST, MUZZLE_MG_FAR, MUZZLE_ORIGIN_X,
+  MUZZLE_PACE, MUZZLE_W, SMOKE_GUN, SMOKE_GUN_FROM_M, SMOKE_HIT, SMOKE_THIN, WIND_DEG, WIND_MPS, muzzleWidthM,
 } from '../config/fire-art-config';
 import { FX_DEPTH } from '../config/fx-depth-config';
 import { SeededRng } from '../core/rng';
@@ -74,17 +74,18 @@ export class FireKit {
       this.light.flash(x, y, MG_LIGHT_R_M * (0.8 + 0.2 * far) * (0.7 + calMm * 0.013), LIGHT_GUN, MG_LIGHT_PEAK, MG_LIGHT_S, LIGHT_KIND.gun, MG_LIGHT_AIR);
       return;
     }
-    const w = muzzleWidthM(calMm) * scale;
+    const back = Math.min(1, Math.max(0, (MUZZLE_BIG_FAR[0] - this.view.zoom) / (MUZZLE_BIG_FAR[0] - MUZZLE_BIG_FAR[1])));
+    const w = muzzleWidthM(calMm) * scale * (1 - (1 - MUZZLE_BIG_FAR[2]) * back);
     const pace = MUZZLE_PACE[0] + MUZZLE_PACE[1] * w;
     this.guns.spawn(Math.floor(r.next() * MUZZLE_FRAMES.length), x, y, w / MUZZLE_W, rot + r.nextRange(-0.05, 0.05), false, r.next() < 0.5, MUZZLE_END_S * pace, 0, WIND_X * 0.3, WIND_Y * 0.3, 0.04);
     const main = calMm >= LIGHT_MAIN_FROM_MM;
-    this.light.flash(x + fx * w * 0.3, y + fy * w * 0.3, w * 1.75, LIGHT_GUN, Math.min(0.66, 0.32 + w * 0.0015), 0.62 * pace, main ? LIGHT_KIND.mainGun : LIGHT_KIND.gun); // 火の玉が赤く光っている間は海も照らす
+    this.light.flash(x + fx * w * 0.3, y + fy * w * 0.3, w * 1.75, LIGHT_GUN, Math.min(0.66, 0.32 + w * 0.0015), 0.46 * pace, main ? LIGHT_KIND.mainGun : LIGHT_KIND.gun); // 火が消えると海もすぐ暗くなる
     if (main) this.shock.put(false, x + fx * w * 0.46, y + fy * w * 0.46, w * GUN_SHOCK_SHARE[0], w * GUN_SHOCK_SHARE[1], rot, GUN_SHOCK_S, GUN_SHOCK_ALPHA, GUN_SHOCK_TINT, 0.45, 0.03); // 爆風で押しつぶされた水面
     // 前へ押し出された煙だけが残って風に流れる
     const n = w > 150 ? 3 : w > 100 ? 2 : 1;
     for (let k = 0; k < n; k++) {
       const d = w * (0.32 + 0.17 * k);
-      this.smoke.puff(r, SMOKE_GUN, x + fx * d + r.nextRange(-0.07, 0.07) * w, y + fy * d + r.nextRange(-0.07, 0.07) * w, w * (0.15 + 0.03 * k), 0.2 + 0.08 * k, fx * w * 0.12, fy * w * 0.12);
+      this.smoke.puff(r, w > SMOKE_GUN_FROM_M ? SMOKE_GUN : SMOKE_THIN, x + fx * d + r.nextRange(-0.07, 0.07) * w, y + fy * d + r.nextRange(-0.07, 0.07) * w, w * (0.15 + 0.03 * k), 0.2 + 0.08 * k, fx * w * 0.12, fy * w * 0.12);
     }
   }
 
@@ -94,7 +95,7 @@ export class FireKit {
     const rad = Math.min(HIT_R_M[2], HIT_R_M[0] + HIT_R_M[1] * calMm) * r.nextRange(0.9, 1.15);
     this.blast(x + r.nextRange(-2, 2), y + r.nextRange(-2, 2), rad, 0, 0.72);
     this.light.flash(x, y, 40 + rad * 5, LIGHT_BLAST, 0.38, 0.3, LIGHT_KIND.pop);
-    if (calMm >= MUZZLE_BIG_FROM_MM) this.smoke.puff(r, SMOKE_BLAST, x + WIND_X * 0.4, y + WIND_Y * 0.4, rad * 0.5, 0.3);
+    if (calMm >= MUZZLE_BIG_FROM_MM) this.smoke.puff(r, SMOKE_HIT, x + WIND_X * 0.4, y + WIND_Y * 0.4, rad * 0.5, 0.3);
     if (calMm >= HIT_EMBER_FROM_MM) this.wounds?.shell(x, y, calMm);
   }
 

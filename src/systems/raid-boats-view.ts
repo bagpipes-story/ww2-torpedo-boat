@@ -9,7 +9,7 @@ import {
   RAID_BOARD_RING_ALPHA, RAID_BOARD_RING_M, RAID_BOARD_RING_TINT_AUTO, RAID_BOARD_RING_TINT_MANUAL, RAID_SQUAD_COLOR_AUTO, RAID_SQUAD_COLOR_BOARDED, RAID_SQUAD_COLOR_OUT, RAID_SQUAD_LABEL_OFFSET_PX,
   RAID_SQUAD_LABEL_PX,
 } from '../config/raid-art-config';
-import { SINK_SCALE_TO, SINK_TILT_DEG, hudTextStyle } from '../config/ui-config';
+import { SINK_SCALE_TO, SINK_TILT_DEG, hudMarkStyle } from '../config/ui-config';
 import { raidLeaderOf } from '../core/raid-manual';
 import { RAID_PH_WITHDRAW, type RaidWorld } from '../core/raid-types';
 import { SmokeScreen } from './smoke-screen';
@@ -37,7 +37,7 @@ export class RaidBoatsView {
     for (const b of w.boats) this.imgs.push(scene.add.image(b.state.x, b.state.y, key).setScale(this.scale).setPipeline(SHIP_LIGHT).setDepth(DEPTH.playerBoat).setAngle(b.state.headingDeg));
     this.sinkAge = new Float32Array(w.boats.length).fill(NaN);
     for (let i = 0; i < w.squads.length; i++) {
-      this.labels.push(scene.add.text(0, 0, String(i + 1), hudTextStyle(RAID_SQUAD_LABEL_PX, RAID_SQUAD_COLOR_AUTO)).setOrigin(0.5, 1).setDepth(FX_DEPTH.mark).setVisible(false));
+      this.labels.push(scene.add.text(0, 0, String(i + 1), hudMarkStyle(RAID_SQUAD_LABEL_PX, RAID_SQUAD_COLOR_AUTO)).setOrigin(0.5, 1).setDepth(FX_DEPTH.mark).setVisible(false));
       this.smokes.push(new SmokeScreen(scene, w.setup.smoke));
     }
     this.lastLook = new Int8Array(w.squads.length).fill(-1);

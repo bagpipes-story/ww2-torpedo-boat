@@ -1,10 +1,11 @@
-// 着弾の見た目のプール（砲弾・掃射・爆弾・波の叩きつけ・大発の機銃・艇の砲が借りる）: 外れは水（systems/water-spouts の細く鋭い飛沫。高さは作る時の大きさ＝口径の組で）、爆弾の外れは白い水柱（bomb）、
+// 着弾の見た目のプール（砲弾・掃射・爆弾・波の叩きつけ・大発の機銃・艇の砲が借りる）: 外れは水（systems/water-spouts の細く鋭い飛沫。高さは作る時の大きさ＝口径の組で）、爆弾の外れは白い水柱（bomb）・陸に落ちれば土煙（v0.13.16。火の玉は無し）、
 // 船体への命中は火（fx-bus の emitHullHit＝火の玉と火花。口径 mm で大きさ。水柱は立てない）。砲口は fx-bus の emitMuzzle へ（向きと口径つき）。置く所と音の呼び方は今までと同じ。
 // §7: 確保は constructor だけ。
 import type Phaser from 'phaser';
 import { FX_DEPTH } from '../config/fx-depth-config';
 import { ART_SEED_WATER, BOMB_TALL_M, SPOUT_TALL_PER_SCALE } from '../config/water-art-config';
-import { emitHullHit, emitMuzzle, emitSpray } from './fx-bus';
+import { emitEarth, emitHullHit, emitMuzzle, emitSpray } from './fx-bus';
+import { onLand } from './land-near';
 import { WaterSpouts } from './water-spouts';
 
 export class SplashPool {
@@ -25,18 +26,21 @@ export class SplashPool {
       emitHullHit(x, y, calMm);
       return;
     }
+    if (onLand(x, y)) return emitEarth(x, y, this.scaleMiss * SPOUT_TALL_PER_SCALE, false);
     this.spouts.play('spout', x, y, this.scaleMiss * SPOUT_TALL_PER_SCALE);
     emitSpray(x, y, false);
   }
 
   /** 大きい砲（沿岸砲の 21 cm）の外れ: 白い水柱（高さ m。音は今までの小さい水柱のまま＝呼び方は splash と同じ。v0.13.16） */
   heavy(x: number, y: number, tallM: number): void {
+    if (onLand(x, y)) return emitEarth(x, y, tallM, false);
     this.spouts.play('column', x, y, tallM);
     emitSpray(x, y, false);
   }
 
   /** 爆弾の外れ・触雷・海へ落ちた機: 白い水柱（音は今までの大きい水柱のまま） */
   bomb(x: number, y: number, size = 1): void {
+    if (onLand(x, y)) return emitEarth(x, y, BOMB_TALL_M * size, true);
     this.spouts.play('column', x, y, BOMB_TALL_M * size);
     emitSpray(x, y, true);
   }

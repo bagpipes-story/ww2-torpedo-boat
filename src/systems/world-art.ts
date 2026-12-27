@@ -34,6 +34,9 @@ import { TorpedoTracks, type TorpedoTracksWorldView } from './torpedo-tracks';
 import { WakeFx, type WakeWorldView } from './wake-fx';
 import type { BoatState } from '../core/boat-motion';
 import type { WorldSetup } from './world-setup';
+import { gfxLevel } from './gfx-level';
+import { watchBattle } from './gfx-watch';
+import { HudVeil } from './hud-veil';
 import { lightHulls } from './hull-lights';
 import { dropLitTextures } from './lit-textures';
 import { shipLightsReset } from './ship-lights';
@@ -58,6 +61,7 @@ export class WorldArt {
   private readonly sea: SeaFx;
   private readonly shoal: ShoalFx | null;
   private readonly wake: WakeFx;
+  private readonly veil: HudVeil;
   private readonly tracks: TorpedoTracks;
   private readonly explosions: ExplosionFx;
   private readonly fire: FireFx;
@@ -72,9 +76,11 @@ export class WorldArt {
   private readonly aircraft: AircraftFx;
 
   constructor(private readonly scene: Phaser.Scene, w: ArtWorldView) {
+    gfxLevel.setBattle(true); // 1 コマの間を測り始める（systems/gfx-level）
     this.sea = new SeaFx(scene, w.setup.mission.moon, setupDayStart(w.setup), w.setup.mission.bounds); // v0.8.5 S0: 救助（rescue。us_07）も昼から
     this.shoal = ShoalFx.of(scene, w.setup.mission); // 礁と浅瀬の絵（v0.13.2。浅瀬のある任務だけ）
     this.wake = new WakeFx(scene, w);
+    this.veil = new HudVeil(scene); // 上の縁の暗がり（HUD の字の下）
     this.tracks = new TorpedoTracks(scene, w); // 雷跡の光る泡の筋（凍結の torpedo-pool の状態を読むだけ）
     this.sparks = new SparkFx(scene);
     registerSparkFx(this.sparks); // 世界の作成前・破棄後の水柱・砲口・火の粉の火花は何もしない（R12 と同じ）
@@ -95,6 +101,7 @@ export class WorldArt {
 
   /** 毎フレーム（world-visuals の最後。夜明けの段は w.dawn.updateVisuals の後なのでこのフレームの値。船体の絵も同期の後） */
   update(realDt: number, w: ArtWorldView): void {
+    watchBattle(this.scene, w.slowMoLeftS > 0);
     this.sea.update(realDt, w.dawn.lightStep);
     this.shoal?.update(realDt, w.dawn.lightStep);
     w.storm?.updateArt(realDt, w.boat.state, w.dawn.lightStep);
@@ -114,6 +121,7 @@ export class WorldArt {
   }
 
   destroy(): void {
+    gfxLevel.setBattle(false);
     registerExplosionFx(null);
     registerSparkFx(null);
     registerSfxListener(null);
@@ -121,6 +129,7 @@ export class WorldArt {
     this.sea.destroy();
     this.shoal?.destroy();
     this.wake.destroy();
+    this.veil.destroy();
     this.tracks.destroy();
     this.tdef?.destroy();
     this.explosions.destroy();

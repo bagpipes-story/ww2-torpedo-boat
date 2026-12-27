@@ -11,7 +11,7 @@ import { newDistance } from '../src/assets/relief-edge';
 import { MAT, ReliefField } from '../src/assets/relief-field';
 import { deckHeightAt } from '../src/assets/relief-hull';
 import { placePart } from '../src/assets/relief-parts';
-import { finishRelief, reliefLater, runRelief, stepRelief } from '../src/assets/relief-queue';
+import { finishRelief, lateRelief, reliefLater, reliefReady, runRelief, stepRelief, stepReliefOf } from '../src/assets/relief-queue';
 import { reliefShip, shipHullSpec } from '../src/assets/relief-ship';
 import { albedoOf, toneOf } from '../src/assets/relief-shade';
 import { GUN_MOUNT_GROUPS } from '../src/config/gun-mount-art-config';
@@ -101,37 +101,54 @@ describe('光の描画の GLSL', () => {
   it('描く側: 濃さ 0 の艦と切った時は光の四角を出さない・onBind で送った値を忘れない（同じ絵の艇は 1 回の描画にまとまる）', () => {
     const p = readFileSync('src/systems/ship-light-pipeline.ts', 'utf8');
     expect(p).toContain('if (alpha <= 0) return;');
-    expect(p).toContain('shipLightQuality.flat');
+    expect(p).toContain('gfxLevel.flat');
     expect(p).not.toContain('override onBind');
     expect(p.slice(p.indexOf('batchSprite(obj'), p.indexOf('export function installShipLight'))).not.toMatch(/new |\.map\(|\.filter\(|=> /); // 毎フレームの確保なし
   });
 });
 
 describe('絵を焼く仕事の列', () => {
-  it('積む間は 1 つも動かず、1 回に 1 つ・積んだ順。列の外の仕事は残りを済ませてから', () => {
+  it('積む間は 1 つも動かず、1 回に 1 つ・積んだ順。列の外の仕事は途中の 1 隻を済ませてから（作業の配列は 1 隻ずつ使い回す）・まだの艦は列に残る', () => {
     const log: string[] = [];
     const job = (n: string): (() => void)[] => ['1', '2'].map((k) => () => void log.push(n + k));
     reliefLater.on = true;
-    runRelief(job('a'));
-    runRelief(job('b'));
+    runRelief('a', job('a'));
+    runRelief('b', job('b'));
     reliefLater.on = false;
     expect(log).toEqual([]);
     expect(stepRelief()).toBe(true);
     expect(log).toEqual(['a1']);
-    runRelief(job('c'));
-    expect(log).toEqual(['a1', 'a2', 'b1', 'b2', 'c1', 'c2']);
-    expect(stepRelief()).toBe(false);
+    runRelief('c', job('c'));
+    expect(log).toEqual(['a1', 'a2', 'c1', 'c2']);
+    expect([reliefReady('a'), reliefReady('b'), reliefReady('c')]).toEqual([true, false, true]);
     finishRelief();
-    expect(log).toHaveLength(6);
+    expect(log).toEqual(['a1', 'a2', 'c1', 'c2', 'b1', 'b2']);
+    expect([stepRelief(), reliefReady('b')]).toEqual([false, true]);
   });
-  it('絵の要る画面（任務・殴り込み・編成・ストア）は始めに残りを済ませ、Boot は積むだけ', () => {
-    for (const s of ['mission', 'raid', 'raid-menu', 'store']) expect(readFileSync(`src/scenes/${s}-scene.ts`, 'utf8'), s).toMatch(/ {2}create\(\): void \{\n {4}(ensureScreenArt\(this\.game\)|finishRelief\(\));/);
+  it('急ぐ艦（編成の画面とストアの出す艦）は途中の 1 隻のすぐ後ろへ。同じ絵の描き直しは、列に残った前の仕事を捨てる', () => {
+    const log: string[] = [];
+    const job = (n: string): (() => void)[] => ['1', '2'].map((k) => () => void log.push(n + k));
+    lateRelief(() => { for (const n of ['a', 'b', 'c', 'd']) runRelief(n, job(n)); });
+    expect(reliefLater.on).toBe(false);
+    stepRelief();
+    expect(stepReliefOf('c')).toBe(false); // a を済ませる
+    expect(stepReliefOf('c')).toBe(false);
+    expect(stepReliefOf('c')).toBe(true);
+    expect(stepReliefOf('c')).toBe(true);
+    expect(log).toEqual(['a1', 'a2', 'c1', 'c2']);
+    runRelief('b', job('B'));
+    finishRelief();
+    expect(log).toEqual(['a1', 'a2', 'c1', 'c2', 'B1', 'B2', 'd1', 'd2']);
+  });
+  it('戦う画面（任務・殴り込み）は始めに残りを済ませ、編成とストアは待たずに開く（出す艦だけを絵の列の wait で待つ）。Boot は積むだけ', () => {
+    for (const s of ['mission', 'raid']) expect(readFileSync(`src/scenes/${s}-scene.ts`, 'utf8'), s).toMatch(/ {2}create\(\): void \{\n {4}ensureScreenArt\(this\.game\);/);
+    for (const s of ['raid-menu', 'store']) expect(readFileSync(`src/scenes/${s}-scene.ts`, 'utf8'), s).not.toMatch(/ensureScreenArt|finishRelief/);
     const boot = readFileSync('src/scenes/boot-scene.ts', 'utf8');
     expect(boot.indexOf('reliefLater.on = true;')).toBeLessThan(boot.indexOf('generatePlayerBoatTexture(this,'));
     expect(boot.indexOf('reliefLater.on = false;')).toBeGreaterThan(boot.indexOf('generateAllyDestroyerTextures(this,'));
   });
   it('作法: 300 行以下・phaser を実行時に読まない・Math.random なし', () => {
-    for (const f of ['atlas', 'bake', 'barge', 'boat', 'edge', 'field', 'guns', 'hull', 'noise', 'parts', 'plane', 'queue', 'shade', 'shadow', 'ship', 'texture', 'transport'].map((x) => `src/assets/relief-${x}.ts`).concat(['src/systems/ship-lights.ts', 'src/systems/ship-light-quality.ts', 'src/systems/ship-light-shader.ts', 'src/systems/ship-light-pipeline.ts', 'src/config/relief-art-config.ts', 'src/config/ship-light-config.ts'])) {
+    for (const f of ['atlas', 'bake', 'barge', 'boat', 'edge', 'field', 'guns', 'hull', 'noise', 'parts', 'plane', 'queue', 'shade', 'shadow', 'ship', 'texture', 'transport'].map((x) => `src/assets/relief-${x}.ts`).concat(['src/systems/ship-lights.ts', 'src/systems/gfx-level.ts', 'src/systems/ship-light-shader.ts', 'src/systems/ship-light-pipeline.ts', 'src/config/relief-art-config.ts', 'src/config/ship-light-config.ts'])) {
       const s = readFileSync(f, 'utf8');
       expect(s.split('\n').length - 1, f).toBeLessThanOrEqual(300);
       expect(s, f).not.toMatch(/Math\.random/);

@@ -2,7 +2,8 @@
 // 前は立った炎を海に並べていて、誕生日の蝋燭に見えた。艦は大きく長く、艇はガソリンの火が 1 つ。持ち主は systems/sink-fx（枠ごと）。§7: 確保は constructor だけ。burn は書くだけ。乱数は絵だけ。
 import type Phaser from 'phaser';
 import { PATCH_FRAMES } from '../assets/fire-atlas';
-import { FIRE_TEX_A, OIL_FIRE_DRIFT, OIL_FIRE_FADE_S, OIL_FIRE_PATCHES, OIL_FIRE_TINTS, PATCH_H, PATCH_LOOP_S, PATCH_N, PATCH_W, WIND_DEG } from '../config/fire-art-config';
+import { FIRE_TEX_A, PATCH_H, PATCH_LOOP_S, PATCH_N, PATCH_W, WIND_DEG } from '../config/fire-art-config';
+import { OIL_FIRE_DRIFT, OIL_FIRE_FADE_S, OIL_FIRE_PATCHES, OIL_FIRE_TINTS } from '../config/sink-art-config';
 import { FX_DEPTH } from '../config/fx-depth-config';
 import type { SeededRng } from '../core/rng';
 

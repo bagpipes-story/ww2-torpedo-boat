@@ -5,7 +5,7 @@ import type Phaser from 'phaser';
 import { FX_DEPTH } from '../config/fx-depth-config';
 import { DEPTH } from '../config/game-config';
 import { RAID_FLAG_LABEL_COLOR, RAID_FLAG_LABEL_JA, RAID_FLAG_LABEL_OFFSET_PX, RAID_FLAG_LABEL_PX } from '../config/raid-art-config';
-import { hudTextStyle } from '../config/ui-config';
+import { hudMarkStyle } from '../config/ui-config';
 import { raidFlagLabelOn } from '../core/raid-endless';
 import { RAID_FLAGSHIP, type RaidWorld } from '../core/raid-types';
 import { pick } from '../i18n/lang';
@@ -21,7 +21,7 @@ export class RaidFlagLabel {
   constructor(scene: Phaser.Scene, private readonly w: RaidWorld, flagHull: Phaser.GameObjects.Image | undefined) {
     this.halfLen = flagHull ? Math.max(flagHull.displayWidth, flagHull.displayHeight) / 2 : 0;
     this.halfBeam = flagHull ? Math.min(flagHull.displayWidth, flagHull.displayHeight) / 2 : 0;
-    this.text = raidFlagLabelOn(w.setup.stage.n, w.setup.rules.stages.length, w.ships.map((x) => x.kit.enemyId)) ? scene.add.text(0, 0, pick(RAID_FLAG_LABEL_JA, RAID_MARK_EN.flagship), hudTextStyle(RAID_FLAG_LABEL_PX, RAID_FLAG_LABEL_COLOR)).setOrigin(0.5, 1).setDepth(FX_DEPTH.mark).setFontStyle('bold') : null;
+    this.text = raidFlagLabelOn(w.setup.stage.n, w.setup.rules.stages.length, w.ships.map((x) => x.kit.enemyId)) ? scene.add.text(0, 0, pick(RAID_FLAG_LABEL_JA, RAID_MARK_EN.flagship), hudMarkStyle(RAID_FLAG_LABEL_PX, RAID_FLAG_LABEL_COLOR)).setOrigin(0.5, 1).setDepth(FX_DEPTH.mark).setFontStyle('bold') : null;
   }
 
   /** 毎フレーム（艦の絵の後）。zoom はカメラの論理ズーム */

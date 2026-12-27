@@ -16,12 +16,13 @@ import {
 } from '../config/evac-config';
 import type { EvacSetup } from '../config/evac-mission-data';
 import { DEPTH } from '../config/game-config';
-import { COAST_LAND_COLOR, COAST_LINE_COLOR, COAST_LINE_WIDTH, COAST_TEXT_COLOR } from '../config/hunt-config';
+import { COAST_TEXT_COLOR } from '../config/hunt-config';
 import { COAST_STRIP_SEA_M, EVAC_COVER_LAND_DEPTH } from '../config/sea-art-config';
 import { hudTextStyle } from '../config/ui-config';
 import { SHELTER_CAVE } from '../core/evac-data';
 import { evacIslandEn } from '../i18n/en/evac';
 import { isEn } from '../i18n/lang';
+import { drawLand } from './land-fill';
 
 /** 岩の絵の 1 枚（陰は隠れ場所の id ごと、壕は 3 つで同じ 1 枚） */
 const COVER_ART_KEY = 'tex-evac-cover-art-';
@@ -59,11 +60,8 @@ export class EvacTerrain {
   constructor(scene: Phaser.Scene, ev: EvacSetup, bounds: { readonly width: number; readonly height: number }) {
     const g = scene.add.graphics().setDepth(DEPTH.shallows);
     const land = EVAC_ISLAND_LAND_M;
-    // 屋我地島（北の縁の外。左右も陸の幅だけ伸ばす）と浜の線
-    g.fillStyle(COAST_LAND_COLOR, 1);
-    g.fillRect(-land, -land, bounds.width + land * 2, land);
-    g.lineStyle(COAST_LINE_WIDTH, COAST_LINE_COLOR, 1);
-    g.lineBetween(-land, 0, bounds.width + land, 0);
+    // 屋我地島（北の縁の外。左右と奥は海域の縁の外へ続いて溶ける）と浜の線
+    drawLand(g, -land, bounds.width + land, bounds.width, 0, -1);
     // 陰の崖と岩と海の暗い陰（陸の塗りの上・隠れ場所の輪と艇の下）
     for (const s of ev.params.shelters) if (s.kind !== SHELTER_CAVE) coverImages(scene, ensureEvacCoverArt(scene, COVER_ART_KEY + s.id, s.x, s.y), this.art);
     // 壕と引き上げの斜路（壕は南の岸の際＝spec §3.1）: 海の中（隠れ場所の点の少し海側〜岸の線）は薄く g に、陸の上（岸の線〜口）と岩の口は陸の塗りの上の slip に

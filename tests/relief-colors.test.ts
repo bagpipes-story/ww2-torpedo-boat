@@ -65,7 +65,8 @@ describe('自艇の絵の色', () => {
     expect(hsvOf(...meanOf(m.img!)).s).toBeLessThanOrEqual(0.12);
     expect(shareOf(m.img!, (c) => c.s <= 0.12 || (c.v < 0.85 && c.s <= 0.35 && c.h >= 195 && c.h <= 260))).toBeGreaterThan(0.98); // 影だけは空の光で青みを帯びる
     expect(shareOf(m.img!, (c) => c.v > 0.75)).toBeGreaterThan(0.25);
-    expect(shareOf(m.img!, (c) => c.v < 0.3)).toBeGreaterThan(0.02);
+    expect(shareOf(m.img!, (c) => c.v < 0.45)).toBeGreaterThan(0.02); // 機銃・風防・金具
+    expect(hsvOf(...meanOf(m.img!)).v).toBeGreaterThan(0.72); // 船体の平均の明るさ 185 / 255 から＝白い艇（鼠色に見えない）
     hullMatches(m, spec, BOAT_ART_LAYOUTS[kind].hull);
   });
 });
@@ -80,14 +81,14 @@ describe('素材の表（明るさの組み立て）', () => {
       expect(lum(f, MAT.turret) / lum(f, MAT.wood), f).toBeGreaterThan(2.4);
     }
   });
-  it('自艇: 舷と操舵室は白・甲板は石板の色（白い船室と銀の発射管が 80 × 21 画素で分かれる暗さ）・機銃の砲身は暗い（連装の機銃が見分けられる）。色相は陣営の系統', () => {
+  it('自艇: 舷と操舵室は白・甲板も白（舷より少し暗い）・発射管は甲板より 1 段暗い・機銃の砲身は暗い（連装の機銃が見分けられる）。色相は陣営の系統', () => {
     expect(lum('own', MAT.hull)).toBeGreaterThan(230);
     expect(lum('own', MAT.house)).toBeGreaterThan(210);
-    // 発射管は白い船室と甲板の間の 1 段＝どちらとも溶けない
+    // 発射管は白い船室とも白い甲板とも溶けない
     expect(lum('own', MAT.tube)).toBeLessThan(lum('own', MAT.house) * 0.85);
-    expect(lum('own', MAT.tube)).toBeGreaterThan(lum('own', MAT.steelDeck) * 1.5);
+    expect(lum('own', MAT.tube)).toBeLessThan(lum('own', MAT.wood) * 0.9);
     expect(lum('own', MAT.barrel)).toBeLessThan(60);
-    for (const m of [MAT.steelDeck, MAT.wood]) { expect(lum('own', m)).toBeGreaterThan(85); expect(lum('own', m)).toBeLessThan(150); }
+    for (const m of [MAT.steelDeck, MAT.wood]) { expect(lum('own', m)).toBeGreaterThan(205); expect(lum('own', m)).toBeLessThan(lum('own', MAT.hull) * 0.95); }
     for (const [f, ok] of [['enemy', isEnemyHue], ['cargo', isEnemyHue], ['ally', isAllyHue]] as const) for (const c of RELIEF_PALETTES[f]) expect(ok(hsvOf(c[0], c[1], c[2])), `${f} ${c}`).toBe(true);
     for (const c of RELIEF_PALETTES.own) if (c[0] > 60) expect(hsvOf(c[0], c[1], c[2]).s).toBeLessThanOrEqual(0.12);
   });

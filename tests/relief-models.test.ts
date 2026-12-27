@@ -11,7 +11,7 @@ import { reliefShip } from '../src/assets/relief-ship';
 import { BOAT_ART_LAYOUTS } from '../src/config/boat-art-config';
 import { BOAT_PAINT_DETAILS } from '../src/config/boat-paint-config';
 import { gameData, getEnemyRecord } from '../src/config/game-data';
-import { RELIEF_PALETTES, RIM_COLORS } from '../src/config/relief-art-config';
+import { RELIEF_PALETTES, RIM_LOOKS } from '../src/config/relief-art-config';
 import { RELIEF_FITS } from '../src/config/relief-fit-config';
 import { RELIEF_TOWERS } from '../src/config/relief-tower-config';
 
@@ -96,7 +96,7 @@ describe('主砲塔と砲身（焼いた 1 枚の絵を引いて）', () => {
     const ow = Math.ceil(p.B); const oh = Math.ceil(p.L);
     const out = new Uint8ClampedArray(ow * oh * 4);
     const A = bakeRelief({ F, dist: work.dist });
-    shadeRelief(A, RIM_COLORS[f], out, ow, oh, 1);
+    shadeRelief(A, RIM_LOOKS[f], out, ow, oh, 1);
     for (const g of guns) {
       const roof = lum(out, ow, g.cx, g.cy, Math.floor(g.w * 0.36), Math.floor(g.len * 0.36), 0.6);
       const side = (lum(out, ow, g.cx - g.w * 0.5 - 7, g.cy, 2, 5, 0.5) + lum(out, ow, g.cx + g.w * 0.5 + 7, g.cy, 2, 5, 0.5)) / 2;

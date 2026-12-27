@@ -10,7 +10,7 @@ import { simulateMg, simulateMuzzle } from '../src/assets/fire-muzzle-sim';
 import { simulatePatch } from '../src/assets/fire-patch-sim';
 import { simulateSmoke } from '../src/assets/fire-smoke-sim';
 import {
-  BLAST_N, BLAST_PX, FIRE_A_H, FIRE_A_W, FIRE_B_H, FIRE_B_W, FIRE_SEEDS, FLAME_H, FLAME_N, FLAME_W, LIGHT_AIR_CAP, LIGHT_ATTACK_S, LIGHT_DEEP, LIGHT_FIRE, LIGHT_SLOTS, LIGHT_STEADY_SLOTS, MUZZLE_AT_S, MUZZLE_H, MUZZLE_N, MUZZLE_W, PATCH_H, PATCH_N, PATCH_W, SMOKE_BLAST, SMOKE_GUN, SMOKE_N, SMOKE_PX,
+  BLAST_N, BLAST_PX, FIRE_A_H, FIRE_A_W, FIRE_B_H, FIRE_B_W, FIRE_SEEDS, FLAME_H, FLAME_N, FLAME_W, LIGHT_AIR_CAP, LIGHT_ATTACK_S, LIGHT_DEEP, LIGHT_FIRE, LIGHT_SLOTS, LIGHT_STEADY_SLOTS, MUZZLE_AT_S, MUZZLE_H, MUZZLE_N, MUZZLE_W, PATCH_H, PATCH_N, PATCH_W, SMOKE_BLAST, SMOKE_GUN, SMOKE_HIT, SMOKE_KINDS, SMOKE_LIT_TINT, SMOKE_N, SMOKE_OIL, SMOKE_PX, SMOKE_PYRE, SMOKE_PYRE_LIT, SMOKE_THIN,
   gunCaliberMm, muzzleWidthM, shellScale,
 } from '../src/config/fire-art-config';
 import { SeededRng } from '../src/core/rng';
@@ -215,6 +215,21 @@ describe('プール（systems/flipbook-pool・smoke-field）', async () => {
     f['puff']!(rng, SMOKE_BLAST, 900, 900, 20);
     f['update']!(0);
     expect(s.made.findIndex((i) => i.x > 800)).toBeLessThan(3);
+  });
+});
+
+describe('命中した弾の煙', () => {
+  it('走る艇の後ろの海に、丸い塊で残らない: 3 秒ほどで消え・風下へ 2 倍に伸び・縁のほどけたコマから始まり・薄い。照らされた海の上では冷たい灰へ寄る（一番暗い所にならない）', () => {
+    const k = SMOKE_KINDS[SMOKE_HIT]!;
+    expect(k.lifeS * 1.15).toBeLessThanOrEqual(3.4);
+    expect(k.long).toBeGreaterThanOrEqual(1.8);
+    expect(k.from).toBeGreaterThanOrEqual(0.35);
+    expect(k.alpha).toBeLessThanOrEqual(0.42);
+    const lum = (c: number): number => 0.3 * (c >> 16) + 0.59 * ((c >> 8) & 255) + 0.11 * (c & 255);
+    for (const kind of [SMOKE_GUN, SMOKE_THIN, SMOKE_HIT, SMOKE_BLAST]) expect(SMOKE_KINDS[kind]!.cool, `${kind}`).toBeGreaterThanOrEqual(0.5);
+    for (const c of k.tints) expect(lum(c) + (lum(SMOKE_LIT_TINT) - lum(c)) * k.cool!).toBeGreaterThan(150);
+    for (const kind of [SMOKE_OIL, SMOKE_PYRE, SMOKE_PYRE_LIT]) expect(SMOKE_KINDS[kind]!.cool, `${kind}`).toBeUndefined(); // 燃える艦の黒い煙はそのまま
+    expect(readFileSync('src/systems/explosion-fx.ts', 'utf8')).toContain('if (size < 0.6) this.pall(x, y, R, 2, 0.4, SMOKE_HIT);'); // 小艇への命中も同じ煙
   });
 });
 

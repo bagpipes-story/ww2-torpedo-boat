@@ -27,8 +27,8 @@ export class StorePic {
     this.img = scene.add.image(x, y, BLANK).setDepth(depth).setVisible(false);
   }
 
-  /** この絵を出す（描けたら put で大きさと色を決める）。同じ鍵なら何もしない */
-  set(p: StoreArtPiece, put: (img: Phaser.GameObjects.Image) => void): this {
+  /** この絵を出す（描けたら put で大きさと色を決める）。同じ鍵なら何もしない。now ＝ 列の残りより先に描く */
+  set(p: StoreArtPiece, put: (img: Phaser.GameObjects.Image) => void, now = false): this {
     if (p.key === this.key) return this;
     this.key = p.key;
     this.have = false;
@@ -43,7 +43,7 @@ export class StorePic {
       this.fade.v = 0;
       this.apply();
       this.scene.tweens.add({ targets: this.fade, v: 1, duration: STAGE_MS.fadeIn, onUpdate: () => this.apply() });
-    });
+    }, now);
     return this;
   }
   show(v: boolean): this {

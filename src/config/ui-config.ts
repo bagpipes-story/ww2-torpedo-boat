@@ -14,6 +14,12 @@ export { HUD_COLOR_KPI } from './result-text-config';
 export function hudTextStyle(fontSizePx: number, color: string = HUD_COLOR): Phaser.Types.GameObjects.Text.TextStyle {
   return { fontFamily: HUD_FONT, fontSize: `${fontSizePx}px`, color, resolution: RENDER_SCALE };
 }
+/** 海の上に直に出る字（端の印・艇と艦の名札・隊の番号）: 白い航跡や照らされた波の上でも読めるよう、まわりを暗く縁取る。縁の太さの分だけ余白を引く＝字の位置・幅・高さは縁の無い字と同じ */
+export const MARK_STROKE_PX = 4;
+export const MARK_STROKE_COLOR = 'rgba(5,10,22,0.88)';
+export function hudMarkStyle(fontSizePx: number, color: string = HUD_COLOR): Phaser.Types.GameObjects.Text.TextStyle {
+  return { ...hudTextStyle(fontSizePx, color), stroke: MARK_STROKE_COLOR, strokeThickness: MARK_STROKE_PX, padding: { x: -MARK_STROKE_PX / 2, y: -MARK_STROKE_PX / 2 } };
+}
 
 /** HUD の文字サイズと配置（論理 px） */
 export const HUD_FONT_DEBUG_PX = 18;

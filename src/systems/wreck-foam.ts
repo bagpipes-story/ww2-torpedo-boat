@@ -3,9 +3,10 @@
 import type Phaser from 'phaser';
 import { ensureFxArt } from '../assets/fx-art-queue';
 import { FX_DEPTH } from '../config/fx-depth-config';
-import { WATER_FLIP_KEY, WRECK_FOAM_ALPHA, WRECK_FOAM_BEAMS, WRECK_FOAM_FRAMES, WRECK_FOAM_S, WRECK_FOAM_TINT } from '../config/water-art-config';
+import { WATER_FLIP_KEY, WATER_STRIP_KEY, WRECK_FOAM_ALPHA, WRECK_FOAM_BEAMS, WRECK_FOAM_FRAMES, WRECK_FOAM_OUT_S, WRECK_FOAM_S, WRECK_FOAM_TINT } from '../config/water-art-config';
 import { addQuadLayer, glTextureOf, type QuadPen } from './quad-pen';
 import { drawFlip } from './water-spouts';
+import { drawWreckLine } from './wreck-line';
 
 export class WreckFoam {
   private readonly layer: Phaser.GameObjects.Image;
@@ -14,6 +15,10 @@ export class WreckFoam {
   private readonly rot: Float32Array;
   private readonly beam: Float32Array;
   private readonly level: Float32Array;
+  /** 線での船体の半幅 m・残っている船体の向き（艇首へ 1・船尾へ −1）・線がもう無い（泡だけが消えていく）か */
+  private readonly half: Float32Array;
+  private readonly dir: Int8Array;
+  private readonly over: Uint8Array;
   private t = 0;
 
   constructor(scene: Phaser.Scene, private readonly slots: number) {
@@ -23,29 +28,48 @@ export class WreckFoam {
     this.rot = new Float32Array(slots);
     this.beam = new Float32Array(slots);
     this.level = new Float32Array(slots);
+    this.half = new Float32Array(slots);
+    this.dir = new Int8Array(slots).fill(1);
+    this.over = new Uint8Array(slots);
     const tex = glTextureOf(scene, WATER_FLIP_KEY);
+    const strip = glTextureOf(scene, WATER_STRIP_KEY);
     this.layer = addQuadLayer(scene, FX_DEPTH.wreckFoam, (pen) => {
       if (tex === null) return;
+      let any = false;
+      for (let i = 0; i < this.slots; i++) if (this.level[i]! > 0) any = true;
+      if (!any) return;
       pen.use(tex);
       for (let i = 0; i < this.slots; i++) if (this.level[i]! > 0) this.draw(pen, i);
+      if (strip === null) return;
+      pen.use(strip);
+      for (let i = 0; i < this.slots; i++) {
+        if (this.level[i]! <= 0 || this.over[i] === 1 || !pen.near(this.x[i]!, this.y[i]!, this.beam[i]! * 1.5)) continue;
+        const d = this.dir[i]!;
+        drawWreckLine(pen, this.x[i]!, this.y[i]!, Math.sin(this.rot[i]!) * d, -Math.cos(this.rot[i]!) * d, this.half[i]!, this.beam[i]!, this.level[i]!, this.t, i * 1.7);
+      }
     });
   }
 
-  /** 枠 i の線の点（向きは艇首のラジアン・船幅 m・濃さ 0〜1。0 で消える） */
-  put(i: number, x: number, y: number, rot: number, beamM: number, level: number): void {
+  /** 枠 i の線の点（向きは艇首のラジアン・船幅 m・濃さ 0〜1。0 で消える・線での船体の半幅 m・残っている船体は艇首の側 1 か船尾の側 −1） */
+  put(i: number, x: number, y: number, rot: number, beamM: number, level: number, halfM: number, dir: number): void {
     this.x[i] = x;
     this.y[i] = y;
     this.rot[i] = rot;
     this.beam[i] = beamM;
     this.level[i] = level;
+    this.half[i] = halfM;
+    this.dir[i] = dir;
+    this.over[i] = 0;
   }
 
-  clear(i: number): void {
-    this.level[i] = 0;
+  /** 切れ端が沈み切った: 線は無くなり、湧いた泡だけがゆっくり消える */
+  settle(i: number): void {
+    this.over[i] = 1;
   }
 
   update(realDt: number): void {
     this.t += realDt;
+    for (let i = 0; i < this.slots; i++) if (this.over[i] === 1 && this.level[i]! > 0) this.level[i] = Math.max(0, this.level[i]! - realDt / WRECK_FOAM_OUT_S);
   }
 
   private draw(pen: QuadPen, i: number): void {

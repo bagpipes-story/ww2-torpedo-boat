@@ -8,7 +8,7 @@
 import Phaser from 'phaser';
 import { DEPTH, artImageScale, boatTextureKey } from '../config/game-config';
 import { GUNBOAT_AIMED_SUFFIX, GUNBOAT_BEACH_SUFFIX, GUNBOAT_HP_PREFIX, GUNBOAT_TRACER_TINT } from '../config/gunboat-config';
-import { ESCORT_LABEL_FONT_PX, ESCORT_LABEL_OFFSET_M, ESCORT_TEXT_COLOR, ESCORT_TINT, HUD_COLOR_WARN, SINK_DURATION_MS, SINK_SCALE_TO, SINK_TILT_DEG, hudTextStyle } from '../config/ui-config';
+import { ESCORT_LABEL_FONT_PX, ESCORT_LABEL_OFFSET_M, ESCORT_TEXT_COLOR, ESCORT_TINT, HUD_COLOR_WARN, SINK_DURATION_MS, SINK_SCALE_TO, SINK_TILT_DEG, hudMarkStyle } from '../config/ui-config';
 import type { BoatState } from '../core/boat-motion';
 import { gunboatLabelEn, gunboatNameEn } from '../i18n/en/pt';
 import { isEn } from '../i18n/lang';
@@ -67,7 +67,7 @@ export class Gunboat {
     this.credit = createGunboatCredit(ctx.pts.boats.length);
     this.labelHp = this.state.hp;
     this.sprite = scene.add.image(b.x, b.y, boatTextureKey(p.boatId)).setTint(ESCORT_TINT).setScale(artImageScale(boatTextureKey(p.boatId))).setPipeline(SHIP_LIGHT).setAngle(b.headingDeg).setDepth(DEPTH.playerBoat).setVisible(false);
-    this.label = scene.add.text(b.x, b.y + ESCORT_LABEL_OFFSET_M, isEn() ? gunboatNameEn(p.labelJa) : p.labelJa, hudTextStyle(ESCORT_LABEL_FONT_PX, ESCORT_TEXT_COLOR)).setOrigin(0.5, 0).setAlign('center').setDepth(DEPTH.playerBoat).setVisible(false);
+    this.label = scene.add.text(b.x, b.y + ESCORT_LABEL_OFFSET_M, isEn() ? gunboatNameEn(p.labelJa) : p.labelJa, hudMarkStyle(ESCORT_LABEL_FONT_PX, ESCORT_TEXT_COLOR)).setOrigin(0.5, 0).setAlign('center').setDepth(DEPTH.playerBoat).setVisible(false);
     this.gun = new PtGun(scene, p.gun, kit.seed, b, ctx.pts, kit.pt, kit.events, kit.splashes, kit.onFate, { seedOffset: GUNBOAT_GUN_SEED_OFFSET, tint: GUNBOAT_TRACER_TINT, ring: false });
     this.gun.setMounts(gunMountsForSprite(this.sprite, p.gun.groups)); // 前後の 25 mm の銃座から（v0.10.1 IP1。絵だけ）
   }

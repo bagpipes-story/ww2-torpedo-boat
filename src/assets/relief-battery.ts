@@ -3,7 +3,7 @@
 import {
   ART_SEED_BATTERY, BATTERY_BAG_RING_R, BATTERY_GUN_LEN_M, BATTERY_GUN_TAIL_M, BATTERY_GUN_W_M, BATTERY_MATS, BATTERY_MUZZLE_W_M, BATTERY_PAD_R, BATTERY_PIT_R, BATTERY_RAIL_R, BATTERY_SHIELD_R,
 } from '../config/blast-art-config';
-import { RELIEF_PALETTES, type MatColor } from '../config/relief-art-config';
+import { RELIEF_PALETTES, SHORE_GUN_COLORS, type MatColor } from '../config/relief-art-config';
 import { batteryBags, batteryNet } from './battery-shape';
 import type { ReliefWork } from './relief-bake';
 import { maskDistance, newDistance } from './relief-edge';
@@ -14,6 +14,12 @@ import { hash2 } from './relief-noise';
 function landPalette(): readonly MatColor[] {
   const p = RELIEF_PALETTES.enemy.slice();
   for (const [k, c] of Object.entries(BATTERY_MATS)) p[MAT[k as keyof typeof MAT]] = c;
+  return p;
+}
+/** 回る砲の表: 装甲と砲身を深い赤に */
+function gunPalette(): readonly MatColor[] {
+  const p = landPalette().slice();
+  for (const [k, c] of Object.entries(SHORE_GUN_COLORS)) p[MAT[k as keyof typeof SHORE_GUN_COLORS]] = c;
   return p;
 }
 const done = (F: ReliefField): ReliefWork => {
@@ -65,7 +71,7 @@ export function reliefBatteryBase(size: number, d: number, w: number, h: number,
 
 /** 回る砲: 面取りの装甲の箱・太い砲身と制退器・後ろの尾栓。上が砲口・回り軸は箱の中心（原点の y は battery-art の gunOriginY） */
 export function reliefBatteryGun(width: number, d: number, w: number, h: number, pad: number): ReliefWork {
-  const F = new ReliefField(w, h, d, pad, landPalette());
+  const F = new ReliefField(w, h, d, pad, gunPalette());
   const cx = width / 2;
   const cy = BATTERY_GUN_LEN_M + 0.5;
   const [R, r] = [BATTERY_SHIELD_R, BATTERY_GUN_W_M / 2];

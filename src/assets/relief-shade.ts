@@ -1,7 +1,7 @@
 // 光の式の CPU の側（systems/ship-light-shader の GLSL と同じ式）: 決まった向きの月で 1 枚に焼く（ストア・編成の画面・Canvas の描画・光の描画を切った時の絵）と、
 // 「平らな面で見える色」の表（config/relief-art-config）から光を掛ける前の地の色を逆算する表。Phaser に依らない。
 import {
-  BOUNCE_COLOR, FORM_MOON, GLOSS_GAIN, GLOSS_HUE, GLOW_COLOR, MOON_COLOR, MOON_DIR, RIM_ALPHA, RIM_SHADE, RIM_WIDTH_UNITS, SHADOW_DEPTH, SKY_COLOR, TONE_CURVE, TONE_GAIN, type MatColor,
+  BOUNCE_COLOR, FORM_MOON, GLOSS_GAIN, GLOSS_HUE, GLOW_COLOR, MOON_COLOR, MOON_DIR, RIM_WIDTH_UNITS, SHADOW_DEPTH, SKY_COLOR, TONE_CURVE, TONE_GAIN, WHITE_BOAT, type MatColor, type RimLook,
 } from '../config/relief-art-config';
 import type { ReliefAtlas } from './relief-atlas';
 import { SHADOW_DIRS } from './relief-shadow';
@@ -38,8 +38,8 @@ function tone(x: number): number {
   return toneLut[i]! + (toneLut[i + 1]! - toneLut[i]!) * (q - i);
 }
 
-/** 画面の左上からの月（絵の座標のまま＝艦首が上の時の向き）で塗った RGBA（ow × oh。船体の枠だけ）。fine は 1 画素に入る表の画素（1 辺）・rim は縁の帯の色 */
-export function shadeRelief(A: ReliefAtlas, rim: readonly [number, number, number], out: Uint8ClampedArray, ow: number, oh: number, fine: number): void {
+/** 画面の左上からの月（絵の座標のまま＝艦首が上の時の向き）で塗った RGBA（ow × oh。船体の枠だけ）。fine は 1 画素に入る表の画素（1 辺）・look は縁の帯の見せ方 */
+export function shadeRelief(A: ReliefAtlas, { color: rim, alpha: [rimA], shade: rimShade, fill, swell, umbra = SHADOW_DEPTH }: RimLook, out: Uint8ClampedArray, ow: number, oh: number, fine: number): void {
   const { data, w, rw, rh, pad, d, reach } = A;
   const ll = Math.hypot(MOON_DIR[0], MOON_DIR[1], MOON_DIR[2]);
   const [lx, ly, lz] = [MOON_DIR[0] / ll, MOON_DIR[1] / ll, MOON_DIR[2] / ll];
@@ -56,6 +56,9 @@ export function shadeRelief(A: ReliefAtlas, rim: readonly [number, number, numbe
   const kd = reach / 127;
   const px = fine / d; // 出す絵の 1 画素の単位
   const half = (ow * fine) / 2;
+  // 小さな機（輪郭を太らせる物）は引いた画面でしか使われない＝焼いた 1 枚でも、縁の帯を太く・胴と翼を明るく（光の描画の無い端末でも夜の海の上で読める）
+  const [wide, body] = swell > 0 ? [RIM_WIDTH_UNITS * (1 + swell), fill] : [RIM_WIDTH_UNITS, 0];
+  const even = umbra < SHADOW_DEPTH ? WHITE_BOAT.flat : 0;
   for (let y = 0; y < oh; y++) {
     const ty = Math.floor(y * fine) + pad;
     for (let x = 0; x < ow; x++) {
@@ -87,7 +90,7 @@ export function shadeRelief(A: ReliefAtlas, rim: readonly [number, number, numbe
       nx *= w1 / 127;
       ny *= w1 / 127;
       const nz = Math.sqrt(Math.max(0.04, 1 - nx * nx - ny * ny));
-      const lit = 1 - (1 - (li * w1) / 255) * SHADOW_DEPTH;
+      const lit = 1 - (1 - (li * w1) / 255) * umbra;
       const bx = Math.max(-1, Math.min(1, (x * fine - half) / half));
       const dif = Math.max(0, nx * lx + ny * ly + nz * lz) * lit * (1 + FORM_MOON * bx * lx);
       const nh = Math.max(0, nx * hx + ny * hy + nz * hz);
@@ -99,15 +102,17 @@ export function shadeRelief(A: ReliefAtlas, rim: readonly [number, number, numbe
       const bn = Math.max(0, -(nx * lx + ny * ly));
       const glow = (em * w1) / 255;
       // 縁の帯
-      const band = Math.max(0, 1 - Math.abs(dd - RIM_WIDTH_UNITS * 0.5) / RIM_WIDTH_UNITS);
-      const ra = band * RIM_ALPHA[0];
-      const side = RIM_SHADE + (1 - RIM_SHADE) * Math.min(1, Math.max(0, 0.5 - (nx * lx + ny * ly) * -1));
+      const band = Math.max(0, 1 - Math.abs(dd - wide * 0.5) / wide);
+      const ra = band * rimA;
+      const side = rimShade + (1 - rimShade) * Math.min(1, Math.max(0, 0.5 - (nx * lx + ny * ly) * -1));
       const o = (y * ow + x) * 4;
       const al = [(r * w1) / 255, (g * w1) / 255, (b * w1) / 255];
       const top = Math.max(0.0005, Math.max(al[0]!, al[1]!, al[2]!) ** 2);
       for (let c = 0; c < 3; c++) {
         const q = al[c]! * al[c]!;
-        const v = tone(q * (SKY_COLOR[c]! * sky + MOON_COLOR[c]! * dif + BOUNCE_COLOR[c]! * bn) + sp * MOON_COLOR[c]! * (1 + (q / top - 1) * GLOSS_HUE)) + glow * GLOW_COLOR[c]! * 255;
+        let v = tone(q * (SKY_COLOR[c]! * sky + MOON_COLOR[c]! * dif + BOUNCE_COLOR[c]! * bn) + sp * MOON_COLOR[c]! * (1 + (q / top - 1) * GLOSS_HUE)) + glow * GLOW_COLOR[c]! * 255;
+        v += Math.max(0, v * (1 - v / 255)) * even;
+        v += (Math.max(v, rim[c]! * 0.94) - v) * body;
         out[o + c] = v + (rim[c]! * side - v) * ra;
       }
       out[o + 3] = cov >= 1 ? 255 : cov * 255;

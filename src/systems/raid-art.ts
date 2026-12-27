@@ -17,7 +17,8 @@ import {
   RAID_BATTERY_SPLASH_ADD, RAID_BOMB_BLAST_SIZE, RAID_BOMB_COLUMN_SLOTS_MAX, RAID_MAIN_COLUMN_SLOTS, RAID_MAIN_SHELL_ART, RAID_MAIN_SHELL_ART_FALLBACK, RAID_SHAKE_NEAR_M, RAID_SPLASH_POOL,
 } from '../config/raid-art-config';
 import { HIT_SHAKE_INTENSITY, HIT_SHAKE_MS, SPLASH_SCALE_MISS } from '../config/ui-config';
-import { BOAT_BLAST_SIZE, SINK_REF_BEAM_M } from '../config/fire-art-config';
+import { BOAT_BLAST_SIZE } from '../config/fire-art-config';
+import { SINK_REF_BEAM_M } from '../config/sink-art-config';
 import { TIME_BOOST_FACTOR } from '../config/control-toggle-config';
 import { SPOUT_ART } from '../config/water-art-config';
 import { raidCatBombsWithin } from '../core/raid-blackcat';
@@ -42,6 +43,9 @@ import { SplashPool } from './splash-pool';
 import { TorpedoColumnFx } from './torpedo-column-fx';
 import { TorpedoDefenseFx } from './torpedo-defense-fx';
 import { WakeFx } from './wake-fx';
+import { gfxLevel } from './gfx-level';
+import { watchBattle } from './gfx-watch';
+import { HudVeil } from './hud-veil';
 import { lightHulls } from './hull-lights';
 import { dropLitTextures } from './lit-textures';
 import { shipLightsReset } from './ship-lights';
@@ -57,6 +61,7 @@ export class RaidArt implements RaidFxOut {
   readonly splashes: SplashPool;
   private readonly sea: SeaFx;
   private readonly wake: WakeFx;
+  private readonly veil: HudVeil;
   private readonly sparks: SparkFx;
   private readonly explosions: ExplosionFx;
   private readonly sink: SinkFx;
@@ -85,8 +90,10 @@ export class RaidArt implements RaidFxOut {
     this.allyHulls = img.allyHulls;
     this.boatImgs = img.boatImgs;
     this.views = buildRaidArtViews(w, img.hulls, img.allyHulls, img.boatImgs, this.splashes);
+    gfxLevel.setBattle(true); // 1 コマの間を測り始める（systems/gfx-level）
     this.sea = new SeaFx(scene, w.setup.rules.sea.moon, false, w.setup.bounds);
     this.wake = new WakeFx(scene, this.views.wake);
+    this.veil = new HudVeil(scene); // 上の縁の暗がり（HUD の字の下）
     this.sparks = new SparkFx(scene);
     registerSparkFx(this.sparks);
     this.explosions = new ExplosionFx(scene, this.sparks);
@@ -219,6 +226,7 @@ export class RaidArt implements RaidFxOut {
 
   /** 毎フレーム（艦・艇・魚雷の絵の同期の後。realDt は見た目の秒） */
   update(realDt: number): void {
+    watchBattle(this.scene);
     this.splashes.updateVisuals(realDt);
     this.sea.update(realDt, 0);
     this.wake.update(realDt, this.views.wake);
@@ -237,12 +245,14 @@ export class RaidArt implements RaidFxOut {
   }
 
   destroy(): void {
+    gfxLevel.setBattle(false);
     registerExplosionFx(null);
     registerSparkFx(null);
     registerSfxListener(null);
     this.splashes.destroy(); // 水の層 → 火と光（道具箱は spark-fx の中＝最後）
     this.sea.destroy();
     this.wake.destroy();
+    this.veil.destroy();
     this.mainColumns.destroy();
     this.bombColumns?.destroy();
     this.sonar?.destroy();

@@ -14,6 +14,12 @@ export function emitSpray(x: number, y: number, large: boolean): void {
   sfxAt(large ? 'splash_l' : 'splash_s', x, y);
 }
 
+/** 陸への着弾（v0.13.16。土煙と土くれ。tallM は水に落ちた時の柱の高さ m。音は今までの外れの音のまま） */
+export function emitEarth(x: number, y: number, tallM: number, large: boolean): void {
+  sparks?.earth(x, y, tallM, !large);
+  emitSpray(x, y, large);
+}
+
 /** 砲口（big＝大砲。deg は撃つ向き・calMm は口径・scale は大きさの倍＝火の玉と煙と光と火花）。v0.7.1 S1: 機銃の発砲音、S2: 大砲の発砲音（距離の帯で近い音／遠雷） */
 export function emitMuzzle(x: number, y: number, big: boolean, deg = NaN, calMm = 0, scale = 1): void {
   sparks?.muzzle(x, y, big, deg, calMm, scale);

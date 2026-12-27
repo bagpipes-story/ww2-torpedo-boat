@@ -9,7 +9,7 @@
 // v0.8.5 IP5: setArrowScale（矢印の大きさの倍率。砲台の印が撃った時に膨らむ＝ui/rescue-markers。変わった時だけ setScale）。呼ばなければ今のまま。
 import Phaser from 'phaser';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE } from '../config/game-config';
-import { CAMERA_LOOK_AHEAD_M, HUD_FONT_MARKER_PX, TARGET_MARKER_MARGIN, TARGET_MARKER_RIGHT_MARGIN, hudTextStyle } from '../config/ui-config';
+import { CAMERA_LOOK_AHEAD_M, HUD_FONT_MARKER_PX, TARGET_MARKER_MARGIN, TARGET_MARKER_RIGHT_MARGIN, hudMarkStyle } from '../config/ui-config';
 import type { BoatTelemetry } from '../core/boat-motion';
 import { degToRad, radToDeg } from '../core/units';
 import { markerOnScreen } from './edge-marker-screen';
@@ -57,7 +57,7 @@ export class EdgeMarker {
     this.arrow = scene.add.image(0, 0, opts.textureKey).setScale(1 / RENDER_SCALE).setDepth(DEPTH.hud).setVisible(false);
     if (opts.tint !== undefined) this.arrow.setTint(opts.tint);
     this.label = scene.add
-      .text(0, 0, '', hudTextStyle(HUD_FONT_MARKER_PX, opts.color))
+      .text(0, 0, '', hudMarkStyle(HUD_FONT_MARKER_PX, opts.color))
       .setOrigin(0.5, opts.labelAbove ? 1 : 0)
       .setDepth(DEPTH.hud)
       .setVisible(false);

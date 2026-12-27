@@ -6,9 +6,10 @@ import { RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
 import { AIRCRAFT_LENGTH_UNITS, AIRCRAFT_SPAN_UNITS, HOME_COLOR } from '../config/ui-config';
 import { AIRCRAFT_ART_DEFAULT, AIRCRAFT_ART_LAYOUTS, AIRCRAFT_SHADOW_BLUR_PX, AIRCRAFT_SHADOW_MARGIN_PX, FRIENDLY_AIRCRAFT_ART, aircraftArtShape, type AircraftArtShape } from '../config/aircraft-art-config';
 import type { PrototypeMission } from '../config/mission-data';
-import { RELIEF_PALETTES } from '../config/relief-art-config';
+import { ENEMY_PLANE_COLOR, RELIEF_PALETTES } from '../config/relief-art-config';
 import { aircraftTexSize } from './art-dims';
 import { reliefAircraft } from './relief-aircraft';
+import { MAT } from './relief-field';
 import { paintAirRelief } from './relief-texture';
 
 /** 影の絵の鍵 */
@@ -37,13 +38,16 @@ export function paintAircraftShadow(scene: Phaser.Scene, key: string, mask: Uint
   T.refresh();
 }
 
+/** 敵の機の素材の表（胴と翼だけ、艦の舷と同じ深い赤に） */
+const ENEMY_PALETTE = RELIEF_PALETTES.enemy.map((c, i) => (i === MAT.plane ? ENEMY_PLANE_COLOR : c));
+
 /** key に shape の機を描く（味方＝青・敵＝赤。寸法は placeholder と同じ ceil(60·k) × ceil(48·k)） */
 function paintAircraftTexture(scene: Phaser.Scene, key: string, shape: AircraftArtShape, ally: boolean): void {
   const [span, len] = [AIRCRAFT_SPAN_UNITS, AIRCRAFT_LENGTH_UNITS];
   const { w, h } = aircraftTexSize(span, len, RENDER_SCALE);
-  const faction = ally ? 'ally' : 'enemy';
+  const pal = ally ? RELIEF_PALETTES.ally : ENEMY_PALETTE;
   const model = { lay: AIRCRAFT_ART_LAYOUTS[shape], span, len };
-  paintAirRelief(scene, key, w, h, 1, { lengthUnits: len, beamUnits: span }, faction, (d, rw, rh, pad) => reliefAircraft(model, RELIEF_PALETTES[faction], d, rw, rh, pad), (mask) => paintAircraftShadow(scene, key, mask, w, h));
+  paintAirRelief(scene, key, w, h, 1, { lengthUnits: len, beamUnits: span }, ally ? 'ally' : 'enemyPlane', (d, rw, rh, pad) => reliefAircraft(model, pal, d, rw, rh, pad), (mask) => paintAircraftShadow(scene, key, mask, w, h));
 }
 
 /**

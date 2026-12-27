@@ -42,7 +42,7 @@ export function* simulateBlast(seed: number, draw: (f: number, px: Uint8ClampedA
     dirY[i] = -Math.cos(a);
     reach[i] = S * 0.31 * u * rng.nextRange(0.85, 1.1);
     r0[i] = S * (0.112 - 0.058 * Math.min(1, u)) * rng.nextRange(0.6, 1.35);
-    cool[i] = rng.nextRange(0.5, 1.7) + u * 0.5; // 冷え方をばらす＝芯は熱く、外側から煤になる
+    cool[i] = rng.nextRange(0.3, 0.95) + u * 1.1; // 外側ほど早く冷える＝芯に黄色が残り、縁から煤になる（どの玉も同じだと一色の橙の切り抜きに見えた）
     heat0[i] = 1.12 - 0.14 * Math.min(1, u);
     spin[i] = rng.nextRange(-1.2, 1.2);
     swirl[i] = rng.nextRange(-0.8, 0.8);
@@ -58,7 +58,7 @@ export function* simulateBlast(seed: number, draw: (f: number, px: Uint8ClampedA
     age.soft = 1 + 1.6 * Math.min(1, t * 1.2);
     age.smooth = t < 0.25 ? 0 : t < 0.35 ? 1 : t < 0.5 ? 2 : t < 0.7 ? 4 : 6;
     age.veil = t < 0.62 ? 1 : Math.pow(Math.max(0, 1 - (t - 0.62) / 1.05), 1.4);
-    age.swirl = 3 + 5.5 * (1 - Math.exp(-3 * t));
+    age.swirl = 0.8 + 7.7 * (1 - Math.exp(-4 * t)); // 小さい初めのコマは渦を弱く＝棘が出ない（小さく描くと星の形に見えた）
     age.fine = 2.1;
     age.cx = S / 2;
     age.cy = S / 2;

@@ -93,8 +93,15 @@ export const SEA_TEX: SeaTexArt = {
 export const SEA_DRIFT_MPS = 1.6;
 /** 海の TileSprite が camera.worldView の外へ持つ余白 m（1 周期。升が変わるのは縁が周期の線を越えた時だけ＝全速でも数秒に 1 回。R5） */
 export const SEA_VIEW_MARGIN_M = 1024;
-/** 海の面を貼る格子の升 m（角ごとに模様の曲がりと濃さを変える。systems/sea-surface）と、濃さのむらの幅（±） */
+/** 海の面を貼る格子の升 m（角ごとに模様の曲がりと濃さを変える。systems/sea-surface。光の溜まり systems/sea-pool-sheet も同じ升＝灯りの中の波が外の波とずれない・升の角で足した明るさの誤りが見えない）と、濃さのむらの幅（±） */
 export const SEA_SURFACE_STEP_M = 128;
+/** 海域の縁の外の海: 縁の線のすぐ外の濃さの割合と、そこから無地の海の色まで溶ける距離 m（縁の外が無地の 1 枚板に見えないように。動ける広さは同じ） */
+export const SEA_BEYOND = { share: 0.5, fadeM: 1500 } as const;
+/**
+ * 海域の縁の外の陸（陸の塗り・砂浜と木々の帯・暗い丘・岸いっぱいの浅瀬。assets/land-beyond）: 縁で四角に切れず、縁から fadeM m までに無地の海の色へかすんで溶ける。fade は [縁からの距離（fadeM の割合）, 濃さ] の節
+ * （間は直線＝絵は数枚で済む）。外の海の波（SEA_BEYOND）が消える頃に陸が薄くなる（昼の陸の上を波が流れて見えない）ので、陸の方が遠くまで届く。depthM は陸の奥の濃いままの深さ（見張りで引いて岸に寄っても画面の下まで陸・沿岸砲の後ろも陸）
+ */
+export const LAND_BEYOND = { depthM: 1100, fadeM: 1800, fade: [[0, 1], [0.3, 0.94], [0.55, 0.78], [0.8, 0.32], [1, 0]] } as const;
 export const SEA_MOOD = 0.4;
 /** Phaser.WEBGL（CONST.WEBGL ＝ 2）。sea-fx が phaser の値の import を避けて renderer.type と比べる（Canvas レンダラーでは海の模様を出さない。spec §5.1） */
 export const RENDERER_WEBGL = 2;

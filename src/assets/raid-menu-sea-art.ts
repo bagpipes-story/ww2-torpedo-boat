@@ -5,8 +5,8 @@ import { paintCanvas } from './sea-art';
 
 export const MENU_WAKE_KEY = 'tex-menu-wake';
 export const MENU_BEAM_KEY = 'tex-menu-beam';
-const [WAKE_W, WAKE_H] = [72, 256] as const;
-const [BEAM_W, BEAM_H] = [96, 256] as const;
+const [WAKE_W, WAKE_H] = [64, 192] as const;
+const [BEAM_W, BEAM_H] = [64, 160] as const;
 
 /** 画素ごとの α（u は −1〜1・v は 0〜1 で上から下）を 1 枚に */
 function alphaMap(ctx: CanvasRenderingContext2D, w: number, h: number, at: (u: number, v: number) => number): void {
@@ -46,8 +46,8 @@ function beamAt(u: number, v: number): number {
   return side * (0.8 * Math.exp(-d * 6) + 0.42) * Math.pow(1 - d, 0.7) * Math.min(1, d * 30);
 }
 
-/** 2 枚が無ければ作る（編成の画面の始め） */
-export function ensureMenuSeaArt(scene: Phaser.Scene): void {
-  paintCanvas(scene, MENU_WAKE_KEY, WAKE_W, WAKE_H, (ctx) => alphaMap(ctx, WAKE_W, WAKE_H, wakeAt));
-  paintCanvas(scene, MENU_BEAM_KEY, BEAM_W, BEAM_H, (ctx) => alphaMap(ctx, BEAM_W, BEAM_H, beamAt));
+/** 2 枚が無ければ作る（ふつうは Title の間に裏の列 assets/fx-art-queue が作ってある。起動してすぐ開いた時は編成の画面の始めに） */
+export function ensureMenuSeaArt(at: { readonly textures: Phaser.Textures.TextureManager }): void {
+  paintCanvas(at, MENU_WAKE_KEY, WAKE_W, WAKE_H, (ctx) => alphaMap(ctx, WAKE_W, WAKE_H, wakeAt));
+  paintCanvas(at, MENU_BEAM_KEY, BEAM_W, BEAM_H, (ctx) => alphaMap(ctx, BEAM_W, BEAM_H, beamAt));
 }

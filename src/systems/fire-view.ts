@@ -3,6 +3,7 @@
 import type Phaser from 'phaser';
 import { FIRE_SMOKE_BUSY, FIRE_SMOKE_MIN_PX, SMOKE_BODY } from '../config/fire-art-config';
 import { RENDER_SCALE } from '../config/game-config';
+import { gfxLevel } from './gfx-level';
 
 export class FireView {
   /** 論理のズーム（任務 0.5〜1・殴り込み 0.32〜1）と、画面の px / 世界の m */
@@ -56,7 +57,7 @@ export class FireView {
 
   /** 煙が多すぎる夜（画面の上の玉が FIRE_SMOKE_BUSY を超えた） */
   get busy(): boolean {
-    return this.puffs > FIRE_SMOKE_BUSY;
+    return this.puffs > FIRE_SMOKE_BUSY * (0.5 + 0.5 * gfxLevel.detail); // 絵の重さの段 1 からは半分の数で
   }
 
   /** この大きさの玉を今出す値打ちがあるか（多すぎる時は、画面で小さすぎる玉を出さない） */

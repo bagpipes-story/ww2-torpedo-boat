@@ -1,6 +1,6 @@
-// 縦に続く帯の絵の画素（航跡の泡 3 段・開く波・飛沫の幕・艦首の波・鶏の尾・雷跡・光の霞）。列の並びは config/water-art-config の STRIP_COL。
+// 縦に続く帯の絵の画素（航跡の泡 3 段・大きい艦の水の道・開く波・飛沫の幕・艦首の波・鶏の尾・雷跡・霞）。列の並びは config/water-art-config の STRIP_COL。
 // 画素は「α を掛け終えた色」で書く: 光の霞は α を色より小さくする＝普通の重ねのまま足し算の光になる（重ね方を切り替えずに済む＝描画の回数が増えない）。Phaser に依らない。
-import { STRIP_COL, STRIP_TEX_H, STRIP_TEX_W } from '../config/water-art-config';
+import { STRIP_COL, STRIP_PAD, STRIP_TEX_H, STRIP_TEX_W } from '../config/water-art-config';
 import { clamp01, sstep, tap, type WaterNoise } from './water-noise';
 
 const H = STRIP_TEX_H;
@@ -94,7 +94,7 @@ function sheet(n: WaterNoise): Shade {
     const veil = sstep(0.75, 0.05, u) * (0.25 + 0.5 * finger);
     const crest = Math.exp(-(((u - 0.3 - 0.2 * reach) / 0.2) ** 2)) * finger;
     o[0] = 0.3 + 0.55 * u + 0.75 * body * finger + 0.3 * crest;
-    o[1] = clamp01(Math.max(body, veil * 0.8, crest * 0.95)) * sstep(0, 0.07, u) * sstep(1, 0.86, u);
+    o[1] = clamp01(Math.max(body, veil * 0.8, crest * 0.95)) * sstep(0, 0.26, u + 0.3 * (finger - 0.5)) * sstep(0, 0.06, u) * sstep(1, 0.86, u); // 根元も水の筋でほつれる（航跡がまだ無い時も、まっすぐな刃に見えない）
   };
 }
 
@@ -141,12 +141,31 @@ function track(n: WaterNoise): Shade {
   };
 }
 
+/** 大きい艦の後ろの乱れた水の道: 平たく続く帯に、進む向きに 3 倍ほど長い泡のむらと細かい泡。両側の縁がわずかに明るい（真ん中はスクリューの流れで撫でられて暗い）。塊の陰影は付けない＝綿雲に見えない */
+function ribbon(n: WaterNoise): Shade {
+  return (o, u, v) => {
+    const warp = tap(n.fbm, u * 0.24 + 0.2, v * 2) - 0.5;
+    const x = Math.abs(u * 2 - 1 + warp * 0.34);
+    const cu = u + warp * 0.2;
+    const cell = tap(n.fbm, cu * 0.8 + 0.4, v * 3 + 0.12 * u);
+    const fine = tap(n.fine, cu * 0.5 + 0.1, v * 2);
+    const wide = tap(n.fbm, cu * 0.4 + 0.15, v * 1);
+    const s = sstep(0.36, 0.72, 0.52 * cell + 0.48 * fine);
+    const edge = Math.exp(-(((x - 0.62) / 0.2) ** 2));
+    const body = sstep(1.02, 0.36, x + 0.5 * (0.5 - cell));
+    const out = Math.abs(u * 2 - 1);
+    const torn = sstep(0.98, 0.58, out + 0.55 * (0.5 - 0.55 * cell - 0.45 * fine)); // 縁は泡のむらでちぎれる（まっすぐな切り口にしない）
+    o[0] = 0.2 + 0.5 * s + 0.2 * edge * wide;
+    o[1] = body * torn * clamp01(0.14 + 0.62 * s + 0.26 * edge * (0.3 + wide)) * sstep(1, 0.84, out);
+  };
+}
+
 /** 帯の絵の画素（STRIP_TEX_W × STRIP_TEX_H px・α を掛け終えた色）を px へ書く仕事の列（1 列＝2 つ。1 つ数 ms） */
 export function waterStripJobs(n: WaterNoise, px: Uint8Array): (() => void)[] {
   const o = new Float32Array(2);
   const paint = (col: readonly [number, number], f: Shade): (() => void)[] => [0, 1].map((half) => () => {
     for (let x = half * (col[1] >> 1); x < (half ? col[1] : col[1] >> 1); x++) {
-      const u = (x + 0.5) / col[1];
+      const u = clamp01((x + 0.5 - STRIP_PAD) / (col[1] - 2 * STRIP_PAD)); // 使う側が読む幅の両端で 0 と 1＝縁の薄れが四角の縁で切れない
       for (let y = 0; y < H; y++) {
         f(o, u, (y + 0.5) / H);
         foam(px, (y * STRIP_TEX_W + col[0] + x) * 4, o[0]!, clamp01(o[1]!));
@@ -170,7 +189,7 @@ export function waterStripJobs(n: WaterNoise, px: Uint8Array): (() => void)[] {
   };
   const C = STRIP_COL;
   const all: readonly (readonly [readonly [number, number], Shade])[] = [
-    [C.churn, churn(n)], [C.broken, broken(n)], [C.rags, rags(n)], [C.arm, arm(n)], [C.sheet, sheet(n)], [C.curl, curl(n)], [C.plume, plume(n)], [C.track, track(n)],
+    [C.churn, churn(n)], [C.broken, broken(n)], [C.rags, rags(n)], [C.arm, arm(n)], [C.sheet, sheet(n)], [C.curl, curl(n)], [C.plume, plume(n)], [C.track, track(n)], [C.ribbon, ribbon(n)],
   ];
   return [...all.flatMap(([col, f]) => paint(col, f)), plain];
 }

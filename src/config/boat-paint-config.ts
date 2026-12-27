@@ -4,61 +4,6 @@
 // 自艇は彩度の低い灰と白＝ESCORT_TINT・EVAC_HIDDEN_TINT の掛け算がきれいに効く）。
 // ゲームの強さの値ではないので data/*.json には置かない。何も import しない。
 
-/** 艇の明るさ（地の色に対する倍。> 1 は白へ混ぜる）。左舷（画面の左）が明るく右舷が暗い（光は左上から）。平均の明るさは tex-ab の門（placeholder の −10%〜+15%）の内に保つ */
-export const BOAT_TONES = {
-  /** 喫水の暗い縁（輪郭の外の 0.55 単位） */
-  waterline: 0.72,
-  /** 舷の帯（喫水の縁と甲板の縁の間。左・右） */
-  sheerLeft: 1.5,
-  sheerRight: 0.96,
-  /** 甲板の横の陰影（左・中・右） */
-  deckLeft: 1.34,
-  deckMid: 1.18,
-  deckRight: 1.02,
-  /** 甲板の板の筋（長さに沿う細い線）の明るさと濃さ */
-  plank: 0.72,
-  plankAlpha: 0.16,
-  /** 高い物が甲板に落とす陰の明るさと濃さ */
-  shadow: 0.42,
-  shadowAlpha: 0.3,
-  /** 船室・操舵室（左・右）と屋根の光 */
-  cabinLeft: 1.45,
-  cabinRight: 0.95,
-  roof: 1.75,
-  /** 風防のガラス・操舵の窪み・ハッチの暗い口 */
-  glass: 0.36,
-  well: 0.5,
-  /** 筒（発射管・魚雷）の左・右・口 */
-  tubeLeft: 1.6,
-  tubeRight: 0.86,
-  tubeMouth: 0.34,
-  /** 銃座の台（輪）・中・砲身 */
-  tubRing: 1.4,
-  tubInner: 0.6,
-  barrel: 0.3,
-  /** 艇首の舷の光（波を切る縁の明るい線） */
-  bowFlare: 1.85,
-  /** 縁の暗い線（部品の輪郭） */
-  edge: 0.5,
-} as const;
-
-/** 喫水の暗い縁と舷の帯の幅（単位。舷の帯の内側が甲板） */
-export const BOAT_WATERLINE_UNITS = 0.55;
-export const BOAT_SHEER_UNITS = 0.9;
-/** 甲板の板の筋の間隔（単位）と太さ（単位） */
-export const BOAT_PLANK_UNITS = 1.4;
-export const BOAT_PLANK_W_UNITS = 0.22;
-/** 陰のずれ（単位。右舷・艇尾へ。艇が回ると一緒に回る） */
-export const BOAT_SHADOW_DX = 0.7;
-export const BOAT_SHADOW_DY = 0.9;
-/** 艇首の舷の光の届く所（長さの割合） */
-export const BOAT_BOW_FLARE_TO = 0.32;
-/** 筒の太さ（単位。layout の筒の幅 2 単位の内に収める）と口の長さ（単位） */
-export const BOAT_TUBE_W_UNITS = 2;
-export const BOAT_TUBE_MOUTH_UNITS = 0.8;
-/** 砲身の太さ（単位） */
-export const BOAT_BARREL_W_UNITS = 0.45;
-
 /**
  * 銃座・砲の描き方（layout の guns の順に 1 つずつ）: bow20＝艇首の 20 mm（台と前の砲身 1）・twin50＝連装 .50 の丸い銃座（外へ向く砲身 2）・bofors＝艇尾の 40 mm（後ろの砲身 1 と台）・
  * mg13＝13 mm（細い砲身 1）・mg25＝25 mm（盾と砲身 2）・dc＝爆雷の樽（砲身なし）
@@ -92,40 +37,12 @@ export const BOAT_PAINT_DETAILS: Readonly<Record<'elco80' | 'elco77' | 't38' | '
   sboat: { guns: ['mg13', 'mg25', 'bofors'], torpedo: 'tube', cabin: 'sboat', trunks: [[0.46, 0.515, 3.4], [0.6, 0.77, 3.6]], hatches: [[0.3, 2.2, 2]], rafts: [[0.94, 0, 4.6, 2.2]], spares: [[0.475, 0.65, 0.31]] },
 };
 
-/** 大発の明るさ（地の色に対する倍）。道板・舷の縁・荷台の床（窪み）・荷（箱・兵）・機関の覆い・艇長の台・防舷の縄 */
-export const BARGE_TONES = {
-  waterline: 0.72,
-  gunwaleLeft: 1.45,
-  gunwaleRight: 1.0,
-  rampLeft: 1.38,
-  rampRight: 1.04,
-  rampRib: 0.76,
-  hinge: 0.4,
-  floor: 0.86,
-  floorShade: 0.6,
-  crateLeft: 1.5,
-  crateRight: 1.04,
-  troop: 1.6,
-  housingLeft: 1.45,
-  housingRight: 0.98,
-  grille: 0.62,
-  roof: 1.7,
-  glass: 0.38,
-  fender: 0.5,
-  fenderLight: 1.3,
-  shadow: 0.42,
-  shadowAlpha: 0.32,
-  plank: 0.72,
-  plankAlpha: 0.24,
-} as const;
-/** 大発の細部（単位・長さの割合）: 舷の縁の幅・道板の後ろの端（蝶番）・道板の桁の数・荷の箱 [位置, x（B 倍）, 幅, 長さ]・兵（頭の点）の列 [位置, 数]・頭の半径・
+/** 大発の細部（単位・長さの割合）: 道板の後ろの端（蝶番）・道板の桁の数・荷の箱 [位置, x（B 倍）, 幅, 長さ]・兵（頭の点）の列 [位置, 数]・
  * 機関の覆い [前, 後, 幅（B 倍）]・艇長の台 [前, 後, 幅（B 倍）]・防舷の縄の位置（長さの割合） */
-export const BARGE_GUNWALE_UNITS = 1.05;
 export const BARGE_RAMP_TO = 0.19;
 export const BARGE_RAMP_RIBS = 4;
 export const BARGE_CRATES: readonly (readonly [number, number, number, number])[] = [[0.25, -0.12, 1.9, 1.6], [0.25, 0.16, 1.5, 1.9], [0.6, 0, 2.6, 1.7]];
 export const BARGE_TROOP_ROWS: readonly (readonly [number, number])[] = [[0.335, 3], [0.385, 3], [0.435, 3], [0.485, 3], [0.535, 3]];
-export const BARGE_TROOP_R = 0.52;
 export const BARGE_HOUSING: readonly [number, number, number] = [0.68, 0.84, 0.56];
 export const BARGE_COX: readonly [number, number, number] = [0.86, 0.95, 0.4];
 export const BARGE_FENDERS: readonly number[] = [0.26, 0.44, 0.62, 0.8];

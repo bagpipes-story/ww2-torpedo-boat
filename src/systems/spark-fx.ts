@@ -8,7 +8,7 @@ import { CHUNK_FRAMES } from '../assets/fire-atlas';
 import {
   ART_SEED_SPARK, SPARK_CHUNK_POOL, SPARK_HOT_POOL, SPARK_KINDS, SPARK_MUZZLE_BIG, SPARK_MUZZLE_SMALL, SPARK_TEX_W, type SparkKindArt,
 } from '../config/blast-art-config';
-import { CHUNK_PX, FIRE_TEX_B, MUZZLE_BIG_FROM_MM } from '../config/fire-art-config';
+import { CHUNK_PX, EARTH_SHARE, FIRE_TEX_B, MUZZLE_BIG_FROM_MM, SMOKE_EARTH } from '../config/fire-art-config';
 import { BLEND_ADD } from '../config/fx-art-config';
 import { FX_DEPTH } from '../config/fx-depth-config';
 import { TEXTURE_KEYS } from '../config/game-config';
@@ -84,6 +84,19 @@ export class SparkFx {
     const n = calMm >= MUZZLE_BIG_FROM_MM ? 7 : 4;
     const a = this.rng.nextRange(0, Math.PI * 2);
     for (let k = 0; k < n; k++) this.spawn(this.hot, SPARK_KINDS.ricochet, x, y, a + this.rng.nextRange(-1, 1));
+  }
+
+  /** 陸への着弾（v0.13.16）: 噴き上がって風に流れる土煙と、飛び散る土くれ。砲弾は根元が一瞬だけ赤く光る（爆弾は火の玉なし＝海の外れと同じ決め）。tallM は水に落ちた時の柱の高さ m */
+  earth(x: number, y: number, tallM: number, flash: boolean): void {
+    const R = tallM * EARTH_SHARE;
+    if (flash) this.kit.blast(x, y, R * 0.7, 0, 0.5);
+    for (let k = 0; k < 4; k++) this.kit.smoke.puff(this.rng, SMOKE_EARTH, x + this.rng.nextRange(-0.3, 0.3) * R, y - R * (0.1 + 0.6 * k), R * (0.8 - 0.1 * k), 0.04 * k);
+    for (let k = 0; k < 5; k++) this.spawn(this.chunk, SPARK_KINDS.clod, x, y, this.rng.nextRange(-0.9, 0.9), Math.sqrt(tallM / 60), 0.02 * k);
+  }
+
+  /** 金属に当たって跳ねる火花だけ（n 本・ang は飛ぶ向き＝ラジアン・0 は画面の上）: 不発の魚雷 */
+  clang(x: number, y: number, ang: number, n: number): void {
+    for (let k = 0; k < n; k++) this.spawn(this.hot, SPARK_KINDS.clang, x, y, ang + this.rng.nextRange(-0.9, 0.9), 1, 0.015 * k);
   }
 
   /** 砲口（v0.13.16: 撃つ向き 度・口径 mm・大きさの倍。火の玉と煙と光は道具箱、ここは前へ飛ぶ火花）。向きの無い呼び方（NaN）は右上へ */

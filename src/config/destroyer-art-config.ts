@@ -63,38 +63,3 @@ export const DESTROYER_BARREL_UNITS = 1.3;
 /** 睦月型の 12 cm の砲身は短い（陽炎型・フレッチャー級の砲身に対する割合） */
 export const DESTROYER_SHORT_BARREL_SHARE = 0.8;
 export const DESTROYER_TWIN_DX = 2.3;
-/** 陰（高い物が甲板に落とす影。右舷・艦尾へずらす。艦が回ると一緒に回る）: ずれ（単位）と濃さ */
-export const DESTROYER_SHADOW_DX = 1.3;
-export const DESTROYER_SHADOW_DY = 1.7;
-export const DESTROYER_SHADOW_ALPHA = 0.42;
-/** 船体の縁: 外の喫水の暗い縁と、その内の舷の明るい帯（単位） */
-export const DESTROYER_WATERLINE_UNITS = 0.9;
-export const DESTROYER_SHEER_UNITS = 1.0;
-/** 船首楼の段の影の帯（単位）と、艦首の舷の明るい線の長さ（L の割合） */
-export const DESTROYER_STEP_SHADOW_UNITS = 2.2;
-export const DESTROYER_BOW_FLARE_TO = 0.15;
-/**
- * 明るさ（地の色 1 に対して。< 1 は RGB に掛ける・> 1 は 1 を超えた分だけ白へ混ぜる）: 喫水の縁・舷の帯（左・中・右）・甲板（左の縁・中央・右の縁）・陰・暗い細部（砲身・煙突の口）・
- * 上部構造（1 段目・2 段目・屋根）・砲塔（明るい側・暗い側）・短艇・窓・継ぎ目の線の濃さ
- */
-export const DESTROYER_TONES = {
-  waterline: 0.45,
-  sheerLeft: 1.36,
-  sheerMid: 1.16,
-  sheerRight: 0.9,
-  deckLeft: 1.06,
-  deckMid: 1.09,
-  deckRight: 0.9,
-  shadow: 0.36,
-  dark: 0.34,
-  funnel: 0.7,
-  soot: 0.2,
-  super1: 1.18,
-  super2: 1.34,
-  roof: 1.5,
-  turretLight: 1.48,
-  turretDark: 0.95,
-  boat: 1.56,
-  window: 0.32,
-  panelAlpha: 0.12,
-} as const;

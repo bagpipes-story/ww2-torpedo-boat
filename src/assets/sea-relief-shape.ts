@@ -1,8 +1,7 @@
-// 海の面の 2 枚の画素（1,024 m 周期を 1,024 px に）: いつもの夜の海（ユーザーと決めた波の式そのまま＝assets/sea-shape の同じ波の組。細かいさざ波は足さない＝寄った画面で斜めの織り目に見えた）と、
-// 「照らされた海」（同じ波の起伏を、月や灯りの側の斜面だけ明るく・谷は暗いまま）。灯りの絵は照らされた海を灯りの形に切って重ねる＝灯りの中だけ波が浮き上がり、いくつ重なっても灰色の霧にならない。
+// 海の面の画素（1,024 m 周期を 1,024 px に）: いつもの夜の海（ユーザーと決めた波の式そのまま＝assets/sea-shape の同じ波の組。細かいさざ波は足さない＝寄った画面で斜めの織り目に見えた）と、
+// 「照らされた海」（同じ波の起伏を、月や灯りの側の斜面だけ明るく・谷は暗いまま）を 1 枚の起伏の絵に詰める＝描く時に 1 回読むだけで両方が出る。灯りの中だけ波が浮き上がり、いくつ重なっても灰色の霧にならない。
 // 波は正弦の和で、座標のゆがみは 16 px ごとに直線＝横の走りの中では位相が一定の幅で進む（画素ごとに全部を計算しない＝起動が軽い）。Phaser に依らない。
 import { SEA_TEX } from '../config/sea-art-config';
-import { SEA_CREST_PX } from '../config/water-art-config';
 import { seaWaveSet, smoothstep, type SeaWave } from './sea-shape';
 
 export const SEA_RELIEF_PX = 1024;
@@ -54,12 +53,10 @@ function sumAt(ws: readonly SeaWave[], x: number, y: number): number {
 }
 
 export interface SeaRelief {
-  /** いつもの海（白と黒の α。表示の tint と α で色） */
+  /** いつもの海（白と黒の α。表示の tint と α で色）: 編成の画面の海図と Canvas のレンダラー */
   readonly sea: Uint8ClampedArray;
-  /** 照らされた海（α を掛け終えた色） */
-  readonly lit: Uint8Array;
-  /** 波頭だけの足し算の光（SEA_CREST_PX 角。α は色より小さい） */
-  readonly crest: Uint8Array;
+  /** 起伏の絵（systems/sea-shader が読む 4 つの値。色ではない）: r＝いつもの海の明るさ（α を掛け終えた白）・g＝その α・b＝照らされた波頭の白・a＝照らされた水の体（波頭に隠れない分） */
+  readonly relief: Uint8Array;
 }
 
 /** 海の面を全部すぐに（試験と道具） */
@@ -89,6 +86,7 @@ export function* seaReliefWork(seed: number): Generator<void, SeaRelief> {
   const rp = yield* sumWaves(set.ripple, 1, wx, wy);
   const height = new Float32Array(S * S);
   const sea = new Uint8ClampedArray(S * S * 4);
+  const relief = new Uint8Array(S * S * 4);
   const foamAt = new Float32Array(S * S);
   for (let k = 0; k < S * S; k++) {
     if (k % (S * CHUNK) === 0) yield;
@@ -108,17 +106,17 @@ export function* seaReliefWork(seed: number): Generator<void, SeaRelief> {
     const q = k * 4;
     sea[q] = sea[q + 1] = sea[q + 2] = 255 * (a > 0 ? Math.min(1, L / a) : 1);
     sea[q + 3] = 255 * a;
+    relief[q] = 255 * Math.min(L, a);
+    relief[q + 1] = 255 * a;
   }
-  const crest = new Float32Array(S * S);
-  const lit = yield* litPixels(height, foamAt, sw, crest);
-  return { sea, lit, crest: crestPixels(crest) };
+  yield* litPixels(height, foamAt, sw, relief);
+  return { sea, relief };
 }
 
-/** 照らされた海: 左上の斜面と波頭が白く、下地は青緑の水の色、谷は暗いまま（α が小さい） */
-function* litPixels(h: Float32Array, foam: Float32Array, swell: Float32Array, crest: Float32Array): Generator<void, Uint8Array> {
+/** 照らされた海: 左上の斜面と波頭が白く、下地は青緑の水の色、谷は暗いまま（体が薄い） */
+function* litPixels(h: Float32Array, foam: Float32Array, swell: Float32Array, out: Uint8Array): Generator<void> {
   const S = SEA_RELIEF_PX;
   const M = S - 1;
-  const out = new Uint8Array(S * S * 4);
   for (let y = 0; y < S; y++) {
     if (y % (CHUNK / 2) === 0) yield;
     const up = ((y - 4) & M) * S;
@@ -131,34 +129,9 @@ function* litPixels(h: Float32Array, foam: Float32Array, swell: Float32Array, cr
       const back = smoothstep(-0.55, 0.45, swell[k]!); // うねりの背だけがきらめき、谷は静か（一面の縞にしない）
       const lit = (0.95 * face * (0.3 + top * 1.7) + 0.55 * top * top) * (0.22 + 0.9 * back) + 0.34 * foam[k]!;
       const w = 0.92 * (1 - Math.exp(-1.25 * lit)); // 頂の白を詰める（引いた画面で 1 点だけ光る粒に見えない）
-      crest[k] = 1 - Math.exp(-1.4 * (0.72 * face * (0.5 + top * 1.5) + 0.7 * top * top + 0.3 * foam[k]! + 0.26 * Math.max(0, h[k]! + 0.3) ** 1.5)); // 火の光は低い所から来る＝波の背も淡く光る（頂の筋だけだと引っかき傷に見える）
       const body = 0.22 + 0.28 * Math.max(0, h[k]! + 0.35); // 水の色（青緑）の α
-      const q = k * 4;
-      const a = w + body * (1 - w);
-      const b = body * (1 - w);
-      out[q] = Math.min(255, 252 * w + 42 * b);
-      out[q + 1] = Math.min(255, 252 * w + 84 * b);
-      out[q + 2] = Math.min(255, 250 * w + 116 * b);
-      out[q + 3] = 255 * a;
+      out[k * 4 + 2] = 255 * w;
+      out[k * 4 + 3] = 255 * Math.min(1, body) * (1 - w);
     }
   }
-  return out;
-}
-
-/** 波頭だけの面: 2 × 2 px の平均を、色より小さい α で（普通の重ねのまま足し算の光になる） */
-function crestPixels(c: Float32Array): Uint8Array {
-  const S = SEA_RELIEF_PX;
-  const N = SEA_CREST_PX;
-  const m = S / N;
-  const out = new Uint8Array(N * N * 4);
-  for (let y = 0; y < N; y++) {
-    for (let x = 0; x < N; x++) {
-      const k = y * m * S + x * m;
-      const w = Math.max(0, (c[k]! + c[k + 1]! + c[k + S]! + c[k + S + 1]!) / 4 - 0.05);
-      const q = (y * N + x) * 4;
-      out[q] = out[q + 1] = out[q + 2] = Math.min(255, 268 * w);
-      out[q + 3] = 40 * w;
-    }
-  }
-  return out;
 }

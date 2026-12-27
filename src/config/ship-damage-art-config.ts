@@ -33,7 +33,7 @@ export const SHIP_FLAME_SPOT_SCALE: readonly number[] = [1.5, 0.5, 0.9, 0.4];
 /** 炎は風下へ伸びる（風の向きへの長さの倍・中心を風下へずらす量＝直径の割合） */
 export const SHIP_FLAME_STRETCH = 1.12;
 export const SHIP_FLAME_LEAN = 0;
-/** 炎に掛ける色（tex-flame の芯の白を落ち着かせる＝大きい艦の大きい炎でまぶしくしない） */
+/** 炎に掛ける色（芯の白を落ち着かせる＝大きい艦の大きい炎でまぶしくしない） */
 export const SHIP_FLAME_TINT = 0xffe6c8;
 export const SHIP_FLAME_GROW_S = 0.7;
 /** 火の粉の間隔 秒（0 は出さない。共有のプール systems/spark-fx） */
@@ -60,20 +60,30 @@ export const SHIP_SMOKE_INTERVAL_S: PerStage = [0, 0.5, 0.4, 0.36];
 export const SHIP_SMOKE_LIFE_S: PerStage = [0, 7, 11, 16];
 export const SHIP_SMOKE_R0_M: PerStage = [0, 5, 9, 14];
 export const SHIP_SMOKE_R1_M: PerStage = [0, 22, 48, 84];
-export const SHIP_SMOKE_ALPHA: PerStage = [0, 0.42, 0.74, 0.92];
+export const SHIP_SMOKE_ALPHA: PerStage = [0, 0.46, 0.74, 0.92];
+/** 段ごとの、始めのコマの割合（小破の細い煙は、縁のほどけたやわらかいコマから）・走る艦の後ろで玉を伸ばす倍の上限・直前の玉とつなぐ秒 */
+export const SHIP_SMOKE_FROM: PerStage = [0, 0.35, 0, 0];
+export const SHIP_SMOKE_STRETCH: PerStage = [1, 4.2, 2.2, 1];
+export const SHIP_SMOKE_JOIN_S = 1.2;
 /** 甲板が煙に隠れないように（v0.13.16）: 船体の上にいる玉の濃さの倍・船体の縁から離れて濃くなり切る距離（船幅の倍）・船体の上にいる間に風下の舷へ押す速さ m/秒（風が艦の軸に沿うほど強く）・生まれた時の半径の上限（船幅の倍） */
 export const SHIP_SMOKE_OVER_DECK = 0.42;
 export const SHIP_SMOKE_CLEAR_BEAMS = 0.7;
 export const SHIP_SMOKE_PUSH_MPS = 17;
 export const SHIP_SMOKE_R0_BEAMS = 0.56;
-/** 煙の色（玉の年の割合 SHIP_SMOKE_TINT_STEP ごとに次の色へ。最後の色のまま消える）。小破は明るい灰の細い煙・中破は橙から灰・大破は炎に照らされた橙と赤黒から黒煙。終わりの色はわずかに青み＝夜の海の上で茶けて見えない */
+/**
+ * 煙の色（玉の年の割合 SHIP_SMOKE_TINT_STEP ごとに次の色へ。最後の色のまま消える）。小破は明るい灰の細い煙・中破は橙から茶の灰・大破は炎に照らされた橙と赤黒から黒煙（ユーザーの言葉「赤黒い煙の演出はいい感じです」）。
+ * 絵の玉は上からの光で頂が明るく下が暗い＝色は暗くしすぎない（海と同じ暗さにすると、戦艦の黒煙が夜の海に消えた）。終わりの色はわずかに青み＝夜の海の上で茶けて見えない
+ */
 export const SHIP_SMOKE_TINTS: readonly (readonly number[])[] = [
   [],
-  [0xa8a9ac, 0x8c919b],
-  [0xd8844a, 0xa8684c, 0x785c56, 0x615a5e, 0x545763, 0x4e5464],
-  [0xf08038, 0xb4553a, 0x7c4238, 0x583a3a, 0x42383f, 0x363845, 0x303546],
+  [0xb8babf, 0x9ca1ab],
+  [0xe08a4c, 0xb47050, 0x927058, 0x84715f, 0x7a6e66, 0x716b6c, 0x6a6a74],
+  [0xf87a3c, 0xd85e38, 0xa84836, 0x803e38, 0x643a3a, 0x543e42, 0x4e444c, 0x4e4c58, 0x545768],
 ];
-export const SHIP_SMOKE_TINT_STEP = 0.045;
+/** 大破の煙の 3 つに 1 つは、下の炎に照らされた玉（絵を上下に返す＝下の縁が明るい）: 赤く光ってから黒煙に紛れる */
+export const SHIP_SMOKE_UNDERLIT_EVERY = 3;
+export const SHIP_SMOKE_UNDERLIT_TINTS: readonly number[] = [0xff8c48, 0xfa6c38, 0xe85430, 0xc8462e, 0x9a3a2e, 0x723434, 0x56363a, 0x4a3e46, 0x4c4a58];
+export const SHIP_SMOKE_TINT_STEP = 0.05;
 /** 煙の出始めの割合（寿命の割合）・見えなくなった持ち主の玉を消す秒（隠れた敵の位置を指さない＝fire-fx の R26 と同じ） */
 export const SHIP_SMOKE_HIDE_S = 0.3;
 /** 風下へ流れる向きと速さは夜の風 1 つ（config/fire-art-config の WIND_DEG・WIND_MPS）。向きと速さの揺れ（±度・±割合）・出る所の揺れ（船幅の割合）・玉の回る速さ（ラジアン/秒の上限） */
@@ -97,8 +107,6 @@ export const SHIP_BURN_TEX_KEY = 'tex-ship-burn';
 export const SHIP_BURN_TEX_W = 96;
 export const SHIP_BURN_TEX_H = 768;
 export const SHIP_BURN_FRAMES = 3;
-export const SHIP_SMOKE_TEX_KEY = 'tex-ship-smoke';
-export const SHIP_SMOKE_TEX_PX = 128;
 export const SHIP_GLOW_TEX_KEY = 'tex-ship-fire-glow';
 export const SHIP_GLOW_TEX_PX = 64;
 

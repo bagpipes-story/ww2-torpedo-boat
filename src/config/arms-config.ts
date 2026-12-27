@@ -8,7 +8,7 @@ export const AA_TRACER_POOL = 8;
 export const AA_TRACER_S = 0.12;
 /** 対空の曳光弾の行き先のずれ（機の位置からの m。[dx0, dy0, dx1, dy1, …] を順に使う＝乱数なし。まず当たらないのが見える） */
 export const AA_TRACER_OFFSETS_M: readonly number[] = [-18, 6, 12, -10, -6, -16, 20, 14, 4, 22, -22, -4, 16, -20, -10, 18];
-/** 撃墜した機の落ちる絵: プールの大きさと実秒（回りながら小さく薄くなり、最後に水柱）・回る角度・最後の大きさの倍率 */
+/** 撃墜した機の落ちる絵（道は systems/plane-fall）: プールの大きさと、落ちた所の水柱までの実秒・回る角度・最後の大きさの倍率 */
 export const ARMS_WRECK_POOL = 2;
 export const ARMS_WRECK_S = 1.4;
 export const ARMS_WRECK_SPIN_DEG = 200;

@@ -46,8 +46,26 @@ export const LAMP_CAP = 3.2;
 export const LAMP_NEUTRAL = 0.42;
 export const LAMP_FORM = 0.3;
 
-/** 自動の切り下げ: 光の絵の艦が出ている間、1 コマの平均がこの ms を超えたままこの秒が過ぎたら、その回の遊びの間は焼いた 1 枚の絵へ（保存しない） */
-export const STEP_DOWN_MS = 24;
-export const STEP_DOWN_S = 3;
-/** 艦の出ていない画面でも遅い端末（低電力モードの 30 コマなど）は、その速さ × この倍を境にする＝艦の絵のせいでない遅さでは切り下げない */
-export const STEP_DOWN_IDLE = 1.35;
+/**
+ * 自動の切り下げ（systems/gfx-level）: 戦闘の間の 1 コマの平均が GFX_SLOW_MS を超えたまま GFX_SLOW_S 秒続いたら 1 段下げる（保存しない）。始まりの GFX_WARM_S 秒は数えない・替わる時は GFX_FADE_S 秒で溶け合う。
+ * 戦闘の無い画面でも遅い端末（低電力モードの 30 コマなど）は、その速さ × GFX_IDLE_MUL を境にする＝戦闘の絵のせいでない遅さでは下げない。戦闘の途中から遅くなった時は、下げる前にわけを確かめる（下の GFX_FREE_MS）
+ */
+export const GFX_SLOW_MS = 22;
+export const GFX_SLOW_S = 2.5;
+export const GFX_WARM_S = 3;
+export const GFX_FADE_S = 0.5;
+export const GFX_IDLE_MUL = 1.2;
+/** 下げてみた後: 落ち着くのを待つ秒と、まだ遅いと決めるまでの秒（試している間を短く） */
+export const GFX_SETTLE_S = 0.8;
+export const GFX_TRY_S = 1.2;
+/** 遅いわけの確かめ: 描き終わるまで待って測るコマの数と、1 コマの仕事がこれ未満なら絵のせいでない（60 コマの端末の 1 コマ 16.7 ms に収まっている） */
+export const GFX_WORK_FRAMES = 9;
+export const GFX_FREE_MS = 15;
+/** 段 2 まで下げて、1 コマの間がこの割合も短くならず、しかも 30 コマの決まりの間（33.3 ms と時計の丸め）のままなら、絵のせいでない＝元の段へ戻す */
+export const GFX_GAIN = 0.1;
+export const GFX_CAP_MS = 36;
+/** 段ごとの、塗る画素の辺の割合（段 1 からは 0.75＝塗りは約 56%。重さのほとんどは塗りなので、これが一番効く）と、これより粗くしない画面の細かさ（canvas の px / CSS px。HUD の字が読める） */
+export const GFX_SHARES: readonly [number, number, number] = [1, 0.75, 0.75];
+export const GFX_MIN_DPR = 1.6;
+/** 段 1 から船体を照らす光の数 [橙・冷たい]（あふれた火の光は LightFx の重ねる玉が出す） */
+export const GFX_FEW_LIGHTS: readonly [number, number] = [3, 1];

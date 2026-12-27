@@ -1,9 +1,6 @@
-// v0.7.0 S3c（アートと音①：コードで描く絵。spec-v0700 §5.4・R10・R26）: 火災の炎と煙。発生源の枠 FIRE_SOURCES（自艇＝jp_03 は座席の隊長艇の火災 damage.fireLeftS > 0、
-// 被弾して沈んでいない僚艇、命中して沈んでいない駆逐艦・輸送船、被弾して浮いている米PT、被雷して沈んでいない味方の輸送船）。枠ごとに炎 1 枚（tex-flame・ADD・実秒の正弦でちらつく・
-// 小艇は船幅の 0.8 倍まで）と、共有の煙の玉 FIRE_PUFFS（tex-smoke-puff を暗く tint・風下へ流れて膨らみ 2.5 秒で消える・0.25 秒ごと・尽きたら一番古い玉）。
-// 煙幕と見分ける（R10）: 玉は半径 ≤ 15 m（小艇 9 m）・黒に近い茶灰・α ≤ 0.5。見えない発生源（visible false・α < 0.1）は出さない。玉は持ち主の番号を持ち、持ち主が見えなくなれば
-// 0.3 秒で消す（隠れた敵の位置を指さない＝R26）。沈没の始まり（見えていた発生源の sinking が立ったフレーム）: 泡と油の輪（S4 から tex-oil-slick＝暗い油膜と縁の光と泡・5 秒）と、沈んだ所から煙の玉 4 秒。
-// S4: 1 つの火災の物は炎 1 ＋ 玉 5（間隔 0.5 秒・寿命 2.4 秒）＝6 まで・玉のプール 12（jp_03 ハードの見える物の門 ≤ +40）。
+// v0.7.0 S3c（アートと音①：コードで描く絵。spec-v0700 §5.4・R10・R26）: 小艇の火災の炎と煙と、沈没の始まりの見張り。発生源の枠 FIRE_SOURCES（自艇＝jp_03 は座席の隊長艇の火災
+// damage.fireLeftS > 0、被弾して沈んでいない僚艇、被弾して浮いている米PT、殴り込みの隊の艇）。枠ごとに炎 1 枚（小艇は船幅の 0.8 倍まで）と、共有の煙の玉 FIRE_PUFFS（風下へ流れて膨らむ・尽きたら一番古い玉）。
+// 煙幕と見分ける（R10）: 玉は煙幕より暗い茶灰で小さい。見えない発生源（visible false・α < 0.1）は出さない。玉は持ち主の番号を持ち、持ち主が見えなくなれば 0.3 秒で消す（隠れた敵の位置を指さない＝R26）。
 // §7: 確保は constructor だけ（Image・型付き配列・発生源の読み口）。update は読んで書くだけ。論理の状態には書かない（art-rules）。乱数は絵だけ（ART_SEED_FX + 1）。
 // IP1b（U3）: 玉 12 → 30（1 つの火災は炎 1 ＋ 玉 11）・煙の柱 4 → 7 秒・燃えている間の火の粉（fx-bus → spark-fx）・沈没の始まりで沈没の段（systems/sink-fx: 2 次の爆発・艦の上の炎・泡）。
 // v0.13.1 IP6（ユーザーの要望 2026-12-22「小破、中破、大破の3段階」）: 艦（敵の艦の隊・殴り込みの味方の艦・jp_04 の味方の輸送船）の炎と煙は systems/ship-damage-fx へ移した。ここの艦の発生源は
@@ -15,7 +12,7 @@ import { assignFireSlots, flameDiameterM, flameFlicker } from '../assets/fire-sh
 import { FLAME_FRAMES, SMOKE_FRAMES } from '../assets/fire-atlas';
 import {
   BOAT_FIRE_GLOW_ALPHA, BOAT_FIRE_GLOW_M, BOAT_FIRE_SCALE, BOAT_SMOKE_ALPHA, BOAT_SMOKE_FAST_LIFE, BOAT_SMOKE_MIN_S, BOAT_SMOKE_R_M, BOAT_SMOKE_STEP_M, BOAT_SMOKE_STRETCH, BOAT_SMOKE_TINTS, FIRE_TEX_A, FIRE_TEX_B, FLAME_BASE_Y, FLAME_BODY_PX, FLAME_LOOP_S, FLAME_N, LIGHT_AIR_SHARE,
-  WIND_DEG, WIND_MPS,
+  SMOKE_DAY_ALPHA, SMOKE_DAY_FROM, WIND_DEG, WIND_MPS,
 } from '../config/fire-art-config';
 import { ART_SEED_FX, FIRE_ALLY_SHIP_BEAM_M, FIRE_HIDE_AFTER_S, FIRE_PUFF_INTERVAL_S, FIRE_PUFF_JITTER_SHARE, FIRE_PUFF_LIFE_S, FIRE_PUFFS, FIRE_SOURCES } from '../config/fx-art-config';
 import { FX_DEPTH } from '../config/fx-depth-config';
@@ -25,7 +22,7 @@ import { EMBER_INTERVAL_S } from '../config/blast-art-config';
 import { emitEmber } from './fx-bus';
 import type { LightFx } from './light-fx';
 import type { SinkFx, SinkHull } from './sink-fx';
-import { SMOKE_PER_M, smokeAlpha, smokeFrame, smokeRadius } from './smoke-field';
+import { SMOKE_PER_M, dayTints, smokeAlpha, smokeByDay, smokeFrame, smokeRadius } from './smoke-field';
 
 type Img = { readonly visible: boolean; readonly alpha: number; readonly displayWidth: number; readonly displayHeight: number; readonly rotation: number };
 type Pos = { readonly x: number; readonly y: number };
@@ -60,6 +57,8 @@ interface Probe {
 }
 const MIN_ALPHA = 0.1;
 const shown = (s: Img): boolean => s.visible && s.alpha >= MIN_ALPHA;
+
+const BOAT_SMOKE_DAY = dayTints(BOAT_SMOKE_TINTS);
 
 export class FireFx {
   private readonly probes: Probe[] = [];
@@ -192,6 +191,7 @@ export class FireFx {
   }
 
   private updatePuffs(dt: number): void {
+    const day = smokeByDay();
     for (let k = 0; k < FIRE_PUFFS; k++) {
       const img = this.puffs[k]!;
       if (this.age[k] === Infinity) continue;
@@ -208,7 +208,7 @@ export class FireFx {
       }
       this.px[k] = this.px[k]! + this.vx[k]! * dt;
       this.py[k] = this.py[k]! + this.vy[k]! * dt;
-      const f = smokeFrame(u);
+      const f = smokeFrame(day ? SMOKE_DAY_FROM + (1 - SMOKE_DAY_FROM) * u : u);
       if (f !== this.frame[k]) {
         this.frame[k] = f;
         img.setFrame(SMOKE_FRAMES[this.form[k]!]![f]!, false, false);
@@ -216,10 +216,10 @@ export class FireFx {
       const c = Math.min(BOAT_SMOKE_TINTS.length - 1, Math.floor(u * 1.9 * BOAT_SMOKE_TINTS.length));
       if (c !== this.tint[k]) {
         this.tint[k] = c;
-        img.setTint(BOAT_SMOKE_TINTS[c]!);
+        img.setTint((day ? BOAT_SMOKE_DAY : BOAT_SMOKE_TINTS)[c]!);
       }
       const r = smokeRadius(u, BOAT_SMOKE_R_M[0], BOAT_SMOKE_R_M[1]) * this.scale[k]! * SMOKE_PER_M;
-      img.setPosition(this.px[k]!, this.py[k]!).setScale(r * (1 + (this.long[k]! - 1) * (1 - u) * (1 - u)), r).setAlpha(a); // 走る向きに伸びた玉がつながって 1 本の煙に
+      img.setPosition(this.px[k]!, this.py[k]!).setScale(r * (1 + (this.long[k]! - 1) * (1 - u) * (1 - u)), r).setAlpha(day ? a * SMOKE_DAY_ALPHA : a); // 走る向きに伸びた玉がつながって 1 本の煙に
       if (!img.visible) img.setVisible(true);
     }
   }

@@ -18,7 +18,7 @@ import { SMOKE_FORMS, SmokeQuads } from './smoke-quads';
 
 /** 霧が出る柱の年（寿命の割合） */
 const MIST_FROM = 0.34;
-const KINDS: readonly SpoutKind[] = ['torp', 'column', 'spout', 'launch'];
+const KINDS: readonly SpoutKind[] = ['torp', 'column', 'spout', 'launch', 'dud'];
 const MX = Math.sin((WIND_DEG * Math.PI) / 180) * WIND_MPS * MIST_WIND;
 const MY = -Math.cos((WIND_DEG * Math.PI) / 180) * WIND_MPS * MIST_WIND;
 
@@ -130,8 +130,9 @@ export class WaterSpouts {
     this.rc[i] = Math.cos(a);
     this.rs[i] = Math.sin(a);
     const h = hullAt(this.scene, x, y);
-    this.hull[i] = h && kind === 'torp' ? 1 : 0;
-    if (kind !== 'torp') {
+    const struck = kind === 'torp' || kind === 'dud'; // 船体に当たった魚雷（爆発・不発）は当たった舷側から
+    this.hull[i] = h && struck ? 1 : 0;
+    if (!struck) {
       if (h && kind !== 'launch') this.beside(i, h, x, y); // 外れの柱は甲板から立たない（絵の艦は本当の 2 倍の大きさ＝すぐ脇の弾が絵の中に落ちる）
       return;
     }

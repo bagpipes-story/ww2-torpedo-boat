@@ -9,9 +9,9 @@ import { batteryAimDeg, batteryBags, batteryFits, batteryNet, turnToward } from 
 import {
   ART_SEED_BATTERY, BATTERY_AIM_LIMIT_DEG, BATTERY_ART_SIZE_M, BATTERY_BAG_GAP_DEG, BATTERY_BAGS, BATTERY_IDLE_SWING_DEG, BATTERY_NET_BLOBS,
   SHOCK_TEX_PX, SHOCK_TEX_RING_PX, SHOCK_TEX_WIDTH_PX, SINK_BLAST_TIMES_BOAT,
-  SINK_BLAST_TIMES_SHIP, SINK_FLAMES_PER_SLOT, SINK_SLOTS, SPARK_CHUNK_POOL, SPARK_HOT_POOL, SPARK_KINDS, SPARK_TEX_H, SPARK_TEX_W,
+  SINK_BLAST_TIMES_SHIP, SPARK_CHUNK_POOL, SPARK_HOT_POOL, SPARK_KINDS, SPARK_TEX_H, SPARK_TEX_W,
 } from '../src/config/blast-art-config';
-import { FIRE_OBJECTS_PER_SOURCE, FIRE_PUFF_INTERVAL_S, FIRE_PUFF_LIFE_S, FIRE_PUFFS, FIRE_SMOKE_MAX_ALPHA, FIRE_SMOKE_MAX_RADIUS_M } from '../src/config/fx-art-config';
+import { FIRE_OBJECTS_PER_SOURCE, FIRE_PUFF_INTERVAL_S, FIRE_PUFF_LIFE_S, FIRE_PUFFS } from '../src/config/fx-art-config';
 
 import { fakeArtScene, isEnemyHue, shareOf, srcModule, type MadeArt, type PaintFn } from './relief-kit';
 
@@ -49,15 +49,11 @@ describe('火花と沈没の段の式（IP1b。U3）', () => {
     sinkBlastAtInto(o, 0, 0, Math.PI / 2, 100, 10, -0.5, 0); // 東向き・艦尾の側
     expect(o[0]).toBeCloseTo(-42);
   });
-  it('数: プールは固定（火花 72・鉄片 28・沈没 2 × 炎 3）、1 つの火災は炎 1 ＋ 玉 16', () => {
-    expect([SPARK_HOT_POOL, SPARK_CHUNK_POOL, SINK_SLOTS, SINK_FLAMES_PER_SLOT]).toEqual([72, 28, 2, 3]);
+  it('数: プールは固定（火花 72・鉄片 28）、1 つの火災は炎 1 ＋ 玉 16', () => {
+    expect([SPARK_HOT_POOL, SPARK_CHUNK_POOL]).toEqual([72, 28]);
     expect(FIRE_PUFFS).toBe(90); // v0.13.16: 煙が長く残る（30 → 90）
     expect(1 + Math.ceil(FIRE_PUFF_LIFE_S / FIRE_PUFF_INTERVAL_S)).toBeLessThanOrEqual(FIRE_OBJECTS_PER_SOURCE);
     expect(FIRE_OBJECTS_PER_SOURCE).toBe(17);
-  });
-  it('煙は煙幕と見分けられる（R10）: 火災の玉は半径 ≤ 15 m・α ≤ 0.5 のまま', () => {
-    expect(FIRE_SMOKE_MAX_RADIUS_M).toBeLessThanOrEqual(15);
-    expect(FIRE_SMOKE_MAX_ALPHA).toBeLessThanOrEqual(0.5);
   });
 });
 

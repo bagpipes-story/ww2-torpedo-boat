@@ -9,6 +9,7 @@ import {
   paintStoreBoat, paintStoreCrew, paintStoreDome, paintStoreHullCut, paintStoreTorp, STORE_BOAT_BOX, STORE_CREW_BOX, STORE_CUT_BOX, STORE_DOME_BOX, STORE_TORP_BOX, type StorePaintBox, type StoreTorpLook,
 } from './store-boat-paint';
 import { GEAR_BOX_H, GEAR_BOX_W, paintStoreGear, STORE_GEAR_PAINTERS } from './store-gear-paint';
+import { reliefReady } from './relief-queue';
 import { dropPenScratch, type PenCtx } from './store-pen';
 
 const PREFIX = 'tex-store-';
@@ -22,10 +23,11 @@ export function storeKey(name: string): string {
 
 export type StoreArtJob = () => void;
 
-/** 絵 1 枚: 鍵と、描く仕事の並び（1 つ 20 ms まで。もう描いてあれば空） */
+/** 絵 1 枚: 鍵と、描く仕事の並び（1 つ 20 ms まで。もう描いてあれば空）と、描く前に要る元の絵を待つ口（1 回で 1 つ進めて、できれば真。戦闘の艦の絵・海の面） */
 export interface StoreArtPiece {
   readonly key: string;
   readonly jobs: readonly StoreArtJob[];
+  readonly wait?: () => boolean;
 }
 
 /** 描き手: 論理 px の ctx（倍率 k は掛けてある）を渡すと、描く仕事を並べて返す */
@@ -81,6 +83,8 @@ interface Waiter {
 
 export class StoreArtQueue {
   private readonly jobs: StoreArtJob[] = [];
+  /** 元の絵を待っている物（頼んだ順・now の物が先。待っている間も、ほかの絵は先に描く） */
+  private readonly waits: { readonly wait: () => boolean; readonly jobs: readonly StoreArtJob[]; readonly now: boolean }[] = [];
   private waiters: Waiter[] = [];
   /** 仕事が列に残っている絵の鍵（同じ絵を札と艇の両方が頼んでも 1 回だけ描く） */
   private readonly asked = new Set<string>();
@@ -107,12 +111,15 @@ export class StoreArtQueue {
     const list = 'key' in pieces ? [pieces] : pieces;
     const fresh: StoreArtJob[] = [];
     for (const p of list) {
-      if (p.jobs.length === 0 || this.asked.has(p.key)) continue;
+      if ((p.jobs.length === 0 && !p.wait) || this.asked.has(p.key)) continue;
       this.asked.add(p.key);
-      const last = p.jobs[p.jobs.length - 1]!;
-      fresh.push(...p.jobs.slice(0, -1), () => { last(); this.asked.delete(p.key); });
+      const last = p.jobs[p.jobs.length - 1];
+      const jobs = [...p.jobs.slice(0, -1), () => { last?.(); this.asked.delete(p.key); }];
+      if (p.wait) this.waits.splice(now ? this.waits.filter((w) => w.now).length : this.waits.length, 0, { wait: p.wait, jobs, now });
+      else fresh.push(...jobs);
     }
     this.add(fresh, now);
+    if (this.waits.length > 0) this.listen(true);
     this.ready(list.map((p) => p.key), show);
   }
 
@@ -120,18 +127,21 @@ export class StoreArtQueue {
   ready(keys: readonly string[], show: (fresh: boolean) => void): void {
     if (this.dead) return;
     if (this.has(keys)) show(false);
-    else this.waiters.push({ keys, show });
+    else {
+      this.waiters.push({ keys, show });
+      if (!keys.every(reliefReady)) this.listen(true); // 裏の列（assets/relief-queue）が描き終わるのを見に行く
+    }
   }
 
   /** 残っている仕事の数 */
   get left(): number {
-    return this.jobs.length;
+    return this.jobs.length + this.waits.length;
   }
 
   /** 列を捨てる（シーンが閉じる時に自分で呼ぶ） */
   destroy(): void {
     this.dead = true;
-    this.jobs.length = 0;
+    this.jobs.length = this.waits.length = 0;
     this.waiters = [];
     this.asked.clear();
     this.listen(false);
@@ -139,7 +149,7 @@ export class StoreArtQueue {
   }
 
   private has(keys: readonly string[]): boolean {
-    for (const k of keys) if (!this.scene.textures.exists(k)) return false;
+    for (const k of keys) if (!this.scene.textures.exists(k) || !reliefReady(k)) return false;
     return true;
   }
 
@@ -150,15 +160,17 @@ export class StoreArtQueue {
     else this.scene.events.off('update', this.step, this);
   }
 
-  /** 1 コマに 1 つ進め、鍵がそろった物へ知らせる */
+  /** 1 コマに 1 つ進め、鍵がそろった物へ知らせる（描ける絵が先。無ければ元の絵を 1 つ進める） */
   private step(): void {
-    this.jobs.shift()?.();
+    const job = this.jobs.shift();
+    if (job) job();
+    else if (this.waits.length > 0 && this.waits[0]!.wait()) this.jobs.push(...this.waits.shift()!.jobs);
     const done = this.waiters.filter((w) => this.has(w.keys));
     if (done.length > 0) {
       this.waiters = this.waiters.filter((w) => !done.includes(w));
       for (const w of done) w.show(true);
     }
-    if (this.jobs.length === 0) this.listen(false);
+    if (this.left === 0 && this.waiters.every((w) => w.keys.every(reliefReady))) this.listen(false);
   }
 }
 

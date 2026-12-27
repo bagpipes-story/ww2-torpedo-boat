@@ -1,12 +1,13 @@
 // 船体のすぐまわりの水: 灯りの反対の側へ落ちる長い影・水に落ちる船体の影 → （通った道の帯＝hull-water-trail）→ 艇首の飛沫の幕か艦首でめくれる波 → 船体と泡を分ける暗い溝 → 水線の泡。
 // 船体の形は絵から読んだ輪切り（systems/hull-profile）に沿う。艇首の先と艇尾には半幅 0 の行を足す（四角い角が出ない）。§7: 確保しない。
 import {
-  CURL_TINT, FOAM_TINT, GAP_MIN_PX, HULL_SHADOW_ALPHA, HULL_SHADOW_OFF, HULL_SHADOW_TINT, HULL_STATIONS, LIT_SHADOW_ALPHA, LIT_SHADOW_LEN, SHEET_TINTS,
+  CURL_TINT, FOAM_TINT, GAP_MIN_PX, HULL_SHADOW_ALPHA, HULL_SHADOW_OFF, HULL_SHADOW_TINT, HULL_STATIONS, LIT_SHADOW_ALPHA, LIT_SHADOW_DAY, LIT_SHADOW_LEN, SHEET_TINTS,
 } from '../config/hull-water-config';
 import { STRIP_PAD, stripU } from '../config/water-art-config';
 import type { HullWater } from './hull-water';
 import { fastOf } from './hull-water-trail';
 import { packTint, type QuadPen } from './quad-pen';
+import { shipDay } from './ship-lights';
 
 const [CH0, CH1] = stripU('churn');
 const CHM = (CH0 + CH1) / 2;
@@ -81,8 +82,9 @@ function dark(pen: QuadPen, h: HullWater, fill: boolean, w: number, soft: number
 export type LitProbe = (x: number, y: number, reach: number, out: Float32Array) => void;
 const lit = new Float32Array(4);
 const here = new Float32Array(4);
-/** 船体の輪切りごとの、同じ灯りが当たっている強さ */
+/** 船体の輪切りごとの、同じ灯りが当たっている強さ（raw はならす前） */
 const shade = new Float32Array(HULL_STATIONS);
+const raw = new Float32Array(HULL_STATIONS);
 /** 長い船体は何か所で灯りを読むか（筋に艦首だけが入った時は、艦首の影だけ） */
 const LONG_M = 110;
 const LONG_SAMPLES = 5;
@@ -105,8 +107,26 @@ function readLight(h: HullWater, probe: LitProbe): boolean {
   for (let i = 0; i < HULL_STATIONS; i++) {
     const p = h.len * (0.5 - i / (HULL_STATIONS - 1));
     probe(h.x + h.fx * p, h.y + h.fy * p, reach * 0.8, here);
-    shade[i] = here[0]! * lit[0]! + here[1]! * lit[1]! > 0.94 ? here[2]! : 0; // ほかの灯りの当たっている所は数えない
+    raw[i] = here[2]! * smooth(clamp01((here[0]! * lit[0]! + here[1]! * lit[1]! - 0.86) / 0.11)); // ほかの灯りの当たっている所は、向きが離れるほど数えない
   }
+  // 灯りの替わり目で影が刃物で切ったように始まらない: 前後 2 つの輪切りとならす。半分も影にならない船体の影は、まるごと薄める（艦首だけから黒いくさびが下がらない）
+  let sum = 0;
+  for (let i = 0; i < HULL_STATIONS; i++) {
+    let v = 0;
+    let w = 0;
+    for (let q = -2; q <= 2; q++) {
+      const j = i + q;
+      if (j < 0 || j >= HULL_STATIONS) continue;
+      v += raw[j]! * (3 - Math.abs(q));
+      w += 3 - Math.abs(q);
+    }
+    shade[i] = v / w;
+    sum += shade[i]!;
+  }
+  const whole = smooth(clamp01((sum / (HULL_STATIONS * lit[2]!) - 0.35) / 0.3));
+  if (whole < 0.02) return false;
+  for (let i = 0; i < HULL_STATIONS; i++) shade[i] = shade[i]! * whole;
+  lit[2] = lit[2]! * whole;
   return true;
 }
 
@@ -116,7 +136,7 @@ function readLight(h: HullWater, probe: LitProbe): boolean {
  */
 export function drawLitShadow(pen: QuadPen, h: HullWater, probe: LitProbe): void {
   if (!readLight(h, probe)) return;
-  const a = LIT_SHADOW_ALPHA * h.alpha;
+  const a = LIT_SHADOW_ALPHA * h.alpha * (1 - LIT_SHADOW_DAY * shipDay.t); // 昼は空の光が影を埋める（夜の濃さのままでは、明るい海に黒いくさびが刺さって見えた）
   const dx = lit[0]!;
   const dy = lit[1]!;
   const L = Math.min(h.len * LIT_SHADOW_LEN[0], LIT_SHADOW_LEN[1] + h.beam * LIT_SHADOW_LEN[2]) * lit[3]!;
@@ -145,14 +165,19 @@ export function drawLitShadow(pen: QuadPen, h: HullWater, probe: LitProbe): void
   }
   const end = a * lit[2]! * sharp(along);
   if (end < 0.03) return;
+  // 灯りが艦首か艦尾の側: 影の側の先（艦首か艦尾）から船幅の筋を引く。始まりは船体の内で 0 から濃くなる（船体の中心から灯りの向きへ始めると、少し斜めの灯りで船の脇から真っ直ぐ切れた黒いくさびが出た）
+  const tip = dx * h.fx + dy * h.fy < 0 ? -1 : 1;
+  const x0 = h.x + h.fx * tip * h.len * 0.3;
+  const y0 = h.y + h.fy * tip * h.len * 0.3;
   const none = packTint(HULL_SHADOW_TINT, 0);
   for (let side = -1; side <= 1; side += 2) {
     pen.cut();
-    for (let i = 0; i <= 3; i++) {
-      const f = i / 3;
-      const d = h.len * 0.42 + L * f;
-      const t = packTint(HULL_SHADOW_TINT, end * (1 - f));
-      pen.row(h.x + dx * d, h.y + dy * d, FL0, 0.5, t, h.x + dx * d - side * dy * h.beam * (0.7 - 0.2 * f), h.y + dy * d + side * dx * h.beam * (0.7 - 0.2 * f), FL1, 0.5, none);
+    for (let i = 0; i <= 4; i++) {
+      const f = Math.max(0, (i - 1) / 3); // 0 の行（i = 0・濃さ 0）→ 先（i = 1）→ 影の終わり
+      const d = i === 0 ? 0 : h.len * 0.17 + L * f;
+      const t = i === 0 ? none : packTint(HULL_SHADOW_TINT, end * (1 - f));
+      const w = h.beam * (0.7 - 0.2 * f);
+      pen.row(x0 + dx * d, y0 + dy * d, FL0, 0.5, t, x0 + dx * d - side * dy * w, y0 + dy * d + side * dx * w, FL1, 0.5, none);
     }
   }
 }
@@ -161,8 +186,8 @@ const smooth = (t: number): number => t * t * (3 - 2 * t);
 const sharp = (c: number): number => clamp01((c - 0.8) / 0.18);
 
 /** 水に落ちる船体の影（縁はやわらかく。月は左上） */
-export function drawShadow(pen: QuadPen, h: HullWater): void {
-  dark(pen, h, true, 0, h.beam * 0.2, HULL_SHADOW_ALPHA * h.alpha, h.beam * HULL_SHADOW_OFF[0], h.beam * HULL_SHADOW_OFF[1]);
+export function drawShadow(pen: QuadPen, h: HullWater, k = 1): void {
+  dark(pen, h, true, 0, h.beam * 0.2, HULL_SHADOW_ALPHA * h.alpha * k, h.beam * HULL_SHADOW_OFF[0], h.beam * HULL_SHADOW_OFF[1]);
 }
 
 /** 船体と泡を分ける暗い溝（白い艇が自分の白い泡に溶けない）: 泡の後に描く */
@@ -172,7 +197,7 @@ export function drawGap(pen: QuadPen, h: HullWater): void {
 }
 
 /** 水線の泡（船体の両側に沿う細い泡。止まっていてもわずかに残る。溝の外） */
-export function drawWaterline(pen: QuadPen, h: HullWater): void {
+export function drawWaterline(pen: QuadPen, h: HullWater, k = 1): void {
   const n = HULL_STATIONS;
   const hb = h.beam / 2;
   const w = h.beam * (0.06 + 0.1 * h.k);
@@ -183,7 +208,7 @@ export function drawWaterline(pen: QuadPen, h: HullWater): void {
       const f = i / (n - 1);
       const p = h.len * (0.5 - f);
       const q = h.profile[i]! * hb + g;
-      const t = packTint(FOAM_TINT, (0.14 + 0.56 * h.k) * h.alpha * Math.sin(Math.PI * Math.min(1, 0.06 + f * 0.92)));
+      const t = packTint(FOAM_TINT, (0.14 + 0.56 * h.k) * h.alpha * k * Math.sin(Math.PI * Math.min(1, 0.06 + f * 0.92)));
       hullRow(pen, h, p, side * q, CHM, t, side * (q + w * (0.5 + 0.7 * f)), CH1, t, (h.s - p) / (h.beam * 7) + h.seed * 0.11 + side * 0.13);
     }
   }

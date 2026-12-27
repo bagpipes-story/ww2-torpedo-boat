@@ -8,12 +8,14 @@
 // 論理の状態は読むだけ（世界はこの絵を読まない）。§7: 確保は constructor だけ。乱数なし。
 import type Phaser from 'phaser';
 import { ensureBackdropHillsTexture, paintBackdropZoneTexture, removeBackdropZoneTexture } from '../assets/backdrop-art';
+import { extendTiles, splitTiles, type LandTile } from '../assets/land-beyond';
 import {
   BACKDROP_HILLS_DEPTH, BACKDROP_HILLS_LEN_M, BACKDROP_HILLS_PX_PER_M, BACKDROP_HILLS_TEX_KEY, BACKDROP_ZONE_DEPTH, BACKDROP_ZONE_FADE_MS, BACKDROP_ZONE_GRID_M,
   BACKDROP_ZONE_RADAR_NEAR_M, BACKDROP_ZONE_TEX_PREFIX,
 } from '../config/backdrop-art-config';
 import { backdropZone, type BackdropZone } from '../core/backdrop-zone';
 import { landBehind, type LandLine } from '../core/strait-geometry';
+import { landEnd } from './coast-fx';
 
 type Pt = { readonly x: number; readonly y: number };
 /** 世界から読む物（MissionWorld がそのまま満たす） */
@@ -38,6 +40,8 @@ export class BackdropFx {
   private readonly images: (Phaser.GameObjects.Image | null)[] = [];
   private readonly alpha: Float64Array;
   private readonly hills: Phaser.GameObjects.Blitter | null = null;
+  /** 海域の縁の外へ続いて溶ける丘（assets/land-beyond） */
+  private readonly ends: Phaser.GameObjects.Image[] = [];
   /** 見せている艦の添字（-1 はなし）と、α を替えている途中か */
   shown = -1;
   private fading = false;
@@ -55,12 +59,17 @@ export class BackdropFx {
       const bl = scene.add.blitter(0, height, BACKDROP_HILLS_TEX_KEY).setDepth(BACKDROP_HILLS_DEPTH).setScale(1 / BACKDROP_HILLS_PX_PER_M);
       const tex = scene.textures.get(BACKDROP_HILLS_TEX_KEY);
       const P = BACKDROP_HILLS_LEN_M;
-      for (let x = -coast.landM, k = 0; x < width + coast.landM; x += P, k++) {
-        const w1 = Math.min(P, width + coast.landM - x);
-        const name = w1 === P ? '__BASE' : `c${Math.round(w1)}`;
-        if (w1 !== P && !tex.has(name)) tex.add(name, 0, 0, 0, w1 * BACKDROP_HILLS_PX_PER_M, tex.source[0]!.height);
-        bl.create(x * BACKDROP_HILLS_PX_PER_M, 0, name).setFlip(k % 2 === 1 && w1 === P, false);
-      }
+      const K = BACKDROP_HILLS_PX_PER_M;
+      const tiles: LandTile[] = [];
+      for (let x = -coast.landM, k = 0; x < width; x += P, k++) tiles.push({ x, row: 0, cut: 0, w: P, flipX: k % 2 === 1 });
+      const { inner, outer } = splitTiles(extendTiles(tiles, P, true, true, width), width);
+      const frame = (t: LandTile): string => {
+        const name = `c${t.cut}-${t.w}`;
+        if (!tex.has(name)) tex.add(name, 0, t.cut * K, 0, t.w * K, tex.source[0]!.height);
+        return name;
+      };
+      for (const t of inner) bl.create(t.x * K, 0, frame(t)).setFlip(t.flipX, false);
+      for (const p of outer) this.ends.push(landEnd(scene.add.image(p.x, height, BACKDROP_HILLS_TEX_KEY, frame(p)), p, false).setScale(1 / K).setDepth(BACKDROP_HILLS_DEPTH));
       this.hills = bl;
     }
     for (let i = 0; g && bd && i < g.ships.length; i++) {
@@ -126,6 +135,7 @@ export class BackdropFx {
 
   destroy(): void {
     this.hills?.destroy();
+    for (const e of this.ends) e.destroy();
     for (let i = 0; i < this.images.length; i++) {
       this.images[i]?.destroy();
       if (this.images[i]) removeBackdropZoneTexture(this.scene, BACKDROP_ZONE_TEX_PREFIX + i);

@@ -180,17 +180,24 @@ function paintMine(scene: Phaser.Scene): void {
   });
 }
 
-/** 水路のブイ: p0 赤（左舷）・p1 緑（右舷）。泡に洗われる浮きと、白い帯・頂の灯の籠 */
+/** 水路のブイ: p0 赤（左舷）・p1 緑（右舷）。白い太い輪と色の円（引いた画面でも、どちらの舷か一目で分かる）に、丸みの光と陰・頂の暗い灯の籠・海に落ちる影 */
 function paintBuoy(scene: Phaser.Scene): void {
   const c = BUOY_TEX_UNITS / 2;
+  const R = BUOY_R + BUOY_RIM;
   paintUnits(scene, RESCUE_TEX_BUOY, BUOY_TEX_UNITS, 2, (ctx, f) => {
     const col = f === 0 ? BUOY_RED : BUOY_GREEN;
-    soft(ctx, c + 1.1, c + 1.4, BUOY_R * 1.32, 0x06101a, 0.6);
-    soft(ctx, c, c, BUOY_R + BUOY_RIM * 1.9, 0xf2f8fc, 0.6);
-    ball(ctx, c, c, BUOY_R, col, 0.35, 0.55);
-    disc(ctx, c, c, BUOY_R * 0.66, css(0xf4f6f4, 0.95));
-    ball(ctx, c, c, BUOY_R * 0.5, col, 0.5, 0.35);
-    ball(ctx, c, c, BUOY_R * 0.2, 0x3a3a3a, 0.6, 0.4);
+    soft(ctx, c + 0.9, c + 1.1, R * 1.1, 0x06101a, 0.75);
+    disc(ctx, c, c, R, css(0xf8fbfd));
+    disc(ctx, c, c, BUOY_R + 0.12, tone(col, -0.35));
+    disc(ctx, c, c, BUOY_R - 0.25, css(col));
+    // 左上の光と右下の陰（色の円は塗りつぶしのまま＝赤と緑が濁らない）
+    const g = ctx.createRadialGradient(c - 2.4, c - 2.8, 0.4, c, c, BUOY_R);
+    g.addColorStop(0, 'rgba(255,255,255,0.42)');
+    g.addColorStop(0.42, 'rgba(255,255,255,0)');
+    g.addColorStop(0.7, 'rgba(0,0,0,0)');
+    g.addColorStop(1, 'rgba(0,0,0,0.3)');
+    disc(ctx, c, c, BUOY_R - 0.25, g);
+    ball(ctx, c, c, BUOY_R * 0.32, 0x23262a, 0.5, 0.5);
   });
 }
 

@@ -11,7 +11,7 @@ import { FX_DEPTH } from '../config/fx-depth-config';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS, artImageScale } from '../config/game-config';
 import { LANDING_TEXT_HYST_PX } from '../config/landing-config';
 import {
-  ESCORT_LABEL_FONT_PX, ESCORT_LABEL_OFFSET_M, ESCORT_TEXT_COLOR, MUZZLE_FLASH_LIFETIME_S, MUZZLE_FLASH_SCALE, SEARCHLIGHT_ALPHA, SEARCHLIGHT_TEX_LENGTH_UNITS, SPLASH_SCALE_MISS, hudTextStyle,
+  ESCORT_LABEL_FONT_PX, ESCORT_LABEL_OFFSET_M, ESCORT_TEXT_COLOR, MUZZLE_FLASH_LIFETIME_S, MUZZLE_FLASH_SCALE, SEARCHLIGHT_ALPHA, SEARCHLIGHT_TEX_LENGTH_UNITS, SPLASH_SCALE_MISS, hudMarkStyle,
 } from '../config/ui-config';
 import type { AllyDestroyerParams } from '../core/ally-destroyer-data';
 import type { MountPoint } from '../core/gun-mounts';
@@ -70,7 +70,7 @@ export class AllyDestroyerView {
     const halfY = (this.sprite.displayHeight / 2) * Math.abs(Math.cos(h)) + (this.sprite.displayWidth / 2) * Math.abs(Math.sin(h));
     this.labelX = p.x;
     this.labelY = allyShipLabelYs(p.y, halfY, ESCORT_LABEL_OFFSET_M, 0).labelY;
-    this.label = scene.add.text(this.labelX, this.labelY, isEn() ? landingNameEn(p.labelJa) : p.labelJa, hudTextStyle(ESCORT_LABEL_FONT_PX, ESCORT_TEXT_COLOR)).setOrigin(0.5, 1).setDepth(DEPTH.destroyer);
+    this.label = scene.add.text(this.labelX, this.labelY, isEn() ? landingNameEn(p.labelJa) : p.labelJa, hudMarkStyle(ESCORT_LABEL_FONT_PX, ESCORT_TEXT_COLOR)).setOrigin(0.5, 1).setDepth(DEPTH.destroyer);
     // 探照灯: 光源（テクスチャの下端）を艦の位置に。角度 0 で北へ伸びる（敵の駆逐艦の systems/enemy-fire と同じ絵・倍率・濃さ）
     this.beam = scene.add
       .image(p.x, p.y, TEXTURE_KEYS.searchlight)

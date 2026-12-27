@@ -36,24 +36,6 @@ export const AIRCRAFT_SHADOW_SCALE = 0.92;
 /** どの種類も翼幅 ≥ 箱の幅 × この割合（見張りで「十字」に読める） */
 export const AIRCRAFT_ART_MIN_SPAN_SHARE = 0.8;
 
-/** 機の絵の乱れの乱数の種（絵だけ。ゲームの乱数とは別） */
-export const ART_SEED_AIRCRAFT = 7201;
-
-/** 縁の明るい帯（リム。単位）。機は胴が細い（幅 6〜7 単位）ので艦の 1.5 より細い 1.2（k 1.09 で 1.3 px） */
-export const AIRCRAFT_RIM_UNITS = 1.2;
-/** 細部（風防・発動機・フロート・尾翼の垂直板）の最小の大きさ（単位。R17） */
-export const AIRCRAFT_DETAIL_MIN_UNITS = 2;
-/** 風防の幅（単位）と前の明るい帯（単位）。プロペラの円の α。逆ガルの折れの明るい線の幅（単位）と α */
-export const AIRCRAFT_CANOPY_W = 3;
-export const AIRCRAFT_WINDSHIELD_UNITS = 2;
-export const AIRCRAFT_PROP_ALPHA = 0.28;
-export const AIRCRAFT_GULL_LINE_W = 2;
-export const AIRCRAFT_GULL_LINE_ALPHA = 0.85;
-/** 発動機のナセル（翼の前縁の前 3 単位から後ろへ 12 単位・幅 4）と、翼端の小フロート（幅 3・長さ 6・翼端から 3.5 内）、垂直尾翼の板（幅 2・長さ 5） */
-export const AIRCRAFT_NACELLE = { ahead: 3, len: 12, w: 4 } as const;
-export const AIRCRAFT_TIP_FLOAT = { w: 3, len: 6, inset: 3.5 } as const;
-export const AIRCRAFT_FIN = { w: 2, len: 5 } as const;
-
 /**
  * 主翼（平面形）: y＝前縁の付け根（長さの割合）・span＝翼幅（単位。≥ 箱 × AIRCRAFT_ART_MIN_SPAN_SHARE）・root／tip＝付け根と翼端の翼弦（単位）・
  * sweep＝翼端の前縁の後退（単位）・tipRound＝翼端の丸み（面取りの単位。0 で角ばる＝F6F）・gull＝逆ガルの折れ [中心からの x, 折れでの前縁の下がり]（F4U だけ）
@@ -141,7 +123,8 @@ export const AIRCRAFT_ART_LAYOUTS: Readonly<Record<AircraftArtShape, AircraftArt
 
 /**
  * ブラックキャット（PBY-5。assets/ally-tier-art。翼幅 63.4 × 長さ 39 単位の箱）: 高い位置の長い翼（中央はまっすぐ・外は細る）・翼の前縁の 2 発・細い艇体・胴の両脇の銃座のふくらみ [位置, 横の半径, 縦の半径]。
- * 明るさの倍は夜の暗い塗装（ユーザーの言葉 2026-12-18「黒色でとても見づらいです。見えるようにしてください」＝真っ黒にはせず暗い灰青・縁は味方の青い細い光）
+ * 実物の塗装は黒だが、明るい灰青の胴と淡い氷灰の縁で描く（ユーザーの言葉 2026-12-18「黒色でとても見づらいです。見えるようにしてください」。v0.13.15 で一度暗い青にすると、照らされた青い波の上でまた見えなくなった）。
+ * 色は config/relief-art-config の NIGHT_PLANE_COLOR・RIM_LOOKS.nightPlane
  */
 export const BLACK_CAT_LAYOUT: AircraftArtLayout = {
   fuselage: [[0, 1.6], [0.07, 2.7], [0.3, 3.1], [0.55, 3], [0.72, 2], [0.9, 1.2], [1, 0.8]],
@@ -149,7 +132,7 @@ export const BLACK_CAT_LAYOUT: AircraftArtLayout = {
   tail: [0.85, 18, 4], fins: 'single', canopy: [0.13, 0.26], nacelles: [5.6], propR: 0, centerFloat: null, twinFloats: null, tipFloats: false,
 };
 export const BLACK_CAT_BLISTER: readonly [number, number, number] = [0.62, 1.5, 2.3];
-export const BLACK_CAT_DARK = 0.6;
+export const BLACK_CAT_DARK = 1;
 
 /**
  * 落ちていく爆弾（systems/bomb-fall）: 離れた時と着く時の長さ m（真上から＝高いほど大きく見える）・持ち主の輪の大きさが何倍になるか（落ち具合を絵の大きさから読む）・

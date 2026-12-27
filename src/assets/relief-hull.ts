@@ -21,6 +21,8 @@ export interface HullSpec {
   /** 甲板の素材: deck は全体・zone の内は木の板 */
   readonly deck: DeckStyle;
   readonly plankZone: readonly [number, number] | null;
+  /** 甲板の縁の溝の暗さ（明るさの倍。省けば 0.6。白い自艇は浅く＝縁の灰色の帯で艇が鼠色に見えない） */
+  readonly gutter?: number;
 }
 
 /** 位置 y の甲板の高さ（中心線の丸みは除く） */
@@ -108,6 +110,7 @@ export function carveHull(F: ReliefField, h: HullSpec, dist: Float32Array): void
   const near = 5 * inset; // 船体のすぐ外の、輪郭の式のまま書く幅
   const base: DeckStyle = h.deck;
   const zone = h.plankZone;
+  const gutter = h.gutter ?? 0.6;
   for (let j = 0; j < rows; j++) {
     const hwO = out[j]!;
     const y = (j + 0.5 - pad) / d;
@@ -155,7 +158,7 @@ export function carveHull(F: ReliefField, h: HullSpec, dist: Float32Array): void
       const u = dx / Math.max(1, hwD);
       // 大きなむら（踏まれた所・潮の跡）と、縁の水はけの溝
       let v = 0.84 + 0.32 * deckNoise(x * 0.25 + 11, y * 0.1);
-      if (dD < h.sideW + 0.8) v *= 0.6 + (0.4 * Math.max(0, dD - h.sideW)) / 0.8;
+      if (dD < h.sideW + 0.8) v *= gutter + ((1 - gutter) * Math.max(0, dD - h.sideW)) / 0.8;
       const z = zd + h.camber * (1 - u * u);
       let style = base;
       if (zone) {

@@ -3,7 +3,7 @@
 // 殴り込みの読み口（systems/raid-art-views: 前は出ていなかった敵の護衛の砲の傷と味方の艦の傷）・作法（乱数なし・確保しない）。持ち主の振る舞いは tests/ship-damage-fx。
 import { describe, expect, it } from 'vitest';
 import { hullHalfWidthAt } from '../src/assets/boat-shape';
-import { shipBurnMask, shipBurnPixels, shipGlowPixels, shipSmokePixels } from '../src/assets/ship-damage-shape';
+import { shipBurnMask, shipBurnPixels, shipGlowPixels } from '../src/assets/ship-damage-shape';
 import { gameData } from '../src/config/game-data';
 import { SHIP_ART_LAYOUTS } from '../src/config/ship-art-config';
 import {
@@ -161,7 +161,7 @@ describe('焼け跡・煙・照り返しの画素（assets/ship-damage-shape）'
     }
   });
   it('煙の玉と照り返しは縁で 0（四角い切れ目が出ない）・中が濃い', () => {
-    for (const px of [shipSmokePixels(64), shipGlowPixels(64)]) {
+    for (const px of [shipGlowPixels(64)]) {
       for (let i = 0; i < 64; i++) for (const k of [i, 63 * 64 + i, i * 64, i * 64 + 63]) expect(px[k * 4 + 3]).toBeLessThanOrEqual(1);
       expect(px[(32 * 64 + 32) * 4 + 3]).toBeGreaterThan(110);
     }

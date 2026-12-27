@@ -14,7 +14,7 @@ import {
   LEAD_MARKER_TIME_DY,
   LEAD_MARKER_TIME_PX,
   LEAD_MARKER_TINT,
-  hudTextStyle,
+  hudMarkStyle,
 } from '../config/ui-config';
 import type { BoatState } from '../core/boat-motion';
 import { interceptHeadingDeg, velocityFromHeading } from '../core/torpedo-solver';
@@ -59,7 +59,7 @@ export class LeadMarker {
       .setAlpha(LEAD_MARKER_ALPHA)
       .setDepth(FX_DEPTH.mark)
       .setVisible(false);
-    this.time = showTime ? scene.add.text(0, 0, '', hudTextStyle(LEAD_MARKER_TIME_PX, LEAD_MARKER_TIME_COLOR)).setOrigin(0.5, 1).setAlpha(LEAD_MARKER_ALPHA).setDepth(FX_DEPTH.mark).setVisible(false) : null;
+    this.time = showTime ? scene.add.text(0, 0, '', hudMarkStyle(LEAD_MARKER_TIME_PX, LEAD_MARKER_TIME_COLOR)).setOrigin(0.5, 1).setAlpha(LEAD_MARKER_ALPHA).setDepth(FX_DEPTH.mark).setVisible(false) : null;
   }
 
   private hide(): void {

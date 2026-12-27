@@ -1,9 +1,11 @@
 // 大きい艦（戦艦）と殴り込みの旗艦の最期（v0.13.16。持ち主は systems/sink-fx）: 爆発が船体を走る（0〜0.8 秒）→ 一番大きい爆発と周りの 3 つ・遠くまで照る海・広がる衝撃のうねり（0.9 秒）→ 折れて沈む間の不揃いな誘爆（1.2〜7 秒）
 // → 沈み切った所に広く湧く泡。弾薬庫の誘爆の火の柱（explosion-fx の pillar）は使わない＝きのこの柱は「弾薬庫が誘爆」の印のまま（大和型に弾薬庫の規則は無い＝ユーザーの決め）。
 // 音は足さない（沈没の段の 2 次の爆発の音は sink-fx が前と同じ秒に鳴らす）。§7: 確保は constructor だけ。乱数は絵だけ。
+import { GUN_SHOCK_TINT, LIGHT_BLAST, SMOKE_OIL } from '../config/fire-art-config';
 import {
-  CAPITAL_BOIL_BEAMS, CAPITAL_BOIL_S, CAPITAL_EXTRA_S, CAPITAL_LIGHT_M, CAPITAL_MAIN_BEAMS, CAPITAL_MAIN_S, CAPITAL_SHOCK_M, CAPITAL_WALK, CAPITAL_WALK_BEAMS, CAPITAL_WALK_GAP_S, GUN_SHOCK_TINT, LIGHT_BLAST, SINK_REF_BEAM_M, SMOKE_OIL,
-} from '../config/fire-art-config';
+  CAPITAL_BOIL_BEAMS, CAPITAL_BOIL_S, CAPITAL_EXTRA_S, CAPITAL_LIGHT_M, CAPITAL_MAIN_BEAMS, CAPITAL_MAIN_S, CAPITAL_SHOCK_M, CAPITAL_WALK, CAPITAL_WALK_BEAMS, CAPITAL_WALK_GAP_S,
+  SINK_REF_BEAM_M,
+} from '../config/sink-art-config';
 import type { SeededRng } from '../core/rng';
 import type { ExplosionFx } from './explosion-fx';
 import { WIND_X, WIND_Y } from './fire-kit';

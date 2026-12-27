@@ -1,9 +1,9 @@
-// 艦と艇を照らす光の表（systems/ship-lights）と自動の切り下げ（ship-light-quality）: 橙の光 8 つと冷たい光 4 つを近くて強い順に・数の境で濃さがなめらかに 0 へ・遠い光は渡さない・任務の終わりで空・
-// 船体に当たらない光だけを LightFx の玉が代わる・遅い時だけ焼いた絵へ（艦の無い画面でも同じだけ遅い端末では替えない）。絵だけ＝乱数も世界も使わない。
-import { beforeEach, describe, expect, it } from 'vitest';
-import { HULL_LAMPS, SHIP_LIGHT_COOL, SHIP_LIGHT_EASE, SHIP_LIGHT_MAX, SHIP_LIGHT_WARM, STEP_DOWN_MS, STEP_DOWN_S } from '../src/config/ship-light-config';
+// 艦と艇を照らす光の表（systems/ship-lights）: 橙の光 8 つと冷たい光 4 つを近くて強い順に・数の境で濃さがなめらかに 0 へ・遠い光は渡さない・任務の終わりで空・
+// 船体に当たらない光だけを LightFx の玉が代わる。絵の重さの段 1 からは数を減らす。絵だけ＝乱数も世界も使わない。
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { HULL_LAMPS, SHIP_LIGHT_COOL, SHIP_LIGHT_EASE, SHIP_LIGHT_MAX, SHIP_LIGHT_WARM, GFX_FEW_LIGHTS } from '../src/config/ship-light-config';
 import { LIGHT_KIND } from '../src/systems/light-slots';
-import { ShipLightQuality } from '../src/systems/ship-light-quality';
+import { gfxLevel } from '../src/systems/gfx-level';
 import { LIGHT_COL, LIGHT_DIR, LIGHT_POS, LIGHT_STATE, shipDay, shipLightOffer, shipLightShare, shipLightsBegin, shipLightsEnd, shipLightsReset } from '../src/systems/ship-lights';
 
 const on = (i: number): boolean => LIGHT_COL[i * 4]! + LIGHT_COL[i * 4 + 1]! + LIGHT_COL[i * 4 + 2]! > 0;
@@ -81,25 +81,16 @@ describe('船体を照らす光の表', () => {
   });
 });
 
-describe('自動の切り下げ', () => {
-  const run = (q: ShipLightQuality, ms: number, ships: number, s: number): void => { for (let t = 0; t < s * 1000; t += ms) q.frame(ms, ships); };
-  it('艦の出ている間だけ遅い（境を超えて 3 秒）なら焼いた絵へ・ふつうの速さなら替えない', () => {
-    const ok = new ShipLightQuality();
-    run(ok, 16.7, 0, 2);
-    run(ok, 17, 12, 60);
-    expect(ok.flat).toBe(false);
-    const slow = new ShipLightQuality();
-    run(slow, 16.7, 0, 2);
-    run(slow, STEP_DOWN_MS * 1.5, 12, STEP_DOWN_S - 0.5);
-    expect(slow.flat).toBe(false);
-    run(slow, STEP_DOWN_MS * 1.5, 12, 6);
-    expect(slow.flat).toBe(true);
-  });
-  it('艦の無い画面でも同じだけ遅い端末（低電力の 30 コマ）では替えない・裏へ回った 1 コマは数えない', () => {
-    const q = new ShipLightQuality();
-    run(q, 33.4, 0, 3);
-    run(q, 34, 12, 30);
-    q.frame(5000, 12);
-    expect(q.flat).toBe(false);
+describe('絵の重さの段（systems/gfx-level）', () => {
+  afterEach(() => Object.assign(gfxLevel, { level: 0, detail: 1, plain: 0, forced: false }));
+  it('段 1 からは、橙と冷たい光を少しだけ渡す（強い順のまま）', () => {
+    gfxLevel.force(1);
+    shipLightsBegin(0, 0, 1000);
+    for (let i = 0; i < 12; i++) warm(20, 1 + i);
+    for (let i = 0; i < 6; i++) cool(60, 0.2 - i * 0.02);
+    shipLightsEnd(DT);
+    expect(count(0, SHIP_LIGHT_WARM)).toBe(GFX_FEW_LIGHTS[0]);
+    expect(count(SHIP_LIGHT_WARM, SHIP_LIGHT_MAX)).toBeLessThanOrEqual(GFX_FEW_LIGHTS[1]);
+    expect(LIGHT_COL[0]).toBe(12);
   });
 });

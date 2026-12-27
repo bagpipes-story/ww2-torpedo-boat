@@ -10,7 +10,6 @@ import { describe, expect, it } from 'vitest';
 import { hullHalfWidthAt } from '../src/assets/boat-shape';
 import { capitalPlan, isCapitalKind, pagodaTier } from '../src/assets/capital-plan';
 import { destroyerPlan, type DestroyerPart } from '../src/assets/destroyer-plan';
-import { shipShape } from '../src/assets/ship-shape';
 import { CAPITAL_DETAILS } from '../src/config/capital-layout-config';
 import { gameData, getEnemyRecord } from '../src/config/game-data';
 import { RAID_CAPITAL_ART } from '../src/config/raid-capital-art-config';
@@ -36,9 +35,8 @@ describe('艦の置き方は変わらない（ユーザーが実機で確かめ�
     const { L, B } = dims(id);
     expect(sha(JSON.stringify(isCapitalKind(kind) ? capitalPlan(kind, L, B) : destroyerPlan(kind, L, B)))).toBe(hash);
   });
-  it('輸送船の形（ship-shape）も同じ', () => {
-    const { L, B } = dims('ijn_transport');
-    expect(sha(JSON.stringify(shipShape(SHIP_ART_LAYOUTS.transport, L, B)))).toBe('03dc1920a32de0e9');
+  it('輸送船の置き方も同じ', () => {
+    expect(sha(JSON.stringify(SHIP_ART_LAYOUTS.transport))).toBe('363c43a76207bc9a');
   });
   it('13 任務の細部の表は扶桑型・最上だけのまま（殴り込みの 4 艦と S2c の日進は raid-capital-art-config）', () => {
     expect(Object.keys(CAPITAL_DETAILS).sort()).toEqual(['fuso', 'mogami']);

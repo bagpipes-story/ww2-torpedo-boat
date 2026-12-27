@@ -3,14 +3,34 @@
 // §7: 確保は constructor だけ。puff・update は書くだけ。乱数は絵だけ（呼ぶ側の rng）。
 import type Phaser from 'phaser';
 import { SMOKE_FRAMES } from '../assets/fire-atlas';
-import { FIRE_TEX_B, SMOKE_BODY, SMOKE_FIELD_POOL, SMOKE_GUN, SMOKE_KINDS, SMOKE_N, SMOKE_PX, SMOKE_TINT_SHARE, WIND_DEG, WIND_MPS } from '../config/fire-art-config';
+import { mixRgb } from '../assets/sea-shape';
+import {
+  FIRE_TEX_B, SMOKE_BODY, SMOKE_DAY_ALPHA, SMOKE_DAY_FROM, SMOKE_DAY_SHARE, SMOKE_DAY_TINT, SMOKE_FIELD_POOL, SMOKE_GUN, SMOKE_KINDS,
+  SMOKE_LIT_STEPS, SMOKE_LIT_TINT, SMOKE_N, SMOKE_PX, SMOKE_THIN, SMOKE_TINT_SHARE, WIND_DEG, WIND_MPS,
+} from '../config/fire-art-config';
 import { FX_DEPTH } from '../config/fx-depth-config';
 import type { SeededRng } from '../core/rng';
 import { FireView } from './fire-view';
+import { litProbeOf } from './sea-light';
+import { shipDay } from './ship-lights';
 
 const DEG = Math.PI / 180;
 /** 半径 1 m の玉の絵の倍 */
 export const SMOKE_PER_M = 1 / (SMOKE_PX * SMOKE_BODY);
+
+/** 昼の煙の色の並び（作る時に 1 回）と、今が昼か */
+export const dayTints = (tints: readonly number[]): readonly number[] => tints.map((c) => mixRgb(c, SMOKE_DAY_TINT, SMOKE_DAY_SHARE));
+export const smokeByDay = (): boolean => shipDay.t > 0.5;
+const DAY_KINDS = SMOKE_KINDS.map((k) => dayTints(k.tints));
+/** 種類 × 照らされた段 × 年の色（作る時に 1 回） */
+const LIT_KINDS = SMOKE_KINDS.map((k) => Array.from({ length: SMOKE_LIT_STEPS + 1 }, (_, q) => k.tints.map((c) => mixRgb(c, SMOKE_LIT_TINT, ((k.cool ?? 0) * q) / SMOKE_LIT_STEPS))));
+/** 風下の向き（絵の横の軸から。ラジアン） */
+const LEE = (WIND_DEG - 90) * DEG;
+/** 照らされているかを読むのは、玉ごとにこのコマ数に 1 回 */
+const LIT_EVERY = 12;
+const lamp = new Float32Array(4);
+/** 砲の煙か（混み合う時は出さない・先に使い直す） */
+const ofGun = (kind: number): boolean => kind === SMOKE_GUN || kind === SMOKE_THIN;
 
 /** 煙の玉の年の割合 u → コマ（生まれてすぐは締まった玉・後半でちぎれる） */
 export function smokeFrame(u: number): number {
@@ -42,10 +62,14 @@ export class SmokeField {
   private readonly life: Float32Array;
   private readonly frame: Int8Array;
   private readonly tint: Int8Array;
+  /** 下の海が照らされている割合（読んだ値と、なめらかに追う値） */
+  private readonly litTo: Float32Array;
+  private readonly lit: Float32Array;
+  private turn = 0;
   /** まだ濃く見えている玉を使い直した回数（測り） */
   cut = 0;
 
-  constructor(scene: Phaser.Scene, readonly n = SMOKE_FIELD_POOL, readonly view = new FireView(scene)) {
+  constructor(private readonly scene: Phaser.Scene, readonly n = SMOKE_FIELD_POOL, readonly view = new FireView(scene)) {
     this.age = new Float32Array(n).fill(Infinity);
     this.kind = new Uint8Array(n);
     this.form = new Uint8Array(n);
@@ -57,6 +81,8 @@ export class SmokeField {
     this.life = new Float32Array(n);
     this.frame = new Int8Array(n);
     this.tint = new Int8Array(n);
+    this.litTo = new Float32Array(n);
+    this.lit = new Float32Array(n);
     for (let i = 0; i < n; i++) this.imgs.push(scene.add.image(0, 0, FIRE_TEX_B, SMOKE_FRAMES[0]![0]).setDepth(FX_DEPTH.fieldSmoke).setVisible(false));
   }
 
@@ -80,7 +106,9 @@ export class SmokeField {
     this.life[i] = k.lifeS * rng.nextRange(0.85, 1.15);
     this.frame[i] = -1;
     this.tint[i] = -1;
-    this.imgs[i]!.setRotation(rng.nextRange(-0.5, 0.5)).setFlipX(rng.next() < 0.5).setVisible(false);
+    this.lit[i] = -1;
+    const turn = rng.nextRange(-0.5, 0.5);
+    this.imgs[i]!.setRotation(k.long ? LEE + turn * 0.3 : turn + (k.under ? Math.PI : 0)).setFlipX(rng.next() < 0.5).setVisible(false);
   }
 
   /** 空いた玉。無ければ、大砲の煙は出さず（−1）、ほか（爆発・油・蒸気）は一番年を取った大砲の煙を、それも無ければ一番年を取った玉を使い直す */
@@ -89,18 +117,21 @@ export class SmokeField {
     let most = -1;
     for (let i = 0; i < this.n; i++) {
       if (this.age[i] === Infinity) return i;
-      const u = this.age[i]! / this.life[i]! + (this.kind[i] === SMOKE_GUN ? 1 : 0);
+      const u = this.age[i]! / this.life[i]! + (ofGun(this.kind[i]!) ? 1 : 0);
       if (u > most) {
         most = u;
         best = i;
       }
     }
-    if (kind === SMOKE_GUN) return -1;
+    if (ofGun(kind)) return -1;
     if (most < 0.7) this.cut++;
     return best;
   }
 
   update(dt: number): void {
+    const day = smokeByDay();
+    const probe = day ? null : litProbeOf(this.scene);
+    this.turn = (this.turn + 1) % LIT_EVERY;
     for (let i = 0; i < this.n; i++) {
       if (this.age[i] === Infinity) continue;
       const a = this.age[i]! + dt;
@@ -114,21 +145,31 @@ export class SmokeField {
         continue;
       }
       const k = SMOKE_KINDS[this.kind[i]!]!;
-      const f = smokeFrame(u);
+      const from = Math.max(k.from ?? 0, day ? SMOKE_DAY_FROM : 0);
+      const f = smokeFrame(from + (1 - from) * u);
       if (f !== this.frame[i]) {
         this.frame[i] = f;
         img.setFrame(SMOKE_FRAMES[this.form[i]!]![f]!, false, false);
       }
-      const c = Math.min(k.tints.length - 1, Math.floor((u / SMOKE_TINT_SHARE) * k.tints.length));
-      if (c !== this.tint[i]) {
-        this.tint[i] = c;
-        img.setTint(k.tints[c]!);
-      }
-      const r = smokeRadius(u, k.r0, k.r1) * this.r[i]!;
       const x = this.x[i]! + this.vx[i]! * a;
       const y = this.y[i]! + this.vy[i]! * a;
-      const seen = this.view.count(x, y, r); // 画面の外の玉は隠す（年は進む）
-      img.setPosition(x, y).setScale(r * SMOKE_PER_M).setAlpha(smokeAlpha(u, k.alpha));
+      if (k.cool && (this.lit[i]! < 0 || i % LIT_EVERY === this.turn)) {
+        lamp[2] = 0;
+        probe?.(x, y, 0, lamp);
+        this.litTo[i] = lamp[2]!;
+      }
+      const l = k.cool ? (this.lit[i]! < 0 ? this.litTo[i]! : this.lit[i]! + (this.litTo[i]! - this.lit[i]!) * Math.min(1, dt * 5)) : 0;
+      this.lit[i] = l;
+      const c = Math.min(k.tints.length - 1, Math.floor((u / SMOKE_TINT_SHARE) * k.tints.length));
+      const q = Math.round(l * SMOKE_LIT_STEPS);
+      if (c + q * 16 !== this.tint[i]) {
+        this.tint[i] = c + q * 16;
+        img.setTint(day ? DAY_KINDS[this.kind[i]!]![c]! : LIT_KINDS[this.kind[i]!]![q]![c]!);
+      }
+      const r = smokeRadius(u, k.r0, k.r1) * this.r[i]!;
+      const wide = k.long ? 1 + (k.long - 1) * Math.min(1, u * 1.6) : 1;
+      const seen = this.view.count(x, y, r * wide); // 画面の外の玉は隠す（年は進む）
+      img.setPosition(x, y).setScale(r * SMOKE_PER_M * wide, r * SMOKE_PER_M / Math.sqrt(wide)).setAlpha(smokeAlpha(u, k.alpha) * (day ? SMOKE_DAY_ALPHA : 1 - 0.45 * (k.cool ?? 0) * l));
       if (seen !== img.visible) img.setVisible(seen);
     }
   }

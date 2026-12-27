@@ -1,5 +1,5 @@
 // v0.7.0 S1（アートと音①：コードで描く絵）: 艇の絵の形（Phaser に依らない）。boat-art-config の置き方（割合）を世界単位の輪郭と部品の並びにする。
-// 艇首が上（y 0）・原点はテクスチャの左上（艇の中心線は x = B/2）。assets/boat-art が ArtPen で描き、tests/boat-art が形の決まり（輪郭は矩形の内・艇首が上の中央・
+// 艇首が上（y 0）・原点はテクスチャの左上（艇の中心線は x = B/2）。絵は assets/relief-boat が同じ置き方の表から描き、tests/boat-art が形の決まり（輪郭は矩形の内・艇首が上の中央・
 // 艇尾の幅・部品は縁から内・細部 ≥ 2 単位＝R17）を確かめる。
 import {
   ART_DETAIL_MIN_UNITS, ART_RIM_UNITS, BOAT_ART_BOW_INSET_FACTOR, BOAT_ART_CENTER_ALPHA, BOAT_ART_CENTER_FROM, BOAT_ART_CENTER_HALF_W_OF_B, BOAT_ART_CENTER_TO,

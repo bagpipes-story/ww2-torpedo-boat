@@ -11,6 +11,8 @@ const JUMP = 7;
 /** 点を 1 つ置くたびに、新しい方からこの数の点を前後の中ほどへ寄せる割合（曲がりの角を丸める） */
 const RELAX_N = 10;
 const RELAX = 0.25;
+/** 沈み始めた船体の艦首の波が消える速さ（1 秒に減る強さ） */
+const SINK_CALM = 1.7;
 
 export class HullWater {
   readonly pts: Float32Array;
@@ -58,7 +60,7 @@ export class HullWater {
       this.turn += (want - this.turn) * Math.min(1, dt * 5);
       const c = step > 0.05 ? Math.max(-0.5, Math.min(0.5, (dh * DEG * this.beam) / step)) / this.beam : 0; // 船幅の 2 倍より小さい円にはしない
       this.bend += (c - this.bend) * Math.min(1, dt * 5);
-      this.k += (k - this.k) * Math.min(1, dt * 2.6); // 泡は速さに少し遅れて立つ・消える
+      if (!dead) this.k += (k - this.k) * Math.min(1, dt * 2.6); // 泡は速さに少し遅れて立つ・消える
     } else if (Number.isNaN(this.hd)) this.k = k;
     this.hd = st.headingDeg;
     this.x = nx;
@@ -67,7 +69,7 @@ export class HullWater {
     this.fy = -Math.cos(a);
     this.alpha = alpha;
     if (dead) {
-      this.k = 0; // 沈み始めた: 艇首の波も新しい泡も無し。残した航跡は年を取って薄れる
+      this.k = alpha > 0 ? Math.max(0, this.k - dt * SINK_CALM) : 0; // 沈み始めた: 新しい泡は無し。艦首の波は行き足と一緒に消える（1 コマで消すと、船体の光まで跳んで見えた）。残した航跡は年を取って薄れる
       return;
     }
     if (alpha <= 0) {

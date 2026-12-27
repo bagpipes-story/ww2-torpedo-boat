@@ -252,7 +252,8 @@ describe('作法の pin（Boot・world-visuals・mission-world・sea-fx・鍵）
     const wa = read('src/assets/water-art.ts');
     expect(wa).toContain('if (game.textures.exists(TEXTURE_KEYS.seaTile)) return false;'); // 海の面は起動の後の絵の列が少しずつ（v0.13.16）。海を描く画面は始めに残りを済ませる
     expect(wa).toContain('const px = yield* seaReliefWork(ART_SEED_SEA);');
-    for (const f of ['raid', 'mission', 'raid-menu']) expect(read(`src/scenes/${f}-scene.ts`), f).toMatch(/ {2}create\(\): void \{\n {4}ensureScreenArt\(this\.game\);/);
+    expect(read('src/ui/raid-menu-chart.ts')).toContain('seaReliefWait(scene.game, SEA_WAIT_MS)'); // 編成の画面は待たずに開き、海の面が焼けてから敷く
+    for (const f of ['raid', 'mission']) expect(read(`src/scenes/${f}-scene.ts`), f).toMatch(/ {2}create\(\): void \{\n {4}ensureScreenArt\(this\.game\);/);
     expect(art).toContain('tex.refresh();');
     expect(art).not.toMatch(/generateTexture|setSize\(/);
   });

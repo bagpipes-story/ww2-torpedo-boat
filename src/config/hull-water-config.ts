@@ -25,6 +25,10 @@ export interface HullWaterArt {
   /** 切れ端の広がり（泡の幅の倍 [始め, 年を取って増える分]）・泡の下の撫でられた明るい水の道（幅は泡の倍・濃さ。0 は無し） */
   readonly ragW: readonly [number, number];
   readonly slick: readonly [number, number];
+  /** 大きい艦だけ: 泡の塊（ほどけた泡と切れ端）の代わりに、長く続く平たい水の道を引く。濃さ [艇尾, 中ほど]・幅（船幅の倍 [艇尾, 広がり切り, 終わり]）・縁の波打ち。濃さ 0 は無し */
+  readonly ribbonA: readonly [number, number];
+  readonly ribbonW: readonly [number, number, number];
+  readonly sway: number;
   /** 斜めに開く波: 開く傾き（tan）[強さ 0, 強さ 1]・始まる所（艇尾から前へ、船の長さの割合）・薄れる距離 m・帯の幅 m [始め, 100 m 先]・濃さ */
   readonly armTan: readonly [number, number];
   readonly armFrom: number;
@@ -43,7 +47,7 @@ export interface HullWaterArt {
 
 const BOAT: HullWaterArt = {
   refMps: 20, rise: [0.4, 0.92], floor: 0.07, spacingM: 9, cap: 116, lifeS: [6.5, 10],
-  churnW: [1.1, 2.5], churnWide: 1.5, churnA: [0.72, 1], churnS: [1.1, 2.6], patternBeams: 24, ragW: [1.34, 0.5], slick: [1.5, 0.2],
+  churnW: [1.1, 2.5], churnWide: 1.5, churnA: [0.72, 1], churnS: [1.1, 2.6], patternBeams: 24, ragW: [1.34, 0.5], slick: [1.5, 0.2], ribbonA: [0, 0], ribbonW: [1, 1, 1], sway: 0.3,
   armTan: [0.32, 0.2], armFrom: 0.62, armFadeM: 200, armW: [10, 34], armA: 0.7,
   planes: true, sheetW: 2.5, sheetA: 1, gapM: 1.3, gapA: 0.78,
 };
@@ -52,14 +56,14 @@ export const HULL_WATER: Readonly<Record<'boat' | 'follower' | 'barge' | 'ship',
   follower: { ...BOAT, cap: 52, spacingM: 12, lifeS: [4, 6] },
   barge: {
     refMps: 5, rise: [0, 1], floor: 0.2, spacingM: 6, cap: 28, lifeS: [6, 6],
-    churnW: [0.9, 1.7], churnWide: 1, churnA: [0.6, 0.6], churnS: [1.4, 1.4], patternBeams: 12, ragW: [1.3, 0.4], slick: [1.5, 0.12],
+    churnW: [0.9, 1.7], churnWide: 1, churnA: [0.6, 0.6], churnS: [1.4, 1.4], patternBeams: 12, ragW: [1.3, 0.4], slick: [1.5, 0.12], ribbonA: [0, 0], ribbonW: [1, 1, 1], sway: 0.3,
     armTan: [0.34, 0.3], armFrom: 0.9, armFadeM: 60, armW: [5, 10], armA: 0.5,
     planes: false, sheetW: 0.42, sheetA: 0.6, gapM: 0.8, gapA: 0.5,
   },
   ship: {
-    refMps: 14, rise: [0.02, 0.8], floor: 0.12, spacingM: 22, cap: 68, lifeS: [26, 26],
-    churnW: [0.7, 1.85], churnWide: 1.1, churnA: [1.05, 1.15], churnS: [4.8, 6], patternBeams: 14, ragW: [1.08, 0.28], slick: [1.35, 0.42],
-    armTan: [0.3, 0.25], armFrom: 0.96, armFadeM: 420, armW: [22, 54], armA: 0.9,
+    refMps: 14, rise: [0.02, 0.8], floor: 0.12, spacingM: 26, cap: 72, lifeS: [34, 34],
+    churnW: [0.62, 1.02], churnWide: 1.1, churnA: [1.05, 1.15], churnS: [4, 5], patternBeams: 14, ragW: [1.08, 0.28], slick: [1.25, 0], ribbonA: [1, 0.72], ribbonW: [0.7, 1.3, 0.8], sway: 0.12,
+    armTan: [0.3, 0.25], armFrom: 0.96, armFadeM: 360, armW: [20, 38], armA: 0.95,
     planes: false, sheetW: 0.62, sheetA: 0.95, gapM: 1.6, gapA: 0.5,
   },
 };
@@ -93,5 +97,7 @@ export const GAP_MIN_PX = 1.6;
  */
 export const LIT_SHADOW_LEN: readonly [number, number, number] = [3, 130, 0.9];
 export const LIT_SHADOW_ALPHA = 0.72;
+/** 昼の光の中で、灯りの影を薄める割合 */
+export const LIT_SHADOW_DAY = 0.88;
 /** 船体の横幅を読む輪切りの数 */
 export const HULL_STATIONS = 15;

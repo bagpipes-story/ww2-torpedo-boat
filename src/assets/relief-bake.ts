@@ -43,6 +43,8 @@ function blur(src: Float32Array, w: number, h: number, r: number, tmp: Float32Ar
 export interface ReliefWork {
   readonly F: ReliefField;
   readonly dist: Float32Array;
+  /** 部品の根元の暗がりの倍（省けば 1） */
+  readonly crevice?: number;
   /** 上に載る物を置く残りの仕事（艦だけ。船体と分けて別のフレームで進められる） */
   readonly dress?: () => void;
 }
@@ -66,7 +68,7 @@ export function bakeRelief(work: ReliefWork): ReliefAtlas {
 }
 
 /** 焼く仕事の後半: 地の色・法線・遮りと、縮小の段 */
-export function bakeSurface({ F, dist }: ReliefWork, data: Uint8Array): ReliefAtlas {
+export function bakeSurface({ F, dist, crevice = 1 }: ReliefWork, data: Uint8Array): ReliefAtlas {
   const { w: rw, h: rh, d, z, m, c: col, alb } = F;
   const sw = rw >> 1;
   const sh = rh >> 1;
@@ -135,7 +137,7 @@ export function bakeSurface({ F, dist }: ReliefWork, data: Uint8Array): ReliefAt
       const n = p + (i & 1) * 2 - 1;
       const a1 = (r1[p]! * 0.75 + r1[n]! * 0.25 - zk) * 0.24;
       const a2 = (r2[p]! * 0.75 + r2[n]! * 0.25 - zk) * 0.05;
-      let ao = 1 - (a1 > 0 ? a1 : a1 * 0.3) - (a2 > 0 ? a2 : a2 * 0.24);
+      let ao = 1 - (a1 > 0 ? a1 * crevice : a1 * 0.3) - (a2 > 0 ? a2 * crevice : a2 * 0.24);
       ao = ao < 0.24 ? 0.24 : ao > 1.16 ? 1.16 : ao;
       let q = ao;
       if (mt >= MAT.hull && mt !== MAT.canvas) q *= grime[i >> 1]!;

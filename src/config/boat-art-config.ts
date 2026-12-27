@@ -33,21 +33,11 @@ export const ART_RIM_UNITS = 1.5;
 export const ART_DETAIL_MIN_UNITS = 2;
 /** これより幅の狭い艇（PT・Elco・T-38・T-14・H-38・大発）は側の暗い帯を描かない（R17。見張りで 1 px 未満になり船体を暗くするだけ） */
 export const ART_SIDE_BAND_MIN_BEAM_UNITS = 10;
-/** 細部の明暗は地の色から明るさ ± この割合まで（小艇）・暗い細部の面積は船体のこの割合まで */
-export const ART_DETAIL_LIGHTNESS_MAX = 0.2;
-export const ART_DARK_DETAIL_MAX_SHARE = 0.25;
 /** tint される鍵（艇の 5 枚）の色の彩度の上限（掛け算の tint で薄い青・暗い灰にきれいに変わる） */
 export const ART_TINTED_SATURATION_MAX = 0.12;
 
-/** 艇の絵の乱れの乱数の種（絵だけ。ゲームの乱数の系列とは別＝引く回数を変えない。陰の EVAC_ART_SEED と同じ考え） */
-export const ART_SEED_BOAT = 7001;
-
 /** 小艇の中間の色（発射管・架台・銃座の台。地より暗く暗い細部より明るい。小艇は平均の明るさを placeholder の −10% に保つため暗い detail は面で使わない） */
 export const PALETTE_PLAYER_MID = 0x909aa3;
-export const PALETTE_ENEMY_MID = 0xa66e6b;
-/** 艦の中間の色（発射管の台・単装砲の丸い台・機銃の台。S2a）: 敵の輸送船・味方 */
-export const PALETTE_TRANSPORT_MID = 0x9e8484;
-export const PALETTE_ALLY_MID = 0x6fa0cc;
 
 /** 艇の絵の形の種類（S1。spec §4.1）。boatTextureKey の id → 形。表に無い id（遊べない任務の艇）は既定 */
 // v0.8.5 S2（us_07。spec-v0850 §7 S2）: 初期の Higgins 78 ft（自艇 higgins78）と独 S ボート（S-100 級。敵の sboat＝tex-sboat。艇の id ではなく config/pt-look-data の鍵から描く）

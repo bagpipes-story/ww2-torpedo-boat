@@ -12,7 +12,7 @@ import { batteryAimDeg, turnToward } from '../assets/battery-shape';
 import { BATTERY_ART_FLASH_RADIUS_M, BATTERY_COLUMN_M, BATTERY_ART_FLASH_S, BATTERY_ART_SIZE_M, BATTERY_GUN_LEN_M, BATTERY_RECOIL_M, BATTERY_RECOIL_S, BATTERY_TURN_DPS } from '../config/blast-art-config';
 import { EXPLOSION_RING_RADIUS_UNITS } from '../assets/art-dims';
 import { ADD_DEPTH_STEP } from '../config/fx-art-config';
-import { hudTextStyle } from '../config/ui-config';
+import { hudMarkStyle } from '../config/ui-config';
 import {
   BATTERY_ARC_COLOR,
   BATTERY_ARC_FILL_ALPHA,
@@ -108,7 +108,7 @@ export class ShoreBattery {
     this.base = scene.add.image(p.x, p.y, TEXTURE_KEYS.shoreBattery).setDisplaySize(BATTERY_ART_SIZE_M * artScale, BATTERY_ART_SIZE_M * artScale).setDepth(DEPTH.destroyer);
     this.gun = scene.add.image(p.x, p.y, TEXTURE_KEYS.shoreGun).setPipeline(SHIP_LIGHT).setOrigin(0.5, gunOriginY).setScale(perPx * artScale).setDepth(DEPTH.destroyer + ADD_DEPTH_STEP);
     this.graphics = g;
-    this.label = scene.add.text(p.x, p.y + half + BATTERY_LABEL_GAP_M, pick(BATTERY_LABEL, BATTERY_LABEL_EN), hudTextStyle(BATTERY_LABEL_FONT_PX, BATTERY_LABEL_COLOR)).setOrigin(0.5, 0).setDepth(DEPTH.destroyer);
+    this.label = scene.add.text(p.x, p.y + half + BATTERY_LABEL_GAP_M, pick(BATTERY_LABEL, BATTERY_LABEL_EN), hudMarkStyle(BATTERY_LABEL_FONT_PX, BATTERY_LABEL_COLOR)).setOrigin(0.5, 0).setDepth(DEPTH.destroyer);
     for (let i = 0; i < BATTERY_SHELL_POOL_SIZE; i++) this.shellSprites.push(scene.add.image(0, 0, TEXTURE_KEYS.shell).setTint(BATTERY_SHELL_TINT).setScale(1 / RENDER_SCALE).setDepth(DEPTH.shell).setVisible(false));
     this.flash = scene.add.image(0, 0, TEXTURE_KEYS.muzzleFlash).setTint(BATTERY_SHELL_TINT).setScale((BATTERY_ART_FLASH_RADIUS_M * artScale) / EXPLOSION_RING_RADIUS_UNITS / RENDER_SCALE).setDepth(FX_DEPTH.muzzle).setVisible(false); // IP1b: 24 → 62 m・0.12 → 0.24 秒
   }

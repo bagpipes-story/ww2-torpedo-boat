@@ -1,8 +1,8 @@
 // 艦と艇を照らす光の、GPU へ渡す表（絵だけ。世界は読むだけ・乱数なし）。光の持ち主はほかの 2 つ＝火は systems/light-fx の枠・探照灯と照明弾は systems/sea-light の灯りの束で、systems/hull-lights が毎フレームここへ並べる
 // ＝同じ光が海と船体で違う所から来ない・同じ爆発が船体を 2 回照らさない。橙の光（火）は強い順に SHIP_LIGHT_WARM 個、冷たい光（探照灯・照明弾）は SHIP_LIGHT_COOL 個（数の取り合いで、探照灯に捕まった艇が爆発のたびに暗くならない）。
 // 数に入る・外れる境では、次に強い光との差で濃さを決める＝ぱっと消えない（SHIP_LIGHT_EASE）。Phaser を import しない（世界の試験が読める）。§7: 配列は 1 回だけ作り、毎フレームは書くだけ。
-import { SHIP_LIGHT_COOL, SHIP_LIGHT_EASE, SHIP_LIGHT_MAX, SHIP_LIGHT_WARM } from '../config/ship-light-config';
-import { shipLightQuality } from './ship-light-quality';
+import { GFX_FEW_LIGHTS, SHIP_LIGHT_COOL, SHIP_LIGHT_EASE, SHIP_LIGHT_MAX, SHIP_LIGHT_WARM } from '../config/ship-light-config';
+import { gfxLevel } from './gfx-level';
 
 /** 艦と艇の絵の持ち主が setPipeline に渡す名（描画の側は ship-light-pipeline） */
 export const SHIP_LIGHT = 'ShipLight';
@@ -17,7 +17,7 @@ export const LIGHT_DIR = new Float32Array(SHIP_LIGHT_MAX * 4);
 export const LIGHT_STATE = { version: 0, time: 0, ready: false };
 
 /** 船体の絵が光を受けているか（偽なら焼いた 1 枚の絵＝船体の光は LightFx の重ねる玉が代わる） */
-export const hullsLit = (): boolean => LIGHT_STATE.ready && !shipLightQuality.flat;
+export const hullsLit = (): boolean => LIGHT_STATE.ready && !gfxLevel.flat;
 
 const SCORE = new Float32Array(SHIP_LIGHT_MAX);
 const OWNER = new Int32Array(SHIP_LIGHT_MAX).fill(-1);
@@ -78,7 +78,8 @@ export function shipLightsEnd(realDt: number): void {
   for (let i = 0; i < SHIP_LIGHT_MAX; i++) {
     const s = SCORE[i]!;
     if (s <= 0) continue;
-    const e = Math.min(1, (s - NEXT[i < SHIP_LIGHT_WARM ? 0 : 1]!) / (SHIP_LIGHT_EASE * s));
+    const few = i < SHIP_LIGHT_WARM ? i >= GFX_FEW_LIGHTS[0] : i - SHIP_LIGHT_WARM >= GFX_FEW_LIGHTS[1]; // 段 1 から、強い順にこの数だけ
+    const e = Math.min(1, (s - NEXT[i < SHIP_LIGHT_WARM ? 0 : 1]!) / (SHIP_LIGHT_EASE * s)) * (few ? gfxLevel.detail : 1);
     SCORE[i] = e; // ここから先は「選ばれた濃さ」
     for (let c = 0; c < 3; c++) LIGHT_COL[i * 4 + c] = LIGHT_COL[i * 4 + c]! * e;
   }
@@ -88,7 +89,7 @@ export function shipLightsEnd(realDt: number): void {
 
 /** 橙の光の持ち主 owner が、いま船体の絵にどれだけ当たっているか 0〜1（足りない分は LightFx の重ねる玉が出す） */
 export function shipLightShare(owner: number): number {
-  for (let i = 0; i < SHIP_LIGHT_WARM; i++) if (OWNER[i] === owner) return SCORE[i]!;
+  for (let i = 0; i < SHIP_LIGHT_WARM; i++) if (OWNER[i] === owner) return SCORE[i]! * (1 - gfxLevel.plain);
   return 0;
 }
 

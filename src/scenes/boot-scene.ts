@@ -41,7 +41,10 @@ import {
 import { generatePlayerBoatTexture } from '../assets/boat-art';
 import { generateColumnTextures, generateDestroyerTexture, generateExtraDestroyerTextures, generatePicketTextures } from '../assets/destroyer-art';
 import { generateTransportTexture } from '../assets/transport-art';
+import { installGfxLevel } from '../systems/gfx-watch';
+import { installSeaSurface } from '../systems/sea-pipeline';
 import { installShipLight } from '../systems/ship-light-pipeline';
+import { installSmokeVeil } from '../systems/smoke-pipeline';
 import { reliefLater } from '../assets/relief-queue';
 import { generateAircraftTexture } from '../assets/aircraft-art';
 import { generateGunButtonTexture } from '../assets/weapon-textures';
@@ -96,6 +99,9 @@ export class BootScene extends Phaser.Scene {
   create(): void {
     initLang(); // v0.11.0 S1: 言語を決める（全部の import の後・どの文を作るより先。systems/lang-storage）
     installShipLight(this.game); // 艦と艇の光の描画（WebGL の時だけ）
+    installGfxLevel(this.game); // 絵の重さの段（遅い端末では自動で 1 段ずつ下げる。?debug&gfx=0|1|2）
+    installSeaSurface(this.game); // 海の面と、灯りに照らされた海の描画（WebGL の時だけ）
+    installSmokeVeil(this.game); // 煙幕の描画（船体のまわりで煙がほどける。WebGL の時だけ）
     reliefLater.on = true; // 艦と艇の絵はここでは空の絵だけ。中身は Title から 1 フレームに 1 つずつ（assets/relief-queue）
     this.registry.set(REGISTRY_KEY_DATA, gameData);
     // v0.5.2 までの端末のキャンペーンの解放の移し替え（v0.6.0）: どの任務より先に 1 回（?debug 直行でも）
@@ -158,7 +164,7 @@ export class BootScene extends Phaser.Scene {
     generateAircraftTexture(this, TEXTURE_KEYS.enemyAircraft, TARGET_MARKER_COLOR); // 敵の水上機（v0.4.1）
     generateSeaTextures(this); // 海の模様のタイル・夜明けの光・きらめき（v0.7.0 S3a。assets/sea-art。Canvas の 2D に 1 回。systems/sea-fx が使う）
     startFxArt(this.game); // 戦闘の演出の絵（v0.13.16。水と光・火と煙の束。assets/fx-art-queue の 1 本の列。起動の後に画面の裏で 1 コマに少しずつ・戦闘の始めに残りを作る）
-    generateFxTextures(this); // 水柱・砲口炎・火球・航跡 2 枚（v0.7.0 S3b。assets/fx-art。Canvas の 2D に 1 回。SplashPool・閃光 7 か所・systems/explosion-fx・wake-fx が使う）
+    generateFxTextures(this); // 砲口の淡い光・油の輪・火花・白い輪（v0.7.0 S3b。assets/fx-art。Canvas の 2D に 1 回。火と水の束は上の startFxArt）
     // 大発（v0.4.2）: 大発の隊を持つ最初の任務の値から（遊べる任務は Boot ですべて読める）
     const bargeMission = gameData.missionsSeed.missions.find((m) => (m as Record<string, unknown>)['v0_1_prototype'] && ((m as Record<string, unknown>)['v0_1_prototype'] as Record<string, unknown>)['barges']);
     const barge = bargeMission ? getBargeParams(gameData, getPrototypeMission(gameData, bargeMission.id)) : null;

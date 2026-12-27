@@ -2,7 +2,7 @@
 // 主役の絵: 画面では 80 × 21 画素ほどなので、大きな形（楔の艇首・白い船室・管・左右の連装 .50・艇尾の砲）だけを太く高く、人や舷窓は寄った時に見える細部。位置は config/boat-art-config の表のまま（砲口の表と合う）。Phaser に依らない。
 import type { BoatArtLayout } from '../config/boat-art-config';
 import type { BoatPaintDetail } from '../config/boat-paint-config';
-import type { MatColor } from '../config/relief-art-config';
+import { WHITE_BOAT, type MatColor } from '../config/relief-art-config';
 import type { ReliefWork } from './relief-bake';
 import { boatGun, crew, launchTube, rackTorpedo } from './relief-boat-guns';
 import { hullHalfWidthAt } from './boat-shape';
@@ -57,8 +57,9 @@ export function reliefBoat(layout: BoatArtLayout, det: BoatPaintDetail, L: numbe
   const F = new ReliefField(w, h, d, pad, pal);
   const dist = newDistance(F);
   const k = Math.min(1, B / 12);
+  const white = pal[MAT.hull]![0] > 200; // 自艇（白）
   const spec: HullSpec = {
-    L, B, hull: layout.hull, deckEdge: layout.hull, deckH: 3.4 * k, sideW: 1.35 * k, camber: 1 * k, sheer: 3 * k, step: null, deck: 'ply', plankZone: null,
+    L, B, hull: layout.hull, deckEdge: layout.hull, deckH: 3.4 * k, sideW: 1.35 * k, camber: 1 * k, sheer: 3 * k, step: null, deck: 'ply', plankZone: null, ...(white ? { gutter: WHITE_BOAT.gutter } : {}),
   };
   carveHull(F, spec, dist);
   const cx = B / 2;
@@ -112,5 +113,5 @@ export function reliefBoat(layout: BoatArtLayout, det: BoatPaintDetail, L: numbe
     F.rod(cx + xf * B - hw, y, cx + xf * B + hw, y, 0.95, 0.95, Z(y) + 0.8, Z(y) + 0.8, MAT.canvas);
     for (const s of [-1, 1]) F.line(cx + xf * B + s * hw * 0.55, y - 1, cx + xf * B + s * hw * 0.55, y + 1, 0.4, 0.55);
   }
-  return { F, dist };
+  return white ? { F, dist, crevice: WHITE_BOAT.crevice } : { F, dist };
 }

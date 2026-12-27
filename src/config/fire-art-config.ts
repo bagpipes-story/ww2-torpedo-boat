@@ -1,4 +1,4 @@
-// 火の絵（砲口・爆発・炎・煙・光。v0.13.16）の見せ方の定数。ゲームの強さの値ではない。重ね順は config/fx-depth-config。何も import しない。
+// 火の絵（砲口・爆発・炎・煙・光。v0.13.16）の見せ方の定数（沈没は config/sink-art-config）。ゲームの強さの値ではない。重ね順は config/fx-depth-config。何も import しない。
 
 /** 熱 0〜1 → 炎の色 [熱, r, g, b, 煙を隠す濃さ]。頂は生成り（真っ白にしない＝ユーザーの言葉「フラッシュのような白色や輝度は落ち着かせてください」） */
 export const FIRE_RAMP: readonly (readonly [number, number, number, number, number])[] = [
@@ -35,10 +35,10 @@ export const BLAST_BODY = 0.36;
 export const SMOKE_PX = 128;
 export const SMOKE_N = 8;
 export const SMOKE_BODY = 0.36;
-/** 大砲の砲口: 幅 × 高さ px・コマの始まりの秒の表（初めの 0.12 秒に 6 コマ） */
+/** 大砲の砲口: 幅 × 高さ px・コマの始まりの秒の表（初めの 0.12 秒に 6 コマ・火が消えていく 0.1〜0.27 秒に 4 コマ） */
 export const MUZZLE_W = 200;
 export const MUZZLE_H = 120;
-export const MUZZLE_AT_S: readonly number[] = [0, 0.017, 0.034, 0.053, 0.076, 0.105, 0.145, 0.2, 0.275, 0.38, 0.54, 0.8, 1.2];
+export const MUZZLE_AT_S: readonly number[] = [0, 0.017, 0.034, 0.053, 0.076, 0.1, 0.128, 0.162, 0.205, 0.27, 0.42, 0.75, 1.15];
 export const MUZZLE_N = MUZZLE_AT_S.length - 1;
 /** 機銃の砲口: 幅 × 高さ px・コマの始まりの秒の表 */
 export const MG_W = 96;
@@ -98,11 +98,21 @@ export const LIGHT_FLICKER: readonly (readonly [number, number])[] = [[3.1, 0.07
 /** 夜の風は 1 つ（どの煙も同じ向きへ流れる）: 向き 度（北 0・右回り）と速さ m/実秒 */
 export const WIND_DEG = 65;
 export const WIND_MPS = 21;
-/** 煙の種類: 大砲の火薬・爆発の黒煙・蒸気・燃えた海の油煙 */
+/** 煙の種類: 大砲の火薬・爆発の黒煙・燃えた海の油煙・沈んだ大きい艦の上に立つ煙の柱（油煙の太い柱）・その根元を下の火が照らす玉 */
 export const SMOKE_GUN = 0;
 export const SMOKE_BLAST = 1;
-export const SMOKE_STEAM = 2;
-export const SMOKE_OIL = 3;
+export const SMOKE_OIL = 2;
+export const SMOKE_PYRE = 3;
+export const SMOKE_PYRE_LIT = 4;
+/** 中小口径の砲の薄い煙（走る艦の脇に 1 発ずつ残る玉が、足跡や染みに見えないよう、薄くやわらかく早く広がって隣と溶け合う） */
+export const SMOKE_THIN = 5;
+/** 命中した弾の煙（大砲 1 発と、小艇への命中）: 走る艇の後ろの海へ 1 つずつ流れていく＝縁のほどけた玉から始めて、風下へ引き伸ばし、3 秒で消す（丸い茶色の塊が残ると、海に浮いた岩やごみに見えた） */
+export const SMOKE_HIT = 6;
+/** 陸に落ちた弾の土煙と、その半径（水に落ちた時の柱の高さの割合） */
+export const SMOKE_EARTH = 7;
+export const EARTH_SHARE = 0.23;
+/** 砲口の火の幅がこの m より大きい砲（主砲）から、濃い砲煙を残す */
+export const SMOKE_GUN_FROM_M = 150;
 export interface SmokeKind {
   readonly lifeS: number;
   /** 半径 m（生まれた時・消える時） */
@@ -114,15 +124,35 @@ export interface SmokeKind {
   readonly rise: number;
   /** 年の割合ごとの色（等しい刻みで進む） */
   readonly tints: readonly number[];
+  /** 下の炎に照らされた玉（絵を上下に返す） */
+  readonly under?: boolean;
+  /** 始めのコマの割合（縁のほどけたやわらかいコマから始める） */
+  readonly from?: number;
+  /** 終わりに風下へ引き伸ばす倍（1 つだけ離れて流れる玉。無ければ丸いまま） */
+  readonly long?: number;
+  /** 灯りに照らされた海の上で、冷たい灰（SMOKE_LIT_TINT）へ寄せる割合の上限（同じ割合だけ薄くもなる）: 照らされた海で一番暗い所にならない */
+  readonly cool?: number;
 }
 /** 色の並びは寿命の SMOKE_TINT_SHARE までに進む（火の色は初めの 1 割だけ＝茶色の玉が甲板に残らない） */
 export const SMOKE_TINT_SHARE = 0.42;
 export const SMOKE_KINDS: readonly SmokeKind[] = [
-  { lifeS: 6, r0: 0.75, r1: 2.3, alpha: 0.3, wind: 0.85, rise: 0, tints: [0x7f828c, 0x737c8d, 0x6a7488, 0x626d83] },
-  { lifeS: 10, r0: 0.62, r1: 3, alpha: 0.6, wind: 1, rise: 3, tints: [0x8c4834, 0x5c4a4a, 0x4c4a54, 0x444a5a, 0x424b60] },
-  { lifeS: 6, r0: 0.5, r1: 1.9, alpha: 0.32, wind: 0.7, rise: 6, tints: [0xdcdedd, 0xc4cace, 0xaab2ba] },
+  { lifeS: 6, r0: 0.75, r1: 2.3, alpha: 0.3, wind: 0.85, rise: 0, tints: [0x7f828c, 0x737c8d, 0x6a7488, 0x626d83], cool: 0.7 },
+  { lifeS: 10, r0: 0.62, r1: 3, alpha: 0.6, wind: 1, rise: 3, tints: [0x8c4834, 0x5c4a4a, 0x4c4a54, 0x444a5a, 0x424b60], cool: 0.5 },
   { lifeS: 11, r0: 0.55, r1: 2.4, alpha: 0.72, wind: 1, rise: 2, tints: [0x8c4c36, 0x5c4a4a, 0x4c4a55, 0x475064] },
+  { lifeS: 14, r0: 0.62, r1: 2.3, alpha: 0.95, wind: 0.9, rise: 40, tints: [0xf07038, 0xc85434, 0x964034, 0x6a3a36, 0x54383a, 0x483c42, 0x443f4a, 0x464654, 0x4c5062] },
+  { lifeS: 14, r0: 0.6, r1: 2.1, alpha: 0.95, wind: 0.9, rise: 40, under: true, tints: [0xff8040, 0xf46434, 0xe04c2c, 0xc0442c, 0x8c382c, 0x663434, 0x503a40, 0x484450, 0x4a4c5c] },
+  { lifeS: 5, r0: 1, r1: 3.9, alpha: 0.17, wind: 0.85, rise: 0, tints: [0x7c8698, 0x6c778c, 0x606c84], from: 0.45, cool: 0.7 },
+  { lifeS: 2.9, r0: 0.8, r1: 2.5, alpha: 0.4, wind: 1.15, rise: 2, tints: [0x94604a, 0x66605f, 0x5c6470, 0x5a6780], from: 0.4, long: 2.1, cool: 0.85 },
+  { lifeS: 2.6, r0: 0.72, r1: 2.2, alpha: 0.82, wind: 0.6, rise: 9, tints: [0x9c7c54, 0xb0946c, 0xa48f70, 0x948670] },
 ];
+/** 灯りに照らされた海の上の煙の色（照らされた水の体より明るい、冷たい灰）と、寄せる段の数 */
+export const SMOKE_LIT_TINT = 0xa9bacb;
+export const SMOKE_LIT_STEPS = 4;
+/** 昼の光の中の煙（夜の黒煙のままでは、明るい海の上で黒い岩に見えた）: 色をこの色へ寄せる割合・縁のほどけたコマから始める割合・濃さの倍 */
+export const SMOKE_DAY_TINT = 0xc2c9d1;
+export const SMOKE_DAY_SHARE = 0.6;
+export const SMOKE_DAY_FROM = 0.32;
+export const SMOKE_DAY_ALPHA = 0.82;
 /** 共有の煙の玉の数（任務・殴り込み） */
 export const SMOKE_FIELD_POOL = 120;
 /** 塗り重ねの重さ（systems/fire-view）: 画面の上の煙の玉がこの数を超えたら、画面の半径がこの px より小さい玉は出さず、艦の煙の間隔をこの倍に延ばす */
@@ -141,6 +171,8 @@ export const MUZZLE_PACE: readonly [number, number] = [0.8, 0.0015];
 /** 砲口の火の幅 m（絵の幅）＝ MUZZLE_M_PER × 口径 mm ^ MUZZLE_POW（12.7mm 28・127mm 125・203mm 171・356mm 247・460mm 292） */
 export const MUZZLE_M_PER = 5.2;
 export const MUZZLE_POW = 0.657;
+/** 引いた画面（殴り込みのズーム 0.4 より外）で大砲の火をこの倍に（艦の長さの半分もある火が旗艦の形を隠さない）: [ズームの始まり, 終わり, 終わりの倍] */
+export const MUZZLE_BIG_FAR: readonly [number, number, number] = [0.85, 0.45, 0.82];
 /** この口径 mm から大砲の絵（煙が残る）。下は機銃の絵 */
 export const MUZZLE_BIG_FROM_MM = 60;
 /** 機銃の砲口の幅の倍（見える閃光は約 19 m＝艇の長さの 4 割。1.4 では艇が燃えているように見えた）と、引いた画面で大きく見せる倍の上限（1 / ズーム。殴り込みの引きでも撃っているのが見える） */
@@ -207,66 +239,6 @@ export const SHELL_WHITE_KEY = 'tex-shell-white';
 export const TRACER_GLOW_KEY = 'tex-tracer-glow';
 /** 大砲の弾の大きさの倍（15.5 cm を 1 に。12.7 cm 0.9・20.3 cm 1.16・35.6 cm 1.58・46 cm 1.82） */
 export const shellScale = (calMm: number): number => (calMm > 0 ? Math.pow(calMm / 155, 0.55) : 1);
-
-// ---- 沈没（systems/sink-fx） ----
-/** 沈みの枠（同時に沈む艦と艇）・船体の絵の写しを沈める秒（艦は船幅で伸びる・小艇） */
-export const SINK_WRECK_SLOTS = 7;
-export const SINK_SHIP_S = 6.5;
-export const SINK_SHIP_PER_BEAM_S = 0.055;
-export const SINK_BOAT_S = 3.4;
-/** 沈み始めてから水が甲板へ上がり始めるまでの秒・片側へ傾いて見える幅の縮み・終わりまでの傾き 度 */
-export const SINK_HOLD_S = 0.7;
-export const SINK_ROLL = 0.34;
-export const SINK_SWING_DEG = 13;
-/** 沈む船体の甲板の火: 枠ごとの数（艇は 1 つ・艦は 3 つ・大きい艦はみな）と、直径（船幅の倍）の帯 */
-export const SINK_DECK_FIRES = 6;
-export const SINK_DECK_FIRE_BEAMS: readonly [number, number] = [0.42, 0.78];
-/** 残る油の膜: 燃える油が消えてからの秒・半径 m（船体の長さの倍）・濃さ */
-export const SINK_OIL_TAIL_S = 9;
-export const SINK_OIL_R = 0.42;
-export const SINK_OIL_ALPHA = 0.62;
-/** 沈没の爆発の大きさ 1 の船幅 m（駆逐艦。戦艦は約 2.6 倍） */
-export const SINK_REF_BEAM_M = 22;
-/** 海の上で燃える油の面（systems/oil-fire-fx）: 1 隻の面の数・風下へ流れる速さ m/秒・終わりに縮む秒 */
-export const OIL_FIRE_PATCHES = 3;
-export const OIL_FIRE_DRIFT = 4;
-export const OIL_FIRE_FADE_S = 5;
-/** 起こり始めと消え際の色（赤い熾き → そのまま）。薄い黄色の炎が灰の煙に重なると緑に見えた */
-export const OIL_FIRE_TINTS: readonly number[] = [0xff5a30, 0xff7a4a, 0xffa57c, 0xffd2b8, 0xffffff];
-/** 一番大きい面の長さ m = lengthM + beams × 船幅・広がり（船体の長さの割合。艇は船幅）・燃える秒・面の数（艇＝ガソリンの火 1 つ・艦・大きい艦） */
-export interface SinkFireArt {
-  readonly lengthM: number;
-  readonly beams: number;
-  readonly spread: number;
-  readonly lastS: number;
-  readonly patches: number;
-}
-export const SINK_FIRE_BOAT: SinkFireArt = { lengthM: 46, beams: 0.6, spread: 1, lastS: 12, patches: 1 };
-export const SINK_FIRE_SHIP: SinkFireArt = { lengthM: 18, beams: 2.2, spread: 0.26, lastS: 17, patches: 3 };
-export const SINK_FIRE_CAPITAL: SinkFireArt = { lengthM: 20, beams: 2.2, spread: 0.26, lastS: 35, patches: 3 };
-
-// ---- 大きい艦と旗艦の最期（systems/sink-capital・sink-hull） ----
-/** この船幅 m からは大きい艦（戦艦。殴り込みの旗艦は船幅に依らない） */
-export const CAPITAL_BEAM_M = 50;
-/** 走る爆発: 沈む端からの点（中心から端へ・長さの割合）・間の秒・半径（船幅の倍） */
-export const CAPITAL_WALK: readonly number[] = [0.37, 0.13, -0.13, -0.36];
-export const CAPITAL_WALK_GAP_S = 0.2;
-export const CAPITAL_WALK_BEAMS = 0.9;
-/** 一番大きい爆発: 秒・半径（船幅の倍）・海を照らす半径 m・衝撃のうねりの半径 m */
-export const CAPITAL_MAIN_S = 0.9;
-export const CAPITAL_MAIN_BEAMS = 2.4;
-export const CAPITAL_LIGHT_M = 900;
-export const CAPITAL_SHOCK_M = 600;
-/** 甲板と海の火が燃え始める秒（一番大きい爆発の煙が薄れてから。煙の下の黄色い炎は緑に見えた） */
-export const CAPITAL_FIRE_FROM_S = 2.7;
-/** 音の無い誘爆の秒（音のある 2 次の爆発 blast-art-config の SINK_BLAST_TIMES_SHIP の間を不揃いに埋める） */
-export const CAPITAL_EXTRA_S: readonly number[] = [1.35, 2.35, 3.6, 5.1, 6.2, 7.0];
-/** 折れる秒と、互いに反対へ回る角 度 */
-export const SINK_SPLIT_S = 2.5;
-export const SINK_SPLIT_DEG = 9;
-/** 沈み切った所に湧く泡の半径（船幅の倍）と秒 */
-export const CAPITAL_BOIL_BEAMS = 1.2;
-export const CAPITAL_BOIL_S = 4;
 
 // ---- 艇の火災（systems/fire-fx） ----
 /** 炎の大きさの倍（船幅 × 0.8 の体に）・海の光の直径 m と濃さ・煙の半径 m（生まれた時・消える時）と濃さと色 */

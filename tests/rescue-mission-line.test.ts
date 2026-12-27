@@ -5,7 +5,8 @@
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
 import { RESCUE_BATTERY_MARKER_HOLD_MS, RESCUE_BATTERY_PULSE_MS } from '../src/config/rescue-hud-config';
-import { SHORE_GUNS_ART_SCALE, SHORE_GUNS_LAND_PAD_M } from '../src/config/rescue-art-config';
+import { SHORE_GUNS_ART_SCALE } from '../src/config/rescue-art-config';
+import { LAND_BEYOND } from '../src/config/sea-art-config';
 import type { BoatState } from '../src/core/boat-motion';
 import type { RescueTelemetry } from '../src/core/rescue-telemetry';
 import { rescueFieldOf } from '../src/systems/rescue-field-setup';
@@ -62,7 +63,7 @@ describe('砲台を見えるように（位置は data のまま）', () => {
   });
   it('絵だけ: us_07 は倍率 SHORE_GUNS_ART_SCALE・陸の塗りは砲台の後ろへ。ShoreBattery の倍率は省けば 1（us_03 の大発の狩りは渡さない）', () => {
     expect(SHORE_GUNS_ART_SCALE).toBeGreaterThan(1);
-    expect(SHORE_GUNS_LAND_PAD_M).toBeGreaterThan(0);
+    expect(LAND_BEYOND.depthM).toBeGreaterThan(600 + 95 * SHORE_GUNS_ART_SCALE); // 砲台（岸から 600 m）の絵の後ろまで濃い陸
     expect(code('src/systems/shore-battery.ts')).toContain('private readonly artScale: number = 1,');
     expect(code('src/systems/shore-guns.ts')).toContain('onLand, SHORE_GUNS_ART_SCALE));');
     expect(code('src/systems/barge-hunt.ts')).not.toContain('ART_SCALE');
