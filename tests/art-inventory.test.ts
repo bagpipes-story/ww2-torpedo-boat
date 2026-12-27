@@ -254,9 +254,9 @@ function worldOrigins(): Record<string, string[]> {
 
 describe('世界の絵の原点（setOrigin）は鍵ごとに今のまま', () => {
   const o = worldOrigins();
-  it('探照灯は光源 (0.5, 1)（敵の駆逐艦・卯月）、爆撃進路の線（tex-tracer を伸ばす）は (0, 0.5)、卯月の扇は扇の形の原点', () => {
+  it('探照灯は光源 (0.5, 1)（敵の駆逐艦・卯月）、爆撃進路の線（tex-tracer を伸ばす。v0.13.16 から線だけの絵＝曳光弾は光の尾 tex-tracer-glow）は (0, 0.5)、卯月の扇は扇の形の原点', () => {
     expect(o['searchlight']).toEqual(['0.5, 1']);
-    expect(o['tracer']).toEqual(['0, 0.5', 'default']);
+    expect(o['tracer']).toEqual(['0, 0.5']);
     expect(o['allyFan']).toEqual(['fan.originX, fan.originY']);
   });
   it('描き直すほかの絵（艇・艦・大発・米PT・魚雷・機・星弾・煙幕）は中央（setOrigin なし）', () => {

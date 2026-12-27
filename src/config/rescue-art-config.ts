@@ -16,12 +16,17 @@ export const RESCUE_TEX_DENSITY = 2;
 /** 生存者の群の絵: 一辺（単位）・人数の上限（これより多い群はこの数で描く）・人の救命胴衣と頭の半径・その下の泡の半径と濃さ・群の周りの波立ちの半径と濃さ・人の置き方（中心からの単位。多い順に足す） */
 export const SURVIVOR_TEX_UNITS = 44;
 export const SURVIVOR_HEADS_MAX = 8;
-export const SURVIVOR_VEST_R = 2.8;
-export const SURVIVOR_HEAD_R = 1.2;
-export const SURVIVOR_FOAM_R = 4;
-export const SURVIVOR_FOAM_ALPHA = 0.35;
-export const SURVIVOR_RIPPLE_R = 20;
+export const SURVIVOR_VEST_R = 2.7;
+export const SURVIVOR_HEAD_R = 1.3;
+export const SURVIVOR_FOAM_R = 5.2;
+export const SURVIVOR_FOAM_ALPHA = 0.42;
+export const SURVIVOR_RIPPLE_R = 21;
 export const SURVIVOR_RIPPLE_ALPHA = 0.16;
+/** 人ごとの向き（度。決まった表＝いつも同じ絵）と、浮き輪（カーリー筏）を足す人数（この数以上の群は中央に筏と、それにつかまる人） */
+export const SURVIVOR_TURNS: readonly number[] = [20, -70, 130, 200, -20, 80, -120, 35];
+export const SURVIVOR_RAFT_FROM = 5;
+export const SURVIVOR_SKIN_COLOR = 0xd9a27a;
+export const SURVIVOR_RAFT_COLOR = 0xb9b39c;
 export const SURVIVOR_SPOTS: readonly (readonly [number, number])[] = [[0, 0], [7, -3], [-6, 4], [3, 8], [-4, -8], [11, 5], [-11, -2], [6, -11]];
 export const SURVIVOR_VEST_COLOR = 0xff9a3c;
 export const SURVIVOR_HEAD_COLOR = 0x5a3a28;
@@ -30,14 +35,13 @@ export const SURVIVOR_LABEL_DY = 24;
 export const SURVIVOR_LABEL_FONT_PX = 22;
 export const SURVIVOR_LABEL_COLOR = '#ffd9b0';
 
-/** 機雷（見えた物だけ）: 一辺（単位）・球の半径・角の数と長さ・赤い警告の輪の半径と線と濃さ・色 */
+/** 機雷（見えた物だけ）: 一辺（単位）・球の半径・角の数と長さ・赤い警告の光が一番濃い半径と濃さ・色 */
 export const MINE_TEX_UNITS = 44;
 export const MINE_BALL_R = 7;
-export const MINE_HORNS = 5;
+export const MINE_HORNS = 6;
 export const MINE_HORN_UNITS = 2.8;
 export const MINE_RING_R = 19;
-export const MINE_RING_LINE = 2.6;
-export const MINE_RING_ALPHA = 0.85;
+export const MINE_RING_ALPHA = 0.72;
 export const MINE_BALL_COLOR = 0x3b3330;
 export const MINE_RIM_COLOR = 0x8a7a70;
 export const MINE_RING_COLOR = 0xff5a4a;
@@ -54,7 +58,9 @@ export const BUOY_INSET_M = 10;
 
 /** 水路の帯（任務の開始に 1 回描く Graphics）の薄い色: 色と濃さ。機雷原の区画の赤い色は v0.8.5 IP1 で消した（区画を描かない。ユーザー「わざわざ赤くエリアを示さなくていい」） */
 export const LANE_FILL_COLOR = 0xbfe6ff;
-export const LANE_FILL_ALPHA = 0.07;
+export const LANE_FILL_ALPHA = 0.085;
+/** 帯を重ねる幅の倍（外ほど淡い。1 が水路の本当の広さ） */
+export const LANE_SOFT: readonly number[] = [1, 0.95, 0.9, 0.84];
 
 /** フィッチ: 輪の色（味方の青）と濃さ・艦名の字の大きさ・色・艦の下へのずれ（単位） */
 export const FITCH_RING_COLOR = 0x9ad0ff;

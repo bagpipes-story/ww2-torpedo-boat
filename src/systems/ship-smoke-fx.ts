@@ -1,12 +1,18 @@
 // 艦の傷みの煙の玉のプール（v0.13.1 IP6。systems/ship-damage-fx が 1 つ持つ）: 出した時の段（小破・中破・大破）の値（寿命・半径・濃さ・色）で、傷の場所から風下へ流れて膨らみ、薄れて消える。
 // 色は年の割合で段ごとの並びを進む（中破・大破は根元が炎に照らされた橙 → 茶灰・灰黒）。艦が動けば煙の帯が尾を引く。見えなくなった持ち主の玉は SHIP_SMOKE_HIDE_S で消す（R26）。沈んだ艦の玉は寿命まで流れて薄れる。
+// v0.13.16（甲板が煙に隠れない）: 船体の上にいる間の玉は薄く（SHIP_SMOKE_OVER_DECK）、離れるほど濃くなる。風が艦の軸に沿う時は、船体の上にいる間だけ風下の舷へ押して横から逃がす（艦は走るので、風の向きだけでは決まらない）。
 // 乱数を引かない（揺れは core/damage-smoke の決まった hash）。§7: 確保は constructor だけ（Image のプール・型付き配列）。
 import type Phaser from 'phaser';
 import {
-  SHIP_SMOKE_ALPHA, SHIP_SMOKE_DEPTH, SHIP_SMOKE_DRIFT_DEG, SHIP_SMOKE_DRIFT_JITTER_DEG, SHIP_SMOKE_DRIFT_MPS, SHIP_SMOKE_FADE_IN, SHIP_SMOKE_HIDE_S, SHIP_SMOKE_JITTER_SHARE, SHIP_SMOKE_LIFE_S,
-  SHIP_SMOKE_PUFFS_MAX, SHIP_SMOKE_PUFFS_PER_SHIP, SHIP_SMOKE_R0_M, SHIP_SMOKE_R1_M, SHIP_SMOKE_SPEED_JITTER, SHIP_SMOKE_SPIN, SHIP_SMOKE_TEX_KEY, SHIP_SMOKE_TEX_PX, SHIP_SMOKE_TINT_STEP, SHIP_SMOKE_TINTS,
+  SHIP_SMOKE_ALPHA, SHIP_SMOKE_DRIFT_JITTER_DEG, SHIP_SMOKE_HIDE_S, SHIP_SMOKE_JITTER_SHARE, SHIP_SMOKE_LIFE_S,
+  SHIP_SMOKE_PUFFS_MAX, SHIP_SMOKE_PUFFS_PER_SHIP, SHIP_SMOKE_R0_M, SHIP_SMOKE_R1_M, SHIP_SMOKE_SIZE_POW, SHIP_SMOKE_SPEED_JITTER, SHIP_SMOKE_SPIN, SHIP_SMOKE_CLEAR_BEAMS, SHIP_SMOKE_OVER_DECK, SHIP_SMOKE_PUSH_MPS, SHIP_SMOKE_R0_BEAMS, SHIP_SMOKE_TINT_STEP, SHIP_SMOKE_TINTS,
 } from '../config/ship-damage-art-config';
-import { damageSmokeAlpha, damageSmokeRadiusM, smokeHash01 } from '../core/damage-smoke';
+import { SMOKE_FRAMES } from '../assets/fire-atlas';
+import { FIRE_TEX_B, WIND_DEG, WIND_MPS } from '../config/fire-art-config';
+import { FX_DEPTH } from '../config/fx-depth-config';
+import { smokeHash01 } from '../core/damage-smoke';
+import type { FireView } from './fire-view';
+import { SMOKE_PER_M, smokeAlpha, smokeFrame, smokeRadius } from './smoke-field';
 
 /** 煙の持ち主の見え方: 隠れている（玉をすぐ消す）・見えている・沈んで船体の絵が消えた（玉は寿命まで） */
 export const SMOKE_OWNER_HIDDEN = 0;
@@ -14,6 +20,10 @@ export const SMOKE_OWNER_SHOWN = 1;
 export const SMOKE_OWNER_SUNK = 2;
 
 const DEG = Math.PI / 180;
+const WX = Math.sin(WIND_DEG * DEG);
+const WY = -Math.cos(WIND_DEG * DEG);
+/** 持ち主の船体の読む所 */
+interface SmokeHull { readonly sprite: { readonly x: number; readonly y: number; readonly rotation: number; readonly displayWidth: number; readonly displayHeight: number } }
 
 export class ShipSmokeFx {
   /** 玉の数（艦の数 × 1 隻ぶん。上限まで） */
@@ -29,12 +39,17 @@ export class ShipSmokeFx {
   private readonly vx: Float32Array;
   private readonly vy: Float32Array;
   private readonly spin: Float32Array;
-  private readonly size: Float32Array;
+  /** 生まれた時の半径 m・寿命の終わりの半径 m */
+  private readonly r0: Float32Array;
+  private readonly r1: Float32Array;
   private readonly tint: Int8Array;
+  /** 玉の形（コマ送りの組）と今のコマ（v0.13.16） */
+  private readonly form: Uint8Array;
+  private readonly frame: Int8Array;
   private next = 0;
 
-  constructor(scene: Phaser.Scene, ships: number) {
-    const n = (this.pool = Math.min(SHIP_SMOKE_PUFFS_MAX, ships * SHIP_SMOKE_PUFFS_PER_SHIP));
+  constructor(scene: Phaser.Scene, private readonly ships: readonly SmokeHull[], private readonly view: FireView | null) {
+    const n = (this.pool = Math.min(SHIP_SMOKE_PUFFS_MAX, ships.length * SHIP_SMOKE_PUFFS_PER_SHIP));
     this.owner = new Int16Array(n).fill(-1);
     this.kind = new Uint8Array(n);
     this.age = new Float32Array(n).fill(Infinity);
@@ -44,9 +59,12 @@ export class ShipSmokeFx {
     this.vx = new Float32Array(n);
     this.vy = new Float32Array(n);
     this.spin = new Float32Array(n);
-    this.size = new Float32Array(n);
+    this.r0 = new Float32Array(n);
+    this.r1 = new Float32Array(n);
     this.tint = new Int8Array(n).fill(-1);
-    for (let k = 0; k < n; k++) this.puffs.push(scene.add.image(0, 0, SHIP_SMOKE_TEX_KEY).setDepth(SHIP_SMOKE_DEPTH).setVisible(false));
+    this.form = new Uint8Array(n);
+    this.frame = new Int8Array(n).fill(-1);
+    for (let k = 0; k < n; k++) this.puffs.push(scene.add.image(0, 0, FIRE_TEX_B, SMOKE_FRAMES[0]![0]).setDepth(FX_DEPTH.shipSmoke).setVisible(false));
   }
 
   /**
@@ -62,8 +80,8 @@ export class ShipSmokeFx {
     this.next = (k + 1) % this.pool;
     const n = ((i << 20) + c) * 7;
     const j = beamM * SHIP_SMOKE_JITTER_SHARE;
-    const ang = (SHIP_SMOKE_DRIFT_DEG + (smokeHash01(n + 2) * 2 - 1) * SHIP_SMOKE_DRIFT_JITTER_DEG) * DEG;
-    const sp = SHIP_SMOKE_DRIFT_MPS * (1 + (smokeHash01(n + 3) * 2 - 1) * SHIP_SMOKE_SPEED_JITTER);
+    const ang = (WIND_DEG + (smokeHash01(n + 2) * 2 - 1) * SHIP_SMOKE_DRIFT_JITTER_DEG) * DEG;
+    const sp = WIND_MPS * (1 + (smokeHash01(n + 3) * 2 - 1) * SHIP_SMOKE_SPEED_JITTER);
     this.owner[k] = i;
     this.kind[k] = st;
     this.age[k] = 0;
@@ -73,9 +91,13 @@ export class ShipSmokeFx {
     this.vx[k] = Math.sin(ang) * sp;
     this.vy[k] = -Math.cos(ang) * sp;
     this.spin[k] = (smokeHash01(n + 4) * 2 - 1) * SHIP_SMOKE_SPIN;
-    this.size[k] = size * (0.85 + 0.3 * smokeHash01(n + 5));
+    const big = Math.pow(size, SHIP_SMOKE_SIZE_POW) * (0.85 + 0.3 * smokeHash01(n + 5));
+    this.r0[k] = Math.min(SHIP_SMOKE_R0_M[st]! * big, beamM * SHIP_SMOKE_R0_BEAMS); // 生まれたばかりの玉が甲板を丸ごと覆わない
+    this.r1[k] = SHIP_SMOKE_R1_M[st]! * big;
     this.tint[k] = -1;
-    this.puffs[k]!.setRotation(smokeHash01(n + 6) * Math.PI * 2);
+    this.form[k] = Math.floor(smokeHash01(n + 8) * SMOKE_FRAMES.length);
+    this.frame[k] = -1;
+    this.puffs[k]!.setRotation(smokeHash01(n + 6) - 0.5).setFlipX(smokeHash01(n + 9) < 0.5); // 上からの光で描いた玉＝大きくは回さない（v0.13.16）
   }
 
   /** 毎フレーム（vis[i]＝艦 i の見え方 SMOKE_OWNER_*） */
@@ -87,11 +109,29 @@ export class ShipSmokeFx {
       this.age[k] = this.age[k]! + realDt;
       if (vis[this.owner[k]!] === SMOKE_OWNER_HIDDEN) this.hidden[k] = this.hidden[k]! + realDt;
       const u = this.age[k]! / SHIP_SMOKE_LIFE_S[st]!;
-      const a = damageSmokeAlpha(u, SHIP_SMOKE_ALPHA[st]!, SHIP_SMOKE_FADE_IN, this.hidden[k]!, SHIP_SMOKE_HIDE_S);
-      if (a <= 0) {
+      const a0 = smokeAlpha(u, SHIP_SMOKE_ALPHA[st]!) * Math.max(0, 1 - this.hidden[k]! / SHIP_SMOKE_HIDE_S);
+      if (a0 <= 0) {
         this.age[k] = Infinity;
         if (img.visible) img.setVisible(false);
         continue;
+      }
+      const r = smokeRadius(u, this.r0[k]!, this.r1[k]!);
+      // 持ち主の船体の縁から外へどれだけ離れたか（船幅で割った割合。0 以下は船体の上）
+      const h = this.ships[this.owner[k]!]!.sprite;
+      const s = Math.sin(h.rotation);
+      const c = Math.cos(h.rotation);
+      const dx = this.px[k]! - h.x;
+      const dy = this.py[k]! - h.y;
+      const side = dx * c + dy * s;
+      const B = h.displayWidth;
+      const off = (Math.max(Math.abs(side) - B / 2, Math.abs(dx * s - dy * c) - h.displayHeight / 2) - r * 0.35) / (B * SHIP_SMOKE_CLEAR_BEAMS);
+      const f = off <= 0 ? 0 : off >= 1 ? 1 : off * off * (3 - 2 * off);
+      const a = a0 * (SHIP_SMOKE_OVER_DECK + (1 - SHIP_SMOKE_OVER_DECK) * f);
+      if (f < 1 && vis[this.owner[k]!] === SMOKE_OWNER_SHOWN) {
+        const lee = WX * c + WY * s; // 風の舷向きの成分（風下の舷が ＋）
+        const push = SHIP_SMOKE_PUSH_MPS * (1 - Math.abs(lee)) * (1 - f) * (lee >= 0 ? 1 : -1) * realDt;
+        this.px[k] = this.px[k]! + c * push;
+        this.py[k] = this.py[k]! + s * push;
       }
       this.px[k] = this.px[k]! + this.vx[k]! * realDt;
       this.py[k] = this.py[k]! + this.vy[k]! * realDt;
@@ -101,10 +141,15 @@ export class ShipSmokeFx {
         this.tint[k] = step;
         img.setTint(tints[step]!);
       }
-      // 絵は固定の画素（描画倍率に依らない）＝倍は 世界の直径 ÷ px（v0.9.1 IP2 の中破の煙は描画倍率でも割っていて、iPhone〔1.64〕では 6 割の大きさだった）
-      img.setPosition(this.px[k]!, this.py[k]!).setScale((2 * damageSmokeRadiusM(u, SHIP_SMOKE_R0_M[st]!, SHIP_SMOKE_R1_M[st]!) * this.size[k]!) / SHIP_SMOKE_TEX_PX).setAlpha(a);
+      const fr = smokeFrame(u);
+      if (fr !== this.frame[k]) {
+        this.frame[k] = fr;
+        img.setFrame(SMOKE_FRAMES[this.form[k]!]![fr]!, false, false);
+      }
+      const seen = this.view === null || this.view.count(this.px[k]!, this.py[k]!, r); // 画面の外の玉は隠す（年は進む）
+      img.setPosition(this.px[k]!, this.py[k]!).setScale(r * SMOKE_PER_M).setAlpha(a);
       img.rotation += this.spin[k]! * realDt;
-      if (!img.visible) img.setVisible(true);
+      if (seen !== img.visible) img.setVisible(seen);
     }
   }
 

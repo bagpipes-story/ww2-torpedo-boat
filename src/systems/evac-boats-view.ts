@@ -14,6 +14,7 @@ import { G_HAULING, G_HIDDEN } from '../core/evac-data';
 import { evacHaulProgress } from '../core/evac-shelter';
 import type { EvacSquadron } from '../core/evac-squadron';
 import type { BoatState } from '../core/boat-motion';
+import { SHIP_LIGHT } from './ship-lights';
 
 /** 見え方（変わったときだけ表示と濃さを書く） */
 const V_NONE = 0;
@@ -46,7 +47,7 @@ export class EvacBoatsView {
   ) {
     this.density = artTexDensity(textureKey);
     this.scale = artImageScale(textureKey);
-    for (let i = 0; i < sq.boats.length; i++) this.imgs.push(scene.add.image(0, 0, textureKey).setScale(this.scale).setDepth(DEPTH.playerBoat).setVisible(false));
+    for (let i = 0; i < sq.boats.length; i++) this.imgs.push(scene.add.image(0, 0, textureKey).setScale(this.scale).setPipeline(SHIP_LIGHT).setDepth(DEPTH.playerBoat).setVisible(false));
     this.look = new Uint8Array(sq.boats.length);
   }
 

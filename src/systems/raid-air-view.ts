@@ -14,10 +14,11 @@ import type { RaidWorld } from '../core/raid-types';
 import { seaplaneActive, seaplanePose } from '../core/seaplane';
 import type { RaidAirOut } from './raid-fx-ports';
 import { RaidVtPuffs } from './raid-vt-puffs';
+import { dressPool } from './sea-light';
 
 /** 着弾の見た目の口（systems/raid-art） */
 export interface RaidAirArt {
-  splash(x: number, y: number, hit: boolean): void;
+  bombSplash(x: number, y: number): void;
   bombBurst(x: number, y: number): void;
   planeBurst(x: number, y: number): void;
   /** v0.10.4 S2b: 照明弾と爆弾の落ちる音（音へ届く道は許可表の systems/raid-art だけ＝tests/sfx-rules の R14） */
@@ -52,6 +53,7 @@ export class RaidAirView implements RaidAirOut {
     for (let i = 0; i < n; i++) {
       this.planes.push(scene.add.image(0, 0, TEXTURE_KEYS.enemyAircraft).setScale(1 / RENDER_SCALE).setDepth(DEPTH.aircraft).setVisible(false));
       this.flares.push(scene.add.image(0, 0, TEXTURE_KEYS.starshell).setTint(SEAPLANE_FLARE_TINT).setAlpha(STARSHELL_ALPHA * RAID_FLARE_ALPHA_FACTOR).setDepth(DEPTH.light).setScale(flareScale).setVisible(false));
+      dressPool(scene, this.flares[i]!, STARSHELL_ALPHA * RAID_FLARE_ALPHA_FACTOR);
       for (let k = 0; k < per; k++) this.bombs.push(scene.add.image(0, 0, TEXTURE_KEYS.explosionRing).setTint(BOMB_TINT).setDepth(DEPTH.shell).setVisible(false));
     }
   }
@@ -59,7 +61,7 @@ export class RaidAirView implements RaidAirOut {
   /** 着弾（systems/raid-fx-bridge から）: 艇に当たれば小さめの爆発・外れは大きい水柱 */
   bombImpact(x: number, y: number, hits: number): void {
     if (hits > 0) this.art.bombBurst(x, y);
-    else this.art.splash(x, y, true);
+    else this.art.bombSplash(x, y);
   }
 
   /** v0.10.4 S2b（ユーザーの答え「照明弾と爆弾の音…お願いします」）: 照明弾の音（任務と同じ flare_pop。照明弾が開いた点で） */
@@ -105,7 +107,10 @@ export class RaidAirView implements RaidAirOut {
         flare.setVisible(lit);
         if (lit) flare.setPosition(f.x, f.y);
       }
-      if (lit) flare.setAlpha(STARSHELL_ALPHA * RAID_FLARE_ALPHA_FACTOR * Math.min(1, f.leftS / p.flareDurationS + 0.3));
+      if (lit) {
+        const k = Math.min(1, f.leftS / p.flareDurationS + 0.3);
+        flare.setAlpha(STARSHELL_ALPHA * RAID_FLARE_ALPHA_FACTOR * k);
+      }
       const bombs = s.ordnance.bombs;
       for (let k = 0; k < bombs.length; k++) {
         const b = bombs[k]!;

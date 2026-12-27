@@ -106,6 +106,38 @@ export function pathPieces(scene: Phaser.Scene, W: number): StoreArtPiece[] {
   return storeTogether([...marks, ...plates, ...cards, fade]);
 }
 
+/** 画面の図の中の艦と艇の見せ方: 夜の海の暗い甲板のままだと札の上で沈むので、同じ色のまま明るさを足す割合（自分を screen で重ねる濃さ）・小さな絵（短い方が下の画素より小さい）は薄い陣営の色で 1 つの形に寄せる [艇の濃さ, 画素] */
+const MENU_LIFT = 0.5;
+const MENU_FILL: readonly [number, number] = [0.46, 34];
+/** 縮めた絵 img を、色（tint）と図の明るさにした写しへ */
+function menuLit(img: CanvasImageSource & { width: number; height: number }, tint: number | null): HTMLCanvasElement {
+  const t = document.createElement('canvas');
+  t.width = img.width;
+  t.height = img.height;
+  const q = t.getContext('2d')!;
+  q.drawImage(img, 0, 0);
+  if (tint !== null) {
+    q.globalCompositeOperation = 'multiply';
+    q.fillStyle = rgba(tint, 1);
+    q.fillRect(0, 0, t.width, t.height);
+  }
+  // 自分を screen で重ねる＝中間の色と影が上がり、砲塔の屋根は白く飛ばない
+  q.globalCompositeOperation = 'screen';
+  q.globalAlpha = MENU_LIFT;
+  if (tint === null) q.drawImage(img, 0, 0);
+  else if (t.width < MENU_FILL[1]) {
+    q.globalCompositeOperation = 'source-over';
+    q.globalAlpha = MENU_FILL[0];
+    q.fillStyle = rgba(tint, 1);
+    q.fillRect(0, 0, t.width, t.height);
+  }
+  // 形の外へ出た色を切る
+  q.globalAlpha = 1;
+  q.globalCompositeOperation = 'destination-in';
+  q.drawImage(img, 0, 0);
+  return t;
+}
+
 /** 絵 src（艦首が上）を長さ len・艦首を左に描き、下に影を敷く（2 倍より細かい絵は半分ずつ縮める） */
 export function layDown(c: CanvasRenderingContext2D, src: CanvasImageSource & { width: number; height: number }, len: number, beam: number, k: number, tint: number | null): void {
   let img: CanvasImageSource & { width: number; height: number } = src;
@@ -118,19 +150,7 @@ export function layDown(c: CanvasRenderingContext2D, src: CanvasImageSource & { 
     h.drawImage(img, 0, 0, half.width, half.height);
     img = half;
   }
-  if (tint !== null) {
-    const t = document.createElement('canvas');
-    t.width = img.width;
-    t.height = img.height;
-    const q = t.getContext('2d')!;
-    q.drawImage(img, 0, 0);
-    q.globalCompositeOperation = 'multiply';
-    q.fillStyle = rgba(tint, 1);
-    q.fillRect(0, 0, t.width, t.height);
-    q.globalCompositeOperation = 'destination-in';
-    q.drawImage(img, 0, 0);
-    img = t;
-  }
+  img = menuLit(img, tint);
   c.translate(SHIP_PAD + len / 2, SHIP_PAD + beam / 2);
   c.rotate(-Math.PI / 2);
   c.imageSmoothingQuality = 'high';

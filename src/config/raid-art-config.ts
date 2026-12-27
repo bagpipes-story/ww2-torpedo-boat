@@ -15,11 +15,8 @@ export const RAID_BOARD_RING_TINT_MANUAL = 0x7fe0d0;
 export const RAID_BOARD_RING_ALPHA = 0.85;
 /** 探照灯の扇の濃さ（任務は 1 隻ずつで 0.2。殴り込みは 5〜7 隻の扇が重なって海が白く飛ぶので薄く。煙幕で線が切れた時はこれに任務と同じ倍率を掛ける） */
 export const RAID_SEARCHLIGHT_ALPHA = 0.11;
-/** 水柱のプール（任務の 32 より多い。艦 7 隻の主砲と 25mm・味方の駆逐艦の砲）と、砲口の閃光の Image の数 */
+/** 水柱のプール（任務の 32 より多い。艦 7 隻の主砲と 25mm・味方の駆逐艦の砲）。砲口の火は v0.13.16 から systems/fire-kit のプール */
 export const RAID_SPLASH_POOL = 64;
-export const RAID_MUZZLE_POOL = 16;
-/** 雷跡の点のプール（魚雷 68 本が同時に走れる海。任務は 240） */
-export const RAID_WAKE_DOT_POOL = 360;
 /** カメラ: 見張り（押している間）とピンチの引きの下限（12 × 10 km の海。任務の camera_zoom_min 0.5 より引く）。既定と上限は任務と同じ data の camera_zoom_default・max */
 export const RAID_ZOOM_MIN = 0.32;
 /** 魚雷の命中・艇の沈没でカメラを揺らすのは、カメラの追う点からこの距離の内だけ（m。遠くの隊の命中では揺らさない） */
@@ -29,18 +26,14 @@ export const RAID_SHAKE_NEAR_M = 1600;
  * 尽きれば古い玉から使い直す）・1 発ごとの向きの散らばり（度。発の通し番号の hash で ±半分）・1 フレームに 1 隻が出す上限（長いフレームの後に同じ点へ溜めて出さない）。
  * 間隔・速さ・消える距離は艇の gun_battery（boats.json）
  */
-export const RAID_MG_TRACER_POOL = 48;
+export const RAID_MG_TRACER_POOL = 108;
+/** 砲口の火の大きさ（口径 mm。config/fire-art-config の muzzleWidthM） */
+export const RAID_MG_FLASH_MM = 20;
 export const RAID_MG_SPREAD_DEG = 4;
 export const RAID_MG_SPAWN_MAX_PER_FRAME = 2;
 /**
- * v0.10.1 IP2（ユーザーの要望 2026-12-05「…主砲、副砲、敵の駆逐艦の魚雷から集中砲火…」）: 扶桑型・最上の主砲（味方の駆逐艦がいる夜の main の組）の絵: 飛んでいる弾の点の大きさの倍・砲口の閃光の
- * 大きさの倍（任務の MUZZLE_FLASH_SCALE に掛ける）。ヘッドレスの画面写しで決めた見え方
- */
-export const RAID_MAIN_SHELL_SCALE = 1.6;
-export const RAID_MAIN_MUZZLE_SCALE = 2.2;
-/**
  * v0.10.1 IP3（ユーザーの要望 2026-12-06「戦艦の主砲の水柱はもっと大きく差別化してください。」）: 主砲の着弾の絵（砲の id＝enemies.json の ship_guns ごと）。
- * column＝外れ弾の水柱の大きさの倍（魚雷の命中の水柱＝config/column-art-config の高さ 190 m・塊の半径 62〜108 m に掛ける。速く立ち上がって崩れ、泡の輪と霧が残る）・
+ * column＝外れ弾の水柱の大きさの倍（config/water-art-config の COLUMN_TALL_M に掛ける。速く立ち上がって崩れ、泡の輪と霧が残る）・
  * blast＝直撃の爆発の大きさの倍（爆発の大きい版＝systems/explosion-fx に掛ける。水柱は立てない）。副砲・護衛の主砲・機銃は任務と同じ小さい水柱のまま（IP2 の 1.9 倍の水柱はやめた）
  */
 export interface RaidMainShellArt {
@@ -48,13 +41,13 @@ export interface RaidMainShellArt {
   readonly blast: number;
 }
 export const RAID_MAIN_SHELL_ART: Readonly<Record<string, RaidMainShellArt>> = {
-  main_356mm: { column: 0.6, blast: 0.5 },
-  main_203mm: { column: 0.4, blast: 0.35 },
+  main_356mm: { column: 0.6, blast: 0.65 },
+  main_203mm: { column: 0.4, blast: 0.45 },
   // v0.10.4 S0: 大和型の 46 cm（35.6 cm より一回り大きい＝口径の比 約 1.3 倍。魚雷の命中の柱よりは小さい）
-  main_460mm: { column: 0.75, blast: 0.65 },
+  main_460mm: { column: 0.75, blast: 0.85 },
 };
 /** 表に無い主砲の id（data に主砲を足した時。tests/raid-ip3 が今の記録の id はみな表にあると確かめる）は小さい方 */
-export const RAID_MAIN_SHELL_ART_FALLBACK: RaidMainShellArt = { column: 0.4, blast: 0.35 };
+export const RAID_MAIN_SHELL_ART_FALLBACK: RaidMainShellArt = { column: 0.4, blast: 0.45 };
 /**
  * 主砲の水柱の枠（1 本は霧まで 6.2 秒。v0.10.3 までは主砲を持つのは面ごとに旗艦 1 隻で枠 6。v0.10.4 S0 から面に最大 5 隻＝10 面の大和型・金剛型 2・妙高型 2 で 1 分に 77.5 発・
  * 倍速で同時に約 17 本＝枠 18。尽きれば一番古い枠を使い直す。
@@ -67,7 +60,6 @@ export const RAID_MAIN_COLUMN_SLOTS = 18;
  */
 export const RAID_ENEMY_TORPEDO_TINT = 0xffa080;
 export const RAID_ENEMY_WAKE_ALPHA_FACTOR = 0.5;
-export const RAID_ENEMY_WAKE_DOT_POOL = 120;
 
 /**
  * v0.10.4 S2（ユーザーの決め U-A12）: 夜の水上機の絵（systems/raid-air-view。見た目だけ＝世界は読むだけ）。照明弾の光の濃さは任務の照明弾（STARSHELL_ALPHA）の 0.7 倍
@@ -83,14 +75,12 @@ export const RAID_BOMB_BLAST_SIZE = 0.5;
 export const RAID_CAT_BOMB_COLUMN = 0.45;
 /**
  * 柱の枠の数の上限（v0.13.1 IP3 の見直し）: 枠は夜ごとに機の数から作る（systems/raid-art＝core/raid-blackcat の raidCatBombsWithin で、柱が見えている間〔崩れ終わるまで
- * column-art-config の COLUMN_FALL_END_S の実秒＝倍速で世界の秒は × TIME_BOOST_FACTOR〕に着きうる爆弾の数。見えている柱を使い直さない）。上限は一番多い夜＝搭載機数 Lv5 の 7 機 ×
- * 水上機母艦 4 隻（destroyers_max）× 爆弾 2 発 × 1 回（6.4 秒 ＜ harass_gap_s 15 秒）＝56 枠（1 枠に Image 13 枚＝728 枚。作るのは戦闘の始めの 1 回・見えない間は描かない）。
+ * water-art-config の SPOUT_ART.column.foamS の実秒＝倍速で世界の秒は × TIME_BOOST_FACTOR〕に着きうる爆弾の数。見えている柱を使い直さない）。上限は一番多い夜＝搭載機数 Lv5 の 7 機 ×
+ * 水上機母艦 4 隻（destroyers_max）× 爆弾 2 発 × 1 回（12 秒 ＜ harass_gap_s 15 秒）＝56 枠（枠は数の配列だけ＝Image は増えない）。
  * 改装していない母艦 1 隻（2 機）の夜は 4 枠。tests/raid-bomb-column がこの上限と一番多い夜の数を結ぶ
  */
 export const RAID_BOMB_COLUMN_SLOTS_MAX = 56;
 
-/** v0.10.4 S2b: 撃墜した水上機の空中の爆発（大きい爆発の倍。小さめ） */
-export const RAID_PLANE_DOWN_SIZE = 0.35;
 /**
  * v0.10.4 S3（ユーザーの決め U-A16「捷一号の艦＋武蔵」）: 旗艦と同じ艦（大和型の武蔵）が護衛にいる面だけ、旗艦の上に出す札（勝ちは旗艦の撃沈だけ＝U-A11。上から見ると大和と武蔵は同じ形）。
  * 画面の上の文字 px と、船体の端から上へ画面 px（ズームに依らず同じ。隊の番号と同じ置き方）・色（隊の番号の色と分ける金）
@@ -150,21 +140,19 @@ export const RAID_CALL_MARK = { tint: RAID_CALL_TINT, text: '#ffdf8a' } as const
  * 半径 m・光っている秒と光の半径 m と色・煙の色・濃さ・機からのずれ m
  */
 export const RAID_VT_PUFFS_PER_PLANE = 3;
-export const RAID_VT_PUFF_GAP_S = 0.42;
-export const RAID_VT_PUFF_S = 1.2;
-export const RAID_VT_PUFF_FROM_M = 18;
-export const RAID_VT_PUFF_TO_M = 42;
-export const RAID_VT_FLASH_S = 0.12;
-export const RAID_VT_FLASH_M = 40;
-export const RAID_VT_FLASH_TINT = 0xffd27a;
-export const RAID_VT_SMOKE_TINT = 0xb4bcc6;
-export const RAID_VT_ALPHA = 0.9;
+export const RAID_VT_PUFF_GAP_S = 0.58;
+export const RAID_VT_PUFF_S = 1.7;
+export const RAID_VT_PUFF_FROM_M = 15;
+export const RAID_VT_PUFF_TO_M = 34;
+export const RAID_VT_FLASH_S = 0.3;
+export const RAID_VT_FLASH_M = 23;
+export const RAID_VT_SMOKE_TINT = 0x8e94a2;
+export const RAID_VT_ALPHA = 0.72;
 export const RAID_VT_SPREAD_M = 60;
 /**
- * 戦艦 両用砲指揮装置: 別の組を持つ戦艦 1 隻につき足す閃光と水柱の枠。足さなければ、4 隻の 18 面の 1 夜で、まだ見えている閃光を 46 回・水柱を 85 回使い直した。足すと 0 回
- * （同時に見えるのは 24 と 71 まで。倍速では前の夜と同じくらい使い直す＝一番古い物から）
+ * 戦艦 両用砲指揮装置: 別の組を持つ戦艦 1 隻につき足す水柱の枠。足さなければ、4 隻の 18 面の 1 夜で、まだ見えている水柱を 85 回使い直した。足すと 0 回
+ * （同時に見えるのは 71 まで。倍速では前の夜と同じくらい使い直す＝一番古い物から）
  */
-export const RAID_BATTERY_MUZZLE_ADD = 4;
 export const RAID_BATTERY_SPLASH_ADD = 12;
 /** 水上機母艦 1,000 ポンド爆弾: 爆弾の柱と爆発の大きさの倍（基準の被害 100＝1 倍・150・200・250 → 1.15・1.3・1.45 倍） */
 export const RAID_CAT_BOMB_REF_DAMAGE = 100;

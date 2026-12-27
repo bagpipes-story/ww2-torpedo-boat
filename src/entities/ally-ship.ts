@@ -21,6 +21,7 @@ import {
   SHIP_TEXT_ABOVE, SHIP_TEXT_BELOW, SHIP_TEXT_HIDDEN, SHIP_TONE_SUNK, SHIP_TONE_WARN, allyMarkLabelShown, allyShipLabelYs, allyShipLabelYsBelow, allyShipStatusKey, allyShipStatusText, allyShipStatusTextEn, allyShipStatusTone, allyShipTextPlace, landingMarkX,
 } from '../ui/ally-ship-view';
 import type { ScreenRect } from '../ui/landing-markers';
+import { SHIP_LIGHT } from '../systems/ship-lights';
 
 export class AllyShip {
   /** 船体の絵（v0.13.1 IP6 から systems/ship-damage-fx が読む） */
@@ -51,7 +52,7 @@ export class AllyShip {
     /** 字が重なってはいけない HUD の矩形（論理 px。ui/landing-markers の landingHudRects） */
     private readonly hud: readonly ScreenRect[],
   ) {
-    this.sprite = scene.add.image(p.x, p.y, TEXTURE_KEYS.transportFriendly).setScale(artImageScale(TEXTURE_KEYS.transportFriendly)).setAngle(p.headingDeg).setDepth(DEPTH.destroyer);
+    this.sprite = scene.add.image(p.x, p.y, TEXTURE_KEYS.transportFriendly).setScale(artImageScale(TEXTURE_KEYS.transportFriendly)).setPipeline(SHIP_LIGHT).setAngle(p.headingDeg).setDepth(DEPTH.destroyer);
     // ラベルは回った絵の外接の箱の上、状態の行はその上（艇首の向きで決まる。動かないので 1 回だけ。R14 A6: 泊地は南の縁から 240 m で、カメラは北の自艇を追うので、
     // 下に置いた字は画面の外か右下の兵装・速力の HUD の下に入った）
     const h = degToRad(p.headingDeg);

@@ -19,6 +19,9 @@ import {
   SEA_TILE_LOCAL_H, SEA_TILE_LOCAL_W, SEA_TILE_PERIOD_M, SEA_VIEW_MARGIN_M, WHITECAP_ALPHA_MAX, WHITECAP_COLOR, WHITECAP_H_M, WHITECAP_W_M, type SeaLightArt,
 } from '../config/sea-art-config';
 import { SeededRng } from '../core/rng';
+import { MoonGlade } from './moon-glade';
+import { seaPhase } from './sea-phase';
+import { dressSea } from './sea-surface';
 import type { MoonPhase } from '../core/visibility';
 
 type View = { readonly x: number; readonly y: number; readonly width: number; readonly height: number; readonly right: number; readonly bottom: number };
@@ -132,6 +135,8 @@ export class SeaFx {
   private readonly cam: Phaser.Cameras.Scene2D.Camera;
   private readonly tile: Phaser.GameObjects.TileSprite | null;
   private readonly glow: Phaser.GameObjects.Image;
+  /** 月の照り返しの帯（systems/moon-glade。月のある夜だけ） */
+  private readonly glade: MoonGlade;
   private readonly glints: DriftPool;
   private readonly gPeriod: Float32Array;
   private readonly gPhase: Float32Array;
@@ -171,8 +176,10 @@ export class SeaFx {
     this.field = seaField(ART_SEED_SEA);
     const webgl = scene.sys.game.renderer.type === RENDERER_WEBGL;
     this.tile = webgl ? scene.add.tileSprite(0, 0, SEA_TILE_LOCAL_W, SEA_TILE_LOCAL_H, TEXTURE_KEYS.seaTile).setOrigin(0, 0).setDepth(SEA_ART_DEPTH).setVisible(false) : null;
+    if (this.tile) dressSea(scene, this.tile, bounds); // 模様の並びが見えないよう、升の角ごとに曲げて貼る
     this.glow = scene.add.image(0, 0, TEXTURE_KEYS.dawnGlow).setScrollFactor(0).setOrigin(1, 0.5).setDepth(DAWN_GLOW_DEPTH).setVisible(false);
-    const n = this.light.glints;
+    this.glade = new MoonGlade(scene, moon, bounds);
+    const n = this.glade.on ? 0 : this.light.glints; // 照り返しの帯がある夜は、散らした短い筋（塵に見えた）を置かない
     const color = this.light.whitecaps ? WHITECAP_COLOR : GLINT_COLOR;
     const crestDeg = SEA_TEX.dirDeg - 90; // 波の筋の向き（波の進む向きに直交）
     const score: Score = (x, y) => this.crestAt(x, y);
@@ -207,6 +214,9 @@ export class SeaFx {
     if (step !== this.step) this.applyStep(step);
     if (cam.zoom !== this.zoom) this.applyZoom(cam.zoom);
     seaDriftInto(this.drift, realDt, SEA_TEX.dirDeg, SEA_DRIFT_MPS, SEA_ART_PX_PER_M, SEA_TILE_TEX_PX);
+    seaPhase.x = this.drift[0]! / SEA_ART_PX_PER_M; // 灯りの中の「照らされた海」も同じ流れで貼る（systems/sea-light）
+    seaPhase.y = this.drift[1]! / SEA_ART_PX_PER_M;
+    seaPhase.t = this.t;
     if (this.tile) {
       const c = this.cell;
       seaCellInto(c, v.x, v.y, v.width, v.height, SEA_TILE_PERIOD_M, SEA_VIEW_MARGIN_M);
@@ -251,6 +261,7 @@ export class SeaFx {
     this.tile?.setTint(tint).setAlpha(alpha);
     const a = dawnGlowAlpha(step, SEA_LIGHT_STEPS, this.dayStart);
     this.glow.setAlpha(a).setVisible(a > 0);
+    this.glade.setNight(1 - f);
     this.glintBase = L.whitecaps ? WHITECAP_ALPHA_MAX : GLINT_ALPHA_MAX * (1 - f);
     if (this.glints.placed) this.glints.setVisibleAll(this.glintBase > 0);
   }
@@ -272,6 +283,7 @@ export class SeaFx {
   destroy(): void {
     this.tile?.destroy();
     this.glow.destroy();
+    this.glade.destroy();
     this.glints.destroy();
   }
 }

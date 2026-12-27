@@ -3,18 +3,22 @@
 // generateTransportTexture は placeholders と同じ名前・引数・鍵・寸法（Boot の呼び出しの行は変えない＝R14。import の行だけこのファイルに）。
 import type Phaser from 'phaser';
 import { TEXTURE_KEYS } from '../config/game-config';
-import { PALETTE_ALLY, PALETTE_ALLY_MID, PALETTE_TRANSPORT, PALETTE_TRANSPORT_MID } from '../config/boat-art-config';
+import { RELIEF_PALETTES, type FactionId } from '../config/relief-art-config';
 import { SHIP_ART_LAYOUTS } from '../config/ship-art-config';
 import type { BoatTextureSpec } from './art-dims';
-import { paintShipTexture } from './ship-art';
-import { shipShape } from './ship-shape';
+import { paintRelief } from './relief-texture';
+import { reliefTransport } from './relief-transport';
+
+function paint(scene: Phaser.Scene, key: string, spec: BoatTextureSpec, faction: FactionId): void {
+  paintRelief(scene, key, spec, faction, (d, w, h, pad) => reliefTransport(SHIP_ART_LAYOUTS.transport, spec.lengthUnits, spec.beamUnits, RELIEF_PALETTES[faction], d, w, h, pad));
+}
 
 /** 敵の輸送船（灰赤）。原点はテクスチャ中央・艦首が上 */
 export function generateTransportTexture(scene: Phaser.Scene, spec: BoatTextureSpec): void {
-  paintShipTexture(scene, TEXTURE_KEYS.transport, spec, shipShape(SHIP_ART_LAYOUTS.transport, spec.lengthUnits, spec.beamUnits), PALETTE_TRANSPORT, PALETTE_TRANSPORT_MID);
+  paint(scene, TEXTURE_KEYS.transport, spec, 'cargo');
 }
 
-/** 味方の輸送船（薄い青。ally-ship-placeholder の generateFriendlyTransportTexture がこれを呼ぶ） */
+/** 味方の輸送船（青。ally-ship-placeholder の generateFriendlyTransportTexture がこれを呼ぶ） */
 export function paintFriendlyTransportTexture(scene: Phaser.Scene, spec: BoatTextureSpec): void {
-  paintShipTexture(scene, TEXTURE_KEYS.transportFriendly, spec, shipShape(SHIP_ART_LAYOUTS.transport, spec.lengthUnits, spec.beamUnits), PALETTE_ALLY, PALETTE_ALLY_MID);
+  paint(scene, TEXTURE_KEYS.transportFriendly, spec, 'ally');
 }

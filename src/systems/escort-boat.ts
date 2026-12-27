@@ -7,6 +7,7 @@ import type { BoatState, SeaBounds } from '../core/boat-motion';
 import { createEscort, hitEscort, stepEscort, type EscortParams, type EscortState } from '../core/escort';
 import { ESCORT_LABEL_EN } from '../i18n/en/escort';
 import { pick } from '../i18n/lang';
+import { SHIP_LIGHT } from './ship-lights';
 
 export class EscortBoat {
   readonly state: EscortState;
@@ -23,7 +24,7 @@ export class EscortBoat {
   ) {
     this.state = createEscort(p, player);
     const b = this.state.boat;
-    this.sprite = scene.add.image(b.x, b.y, textureKey).setTint(ESCORT_TINT).setScale(artImageScale(textureKey)).setDepth(DEPTH.playerBoat);
+    this.sprite = scene.add.image(b.x, b.y, textureKey).setTint(ESCORT_TINT).setScale(artImageScale(textureKey)).setPipeline(SHIP_LIGHT).setDepth(DEPTH.playerBoat);
     this.label = scene.add.text(b.x, b.y + ESCORT_LABEL_OFFSET_M, pick(ESCORT_LABEL, ESCORT_LABEL_EN), hudTextStyle(ESCORT_LABEL_FONT_PX, ESCORT_TEXT_COLOR)).setOrigin(0.5, 0).setDepth(DEPTH.playerBoat);
     this.syncSprite();
   }

@@ -11,9 +11,9 @@ import { coastBobs, coastPlan, type CoastBob } from '../src/assets/coast-shape';
 import { assignFireSlots, flameDiameterM, flameFlicker, flameTongues, puffAlpha, puffMaxRadiusM, puffRadiusM } from '../src/assets/fire-shape';
 import { searchlightPixels, smokeAlphaAt, smokePixels, starshellAlphaAt, starshellPixels } from '../src/assets/light-shape';
 import {
-  ADD_DEPTH_STEP, ART_SEED_FX, FIRE_HIDE_AFTER_S, FIRE_PUFF_LIFE_S, FIRE_PUFFS, FIRE_SMOKE_DEPTH, FIRE_SMOKE_MAX_ALPHA, FIRE_SMOKE_MAX_RADIUS_M, FIRE_SOURCES, FLAME_ALPHA, FLAME_BEAM_SHARE,
-  SINK_RING_DEPTH, WAKE_DEPTH,
+  ART_SEED_FX, FIRE_HIDE_AFTER_S, FIRE_PUFF_LIFE_S, FIRE_PUFFS, FIRE_SMOKE_MAX_ALPHA, FIRE_SMOKE_MAX_RADIUS_M, FIRE_SOURCES, FLAME_ALPHA, FLAME_BEAM_SHARE,
 } from '../src/config/fx-art-config';
+import { FX_DEPTH } from '../src/config/fx-depth-config';
 import { ART_SEED_COAST, COAST_STRIP_DEPTH, COAST_STRIP_FADE_M, COAST_STRIP_LAND_M, COAST_STRIP_LEN_M, COAST_STRIP_SEA_M } from '../src/config/sea-art-config';
 import { gameData } from '../src/config/game-data';
 
@@ -156,7 +156,7 @@ describe('探照灯・星弾・煙幕の絵（S3c。R2・R32。鍵・寸法・�
 describe('炎と煙（S3c。R10・R26）', () => {
   it('枠の選び方: 燃えている発生源を決まった順で空いた枠へ、続く発生源は同じ枠、上限 FIRE_SOURCES、消えたら空ける', () => {
     expect(FIRE_SOURCES).toBe(6);
-    expect(FIRE_PUFFS).toBe(30); // S4: 16 → 12（tests/fx-art-s4）・IP1b: 12 → 30（U3。tests/fx-art-ip1b）
+    expect(FIRE_PUFFS).toBe(90); // v0.13.16: 30 → 90（煙が長く残る）。 S4: 16 → 12（tests/fx-art-s4）・IP1b: 12 → 30（U3。tests/fx-art-ip1b）
     const n = 9;
     const active = new Uint8Array(n);
     const slotOf = new Int16Array(n).fill(-1);
@@ -211,19 +211,19 @@ describe('炎と煙（S3c。R10・R26）', () => {
     expect(DEPTH).toEqual({ shallows: 1, landingMark: 1.5, smoke: 11, shell: 12, storm: 3 });
     expect([SEARCHLIGHT_COLOR, STARSHELL_COLOR, SMOKE_PUFF_COLOR]).toEqual([0xfff2c0, 0xfff0b0, 0x9aa4b0]);
   });
-  it('fire-fx: 確保は constructor だけ（update に new・scene.add なし）、ADD は炎だけで深さは煙の ＋0.01（R25）、深さは煙幕 11 の上・砲弾 12 の下、玉は持ち主の番号を持つ', () => {
+  it('fire-fx: 確保は constructor だけ（update に new・scene.add なし）、ADD は使わない（v0.13.16: 炎の絵が掛け済みの α で光も出す）・炎の深さは煙の ＋0.01（R25）、深さは煙幕 11 の上・砲弾 12 の下、玉は持ち主の番号を持つ', () => {
     const s = read('src/systems/fire-fx.ts').replace(/\/\/[^\n]*/g, '');
     const ctor = s.slice(s.indexOf('  constructor('), s.indexOf('  update('));
     const rest = s.slice(s.indexOf('  update('), s.indexOf('  destroy('));
     expect(rest).not.toMatch(/\bnew\s|scene\.add\.|\.push\(|tweens/);
-    expect(ctor.split('setBlendMode(BLEND_ADD)').length - 1).toBe(1);
-    expect(ctor).toContain('FIRE_SMOKE_DEPTH + ADD_DEPTH_STEP');
-    expect(ctor).toContain('setTint(FIRE_SMOKE_TINT).setDepth(FIRE_SMOKE_DEPTH)');
+    expect(s).not.toContain('BLEND_ADD');
+    expect(ctor).toContain('.setDepth(FX_DEPTH.flame)');
+    expect(ctor).toContain('SMOKE_FRAMES[0]![0]).setDepth(FX_DEPTH.boatSmoke)');
     expect(s).toContain('private readonly owner = new Int16Array(FIRE_PUFFS)');
-    expect(FIRE_SMOKE_DEPTH).toBeGreaterThan(DEPTH.smoke);
-    expect(FIRE_SMOKE_DEPTH + ADD_DEPTH_STEP).toBeLessThan(DEPTH.shell);
-    expect(SINK_RING_DEPTH).toBeGreaterThan(DEPTH.storm);
-    expect(SINK_RING_DEPTH).toBeLessThan(WAKE_DEPTH);
+    expect(FX_DEPTH.boatSmoke).toBeGreaterThan(DEPTH.smoke);
+    expect(FX_DEPTH.flame).toBeGreaterThan(FX_DEPTH.boatSmoke);
+    expect(FX_DEPTH.flame).toBeLessThan(DEPTH.shell);
+    expect(FX_DEPTH.wake).toBeGreaterThan(DEPTH.storm);
   });
 });
 
@@ -287,7 +287,7 @@ describe('岸の帯（S3c。R16・R24）', () => {
     expect(s).toContain('.setFlip(bob.flipX, flipY)');
     expect(s).toContain('ensureCoastStripTexture(scene);');
     const wa = read('src/systems/world-art.ts');
-    for (const line of ['this.fire = new FireFx(scene, w, this.sink);', // IP1b: 沈没の段（sink-fx）を渡す
+    for (const line of ['this.fire = new FireFx(scene, w, this.sink, this.sparks.kit.light);', // IP1b: 沈没の段（sink-fx）を渡す
        'this.coast = new CoastFx(scene, w.setup);', 'this.fire.update(realDt);', 'this.fire.destroy();', 'this.coast.destroy();']) expect(wa).toContain(line);
   });
   it('新しい・触ったファイルは 300 行以下', () => {

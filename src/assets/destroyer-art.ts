@@ -2,34 +2,30 @@
 // jp_06。決め D3: 鍵は ship-art-config の shipArtKey(敵の id)）・味方の駆逐艦 卯月（睦月型。tex-destroyer-friendly。jp_04。寸法は厳守＝名前の y は displayWidth/Height から）。
 // generateDestroyerTexture は placeholders と同じ名前・引数・鍵・寸法（Boot の呼び出しの行は変えない＝R14。import の行だけこのファイルに）。
 // 米駆逐艦の見た目は 236 × 21.6 → 229.6 × 24 単位に変わり、前からの当たりの大きさ（data の us_destroyer）に揃う（R23。当たりは変えない）。
-// IP2（実機 2 回目。U8「駆逐艦のグラフィックを見直してクオリティを上げてください。でも、色は現在と同じ単系統のままで」）: Graphics の平たい部品から、Canvas の 2D に陰影つきで描く形へ
-//   （assets/destroyer-plan の置き方・destroyer-paint の描き方。色は陣営のパレットの地の色の明るさだけを変える）。鍵・寸法（hullTexSize）・原点（中央）は同じ。起動時に 1 回だけ。
+// IP2（実機 2 回目。U8「駆逐艦のグラフィックを見直してクオリティを上げてください。でも、色は現在と同じ単系統のままで」）: 細部の置き方（assets/destroyer-plan）。
+// v0.13.15: 立体の絵（高さの地図 assets/relief-ship → 光の表と焼いた 1 枚 assets/relief-texture）。鍵・寸法（hullTexSize）・原点（中央）は同じ。1 回だけ。
 // v0.8.2 S2b（spec-v0820 D-A1・D-A2・L30）: us_05 の列の戦艦 tex-battleship-fuso・重巡 tex-cruiser-mogami（置き方は assets/capital-plan・同じ描き方）を generateColumnTextures が Boot で 1 回ずつ。
 import type Phaser from 'phaser';
-import { RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
-import { PALETTE_ALLY, PALETTE_ENEMY } from '../config/boat-art-config';
-import { SHIP_ART_DEFAULT_KEY, artTexDensity, shipArtKey, shipArtKind } from '../config/ship-art-config';
+import { TEXTURE_KEYS } from '../config/game-config';
+import { RELIEF_PALETTES, type FactionId } from '../config/relief-art-config';
+import { SHIP_ART_DEFAULT_KEY, shipArtKey, shipArtKind } from '../config/ship-art-config';
 import { getEnemyRecord, getPrototypeMission, type GameData } from '../config/game-data';
 import { hasHardVariant } from '../config/mission-data';
-import { hullTexSize, type BoatTextureSpec } from './art-dims';
+import type { BoatTextureSpec } from './art-dims';
 import { capitalPlan, isCapitalKind } from './capital-plan';
 import { destroyerPlan, type CapitalKind, type DestroyerKind } from './destroyer-plan';
-import { paintDestroyer } from './destroyer-paint';
-import { paintCanvas } from './sea-art';
+import { reliefShip } from './relief-ship';
+import { paintRelief } from './relief-texture';
 
 /**
  * 1 枚を key のテクスチャに（論理の寸法は placeholder と同じ ceil(B·k) × ceil(L·k)。原点は表示側の既定＝中央）。IP2b: 画素はその S 倍（S＝artTexDensity(key)。2 の冪）で描き、
  * 表示は Destroyer・AllyDestroyer が 1 / (k·S) に縮める（世界の大きさと displayWidth/Height は今のまま）
  */
-function paintDestroyerTexture(scene: Phaser.Scene, key: string, spec: BoatTextureSpec, kind: DestroyerKind | CapitalKind, base: number): void {
-  const k = RENDER_SCALE;
-  const S = artTexDensity(key);
-  const size = hullTexSize(spec.lengthUnits, spec.beamUnits, k);
-  paintCanvas(scene, key, size.w * S, size.h * S, (ctx) => {
-    ctx.scale(k * S, k * S);
-    paintDestroyer(ctx, isCapitalKind(kind) ? capitalPlan(kind, spec.lengthUnits, spec.beamUnits) : destroyerPlan(kind, spec.lengthUnits, spec.beamUnits), base);
+function paintDestroyerTexture(scene: Phaser.Scene, key: string, spec: BoatTextureSpec, kind: DestroyerKind | CapitalKind, faction: FactionId): void {
+  paintRelief(scene, key, spec, faction, (d, w, h, pad) => {
+    const plan = isCapitalKind(kind) ? capitalPlan(kind, spec.lengthUnits, spec.beamUnits) : destroyerPlan(kind, spec.lengthUnits, spec.beamUnits);
+    return reliefShip(plan, RELIEF_PALETTES[faction], d, w, h, pad);
   });
-  Object.assign(scene.textures.get(key).customData, { density: S }); // 道具（tex-ab）が論理の寸法＝画素 / S で比べる
 }
 
 /**
@@ -38,7 +34,7 @@ function paintDestroyerTexture(scene: Phaser.Scene, key: string, spec: BoatTextu
  */
 export function generateDestroyerTexture(scene: Phaser.Scene, spec: BoatTextureSpec, key: string = TEXTURE_KEYS.destroyer): void {
   const kind = shipArtKind(key);
-  paintDestroyerTexture(scene, key, spec, kind === 'transport' ? 'kagero' : kind, PALETTE_ENEMY.deck);
+  paintDestroyerTexture(scene, key, spec, kind === 'transport' ? 'kagero' : kind, 'enemy');
 }
 
 /**
@@ -102,12 +98,12 @@ export function generateColumnTextures(scene: Phaser.Scene, data: GameData, spri
 
 /** 味方の駆逐艦 卯月（睦月型）を薄い青で（ally-destroyer-placeholder の generateAllyDestroyerTextures が艦の 1 枚にこれを呼ぶ。扇は今のまま） */
 export function paintAllyDestroyerTexture(scene: Phaser.Scene, spec: BoatTextureSpec): void {
-  paintDestroyerTexture(scene, TEXTURE_KEYS.destroyerFriendly, spec, 'mutsuki', PALETTE_ALLY.deck);
+  paintDestroyerTexture(scene, TEXTURE_KEYS.destroyerFriendly, spec, 'mutsuki', 'ally');
 }
 
 /** 味方のフレッチャー級の駆逐艦（v0.8.5 S2。tex-destroyer-ally-us。us_07 のフィッチと沈むコリー＝Gleaves 型の代わり。Boot が救助の任務のある時に 1 回。寸法は us_destroyer の記録 × sprite_scale） */
 export function paintAllyFletcherTexture(scene: Phaser.Scene, spec: BoatTextureSpec, key: string): void {
-  paintDestroyerTexture(scene, key, spec, 'fletcher', PALETTE_ALLY.deck);
+  paintDestroyerTexture(scene, key, spec, 'fletcher', 'ally');
 }
 
 /**
@@ -116,5 +112,5 @@ export function paintAllyFletcherTexture(scene: Phaser.Scene, spec: BoatTextureS
  */
 export function paintAllyCapitalTexture(scene: Phaser.Scene, spec: BoatTextureSpec, key: string): void {
   const kind = shipArtKind(key);
-  paintDestroyerTexture(scene, key, spec, kind === 'transport' ? 'kagero' : kind, PALETTE_ALLY.deck);
+  paintDestroyerTexture(scene, key, spec, kind === 'transport' ? 'kagero' : kind, 'ally');
 }

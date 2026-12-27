@@ -39,8 +39,8 @@ function composite(light: keyof typeof SEA_LIGHT_ART, bg: number): { lums: numbe
 }
 
 describe('海の面のタイル（assets/sea-shape の seaTilePixels。IP1a。絵だけの乱数 ART_SEED_SEA）', () => {
-  it('大きさは 512 px（周期 1,024 m × 0.5 px/m）＝2 の累乗（WebGL の REPEAT）、RGBA', () => {
-    expect(S).toBe(512);
+  it('大きさは 1,024 px（周期 1,024 m × 1 px/m）＝2 の累乗（WebGL の REPEAT）、RGBA', () => {
+    expect(S).toBe(1024);
     expect(S).toBe(SEA_TILE_PERIOD_M * SEA_ART_PX_PER_M);
     expect(Math.log2(S) % 1).toBe(0);
     expect(PX.length).toBe(S * S * 4);
@@ -249,8 +249,10 @@ describe('作法の pin（Boot・world-visuals・mission-world・sea-fx・鍵）
     const art = read('src/assets/sea-art.ts');
     expect(art).toContain('if (scene.textures.exists(key)) return;');
     expect(art).toContain('scene.textures.createCanvas(key, w, h * (frames > 0 ? frames : 1))');
-    expect(art).toContain('export function generateSeaTextures(scene: Phaser.Scene): void {\n  paintSeaTile(scene);');
-    expect(art).toContain('img.data.set(seaTilePixels(ART_SEED_SEA));');
+    const wa = read('src/assets/water-art.ts');
+    expect(wa).toContain('if (game.textures.exists(TEXTURE_KEYS.seaTile)) return false;'); // 海の面は起動の後の絵の列が少しずつ（v0.13.16）。海を描く画面は始めに残りを済ませる
+    expect(wa).toContain('const px = yield* seaReliefWork(ART_SEED_SEA);');
+    for (const f of ['raid', 'mission', 'raid-menu']) expect(read(`src/scenes/${f}-scene.ts`), f).toMatch(/ {2}create\(\): void \{\n {4}ensureScreenArt\(this\.game\);/);
     expect(art).toContain('tex.refresh();');
     expect(art).not.toMatch(/generateTexture|setSize\(/);
   });

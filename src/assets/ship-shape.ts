@@ -1,5 +1,5 @@
 // v0.7.0 S2a（アートと音①：コードで描く絵）: 艦（駆逐艦 3 種・輸送船）と大発の絵の形（Phaser に依らない）。ship-art-config の置き方（割合）を世界単位の輪郭と部品の並びにする。
-// 艦首が上（y 0）・原点はテクスチャの左上（中心線は x = B/2）。assets/ship-art が ArtPen で描き、tests/ship-art が形の決まり（輪郭は矩形の内・艦首が上の中央・長さの 0.19〜0.86 は
+// 艦首が上（y 0）・原点はテクスチャの左上（中心線は x = B/2）。絵は assets/relief-*（同じ置き方の表）が描き、ここは tests/ship-art が形の決まり（輪郭は矩形の内・艦首が上の中央・長さの 0.19〜0.86 は
 // 幅いっぱい＝R22・部品は縁から内・細部 ≥ 2 単位＝R17・大発の道板 0.76B）を確かめる。船形の点列は S1 の boat-shape の hullOutline・hullHalfWidthAt をそのまま使う。
 import { ART_DETAIL_MIN_UNITS, ART_RIM_UNITS, ART_SIDE_BAND_MIN_BEAM_UNITS } from '../config/boat-art-config';
 import {

@@ -1,9 +1,8 @@
 // v0.7.0 IP1b（U4「沿岸砲もリメイクお願いします」）: 沿岸砲の砲台の Phaser に依らない形（真上から・海＝北が上・中心が砲の回り軸・単位 m）。
-// コンクリートの床と砲の穴の周りに土嚢の輪（後ろ＝陸の側は出入りの口で開く）、その外の擬装の網と草木の塊（海の側の射界は空ける）、敵の赤の印（床の縁の輪と土嚢の上の三角 4 つ）。
+// コンクリートの床と砲の穴の周りに土嚢の輪（後ろ＝陸の側は出入りの口で開く）、その外の擬装の網と草木の塊（海の側の射界は空ける）。
 // 砲の向き（狙う時は艇へ・ふだんは海へゆっくり首を振る・射界の内に限る）と回る速さの式も。assets/battery-art が描き、systems/shore-battery が回す。tests/fx-art-ip1b が確かめる。
 import {
   BATTERY_AIM_LIMIT_DEG, BATTERY_BAG_GAP_DEG, BATTERY_BAG_RING_R, BATTERY_BAG_THICK_M, BATTERY_BAGS, BATTERY_IDLE_PERIOD_S, BATTERY_IDLE_SWING_DEG, BATTERY_NET_BLOBS, BATTERY_NET_R, BATTERY_NET_RING,
-  BATTERY_RED_MARKS,
 } from '../config/blast-art-config';
 import { SeededRng } from '../core/rng';
 
@@ -61,16 +60,6 @@ export function batteryNet(seed: number): BatteryBlob[] {
       pts.push([Math.cos(a) * rr, Math.sin(a) * rr]);
     }
     out.push({ x: ux * d, y: uy * d, r, color: Math.floor(rng.nextRange(0, 3)) % 3, pts });
-  }
-  return out;
-}
-
-/** 敵の赤の三角の印（土嚢の上・斜め 4 方位）: 中心と外を指す向き（ラジアン） */
-export function batteryRedMarks(): { readonly x: number; readonly y: number; readonly ang: number }[] {
-  const out: { x: number; y: number; ang: number }[] = [];
-  for (let i = 0; i < BATTERY_RED_MARKS; i++) {
-    const [ux, uy] = dir(45 + (360 * i) / BATTERY_RED_MARKS);
-    out.push({ x: ux * BATTERY_BAG_RING_R, y: uy * BATTERY_BAG_RING_R, ang: Math.atan2(uy, ux) });
   }
   return out;
 }

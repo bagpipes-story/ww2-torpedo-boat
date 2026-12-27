@@ -10,7 +10,7 @@ export const SEA_GRID_ON = true;
 export const SEA_GRID_LINE_COLOR = 0x26375c;
 
 /** 海の模様のテクスチャの 1 m あたりの px（k に依らない固定。陰の 1.5 px/m の先例）と模様の周期（m。512 px の 2 の累乗＝REPEAT で貼れる） */
-export const SEA_ART_PX_PER_M = 0.5;
+export const SEA_ART_PX_PER_M = 1;
 export const SEA_TILE_PERIOD_M = 1024;
 /** TileSprite の局所の大きさ（px。setScale で広げる＝その canvas と GPU の写しを小さく。R21） */
 export const SEA_TILE_LOCAL_W = 128;
@@ -32,7 +32,7 @@ export const SEA_LIGHT_ART: Readonly<Record<'dark' | 'half' | 'full' | 'day', Se
   dark: { crest: 0x90b0d8, crestAlpha: 0.2, glints: 0, whitecaps: false },
   half: { crest: 0xb8ccec, crestAlpha: 0.26, glints: 24, whitecaps: false },
   full: { crest: 0xb8ccec, crestAlpha: 0.28, glints: 32, whitecaps: false },
-  day: { crest: 0xb0d8ff, crestAlpha: 0.42, glints: 24, whitecaps: true },
+  day: { crest: 0xb0d8ff, crestAlpha: 0.42, glints: 0, whitecaps: true }, // v0.13.16: 散らした白波の筋はやめた（昼の海で塵に見えた。波頭の光は systems/moon-glade）
 };
 /** 夜の海の面の α の上限（S3a は spec §3.2「夜は α ≤ 0.12」＝散らした弧の値。IP1a の面は画素の α が平均 約 0.3 なので層の α を上げた。tests/sea-art が画面の明るさで確かめる） */
 export const SEA_NIGHT_ALPHA_MAX = 0.3;
@@ -93,6 +93,9 @@ export const SEA_TEX: SeaTexArt = {
 export const SEA_DRIFT_MPS = 1.6;
 /** 海の TileSprite が camera.worldView の外へ持つ余白 m（1 周期。升が変わるのは縁が周期の線を越えた時だけ＝全速でも数秒に 1 回。R5） */
 export const SEA_VIEW_MARGIN_M = 1024;
+/** 海の面を貼る格子の升 m（角ごとに模様の曲がりと濃さを変える。systems/sea-surface）と、濃さのむらの幅（±） */
+export const SEA_SURFACE_STEP_M = 128;
+export const SEA_MOOD = 0.4;
 /** Phaser.WEBGL（CONST.WEBGL ＝ 2）。sea-fx が phaser の値の import を避けて renderer.type と比べる（Canvas レンダラーでは海の模様を出さない。spec §5.1） */
 export const RENDERER_WEBGL = 2;
 

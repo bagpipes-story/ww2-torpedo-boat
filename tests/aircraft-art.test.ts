@@ -12,6 +12,12 @@ import {
 } from '../src/config/aircraft-art-config';
 import { aircraftPartBounds, aircraftShape, wingPoly, type AircraftShape } from '../src/assets/aircraft-shapes';
 import { gameData } from '../src/config/game-data';
+import { reliefAircraft } from '../src/assets/relief-aircraft';
+import { aircraftTexSize } from '../src/assets/art-dims';
+import { RELIEF_PALETTES } from '../src/config/relief-art-config';
+import { fakeArtScene, isAllyLit, isEnemyHue, RENDER_SCALE, shareOf, srcModule, TEXTURE_KEYS, type MadeArt, type PaintFn } from './relief-kit';
+
+const { generateAircraftTexture, paintMissionAircraft } = await srcModule<{ generateAircraftTexture: PaintFn; paintMissionAircraft: PaintFn }>('assets', 'aircraft-art');
 
 const SPAN = 60;
 const LEN = 48;
@@ -102,6 +108,55 @@ describe('機の絵の形（v0.7.0 S2b。aircraft-shapes）', () => {
   });
 });
 
+describe('機の立体の絵（v0.13.15。焼いた画素）', () => {
+  const D = 2;
+  /** 形の被り（翼幅 60 × 長さ 48 単位・1 単位 2 画素） */
+  const mask = (s: AircraftArtShape): { at: (x: number, y: number) => boolean; n: number } => {
+    const [w, h, pad] = [SPAN * D + 16, LEN * D + 16, 8];
+    const { F } = reliefAircraft({ lay: AIRCRAFT_ART_LAYOUTS[s], span: SPAN, len: LEN }, RELIEF_PALETTES.enemy, D, w, h, pad);
+    const m = F.m.slice(0, w * h); // 作業の配列は使い回される
+    let n = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (m[y * w + x] === 0) continue;
+      n++;
+      expect(x >= pad - 1 && x <= pad + SPAN * D && y >= pad - 1 && y <= pad + LEN * D, `${s} ${x},${y}`).toBe(true); // 箱の内
+    }
+    return { at: (x, y) => m[Math.floor(y * D + pad) * w + Math.floor(x * D + pad)] !== 0, n };
+  };
+  it.each(AIRCRAFT_ART_SHAPES)('%s: 絵は箱の内・左右対称・翼幅は箱の 0.8 より広い', (s) => {
+    const m = mask(s);
+    let [lo, hi, odd] = [SPAN, 0, 0];
+    for (let y = 0.25; y < LEN; y += 0.5) for (let x = 0.25; x < CX; x += 0.5) {
+      if (m.at(x, y) !== m.at(SPAN - x, y)) odd++;
+      if (m.at(x, y)) { lo = Math.min(lo, x); hi = Math.max(hi, SPAN - x); }
+    }
+    expect(odd).toBeLessThan(m.n / D / D * 0.06); // 縁の画素の丸めだけ
+    expect((hi - lo) / SPAN).toBeGreaterThan(AIRCRAFT_ART_MIN_SPAN_SHARE);
+  });
+  it('種類は形で見分けられる: 双フロートの Jake だけ胴の両脇に浮舟・PB2Y の双尾翼・F4U の折れた前縁・複葉の Pete は翼が 2 枚ぶん厚い', () => {
+    expect(mask('jake').at(CX + 7, LEN * 0.18)).toBe(true);
+    for (const s of ['rufe', 'sbd', 'f6f'] as const) expect(mask(s).at(CX + 7, LEN * 0.18), s).toBe(false);
+    expect(mask('pb2y').at(CX + 12, LEN * 0.97)).toBe(true);
+    const chord = (s: AircraftArtShape, x: number): number => { const m = mask(s); let n = 0; for (let y = 0.25; y < LEN * 0.8; y += 0.5) if (m.at(x, y)) n++; return n / 2; };
+    expect(chord('pete', 12)).toBeGreaterThan(chord('sbd', 12) * 1.4);
+    // 逆ガル: 折れの所の前縁が、付け根と翼端のどちらよりも後ろ
+    const lead = (x: number): number => { const m = mask('f4u'); for (let y = 0.25; y < LEN; y += 0.25) if (m.at(x, y)) return y; return LEN; };
+    expect(lead(CX + 9)).toBeGreaterThan(lead(CX + 22) + 0.9);
+  });
+  it('敵機は赤の系統・味方機は青の系統・純白なし。影の絵を 1 枚ずつ添える', () => {
+    const made: MadeArt[] = [];
+    const scene = fakeArtScene(made, []) as never;
+    generateAircraftTexture(scene);
+    generateAircraftTexture(scene, TEXTURE_KEYS.enemyAircraft, 0xff7a7a);
+    expect(made.map((m) => m.key)).toEqual(['tex-aircraft', 'tex-aircraft-shadow', 'tex-aircraft-enemy', 'tex-aircraft-enemy-shadow']);
+    const { w, h } = aircraftTexSize(SPAN, LEN, RENDER_SCALE);
+    for (const m of [made[0]!, made[2]!]) expect([m.w, m.h]).toEqual([w, h]);
+    expect(shareOf(made[0]!.img!, isAllyLit)).toBeGreaterThan(0.98);
+    expect(shareOf(made[2]!.img!, isEnemyHue)).toBeGreaterThan(0.98);
+    for (const m of [made[0]!, made[2]!]) expect(shareOf(m.img!, (c) => c.v < 0.995 || c.s > 0.02)).toBe(1);
+  });
+});
+
 describe('機の絵の source の pin（v0.7.0 S2b。R14・D4）', () => {
   const boot = readFileSync('src/scenes/boot-scene.ts', 'utf8');
   const world = readFileSync('src/systems/mission-world.ts', 'utf8');
@@ -119,12 +174,17 @@ describe('機の絵の source の pin（v0.7.0 S2b。R14・D4）', () => {
     expect(at).toBeLessThan(world.indexOf('buildEnemies(scene, s,'));
     expect(world.match(/paintMissionAircraft\(/g)).toHaveLength(1);
   });
-  it('描き直しは canvas を clearRect してから paintTexture（art-dims の寸法＝幅・高さを渡す generateTexture）。鍵は TEXTURE_KEYS.enemyAircraft のまま', () => {
-    expect(art).toMatch(/clearRect\(0, 0, src\.width, src\.height\)/);
-    expect(art.indexOf('clearRect')).toBeLessThan(art.indexOf('paintAircraftTexture(scene, key, aircraftArtShape(aircraftId)'));
-    expect(art).toMatch(/aircraftTexSize\(AIRCRAFT_SPAN_UNITS, AIRCRAFT_LENGTH_UNITS, RENDER_SCALE\)/);
-    expect(art).toMatch(/paintTexture\(scene, key, size, RENDER_SCALE/);
-    expect(art).not.toMatch(/generateTexture\(/); // 直接は呼ばない（art-pen の paintTexture が幅・高さ付きで呼ぶ）
+  it('描き直しは同じ鍵の同じ canvas の画素を全部書き換える（寸法は art-dims のまま）。鍵は TEXTURE_KEYS.enemyAircraft のまま', () => {
+    expect(art).toMatch(/aircraftTexSize\(span, len, RENDER_SCALE\)/);
+    expect(art).toMatch(/const \[span, len\] = \[AIRCRAFT_SPAN_UNITS, AIRCRAFT_LENGTH_UNITS\];/);
+    expect(art).toMatch(/paintAircraftTexture\(scene, TEXTURE_KEYS\.enemyAircraft, aircraftArtShape\(aircraftId\), false\)/);
+    const made: MadeArt[] = [];
+    const scene = fakeArtScene(made, []) as never;
+    generateAircraftTexture(scene, TEXTURE_KEYS.enemyAircraft, 0xff7a7a);
+    const before = made[0]!.img;
+    paintMissionAircraft(scene, 'us_patrol_bomber');
+    expect(made.map((m) => m.key)).toEqual(['tex-aircraft-enemy', 'tex-aircraft-enemy-shadow']); // 新しい鍵を作らない
+    expect(made[0]!.img).not.toEqual(before);
     expect(art).toMatch(/missionAircraftId\(mission: PrototypeMission\)/);
     expect(art).toMatch(/mission\.dawnStrike\?\.aircraft_id \?\? mission\.enemyAircraft\?\.enemyId \?\? null/);
   });

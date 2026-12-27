@@ -196,7 +196,7 @@ describe('大発・米PT・魚雷の絵（v0.7.0 S2a）', () => {
     expect(dg).toContain('new Destroyer(scene, start, pickets.spec, pickets.shipAi, bounds, lookoutRng, shipArtKey(pickets.enemyId))');
     expect(readFileSync('src/systems/destroyer-setup.ts', 'utf8')).not.toMatch(/textureKey|artKey|shipArt/); // setup には絵の鍵を足さない（snapshot が変わる）
     expect(readFileSync('src/assets/placeholders.ts', 'utf8').split('\n').length).toBeLessThanOrEqual(301);
-    expect(readFileSync('src/assets/ship-art.ts', 'utf8')).toContain('hullTexSize(spec.lengthUnits, spec.beamUnits, RENDER_SCALE)');
+    expect(readFileSync('src/assets/relief-texture.ts', 'utf8')).toContain('hullTexSize(spec.lengthUnits, spec.beamUnits, RENDER_SCALE)');
     expect(readFileSync('src/assets/torpedo-art.ts', 'utf8')).toContain('torpedoTexSize(lengthUnits, RENDER_SCALE)');
   });
 });

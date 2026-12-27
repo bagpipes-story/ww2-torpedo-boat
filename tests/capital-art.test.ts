@@ -11,13 +11,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { capitalPlan, isCapitalKind, pagodaTier } from '../src/assets/capital-plan';
-import { hullTexSize } from '../src/assets/art-dims';
 import { hullHalfWidthAt } from '../src/assets/boat-shape';
 import { destroyerPlan, type DestroyerPart } from '../src/assets/destroyer-plan';
 import { CAPITAL_DETAILS, CAPITAL_TOWER_ROWS } from '../src/config/capital-layout-config';
 import { gameData, getEnemyRecord } from '../src/config/game-data';
 import { ART_TEX_DENSITY, SHIP_ART_LAYOUTS, artTexDensity, shipArtKey, shipArtKind } from '../src/config/ship-art-config';
 import { setupOf } from './column-world-kit';
+import { fakeArtScene, texPixels, type MadeArt } from './relief-kit';
 
 const SS = gameData.hitRateModel.world.sprite_scale as number;
 const dims = (id: string): { L: number; B: number } => { const r = getEnemyRecord(gameData, id); return { L: r.length_m * SS, B: r.beam_m * SS }; };
@@ -162,38 +162,19 @@ describe('見分けの鍵（L30・D-A1・D-A2）と 1944 年の並び（v0.8.2 S
   });
 });
 
-/** 描いた物を数える偽の場面（paintCanvas の口: textures.exists・createCanvas・get。ctx は何でも受ける） */
-function fakeScene(made: { key: string; w: number; h: number; scale: number[] }[]): unknown {
-  const grad = { addColorStop: () => undefined };
-  const ctxOf = (rec: { scale: number[] }): unknown => new Proxy({}, {
-    get: (_t, k) => (k === 'createLinearGradient' || k === 'createRadialGradient' ? () => grad : k === 'scale' ? (x: number, y: number) => void rec.scale.push(x, y) : () => undefined),
-    set: () => true,
-  });
-  const custom: Record<string, Record<string, unknown>> = {};
-  return {
-    textures: {
-      exists: (key: string) => made.some((m) => m.key === key),
-      createCanvas: (key: string, w: number, h: number) => { const rec = { key, w, h, scale: [] as number[] }; made.push(rec); return { context: ctxOf(rec), add: () => undefined, refresh: () => undefined }; },
-      get: (key: string) => ({ customData: (custom[key] ??= {}) }),
-    },
-  };
-}
 type GenCol = (scene: unknown, data: typeof gameData, spriteScale: number) => void;
 const { generateColumnTextures } = (await import(/* @vite-ignore */ ['..', 'src', 'assets', 'destroyer-art'].join('/'))) as { generateColumnTextures: GenCol };
 
 describe('寸法（L30: 絵＝記録 × sprite_scale＝当たり）と Boot', () => {
-  it('generateColumnTextures は戦艦・重巡の 2 枚だけを 1 回ずつ（山城と扶桑は 1 枚・列の駆逐艦は作らない）。画素は hullTexSize(記録 × sprite_scale) × 密度 2', () => {
-    const made: { key: string; w: number; h: number; scale: number[] }[] = [];
-    generateColumnTextures(fakeScene(made), gameData, SS);
+  it('generateColumnTextures は戦艦・重巡の 2 枚だけを 1 回ずつ（山城と扶桑は 1 枚・列の駆逐艦は作らない）。画素は hullTexSize(記録 × sprite_scale) × 密度', () => {
+    const made: MadeArt[] = [];
+    generateColumnTextures(fakeArtScene(made), gameData, SS);
     expect(made.map((m) => m.key)).toEqual(['tex-cruiser-mogami', 'tex-battleship-fuso']);
     for (const [m, d] of [[made[0]!, MOGAMI], [made[1]!, FUSO]] as const) {
-      const S = artTexDensity(m.key);
-      const k = m.scale[0]! / S; // node の RENDER_SCALE（window なし）
-      expect(S).toBe(2);
-      expect(ART_TEX_DENSITY[m.key]).toBe(2);
-      const t = hullTexSize(d.L, d.B, k);
-      expect([m.w, m.h]).toEqual([t.w * S, t.h * S]);
-      expect(m.scale).toEqual([k * S, k * S]);
+      expect(artTexDensity(m.key)).toBe(1); // 遊びの中の細かさは光の表が持つ
+      expect(ART_TEX_DENSITY[m.key]).toBe(1);
+      expect([m.w, m.h]).toEqual(texPixels(m.key, d.L, d.B));
+      expect(m.img).not.toBeNull();
     }
     expect([FUSO.L, FUSO.B, MOGAMI.L, MOGAMI.B]).toEqual([425.5, 66.2, 401.2, 40.4]);
   });
@@ -222,19 +203,16 @@ describe('寸法（L30: 絵＝記録 × sprite_scale＝当たり）と Boot', ()
 
 describe('source の pin（§7・§8・L30）', () => {
   const lines = (f: string): number => readFileSync(f, 'utf8').split('\n').length - 1;
-  it('capital-art-config・capital-layout-config（S2c で分けた）は何も import しない・乱数なし（ART_SEED を足さない）。行数: capital-plan ≤ 160・2 つの config ≤ 120・destroyer-paint ≤ 160・S2c の描き方 ≤ 200・ほか ≤ 300', () => {
+  it('capital-art-config・capital-layout-config（S2c で分けた）は何も import しない・乱数なし（ART_SEED を足さない）。行数: capital-plan ≤ 160・2 つの config ≤ 120・ほか ≤ 300', () => {
     for (const f of ['src/config/capital-art-config.ts', 'src/config/capital-layout-config.ts']) {
       const cfg = readFileSync(f, 'utf8');
       expect(cfg, f).not.toMatch(/^import /m);
       expect(cfg, f).not.toMatch(/export const \w*SEED/);
       expect(lines(f), f).toBeLessThanOrEqual(120);
     }
-    const S2C = ['src/assets/capital-paint.ts', 'src/assets/capital-detail-paint.ts', 'src/assets/capital-deck-paint.ts', 'src/assets/capital-turret-paint.ts', 'src/assets/capital-plane-paint.ts'];
-    for (const f of ['src/assets/capital-plan.ts', 'src/config/capital-art-config.ts', 'src/config/capital-layout-config.ts', ...S2C]) expect(readFileSync(f, 'utf8'), f).not.toMatch(/Math\.random|SeededRng/);
-    for (const f of S2C) expect(lines(f), f).toBeLessThanOrEqual(200);
+    for (const f of ['src/assets/capital-plan.ts', 'src/config/capital-art-config.ts', 'src/config/capital-layout-config.ts']) expect(readFileSync(f, 'utf8'), f).not.toMatch(/Math\.random|SeededRng/);
     expect(lines('src/assets/capital-plan.ts')).toBeLessThanOrEqual(160);
-    expect(lines('src/assets/destroyer-paint.ts')).toBeLessThanOrEqual(160);
-    for (const f of ['src/assets/capital-paint.ts', 'src/assets/destroyer-art.ts', 'src/assets/destroyer-plan.ts', 'src/assets/destroyer-part-paint.ts', 'src/config/ship-art-config.ts', 'src/systems/magazine-fx.ts', 'src/systems/explosion-fx.ts', 'src/systems/blast-fx.ts', 'src/systems/world-art.ts']) {
+    for (const f of ['src/assets/destroyer-art.ts', 'src/assets/destroyer-plan.ts', 'src/config/ship-art-config.ts', 'src/systems/magazine-fx.ts', 'src/systems/explosion-fx.ts', 'src/systems/fire-kit.ts', 'src/systems/world-art.ts']) {
       expect(lines(f), f).toBeLessThanOrEqual(300);
     }
   });

@@ -224,8 +224,8 @@ describe('作法', () => {
     expect(code('src/config/ship-damage-art-config.ts')).not.toMatch(/^import /m);
   });
   it('世界の絵の持ち主は 13 任務も殴り込みも同じ物を作る。火災の層（systems/fire-fx）は艦の炎を持たない（二重に燃えない）', () => {
-    expect(code('src/systems/world-art.ts')).toContain('ShipDamageFx.of(scene, w)');
-    expect(code('src/systems/raid-art.ts')).toContain('ShipDamageFx.of(scene, this.views.shipDamage)');
+    expect(code('src/systems/world-art.ts')).toContain('ShipDamageFx.of(scene, w, this.sparks.kit)');
+    expect(code('src/systems/raid-art.ts')).toContain('ShipDamageFx.of(scene, this.views.shipDamage, this.sparks.kit)');
     expect(code('src/systems/fire-fx.ts')).not.toMatch(/hitsTaken > 0 \|\||tgun/);
     expect(code('src/systems/fire-fx.ts')).toContain('set(p, false, s.sinking, shown(s.sprite), s.state, s.sprite)');
   });

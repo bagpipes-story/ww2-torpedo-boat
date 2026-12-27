@@ -1,7 +1,7 @@
 // v0.8.2 S2b（us_05「スリガオ海峡・最初の接触」。spec-v0820 §4.11 D-A1〜D-A4、lead の L30〜L32）: 戦艦（扶桑型＝山城・扶桑。tex-battleship-fuso）と重巡（最上。tex-cruiser-mogami）の絵の
 // 描き方の定数と、弾薬庫の誘爆（轟沈）の見た目の定数（v0.8.2 S2c: 細部の置き方 CAPITAL_DETAILS は config/capital-layout-config へ分けた）。骨組み（船体の輪郭・船首楼の段・艦橋の足元・煙突・主砲塔・マスト）は ship-art-config の SHIP_ART_LAYOUTS（当たりの形 R22・tests/ship-art）、
-// 置き方は assets/capital-plan、描き方は assets/destroyer-paint（新しい部品の型 pagoda・casemate・deck）と destroyer-part-paint（砲は砲身の間隔と太さだけ任意の欄）。
-// 色は駆逐艦と同じく陣営のパレットの地の色 1 つの明るさだけ（destroyer-art-config の DESTROYER_TONES）。乱数は使わない（ART_SEED_* は足さない＝今の絵の種を動かさない）。
+// 置き方は assets/capital-plan、描き方は立体の絵（assets/relief-ship・relief-parts・relief-guns）。
+// 色は陣営の素材の表（relief-art-config）。乱数は使わない（ART_SEED_* は足さない＝今の絵の種を動かさない）。
 // ゲームの強さの値ではないので data/*.json には置かない（沈む長さの 0.5 倍も見た目の長さ。沈む本数・誘爆の確率は data の記録）。何も import しない。
 
 /** v0.10.4 IP1: 張り出し（バルジ）の帯の明るさ（舷の明るさに掛ける。甲板の縁と外の輪郭の間＝扶桑型・金剛型。ship-art-config の deckEdge） */

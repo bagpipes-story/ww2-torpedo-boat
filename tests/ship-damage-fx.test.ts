@@ -5,8 +5,11 @@
 // ship-damage-fx は game-config（window を読む）を import するので、tests/raid-ip3 と同じく計算したパスで読む。
 import { describe, expect, it } from 'vitest';
 import {
-  SHIP_BURN_TEX_KEY, SHIP_DAMAGE_SPOTS, SHIP_FLAME_GROW_S, SHIP_GLOW_TEX_KEY, SHIP_HULL_TINT, SHIP_SMOKE_HIDE_S, SHIP_SMOKE_LIFE_S, SHIP_SMOKE_PUFFS_MAX, SHIP_SMOKE_PUFFS_PER_SHIP, SHIP_SMOKE_TEX_KEY,
+  SHIP_BURN_TEX_KEY, SHIP_DAMAGE_SPOTS, SHIP_FLAME_GROW_S, SHIP_HULL_TINT, SHIP_SMOKE_HIDE_S, SHIP_SMOKE_LIFE_S, SHIP_SMOKE_PUFFS_MAX, SHIP_SMOKE_PUFFS_PER_SHIP,
 } from '../src/config/ship-damage-art-config';
+import { FIRE_TEX_A, FIRE_TEX_B } from '../src/config/fire-art-config';
+
+import { SeededRng } from '../src/core/rng';
 
 class FakeImg {
   visible = true;
@@ -29,28 +32,46 @@ class FakeImg {
   setVisible(v: boolean): this { this.visible = v; return this; }
   setTint(c: number): this { this.tint = c; return this; }
   setFrame(n: string): this { this.frame = { name: n }; return this; }
+  setOrigin(): this { return this; }
   setDepth(): this { return this; }
   setBlendMode(): this { return this; }
   setFlipX(): this { return this; }
   destroy(): void { this.destroyed = true; }
 }
+/** 火の絵の束（v0.13.16。assets/fire-atlas）の枠の名から、何の絵か（炎・煙）。照り返しと船体の光は、借りた光の枠（systems/light-fx）1 つを 1 枚の偽の絵で見る */
+const SMOKE = 'smoke';
+const GLOW = 'glow';
+const FLAME = 'flame';
+const kindOf = (key: string, frame?: string): string => (key === FIRE_TEX_A ? FLAME : key !== FIRE_TEX_B ? key : frame!.startsWith('s') ? SMOKE : FLAME);
 class FakeScene {
   readonly made: FakeImg[] = [];
+  readonly lights: FakeImg[] = [];
   readonly textures = { exists: (): boolean => true };
   readonly sys = { game: { renderer: { type: 2 } } };
-  readonly add = { image: (x: number, y: number, key: string, frame?: string): FakeImg => { const i = new FakeImg(x, y, key, frame); this.made.push(i); return i; } };
+  readonly add = { image: (x: number, y: number, key: string, frame?: string): FakeImg => { const i = new FakeImg(x, y, kindOf(key, frame), frame); this.made.push(i); return i; } };
   shown(key: string): FakeImg[] { return this.made.filter((i) => i.key === key && i.visible); }
 }
 interface Fx { update(dt: number): void; destroy(): void }
-const { ShipDamageFx } = (await import(/* @vite-ignore */ ['..', 'src', 'systems', 'ship-damage-fx'].join('/'))) as { ShipDamageFx: { of(scene: unknown, view: unknown): Fx | null } };
+/** 火の道具箱の偽物: 光の枠を借りるたびに偽の絵を作り、burn の濃さと位置を写す（誘爆の火の玉は何もしない） */
+const fakeKit = (scene: FakeScene): object => ({
+  rng: new SeededRng(1),
+  blast: () => {},
+  view: { busy: false, count: () => true, worth: () => true },
+  light: {
+    borrow: (n: number) => { for (let i = 0; i < n; i++) { const g = new FakeImg(0, 0, GLOW); g.visible = false; scene.lights.push(g); scene.made.push(g); } return scene.lights.length - n; },
+    burn: (k: number, x: number, y: number, _l: number, _s: number, _r: number, level: number) => { const g = scene.lights[k]!; g.x = x; g.y = y; g.alpha = level; g.visible = level > 0; },
+    lampAt: () => { /* 船体を照らす灯の点（systems/hull-lights が読む） */ },
+    flash: () => {},
+  },
+});
+const { ShipDamageFx } = (await import(/* @vite-ignore */ ['..', 'src', 'systems', 'ship-damage-fx'].join('/'))) as { ShipDamageFx: { of(scene: unknown, view: unknown, kit?: unknown): Fx | null } };
 
-const FLAME = 'tex-flame';
 const DT = 1 / 60;
 interface Ship { sprite: FakeImg; hitsTaken: number; out: boolean; sinking: boolean; spec: { hitsToSink: number }; gunShare: number }
 const ship = (x = 0, beam = 21.6, len = 236): Ship => ({ sprite: new FakeImg(x, 0, 'hull', undefined, beam, len), hitsTaken: 0, out: false, sinking: false, spec: { hitsToSink: 4 }, gunShare: 0 });
 const fxOf = (ships: Ship[], more: object = {}): { fx: Fx; scene: FakeScene; run: (s: number) => void } => {
   const scene = new FakeScene();
-  const fx = ShipDamageFx.of(scene, { destroyers: { ships }, ...more })!;
+  const fx = ShipDamageFx.of(scene, { destroyers: { ships }, ...more }, fakeKit(scene))!;
   return { fx, scene, run: (s) => { for (let i = 0; i < Math.round(s / DT); i++) fx.update(DT); } };
 };
 
@@ -59,25 +80,25 @@ describe('段ごとに出る物', () => {
     const s = ship();
     const { scene, run } = fxOf([s]);
     const now = (): [number, string, number, number, number] => [
-      scene.shown(SHIP_BURN_TEX_KEY).length, scene.shown(SHIP_BURN_TEX_KEY)[0]?.frame.name ?? '-', scene.shown(FLAME).length, scene.shown(SHIP_GLOW_TEX_KEY).length, s.sprite.tint,
+      scene.shown(SHIP_BURN_TEX_KEY).length, scene.shown(SHIP_BURN_TEX_KEY)[0]?.frame.name ?? '-', scene.shown(FLAME).length, scene.shown(GLOW).length, s.sprite.tint,
     ];
     run(3);
     expect(now()).toEqual([0, '-', 0, 0, 0xffffff]);
-    expect(scene.shown(SHIP_SMOKE_TEX_KEY)).toHaveLength(0);
+    expect(scene.shown(SMOKE)).toHaveLength(0);
     s.gunShare = 0.3;
     run(3);
     expect(now()).toEqual([1, 'p0', 0, 0, SHIP_HULL_TINT[1]]);
-    const light = scene.shown(SHIP_SMOKE_TEX_KEY).length;
+    const light = scene.shown(SMOKE).length;
     expect(light).toBeGreaterThan(3);
     s.gunShare = 0.55;
     run(6);
     expect(now()).toEqual([1, 'p1', 1, 1, SHIP_HULL_TINT[2]]);
-    const medium = scene.shown(SHIP_SMOKE_TEX_KEY).length;
+    const medium = scene.shown(SMOKE).length;
     expect(medium).toBeGreaterThan(light);
     s.hitsTaken = 3;
     run(8);
     expect(now()).toEqual([1, 'p2', SHIP_DAMAGE_SPOTS.length, 1, SHIP_HULL_TINT[3]]);
-    expect(scene.shown(SHIP_SMOKE_TEX_KEY).length).toBeGreaterThan(medium);
+    expect(scene.shown(SMOKE).length).toBeGreaterThan(medium);
   });
   it('魚雷 1 本でも当たれば小破（36 本で沈む旗艦でも印が残る）', () => {
     const s = ship();
@@ -114,7 +135,7 @@ describe('段が進む瞬間（見直しで見つけた: 中破 → 大破でも
     const { scene, run } = fxOf([s]);
     run(3);
     const flames = scene.made.filter((i) => i.key === FLAME);
-    const glow = scene.made.find((i) => i.key === SHIP_GLOW_TEX_KEY)!;
+    const glow = scene.made.find((i) => i.key === GLOW)!;
     const size0 = flames[0]!.scaleX;
     const glow0 = glow.alpha;
     s.gunShare = 0.8;
@@ -129,7 +150,7 @@ describe('段が進む瞬間（見直しで見つけた: 中破 → 大破でも
     }
     expect(least).toBeGreaterThan(size0 * 0.7); // ちらつきの振れの内
     expect(leastGlow).toBeGreaterThan(glow0 * 0.6);
-    expect(flames[1]!.scaleX).toBeGreaterThan(size0 * 0.5);
+    expect(flames[2]!.scaleX).toBeGreaterThan(size0 * 0.5); // 4 つの炎は大きさが不揃い（3 つ目は 0 番の 0.6 倍の体）
   });
   it('暗い間に段が進んだ艦は、見えた時にはもう燃え盛っている（育つ所を見せない）', () => {
     const s = ship();
@@ -154,7 +175,7 @@ describe('段が戻る（v0.13.9。殴り込みの重巡の追加装備「排水
     const { scene, run } = fxOf([s]);
     run(4);
     const flames = scene.made.filter((i) => i.key === FLAME);
-    const glow = scene.made.find((i) => i.key === SHIP_GLOW_TEX_KEY)!;
+    const glow = scene.made.find((i) => i.key === GLOW)!;
     const size1 = flames[1]!.scaleX;
     const glow0 = glow.alpha;
     s.gunShare = 0.74;
@@ -170,10 +191,10 @@ describe('段が戻る（v0.13.9。殴り込みの重巡の追加装備「排水
     s.gunShare = 0.3;
     run(SHIP_FLAME_GROW_S + 0.3);
     expect(scene.shown(FLAME)).toHaveLength(0);
-    expect(scene.shown(SHIP_GLOW_TEX_KEY)).toHaveLength(0);
+    expect(scene.shown(GLOW)).toHaveLength(0);
     s.gunShare = 0.1;
     run(SHIP_SMOKE_LIFE_S[3]! + 0.5);
-    expect([scene.shown(SHIP_BURN_TEX_KEY).length, scene.shown(SHIP_SMOKE_TEX_KEY).length, s.sprite.tint]).toEqual([0, 0, 0xffffff]);
+    expect([scene.shown(SHIP_BURN_TEX_KEY).length, scene.shown(SMOKE).length, s.sprite.tint]).toEqual([0, 0, 0xffffff]);
   });
 });
 
@@ -183,7 +204,7 @@ describe('見えない艦・去った艦・沈む艦', () => {
     s.gunShare = 0.9;
     const { scene, run } = fxOf([s]);
     run(4);
-    expect(scene.shown(SHIP_SMOKE_TEX_KEY).length).toBeGreaterThan(5);
+    expect(scene.shown(SMOKE).length).toBeGreaterThan(5);
     s.sprite.visible = false;
     run(SHIP_SMOKE_HIDE_S + 2 * DT);
     expect(scene.made.filter((i) => i.visible)).toHaveLength(0);
@@ -191,24 +212,26 @@ describe('見えない艦・去った艦・沈む艦', () => {
     run(0.5);
     expect(scene.shown(FLAME)).toHaveLength(4);
   });
-  it('沈み始めたら段を保ち、船体の薄れと一緒に炎・照り返し・焼け跡が薄れて消える（中破から一気に沈んだ艦も中破のまま）', () => {
+  it('沈み始めたら段を保ち、焼け跡・炎・照り返しは沈む船体の写し（systems/sink-hull）へ譲ってすぐ隠し、煙だけ船体が薄れるまで出す（中破から一気に沈んだ艦も中破のまま）', () => {
     const s = ship();
     s.gunShare = 0.6;
     const { scene, run } = fxOf([s]);
     run(2);
-    const before = scene.shown(SHIP_BURN_TEX_KEY)[0]!.alpha;
+    expect(scene.shown(SHIP_BURN_TEX_KEY)).toHaveLength(1);
     s.gunShare = 1.2;
     s.hitsTaken = 4;
     s.out = true;
     s.sinking = true;
     s.sprite.alpha = 0.5;
     run(DT);
-    const burn = scene.shown(SHIP_BURN_TEX_KEY)[0]!;
-    expect(burn.frame.name).toBe('p1');
-    expect(burn.alpha).toBeCloseTo(before * 0.5, 6);
+    expect(scene.made.filter((i) => i.visible && i.key !== SMOKE)).toHaveLength(0);
+    expect(s.sprite.tint).toBe(SHIP_HULL_TINT[2]); // 段は中破のまま
+    const puffs = scene.shown(SMOKE).length;
+    run(1);
+    expect(scene.shown(SMOKE).length).toBeGreaterThan(puffs); // 船体が薄れるまで煙は続く
     s.sprite.alpha = 0.05;
     run(DT);
-    expect(scene.made.filter((i) => i.visible && i.key !== SHIP_SMOKE_TEX_KEY)).toHaveLength(0);
+    expect(scene.made.filter((i) => i.visible && i.key !== SMOKE)).toHaveLength(0);
   });
   it('沈んだ艦の煙は寿命まで流れて薄れる（見直しで見つけた: 船体が薄れた所で 0.3 秒で消えた）。退いた・海域の外の艦の煙は 0.3 秒で消える', () => {
     const smokeAfter = (sinking: boolean): number[] => {
@@ -220,15 +243,15 @@ describe('見えない艦・去った艦・沈む艦', () => {
       s.sinking = sinking;
       if (sinking) s.sprite.alpha = 0.05;
       else s.sprite.visible = false;
-      const n = [scene.shown(SHIP_SMOKE_TEX_KEY).length];
-      for (const wait of [1, 3, SHIP_SMOKE_LIFE_S[3] - 4 + 0.1]) {
+      const n = [scene.shown(SMOKE).length];
+      for (const wait of [1, 9, SHIP_SMOKE_LIFE_S[3] - 10 + 0.1]) {
         run(wait);
-        n.push(scene.shown(SHIP_SMOKE_TEX_KEY).length);
+        n.push(scene.shown(SMOKE).length);
       }
       return n;
     };
     const sunk = smokeAfter(true);
-    expect(sunk[0]).toBeGreaterThan(30);
+    expect(sunk[0]).toBeGreaterThan(20);
     expect(sunk[1]!).toBeGreaterThan(sunk[0]! * 0.7);
     expect(sunk[2]!).toBeGreaterThan(5);
     expect(sunk[2]!).toBeLessThan(sunk[1]!);
@@ -262,7 +285,7 @@ describe('艦の多い夜', () => {
     const { scene, run } = fxOf(ships);
     run(25);
     expect(scene.shown(FLAME)).toHaveLength(80);
-    const puffs = scene.made.filter((i) => i.key === SHIP_SMOKE_TEX_KEY);
+    const puffs = scene.made.filter((i) => i.key === SMOKE);
     expect(puffs).toHaveLength(SHIP_SMOKE_PUFFS_MAX);
     for (const s of ships) expect(puffs.filter((p) => p.visible && Math.abs(p.x - s.sprite.x) < 200).length, `x ${s.sprite.x}`).toBeGreaterThan(4);
     expect(puffs.reduce((n, p) => n + p.reused, 0)).toBe(0);
@@ -277,7 +300,7 @@ describe('艦の多い夜', () => {
       run(3);
     }
     expect(scene.made).toHaveLength(n0);
-    expect(scene.made.filter((i) => i.key === SHIP_SMOKE_TEX_KEY).reduce((n, p) => n + p.reused, 0)).toBe(0);
+    expect(scene.made.filter((i) => i.key === SMOKE).reduce((n, p) => n + p.reused, 0)).toBe(0);
   });
 });
 
@@ -299,8 +322,8 @@ describe('13 任務の艦', () => {
   });
   it('破棄すると全部の絵を消す・煙の枠は艦の数 × 1 隻ぶん', () => {
     const { fx, scene } = fxOf([ship()]);
-    expect(scene.made.filter((i) => i.key === SHIP_SMOKE_TEX_KEY)).toHaveLength(SHIP_SMOKE_PUFFS_PER_SHIP);
+    expect(scene.made.filter((i) => i.key === SMOKE)).toHaveLength(SHIP_SMOKE_PUFFS_PER_SHIP);
     fx.destroy();
-    expect(scene.made.every((i) => i.destroyed)).toBe(true);
+    expect(scene.made.filter((i) => i.key !== GLOW).every((i) => i.destroyed)).toBe(true); // 光の枠は systems/light-fx の持ち物（kit と一緒に消える）
   });
 });

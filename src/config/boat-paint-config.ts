@@ -1,7 +1,7 @@
-// v0.7.0 IP3（実機 3 回目の直し。ユーザーの U10「自機（魚雷艇）と大発も視覚的なクオリティを上げてください」）: 艇（自艇・僚艇・隼艇・敵の米PT）と大発を Canvas の 2D に
-// 陰影つきで描く細部の定数（assets/boat-paint・barge-paint）。位置の骨組み（船体の輪郭・船室・発射管・銃座・艇尾の箱）は boat-art-config の BOAT_ART_LAYOUTS、大発の輪郭と
-// 荷台・艇尾の位置は ship-art-config の BARGE_* のまま（tests/boat-art・ship-art）。ここは描き方と足す細部だけ。色は地の色 1 つから明るさだけを変える（IP2 の駆逐艦と同じ
-// toneRgb: 暗くは RGB に掛け、明るくは白へ混ぜる＝色相は変わらない。自艇の灰は彩度がそのまま＝ESCORT_TINT・EVAC_HIDDEN_TINT の掛け算がきれいに効く）。
+// v0.7.0 IP3（実機 3 回目の直し。ユーザーの U10「自機（魚雷艇）と大発も視覚的なクオリティを上げてください」）: 艇（自艇・僚艇・隼艇・敵の米PT）と大発の
+// 細部の定数（描き方は立体の絵 assets/relief-boat・relief-barge）。位置の骨組み（船体の輪郭・船室・発射管・銃座・艇尾の箱）は boat-art-config の BOAT_ART_LAYOUTS、大発の輪郭と
+// 荷台・艇尾の位置は ship-art-config の BARGE_* のまま（tests/boat-art・ship-art）。ここは足す細部だけ。色は陣営の素材の表（relief-art-config。
+// 自艇は彩度の低い灰と白＝ESCORT_TINT・EVAC_HIDDEN_TINT の掛け算がきれいに効く）。
 // ゲームの強さの値ではないので data/*.json には置かない。何も import しない。
 
 /** 艇の明るさ（地の色に対する倍。> 1 は白へ混ぜる）。左舷（画面の左）が明るく右舷が暗い（光は左上から）。平均の明るさは tex-ab の門（placeholder の −10%〜+15%）の内に保つ */
@@ -66,23 +66,30 @@ export const BOAT_BARREL_W_UNITS = 0.45;
 export type BoatGunStyle = 'bow20' | 'twin50' | 'bofors' | 'mg13' | 'mg25' | 'dc';
 /** 魚雷の積み方: tube＝米の発射管（筒と口）・rack＝日本の艇の架台の魚雷（明るい胴と暗い架台の帯） */
 export type BoatTorpedoStyle = 'tube' | 'rack';
-/** 艇の細部: 銃座の描き方（layout.guns と同じ数）・魚雷の積み方・甲板のハッチ [位置, 幅（単位）, 長さ（単位）]（中心線）・換気筒 [位置, x（B 倍）]・係船柱の位置（長さの割合） */
+/** 操舵室の形: elco＝角を落とした低い船室と開いた艦橋（楔の風防）・higgins＝平らな屋根の角張った船室・jp＝小さな箱の船室・sboat＝装甲の丸い艦橋と一段高い艇首楼 */
+export type BoatCabinStyle = 'elco' | 'higgins' | 'jp' | 'sboat';
+/**
+ * 艇の細部（位置は長さの割合・x は B の倍・大きさは単位）: 銃座の描き方（layout.guns と同じ数）・魚雷の積み方・操舵室の形・
+ * 低い船室の屋根 trunks [前, 後, 幅]（舷窓の暗い列つき。甲板の上の一番長い形）・ハッチ [位置, 幅, 長さ]・カーリー筏 [位置, x, 幅, 長さ]・予備の魚雷 [前, 後, x]（S ボート）
+ */
 export interface BoatPaintDetail {
   readonly guns: readonly BoatGunStyle[];
   readonly torpedo: BoatTorpedoStyle;
+  readonly cabin: BoatCabinStyle;
+  readonly trunks: readonly (readonly [number, number, number])[];
   readonly hatches: readonly (readonly [number, number, number])[];
-  readonly vents: readonly (readonly [number, number])[];
-  readonly cleats: readonly number[];
+  readonly rafts: readonly (readonly [number, number, number, number])[];
+  readonly spares: readonly (readonly [number, number, number])[];
 }
 export const BOAT_PAINT_DETAILS: Readonly<Record<'elco80' | 'elco77' | 't38' | 't14' | 'h38' | 'higgins78' | 'sboat', BoatPaintDetail>> = {
-  elco80: { guns: ['bow20', 'twin50', 'twin50', 'bofors'], torpedo: 'tube', hatches: [[0.22, 3.2, 2.6], [0.6, 3.4, 3], [0.71, 3.4, 3]], vents: [[0.79, 0.14], [0.79, -0.14]], cleats: [0.05, 0.95] },
-  elco77: { guns: ['twin50', 'twin50'], torpedo: 'tube', hatches: [[0.18, 3.2, 2.6], [0.6, 3.4, 3], [0.71, 3.4, 3]], vents: [[0.84, 0.14], [0.84, -0.14]], cleats: [0.05, 0.95] },
-  t38: { guns: ['mg13', 'dc', 'dc'], torpedo: 'rack', hatches: [[0.22, 2.4, 2.2], [0.68, 2, 2.4]], vents: [[0.33, 0.2], [0.33, -0.2]], cleats: [0.06] },
-  t14: { guns: ['mg13'], torpedo: 'rack', hatches: [[0.24, 2.2, 2], [0.38, 2, 2]], vents: [[0.44, 0.2], [0.44, -0.2]], cleats: [0.06] },
-  h38: { guns: ['mg25', 'mg25', 'mg13'], torpedo: 'rack', hatches: [[0.34, 2.2, 2], [0.66, 2.2, 2.2]], vents: [[0.88, 0.18], [0.88, -0.18]], cleats: [0.06, 0.95] },
-  // v0.8.5 S2（us_07）: 初期の Higgins 78（米の銃座と艇尾の 40 mm・魚雷は架台）・S ボート（艇首楼の発射管・中央と艇尾の砲）
-  higgins78: { guns: ['bow20', 'twin50', 'twin50', 'bofors'], torpedo: 'rack', hatches: [[0.2, 3.2, 2.6], [0.53, 3.2, 2.6], [0.86, 2.6, 2.2]], vents: [[0.76, 0.14], [0.76, -0.14]], cleats: [0.05, 0.95] },
-  sboat: { guns: ['mg13', 'mg25', 'bofors'], torpedo: 'tube', hatches: [[0.3, 2.4, 2.2], [0.64, 2.6, 2.6], [0.74, 2.6, 2.6]], vents: [[0.48, 0.2], [0.48, -0.2]], cleats: [0.03, 0.97] },
+  elco80: { guns: ['bow20', 'twin50', 'twin50', 'bofors'], torpedo: 'tube', cabin: 'elco', trunks: [[0.265, 0.385, 3.3], [0.585, 0.745, 4]], hatches: [[0.785, 3.6, 2.4]], rafts: [[0.208, 0, 3, 4.6]], spares: [] },
+  elco77: { guns: ['twin50', 'twin50'], torpedo: 'tube', cabin: 'elco', trunks: [[0.22, 0.335, 3.2], [0.585, 0.745, 4]], hatches: [[0.115, 2, 2], [0.8, 3.6, 2.6], [0.87, 3, 2.2]], rafts: [], spares: [] },
+  t38: { guns: ['mg13', 'dc', 'dc'], torpedo: 'rack', cabin: 'jp', trunks: [[0.2, 0.37, 3]], hatches: [[0.63, 1.7, 2.4], [0.8, 1.7, 2.6]], rafts: [], spares: [] },
+  t14: { guns: ['mg13'], torpedo: 'rack', cabin: 'jp', trunks: [[0.22, 0.44, 2.7]], hatches: [[0.76, 1.3, 2.4]], rafts: [], spares: [] },
+  h38: { guns: ['mg25', 'mg25', 'mg13'], torpedo: 'rack', cabin: 'jp', trunks: [], hatches: [[0.35, 2.4, 2], [0.65, 2.4, 2], [0.92, 2.4, 1.8]], rafts: [], spares: [] },
+  // v0.8.5 S2（us_07）: 初期の Higgins 78（米の銃座と艇尾の 40 mm・魚雷は架台）・S ボート（艇首楼の発射管・予備の魚雷・中央と艇尾の砲）
+  higgins78: { guns: ['bow20', 'twin50', 'twin50', 'bofors'], torpedo: 'rack', cabin: 'higgins', trunks: [[0.245, 0.35, 3.7], [0.585, 0.72, 4.2]], hatches: [[0.765, 3.6, 2.4]], rafts: [[0.19, 0, 3, 4.2]], spares: [] },
+  sboat: { guns: ['mg13', 'mg25', 'bofors'], torpedo: 'tube', cabin: 'sboat', trunks: [[0.46, 0.515, 3.4], [0.6, 0.77, 3.6]], hatches: [[0.3, 2.2, 2]], rafts: [[0.94, 0, 4.6, 2.2]], spares: [[0.475, 0.65, 0.31]] },
 };
 
 /** 大発の明るさ（地の色に対する倍）。道板・舷の縁・荷台の床（窪み）・荷（箱・兵）・機関の覆い・艇長の台・防舷の縄 */

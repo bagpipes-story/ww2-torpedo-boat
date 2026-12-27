@@ -46,7 +46,7 @@ function rig(seed = 1, hard = false): Rig {
   const boat = { state: { x: 0, y: 0, headingDeg: 0, speedMps: 0 } as BoatState, sinking: false };
   const w = { boat, dawn: { reached: false }, pts: null, stepTimeS: 0 };
   const out: Rig = { r: null as unknown as WorldRescue, boat, w, hits: [], splashes: 0, rng: f.rng };
-  const splashes = { splash: (): void => { out.splashes++; } };
+  const splashes = { splash: (): void => { out.splashes++; }, bomb: (): void => { out.splashes++; } }; // 触雷は大きい白い水柱（bomb）
   out.r = new WorldRescue(s, f, splashes, (spec, rng, _x, _y, reason) => out.hits.push({ spec, rng, reason }));
   return out;
 }

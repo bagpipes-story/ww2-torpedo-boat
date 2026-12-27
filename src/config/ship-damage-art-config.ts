@@ -1,5 +1,5 @@
 // 艦の傷みの 3 段階（小破・中破・大破）の絵の定数（v0.13.1 IP6。ユーザーの要望 2026-12-22「艦の耐久の幅が出てきたため、ダメージのグラフィック表現を現在の一種類から小破、中破、大破の3段階で
-// ダメージを表現してください」）。段の規則は core/ship-damage・画素の式は assets/ship-damage-shape・持ち主は systems/ship-damage-fx。ゲームの強さの値ではない（世界は読むだけ）。何も import しない。
+// ダメージを表現してください」）。段の規則は core/ship-damage・画素の式は assets/ship-damage-shape・持ち主は systems/ship-damage-fx。ゲームの強さの値ではない（世界は読むだけ）。重ね順は config/fx-depth-config。何も import しない。
 // 見分け: 小破＝薄い煙と焦げ（炎なし）／中破＝炎と濃い煙／大破＝船体のあちこちの大きな炎・炎に照らされた黒煙・海への照り返し・炎の周りの焼け跡（甲板は塗りつぶさない）。どれも艦の大きさに合わせて伸びる。
 // 前の版: 命中した艦はみな同じ小さい炎（上限 16 m・枠 6 つ＝艦の多い殴り込みでは足りず味方の艦に出なかった）と、敵の艦だけ半分から灰色の煙（v0.9.1 IP2）。
 
@@ -28,59 +28,69 @@ type PerStage = readonly [number, number, number, number];
 
 /** 炎の数（SHIP_DAMAGE_SPOTS の初めから）と、体の直径 m（基準の艦で。× 大きさの倍 × 炎の番号ごとの倍）・傷が進んでから炎が伸び切るまでの秒 */
 export const SHIP_FLAMES: PerStage = [0, 0, 1, 4];
-export const SHIP_FLAME_M: PerStage = [0, 0, 18, 24];
-export const SHIP_FLAME_SPOT_SCALE: readonly number[] = [1.1, 0.72, 0.9, 0.5];
+export const SHIP_FLAME_M: PerStage = [0, 0, 15, 21];
+export const SHIP_FLAME_SPOT_SCALE: readonly number[] = [1.5, 0.5, 0.9, 0.4];
 /** 炎は風下へ伸びる（風の向きへの長さの倍・中心を風下へずらす量＝直径の割合） */
-export const SHIP_FLAME_STRETCH = 1.45;
-export const SHIP_FLAME_LEAN = 0.16;
+export const SHIP_FLAME_STRETCH = 1.12;
+export const SHIP_FLAME_LEAN = 0;
 /** 炎に掛ける色（tex-flame の芯の白を落ち着かせる＝大きい艦の大きい炎でまぶしくしない） */
-export const SHIP_FLAME_TINT = 0xffc896;
+export const SHIP_FLAME_TINT = 0xffe6c8;
 export const SHIP_FLAME_GROW_S = 0.7;
 /** 火の粉の間隔 秒（0 は出さない。共有のプール systems/spark-fx） */
 export const SHIP_EMBER_INTERVAL_S: PerStage = [0, 0, 0.7, 0.3];
 
-/** 海への照り返し（船体の下に敷く橙の柔らかい光・ADD）: 濃さ・幅（船幅の倍）・長さ（船体の長さの倍）・ちらつきの振れ・色。まぶしくしない（v0.7.0 の U6「輝度は落ち着かせて」）＝白くしない */
-export const SHIP_GLOW_ALPHA: PerStage = [0, 0, 0.18, 0.38];
-export const SHIP_GLOW_BEAMS: PerStage = [0, 0, 4.2, 6];
-export const SHIP_GLOW_LENGTHS: PerStage = [0, 0, 0.62, 1.25];
-export const SHIP_GLOW_SWING = 0.18;
-export const SHIP_GLOW_TINT = 0xff7a2a;
+/** 海への照り返し（火の光の持ち主 systems/light-fx の枠へ渡す楕円）: 濃さ・幅（船幅の倍）・長さ（船体の長さの倍）。色・ゆらぎ・重なりの上限は config/fire-art-config の LIGHT_* */
+export const SHIP_GLOW_ALPHA: PerStage = [0, 0, 0.45, 0.75];
+export const SHIP_GLOW_BEAMS: PerStage = [0, 0, 6, 8.5];
+export const SHIP_GLOW_LENGTHS: PerStage = [0, 0, 0.7, 1.35];
+/** v0.13.16: 船体に掛かる火の光（足すだけ）の濃さ（照り返しの割合）と大きさ（船幅・長さの倍） */
+export const SHIP_HULL_LIGHT_SHARE = 0.62;
+export const SHIP_HULL_LIGHT_BEAMS = 1.9;
+export const SHIP_HULL_LIGHT_LENGTH: PerStage = [0, 0, 0.42, 0.9];
+/** v0.13.16: 大破の艦で時々起きる小さな誘爆の間隔 秒の帯と、火の玉の半径 m（基準の艦で） */
+export const SHIP_COOKOFF_S: readonly [number, number] = [2.2, 5.5];
+export const SHIP_COOKOFF_R_M = 15;
 
 /**
  * 煙: 玉を出す間隔 秒・寿命 秒・半径 m（生まれた時・寿命の終わり。基準の艦で × 大きさの倍）・α の上限。1 隻の見えている玉は 寿命 ÷ 間隔（9・20・40）。
  * 煙幕（青灰 0x9aa4b0・半径 60 m）と見分ける: 色は茶〜灰黒で、根元は炎に照らされて橙（中破・大破）
  */
-export const SHIP_SMOKE_INTERVAL_S: PerStage = [0, 0.5, 0.3, 0.2];
-export const SHIP_SMOKE_LIFE_S: PerStage = [0, 4.5, 6, 8];
-export const SHIP_SMOKE_R0_M: PerStage = [0, 5, 8, 11];
-export const SHIP_SMOKE_R1_M: PerStage = [0, 17, 34, 56];
-export const SHIP_SMOKE_ALPHA: PerStage = [0, 0.38, 0.64, 0.85];
-/** 煙の色（玉の年の割合 SHIP_SMOKE_TINT_STEP ごとに次の色へ。最後の色のまま消える）。小破は明るい灰の細い煙・中破は茶灰・大破は炎に照らされた橙から黒煙 */
+// v0.13.16: 煙を長く残す（寿命 4.5・6・8 → 7・11・16 秒＝風下へ数百 m の帯。どの艦がどれだけ傷んだかが遠くからも読める）
+export const SHIP_SMOKE_INTERVAL_S: PerStage = [0, 0.5, 0.4, 0.36];
+export const SHIP_SMOKE_LIFE_S: PerStage = [0, 7, 11, 16];
+export const SHIP_SMOKE_R0_M: PerStage = [0, 5, 9, 14];
+export const SHIP_SMOKE_R1_M: PerStage = [0, 22, 48, 84];
+export const SHIP_SMOKE_ALPHA: PerStage = [0, 0.42, 0.74, 0.92];
+/** 甲板が煙に隠れないように（v0.13.16）: 船体の上にいる玉の濃さの倍・船体の縁から離れて濃くなり切る距離（船幅の倍）・船体の上にいる間に風下の舷へ押す速さ m/秒（風が艦の軸に沿うほど強く）・生まれた時の半径の上限（船幅の倍） */
+export const SHIP_SMOKE_OVER_DECK = 0.42;
+export const SHIP_SMOKE_CLEAR_BEAMS = 0.7;
+export const SHIP_SMOKE_PUSH_MPS = 17;
+export const SHIP_SMOKE_R0_BEAMS = 0.56;
+/** 煙の色（玉の年の割合 SHIP_SMOKE_TINT_STEP ごとに次の色へ。最後の色のまま消える）。小破は明るい灰の細い煙・中破は橙から灰・大破は炎に照らされた橙と赤黒から黒煙。終わりの色はわずかに青み＝夜の海の上で茶けて見えない */
 export const SHIP_SMOKE_TINTS: readonly (readonly number[])[] = [
   [],
-  [0xa8a49c],
-  [0xc08a5a, 0xa07c5e, 0x887668, 0x7a7068],
-  [0xf08c40, 0xcc7440, 0xa66444, 0x875a46, 0x705248, 0x604c44],
+  [0xa8a9ac, 0x8c919b],
+  [0xd8844a, 0xa8684c, 0x785c56, 0x615a5e, 0x545763, 0x4e5464],
+  [0xf08038, 0xb4553a, 0x7c4238, 0x583a3a, 0x42383f, 0x363845, 0x303546],
 ];
-export const SHIP_SMOKE_TINT_STEP = 0.075;
+export const SHIP_SMOKE_TINT_STEP = 0.045;
 /** 煙の出始めの割合（寿命の割合）・見えなくなった持ち主の玉を消す秒（隠れた敵の位置を指さない＝fire-fx の R26 と同じ） */
-export const SHIP_SMOKE_FADE_IN = 0.08;
 export const SHIP_SMOKE_HIDE_S = 0.3;
-/** 風下へ流れる向き（度。火災の煙 FIRE_DRIFT_DEG 65 と同じ）と速さ m/s（実秒）・向きと速さの揺れ（±度・±割合）・出る所の揺れ（船幅の割合）・玉の回る速さ（ラジアン/秒の上限） */
-export const SHIP_SMOKE_DRIFT_DEG = 65;
-export const SHIP_SMOKE_DRIFT_MPS = 15;
-export const SHIP_SMOKE_DRIFT_JITTER_DEG = 14;
-export const SHIP_SMOKE_SPEED_JITTER = 0.3;
+/** 風下へ流れる向きと速さは夜の風 1 つ（config/fire-art-config の WIND_DEG・WIND_MPS）。向きと速さの揺れ（±度・±割合）・出る所の揺れ（船幅の割合）・玉の回る速さ（ラジアン/秒の上限） */
+export const SHIP_SMOKE_DRIFT_JITTER_DEG = 8;
+export const SHIP_SMOKE_SPEED_JITTER = 0.18;
 export const SHIP_SMOKE_JITTER_SHARE = 0.16;
-export const SHIP_SMOKE_SPIN = 0.25;
+export const SHIP_SMOKE_SPIN = 0.06;
+/** 大きい艦の煙は炎ほど大きくしない（艦の大きさの倍のこの乗。大和の甲板が煙で隠れきらない） */
+export const SHIP_SMOKE_SIZE_POW = 0.7;
 /** 玉のプールの数（作る時に 艦の数 × 1 隻ぶん、上限まで）。見えている玉がプールを超える時は出す間隔をみな同じ割合で延ばす（古い玉を途中で消さない） */
-export const SHIP_SMOKE_PUFFS_PER_SHIP = 40;
-export const SHIP_SMOKE_PUFFS_MAX = 200;
+export const SHIP_SMOKE_PUFFS_PER_SHIP = 48;
+export const SHIP_SMOKE_PUFFS_MAX = 240;
 
 /** 焼け跡の濃さ（船体の絵の上に重ねる 1 枚。frame は段の番号 − 1） */
 export const SHIP_BURN_ALPHA: PerStage = [0, 0.85, 0.95, 1];
 /** 船体の絵に掛ける色（煤けて少し暗くなる。敵の赤・味方の青と艤装が大破でも読める濃さ＝大破は 0xb8ada6 から明るくした。傷みなしは 0xffffff＝今のまま） */
-export const SHIP_HULL_TINT: PerStage = [0xffffff, 0xf4f1ee, 0xdcd4ce, 0xcbc1ba];
+export const SHIP_HULL_TINT: PerStage = [0xffffff, 0xf4f1ee, 0xe4dcd8, 0xd6ccc6];
 
 /** 絵の鍵と大きさ px（どれも初めて使う時に 1 回 canvas に描く。描画倍率に依らない固定の画素＝表示の倍は 世界の大きさ ÷ px） */
 export const SHIP_BURN_TEX_KEY = 'tex-ship-burn';
@@ -117,7 +127,3 @@ export const SHIP_BURN_SOOT_RGB: readonly [number, number, number] = [15, 12, 11
 export const SHIP_BURN_HOLE_RGB: readonly [number, number, number] = [4, 2, 2];
 export const SHIP_BURN_EMBER_RGB: readonly [number, number, number] = [255, 118, 38];
 
-/** 重ね順（game-config の DEPTH は変えない）: 照り返しは船体 9 のすぐ下・焼け跡は船体のすぐ上・煙は煙幕 11 の上で火災の煙 11.5 の下（炎は火災の炎と同じ段＝煙の上） */
-export const SHIP_GLOW_DEPTH = 8.95;
-export const SHIP_BURN_DEPTH = 9.02;
-export const SHIP_SMOKE_DEPTH = 11.4;

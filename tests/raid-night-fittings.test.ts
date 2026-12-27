@@ -121,7 +121,7 @@ describe('出来事の口（systems/raid-fx-bridge）', () => {
     };
     fx.onShellFire(5, 6);
     fx.onAllyBatteryFire(1, 5, 6);
-    expect(calls).toEqual([['muzzle', 5, 6, 1], ['muzzle', 6, 7, 0.35], ['muzzle', 7, 8, 1]]);
+    expect(calls.map((c) => c.slice(0, 4))).toEqual([['muzzle', 5, 6, 1], ['muzzle', 6, 7, 0.35], ['muzzle', 7, 8, 1]]); // v0.13.16: 後ろに撃つ向きと口径が続く
     expect(asked).toEqual([[w.ships.length + 1, RAID_GROUP_BATTERY]]);
   });
   it('口は世界を変えない: 15 品を全部持つ夜は、口があっても無くても同じ', () => {
@@ -151,10 +151,12 @@ class FakeImg {
   constructor(key: string) { this.texture = { key }; }
   setPosition(x: number, y: number): this { this.x = x; this.y = y; return this; }
   setScale(s: number): this { this.scaleX = s; return this; }
+  setPipeline(): this { return this; }
   setAlpha(a: number): this { this.alpha = a; return this; }
   setVisible(v: boolean): this { this.visible = v; return this; }
   setTint(t: number): this { this.tint = t; return this; }
   setTexture(k: string): this { this.texture.key = k; return this; }
+  setFrame(): this { return this; }
   setDepth(): this { return this; }
   setAngle(): this { return this; }
   setRotation(): this { return this; }
@@ -281,7 +283,7 @@ describe('夜の絵（持っている夜だけ作る・世界は読むだけ）'
     expect(v1.muzzleOf(cl.state.x, cl.state.y, out).flash).toBe(raidFlashScale(w1.setup.allyTiers[RAID_TIER_CL]!.fit.hitLength));
     expect(v1.muzzleOf(w1.allies[0]!.state.x, w1.allies[0]!.state.y, out).flash).toBe(1);
     expect(v0.muzzleOf(w0.allies[1]!.state.x, w0.allies[1]!.state.y, out).flash).toBe(1);
-    expect(v1.muzzleOf(-5, -5, out)).toEqual({ x: -5, y: -5, flash: 1 });
+    expect(v1.muzzleOf(-5, -5, out)).toEqual({ x: -5, y: -5, flash: 1, deg: NaN, cal: 0 }); // 向きと口径は分からない
     // 別の組の弾が飛び始めれば、砲口は船体の中心ではない
     const bb = w1.allies[0]!;
     const sh = bb.battery!.state.shells[0]!;
@@ -305,10 +307,9 @@ describe('source の pin', () => {
       if (!f.endsWith('raid-art.ts')) expect(code(f), f).not.toMatch(/sfx/);
     }
   });
-  it('閃光と水柱の枠は、両用砲の別の組を持つ戦艦のいる夜だけ足す（買っていない夜の枠は前と同じ）', () => {
+  it('水柱の枠は（砲口の火は v0.13.16 から火の道具箱の 1 つのプール）、両用砲の別の組を持つ戦艦のいる夜だけ足す（買っていない夜の枠は前と同じ）', () => {
     const art = code('src/systems/raid-art.ts');
     expect(art).toContain('for (const a of w.allies) if (a.battery !== null) batteries++;');
-    expect(art).toContain('const muzzles = RAID_MUZZLE_POOL + batteries * RAID_BATTERY_MUZZLE_ADD;');
-    expect(art).toContain('new SplashPool(scene, RAID_SPLASH_POOL + batteries * RAID_BATTERY_SPLASH_ADD, SPLASH_SCALE_MISS, SPLASH_SCALE_HIT)');
+    expect(art).toContain('new SplashPool(scene, RAID_SPLASH_POOL + batteries * RAID_BATTERY_SPLASH_ADD, SPLASH_SCALE_MISS)');
   });
 });

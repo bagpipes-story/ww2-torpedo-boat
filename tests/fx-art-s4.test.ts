@@ -28,7 +28,7 @@ const D = Math.ceil(40 * 2 * K) + 8;
 
 describe('火災の物の上限（S4。jp_03 ハードの見える物 ≤ +40）', () => {
   it('1 つの火災は炎 1 ＋ 玉 5 ＝ 6 まで（fire-fx と同じ順: 出す → 年を足す → 寿命で消す。60 fps で 10 秒）、玉のプール 12', () => {
-    expect(FIRE_PUFFS).toBe(30); // IP1b（U3）: 12 → 30・1 つの火災は炎 1 ＋ 玉 11 ＝ 12（FIRE_OBJECTS_PER_SOURCE。tests/fx-art-ip1b）
+    expect(FIRE_PUFFS).toBe(90); // v0.13.16: 30 → 90。 IP1b（U3）: 12 → 30・1 つの火災は炎 1 ＋ 玉 11 ＝ 12（FIRE_OBJECTS_PER_SOURCE。tests/fx-art-ip1b）
     expect(1 + Math.ceil(FIRE_PUFF_LIFE_S / FIRE_PUFF_INTERVAL_S)).toBeLessThanOrEqual(FIRE_OBJECTS_PER_SOURCE);
     const dt = 1 / 60;
     const ages: number[] = [];
@@ -107,14 +107,14 @@ describe('水柱と油の輪の絵（S4）', () => {
     }
     expect(edgeMax).toBeGreaterThan(60);
   });
-  it('source: fx-art は画素の式で tex-splash と tex-oil-slick を描き（放射の筋・lineCap なし）、fire-fx の沈没の輪は tex-oil-slick を tint せずに使う', () => {
+  it('source: fx-art は画素の式で tex-splash と tex-oil-slick を描き（放射の筋・lineCap なし）、沈没の油の膜は火の絵の束の枠（v0.13.16。systems/sink-fx）', () => {
     const fx = read('src/assets/fx-art.ts');
     expect(fx).toContain('paintPixels(scene, TEXTURE_KEYS.splash, d, splashPixels(d, R, ART_SEED_FX));');
     expect(fx).toContain('paintPixels(scene, TEXTURE_KEYS.oilSlick, d, slickPixels(d, R, ART_SEED_FX));');
     expect(fx).not.toMatch(/lineCap|splashDroplets/);
     expect(GC).toContain("oilSlick: 'tex-oil-slick',");
     const ff = read('src/systems/fire-fx.ts');
-    expect(ff).toContain('scene.add.image(0, 0, TEXTURE_KEYS.oilSlick).setDepth(SINK_RING_DEPTH).setVisible(false)');
+    expect(read('src/systems/sink-fx.ts')).toContain('OIL_FRAMES[i % OIL_FRAMES.length]!).setDepth(FX_DEPTH.oil).setVisible(false)');
     expect(ff).not.toMatch(/TEXTURE_KEYS\.splash|SINK_RING_TINT/);
   });
 });

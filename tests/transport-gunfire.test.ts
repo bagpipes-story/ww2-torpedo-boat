@@ -246,7 +246,7 @@ describe('世界の側（systems/arms-step の tgun）', () => {
     expect(body).toContain('playSinking(w.stepTimeS');
     expect(body).toContain('if (g.allSettled) w.events.onDestroyerSunk();');
     expect(body).toContain('if (g.allOut) w.launcher.clearQueue();');
-    expect(body).toContain('onSunk(x, y);');
+    expect(body).toContain("onSunk(x, y, 'ship');");
     expect(body).not.toMatch(/shots\.push|w\.hits|takeHit/);
   });
 });

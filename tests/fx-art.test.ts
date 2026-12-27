@@ -11,9 +11,10 @@ import { EXPLOSION_RING_RADIUS_UNITS } from '../src/assets/art-dims';
 import { FIRE_GROW, PUFF_GROW, SPLASH_GROW, easeOutCubic, flashLifeS, muzzleRays, partFade, partGrow, playerWakePose, slotLifeS, splashDroplets, sternOffsetInto, wakePose, type WakePose } from '../src/assets/fx-shape';
 import {
   ART_SEED_FX, BLEND_ADD, EXPLOSION_FIRE_S, EXPLOSION_FLASH_S, EXPLOSION_PARTS, EXPLOSION_PUFF_RADIUS_M, EXPLOSION_PUFF_S, EXPLOSION_SLOTS, EXPLOSION_SMALL_FLASH_S, EXPLOSION_SPLASH_S,
-  FIRE_SMOKE_MAX_RADIUS_M, MUZZLE_RAYS, SPLASH_DROPLETS, WAKE_ALPHA_MAX, WAKE_ARM_HALF_ANGLE_DEG, WAKE_ARM_WIDTH_PX, WAKE_CENTER_LENGTH_SHARE, WAKE_CRUISE_ALPHA_SHARE, WAKE_DEPTH,
+  FIRE_SMOKE_MAX_RADIUS_M, MUZZLE_RAYS, SPLASH_DROPLETS, WAKE_ALPHA_MAX, WAKE_ARM_HALF_ANGLE_DEG, WAKE_ARM_WIDTH_PX, WAKE_CENTER_LENGTH_SHARE, WAKE_CRUISE_ALPHA_SHARE,
   WAKE_FRAME_BUBBLE, WAKE_FRAME_V, WAKE_HIDE_BELOW_MPS, WAKE_HULL_ALPHA_MIN, WAKE_KIND_ART, WAKE_SHIP_ARM_WIDTH_PX, WAKE_SILENT_ALPHA_MAX, WAKE_TEX_H, WAKE_TEX_W,
 } from '../src/config/fx-art-config';
+import { FX_DEPTH } from '../src/config/fx-depth-config';
 
 const read = (f: string): string => readFileSync(f, 'utf8');
 const pose = (): WakePose => ({ visible: false, lengthM: 0, alpha: 0, frame: '' });
@@ -73,8 +74,8 @@ describe('航跡の式（assets/fx-shape。R1・R7）', () => {
     expect(WAKE_ARM_HALF_ANGLE_DEG).toBe(19.5);
     expect(WAKE_TEX_H * Math.tan((WAKE_ARM_HALF_ANGLE_DEG * Math.PI) / 180)).toBeLessThan(WAKE_TEX_W / 2);
     expect(Math.min(...WAKE_ARM_WIDTH_PX, ...WAKE_SHIP_ARM_WIDTH_PX)).toBeGreaterThanOrEqual(2);
-    expect(WAKE_DEPTH).toBeGreaterThan(3);
-    expect(WAKE_DEPTH).toBeLessThan(4);
+    expect(FX_DEPTH.wake).toBeGreaterThan(3); // 暴風の帯の上
+    expect(FX_DEPTH.wake).toBeLessThan(FX_DEPTH.track); // 雷跡の下
   });
   it('艇尾の位置: 中心から艇首の逆へ半長（北 0＝上・時計回り）', () => {
     const o = new Float32Array(2);
@@ -91,7 +92,7 @@ describe('航跡の式（assets/fx-shape。R1・R7）', () => {
 
 describe('爆発のプール（R11・R12・D7）と絵の置き方', () => {
   it('枠 4 × 部品 4 ＝ 16、小さい版は水柱なし（暗い玉 ≤ 15 m）、閃光 0.15／0.1 秒、火球 0.5 秒、水柱 0.8 秒、枠の寿命は部品の最大', () => {
-    expect(EXPLOSION_SLOTS * EXPLOSION_PARTS).toBe(24); // IP1b（U3）: 枠 4 → 6（2 段目の部品は blast-fx＝tests/fx-art-ip1b）
+    expect(EXPLOSION_SLOTS * EXPLOSION_PARTS).toBe(24);
     expect(EXPLOSION_PUFF_RADIUS_M).toBeLessThanOrEqual(FIRE_SMOKE_MAX_RADIUS_M);
     expect(flashLifeS(false)).toBe(EXPLOSION_FLASH_S);
     expect(flashLifeS(true)).toBe(EXPLOSION_SMALL_FLASH_S);
@@ -155,11 +156,10 @@ describe('作法の pin（S3b）', () => {
     const keys = read('src/config/game-config.ts');
     for (const k of ["splash: 'tex-splash'", "muzzleFlash: 'tex-muzzle-flash'", "fireball: 'tex-fireball'", "wakeBoat: 'tex-wake-boat'", "wakeShip: 'tex-wake-ship'"]) expect(keys).toContain(k);
   });
-  it('SplashPool は tex-splash を使い、数・寿命・tint・scale はそのまま。砲口炎 7 か所の閃光は tex-muzzle-flash、爆発の輪・目標の輪・爆弾は tex-explosion-ring のまま', () => {
+  it('SplashPool はこま送りの飛沫（systems/water-spouts）を借りる側の数と scale で出す。砲口炎 7 か所の閃光は tex-muzzle-flash、爆発の輪・目標の輪・爆弾は tex-explosion-ring のまま', () => {
     const sp = read('src/systems/splash-pool.ts');
-    expect(sp).toContain('TEXTURE_KEYS.splash');
+    expect(sp).toContain("this.spouts.play('spout', x, y, this.scaleMiss * SPOUT_TALL_PER_SCALE);"); // 大きさは借りる側の scale のまま（絵は systems/water-spouts）
     expect(sp).not.toContain('TEXTURE_KEYS.explosionRing');
-    expect(sp).toContain('SPLASH_LIFETIME_S, SPLASH_TINT_HIT, SPLASH_TINT_MISS');
     for (const f of ['src/systems/enemy-fire.ts', 'src/systems/shore-battery.ts', 'src/systems/pt-gun.ts', 'src/systems/world-arms.ts', 'src/systems/barge-hunt.ts', 'src/systems/pt-squadron.ts', 'src/entities/ally-destroyer.ts']) {
       const s = read(f);
       expect(s.split('TEXTURE_KEYS.muzzleFlash').length - 1, f).toBe(1);
@@ -173,7 +173,7 @@ describe('作法の pin（S3b）', () => {
   it('mission-effects の playExplosion は名前と引数のまま登録先へ渡すだけ（new も tween も無い）。world-art が作って登録し、破棄で外す（R12）。mission-scene は onTorpedoHit の 1 行に見た目の印だけ（IP2）', () => {
     const me = read('src/systems/mission-effects.ts');
     expect(me).toContain("export function playExplosion(scene: Phaser.Scene, x: number, y: number, dud: boolean, look: ExplosionLook = 'blast'): void {");
-    expect(me).toContain("explosions?.play(x, y, dud, look === 'torpedo');");
+    expect(me).toContain("explosions?.play(x, y, dud, look === 'torpedo', look === 'blast' || look === 'craft' ? BOAT_BLAST_SIZE : 1);");
     expect(me).toContain('export function registerExplosionFx(fx: ExplosionFx | null): void {');
     expect(me).not.toMatch(/tweens\.add/);
     expect(me).not.toMatch(/forScene/);
@@ -187,27 +187,26 @@ describe('作法の pin（S3b）', () => {
     expect(ms).toContain("onTorpedoHit: (x, y, dud) => {\n      playExplosion(this, x, y, dud, 'torpedo');");
     expect(ms).toContain("import { DebugRanges, LeadMarker, playExplosion } from '../systems/mission-effects';");
   });
-  it('explosion-fx: 確保は constructor だけ（play・update に new・tween・add.image が無い）、ADD は閃光と火球だけで深さ ＋0.01（R25）、小さい版は火球なし・暗い玉', () => {
+  it('explosion-fx（v0.13.16 から systems/fire-kit で組む）: 確保は constructor だけ（play・update に new・tween・add.image が無い）、足す光の重ね方（ADD）は使わない、不発は火花と小さい煙だけ（火の玉も水柱も無し）', () => {
     const s = read('src/systems/explosion-fx.ts').replace(/\/\/[^\n]*/g, '');
-    const ctor = s.slice(s.indexOf('  constructor('), s.indexOf('  play('));
-    const rest = s.slice(s.indexOf('  play('));
-    expect(ctor.split('scene.add.image(').length - 1).toBe(EXPLOSION_PARTS);
-    expect(rest).not.toMatch(/\bnew\s|tweens\.add|scene\.add\./);
-    expect(ctor).toContain('setBlendMode(BLEND_ADD)');
-    expect(ctor.split('setBlendMode(BLEND_ADD)').length - 1).toBe(2);
-    expect(ctor).toContain('DEPTH.effects + ADD_DEPTH_STEP');
-    expect(rest).toContain('setVisible(!dud)');
-    expect(rest).toContain('if (dud) wet.setTexture(TEXTURE_KEYS.smokePuff).setTint(FIRE_SMOKE_TINT)');
-    expect(rest).toContain('else wet.setTexture(TEXTURE_KEYS.splash)');
+    expect(s.slice(s.indexOf('  play('))).not.toMatch(/\bnew\s|tweens\.add|scene\.add\./);
+    const small = s.slice(s.indexOf('private small('), s.indexOf('private big('));
+    expect(small).not.toMatch(/kit\.blast|column/);
+    for (const f of ['src/systems/fire-kit.ts', 'src/systems/light-fx.ts', 'src/systems/smoke-field.ts', 'src/systems/flipbook-pool.ts', 'src/systems/sink-fx.ts']) {
+      const t = read(f).replace(/\/\/[^\n]*/g, '');
+      const rest = t.slice(t.lastIndexOf('  constructor('));
+      expect(rest.slice(rest.indexOf('\n  }\n')), f).not.toMatch(/\bnew\s|scene\.add\.|tweens|Math\.random/);
+      expect(t, f).not.toContain('BLEND_ADD');
+      expect(read(f).split('\n').length, f).toBeLessThanOrEqual(301);
+    }
   });
-  it('wake-fx: 確保は constructor だけ、原点 (0.5, 0)・深さ WAKE_DEPTH、濃さは状態の速さから、自艇は w.band、見えない絵は隠す。尾の泡は艇尾の進んだ距離の 2 乗で置く（IP1a）。私的な絵のプールは readonly で出した', () => {
+  it('wake-fx: 確保は constructor だけ、深さ FX_DEPTH.wake の 1 層、濃さは状態の速さから、自艇は w.band、見えない船体の航跡は消す。私的な絵のプールは readonly で出した', () => {
     const s = read('src/systems/wake-fx.ts').replace(/\/\/[^\n]*/g, '');
     const upd = s.slice(s.indexOf('  update('), s.indexOf('  destroy('));
     expect(upd).not.toMatch(/\bnew\s|scene\.add\.|\.push\(/);
-    expect(s).toContain('.setOrigin(0.5, 0).setDepth(WAKE_DEPTH).setVisible(false)');
-    expect(upd).toContain('playerWakePose(w.band,');
+    expect(s).toContain('addQuadLayer(scene, FX_DEPTH.wake,');
+    expect(upd).toContain('wakeStrength(i === 0 ? w.band : null,');
     expect(upd).toContain('st.speedMps');
-    expect(s).toContain('const step = trailStep(sx - this.lastX[i]!, sy - this.lastY[i]!, tr.spacingM);'); // IP1a: 泡の間隔は距離（2 乗で比べる）。濃さは速さの状態から
     expect(s).not.toMatch(/Math\.(sqrt|hypot)/);
     for (const [f, line] of [
       ['src/systems/escort-boat.ts', '  readonly sprite: Phaser.GameObjects.Image;'],

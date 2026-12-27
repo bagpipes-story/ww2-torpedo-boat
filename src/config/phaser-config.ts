@@ -26,6 +26,9 @@ export const phaserConfig: Phaser.Types.Core.GameConfig = {
     activePointers: 1 + ACTIVE_TOUCH_POINTERS,
   },
   backgroundColor: SEA_COLOR,
+  // Phaser の画面効果（preFX・postFX）は使わない。使わなくても起動時に画面の大きさの描き先を 100 枚あまり取る（iPhone の画素で 332 MB → 切って 84 MB。起動も短くなる。v0.13.16）
+  disablePreFX: true,
+  disablePostFX: true,
   scale: {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,

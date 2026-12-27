@@ -14,12 +14,11 @@ import type Phaser from 'phaser';
 import { EXPLOSION_RING_RADIUS_UNITS, discTexSize } from './art-dims';
 import { shockwavePixels, sparkPixels } from './blast-shape';
 import { flameTongues } from './fire-shape';
-import { muzzleRays } from './fx-shape';
 import { paintCanvas } from './sea-art';
 import { slickPixels, splashPixels } from './splash-shape';
 import { wakePuffPixels } from './wake-shape';
 import {
-  ART_SEED_FX, FLAME_BODY_SHARE, FLAME_TEX_PX, MUZZLE_CORE_ALPHA, MUZZLE_CORE_R, MUZZLE_RAY_ALPHA, MUZZLE_RAY_HALF_W, WAKE_ARM_ALPHA, WAKE_ARM_HALF_ANGLE_DEG, WAKE_ARM_WIDTH_PX, WAKE_CENTER_ALPHA, WAKE_CENTER_LENGTH_SHARE,
+  ART_SEED_FX, FLAME_BODY_SHARE, FLAME_TEX_PX, WAKE_ARM_ALPHA, WAKE_ARM_HALF_ANGLE_DEG, WAKE_ARM_WIDTH_PX, WAKE_CENTER_ALPHA, WAKE_CENTER_LENGTH_SHARE,
   WAKE_CENTER_WIDTH_PX, WAKE_KIND_ART, WAKE_SHIP_ARM_WIDTH_PX, WAKE_SHIP_CENTER_WIDTH_PX, WAKE_TEX_H, WAKE_TEX_W,
 } from '../config/fx-art-config';
 import { RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
@@ -47,25 +46,12 @@ function paintPixels(scene: Phaser.Scene, key: string, d: number, px: Uint8Clamp
   });
 }
 
-/** 砲口炎: 芯の光（MUZZLE_CORE_R）＋8 本の光芒（細い三角。暖かい色は表示側の tint） */
+/**
+ * 砲口の芯の光（v0.13.16 から光芒の無い柔らかい丸。ユーザーの言葉「照明弾の星がストロボ的な白色すぎて少し眩しく感じます」）: 向きのある火の玉・煙・海を照らす光は systems/fire-kit が
+ * 同じ瞬間に出すので、ここは砲口のすぐ近くの淡い光だけ（色は表示側の tint）
+ */
 function paintMuzzleFlash(scene: Phaser.Scene, d: number, R: number): void {
-  paintCanvas(scene, TEXTURE_KEYS.muzzleFlash, d, d, (ctx) => {
-    const c = d / 2;
-    radial(ctx, c, c, R * MUZZLE_CORE_R * 1.7, [[0, MUZZLE_CORE_ALPHA[0]], [0.35, MUZZLE_CORE_ALPHA[1]], [0.6, MUZZLE_CORE_ALPHA[2]], [1, 0]]);
-    ctx.fillStyle = white(MUZZLE_RAY_ALPHA);
-    for (const r of muzzleRays()) {
-      const L = r.len * R;
-      const hw = MUZZLE_RAY_HALF_W * R;
-      const ux = Math.cos(r.ang);
-      const uy = Math.sin(r.ang);
-      ctx.beginPath();
-      ctx.moveTo(c - uy * hw, c + ux * hw);
-      ctx.lineTo(c + ux * L, c + uy * L);
-      ctx.lineTo(c + uy * hw, c - ux * hw);
-      ctx.closePath();
-      ctx.fill();
-    }
-  });
+  paintCanvas(scene, TEXTURE_KEYS.muzzleFlash, d, d, (ctx) => radial(ctx, d / 2, d / 2, R * 0.8, [[0, 0.5], [0.25, 0.34], [0.55, 0.12], [1, 0]]));
 }
 
 /** 火球: 明るい芯 → 橙 → 透明（色は tint）。膨らみは表示側の scale */

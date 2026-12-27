@@ -52,11 +52,17 @@ export class RaidFxBridge implements RaidFx, RaidAirFx {
 
   onShellFire(x: number, y: number): void {
     const p = this.aim ? this.aim.muzzleOf(x, y, this.pt) : null;
-    this.out?.muzzle(p ? p.x : x, p ? p.y : y, p ? p.flash : 1);
+    this.out?.muzzle(p ? p.x : x, p ? p.y : y, p ? p.flash : 1, p?.deg, p?.cal);
   }
 
   onShellImpact(x: number, y: number, hit: boolean): void {
-    this.out?.splash(x, y, hit);
+    this.impact(x, y, hit, 0);
+  }
+
+  /** 着弾の絵（v0.13.16: 船体に当たれば火の玉と火花・外れは水柱） */
+  private impact(x: number, y: number, hit: boolean, calMm: number): void {
+    if (hit && this.out?.hullHit) this.out.hullHit(x, y, calMm);
+    else this.out?.splash(x, y, hit);
   }
 
   /** 命中は呼ばれた後に数える（core/raid-torpedoes）＝旗艦への命中の数はここでは hitsTaken + hits（v0.13.9: 大型弾頭の端数がそろった 1 本は 2 本に数える。沈む本数は超えない） */
@@ -106,13 +112,13 @@ export class RaidFxBridge implements RaidFx, RaidAirFx {
     const p = this.aim ? this.aim.muzzleOfGroup(ship, group, x, y, this.pt) : null;
     const mx = p ? p.x : x;
     const my = p ? p.y : y;
-    if (group === 2) this.out?.bigMuzzle(mx, my);
-    else this.out?.muzzle(mx, my);
+    if (group === 2) this.out?.bigMuzzle(mx, my, p?.deg, p?.cal);
+    else this.out?.muzzle(mx, my, 1, p?.deg, p?.cal);
   }
 
   onGroupImpact(ship: number, group: number, gunIndex: number, x: number, y: number, hit: boolean): void {
     if (group !== 2) {
-      this.out?.splash(x, y, hit);
+      this.impact(x, y, hit, 127);
       return;
     }
     const gun = this.w?.ships[ship]?.main?.params.guns[gunIndex];
@@ -199,7 +205,7 @@ export class RaidFxBridge implements RaidFx, RaidAirFx {
   /** v0.13.9（戦艦 両用砲指揮装置）: 別の組の発射（砲口は艦の絵の両用砲の砲座から） */
   onAllyBatteryFire(ally: number, x: number, y: number): void {
     const p = this.aim && this.w ? this.aim.muzzleOfGroup(this.w.ships.length + ally, RAID_GROUP_BATTERY, x, y, this.pt) : null;
-    this.out?.muzzle(p ? p.x : x, p ? p.y : y, 1);
+    this.out?.muzzle(p ? p.x : x, p ? p.y : y, 1, p?.deg, p?.cal);
   }
 
   /** v0.13.9（水上機母艦 魚雷艇の誘導）: ブラックキャットが艇の求めで旗艦を照らした（求めのたびの知らせ「突撃の好機」） */

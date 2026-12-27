@@ -48,7 +48,7 @@ describe('砲台を見えるように（位置は data のまま）', () => {
       const s = setupOf('us_07', hard, 4);
       const sg = enemies(hard);
       const f = rescueFieldOf(s, 4)!;
-      const r = new WorldRescue(s, f, { splash: () => {} }, () => {});
+      const r = new WorldRescue(s, f, { splash: () => {}, bomb: () => {} }, () => {});
       const boat = { state: { x: 2600, y: 2600, headingDeg: 0, speedMps: 0 } as BoatState };
       expect(sg.shores.map((x) => x.p.y)).toEqual(s.shoreBatteries.map(() => s.mission.bounds.height + 600));
       sg.shores[0]!.fireCount = 3;

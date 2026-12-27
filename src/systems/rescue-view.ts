@@ -10,11 +10,12 @@ import { DEPTH, RENDER_SCALE, TEXTURE_KEYS, artImageScale, boatTextureKey } from
 import { hudTextStyle, RETURN_RING_TEX_RADIUS_UNITS } from '../config/ui-config';
 import { EXPLOSION_RING_RADIUS_UNITS } from '../assets/art-dims';
 import { rescueArtScale } from '../assets/rescue-art';
+import { laneBands, laneOutline } from '../assets/lane-shape';
 import {
   BUOY_INSET_M, BUOY_MAX, BUOY_SPACING_M,
   CORRY_ALPHA_FROM, CORRY_ALPHA_STEPS, CORRY_ALPHA_TO, CORRY_LIST_SCALE_X, CORRY_OIL_ALPHA, CORRY_OIL_RADIUS_M, CORRY_SETTLE_DEG, CORRY_TINT,
   FITCH_FIRE_GUNS, FITCH_FIRE_INTERVAL_S, FITCH_RING_ALPHA, FITCH_RING_COLOR, FITCH_SPLASH_OFFSETS,
-  LANE_FILL_ALPHA, LANE_FILL_COLOR,
+  LANE_FILL_ALPHA, LANE_FILL_COLOR, LANE_SOFT,
   RESCUE_TEX_ALLY_SHIP, RESCUE_TEX_BUOY, RESCUE_TEX_MINE, RESCUE_TEX_SURVIVORS, SHIP_LABEL_COLOR, SHIP_LABEL_FONT_PX, SHIP_LABEL_GAP,
   SURVIVOR_HEADS_MAX, SURVIVOR_LABEL_COLOR, SURVIVOR_LABEL_DY, SURVIVOR_LABEL_FONT_PX, SURVIVOR_TEX_UNITS,
 } from '../config/rescue-art-config';
@@ -29,6 +30,7 @@ import type { SplashPool } from './splash-pool';
 import type { WorldSetup } from './world-setup';
 import { isEn } from '../i18n/lang';
 import { rescueNameEn, survivorsLabelEn } from '../i18n/en/rescue';
+import { SHIP_LIGHT } from './ship-lights';
 
 /** 読む救助の世界の部分（systems/world-rescue の WorldRescue がそのまま満たす） */
 export interface RescueViewSource {
@@ -83,7 +85,8 @@ export class RescueView {
     // 水路の帯（任務の開始に 1 回だけ描く。毎フレームは触らない）。機雷原の区画は描かない（IP1）
     const g = scene.add.graphics().setDepth(DEPTH.returnRing);
     if (mf) {
-      for (const l of mf.lanes) g.lineStyle(l.widthM, LANE_FILL_COLOR, LANE_FILL_ALPHA).lineBetween(l.x0, l.y0, l.x1, l.y1);
+      const half = (mf.lanes[0]?.widthM ?? 0) / 2;
+      for (const b of laneBands(mf.lanes, half)) for (const k of LANE_SOFT) g.fillStyle(LANE_FILL_COLOR, LANE_FILL_ALPHA / LANE_SOFT.length).fillPoints(laneOutline(b, half * k), true); // 1 つの帯に（縁へ淡く・角は丸く）
       this.placeBuoys(scene, mf.lanes, r.fitch.x, r.fitch.y, r.fitch.ringM + BUOY_INSET_M * 4, s.mission.returnPoint);
     }
     this.g = g;
@@ -92,12 +95,12 @@ export class RescueView {
     this.fitchY = r.fitch.y;
     this.ring = scene.add.image(r.fitch.x, r.fitch.y, TEXTURE_KEYS.returnRing).setScale(r.fitch.ringM / RETURN_RING_TEX_RADIUS_UNITS / RENDER_SCALE).setTint(FITCH_RING_COLOR).setAlpha(FITCH_RING_ALPHA).setDepth(DEPTH.returnRing);
     const shipScale = artImageScale(RESCUE_TEX_ALLY_SHIP);
-    this.fitch = scene.add.image(r.fitch.x, r.fitch.y, RESCUE_TEX_ALLY_SHIP).setScale(shipScale).setAngle(r.fitch.headingDeg).setDepth(DEPTH.destroyer);
+    this.fitch = scene.add.image(r.fitch.x, r.fitch.y, RESCUE_TEX_ALLY_SHIP).setScale(shipScale).setPipeline(SHIP_LIGHT).setAngle(r.fitch.headingDeg).setDepth(DEPTH.destroyer);
     this.fitchMounts = gunMountsForSprite(this.fitch, FITCH_FIRE_GUNS);
     this.fitchPose = { x: r.fitch.x, y: r.fitch.y, headingDeg: r.fitch.headingDeg };
     this.oil = scene.add.image(r.corry.x, r.corry.y, TEXTURE_KEYS.oilSlick).setScale(CORRY_OIL_RADIUS_M / EXPLOSION_RING_RADIUS_UNITS / RENDER_SCALE).setAlpha(CORRY_OIL_ALPHA).setDepth(DEPTH.wake);
     this.corryHeading = r.corry.headingDeg;
-    this.corry = scene.add.image(r.corry.x, r.corry.y, RESCUE_TEX_ALLY_SHIP).setScale(shipScale * CORRY_LIST_SCALE_X, shipScale).setAngle(r.corry.headingDeg).setTint(CORRY_TINT).setAlpha(CORRY_ALPHA_FROM).setDepth(DEPTH.destroyer);
+    this.corry = scene.add.image(r.corry.x, r.corry.y, RESCUE_TEX_ALLY_SHIP).setScale(shipScale * CORRY_LIST_SCALE_X, shipScale).setPipeline(SHIP_LIGHT).setAngle(r.corry.headingDeg).setTint(CORRY_TINT).setAlpha(CORRY_ALPHA_FROM).setDepth(DEPTH.destroyer);
     const style = hudTextStyle(SHIP_LABEL_FONT_PX, SHIP_LABEL_COLOR);
     this.labels.push(scene.add.text(r.fitch.x, r.fitch.y + this.fitch.displayHeight / 2 + SHIP_LABEL_GAP, isEn() ? rescueNameEn(r.fitch.labelJa) : r.fitch.labelJa, style).setOrigin(0.5, 0).setDepth(DEPTH.destroyer));
     // コリーの名は今夜の群の札・絵と重ならない候補の所（v0.8.5 S4。ui/rescue-label-spot。S2 は艦の真下 80 m で南の群の札に重なった）
@@ -206,7 +209,7 @@ export class RescueView {
       mz.x = this.fitchX;
       mz.y = this.fitchY;
     }
-    this.splashes.muzzle(mz.x, mz.y, true);
+    this.splashes.muzzle(mz.x, mz.y, true, (Math.atan2(b.x - mz.x, mz.y - b.y) * 180) / Math.PI, 127);
     this.splashes.splash(b.x + o[0], b.y + o[1], false);
   }
 

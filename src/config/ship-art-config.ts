@@ -23,20 +23,21 @@ export function shipArtKey(enemyId: string): string {
 
 /**
  * v0.7.0 IP2b: 艦の絵のテクスチャの密度（1 世界単位の px ＝ RENDER_SCALE × これ。表に無い鍵は 1）。絵は ART_TEX_DENSITY 倍の画素で描き、スプライトは 1 / (RENDER_SCALE × これ) で表示する
- * （世界の大きさは今のまま）。2 の冪に限る: (1/k)/S と w·S は丸めが変わらないので displayWidth・displayHeight（卯月の名前の y・航跡・火災が読む）は S = 1 とビット同一（tests/art-inventory）
+ * （世界の大きさは今のまま）。2 の冪に限る: (1/k)/S と w·S は丸めが変わらないので displayWidth・displayHeight（卯月の名前の y・航跡・火災が読む）は S = 1 とビット同一（tests/art-inventory）。
+ * 立体の絵（assets/relief-texture）: 遊びの中で見る細かさは光の表（鍵の絵の 1.5〜2 倍）が持つので、鍵の絵（ストア・編成の画面・Canvas の描画）は艦 1・艇 2
  */
 export const ART_TEX_DENSITY: Readonly<Record<string, number>> = {
-  'tex-destroyer': 2, 'tex-destroyer-us': 2, 'tex-destroyer-friendly': 2, 'tex-transport': 2, 'tex-transport-friendly': 2,
-  'tex-destroyer-mutsuki': 2, // v0.8.1 S2（D-A1。敵の卯月）
-  'tex-subchaser': 2, // v0.8.1 S2b（D-A2。ハードの駆潜艇）
-  'tex-battleship-fuso': 2, 'tex-cruiser-mogami': 2, // v0.8.2 S2b（D-A1・D-A2。us_05 の戦艦・重巡）
-  'tex-battleship-kongo': 2, 'tex-battleship-yamato': 2, 'tex-cruiser-myoko': 2, 'tex-cruiser-nagara': 2, // v0.10.4 S1（殴り込みの戦艦・重巡・軽巡）
-  'tex-tender-nisshin': 2, // v0.10.4 S2c（殴り込みの水上機母艦）
-  'tex-ally-cruiser-cleveland': 2, 'tex-ally-cruiser-baltimore': 2, 'tex-ally-battleship-north-carolina': 2, 'tex-ally-tender-curtiss': 2, // v0.13.1 S2（殴り込みの米の友軍艦）
+  'tex-destroyer': 1, 'tex-destroyer-us': 1, 'tex-destroyer-friendly': 1, 'tex-transport': 1, 'tex-transport-friendly': 1,
+  'tex-destroyer-mutsuki': 1, // v0.8.1 S2（D-A1。敵の卯月）
+  'tex-subchaser': 1, // v0.8.1 S2b（D-A2。ハードの駆潜艇）
+  'tex-battleship-fuso': 1, 'tex-cruiser-mogami': 1, // v0.8.2 S2b（D-A1・D-A2。us_05 の戦艦・重巡）
+  'tex-battleship-kongo': 1, 'tex-battleship-yamato': 1, 'tex-cruiser-myoko': 1, 'tex-cruiser-nagara': 1, // v0.10.4 S1（殴り込みの戦艦・重巡・軽巡）
+  'tex-tender-nisshin': 1, // v0.10.4 S2c（殴り込みの水上機母艦）
+  'tex-ally-cruiser-cleveland': 1, 'tex-ally-cruiser-baltimore': 1, 'tex-ally-battleship-north-carolina': 1, 'tex-ally-tender-curtiss': 1, // v0.13.1 S2（殴り込みの米の友軍艦）
   // v0.7.0 IP3（実機 3 回目の U10「自機（魚雷艇）と大発も視覚的なクオリティを上げてください」）: 艇 5 枚・敵の米PT・大発 2 枚。表示は game-config の artImageScale
   'tex-boat-us_elco80': 2, 'tex-boat-us_elco77': 2, 'tex-boat-jp_t38': 2, 'tex-boat-jp_t14': 2, 'tex-boat-jp_h38_hayabusa': 2, 'tex-pt-boat': 2, 'tex-barge': 2, 'tex-barge-friendly': 2,
   // v0.8.5 S2（us_07）: 初期の Higgins・S ボート・味方のフレッチャー級（フィッチとコリー）
-  'tex-boat-us_higgins78': 2, 'tex-sboat': 2, 'tex-destroyer-ally-us': 2,
+  'tex-boat-us_higgins78': 2, 'tex-sboat': 2, 'tex-destroyer-ally-us': 1,
 };
 export function artTexDensity(key: string): number {
   return ART_TEX_DENSITY[key] ?? 1;

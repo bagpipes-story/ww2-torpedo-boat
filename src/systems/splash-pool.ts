@@ -1,62 +1,56 @@
-// 水柱のプール（v0.4.2 で EnemyFire から切り出し。中身は v0.4.1 のまま。v0.7.0 S3b: 絵を輪から tex-splash＝飛沫の絵に。数・寿命・tint・scale はそのまま）: 砲弾・掃射・爆弾・波の叩きつけ・大発の機銃・艇の砲が借りる。
-// §7: 起動時に size 枚作り、置くときは古いものから使い回し、毎フレームは alpha だけ触る。
-// v0.7.0 IP1b（U3「もっと派手な演出」）: 置くたびに飛沫の水滴（外れ 3 粒・命中 6 粒）を、muzzle で砲口の火花（7 か所の閃光の所から）を世界の火花のプール（fx-bus → spark-fx）へ。数・寿命・tint・scale はそのまま。
-import Phaser from 'phaser';
-import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
-import { SPLASH_LIFETIME_S, SPLASH_TINT_HIT, SPLASH_TINT_MISS } from '../config/ui-config';
-import { emitMuzzle, emitSpray } from './fx-bus';
+// 着弾の見た目のプール（砲弾・掃射・爆弾・波の叩きつけ・大発の機銃・艇の砲が借りる）: 外れは水（systems/water-spouts の細く鋭い飛沫。高さは作る時の大きさ＝口径の組で）、爆弾の外れは白い水柱（bomb）、
+// 船体への命中は火（fx-bus の emitHullHit＝火の玉と火花。口径 mm で大きさ。水柱は立てない）。砲口は fx-bus の emitMuzzle へ（向きと口径つき）。置く所と音の呼び方は今までと同じ。
+// §7: 確保は constructor だけ。
+import type Phaser from 'phaser';
+import { FX_DEPTH } from '../config/fx-depth-config';
+import { ART_SEED_WATER, BOMB_TALL_M, SPOUT_TALL_PER_SCALE } from '../config/water-art-config';
+import { emitHullHit, emitMuzzle, emitSpray } from './fx-bus';
+import { WaterSpouts } from './water-spouts';
 
 export class SplashPool {
-  private readonly images: Phaser.GameObjects.Image[] = [];
-  private readonly ages: Float32Array;
-  private next = 0;
+  private readonly spouts: WaterSpouts;
 
-  constructor(
-    scene: Phaser.Scene,
-    private readonly size: number,
-    private readonly scaleMiss: number,
-    private readonly scaleHit: number,
-  ) {
-    this.ages = new Float32Array(size).fill(Infinity);
-    for (let i = 0; i < size; i++) this.images.push(scene.add.image(0, 0, TEXTURE_KEYS.splash).setDepth(DEPTH.effects).setVisible(false)); // 水柱の絵（v0.7.0 S3b。輪と同じ寸法＝scale はそのまま）
+  constructor(scene: Phaser.Scene, size: number, private readonly scaleMiss: number) {
+    this.spouts = new WaterSpouts(scene, Math.ceil(size * 1.6), FX_DEPTH.column, ART_SEED_WATER + 21); // 泡が前の絵（0.7 秒）より長く残る分だけ枠を多く
   }
 
-  /** 水柱を置く（hit なら橙で大きく） */
+  /** 着弾（外れは細い飛沫・hit なら火。口径の分からない呼び方） */
   splash(x: number, y: number, hit: boolean): void {
-    const i = this.next;
-    this.next = (this.next + 1) % this.size;
-    this.ages[i] = 0;
-    this.images[i]!
-      .setPosition(x, y)
-      .setScale((hit ? this.scaleHit : this.scaleMiss) / RENDER_SCALE)
-      .setTint(hit ? SPLASH_TINT_HIT : SPLASH_TINT_MISS)
-      .setAlpha(1)
-      .setVisible(true);
-    emitSpray(x, y, hit);
+    this.impact(x, y, hit);
   }
 
-  /** 砲口の火花（見た目だけ。閃光を出す 7 か所から。big＝大砲は火花 4 本と硝煙・機銃は 2 本） */
-  muzzle(x: number, y: number, big: boolean): void {
-    emitMuzzle(x, y, big);
-  }
-
-  /** 毎フレーム: 寿命で薄くして消す */
-  updateVisuals(realDt: number): void {
-    for (let i = 0; i < this.size; i++) {
-      const age = this.ages[i]!;
-      if (age === Infinity) continue;
-      const next = age + realDt;
-      if (next >= SPLASH_LIFETIME_S) {
-        this.ages[i] = Infinity;
-        this.images[i]!.setVisible(false);
-        continue;
-      }
-      this.ages[i] = next;
-      this.images[i]!.setAlpha(1 - next / SPLASH_LIFETIME_S);
+  /** 着弾（v0.13.16。calMm は船体に当たった弾の口径 mm＝火の玉の大きさ。0 は分からない） */
+  impact(x: number, y: number, hit: boolean, calMm = 0): void {
+    if (hit) {
+      emitHullHit(x, y, calMm);
+      return;
     }
+    this.spouts.play('spout', x, y, this.scaleMiss * SPOUT_TALL_PER_SCALE);
+    emitSpray(x, y, false);
+  }
+
+  /** 大きい砲（沿岸砲の 21 cm）の外れ: 白い水柱（高さ m。音は今までの小さい水柱のまま＝呼び方は splash と同じ。v0.13.16） */
+  heavy(x: number, y: number, tallM: number): void {
+    this.spouts.play('column', x, y, tallM);
+    emitSpray(x, y, false);
+  }
+
+  /** 爆弾の外れ・触雷・海へ落ちた機: 白い水柱（音は今までの大きい水柱のまま） */
+  bomb(x: number, y: number, size = 1): void {
+    this.spouts.play('column', x, y, BOMB_TALL_M * size);
+    emitSpray(x, y, true);
+  }
+
+  /** 砲口の火（見た目だけ。閃光を出す所から。big＝大砲。deg は撃つ向き・calMm は口径＝v0.13.16） */
+  muzzle(x: number, y: number, big: boolean, deg = NaN, calMm = 0): void {
+    emitMuzzle(x, y, big, deg, calMm);
+  }
+
+  updateVisuals(realDt: number): void {
+    this.spouts.update(realDt);
   }
 
   destroy(): void {
-    for (const s of this.images) s.destroy();
+    this.spouts.destroy();
   }
 }

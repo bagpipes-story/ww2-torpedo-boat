@@ -2,6 +2,7 @@
 // 11 面からの面で旗艦と同じ記録の艦が護衛にいる時だけ作る（ほかの面は何も作らない＝1〜10 面の絵は前と同じ）。旗艦の上に「旗艦」の字（ズームに依らず同じ画面の大きさ・隊の番号と同じ置き方）。沈み始めたら隠す。
 // 見た目だけ（世界は読むだけ）。§7: Text は作る時に 1 つだけ・毎フレームは位置だけ（字は変えない）・ズームが変わった時だけ大きさ。英語は「Flagship」（v0.11.0 S6）。
 import type Phaser from 'phaser';
+import { FX_DEPTH } from '../config/fx-depth-config';
 import { DEPTH } from '../config/game-config';
 import { RAID_FLAG_LABEL_COLOR, RAID_FLAG_LABEL_JA, RAID_FLAG_LABEL_OFFSET_PX, RAID_FLAG_LABEL_PX } from '../config/raid-art-config';
 import { hudTextStyle } from '../config/ui-config';
@@ -20,7 +21,7 @@ export class RaidFlagLabel {
   constructor(scene: Phaser.Scene, private readonly w: RaidWorld, flagHull: Phaser.GameObjects.Image | undefined) {
     this.halfLen = flagHull ? Math.max(flagHull.displayWidth, flagHull.displayHeight) / 2 : 0;
     this.halfBeam = flagHull ? Math.min(flagHull.displayWidth, flagHull.displayHeight) / 2 : 0;
-    this.text = raidFlagLabelOn(w.setup.stage.n, w.setup.rules.stages.length, w.ships.map((x) => x.kit.enemyId)) ? scene.add.text(0, 0, pick(RAID_FLAG_LABEL_JA, RAID_MARK_EN.flagship), hudTextStyle(RAID_FLAG_LABEL_PX, RAID_FLAG_LABEL_COLOR)).setOrigin(0.5, 1).setDepth(DEPTH.effects).setFontStyle('bold') : null;
+    this.text = raidFlagLabelOn(w.setup.stage.n, w.setup.rules.stages.length, w.ships.map((x) => x.kit.enemyId)) ? scene.add.text(0, 0, pick(RAID_FLAG_LABEL_JA, RAID_MARK_EN.flagship), hudTextStyle(RAID_FLAG_LABEL_PX, RAID_FLAG_LABEL_COLOR)).setOrigin(0.5, 1).setDepth(FX_DEPTH.mark).setFontStyle('bold') : null;
   }
 
   /** 毎フレーム（艦の絵の後）。zoom はカメラの論理ズーム */

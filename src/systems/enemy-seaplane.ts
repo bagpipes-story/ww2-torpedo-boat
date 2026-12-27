@@ -21,6 +21,7 @@ import {
   type SeaplaneState,
 } from '../core/seaplane';
 import { afterSeaplaneStep, createSeaplaneNight, type SeaplaneNightState } from '../core/seaplane-night';
+import { dressPool } from './sea-light';
 
 /** 開始条件と中断の材料として世界から読む部分（MissionWorld がそのまま満たす） */
 export interface SeaplaneWorldView {
@@ -74,6 +75,7 @@ export class EnemySeaplane {
       .setDepth(DEPTH.light)
       .setScale(Math.sqrt(p.flareRadius2) / STARSHELL_TEX_RADIUS_UNITS / RENDER_SCALE)
       .setVisible(false);
+    dressPool(scene, this.flare); // 照らされた海と落下傘の玉（systems/sea-light）
     for (let i = 0; i < this.state.ordnance.bombs.length; i++) this.bombs.push(scene.add.image(0, 0, TEXTURE_KEYS.explosionRing).setTint(BOMB_TINT).setDepth(DEPTH.shell).setVisible(false));
   }
 
@@ -138,8 +140,9 @@ export class EnemySeaplane {
     }
     const f = s.ordnance.flare;
     if (this.flareShown) {
-      if (f.leftS > 0) this.flare.setAlpha(STARSHELL_ALPHA * Math.min(1, f.leftS / this.p.flareDurationS + 0.3));
-      else {
+      if (f.leftS > 0) {
+        this.flare.setAlpha(STARSHELL_ALPHA * Math.min(1, f.leftS / this.p.flareDurationS + 0.3));
+      } else {
         this.flareShown = false;
         this.flare.setVisible(false);
       }

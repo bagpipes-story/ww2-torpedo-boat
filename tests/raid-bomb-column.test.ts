@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
-import { COLUMN_FALL_END_S } from '../src/config/column-art-config';
+import { SPOUT_ART } from '../src/config/water-art-config';
 import { TIME_BOOST_FACTOR } from '../src/config/control-toggle-config';
 import { RAID_BOMB_BLAST_SIZE, RAID_BOMB_COLUMN_SLOTS_MAX, RAID_CAT_BOMB_COLUMN, RAID_MAIN_SHELL_ART } from '../src/config/raid-art-config';
 import { getRaidRules } from '../src/config/raid-data';
@@ -86,7 +86,7 @@ describe('ブラックキャットの爆弾の外れの水柱（config/raid-art-
 });
 
 /** 柱が見えている間（崩れ終わるまでの実秒）を世界の秒に（倍速は 2 倍の世界の秒が同じ実秒に入る） */
-const WINDOW_S = COLUMN_FALL_END_S * TIME_BOOST_FACTOR;
+const WINDOW_S = SPOUT_ART.column.foamS * TIME_BOOST_FACTOR;
 /** systems/raid-art が作る枠の数（source の pin と同じ式） */
 const slotsFor = (cats: number, bc: RaidBlackCatRule): number => Math.max(1, Math.min(RAID_BOMB_COLUMN_SLOTS_MAX, raidCatBombsWithin(cats, bc, WINDOW_S)));
 /** 環の枠で、まだ見えている柱（前に同じ枠へ置いてから WINDOW_S の世界の秒の内）を使い直す回数 */
@@ -164,7 +164,7 @@ describe('source の pin（systems/raid-cat-view・raid-art）', () => {
   it('柱は水上機母艦のいる夜だけ作り（無ければ主砲の柱を借りる）、大きい水柱の音・毎フレーム進めて破棄で消す', () => {
     const art = code('src/systems/raid-art.ts');
     expect(art).toContain(
-      'this.bombColumns = cats !== null ? new TorpedoColumnFx(scene, Math.max(1, Math.min(RAID_BOMB_COLUMN_SLOTS_MAX, raidCatBombsWithin(cats.cats.length, w.setup.blackCat, COLUMN_FALL_END_S * TIME_BOOST_FACTOR)))) : null;',
+      'this.bombColumns = cats !== null ? new TorpedoColumnFx(scene, Math.max(1, Math.min(RAID_BOMB_COLUMN_SLOTS_MAX, raidCatBombsWithin(cats.cats.length, w.setup.blackCat, SPOUT_ART.column.foamS * TIME_BOOST_FACTOR))), \'column\') : null;',
     );
     expect(art).toContain('    const cats = w.cats;\n');
     const m = art.slice(art.indexOf('  bombColumn(x: number, y: number, size: number): void {'), art.indexOf('  flareSound('));
@@ -173,8 +173,8 @@ describe('source の pin（systems/raid-cat-view・raid-art）', () => {
     expect(art).toContain('this.bombColumns?.update(realDt);');
     expect(art).toContain('this.bombColumns?.destroy();');
   });
-  it('敵の水上機の外れ（systems/raid-air-view）は今のまま（水柱のプールの大きい水柱）', () => {
-    expect(code('src/systems/raid-air-view.ts')).toContain('else this.art.splash(x, y, true);');
+  it('敵の水上機の外れ（systems/raid-air-view）も白い水柱（水柱のプールの bomb。音は大きい水柱のまま）', () => {
+    expect(code('src/systems/raid-air-view.ts')).toContain('else this.art.bombSplash(x, y);');
   });
 });
 

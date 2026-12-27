@@ -7,8 +7,7 @@
 // ui-config と systems/torpedo-column-fx は game-config（window を読む）を import するので、tests/capital-art と同じく計算したパスで読む（tsconfig.node.json の型検査が DOM の型を辿らない）。
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { EXPLOSION_RING_RADIUS_UNITS } from '../src/assets/art-dims';
-import { COLUMN_BLOB_R_TOP_M, COLUMN_FALL_END_S, COLUMN_HEIGHT_M, COLUMN_MISTS, COLUMN_PARTS, COLUMN_RAIN_POOL, COLUMN_SKIRTS, COLUMN_BLOBS, COLUMN_SLOTS, COLUMN_SLOT_S } from '../src/config/column-art-config';
+import { COLUMN_SLOTS, COLUMN_TALL_M, SPOUT_ART, SPOUT_TALL_PER_SCALE } from '../src/config/water-art-config';
 import { TIME_BOOST_FACTOR } from '../src/config/control-toggle-config';
 import { gameData, getEnemyShipGuns } from '../src/config/game-data';
 import { RAID_MAIN_COLUMN_SLOTS, RAID_MAIN_SHELL_ART, RAID_MAIN_SHELL_ART_FALLBACK } from '../src/config/raid-art-config';
@@ -21,7 +20,7 @@ import { RAID_RULES, RAID_SETUP, raidSetup, raidWorld } from './raid-kit';
 
 const code = (f: string): string => readFileSync(f, 'utf8').replace(/\/\/[^\n]*/g, '');
 
-const { SPLASH_LIFETIME_S, SPLASH_SCALE_MISS } = (await import(/* @vite-ignore */ ['..', 'src', 'config', 'ui-config'].join('/'))) as { SPLASH_LIFETIME_S: number; SPLASH_SCALE_MISS: number };
+const { SPLASH_SCALE_MISS } = (await import(/* @vite-ignore */ ['..', 'src', 'config', 'ui-config'].join('/'))) as { SPLASH_SCALE_MISS: number };
 /** systems/torpedo-column-fx の TorpedoColumnFx（使う口だけの形） */
 interface ColumnFx {
   play(x: number, y: number, size?: number): void;
@@ -61,17 +60,16 @@ describe('主砲の着弾の絵の表（config/raid-art-config）', () => {
       expect(a.blast).toBeGreaterThan(0);
     }
   });
-  it('差別化: 任務の外れの水柱（半径 18 m・0.7 秒）より 35.6 cm は頂の塊の半径で 3 倍以上・高さ 100 m 以上、20.3 cm も 2 倍以上・柱は 4 倍以上長く残る', () => {
-    const splashR = SPLASH_SCALE_MISS * EXPLOSION_RING_RADIUS_UNITS;
-    expect(splashR).toBeCloseTo(18, 6);
-    const big = RAID_MAIN_SHELL_ART['main_356mm']!.column;
-    const mid = RAID_MAIN_SHELL_ART['main_203mm']!.column;
-    expect(COLUMN_BLOB_R_TOP_M * big).toBeGreaterThanOrEqual(3 * splashR);
-    expect(COLUMN_HEIGHT_M * big).toBeGreaterThanOrEqual(100);
-    expect(COLUMN_BLOB_R_TOP_M * mid).toBeGreaterThanOrEqual(2 * splashR);
-    expect(COLUMN_FALL_END_S).toBeGreaterThanOrEqual(4 * SPLASH_LIFETIME_S);
+  it('差別化: 任務の外れの水柱（高さ約 53 m・1.45 秒）より 35.6 cm は高さで 3 倍以上（100 m 以上）、20.3 cm も 2 倍以上・柱は 2.5 倍以上長く残る', () => {
+    const splashH = SPLASH_SCALE_MISS * SPOUT_TALL_PER_SCALE;
+    const big = COLUMN_TALL_M * RAID_MAIN_SHELL_ART['main_356mm']!.column;
+    const mid = COLUMN_TALL_M * RAID_MAIN_SHELL_ART['main_203mm']!.column;
+    expect(big).toBeGreaterThanOrEqual(3 * splashH);
+    expect(big).toBeGreaterThanOrEqual(100);
+    expect(mid).toBeGreaterThanOrEqual(2 * splashH);
+    expect(SPOUT_ART.column.lifeS).toBeGreaterThanOrEqual(2.5 * SPOUT_ART.spout.lifeS);
   });
-  it('枠は倍速でも足りる: 面の主砲を持つ艦のみなの発の間（実秒 ÷ 倍速）で 1 本の柱（霧まで）の間に立つ数 ≤ 枠（1〜5 面は旗艦 1 隻・v0.10.4 S0 の 6〜10 面は 2〜5 隻）', () => {
+  it('枠は倍速でも足りる: 面の主砲を持つ艦のみなの発の間（実秒 ÷ 倍速）で 1 本の柱（水面の泡まで）の間に立つ数 ≤ 枠（1〜5 面は旗艦 1 隻・v0.10.4 S0 の 6〜10 面は 2〜5 隻）', () => {
     const count: number[] = [];
     let worst = 0;
     for (let stage = 1; stage <= RAID_RULES.stages.length; stage++) {
@@ -80,10 +78,10 @@ describe('主砲の着弾の絵の表（config/raid-art-config）', () => {
       count.push(kits.filter((k) => k.mainGunnery !== null).length);
       let perMin = 0;
       for (const k of kits) for (const g of k.mainGunnery?.guns ?? []) perMin += g.roundsPerMinPerGun * g.count;
-      worst = Math.max(worst, Math.ceil(COLUMN_SLOT_S / (60 / perMin / TIME_BOOST_FACTOR)));
+      worst = Math.max(worst, Math.ceil(SPOUT_ART.column.foamS / (60 / perMin / TIME_BOOST_FACTOR)));
     }
     expect(count).toEqual([1, 1, 1, 1, 1, 2, 3, 2, 4, 5]);
-    expect(worst).toBe(17); // 10 面: 大和型 13.5・金剛型 12 × 2・妙高型 20 × 2＝1 分に 77.5 発
+    expect(worst).toBe(11); // 泡の秒 SPOUT_ART.column.foamS 4（v0.13.16 の見直しで 6 → 4＝古い泡の染みを残さない）・ 10 面: 大和型 13.5・金剛型 12 × 2・妙高型 20 × 2＝1 分に 77.5 発
     expect(worst).toBeLessThanOrEqual(RAID_MAIN_COLUMN_SLOTS);
   });
 });
@@ -177,83 +175,46 @@ function columnFx(slots?: number): { fx: ColumnFx; imgs: FakeImg[] } {
   return { fx: slots === undefined ? new TorpedoColumnFx(scene) : new TorpedoColumnFx(scene, slots), imgs };
 }
 
-/** 枠 0 の物の並び（作る順: 根元の飛沫・柱の塊・飛沫の輪・泡の輪・霧） */
-const SKIRT0 = 0;
-const BLOB0 = COLUMN_SKIRTS;
-const SPRAY0 = COLUMN_SKIRTS + COLUMN_BLOBS;
-const FOAM0 = SPRAY0 + 1;
-const MIST0 = FOAM0 + 1;
+/** 柱の枠の値（systems/water-spouts の中の並び。試験だけが覗く） */
+interface Spouts {
+  readonly slots: number;
+  readonly x: Float32Array;
+  readonly age: Float32Array;
+  readonly tall: Float32Array;
+}
+const spoutsOf = (fx: ColumnFx): Spouts => (fx as unknown as { spouts: Spouts }).spouts;
 
 describe('水柱の大きさの倍（systems/torpedo-column-fx）', () => {
-  it('作る数: 任務の既定は枠 3 × 13 ＋ 水滴 28 ＝ 67（今のまま）・殴り込みの主砲は枠 6 × 13 ＋ 28', () => {
-    expect(columnFx().imgs.length).toBe(COLUMN_SLOTS * COLUMN_PARTS + COLUMN_RAIN_POOL);
-    expect(columnFx().imgs.length).toBe(67);
-    expect(columnFx(RAID_MAIN_COLUMN_SLOTS).imgs.length).toBe(RAID_MAIN_COLUMN_SLOTS * COLUMN_PARTS + COLUMN_RAIN_POOL);
-    expect(COLUMN_PARTS).toBe(COLUMN_SKIRTS + COLUMN_BLOBS + 2 + COLUMN_MISTS);
+  it('作る数: 枠の数に依らず層 2 枚（柱と霧・水面の泡）だけ。任務の既定の枠は COLUMN_SLOTS・殴り込みの主砲は RAID_MAIN_COLUMN_SLOTS', () => {
+    expect(columnFx().imgs.length).toBe(2);
+    expect(columnFx(RAID_MAIN_COLUMN_SLOTS).imgs.length).toBe(2);
+    expect(spoutsOf(columnFx().fx).slots).toBe(COLUMN_SLOTS);
+    expect(spoutsOf(columnFx(RAID_MAIN_COLUMN_SLOTS).fx).slots).toBe(RAID_MAIN_COLUMN_SLOTS);
   });
-  it('size は柱の長さ（塊の上へのずらしと半径・根元の飛沫のずらしと半径・輪の半径・霧の半径）だけに掛かる。α と見える間は同じ', () => {
-    const s = 0.6;
+  it('size は柱の高さだけに掛かる（ほかの寸法はみな高さの割合）。渡さない play は size 1 と同じ', () => {
     const A = columnFx();
     const B = columnFx();
-    const X = 1000;
-    const Y = 2000;
-    A.fx.play(X, Y);
-    B.fx.play(X, Y, s);
-    let checked = 0;
-    for (let f = 0; f < 420; f++) {
-      A.fx.update(1 / 60);
-      B.fx.update(1 / 60);
-      for (let k = 0; k < MIST0 + COLUMN_MISTS; k++) {
-        const a = A.imgs[k]!;
-        const b = B.imgs[k]!;
-        expect(b.visible).toBe(a.visible);
-        if (!a.visible) continue;
-        expect(b.a).toBeCloseTo(a.a, 6);
-        expect(b.sx).toBeCloseTo(a.sx * s, 5);
-        expect(b.sy).toBeCloseTo(a.sy * s, 5);
-        if (k >= BLOB0 && k < SPRAY0) {
-          expect(b.y - Y).toBeCloseTo((a.y - Y) * s, 3);
-          expect(b.x).toBe(X);
-        } else if (k < BLOB0) {
-          expect(b.x - X).toBeCloseTo((a.x - X) * s, 3);
-          expect(b.y).toBe(Y);
-        } else if (k === SPRAY0 || k === FOAM0) expect([b.x, b.y]).toEqual([X, Y]);
-        checked++;
-      }
-    }
-    expect(checked).toBeGreaterThan(2000);
-    void SKIRT0;
-  });
-  it('size を渡さない play と size 1 は同じ（任務の魚雷の命中）', () => {
-    const A = columnFx();
-    const B = columnFx();
-    A.fx.play(300, 400);
-    B.fx.play(300, 400, 1);
-    for (let f = 0; f < 420; f++) {
-      A.fx.update(1 / 60);
-      B.fx.update(1 / 60);
-      if (f % 7 === 0) expect(B.imgs).toEqual(A.imgs);
-    }
-    expect(B.imgs).toEqual(A.imgs);
+    const C = columnFx();
+    A.fx.play(1000, 2000);
+    B.fx.play(1000, 2000, 0.6);
+    C.fx.play(1000, 2000, 1);
+    expect(spoutsOf(B.fx).tall[0]! / spoutsOf(A.fx).tall[0]!).toBeCloseTo(0.6, 5);
+    expect(spoutsOf(C.fx).tall[0]).toBe(spoutsOf(A.fx).tall[0]);
   });
   it('枠が尽きれば一番古い枠を使い直す（枠 18〔v0.10.4 S0。前は 6〕に 19 本: 1 本目の柱は消え、ほかの 18 本が立っている）', () => {
     const C = columnFx(RAID_MAIN_COLUMN_SLOTS);
     for (let k = 0; k <= RAID_MAIN_COLUMN_SLOTS; k++) C.fx.play(k * 1000, 0, 0.6);
     C.fx.update(0.3);
-    const xs = new Set<number>();
-    for (let i = 0; i < RAID_MAIN_COLUMN_SLOTS; i++) {
-      const blob = C.imgs[i * COLUMN_PARTS + BLOB0]!;
-      expect(blob.visible).toBe(true);
-      xs.add(blob.x);
-    }
-    expect([...xs].sort((p, q) => p - q)).toEqual(Array.from({ length: RAID_MAIN_COLUMN_SLOTS }, (_, i) => (i + 1) * 1000));
+    const S = spoutsOf(C.fx);
+    for (let i = 0; i < RAID_MAIN_COLUMN_SLOTS; i++) expect(S.age[i]).toBeCloseTo(0.3, 5);
+    expect([...S.x].sort((p, q) => p - q)).toEqual(Array.from({ length: RAID_MAIN_COLUMN_SLOTS }, (_, i) => (i + 1) * 1000));
   });
 });
 
 describe('絵の層の作り（systems/raid-art）', () => {
   it('外れは主砲の柱を砲の大きさで・直撃は爆発の大きい版を砲の大きさで・柱は作る時だけ確保して毎フレーム進め、破棄で消す', () => {
     const s = code('src/systems/raid-art.ts');
-    expect(s).toContain('this.mainColumns = new TorpedoColumnFx(scene, RAID_MAIN_COLUMN_SLOTS);');
+    expect(s).toContain("this.mainColumns = new TorpedoColumnFx(scene, RAID_MAIN_COLUMN_SLOTS, 'column');");
     expect(s).toContain('const art = RAID_MAIN_SHELL_ART[gunId] ?? RAID_MAIN_SHELL_ART_FALLBACK;');
     expect(s).toContain('this.explosions.play(x, y, false, false, art.blast);');
     expect(s).toContain('this.mainColumns.play(x, y, art.column);');

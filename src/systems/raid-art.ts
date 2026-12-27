@@ -13,18 +13,18 @@
 // v0.13.9（友軍艦の追加装備）: 大型弾頭の命中は水柱と爆発を大きく・無閃光火薬の軽巡は砲口の閃光を小さく・水中聴音の輪（raid-sonar-view）と星弾（raid-star-view）は持っている夜だけ作る・
 //   1,000 ポンド爆弾の当たりは爆発を大きく・両用砲の別の組を持つ戦艦のいる夜は閃光と水柱の枠を足す（見えている途中の枠を使い直さない）。買っていない夜の物と枠は前と同じ。
 import type Phaser from 'phaser';
-import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
 import {
-  RAID_BATTERY_MUZZLE_ADD, RAID_BATTERY_SPLASH_ADD, RAID_BOMB_BLAST_SIZE, RAID_BOMB_COLUMN_SLOTS_MAX, RAID_MAIN_COLUMN_SLOTS, RAID_PLANE_DOWN_SIZE, RAID_MAIN_MUZZLE_SCALE, RAID_MAIN_SHELL_ART, RAID_MAIN_SHELL_ART_FALLBACK, RAID_MUZZLE_POOL, RAID_SHAKE_NEAR_M, RAID_SPLASH_POOL,
+  RAID_BATTERY_SPLASH_ADD, RAID_BOMB_BLAST_SIZE, RAID_BOMB_COLUMN_SLOTS_MAX, RAID_MAIN_COLUMN_SLOTS, RAID_MAIN_SHELL_ART, RAID_MAIN_SHELL_ART_FALLBACK, RAID_SHAKE_NEAR_M, RAID_SPLASH_POOL,
 } from '../config/raid-art-config';
-import { HIT_SHAKE_INTENSITY, HIT_SHAKE_MS, MUZZLE_FLASH_LIFETIME_S, MUZZLE_FLASH_SCALE, MUZZLE_FLASH_TINT, SPLASH_SCALE_HIT, SPLASH_SCALE_MISS } from '../config/ui-config';
-import { COLUMN_FALL_END_S } from '../config/column-art-config';
+import { HIT_SHAKE_INTENSITY, HIT_SHAKE_MS, SPLASH_SCALE_MISS } from '../config/ui-config';
+import { BOAT_BLAST_SIZE, SINK_REF_BEAM_M } from '../config/fire-art-config';
 import { TIME_BOOST_FACTOR } from '../config/control-toggle-config';
+import { SPOUT_ART } from '../config/water-art-config';
 import { raidCatBombsWithin } from '../core/raid-blackcat';
 import type { RaidWorld } from '../core/raid-types';
 import { ExplosionFx } from './explosion-fx';
 import { FireFx } from './fire-fx';
-import { registerSparkFx } from './fx-bus';
+import { emitHullHit, emitMuzzle, registerSparkFx } from './fx-bus';
 import { MagazineFx } from './magazine-fx';
 import { registerExplosionFx } from './mission-effects';
 import type { RaidFxOut } from './raid-fx-bridge';
@@ -42,6 +42,9 @@ import { SplashPool } from './splash-pool';
 import { TorpedoColumnFx } from './torpedo-column-fx';
 import { TorpedoDefenseFx } from './torpedo-defense-fx';
 import { WakeFx } from './wake-fx';
+import { lightHulls } from './hull-lights';
+import { dropLitTextures } from './lit-textures';
+import { shipLightsReset } from './ship-lights';
 
 /** 絵の層が読む Image（systems/raid-ships-view・raid-boats-view が作った物） */
 export interface RaidArtImages {
@@ -67,9 +70,8 @@ export class RaidArt implements RaidFxOut {
   /** v0.13.1 IP3: ブラックキャットの爆弾の外れの白い水柱（水上機母艦のいない夜は null） */
   private readonly bombColumns: TorpedoColumnFx | null;
   private readonly views: RaidArtViews;
-  private readonly flashes: Phaser.GameObjects.Image[] = [];
-  private readonly flashAge: Float32Array;
-  private nextFlash = 0;
+  private readonly allyHulls: readonly Phaser.GameObjects.Image[];
+  private readonly boatImgs: readonly Phaser.GameObjects.Image[];
   /** v0.13.9: 駆逐艦の水中聴音の輪・軽巡の星弾とブラックキャットの誘導の光（持っていない夜は null） */
   private readonly sonar: RaidSonarView | null;
   private readonly stars: RaidStarView | null;
@@ -79,9 +81,9 @@ export class RaidArt implements RaidFxOut {
   constructor(private readonly scene: Phaser.Scene, private readonly w: RaidWorld, img: RaidArtImages, private readonly listener: SfxListenerPos) {
     let batteries = 0; // v0.13.9: 両用砲の別の組を持つ戦艦の数
     for (const a of w.allies) if (a.battery !== null) batteries++;
-    const muzzles = RAID_MUZZLE_POOL + batteries * RAID_BATTERY_MUZZLE_ADD;
-    this.flashAge = new Float32Array(muzzles).fill(Infinity);
-    this.splashes = new SplashPool(scene, RAID_SPLASH_POOL + batteries * RAID_BATTERY_SPLASH_ADD, SPLASH_SCALE_MISS, SPLASH_SCALE_HIT);
+    this.splashes = new SplashPool(scene, RAID_SPLASH_POOL + batteries * RAID_BATTERY_SPLASH_ADD, SPLASH_SCALE_MISS);
+    this.allyHulls = img.allyHulls;
+    this.boatImgs = img.boatImgs;
     this.views = buildRaidArtViews(w, img.hulls, img.allyHulls, img.boatImgs, this.splashes);
     this.sea = new SeaFx(scene, w.setup.rules.sea.moon, false, w.setup.bounds);
     this.wake = new WakeFx(scene, this.views.wake);
@@ -90,37 +92,33 @@ export class RaidArt implements RaidFxOut {
     this.explosions = new ExplosionFx(scene, this.sparks);
     registerExplosionFx(this.explosions);
     this.sink = new SinkFx(scene, this.explosions, this.sparks);
-    this.shipDamage = ShipDamageFx.of(scene, this.views.shipDamage);
-    this.fire = new FireFx(scene, this.views.fire, this.sink);
+    this.shipDamage = ShipDamageFx.of(scene, this.views.shipDamage, this.sparks.kit);
+    this.fire = new FireFx(scene, this.views.fire, this.sink, this.sparks.kit.light);
     this.magazine = MagazineFx.of(this.explosions, this.views.magazine);
     this.tdef = TorpedoDefenseFx.of(scene, this.explosions, this.views.tdef);
-    this.mainColumns = new TorpedoColumnFx(scene, RAID_MAIN_COLUMN_SLOTS);
-    // 柱が見えている実秒（崩れ終わるまで）に着きうる爆弾の数（倍速は世界の秒が 2 倍）＝見えている柱を使い直さない。上限 RAID_BOMB_COLUMN_SLOTS_MAX
+    this.mainColumns = new TorpedoColumnFx(scene, RAID_MAIN_COLUMN_SLOTS, 'column');
+    // 柱と水面の泡が見えている実秒に着きうる爆弾の数（倍速は世界の秒が 2 倍）＝見えている柱を使い直さない。上限 RAID_BOMB_COLUMN_SLOTS_MAX
     const cats = w.cats;
-    this.bombColumns = cats !== null ? new TorpedoColumnFx(scene, Math.max(1, Math.min(RAID_BOMB_COLUMN_SLOTS_MAX, raidCatBombsWithin(cats.cats.length, w.setup.blackCat, COLUMN_FALL_END_S * TIME_BOOST_FACTOR)))) : null;
+    this.bombColumns = cats !== null ? new TorpedoColumnFx(scene, Math.max(1, Math.min(RAID_BOMB_COLUMN_SLOTS_MAX, raidCatBombsWithin(cats.cats.length, w.setup.blackCat, SPOUT_ART.column.foamS * TIME_BOOST_FACTOR))), 'column') : null;
     this.sonar = RaidSonarView.of(scene, w);
     this.stars = RaidStarView.of(scene, w);
-    for (let i = 0; i < muzzles; i++) this.flashes.push(scene.add.image(0, 0, TEXTURE_KEYS.muzzleFlash).setTint(MUZZLE_FLASH_TINT).setScale(MUZZLE_FLASH_SCALE / RENDER_SCALE).setDepth(DEPTH.effects).setVisible(false));
     registerSfxListener(this.listener); // 音の聞き手はカメラが追う点（乗っている隊の隊長艇。読むだけ）
     sfxMusic(MUSIC_CTX_NONE); // 殴り込みに曲は無い（v0.10.1 S1b。編成の画面から来た時のメニューの曲を止める）
   }
 
-  /** v0.13.9: flash は閃光の大きさの倍（無閃光火薬の軽巡だけ 1 未満） */
-  muzzle(x: number, y: number, flash = 1): void {
-    this.flash(x, y, flash);
+  /** 砲口（v0.13.9: flash は火の大きさの倍＝無閃光火薬の軽巡だけ 1 未満。v0.13.16: deg は撃つ向き・calMm は口径＝向きのある火の玉と煙と光） */
+  muzzle(x: number, y: number, flash = 1, deg = NaN, calMm = 0): void {
+    emitMuzzle(x, y, true, deg, calMm > 0 ? calMm : 127, flash);
   }
 
-  /** v0.10.1 IP2: 扶桑型・最上の主砲（大きい閃光） */
-  bigMuzzle(x: number, y: number): void {
-    this.flash(x, y, RAID_MAIN_MUZZLE_SCALE);
+  /** v0.10.1 IP2: 戦艦と重巡の主砲（大きい火の玉） */
+  bigMuzzle(x: number, y: number, deg = NaN, calMm = 0): void {
+    emitMuzzle(x, y, true, deg, calMm > 0 ? calMm : 356, 1);
   }
 
-  private flash(x: number, y: number, scale: number): void {
-    const i = this.nextFlash;
-    this.nextFlash = (i + 1) % this.flashes.length;
-    this.flashAge[i] = 0;
-    this.flashes[i]!.setPosition(x, y).setScale((MUZZLE_FLASH_SCALE * scale) / RENDER_SCALE).setAlpha(1).setVisible(true);
-    this.splashes.muzzle(x, y, true);
+  /** v0.13.16: 船体への着弾（火の玉と火花。口径が分からない時は中くらい） */
+  hullHit(x: number, y: number, calMm: number): void {
+    emitHullHit(x, y, calMm > 0 ? calMm : 90);
   }
 
   splash(x: number, y: number, hit: boolean): void {
@@ -139,7 +137,12 @@ export class RaidArt implements RaidFxOut {
     sfxAt('splash_l', x, y);
   }
 
-  /** v0.10.4 S2: 水上機の爆弾が艇に当たった（小さめの爆発。近ければ揺らす）。外れは splash の大きい水柱（任務の爆弾と同じ）。v0.13.9: size はブラックキャットの爆弾の倍（1,000 ポンド爆弾） */
+  /** 水上機の爆弾の外れ（白い水柱。音は今までの大きい水柱のまま） */
+  bombSplash(x: number, y: number): void {
+    this.splashes.bomb(x, y);
+  }
+
+  /** v0.10.4 S2: 水上機の爆弾が艇に当たった（小さめの爆発。近ければ揺らす）。外れは bombSplash。v0.13.9: size はブラックキャットの爆弾の倍（1,000 ポンド爆弾） */
   bombBurst(x: number, y: number, size = 1): void {
     this.explosions.play(x, y, false, false, RAID_BOMB_BLAST_SIZE * size);
     this.shakeNear(x, y);
@@ -162,7 +165,7 @@ export class RaidArt implements RaidFxOut {
 
   /** v0.10.4 S2b: 機銃が水上機を撃墜した（空中の小さめの爆発。揺らさない） */
   planeBurst(x: number, y: number): void {
-    this.explosions.play(x, y, false, false, RAID_PLANE_DOWN_SIZE);
+    this.explosions.plane(x, y); // 小さな火の玉と、火と煙を引いて落ちる跡（v0.13.16）
   }
 
   torpedoHit(x: number, y: number, dud: boolean, size = 1): void {
@@ -190,7 +193,8 @@ export class RaidArt implements RaidFxOut {
   unitSunk(unit: number): void {
     const w = this.w;
     const st = unit < w.boats.length ? w.boats[unit]!.state : w.allies[unit - w.boats.length]!.state;
-    this.explosions.play(st.x, st.y, false);
+    this.explosions.play(st.x, st.y, false, false, unit < w.boats.length ? BOAT_BLAST_SIZE : Math.min(1.7, Math.pow(this.allyHulls[unit - w.boats.length]!.displayWidth / SINK_REF_BEAM_M, 0.8))); // 艇は小さく（隣の艇と隊の輪を隠さない）・艦は船幅で
+    if (unit < w.boats.length) this.sink.start(st.x, st.y, this.boatImgs[unit]!.rotation, this.boatImgs[unit]!.displayHeight, this.boatImgs[unit]!.displayWidth, false, this.boatImgs[unit]!, false, true); // 沈む艇とガソリンの火（音は前のまま無し）
     this.shakeNear(st.x, st.y);
   }
 
@@ -229,38 +233,27 @@ export class RaidArt implements RaidFxOut {
     this.fire.update(realDt);
     this.sink.update(realDt);
     this.sparks.update(realDt);
-    for (let i = 0; i < this.flashes.length; i++) {
-      const a = this.flashAge[i]!;
-      if (a === Infinity) continue;
-      const next = a + realDt;
-      if (next >= MUZZLE_FLASH_LIFETIME_S) {
-        this.flashAge[i] = Infinity;
-        this.flashes[i]!.setVisible(false);
-        continue;
-      }
-      this.flashAge[i] = next;
-      this.flashes[i]!.setAlpha(1 - next / MUZZLE_FLASH_LIFETIME_S);
-    }
+    lightHulls(this.scene, this.sparks.kit.light, realDt); // このフレームの火の光と灯りを船体の絵へ（全部の演出の後）
   }
 
   destroy(): void {
     registerExplosionFx(null);
     registerSparkFx(null);
     registerSfxListener(null);
-    this.splashes.destroy();
+    this.splashes.destroy(); // 水の層 → 火と光（道具箱は spark-fx の中＝最後）
     this.sea.destroy();
     this.wake.destroy();
+    this.mainColumns.destroy();
+    this.bombColumns?.destroy();
+    this.sonar?.destroy();
+    this.stars?.destroy();
+    this.tdef?.destroy();
     this.explosions.destroy();
     this.shipDamage?.destroy();
     this.fire.destroy();
     this.sink.destroy();
     this.sparks.destroy();
-    this.tdef?.destroy();
-    this.mainColumns.destroy();
-    this.bombColumns?.destroy();
-    this.sonar?.destroy();
-    this.stars?.destroy();
-    for (const f of this.flashes) f.destroy();
-    this.flashes.length = 0;
+    shipLightsReset();
+    dropLitTextures(); // 艦と艇の光の表を GPU から下ろす（次の出撃で要る物だけまた上がる）
   }
 }

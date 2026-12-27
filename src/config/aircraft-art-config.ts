@@ -26,6 +26,13 @@ export function aircraftArtShape(aircraftId: string | null): AircraftArtShape {
   return (aircraftId !== null && AIRCRAFT_ART_BY_ID[aircraftId]) || AIRCRAFT_ART_DEFAULT;
 }
 
+/** 海に落ちる影（systems/aircraft-fx）: 絵の余白とぼかし（影の絵の画素）・濃さ・機からのずれ（単位。月の反対＝右下）・大きさの倍 */
+export const AIRCRAFT_SHADOW_MARGIN_PX = 6;
+export const AIRCRAFT_SHADOW_BLUR_PX = 2;
+export const AIRCRAFT_SHADOW_ALPHA = 0.42;
+export const AIRCRAFT_SHADOW_OFFSET: readonly [number, number] = [30, 35];
+export const AIRCRAFT_SHADOW_SCALE = 0.92;
+
 /** どの種類も翼幅 ≥ 箱の幅 × この割合（見張りで「十字」に読める） */
 export const AIRCRAFT_ART_MIN_SPAN_SHARE = 0.8;
 
@@ -131,3 +138,21 @@ export const AIRCRAFT_ART_LAYOUTS: Readonly<Record<AircraftArtShape, AircraftArt
     tail: [0.87, 22, 5], fins: 'single', canopy: [0.45, 0.58], nacelles: [], propR: 0, centerFloat: null, twinFloats: null, tipFloats: false,
   },
 };
+
+/**
+ * ブラックキャット（PBY-5。assets/ally-tier-art。翼幅 63.4 × 長さ 39 単位の箱）: 高い位置の長い翼（中央はまっすぐ・外は細る）・翼の前縁の 2 発・細い艇体・胴の両脇の銃座のふくらみ [位置, 横の半径, 縦の半径]。
+ * 明るさの倍は夜の暗い塗装（ユーザーの言葉 2026-12-18「黒色でとても見づらいです。見えるようにしてください」＝真っ黒にはせず暗い灰青・縁は味方の青い細い光）
+ */
+export const BLACK_CAT_LAYOUT: AircraftArtLayout = {
+  fuselage: [[0, 1.6], [0.07, 2.7], [0.3, 3.1], [0.55, 3], [0.72, 2], [0.9, 1.2], [1, 0.8]],
+  wing: { y: 0.3, span: 63.4, root: 8, tip: 4.4, sweep: 0.8, tipRound: 2, gull: NO_GULL }, upperWing: null,
+  tail: [0.85, 18, 4], fins: 'single', canopy: [0.13, 0.26], nacelles: [5.6], propR: 0, centerFloat: null, twinFloats: null, tipFloats: false,
+};
+export const BLACK_CAT_BLISTER: readonly [number, number, number] = [0.62, 1.5, 2.3];
+export const BLACK_CAT_DARK = 0.6;
+
+/**
+ * 落ちていく爆弾（systems/bomb-fall）: 離れた時と着く時の長さ m（真上から＝高いほど大きく見える）・持ち主の輪の大きさが何倍になるか（落ち具合を絵の大きさから読む）・
+ * 細い輪の大きさ（持ち主の輪の半径に対する割合）と濃さ（離れた時 → 着く時）と色・影の濃さ・爆弾の色
+ */
+export const BOMB_FALL = { lengthM: [21, 12], grow: 2.3, ring: 0.875, ringAlpha: [0.1, 0.5], ringTint: 0xd6dde6, shadowAlpha: 0.5, tint: 0xd9dde2 } as const;

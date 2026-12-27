@@ -41,9 +41,12 @@ import {
 import { generatePlayerBoatTexture } from '../assets/boat-art';
 import { generateColumnTextures, generateDestroyerTexture, generateExtraDestroyerTextures, generatePicketTextures } from '../assets/destroyer-art';
 import { generateTransportTexture } from '../assets/transport-art';
+import { installShipLight } from '../systems/ship-light-pipeline';
+import { reliefLater } from '../assets/relief-queue';
 import { generateAircraftTexture } from '../assets/aircraft-art';
 import { generateGunButtonTexture } from '../assets/weapon-textures';
 import { generateSeaTextures } from '../assets/sea-art';
+import { startFxArt } from '../assets/fx-art-queue';
 import { generateFxTextures } from '../assets/fx-art';
 import { generateEvacRingTexture, generateImpactRingTexture } from '../assets/impact-ring-placeholder';
 import { generateBargeTextures, generateFriendlyBargeTexture } from '../assets/barge-placeholder';
@@ -92,6 +95,8 @@ export class BootScene extends Phaser.Scene {
 
   create(): void {
     initLang(); // v0.11.0 S1: 言語を決める（全部の import の後・どの文を作るより先。systems/lang-storage）
+    installShipLight(this.game); // 艦と艇の光の描画（WebGL の時だけ）
+    reliefLater.on = true; // 艦と艇の絵はここでは空の絵だけ。中身は Title から 1 フレームに 1 つずつ（assets/relief-queue）
     this.registry.set(REGISTRY_KEY_DATA, gameData);
     // v0.5.2 までの端末のキャンペーンの解放の移し替え（v0.6.0）: どの任務より先に 1 回（?debug 直行でも）
     migrateLegacyUnlocks(gameData);
@@ -152,6 +157,7 @@ export class BootScene extends Phaser.Scene {
     generateAircraftTexture(this);
     generateAircraftTexture(this, TEXTURE_KEYS.enemyAircraft, TARGET_MARKER_COLOR); // 敵の水上機（v0.4.1）
     generateSeaTextures(this); // 海の模様のタイル・夜明けの光・きらめき（v0.7.0 S3a。assets/sea-art。Canvas の 2D に 1 回。systems/sea-fx が使う）
+    startFxArt(this.game); // 戦闘の演出の絵（v0.13.16。水と光・火と煙の束。assets/fx-art-queue の 1 本の列。起動の後に画面の裏で 1 コマに少しずつ・戦闘の始めに残りを作る）
     generateFxTextures(this); // 水柱・砲口炎・火球・航跡 2 枚（v0.7.0 S3b。assets/fx-art。Canvas の 2D に 1 回。SplashPool・閃光 7 か所・systems/explosion-fx・wake-fx が使う）
     // 大発（v0.4.2）: 大発の隊を持つ最初の任務の値から（遊べる任務は Boot ですべて読める）
     const bargeMission = gameData.missionsSeed.missions.find((m) => (m as Record<string, unknown>)['v0_1_prototype'] && ((m as Record<string, unknown>)['v0_1_prototype'] as Record<string, unknown>)['barges']);
@@ -180,6 +186,7 @@ export class BootScene extends Phaser.Scene {
     const ally = validateAllyDestroyerMissions(gameData, gameData.hitRateModel.world.time_scale, enemy.searchlight ? enemy.searchlight.cone_deg : 0);
     const allyMission = ally ? getPrototypeMission(gameData, allyMissionId(ally.shipId)) : null;
     if (ally && allyMission) generateAllyDestroyerTextures(this, { lengthUnits: ally.lengthM * spriteScale, beamUnits: ally.beamM * spriteScale }, allyFanFor(ally, allyMission.coast !== null, allyMission.bounds.height));
+    reliefLater.on = false; // 積んだ艦と艇の絵の仕事は、上の startFxArt の列が海の面の次に進める
     validateEvacMissions(gameData); // 空襲下の退避（v0.6.11。jp_03）: 隊・隠れ場所・波と編隊・燃料の V-E1〜V-E12（ハードも。壊れていれば Boot で止まる。絵は S4）
     // 米PT キャンペーン②（v0.8.0。us_04）: レーダー（radar の data と V-R1〜V-R5）・列の通過（V-T1〜V-T6）・海峡の両岸（V-S1〜V-S3）をハードも 1 回（壊れていれば Boot で止まる。絵は S2）
     validateRadarMissions(gameData);

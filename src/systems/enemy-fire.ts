@@ -5,6 +5,7 @@
 // v0.10.1 IP1（ユーザーの実機の感想「射出元が艦の中心から全部出ているため不自然」）: 砲口の閃光・火花と弾の絵は艦の絵の砲座から（useMounts で隊が 1 回。core/shell-muzzles・systems/mount-shells）。
 //   世界の弾（state.shells）は今のまま艦の中心から飛ぶ（着弾の点と秒も同じ）。絵の弾のずれは残りの飛ぶ秒で 0 へ。砲座の無い艦（useMounts の無い道具）は今のまま中心から。
 import Phaser from 'phaser';
+import { FX_DEPTH } from '../config/fx-depth-config';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
 import {
   MUZZLE_FLASH_LIFETIME_S,
@@ -25,7 +26,9 @@ import type { SeededRng } from '../core/rng';
 import { ShellMuzzles } from '../core/shell-muzzles';
 import { beamLengthToLand, type LandLine } from '../core/strait-geometry';
 import { gunMountsForSprite, syncShellSprites, type HullSprite, type ShellRetexture } from './mount-shells';
+import { TRACER_GLOW_KEY, gunCaliberMm, shellScale } from '../config/fire-art-config';
 import type { ShipBarrage } from './smoke-barrage-fire';
+import { dressBeam, dressPool } from './sea-light';
 import type { SplashPool } from './splash-pool';
 
 /** 命中の通知（引数はプリミティブ） */
@@ -55,7 +58,7 @@ export class EnemyFire {
   private readonly pairEvents: PairShellEvents = {
     onFire: (gunIndex, x, y) => this.events.onFire(gunIndex, x, y),
     onImpact: (gunIndex, x, y, target) => {
-      this.splashes.splash(x, y, target >= 0);
+      this.splashes.impact(x, y, target >= 0, this.cals[gunIndex]);
       if (target === 0) this.onHit(gunIndex, x, y);
       else if (target === 1) this.onHitEscort(gunIndex, x, y);
     },
@@ -66,11 +69,14 @@ export class EnemyFire {
   private barrage: ShipBarrage | null = null;
   /** 砲座からの弾の絵（v0.10.1 IP1。useMounts の前は砲座なし＝中心から）・今のステップの艦（発射の知らせの中で砲座の向きを読む）・砲口の点 */
   private readonly muzzles = new ShellMuzzles(SHELL_POOL_SIZE);
+  /** 砲ごとの口径 mm（砲口の火・弾・命中の大きさ。v0.13.16） */
+  private readonly cals: readonly number[];
   private pose: BoatState = { x: 0, y: 0, headingDeg: 0, speedMps: 0 };
   private readonly pt: MountPoint = { x: 0, y: 0 };
   /** 主砲（index 0）は点、ほかは曳光弾（枠の砲が変わった時だけ） */
   private readonly retex: ShellRetexture = (img, gun) => {
-    img.setTexture(gun === 0 ? TEXTURE_KEYS.shell : TEXTURE_KEYS.tracer);
+    const main = gun === 0;
+    img.setTexture(main ? TEXTURE_KEYS.shell : TRACER_GLOW_KEY).setScale((main ? shellScale(this.cals[gun]!) : 1) / RENDER_SCALE);
   };
 
   private readonly events: ShellEvents = {
@@ -79,10 +85,10 @@ export class EnemyFire {
       const p = this.muzzles.fire(this.pt, this.state.shells, x, y, 0, this.pose); // 出たばかりの弾に砲座を当てた砲口（v0.10.1 IP1。砲座が無ければ (x, y)）
       this.flash.setPosition(p.x, p.y).setAlpha(1).setVisible(true);
       this.flashAge = 0;
-      this.splashes.muzzle(p.x, p.y, true); // 砲口の火花と硝煙（v0.7.0 IP1b。見た目だけ）
+      this.splashes.muzzle(p.x, p.y, true, this.muzzles.lastDeg, this.cals[Math.max(0, this.muzzles.lastGun)]); // 砲口の火と煙（v0.13.16 から撃つ向きと口径で。見た目だけ）
     },
     onImpact: (gunIndex, x, y, hit) => {
-      this.splashes.splash(x, y, hit);
+      this.splashes.impact(x, y, hit, this.cals[gunIndex]);
       if (hit) this.onHit(gunIndex, x, y);
     },
   };
@@ -95,10 +101,11 @@ export class EnemyFire {
     /** 水柱（世界の SplashPool を借りる。v0.4.2 で EnemyFire から出した） */
     private readonly splashes: SplashPool,
   ) {
+    this.cals = params.guns.map((g) => gunCaliberMm(g.id));
     this.state = createGunneryState(params, SHELL_POOL_SIZE, shipHeadingDeg);
     this.shellTexGun = new Int8Array(SHELL_POOL_SIZE).fill(-1);
     for (let i = 0; i < SHELL_POOL_SIZE; i++) {
-      this.shellSprites.push(scene.add.image(0, 0, TEXTURE_KEYS.tracer).setScale(1 / RENDER_SCALE).setDepth(DEPTH.shell).setVisible(false));
+      this.shellSprites.push(scene.add.image(0, 0, TRACER_GLOW_KEY).setScale(1 / RENDER_SCALE).setDepth(DEPTH.shell).setVisible(false));
     }
     this.light = scene.add
       .image(0, 0, TEXTURE_KEYS.searchlight)
@@ -107,17 +114,19 @@ export class EnemyFire {
       .setDepth(DEPTH.light)
       .setScale(params.searchlight.rangeM / SEARCHLIGHT_TEX_LENGTH_UNITS / RENDER_SCALE)
       .setVisible(false);
+    dressBeam(scene, this.light); // 光の筋と照らされた海（systems/sea-light。位置・向き・射程・濃さは今のまま）
     this.star = scene.add
       .image(0, 0, TEXTURE_KEYS.starshell)
       .setAlpha(STARSHELL_ALPHA)
       .setDepth(DEPTH.light)
       .setScale(params.starshell.illumRadiusM / STARSHELL_TEX_RADIUS_UNITS / RENDER_SCALE)
       .setVisible(false);
+    dressPool(scene, this.star);
     this.flash = scene.add
       .image(0, 0, TEXTURE_KEYS.muzzleFlash)
       .setTint(MUZZLE_FLASH_TINT)
       .setScale(MUZZLE_FLASH_SCALE / RENDER_SCALE)
-      .setDepth(DEPTH.effects)
+      .setDepth(FX_DEPTH.muzzle)
       .setVisible(false);
   }
 

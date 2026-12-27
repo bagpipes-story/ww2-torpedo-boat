@@ -78,21 +78,25 @@ export function shipBurnAt(plan: ShipBurnPlan, u: number, v: number, ratio: numb
 /** 焼け跡の画素（w × h の枠を段の数だけ縦に並べる） */
 export function shipBurnPixels(w: number, h: number): Uint8ClampedArray {
   const px = new Uint8ClampedArray(w * h * SHIP_BURN_PLANS.length * 4);
+  shipBurnRows(px, w, h, 0, h * SHIP_BURN_PLANS.length);
+  return px;
+}
+
+/** 焼け跡の画素の from〜to 行（全部の枠を通した行の番号）だけを px へ＝起動の後の絵の列が少しずつ作る */
+export function shipBurnRows(px: Uint8ClampedArray, w: number, h: number, from: number, to: number): void {
   const at = new Float32Array(4);
   const ratio = h / w;
-  let i = 0;
-  for (const plan of SHIP_BURN_PLANS) {
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++, i += 4) {
-        shipBurnAt(plan, (x + 0.5) / w - 0.5, (y + 0.5) / h, ratio, at);
-        px[i] = at[0]!;
-        px[i + 1] = at[1]!;
-        px[i + 2] = at[2]!;
-        px[i + 3] = at[3]! * 255;
-      }
+  for (let row = from; row < to; row++) {
+    const plan = SHIP_BURN_PLANS[Math.floor(row / h)]!;
+    let i = row * w * 4;
+    for (let x = 0; x < w; x++, i += 4) {
+      shipBurnAt(plan, (x + 0.5) / w - 0.5, ((row % h) + 0.5) / h, ratio, at);
+      px[i] = at[0]!;
+      px[i + 1] = at[1]!;
+      px[i + 2] = at[2]!;
+      px[i + 3] = at[3]! * 255;
     }
   }
-  return px;
 }
 
 /** 煙の玉の画素（白。α だけ） */

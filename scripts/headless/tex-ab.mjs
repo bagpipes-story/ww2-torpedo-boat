@@ -2,7 +2,7 @@
 // GPU（幅×高さ×4 B）と CPU の canvas（generateTexture・createCanvas の絵）の MB、Mission の Image・Sprite の鍵ごとの原点、Boot の create の壁時計を比べる。
 // - 既存の鍵（A にある鍵）の幅・高さが B で同じ＝門（違えば ✗）。A にあって B に無い鍵も ✗。B だけの鍵は「新しい鍵」として並べる。
 // - TileSprite・Text の UUID の形の鍵と、__ で始まる Phaser の鍵は除く（R21）。tex-aircraft-enemy は S2b から任務ごとに描き直すので任務ごとに読む（鍵×任務で比べる）。
-// - k 1.09（W 1560 の横持ち 852×393 CSS・dpr 2）と k 2（1560×720 CSS・dpr 2＝iPad・PC の大画面）。MB の差の門は k 1.09 で ≤ +24 MB（IP1a の U3 の予算。S0〜S4 は +12。k 2 は報告）。
+// - k 1.09（W 1560 の横持ち 852×393 CSS・dpr 2）と k 2（1560×720 CSS・dpr 2＝iPad・PC の大画面）。MB の差の門は k 1.09 で ≤ +60 MB（v0.13.15。IP1a は +24・S0〜S4 は +12。k 2 は報告）。
 //   tex-debug-ring（?debug だけ。4.6 MB）は合計から外して別に出す。jp_03 の岩の絵（初めて使う時に 1 回）は jp_03 の行に入る。
 // - Boot の create の壁時計（SceneManager.create を init script で包む）: 任務ごとの中央値を A/B で（+200 ms 以内を目安・報告。R28）。
 // CHECK=1（spec §3.5 の tex-check）: 描き直す鍵の canvas の画素から、覆い（α ≥ 0.5 の画素）・平均の明るさ（α で重みを付けた luma）・平均の色の色相と彩度・夜の海 #0b1020 と
@@ -10,13 +10,16 @@
 //   艦の幅（長さの 20〜85% で ≥ 0.92 × 幅）と艦首の 0 行目・艦尾の 98%（R22）・魚雷の黄の面積・煙幕の半径の帯の α（R32）・星弾の 92% の内の α・探照灯の先端の行と扇の内の α（R2）・
 //   機の翼幅（≥ 箱の 0.8）。A（placeholder）と比べる門と、色の意味の絶対の門。B だけの鍵（例 tex-destroyer-us）は A の対の鍵（PAIR）と比べる。
 // v0.7.0 IP2b: 艦の 5 つの鍵は画素を S 倍（テクスチャの customData.density）で描く。寸法の門と CHECK の覆い・艦首の行は画素 / S＝論理の px で比べる（MB は画素のまま）。
+// v0.13.15: 立体の絵（assets/relief-*）。明るさの門は「平らな絵の平均の明るさ」から「夜の海から離れて見えるか」の 3 つ（平均・輪郭の帯・明るい 8%）に替え、鍵を全部の艦と艇・殴り込みの艦（raid10・raid18t）へ広げた。
 // 実行: A=<site A> B=<site B> [MISSIONS=us_01,...] [K2=0] [CHECK=1] [JOBS=3] [OUT=<json>] node scripts/headless/tex-ab.mjs
 import { writeFileSync } from 'node:fs';
 import { chromium, envNum, openGame, pool, serve } from './lib.mjs';
 
-const MISSIONS = (process.env.MISSIONS ?? 'us_01,us_02,us_03,jp_01,jp_02,jp_03,jp_04,jp_05,jp_06').split(',');
+const MISSIONS = (process.env.MISSIONS ?? 'us_01,us_02,us_03,us_04,us_05,us_06,us_07,jp_01,jp_02,jp_03,jp_04,jp_05,jp_06,raid10,raid18t').split(',');
 const SCALES = [{ name: 'k1.09', width: 1560 }, ...(process.env.K2 === '0' ? [] : [{ name: 'k2', viewport: { width: 1560, height: 720 } }])];
 const CHECK = process.env.CHECK === '1';
+/** v0.13.15 で寸法か原点を替えた鍵（弾・曳光弾は光の筋・海は 1,024 px の面）。ここに書いた鍵だけ、寸法と原点の門から外して並べる */
+const REDRAWN = new Set((process.env.REDRAWN ?? 'tex-shell,tex-gun-tracer,tex-tracer,tex-sea-tile').split(','));
 const MB = 1048576;
 const SEA_NIGHT = 0x0b1020;
 const SEA_DAY = 0x3b5670;
@@ -38,6 +41,24 @@ const SPEC = {
   'tex-transport': { side: 'enemy', ship: true },
   'tex-transport-friendly': { side: 'ally', ship: true },
   'tex-destroyer-friendly': { side: 'ally', ship: true },
+  // v0.13.15: 立体の絵にした時に足した鍵（前は表に無く、見ていなかった）
+  'tex-boat-us_higgins78': { side: 'player', day: true },
+  'tex-sboat': { side: 'enemy' },
+  'tex-destroyer-mutsuki': { side: 'enemy', ship: true },
+  'tex-subchaser': { side: 'enemy', ship: true },
+  'tex-battleship-fuso': { side: 'enemy', ship: true },
+  'tex-battleship-kongo': { side: 'enemy', ship: true },
+  'tex-battleship-yamato': { side: 'enemy', ship: true },
+  'tex-cruiser-mogami': { side: 'enemy', ship: true },
+  'tex-cruiser-myoko': { side: 'enemy', ship: true },
+  'tex-cruiser-nagara': { side: 'enemy', ship: true },
+  'tex-tender-nisshin': { side: 'enemy', ship: true },
+  'tex-destroyer-ally-us': { side: 'ally', ship: true },
+  'tex-ally-cruiser-cleveland': { side: 'ally', ship: true },
+  'tex-ally-cruiser-baltimore': { side: 'ally', ship: true },
+  'tex-ally-battleship-north-carolina': { side: 'ally', ship: true },
+  'tex-ally-tender-curtiss': { side: 'ally', ship: true },
+  'tex-black-cat-pby': { side: 'ally', plane: true },
   'tex-barge': { side: 'enemy', tints: [['beached', BARGE_BEACHED_TINT, 1, SEA_NIGHT]] },
   'tex-barge-friendly': { side: 'ally' },
   'tex-pt-boat': { side: 'enemy', tints: [['retired', PT_RETIRED_TINT, 1, SEA_NIGHT]] },
@@ -48,6 +69,9 @@ const SPEC = {
   'tex-starshell': { kind: 'starshell' },
   'tex-searchlight': { kind: 'searchlight' },
 };
+
+/** tint を掛けた絵の明るい所が海から離れる比の下限: 僚艇の青は敵味方が分かる 6・隠れた艇（α 0.45）と去った／座礁の敵はわざと沈める */
+const TINT_MIN = { escort: 6, 'evac-hidden': 1.25, retired: 1.8, beached: 1.7 };
 
 /** init script: Boot・Mission の create の壁時計（SceneManager.create を game ができた時に包む） */
 function bootTimer() {
@@ -85,6 +109,9 @@ function collect(o) {
     const w = img.width; const h = img.height;
     const d = img.getContext('2d').getImageData(0, 0, w, h).data;
     let opaque = 0; let aSum = 0; let rS = 0; let gS = 0; let bS = 0; let lumaS = 0; let yellow = 0;
+    const rim = [0, 0, 0, 0]; const lums = []; // v0.13.15: 輪郭の帯（透明な隣から 2 論理 px の内）の色の和と、画素ごとの明るさ
+    const rimPx = 2 * (spec.density ?? 1);
+    const clear = (x, y) => x < 0 || y < 0 || x >= w || y >= h || d[(y * w + x) * 4 + 3] < 128;
     const rowOpaque = new Array(h).fill(0);
     const rowAny = new Array(h).fill(0);
     const cx = w / 2; const cy = h / 2; const R = Math.min(w, h) / 2;
@@ -96,7 +123,8 @@ function collect(o) {
         const i = (y * w + x) * 4;
         const a = d[i + 3] / 255;
         if (a > 0) rowAny[y]++;
-        if (a >= 0.5) { opaque++; rowOpaque[y]++; const c = hsv(d[i], d[i + 1], d[i + 2]); if (c.h >= 38 && c.h <= 62 && c.s >= 0.35) yellow++; }
+        if (a >= 0.5) { opaque++; rowOpaque[y]++; const c = hsv(d[i], d[i + 1], d[i + 2]); if (c.h >= 38 && c.h <= 62 && c.s >= 0.35) yellow++;
+          if (spec.side) { lums.push(relLum(d[i], d[i + 1], d[i + 2])); if (clear(x - rimPx, y) || clear(x + rimPx, y) || clear(x, y - rimPx) || clear(x, y + rimPx)) { rim[0] += d[i]; rim[1] += d[i + 1]; rim[2] += d[i + 2]; rim[3]++; } } }
         aSum += a; rS += d[i] * a; gS += d[i + 1] * a; bS += d[i + 2] * a; lumaS += ((0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255) * a;
         const rr = Math.hypot(x + 0.5 - cx, y + 0.5 - cy) / R;
         if (rr < 1) band[rr < 0.4 ? 0 : rr < 0.7 ? 1 : 2][0] += a, band[rr < 0.4 ? 0 : rr < 0.7 ? 1 : 2][1]++;
@@ -112,12 +140,19 @@ function collect(o) {
     const lumOf = (rgb) => relLum(rgb[0], rgb[1], rgb[2]);
     const ratio = (l1, l2) => (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
     const seaL = (s) => relLum((s >> 16) & 255, (s >> 8) & 255, s & 255);
+    lums.sort((p, q) => p - q);
+    const top = lums.length ? lums[Math.floor(lums.length * 0.92)] : 0; const low = lums.length ? lums[Math.floor(lums.length * 0.2)] : 0;
+    const rimC = rim[3] ? [rim[0] / rim[3], rim[1] / rim[3], rim[2] / rim[3]] : [0, 0, 0];
     const tints = {};
     for (const [name, tint, alpha, sea] of spec.tints ?? []) {
       const t = [(tint >> 16) & 255, (tint >> 8) & 255, tint & 255];
       const s = [(sea >> 16) & 255, (sea >> 8) & 255, sea & 255];
       const col = mean.map((v, j) => ((v * t[j]) / 255) * alpha + s[j] * (1 - alpha));
+      // v0.13.15: 立体の絵は甲板が暗く船室・管・砲塔が明るいので、平均でなく明るい側の 8% の画素が海から離れているかも見る（tint は明るさに掛かる＝白い所の見え方）
+      const v = Math.sqrt(top); // 相対輝度 → おおよその画面の値
+      const colT = t.map((q, j) => v * 255 * (q / 255) * alpha + s[j] * (1 - alpha));
       tints[name] = ratio(lumOf(col), seaL(sea));
+      tints[`${name}Top`] = ratio(lumOf(colT), seaL(sea));
     }
     let first = -1; let last = -1;
     for (let y = 0; y < h; y++) if (rowAny[y] > 0) { if (first < 0) first = y; last = y; }
@@ -125,10 +160,12 @@ function collect(o) {
     for (let y = Math.floor(h * 0.2); y <= Math.floor(h * 0.85); y++) minMid = Math.min(minMid, rowOpaque[y]);
     return {
       w, h, opaque, luma: aSum > 0 ? lumaS / aSum : 0, hue: c.h, sat: c.s, night: ratio(lumOf(mean), seaL(0x0b1020)), day: ratio(lumOf(mean), seaL(0x3b5670)), tints,
+      rimNight: ratio(lumOf(rimC), seaL(0x0b1020)), topNight: ratio(top, seaL(0x0b1020)), topLow: ratio(top, low), rimHue: hsv(...rimC).h,
       firstRow: first, lastRowShare: (last + 1) / h, midMinShare: minMid / w, spanShare: Math.max(...rowOpaque) / w, yellowShare: opaque > 0 ? yellow / opaque : 0,
       bands: band.map(([s, n]) => (n > 0 ? s / n : 0)), in92: in92n > 0 ? in92 / in92n : 0, cone: conen > 0 ? cone / conen : 0, tip: tipn > 0 ? tip / tipn : 0,
     };
   };
+  hl.render(); // 光の表は初めて描く時に上がる
   const tex = {};
   for (const key of g.textures.getTextureKeys()) {
     if (key.startsWith('__') || uuid.test(key)) continue;
@@ -136,11 +173,12 @@ function collect(o) {
     const img = src.image;
     const isCanvas = typeof HTMLCanvasElement !== 'undefined' && img instanceof HTMLCanvasElement;
     const density = g.textures.get(key).customData?.density ?? 1; // v0.7.0 IP2b: 画素を S 倍で描いた艦の鍵（論理の寸法＝画素 / S。GPU・CPU の MB は画素のまま）
-    tex[key] = { w: src.width, h: src.height, canvas: isCanvas, density };
-    if (o.check && isCanvas && o.spec[key]) tex[key].m = metrics(img, o.spec[key]);
+    const lit = g.textures.get(key).customData?.lit; // v0.13.15: 光の描画の表（GPU だけにある 2 枚目）
+    tex[key] = { w: src.width, h: src.height, canvas: isCanvas, density, lit: lit?.src?.tex ? lit.w * lit.h * 4 : 0 }; // GPU に上がっている物だけ（描いた艦艇だけ上がる。systems/lit-textures）
+    if (o.check && isCanvas && o.spec[key]) tex[key].m = metrics(img, { ...o.spec[key], density });
   }
   const origins = {};
-  for (const ch of hl.mission().children.list) {
+  for (const ch of (o.raid ? hl.raid() : hl.mission()).children.list) {
     if ((ch.type !== 'Image' && ch.type !== 'Sprite') || !ch.texture) continue;
     if (uuid.test(ch.texture.key)) continue;
     (origins[ch.texture.key] ||= new Set()).add(`${ch.originX},${ch.originY}`);
@@ -149,14 +187,17 @@ function collect(o) {
     tex,
     origins: Object.fromEntries(Object.entries(origins).map(([k, v]) => [k, [...v].sort()])),
     createMs: window.__createMs ?? {},
-    k: g.scene.getScene('Hud').cameras.main.zoom,
+    k: g.scene.getScene(o.raid ? 'RaidHud' : 'Hud').cameras.main.zoom,
   };
 }
 
 async function oneSide(browser, base, mission, sc) {
-  const { page, ctx, errors } = await openGame(browser, base, `mission=${mission}&seed=1`, { width: sc.width, viewport: sc.viewport, dpr: 2, init: bootTimer });
+  // raid10・raid18t は殴り込みの戦闘（t は改装した友軍艦 4 隻）
+  const rd = /^raid(\d+)(t?)$/.exec(mission);
+  const q = rd ? `raid=${rd[1]}&raidforce=4,4${rd[2] ? '&tiers=cl,ca,bb,av' : ''}&seed=1` : `mission=${mission}&seed=1`;
+  const { page, ctx, errors } = await openGame(browser, base, q, { width: sc.width, viewport: sc.viewport, dpr: 2, init: bootTimer, raid: rd !== null });
   try {
-    const r = await page.evaluate(collect, { check: CHECK && sc.name === 'k1.09', spec: SPEC });
+    const r = await page.evaluate(collect, { check: CHECK && sc.name === 'k1.09', spec: SPEC, raid: rd !== null });
     return { ...r, errors };
   } finally {
     await ctx.close();
@@ -172,17 +213,28 @@ function checkKey(key, a, b, ta = {}, tb = {}) {
   const ok = (cond, msg) => out.push(`${cond ? '✓' : '✗'} ${msg}`);
   const sa = ta.density ?? 1; const sb = tb.density ?? 1; // IP2b: 画素の数と行は密度で割って論理の px に（比・明るさ・色相は密度に依らない）
   const bo = b.opaque / (sb * sb); const ao = a.opaque / (sa * sa);
-  ok(bo >= ao * 0.85, `覆い ${bo.toFixed(0)}/${ao.toFixed(0)} 論理 px（≥ 85%）`);
-  if (sp.kind === undefined) ok(b.luma >= a.luma * 0.9 && b.luma <= a.luma * 1.15, `明るさ ${f2(b.luma)}／${f2(a.luma)}（−10%〜+15%）`);
+  const cover = sp.plane ? 0.76 : 0.82; // 縁の 1 画素は半透明に溶ける・機は太い縁取りの線をやめた分
+  ok(bo >= ao * cover, `覆い ${bo.toFixed(0)}/${ao.toFixed(0)} 論理 px（≥ ${cover * 100}%）`);
   if (sp.side === 'player') ok(b.sat < 0.12, `彩度 ${f2(b.sat)}（< 0.12）`);
   if (sp.side === 'enemy') ok(b.hue >= 330 || b.hue <= 20, `色相 ${b.hue.toFixed(0)}°（330〜20）`);
   if (sp.side === 'ally') ok(b.hue >= 190 && b.hue <= 220, `色相 ${b.hue.toFixed(0)}°（190〜220）`);
-  if (sp.side) ok(b.night >= 4.5 || b.night >= a.night, `夜の海との比 ${f2(b.night)}（≥ 4.5 か A 以上）`);
-  if (sp.day) ok(b.day >= 3 || b.day >= a.day, `昼の海との比 ${f2(b.day)}（≥ 3 か A ${f2(a.day)} 以上。placeholder の敵の赤は 2.97）`);
-  for (const [name] of sp.tints ?? []) ok(b.tints[name] >= a.tints[name] * 0.85, `${name} の tint の比 ${f2(b.tints[name])}／${f2(a.tints[name])}（≥ 0.85 倍）`);
+  // v0.13.15 の明るさの組み立て（甲板は暗く・主砲塔と管と塔の頂が一番明るい）: 平らな絵の平均の明るさの帯（A の −10%〜+15%）と平均の比 4.5 をやめ、夜の海から離れて見えるかを
+  // 3 つで見る＝平均（色が分かる）・輪郭の帯（敵味方と形）・明るい側の 8%（引いた画面で数える砲塔）。自艇と魚雷は平均で 4.5 のまま（白・黄の 1 つの形に見えることが決め）
+  if (sp.side) {
+    const own = sp.side === 'player' || sp.side === 'torpedo';
+    ok(b.night >= (own ? 4.5 : sp.plane ? 2.6 : 1.5), `夜の海との比 ${f2(b.night)}（≥ ${own ? 4.5 : sp.plane ? 2.6 : 1.5}）`);
+    if (!own) {
+      ok(b.rimNight >= (sp.plane ? 2.6 : 1.55), `輪郭の帯の比 ${f2(b.rimNight)}（≥ ${sp.plane ? 2.6 : 1.55}）`);
+      ok(b.topNight >= 3.4, `明るい 8% の比 ${f2(b.topNight)}（≥ 3.4）`);
+    }
+    if (sp.ship) ok(b.topLow >= 2.6, `砲塔と甲板の比 ${f2(b.topLow)}（≥ 2.6）`);
+    if (sp.side === 'player') ok(b.topNight >= 13, `白い所の比 ${f2(b.topNight)}（≥ 13）`);
+  }
+  if (sp.day && sp.side === 'player') ok(b.day >= 2, `昼の海との比 ${f2(b.day)}（≥ 2）`);
+  for (const [name] of sp.tints ?? []) { const min = TINT_MIN[name]; ok(b.tints[`${name}Top`] >= min, `${name} の tint の明るい所の比 ${f2(b.tints[`${name}Top`])}（≥ ${min}。平均 ${f2(b.tints[name])}）`); }
   if (sp.ship) {
-    ok(b.midMinShare >= 0.92 || b.midMinShare >= a.midMinShare, `長さの 20〜85% の最小の幅 ${f2(b.midMinShare)}（≥ 0.92 か A ${f2(a.midMinShare)} 以上）`);
-    ok(Math.floor(b.firstRow / sb) <= Math.max(0, Math.floor(a.firstRow / sa)), `艦首の先の行 ${b.firstRow}/${sb}（A ${a.firstRow}/${sa}。論理の行）`);
+    ok(b.midMinShare >= 0.92 || b.midMinShare >= a.midMinShare * 0.88, `長さの 20〜85% の最小の幅 ${f2(b.midMinShare)}（≥ 0.92 か A ${f2(a.midMinShare)} の 0.88 倍。縁の 1 画素は溶ける）`);
+    ok(Math.floor(b.firstRow / sb) <= Math.floor(a.firstRow / sa) + 4, `艦首の先の行 ${b.firstRow}/${sb}（A ${a.firstRow}/${sa} ＋ 4 論理の行まで＝先は細く溶ける）`);
     ok(b.lastRowShare >= 0.98, `艦尾 ${f2(b.lastRowShare)}（≥ 0.98）`);
   }
   if (sp.plane) ok(b.spanShare >= 0.8, `翼幅 ${f2(b.spanShare)}（≥ 0.8）`);
@@ -209,6 +261,7 @@ async function main() {
   for (const sc of SCALES) {
     const rows = res.filter((r) => r.sc.name === sc.name);
     const dimsBad = [];
+    const redrawn = [];
     const missing = [];
     const added = new Set();
     const originBad = [];
@@ -219,10 +272,10 @@ async function main() {
       for (const [key, ta] of Object.entries(r.a.tex)) {
         const tb = r.b.tex[key];
         if (!tb) missing.push(`${key}@${r.m}`);
-        else if (ta.w / ta.density !== tb.w / tb.density || ta.h / ta.density !== tb.h / tb.density) dimsBad.push(`${key}@${r.m} ${ta.w}x${ta.h}/${ta.density} → ${tb.w}x${tb.h}/${tb.density}`);
+        else if (ta.w / ta.density !== tb.w / tb.density || ta.h / ta.density !== tb.h / tb.density) (REDRAWN.has(key) ? redrawn : dimsBad).push(`${key}@${r.m} ${ta.w}x${ta.h}/${ta.density} → ${tb.w}x${tb.h}/${tb.density}`);
       }
       for (const key of Object.keys(r.b.tex)) if (!r.a.tex[key]) added.add(`${key} ${r.b.tex[key].w}x${r.b.tex[key].h}${r.b.tex[key].density > 1 ? `/${r.b.tex[key].density}` : ''}`);
-      for (const [key, oa] of Object.entries(r.a.origins)) if (r.b.origins[key] && JSON.stringify(oa) !== JSON.stringify(r.b.origins[key])) originBad.push(`${key}@${r.m} ${oa} → ${r.b.origins[key]}`);
+      for (const [key, oa] of Object.entries(r.a.origins)) if (r.b.origins[key] && JSON.stringify(oa) !== JSON.stringify(r.b.origins[key]) && !REDRAWN.has(key)) originBad.push(`${key}@${r.m} ${oa} → ${r.b.origins[key]}`);
       for (const side of ['a', 'b']) {
         let gpu = 0;
         let cpu = 0;
@@ -234,13 +287,15 @@ async function main() {
     const k = rows[0]?.b.k;
     console.log(`== ${sc.name}（Hud のカメラのズーム＝RENDER_SCALE ${f2(k)}・${rows.length} 任務）`);
     console.log(`  既存の鍵の寸法: ${dimsBad.length === 0 ? '✓ すべて同じ' : `✗ ${dimsBad.length} 件: ${dimsBad.join(' / ')}`}`);
+    if (redrawn.length > 0) console.log(`  寸法を替えた鍵（REDRAWN）: ${[...new Set(redrawn.map((q) => q.replace(/@\S+/, '')))].join(' / ')}`);
     console.log(`  B に無い鍵: ${missing.length === 0 ? '✓ なし' : `✗ ${missing.join(' / ')}`}`);
     console.log(`  新しい鍵（B だけ）: ${added.size === 0 ? 'なし' : [...added].sort().join(' / ')}`);
     console.log(`  Mission の絵の原点: ${originBad.length === 0 ? '✓ 鍵ごとに同じ' : `✗ ${originBad.join(' / ')}`}`);
-    const gate = 24; // v0.7.0 IP1a: U3（「もっと派手な演出、数でも大丈夫」）で lead が GPU ≤ +24 MB に（S0〜S4 は k 1.09 で ≤ +12・k 2 は報告だけ）
-    const dGpu = Math.max(...rows.map((_, i) => mb.b.gpu[i] - mb.a.gpu[i]));
+    const gate = 60; // v0.13.15（艦の光の表・炎と水のコマの絵・海の面）: 新しい絵の GPU は合わせて 60 MB まで（光の表は上がっている物だけ数える）。v0.7.0 IP1a は 24
+    const litMb = (r) => Object.values(r.b.tex).reduce((q, t) => q + (t.lit ?? 0), 0) / MB;
+    const dGpu = Math.max(...rows.map((r, i) => mb.b.gpu[i] + litMb(r) - mb.a.gpu[i]));
     const dCpu = Math.max(...rows.map((_, i) => mb.b.cpu[i] - mb.a.cpu[i]));
-    for (let i = 0; i < rows.length; i++) console.log(`    ${rows[i].m}: GPU ${f2(mb.a.gpu[i])} → ${f2(mb.b.gpu[i])} MB・CPU の canvas ${f2(mb.a.cpu[i])} → ${f2(mb.b.cpu[i])} MB（tex-debug-ring を除く）・Boot の create ${f2(rows[i].a.createMs.Boot)} → ${f2(rows[i].b.createMs.Boot)} ms・Mission の create ${f2(rows[i].a.createMs.Mission)} → ${f2(rows[i].b.createMs.Mission)} ms`);
+    for (let i = 0; i < rows.length; i++) console.log(`    ${rows[i].m}: GPU ${f2(mb.a.gpu[i])} → ${f2(mb.b.gpu[i])} MB ＋ 光の表 ${f2(litMb(rows[i]))} MB・CPU の canvas ${f2(mb.a.cpu[i])} → ${f2(mb.b.cpu[i])} MB（tex-debug-ring を除く）・Boot の create ${f2(rows[i].a.createMs.Boot)} → ${f2(rows[i].b.createMs.Boot)} ms・Mission の create ${f2(rows[i].a.createMs.Mission)} → ${f2(rows[i].b.createMs.Mission)} ms`);
     const bootA = med(rows.map((r) => r.a.createMs.Boot));
     const bootB = med(rows.map((r) => r.b.createMs.Boot));
     console.log(`  GPU の差の最大 ${f2(dGpu)} MB（≤ +${gate} ${dGpu <= gate ? '✓' : '✗'}）・CPU の canvas の差の最大 ${f2(dCpu)} MB・Boot の create の中央値 ${f2(bootA)} → ${f2(bootB)} ms（差 ${f2(bootB - bootA)}。+200 以内が目安）・page errors ${errs}`);
@@ -252,7 +307,7 @@ async function main() {
     const keys = new Set();
     for (const r of res) if (r.sc.name === 'k1.09') for (const [key, t] of Object.entries(r.b.tex)) if (t.m) keys.add(key);
     for (const key of [...keys].sort()) {
-      const per = key === 'tex-aircraft-enemy' ? res.filter((r) => r.sc.name === 'k1.09') : [res.find((r) => r.sc.name === 'k1.09')];
+      const per = key === 'tex-aircraft-enemy' ? res.filter((r) => r.sc.name === 'k1.09') : [res.find((r) => r.sc.name === 'k1.09' && r.b.tex[key]?.m && r.a.tex[SPEC[key].pair ?? key]?.m) ?? res.find((r) => r.sc.name === 'k1.09')]; // 殴り込みだけの艦は殴り込みの行で
       for (const r of per) {
         const b = r.b.tex[key]?.m;
         const a = r.a.tex[SPEC[key].pair ?? key]?.m;

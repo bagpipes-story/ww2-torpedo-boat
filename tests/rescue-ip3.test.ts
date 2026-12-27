@@ -199,7 +199,7 @@ describe('世界・テレメトリ・Result（systems/world-rescue）', () => {
   const world = (): { r: WorldRescue; w: { boat: { state: BoatState; sinking: boolean }; dawn: { reached: boolean }; pts: null; stepTimeS: number } } => {
     const f = rescueFieldOf(S, 1)!;
     const boat = { state: { x: 0, y: 0, headingDeg: 0, speedMps: 0 } as BoatState, sinking: false };
-    return { r: new WorldRescue(S, f, { splash: () => {} }, () => {}), w: { boat, dawn: { reached: false }, pts: null, stepTimeS: 0 } };
+    return { r: new WorldRescue(S, f, { splash: () => {}, bomb: () => {} }, () => {}), w: { boat, dawn: { reached: false }, pts: null, stepTimeS: 0 } };
   };
   it('渡した数が達成に届いたステップに出す（届く前は出さない）。テレメトリは出た通し番号と隻数・拾った数、Result は隻数と拾った数（渡したの外）', () => {
     const { r, w } = world();
@@ -237,7 +237,7 @@ describe('世界・テレメトリ・Result（systems/world-rescue）', () => {
     rescueOf(d)['friendly_boats'] = null;
     expect(getRescueParams(d, getPrototypeMission(d, 'us_07'))!.friendly).toBeNull();
     const s = { ...S, rescue: { ...R, friendly: null } };
-    expect(new WorldRescue(s, rescueFieldOf(s, 1)!, { splash: () => {} }, () => {}).friendly).toBeNull();
+    expect(new WorldRescue(s, rescueFieldOf(s, 1)!, { splash: () => {}, bomb: () => {} }, () => {}).friendly).toBeNull();
   });
 });
 

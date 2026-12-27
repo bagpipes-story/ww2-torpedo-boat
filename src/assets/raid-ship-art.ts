@@ -13,6 +13,7 @@ import type { RaidSetup } from '../core/raid-types';
 import { ensureAllyTierTextures } from './ally-tier-art';
 import { generatePlayerBoatTexture } from './boat-art';
 import { generateDestroyerTexture, paintAllyFletcherTexture } from './destroyer-art';
+import { releaseScratch } from './relief-field';
 
 /**
  * 戦闘に要る絵の鍵のうち無い物を作る（艇・敵の艦の記録ごと・味方の駆逐艦）。作った数を返す。
@@ -47,5 +48,6 @@ export function ensureRaidTextures(scene: Phaser.Scene, data: GameData, setup: R
     }
     made += ensureAllyTierTextures(scene, data, ids);
   }
+  releaseScratch(); // 絵を作る作業の配列を手放す
   return made;
 }

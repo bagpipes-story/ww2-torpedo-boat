@@ -5,10 +5,11 @@
 // v0.8.5 IP5（実機 2 回目「沿岸砲もきちんと描画してください」）: 任意の artScale（絵・砲・砲身の長さ・反動・閃光の大きさの倍率。us_07 の 210 mm＝systems/shore-guns。省けば 1＝今のまま）と
 //   fireCount（撃った数＝自艇へも生存者の海へも。HUD の端の印の「撃った」の合図。見た目だけ＝論理は読まない）。
 import Phaser from 'phaser';
+import { FX_DEPTH } from '../config/fx-depth-config';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
 import { gunOriginY, ensureShoreBatteryTextures } from '../assets/battery-art';
 import { batteryAimDeg, turnToward } from '../assets/battery-shape';
-import { BATTERY_ART_FLASH_RADIUS_M, BATTERY_ART_FLASH_S, BATTERY_ART_SIZE_M, BATTERY_GUN_LEN_M, BATTERY_RECOIL_M, BATTERY_RECOIL_S, BATTERY_TURN_DPS } from '../config/blast-art-config';
+import { BATTERY_ART_FLASH_RADIUS_M, BATTERY_COLUMN_M, BATTERY_ART_FLASH_S, BATTERY_ART_SIZE_M, BATTERY_GUN_LEN_M, BATTERY_RECOIL_M, BATTERY_RECOIL_S, BATTERY_TURN_DPS } from '../config/blast-art-config';
 import { EXPLOSION_RING_RADIUS_UNITS } from '../assets/art-dims';
 import { ADD_DEPTH_STEP } from '../config/fx-art-config';
 import { hudTextStyle } from '../config/ui-config';
@@ -34,6 +35,7 @@ import { SURVIVOR_SHELL_GUN } from '../core/survivor-shelling';
 import { radToDeg } from '../core/units';
 import type { SplashPool } from './splash-pool';
 import { pick } from '../i18n/lang';
+import { SHIP_LIGHT } from './ship-lights';
 import { BATTERY_LABEL_EN } from '../i18n/en/barge';
 
 export class ShoreBattery {
@@ -64,11 +66,11 @@ export class ShoreBattery {
       this.flash.setPosition(mx, my).setAlpha(1).setVisible(true);
       this.flashAge = 0;
       this.recoilAge = 0;
-      this.splashes.muzzle(mx, my, true); // 砲口の火花と硝煙（見た目だけ）
+      this.splashes.muzzle(mx, my, true, this.gunDeg, 210); // 砲口の火花と硝煙（見た目だけ）
     },
     onImpact: (x, y, hit, gunIndex) => {
       if (hit) this.onBoatHit(this.p.hit, this.rng, x, y);
-      else this.splashes.splash(x, y, false);
+      else this.splashes.heavy(x, y, BATTERY_COLUMN_M); // 21 cm の水柱（音は前のまま。v0.13.16）
       this.onLand?.(x, y, gunIndex === SURVIVOR_SHELL_GUN); // 着弾の点（v0.8.5 S2。us_07 の systems/shore-guns だけ＝生存者の群を奪う。IP2 から生存者の海へ撃った弾か。us_03 の大発の狩りは null）
     },
   };
@@ -104,11 +106,11 @@ export class ShoreBattery {
     const half = (BATTERY_SIZE_M / 2) * artScale;
     const perPx = ensureShoreBatteryTextures(scene);
     this.base = scene.add.image(p.x, p.y, TEXTURE_KEYS.shoreBattery).setDisplaySize(BATTERY_ART_SIZE_M * artScale, BATTERY_ART_SIZE_M * artScale).setDepth(DEPTH.destroyer);
-    this.gun = scene.add.image(p.x, p.y, TEXTURE_KEYS.shoreGun).setOrigin(0.5, gunOriginY).setScale(perPx * artScale).setDepth(DEPTH.destroyer + ADD_DEPTH_STEP);
+    this.gun = scene.add.image(p.x, p.y, TEXTURE_KEYS.shoreGun).setPipeline(SHIP_LIGHT).setOrigin(0.5, gunOriginY).setScale(perPx * artScale).setDepth(DEPTH.destroyer + ADD_DEPTH_STEP);
     this.graphics = g;
     this.label = scene.add.text(p.x, p.y + half + BATTERY_LABEL_GAP_M, pick(BATTERY_LABEL, BATTERY_LABEL_EN), hudTextStyle(BATTERY_LABEL_FONT_PX, BATTERY_LABEL_COLOR)).setOrigin(0.5, 0).setDepth(DEPTH.destroyer);
     for (let i = 0; i < BATTERY_SHELL_POOL_SIZE; i++) this.shellSprites.push(scene.add.image(0, 0, TEXTURE_KEYS.shell).setTint(BATTERY_SHELL_TINT).setScale(1 / RENDER_SCALE).setDepth(DEPTH.shell).setVisible(false));
-    this.flash = scene.add.image(0, 0, TEXTURE_KEYS.muzzleFlash).setTint(BATTERY_SHELL_TINT).setScale((BATTERY_ART_FLASH_RADIUS_M * artScale) / EXPLOSION_RING_RADIUS_UNITS / RENDER_SCALE).setDepth(DEPTH.effects).setVisible(false); // IP1b: 24 → 62 m・0.12 → 0.24 秒
+    this.flash = scene.add.image(0, 0, TEXTURE_KEYS.muzzleFlash).setTint(BATTERY_SHELL_TINT).setScale((BATTERY_ART_FLASH_RADIUS_M * artScale) / EXPLOSION_RING_RADIUS_UNITS / RENDER_SCALE).setDepth(FX_DEPTH.muzzle).setVisible(false); // IP1b: 24 → 62 m・0.12 → 0.24 秒
   }
 
   /** 固定ステップ（大発の後。大発の気づきと艇の射撃の閃光を読む） */

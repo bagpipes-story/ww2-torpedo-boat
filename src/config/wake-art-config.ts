@@ -45,8 +45,6 @@ export const WAKE_PUFF_FADE_IN = 0.03;
 export const WAKE_JUMP_SPACINGS = 6;
 /** 横の揺れ: 泡ごとに位相を [lo, hi) rad 進める（2 つの正弦の和＝規則的に見えない）・泡ごとの小さな乱れ（船幅の倍）・向きの乱れ 度 */
 export const WAKE_SWAY_STEP: readonly [number, number] = [0.45, 0.8];
-export const WAKE_SWAY_JITTER_BEAMS = 0.1;
-export const WAKE_PUFF_ANGLE_JITTER_DEG = 7;
 /**
  * 泡の絵（tex-wake-puff。k に依らない固定 px。frame p0＝泡の帯・p1＝静音の小さな泡）: 横 W × 縦 H px（縦が進む向き）。
  * 横の断面は中央 α CENTER・両側（半幅の EDGE_AT）で 1・外へ 0＝広がると両側の白が分かれて V の腕に見える。縦は両端へ柔らかく（重ねて継ぎ目なし）。
@@ -56,10 +54,7 @@ export const WAKE_PUFF_TEX_H = 64;
 export const WAKE_PUFF_CENTER_ALPHA = 0.55;
 export const WAKE_PUFF_EDGE_AT = 0.62;
 export const WAKE_PUFF_BUBBLES = 9;
-export const WAKE_PUFF_FRAME_FOAM = 'p0';
-export const WAKE_PUFF_FRAME_BUBBLE = 'p1';
 /** V の印（S3b の tex-wake-boat・ship）は艇尾の近くだけに短く（尾が道のりを描く）: WAKE_KIND_ART の長さに掛ける割合と α の割合 */
 export const WAKE_V_LEN_SHARE = 0.45;
-export const WAKE_V_ALPHA_SHARE = 0.8;
 /** 航跡の尾の乱数の種（絵だけ。ゲームの乱数とは別。世界の絵を作る時に new SeededRng(ART_SEED_WAKE)＝R30） */
 export const ART_SEED_WAKE = 7302;

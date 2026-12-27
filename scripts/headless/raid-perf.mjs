@@ -67,11 +67,13 @@ function fitInit(o) {
   const w = hl.battle().w;
   const art = hl.game().scene.getScene('Raid').art;
   const f = (window.__fit = { flashCut: 0, splashCut: 0 });
-  const flash = art.flash.bind(art);
-  art.flash = (...a) => { if (art.flashAge[art.nextFlash] !== Infinity) f.flashCut++; flash(...a); };
-  const sp = art.splashes;
-  const splash = sp.splash.bind(sp);
-  sp.splash = (...a) => { if (sp.ages[sp.next] !== Infinity) f.splashCut++; splash(...a); };
+  // v0.13.16: 砲口の火は火の道具箱のコマ送りのプール（空きを探す＝みな使っている時だけ使い直す）、水柱は systems/water-spouts の枠（順に回す）
+  const guns = art.sparks.kit.guns;
+  const spawn = guns.spawn.bind(guns);
+  guns.spawn = (...a) => { if (guns.live >= guns.imgs.length) f.flashCut++; spawn(...a); };
+  const sp = art.splashes.spouts;
+  const play = sp.play.bind(sp);
+  sp.play = (...a) => { if (sp.age[sp.next] !== Infinity) f.splashCut++; play(...a); };
   while (w.nowS < w.setup.rules.enemy.openFireS) hl.frame(o.frameMs);
   hl.render();
 }
@@ -91,7 +93,7 @@ function fitChunk(o) {
   const js = performance.now() - a;
   if (gl) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
   const art = g.scene.getScene('Raid').art;
-  return { ms: performance.now() - a, js, objs: g.scene.getScene('Raid').children.list.length, end: w.end, afloat: w.allies.filter((x) => x.afloat).length, flashes: art.flashes.length, splashes: art.splashes.images.length, ...window.__fit };
+  return { ms: performance.now() - a, js, objs: g.scene.getScene('Raid').children.list.length, end: w.end, afloat: w.allies.filter((x) => x.afloat).length, flashes: art.sparks.kit.guns.imgs.length, splashes: art.splashes.spouts.slots, ...window.__fit };
 }
 
 const srv = await serve(site);

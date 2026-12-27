@@ -9,11 +9,6 @@ import {
   HP_BAR_HEIGHT,
   HP_BAR_WIDTH,
   ROUND_BUTTON_RADIUS,
-  SHELL_COLOR,
-  SHELL_DOT_UNITS,
-  TRACER_COLOR,
-  TRACER_LENGTH_UNITS,
-  TRACER_WIDTH_UNITS,
   RUDDER_BAR_HALF_WIDTH,
   RUDDER_BAR_HEIGHT,
   RUDDER_MARKER_HEIGHT,
@@ -25,6 +20,7 @@ import {
   RETURN_RING_LINE_WIDTH,
   RETURN_RING_TEX_RADIUS_UNITS,
 } from '../config/ui-config';
+import { paintEnemyShellTextures } from './fire-tracer-art';
 import { paintSearchlightTexture, paintSmokePuffTexture, paintStarshellTexture } from './light-art';
 import { paintTorpedoTexture } from './torpedo-art';
 
@@ -106,20 +102,7 @@ export function generateTorpedoTextures(scene: Phaser.Scene, torpedoLengthUnits:
 /** 反撃（v0.2.1）: 砲弾の点、曳光弾、探照灯の扇（光源を下端に・光は上へ。原点は光源）、星弾の照明円、HP バー */
 export function generateGunneryTextures(scene: Phaser.Scene, searchlightConeDeg: number): void {
   const k = RENDER_SCALE;
-  const d = Math.ceil(SHELL_DOT_UNITS * k) + 2;
-  let g = scene.make.graphics({ x: 0, y: 0 }, false);
-  g.fillStyle(SHELL_COLOR, 1);
-  g.fillCircle(d / 2, d / 2, (SHELL_DOT_UNITS * k) / 2);
-  g.generateTexture(TEXTURE_KEYS.shell, d, d);
-  g.destroy();
-
-  const tw = Math.ceil(TRACER_WIDTH_UNITS * k) + 1;
-  const tl = Math.ceil(TRACER_LENGTH_UNITS * k);
-  g = scene.make.graphics({ x: 0, y: 0 }, false);
-  g.fillStyle(TRACER_COLOR, 1);
-  g.fillRect(0, 0, tw, tl);
-  g.generateTexture(TEXTURE_KEYS.tracer, tw, tl);
-  g.destroy();
+  paintEnemyShellTextures(scene); // 砲弾と曳光弾の光の尾（v0.13.16。assets/fire-tracer-art。鍵は同じ）
 
   // 探照灯の扇・星弾の照明円（v0.7.0 S3c から assets/light-art の画素の式。鍵・寸法・原点は同じ）
   paintSearchlightTexture(scene, searchlightConeDeg);
@@ -127,7 +110,7 @@ export function generateGunneryTextures(scene: Phaser.Scene, searchlightConeDeg:
 
   const bw = Math.ceil(HP_BAR_WIDTH * k);
   const bh = Math.ceil(HP_BAR_HEIGHT * k);
-  g = scene.make.graphics({ x: 0, y: 0 }, false);
+  let g = scene.make.graphics({ x: 0, y: 0 }, false);
   g.fillStyle(COLOR_UI, 0.3);
   g.fillRect(0, 0, bw, bh);
   g.generateTexture(TEXTURE_KEYS.hpBarBg, bw, bh);

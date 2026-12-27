@@ -8,14 +8,13 @@
 import type Phaser from 'phaser';
 import { TEXTURE_KEYS } from '../config/game-config';
 import {
-  ART_SEED_COAST, ART_SEED_SEA, COAST_CROWN_COLORS, COAST_CROWN_LIGHT_COLOR, COAST_DRY_SAND_COLOR, COAST_EDGE_SHADE_COLOR, COAST_SAND_COLOR, COAST_STRIP_FADE_M, COAST_STRIP_LAND_M,
+  ART_SEED_COAST, COAST_CROWN_COLORS, COAST_CROWN_LIGHT_COLOR, COAST_DRY_SAND_COLOR, COAST_EDGE_SHADE_COLOR, COAST_SAND_COLOR, COAST_STRIP_FADE_M, COAST_STRIP_LAND_M,
   COAST_STRIP_LEN_M, COAST_STRIP_SEA_M, COAST_SURF_ALPHA, COAST_SURF_PX, COAST_WET_SAND_COLOR, DAWN_GLOW_COLOR, DAWN_GLOW_TEX_H, DAWN_GLOW_TEX_W, GLINT_TEX_H, GLINT_TEX_W,
 } from '../config/sea-art-config';
 import { coastPlan } from './coast-shape';
-import { SEA_TILE_TEX_PX, seaTilePixels } from './sea-shape';
 
 /** Canvas のテクスチャを 1 枚作って draw で描き、GPU へ上げる（鍵が既にあれば何もしない＝「もう一度」でも描かない）。frames があれば同じ鍵に縦に並んだ frame を足す */
-export function paintCanvas(scene: Phaser.Scene, key: string, w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void, frames = 0): void {
+export function paintCanvas(scene: Pick<Phaser.Scene, 'textures'>, key: string, w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void, frames = 0): void {
   if (scene.textures.exists(key)) return;
   const tex = scene.textures.createCanvas(key, w, h * (frames > 0 ? frames : 1));
   if (!tex) return;
@@ -26,16 +25,6 @@ export function paintCanvas(scene: Phaser.Scene, key: string, w: number, h: numb
 
 function white(a: number): string {
   return `rgba(255,255,255,${a})`;
-}
-
-/** 海の面のタイル（白と黒の α。画素の式は sea-shape） */
-function paintSeaTile(scene: Phaser.Scene): void {
-  const S = SEA_TILE_TEX_PX;
-  paintCanvas(scene, TEXTURE_KEYS.seaTile, S, S, (ctx) => {
-    const img = ctx.createImageData(S, S);
-    img.data.set(seaTilePixels(ART_SEED_SEA));
-    ctx.putImageData(img, 0, 0);
-  });
 }
 
 /** 夜明けの光（東＝右の橙。左端は透明。画面の右端の帯に貼る） */
@@ -73,9 +62,8 @@ function paintGlint(scene: Phaser.Scene): void {
   });
 }
 
-/** Boot で 1 回: 海の面・夜明けの光・きらめき（鍵は TEXTURE_KEYS.seaTile・dawnGlow・glint） */
+/** Boot で 1 回: 夜明けの光・きらめき（鍵は TEXTURE_KEYS.dawnGlow・glint）。海の面（seaTile）は画素の計算が長いので、起動の後の絵の列が作る（v0.13.16。assets/water-art の stepSeaRelief・fx-art-queue） */
 export function generateSeaTextures(scene: Phaser.Scene): void {
-  paintSeaTile(scene);
   paintDawnGlow(scene);
   paintGlint(scene);
 }

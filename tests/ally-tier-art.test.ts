@@ -6,7 +6,6 @@
 // - source の pin: ally-capital-art-config は型だけを import・乱数なし・300 行以下。ブラックキャットの絵の毎フレームは確保しない。
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { hullTexSize } from '../src/assets/art-dims';
 import { capitalPlan, isCapitalKind, pagodaTier } from '../src/assets/capital-plan';
 import type { DestroyerPart } from '../src/assets/destroyer-plan';
 import { ALLY_CAPITAL_ART, ALLY_TOWER_ROWS } from '../src/config/ally-capital-art-config';
@@ -15,6 +14,7 @@ import { gameData, getEnemyRecord } from '../src/config/game-data';
 import { getRaidRules } from '../src/config/raid-data';
 import { SHIP_ART_LAYOUTS, artTexDensity, shipArtKind } from '../src/config/ship-art-config';
 import { raidSetup } from './raid-kit';
+import { fakeArtScene, isAllyLit, meanOf, RENDER_SCALE, shareOf, texPixels, type MadeArt } from './relief-kit';
 
 const SS = gameData.hitRateModel.world.sprite_scale as number;
 const RF = getRaidRules(gameData).allies.refits;
@@ -38,11 +38,11 @@ const back = (p: { cy: number; len: number }): number => p.cy + p.len / 2;
 const towerOf = (parts: readonly DestroyerPart[], style: string): Part<'pagoda'> => ofType(parts, 'pagoda').find((p) => p.style === style)!;
 
 describe('鍵と形（v0.13.1 S2）', () => {
-  it('段の鍵 → 形（cl クリーブランド級・ca バルチモア級・bb ノースカロライナ級・av カーチス）。駆逐艦の段は今の青いフレッチャー級の鍵。密度 2・戦艦と巡洋艦の描き方', () => {
+  it('段の鍵 → 形（cl クリーブランド級・ca バルチモア級・bb ノースカロライナ級・av カーチス）。駆逐艦の段は今の青いフレッチャー級の鍵。密度 1・戦艦と巡洋艦の描き方', () => {
     expect(ALLY_TIER_TEX.dd).toBe('tex-destroyer-ally-us');
     for (const [kind, , tier] of US) {
       expect(shipArtKind(ALLY_TIER_TEX[tier]), tier).toBe(kind);
-      expect(artTexDensity(ALLY_TIER_TEX[tier]), tier).toBe(2);
+      expect(artTexDensity(ALLY_TIER_TEX[tier]), tier).toBe(1); // 遊びの中の細かさは光の表が持つ
       expect(isCapitalKind(kind), kind).toBe(true);
     }
     expect(Object.keys(ALLY_CAPITAL_ART).sort()).toEqual(['baltimore', 'cleveland', 'curtiss', 'northcarolina']);
@@ -167,23 +167,7 @@ describe('背負い式と塔（tests/raid-capital-art と同じ決まり）', ()
   });
 });
 
-/** 描いた物を数える偽の場面（paintCanvas の口: textures.exists・createCanvas・get。ctx は何でも受ける）。have は初めからある鍵 */
-function fakeScene(made: { key: string; w: number; h: number; scale: number[]; calls: number }[], have: readonly string[]): unknown {
-  const grad = { addColorStop: () => undefined };
-  const ctxOf = (rec: { scale: number[]; calls: number }): unknown => new Proxy({}, {
-    get: (_t, k) => (k === 'createLinearGradient' || k === 'createRadialGradient' ? () => grad : k === 'scale' ? (x: number, y: number) => void rec.scale.push(x, y) : () => void rec.calls++),
-    set: () => true,
-  });
-  const custom: Record<string, Record<string, unknown>> = {};
-  return {
-    textures: {
-      exists: (key: string) => have.includes(key) || made.some((m) => m.key === key),
-      createCanvas: (key: string, w: number, h: number) => { const rec = { key, w, h, scale: [] as number[], calls: 0 }; made.push(rec); return { context: ctxOf(rec), add: () => undefined, refresh: () => undefined }; },
-      get: (key: string) => ({ customData: (custom[key] ??= {}) }),
-    },
-  };
-}
-type Made = { key: string; w: number; h: number; scale: number[]; calls: number }[];
+type Made = MadeArt[];
 const art = (await import(/* @vite-ignore */ ['..', 'src', 'assets', 'ally-tier-art'].join('/'))) as {
   ensureAllyTierTextures: (scene: unknown, data: typeof gameData, tiers?: readonly string[]) => number;
   ensureBlackCatTexture: (scene: unknown, spriteScale: number) => void;
@@ -194,39 +178,40 @@ const { ensureRaidTextures } = (await import(/* @vite-ignore */ ['..', 'src', 'a
 const BOOT_KEYS = ['tex-boat-us_elco80', 'tex-battleship-fuso', 'tex-cruiser-mogami', 'tex-destroyer', 'tex-destroyer-ally-us'];
 
 describe('絵の鍵と寸法（初めて使う時に 1 回）', () => {
-  it('段の絵: 使う段だけ 1 回ずつ（同じ段は 1 枚・駆逐艦の段は Boot の絵のまま）。画素は hullTexSize(記録 × sprite_scale) × 密度 2・味方の青で細部まで', () => {
+  it('段の絵: 使う段だけ 1 回ずつ（同じ段は 1 枚・駆逐艦の段は Boot の絵のまま）。画素は hullTexSize(記録 × sprite_scale) × 密度・中身まで焼く', () => {
     const made: Made = [];
-    expect(art.ensureAllyTierTextures(fakeScene(made, BOOT_KEYS), gameData, ['dd', 'cl', 'ca', 'bb', 'av', 'cl'])).toBe(4);
+    expect(art.ensureAllyTierTextures(fakeArtScene(made, BOOT_KEYS), gameData, ['dd', 'cl', 'ca', 'bb', 'av', 'cl'])).toBe(4);
     expect(made.map((m) => m.key)).toEqual(['tex-ally-cruiser-cleveland', 'tex-ally-cruiser-baltimore', 'tex-ally-battleship-north-carolina', 'tex-ally-tender-curtiss']);
     for (const m of made) {
       const [, id] = US.find(([k]) => shipArtKind(m.key) === k)!;
       const { L, B } = dims(id);
-      const k = m.scale[0]! / 2;
-      const t = hullTexSize(L, B, k);
-      expect([m.w, m.h], m.key).toEqual([t.w * 2, t.h * 2]);
-      expect(m.calls, m.key).toBeGreaterThan(800);
+      expect([m.w, m.h], m.key).toEqual(texPixels(m.key, L, B));
+      expect(m.img, m.key).not.toBeNull();
     }
     const again: Made = [];
-    expect(art.ensureAllyTierTextures(fakeScene(again, [...BOOT_KEYS, ...made.map((m) => m.key)]), gameData, ['cl', 'bb'])).toBe(0);
+    expect(art.ensureAllyTierTextures(fakeArtScene(again, [...BOOT_KEYS, ...made.map((m) => m.key)]), gameData, ['cl', 'bb'])).toBe(0);
   });
   it('殴り込みの戦闘の始め: 出撃の段（tiers）があれば駆逐艦でない段の絵も（段の番号の重なりは 1 枚）。tiers の無い夜は今までどおり', () => {
     const made: Made = [];
-    expect(ensureRaidTextures(fakeScene(made, BOOT_KEYS), gameData, raidSetup(1), [0, 2, 4, 2])).toBe(2);
+    expect(ensureRaidTextures(fakeArtScene(made, BOOT_KEYS), gameData, raidSetup(1), [0, 2, 4, 2])).toBe(2);
     expect(made.map((m) => m.key)).toEqual(['tex-ally-cruiser-baltimore', 'tex-ally-tender-curtiss']);
     const none: Made = [];
-    expect(ensureRaidTextures(fakeScene(none, BOOT_KEYS), gameData, raidSetup(1))).toBe(0);
-    expect(ensureRaidTextures(fakeScene(none, BOOT_KEYS), gameData, raidSetup(1), [0, 0, 0, 0])).toBe(0);
+    expect(ensureRaidTextures(fakeArtScene(none, BOOT_KEYS), gameData, raidSetup(1))).toBe(0);
+    expect(ensureRaidTextures(fakeArtScene(none, BOOT_KEYS), gameData, raidSetup(1), [0, 0, 0, 0])).toBe(0);
   });
   it('ブラックキャットの絵: 翼幅 31.7 m × 全長 19.5 m × sprite_scale を密度 2 で 1 回（2 回目は作らない）', () => {
     const made: Made = [];
-    const scene = fakeScene(made, []);
+    const scene = fakeArtScene(made, []);
     art.ensureBlackCatTexture(scene, SS);
     art.ensureBlackCatTexture(scene, SS);
-    expect(made.map((m) => m.key)).toEqual([BLACK_CAT_TEX]);
-    const s = made[0]!.scale[0]!;
-    expect(s / BLACK_CAT_TEX_DENSITY).toBeGreaterThan(0);
+    // v0.13.15: 立体の絵と、海に落ちる影の絵の 2 枚
+    expect(made.map((m) => m.key)).toEqual([BLACK_CAT_TEX, `${BLACK_CAT_TEX}-shadow`]);
+    const s = RENDER_SCALE * BLACK_CAT_TEX_DENSITY;
     expect([made[0]!.w, made[0]!.h]).toEqual([Math.ceil(BLACK_CAT_SPAN_M * SS * s), Math.ceil(BLACK_CAT_LENGTH_M * SS * s)]);
-    expect(made[0]!.calls).toBeGreaterThan(30);
+    // 夜の暗い塗装でも海に溶けない（ユーザー「見えるようにしてください」）: 青の系統・夜の海（明るさ約 0.13）の 2 倍より明るい
+    expect(shareOf(made[0]!.img!, isAllyLit)).toBeGreaterThan(0.98);
+    const [r, g, b] = meanOf(made[0]!.img!);
+    expect((0.3 * r + 0.59 * g + 0.11 * b) / 255).toBeGreaterThan(0.28);
   });
   it('Boot は段の絵とブラックキャットの絵を作らない（ストアのドックと殴り込みの戦闘の始めだけ）', () => {
     const boot = readFileSync('src/scenes/boot-scene.ts', 'utf8');

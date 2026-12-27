@@ -9,6 +9,7 @@ import { RELAY_LABEL_UP_M, RELAY_RING_TEXT, RELAY_RING_TINT, RELAY_SECTION_BOATS
 import { HOME_LABEL_FONT_PX, RETURN_RING_ALPHA, RETURN_RING_TEX_RADIUS_UNITS, hudTextStyle } from '../config/ui-config';
 import { isEn } from '../i18n/lang';
 import { relayRingLabelEn } from '../i18n/en/recon';
+import { SHIP_LIGHT } from '../systems/ship-lights';
 
 export class RelayRingView {
   private readonly ring: Phaser.GameObjects.Image;
@@ -17,7 +18,7 @@ export class RelayRingView {
 
   /** boatTextureKey は隣の分隊の艇の絵（自艇と同じ Elco の鍵。world-enemies が任務の艇から渡す） */
   constructor(scene: Phaser.Scene, relay: { readonly x: number; readonly y: number; readonly radiusM: number; readonly labelJa: string }, boatTextureKey: string) {
-    for (const [dx, dy, h] of RELAY_SECTION_BOATS) this.boats.push(scene.add.image(relay.x + dx, relay.y + dy, boatTextureKey).setScale(artImageScale(boatTextureKey)).setAngle(h).setDepth(RELAY_SECTION_DEPTH));
+    for (const [dx, dy, h] of RELAY_SECTION_BOATS) this.boats.push(scene.add.image(relay.x + dx, relay.y + dy, boatTextureKey).setScale(artImageScale(boatTextureKey)).setPipeline(SHIP_LIGHT).setAngle(h).setDepth(RELAY_SECTION_DEPTH));
     this.ring = scene.add
       .image(relay.x, relay.y, TEXTURE_KEYS.returnRing)
       .setScale(relay.radiusM / RETURN_RING_TEX_RADIUS_UNITS / RENDER_SCALE)

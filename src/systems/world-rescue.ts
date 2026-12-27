@@ -59,7 +59,7 @@ export class WorldRescue {
     s: WorldSetup,
     f: RescueField,
     /** 世界の水柱のプール（systems/splash-pool の SplashPool。触雷の水柱だけ） */
-    private readonly splashes: { splash(x: number, y: number, hit: boolean): void },
+    private readonly splashes: { splash(x: number, y: number, hit: boolean): void; bomb(x: number, y: number, size?: number): void },
     /** 触雷の被害（世界の hitBoat。終了理由 'mine'） */
     private readonly hitBoat: (spec: HitSpec, rng: SeededRng, x: number, y: number, reason: MissionEndReason) => void,
     /** 絵を作る（読むだけの絵。tests は null） */
@@ -111,7 +111,7 @@ export class WorldRescue {
     if (!m || !fd) return;
     const k = stepMines(m, fd, b, this.halfLengthM, this.halfBeamM, afloat);
     if (k < 0) return;
-    this.splashes.splash(m.x[k]!, m.y[k]!, true);
+    this.splashes.bomb(m.x[k]!, m.y[k]!, 1.5); // 触雷は大きい水柱
     this.hitBoat(mineHitSpec(fd), this.rng, m.x[k]!, m.y[k]!, MINE_END_REASON);
   }
 

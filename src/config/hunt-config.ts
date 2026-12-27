@@ -4,7 +4,6 @@ export const GUN_SHELL_POOL_SIZE = 24;
 export const MG_SHELL_POOL_SIZE = 16;
 export const GUN_SPLASH_POOL_SIZE = 32;
 export const GUN_SPLASH_SCALE_MISS = 0.18;
-export const GUN_SPLASH_SCALE_HIT = 0.35;
 /** 曳光弾の色: 艇の 20mm・12.7mm は自艇の武器の黄（魚雷と同じ）、40mm・37mm は白に近い黄、大発の 13mm は敵の赤 */
 export const GUN_TRACER_TINT = 0xffe066;
 export const GUN_HEAVY_TINT = 0xfff6d0;

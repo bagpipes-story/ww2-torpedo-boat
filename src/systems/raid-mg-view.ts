@@ -6,10 +6,11 @@
 // v0.10.4 S2b（ユーザーの要望「機銃の優先順位は水上機にしてください」）: 乗っている隊の機銃が水上機を撃っている間（core/raid-air の raidAaAim）は、その機の方へ流す（いなければ今までどおり最寄りの艦）。
 // v0.10.4 IP4（ユーザーの決め U-A15「900mでお願いします」→「やっぱり800mにしてください」）: 機を撃つ弾は機銃が機を撃てる距離（data の enemy.air.aa_range_m）まで飛ぶ（艦の方へ流す弾は今までどおり range_m で消える）
 import type Phaser from 'phaser';
+import { MUZZLE_MG_FAR } from '../config/fire-art-config';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
 import { getBoatRecord, type GameData } from '../config/game-data';
 import { GUN_TRACER_TINT } from '../config/hunt-config';
-import { RAID_MG_SPAWN_MAX_PER_FRAME, RAID_MG_SPREAD_DEG, RAID_MG_TRACER_POOL } from '../config/raid-art-config';
+import { RAID_MG_FLASH_MM, RAID_MG_SPAWN_MAX_PER_FRAME, RAID_MG_SPREAD_DEG, RAID_MG_TRACER_POOL } from '../config/raid-art-config';
 import type { BoatState } from '../core/boat-motion';
 import { smokeHash01 } from '../core/damage-smoke';
 import { gunBatteryParamsFromData, isGunBatteryDataRecord } from '../core/gun-battery';
@@ -19,7 +20,8 @@ import { RAID_END_NONE, type RaidWorld } from '../core/raid-types';
 import { raidBoatActive } from '../core/raid-units';
 import { bearingDeg } from '../core/ship-ai';
 import { degToRad } from '../core/units';
-import { gunMountsForSprite, type HullSprite } from './mount-shells';
+import { emitGunFlash } from './fx-bus';
+import { dressTracers, gunMountsForSprite, type HullSprite } from './mount-shells';
 
 export class RaidMgView {
   private readonly imgs: Phaser.GameObjects.Image[] = [];
@@ -27,11 +29,15 @@ export class RaidMgView {
   private readonly age: Float32Array;
   /** 玉ごと: 消えるまでの実秒（艦の方は lifeS・機の方は airLifeS。v0.10.4 IP4） */
   private readonly life: Float32Array;
+  /** 玉ごとの絵の倍（引いた画面では太く長く。v0.13.16）と、今の画面の倍 */
+  private readonly sx: Float32Array;
+  private readonly sy: Float32Array;
+  private far = 1;
   private readonly px: Float32Array;
   private readonly py: Float32Array;
   private readonly vx: Float32Array;
   private readonly vy: Float32Array;
-  /** 艇ごと: 次の 1 発までの実秒（撃っていない間は 0＝撃ち始めにすぐ 1 発） */
+  /** 艇ごと: 次の 1 発までの実秒（撃っていない間は艇ごとの始めのずれ＝撃ち始めにすぐ 1 発） */
   private readonly nextS: Float32Array;
   private nextImg = 0;
   private shots = 0;
@@ -47,7 +53,7 @@ export class RaidMgView {
   /** v0.10.4 S2b: 撃っている水上機の位置（使い回し） */
   private readonly aim = { x: 0, y: 0 };
 
-  constructor(scene: Phaser.Scene, private readonly w: RaidWorld, data: GameData, hull: HullSprite | null = null) {
+  constructor(private readonly scene: Phaser.Scene, private readonly w: RaidWorld, data: GameData, hull: HullSprite | null = null) {
     const id = w.setup.rules.player.boatId;
     const g = (getBoatRecord(data, id) as unknown as Record<string, unknown>)['gun_battery'];
     if (!isGunBatteryDataRecord(g)) throw new Error(`boats.json の ${id}.gun_battery が無い（殴り込みの艇の機銃の曳光弾）`);
@@ -70,6 +76,9 @@ export class RaidMgView {
     this.airLifeS = Math.max(this.lifeS, w.air !== null ? w.air.setup.aa.rangeM / this.tracerMps : 0);
     const n = RAID_MG_TRACER_POOL;
     for (let i = 0; i < n; i++) this.imgs.push(scene.add.image(0, 0, TEXTURE_KEYS.gunTracer).setScale(1 / RENDER_SCALE).setTint(GUN_TRACER_TINT).setDepth(DEPTH.shell).setVisible(false));
+    dressTracers(this.imgs);
+    this.sx = Float32Array.from(this.imgs, (im) => im.scaleX);
+    this.sy = Float32Array.from(this.imgs, (im) => im.scaleY);
     this.age = new Float32Array(n).fill(Infinity);
     this.life = new Float32Array(n).fill(this.lifeS);
     this.px = new Float32Array(n);
@@ -83,18 +92,19 @@ export class RaidMgView {
   update(realDt: number): void {
     const w = this.w;
     const ended = w.end !== RAID_END_NONE;
+    this.fit();
     for (let i = 0; i < w.boats.length; i++) {
       const b = w.boats[i]!;
       if (ended || b.flashLeftS <= 0 || !raidBoatActive(b)) {
-        this.nextS[i] = 0;
+        this.nextS[i] = ((i * 0.37) % 1) * this.gapS; // 隊の艇がそろって瞬かない（撃ち始めを少しずつずらす）
         continue;
       }
       let t = this.nextS[i]! - realDt;
       for (let k = 0; k < RAID_MG_SPAWN_MAX_PER_FRAME && t <= 0; k++) {
-        t += this.gapS;
-        this.fire(i, b.state);
+        t += this.gapS * 0.5;
+        this.fire(i, b.state); // 前と後ろの連装が交互に（銃座の番は core/gun-mounts が回す。絵だけ。同時に光らず、火線が途切れない）
       }
-      this.nextS[i] = t > 0 ? t : this.gapS;
+      this.nextS[i] = t > 0 ? t : this.gapS * 0.5;
     }
     for (let i = 0; i < this.imgs.length; i++) {
       const a = this.age[i]!;
@@ -107,10 +117,21 @@ export class RaidMgView {
         continue;
       }
       this.age[i] = next;
+      if (next < 0) continue;
+      if (!img.visible) img.setVisible(true);
       this.px[i] = this.px[i]! + this.vx[i]! * realDt;
       this.py[i] = this.py[i]! + this.vy[i]! * realDt;
       img.setPosition(this.px[i]!, this.py[i]!);
     }
+  }
+
+  /** 引いた画面でも火線が読める太さに（1 / ズーム、MUZZLE_MG_FAR まで） */
+  private fit(): void {
+    const cam = this.scene.cameras?.main;
+    const far = cam ? Math.min(MUZZLE_MG_FAR, Math.max(1, RENDER_SCALE / cam.zoom)) : 1;
+    if (Math.abs(far - this.far) < 0.02) return;
+    this.far = far;
+    for (let i = 0; i < this.imgs.length; i++) this.imgs[i]!.setScale(this.sx[i]! * far, this.sy[i]! * (0.5 + 0.5 * far));
   }
 
   /** 1 発（艇 u）: 最寄りの沈んでいない敵の艦の方位（いなければ艇首）＋散らばり。出る所はその方位を向く銃座（v0.10.1 IP1） */
@@ -151,6 +172,7 @@ export class RaidMgView {
     this.vx[i] = Math.sin(r) * this.tracerMps;
     this.vy[i] = -Math.cos(r) * this.tracerMps;
     this.imgs[i]!.setPosition(x, y).setAngle(deg).setVisible(true);
+    emitGunFlash(x, y, deg, RAID_MG_FLASH_MM); // 砲口の短い火（v0.13.16。音は今までどおり無し）
   }
 
   destroy(): void {

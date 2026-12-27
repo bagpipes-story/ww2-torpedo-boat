@@ -8,6 +8,7 @@ import { TEXTURE_KEYS, boatTextureKey } from '../config/game-config';
 import { GUN_MOUNT_GROUPS, type GunMountKind } from '../config/gun-mount-art-config';
 import { PT_BOAT_TEXTURE_KEY } from '../config/pt-config';
 import { SBOAT_TEXTURE_KEY } from '../config/pt-look-data';
+import { TRACER_BRIGHT, TRACER_DIM } from '../config/fire-art-config';
 import { SHIP_ART_KIND_BY_KEY } from '../config/ship-art-config';
 import { GunMounts, buildGunMountTable, type MountPoint, type MountPose } from '../core/gun-mounts';
 import type { ShellMuzzles } from '../core/shell-muzzles';
@@ -45,6 +46,15 @@ export function gunMountsForSprite(sprite: HullSprite, guns: readonly { readonly
   const B = sprite.displayWidth;
   if (kind === null || !(L > 0 && B > 0)) return null;
   return new GunMounts(buildGunMountTable(GUN_MOUNT_GROUPS[kind], guns.map((g) => g.id), L, B), shooters);
+}
+
+/** 曳光弾の束に強弱をつける（v0.13.16。作った後に 1 回）: 3 発に 1 発を太く明るく、ほかを細く＝撃ち続ける火線に拍子が出る */
+export function dressTracers(imgs: readonly Phaser.GameObjects.Image[]): void {
+  for (let i = 0; i < imgs.length; i++) {
+    const im = imgs[i]!;
+    if (i % 3 === 0) im.setScale(im.scaleX * TRACER_BRIGHT[0], im.scaleY * TRACER_BRIGHT[1]);
+    else im.setScale(im.scaleX * TRACER_DIM[0], im.scaleY * TRACER_DIM[1]).setAlpha(TRACER_DIM[2]);
+  }
 }
 
 /** 枠の砲が変わった時に絵を替える口（主砲は点・ほかは曳光弾など。呼ぶ側が 1 つだけ作る） */

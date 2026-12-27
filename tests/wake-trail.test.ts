@@ -130,13 +130,12 @@ describe('数（U3 の予算: 見える物 ≤ 基準 +150）と作法の pin', 
     for (const t of Object.values(T)) expect(t.cap).toBeGreaterThan(0);
     expect(WAKE_V_LEN_SHARE).toBeLessThan(1); // V は艇尾の近くだけ
   });
-  it('wake-fx: 泡の Image は constructor で輪の和だけ作り、update は書くだけ。乱数は ART_SEED_WAKE の 1 つ。world-art は realDt を渡す', () => {
+  it('wake-fx: 全部の船体の航跡を 1 枚の層に描き（泡の Image を作らない）、update は書くだけ。world-art は realDt を渡す', () => {
     const s = read('src/systems/wake-fx.ts').replace(/\/\/[^\n]*/g, '');
     const body = s.slice(s.indexOf('  update('), s.indexOf('  destroy('));
     expect(body).not.toMatch(/\bnew\s|scene\.add\.|\.push\(/);
-    expect(s).toContain("for (let j = 0; j < total; j++) this.puffs.push(scene.add.image(0, 0, TEXTURE_KEYS.wakePuff, WAKE_PUFF_FRAME_FOAM).setDepth(WAKE_DEPTH).setVisible(false));");
-    expect(s.split('new SeededRng(').length - 1).toBe(1);
-    expect(s).toContain('private readonly rng = new SeededRng(ART_SEED_WAKE);');
+    expect(s.split('addQuadLayer(').length - 1).toBe(1);
+    expect(s).not.toContain('scene.add.');
     expect(s).not.toMatch(/Math\.(sqrt|hypot)/);
     expect(read('src/systems/world-art.ts')).toContain('this.wake.update(realDt, w);');
     expect(read('src/config/game-config.ts')).toContain("wakePuff: 'tex-wake-puff',");

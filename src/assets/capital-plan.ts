@@ -1,6 +1,6 @@
 // v0.8.2 S2b（us_05「スリガオ海峡・最初の接触」。spec-v0820 §4.11 D-A1・D-A2、lead の L30）: 戦艦 扶桑型（山城・扶桑）と重巡 最上の置き方（Phaser にも Canvas にも依らない）。
 // 骨組み（船体の輪郭・船首楼の段・艦橋の足元・煙突・主砲塔・マスト）は ship-art-config の SHIP_ART_LAYOUTS、細部の置き方は capital-layout-config。駆逐艦と同じ DestroyerPlan の形
-// （艦首が上・中心線は x = B/2・世界単位）にして assets/destroyer-paint が描く（新しい部品の型は assets/capital-paint・capital-detail-paint）。寸法は記録 × sprite_scale＝当たりと同じ大きさ（R22）。
+// （艦首が上・中心線は x = B/2・世界単位）にして assets/relief-ship が立体で置く。寸法は記録 × sprite_scale＝当たりと同じ大きさ（R22）。
 // v0.8.2 S2c（ユーザーの実機の感想 2026-11-18「デフォルメされすぎている…もう少しディティールに」「最上は後部甲板に水上機」）: 山城と最上の 1944 年の並びと細部（塔の段・背負い式の砲塔・
 // 副砲・高角砲・25 mm・短艇とダビット・カタパルトと水上機・クレーン・最上の飛行甲板の 7 機）。描く順は低い物から高い物へ（背負い式の砲塔は下の砲塔の後＝砲身が下の砲塔の屋根を越える）。
 import { AA_R_UNITS, CAPITAL_LOCKER_UNITS, CASEMATE_EDGE_UNITS, CASEMATE_W_UNITS, CRANE_UNITS, DAVIT_UNITS } from '../config/capital-art-config';
@@ -121,14 +121,14 @@ export function capitalPlan(kind: CapitalKind, L: number, B: number): DestroyerP
     const [x0, y0, x1, y1] = [cx + x0f * B, f0 * L, cx + x1f * B, f1 * L];
     parts.push({ t: 'crane', cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: Math.abs(x1 - x0) + CRANE_UNITS * 2, len: Math.abs(y1 - y0) + CRANE_UNITS * 2, x0, y0, x1, y1 });
   }
-  // 甲板の模様（destroyer-paint の paintDeckMarks）が読む欄: 横の継ぎ目は描かない（木甲板の縦の板は capital-deck-paint）・爆雷の軌条なし（ほかの欄は描くのに使わない）
+  // 駆逐艦と同じ形の欄: 爆雷の軌条なし（ほかの欄は描くのに使わない）
   const detail: DestroyerDetail = {
     gun: 'twin', bridge: 'ijn', tubeN: 1, tubeLen: cl, tubeShield: false, boats: d.boats, lockers: d.lockers, dcRacks: false, yardHalfB: d.yardHalfB, panelUnits: L,
   };
   return { kind, L, B, detail, hull: lay.hull, deckEdge: lay.deckEdge ?? lay.hull, outline: hullOutline(lay.hull, L, B), forecastle: lay.forecastle, parts };
 }
 
-/** 塔の k 段目の箱 [x, y, w, h]（capital-layout-config の CAPITAL_TOWER_ROWS。どの段も部品の箱の内＝tests/capital-art）。assets/capital-paint が描く（起動時だけ） */
+/** 塔の k 段目の箱 [x, y, w, h]（capital-layout-config の CAPITAL_TOWER_ROWS。どの段も部品の箱の内＝tests/capital-art）。assets/relief-parts が置く（絵を作る時だけ） */
 export function pagodaTier(p: Extract<DestroyerPart, { t: 'pagoda' }>, k: number): [number, number, number, number] {
   const [ws, ls, dy] = towerRowsOf(p.style)[k]!;
   const w = p.w * ws;
