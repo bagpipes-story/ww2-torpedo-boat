@@ -1,12 +1,14 @@
 // 僚艇の世界側（docs/02 §6.4、v0.4.4）: core/escort を固定ステップで進め、自艇と同じ船形（薄い青）とラベル「僚艇」（英語は「VIP boat」。v0.11.0）を描く。被弾は世界の SplashPool と Scene の演出、沈没は駆逐艦と同じ tween。
 // §7: スプライト 1 枚とラベル 1 つを起動時に作り、毎フレームは位置と角度だけ。沈没の tween は発生時に 1 回。
 import Phaser from 'phaser';
+import { FX_DEPTH } from '../config/fx-depth-config';
 import { DEPTH, artImageScale } from '../config/game-config';
-import { ESCORT_LABEL, ESCORT_LABEL_FONT_PX, ESCORT_LABEL_OFFSET_M, ESCORT_TEXT_COLOR, ESCORT_TINT, SINK_DURATION_MS, SINK_SCALE_TO, SINK_TILT_DEG, hudTextStyle } from '../config/ui-config';
+import { ESCORT_LABEL, ESCORT_LABEL_FONT_PX, ESCORT_LABEL_OFFSET_M, ESCORT_TEXT_COLOR, ESCORT_TINT, SINK_DURATION_MS, SINK_SCALE_TO, SINK_TILT_DEG, hudMarkStyle } from '../config/ui-config';
 import type { BoatState, SeaBounds } from '../core/boat-motion';
 import { createEscort, hitEscort, stepEscort, type EscortParams, type EscortState } from '../core/escort';
 import { ESCORT_LABEL_EN } from '../i18n/en/escort';
 import { pick } from '../i18n/lang';
+import { SHIP_LIGHT } from './ship-lights';
 
 export class EscortBoat {
   readonly state: EscortState;
@@ -23,8 +25,8 @@ export class EscortBoat {
   ) {
     this.state = createEscort(p, player);
     const b = this.state.boat;
-    this.sprite = scene.add.image(b.x, b.y, textureKey).setTint(ESCORT_TINT).setScale(artImageScale(textureKey)).setDepth(DEPTH.playerBoat);
-    this.label = scene.add.text(b.x, b.y + ESCORT_LABEL_OFFSET_M, pick(ESCORT_LABEL, ESCORT_LABEL_EN), hudTextStyle(ESCORT_LABEL_FONT_PX, ESCORT_TEXT_COLOR)).setOrigin(0.5, 0).setDepth(DEPTH.playerBoat);
+    this.sprite = scene.add.image(b.x, b.y, textureKey).setTint(ESCORT_TINT).setScale(artImageScale(textureKey)).setPipeline(SHIP_LIGHT).setDepth(DEPTH.playerBoat);
+    this.label = scene.add.text(b.x, b.y + ESCORT_LABEL_OFFSET_M, pick(ESCORT_LABEL, ESCORT_LABEL_EN), hudMarkStyle(ESCORT_LABEL_FONT_PX, ESCORT_TEXT_COLOR)).setOrigin(0.5, 0).setDepth(FX_DEPTH.name);
     this.syncSprite();
   }
 

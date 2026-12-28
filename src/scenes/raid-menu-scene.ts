@@ -48,6 +48,7 @@ import { RaidMenuInfo } from '../ui/raid-menu-info';
 import { RaidMenuStages } from '../ui/raid-menu-stages';
 import { RAID_DOCTRINE_DESC_JA, raidLabelMore, raidLabelUpgrades, raidUpgradeTailJa } from '../ui/raid-menu-texts';
 import { raidUpgradeTailEn } from '../ui/raid-menu-texts-en';
+import { spreadLabels } from '../ui/store-label';
 import { loadoutSubEn, loadoutSubJa, walletJa } from '../ui/store-texts';
 import { walletEn } from '../ui/store-texts-en';
 
@@ -110,6 +111,7 @@ export class RaidMenuScene extends Phaser.Scene {
     const W = GAME_WIDTH;
     const { player, allies } = this.rules;
     const art = new StoreArtQueue(this);
+    spreadLabels(this, 'raid-menu');
     art.want(pathPieces(this, W), () => undefined);
     this.chart = new RaidMenuChart(this, art, this.data0, player.squadsMax);
     addBuildLabel(this);

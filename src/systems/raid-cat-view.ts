@@ -8,6 +8,7 @@
 // 行き先で消える（濃さは 4% 刻みで変わった時だけ setAlpha）。帰った機（段 GONE）は隠す。
 // v0.13.9（追加装備）: 1,000 ポンド爆弾は爆弾の絵・外れの水柱・当たりの爆発を大きく（夜の設定の爆弾の被害から＝config/raid-art-config の raidCatBombSize。買っていなければ 1 倍＝今と同じ）。
 import type Phaser from 'phaser';
+import { dressFlareCore, dressPool } from './sea-light';
 import { ensureBlackCatTexture } from '../assets/ally-tier-art';
 import {
   BLACK_CAT_BOMB_HIT_SPREAD, BLACK_CAT_FLARE_CORE_ALPHA, BLACK_CAT_FLARE_CORE_M, BLACK_CAT_FLARE_DRIFT_MPS, BLACK_CAT_FLARE_RADIUS_M, BLACK_CAT_FLARE_TINT, BLACK_CAT_FLARES_PER_CAT, BLACK_CAT_SPLASH_OFFSETS_M, BLACK_CAT_TEX,
@@ -89,6 +90,8 @@ export class RaidCatView implements RaidCatOut {
     for (let k = 0; k < nf; k++) {
       this.glows.push(scene.add.image(0, 0, TEXTURE_KEYS.starshell).setTint(BLACK_CAT_FLARE_TINT).setAlpha(this.glowAlpha).setDepth(DEPTH.light).setScale(glowScale).setVisible(false));
       this.cores.push(scene.add.image(0, 0, TEXTURE_KEYS.starshell).setTint(BLACK_CAT_FLARE_TINT).setAlpha(BLACK_CAT_FLARE_CORE_ALPHA).setDepth(DEPTH.aircraft).setScale(coreScale).setVisible(false));
+      dressPool(scene, this.glows[k]!, this.glowAlpha, false); // 照らされた海と光の玉（systems/sea-light）
+      dressFlareCore(scene, this.cores[k]!, BLACK_CAT_FLARE_CORE_ALPHA);
     }
     for (let k = 0; k < cats.length * this.perCat; k++) this.bombs.push(scene.add.image(0, 0, TEXTURE_KEYS.explosionRing).setTint(BOMB_TINT).setDepth(DEPTH.shell).setVisible(false));
   }

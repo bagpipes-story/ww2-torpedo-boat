@@ -60,8 +60,8 @@ export class StorePath {
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly art: StoreArtQueue,
-    data: GameData,
-    width: number,
+    private readonly data: GameData,
+    private readonly width: number,
     sums: readonly StoreRaidChipSum[],
     onTap: (k: number) => void,
   ) {
@@ -98,11 +98,8 @@ export class StorePath {
     this.or.set(pick(PORT_OR_JA, PORT_EN.or));
     // ▲ は札の下（選んだ札の枠が上に乗る）。先は帯の下の青い線に触れる
     this.notch = this.pic(0, P.y + 1, DEPTH.hud - 3.5).set(markRef('notch'), (img) => void img.setOrigin(0.5, 1).setScale(1 / PATH_ART_K).setTint(STAGE_BLUE));
-    // 艦の絵: 元の絵が無い段は先に 1 コマで描き、次のコマで札の大きさへ縮める
-    RAID_TIER_IDS.forEach((t, k) => {
-      art.want(tierPiece(scene, data, t), () => undefined);
-      this.cards[k]!.ship.set(shipPiece(scene, data, t, 'path', width), (img) => void img.setScale(1 / PATH_ART_K));
-    });
+    // 艦の絵: 元の絵が無い段は先に 1 コマで描き、札の大きさへ縮めるのは札の様子が決まってから（show → card）
+    for (const t of RAID_TIER_IDS) art.want(tierPiece(scene, data, t), () => undefined);
   }
 
   /** 今のドックの道を見せる: armed は主ボタンが行う札（次の改装か替える先。無ければ null）・shown は強化を見せている艦級 */
@@ -126,7 +123,7 @@ export class StorePath {
     chip.setSkin(c.state === 'service' ? STORE_SKIN_PATH_ON : STORE_SKIN_PATH);
     chip.setSelected(armed);
     o.plate.set(plateRef(c.state === 'service' ? 'on' : next ? 'next' : 'off'), (img) => void img.setOrigin(0, 0).setDisplaySize(o.r.w, o.r.h));
-    o.ship.alpha(mine ? 1 : next ? P.nextA : P.laterA).img.setTint(mine || next ? 0xffffff : PORT_COL.laterShip);
+    o.ship.set(shipPiece(this.scene, this.data, c.tier, mine || next ? 'path' : 'later', this.width), (img) => void img.setScale(1 / PATH_ART_K)).alpha(mine ? 1 : next ? P.nextA : P.laterA); // 先の艦級は色を抜いた絵
     // 次の改装の艦級の強化がまだ開いていない時は「未到達」でなく「次の改装」（いま買える札に「錠」と言わない）
     const goal = next && !o.open && !c.locked && c.tier !== 'dd';
     const lw = o.level.set(goal ? pick(PORT_NEXT_REFIT_JA, PORT_EN.nextRefit) : o.sum, Infinity, 0, goal ? STAGE_COL.amber : o.sumColor);

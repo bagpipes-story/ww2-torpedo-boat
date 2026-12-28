@@ -13,9 +13,10 @@
 // どちらの砲が PT の最後の結末を決めたかを onFate で覚える（手柄の分け。systems/gunboat-credit）。隼艇の無い任務は今のまま。
 // v0.6.10 S5b（卯月。jp_04）: 卯月が照らしている PT（setAlly で受けた印 lit）は自艇の視程の外でも描く。卯月の砲が決めた結末は world-ally が fateVisual（見せるだけ: 灰色・沈む絵・onSunk）を呼び、卯月の手柄（core の credit。FATE_BY_ALLY は core だけが書く）は ally で HUD・Result へ。onFate は卯月の手柄に書かない（LD8。模擬と同じ数え）。
 import Phaser from 'phaser';
+import { FX_DEPTH } from '../config/fx-depth-config';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS, artImageScale } from '../config/game-config';
 import { AIR_STRIKE_RUN_LINE_ALPHA, AIR_STRIKE_RUN_LINE_TINT, AIR_STRIKE_RUN_LINE_WIDTH_M } from '../config/dawn-config';
-import { GUN_SPLASH_SCALE_HIT, GUN_SPLASH_SCALE_MISS, MG_TRACER_TINT } from '../config/hunt-config';
+import { GUN_SPLASH_SCALE_MISS, MG_TRACER_TINT } from '../config/hunt-config';
 import { PT_MUZZLE_FLASH_S, PT_MUZZLE_FLASH_SCALE, PT_MUZZLE_FLASH_TINT, PT_PASS_LINE_LEN_M, PT_RETIRED_TINT, PT_SHELL_POOL_SIZE, PT_SPLASH_POOL_SIZE } from '../config/pt-config';
 import { SINK_DURATION_MS, SINK_SCALE_TO, SINK_TILT_DEG } from '../config/ui-config';
 import type { AllyCredit } from '../core/ally-destroyer';
@@ -36,6 +37,7 @@ import { PtGun } from './pt-gun';
 import { PtTargets, type PtTargetConvoy } from './pt-target';
 import { SplashPool } from './splash-pool';
 import { PT_LOOK_DEFAULT, type PtLook } from '../config/pt-look-data';
+import { SHIP_LIGHT } from './ship-lights';
 /** 固定ステップで世界から読む部分（MissionWorld がそのまま満たす）。detect は駆逐艦と同じ「見つかった回数」（Result の回避の点） */
 export interface PtSquadronView {
   readonly boat: { readonly state: BoatState; readonly sinking: boolean };
@@ -92,7 +94,7 @@ export class PtSquadron {
     onFire: (i, x, y) => {
       const m = this.muzzles.fire(this.pt, this.section.shells, x, y, i, this.section.boats[i]!); // 出たばかりの弾に PT i の銃座を当てた砲口（v0.10.1 IP1）
       this.flash.setPosition(m.x, m.y).setAlpha(1).setVisible(true);
-      this.flashAge = 0; this.splashes.muzzle(m.x, m.y, false); // 砲口の火花（v0.7.0 IP1b。見た目だけ。300 行のまま）
+      this.flashAge = 0; this.splashes.muzzle(m.x, m.y, false, this.muzzles.lastDeg, 20); // 砲口の火花（v0.7.0 IP1b。見た目だけ。300 行のまま）
     },
     onImpact: (x, y, hit, hull) => {
       if (!hit) {
@@ -102,7 +104,7 @@ export class PtSquadron {
       const t = this.targets;
       // 大発への命中（v0.6.4）: HP だけ（乱数なし）。沈んだ同じステップで標的から外れる（残りの弾は当たらない）。船体の振り分けは PtTargets.hullHit
       if (t && t.hullHit(this.section, this.check, hull, this.p.hit.damage, this.check.timeS)) {
-        this.splashes.splash(x, y, true);
+        this.splashes.impact(x, y, true, 20);
         return;
       }
       this.onBoatHit(this.p.hit, this.rng, x, y, 'pt_fire');
@@ -140,19 +142,19 @@ export class PtSquadron {
     this.section = createPtSection(p, PT_SHELL_POOL_SIZE);
     this.player = boat;
     this.check = { boat, boatHalfLengthM, boatHalfBeamM, detectOpenM: 0, smokeFactor: 1, smoke: null, smokeParams: null, targetValid: true, visRange2: 0, dawn: false, timeS: 0 };
-    this.splashes = new SplashPool(scene, PT_SPLASH_POOL_SIZE, GUN_SPLASH_SCALE_MISS, GUN_SPLASH_SCALE_HIT);
+    this.splashes = new SplashPool(scene, PT_SPLASH_POOL_SIZE, GUN_SPLASH_SCALE_MISS);
     this.gunboat = convoy && makeGunboat ? makeGunboat(this.section, { seed, pt: p, events: this.events, splashes: this.splashes, onFate: (i, fate) => this.onFate(i, fate, FATE_BY_GUNBOAT) }) : null;
     this.targets = convoy ? new PtTargets(boat, boatHalfLengthM, boatHalfBeamM, convoy, this.section, this.gunboat) : null;
     if (this.targets) this.check.targets = this.targets.hulls;
     this.shown = new Uint8Array(p.count);
-    for (const b of this.section.boats) this.sprites.push(scene.add.image(b.x, b.y, look.texKey).setScale(artImageScale(look.texKey)).setAngle(b.headingDeg).setDepth(DEPTH.destroyer).setVisible(false));
+    for (const b of this.section.boats) this.sprites.push(scene.add.image(b.x, b.y, look.texKey).setScale(artImageScale(look.texKey)).setPipeline(SHIP_LIGHT).setAngle(b.headingDeg).setDepth(DEPTH.destroyer).setVisible(false));
     for (let i = 0; i < PT_SHELL_POOL_SIZE; i++) this.tracers.push(scene.add.image(0, 0, TEXTURE_KEYS.gunTracer).setScale(1 / RENDER_SCALE).setTint(MG_TRACER_TINT).setDepth(DEPTH.shell).setVisible(false));
     this.muzzles = new ShellMuzzles(PT_SHELL_POOL_SIZE, this.sprites.length > 0 ? gunMountsForSprite(this.sprites[0]!, [p.gun], this.sprites.length) : null);
     // 航過の赤い線: 夜明けの空襲の爆撃進路の線と同じ絵・色・濃さ・太さ（ユーザーが知っている「この線から離れる」）。長さは一定なので倍率は 1 回だけ
     this.line = scene.add.image(0, 0, TEXTURE_KEYS.tracer).setOrigin(0, 0.5).setTint(AIR_STRIKE_RUN_LINE_TINT).setAlpha(AIR_STRIKE_RUN_LINE_ALPHA).setDepth(DEPTH.returnRing).setVisible(false);
     this.lineScaleY = AIR_STRIKE_RUN_LINE_WIDTH_M / this.line.height;
     this.line.setScale(PT_PASS_LINE_LEN_M / this.line.width, this.lineScaleY);
-    this.flash = scene.add.image(0, 0, TEXTURE_KEYS.muzzleFlash).setTint(PT_MUZZLE_FLASH_TINT).setScale(PT_MUZZLE_FLASH_SCALE / RENDER_SCALE).setDepth(DEPTH.effects).setVisible(false);
+    this.flash = scene.add.image(0, 0, TEXTURE_KEYS.muzzleFlash).setTint(PT_MUZZLE_FLASH_TINT).setScale(PT_MUZZLE_FLASH_SCALE / RENDER_SCALE).setDepth(FX_DEPTH.muzzle).setVisible(false);
     this.gun = guns ? new PtGun(scene, guns, seed, boat, this.section, p, this.events, this.splashes, (i, fate) => this.onFate(i, fate, FATE_BY_PLAYER)) : null;
   }
 

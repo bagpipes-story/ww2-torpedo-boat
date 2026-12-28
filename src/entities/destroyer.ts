@@ -15,6 +15,7 @@ import { createShipAiState, steerShip, turnRateFor, updateShipAi, type ShipAiMod
 import type { TorpedoState } from '../core/torpedo';
 import { boatTouchesHull, createCircles, fillHullCircles, type Circle } from '../core/torpedo-solver';
 import type { DestroyerSpec } from '../systems/world-setup';
+import { SHIP_LIGHT } from '../systems/ship-lights';
 
 export type { DestroyerSpec };
 
@@ -54,7 +55,7 @@ export class Destroyer {
     this.state = { x: start.x, y: start.y, headingDeg: start.headingDeg, speedMps: aiParams.cruiseSpeedMps };
     this.ai = createShipAiState(start.headingDeg, aiParams.cruiseSpeedMps);
     this.circles = createCircles(spec.hullCircles);
-    this.sprite = scene.add.image(start.x, start.y, textureKey).setScale(artImageScale(textureKey)).setDepth(DEPTH.destroyer); // 絵の密度（v0.7.0 IP2b。2 の冪＝大きさはビット同一）
+    this.sprite = scene.add.image(start.x, start.y, textureKey).setScale(artImageScale(textureKey)).setPipeline(SHIP_LIGHT).setDepth(DEPTH.destroyer); // 絵の密度（v0.7.0 IP2b。2 の冪＝大きさはビット同一）
     this.refreshHull();
     this.syncSprite();
   }

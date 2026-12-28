@@ -5,11 +5,13 @@
 // 艦は動かない: 艦・ラベル・扇・探照灯の位置は起動時に 1 回。§7: 絵はみな起動時に作り、毎フレームは位置・角度・alpha・visible のうち変わるものだけ触る（Graphics.clear も setText もしない）。
 // v0.10.1 IP1（ユーザーの実機の感想「射出元が艦の中心から全部出ているため不自然」）: 砲口の閃光と砲弾の絵は睦月型の絵の砲座から（12 cm は前後の砲・25 mm は両舷の台。systems/mount-shells）。
 import Phaser from 'phaser';
+import { SHELL_WHITE_KEY } from '../config/fire-art-config';
 import { ALLY_BEAM_FADE_S, ALLY_FAN_ALPHA, ALLY_FAN_ALPHA_ACTIVE, ALLY_SPLASH_POOL_SIZE, ALLY_TRACER_TINT } from '../config/ally-config';
+import { FX_DEPTH } from '../config/fx-depth-config';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS, artImageScale } from '../config/game-config';
 import { LANDING_TEXT_HYST_PX } from '../config/landing-config';
 import {
-  ESCORT_LABEL_FONT_PX, ESCORT_LABEL_OFFSET_M, ESCORT_TEXT_COLOR, MUZZLE_FLASH_LIFETIME_S, MUZZLE_FLASH_SCALE, SEARCHLIGHT_ALPHA, SEARCHLIGHT_TEX_LENGTH_UNITS, SPLASH_SCALE_HIT, SPLASH_SCALE_MISS, hudTextStyle,
+  ESCORT_LABEL_FONT_PX, ESCORT_LABEL_OFFSET_M, ESCORT_TEXT_COLOR, MUZZLE_FLASH_LIFETIME_S, MUZZLE_FLASH_SCALE, SEARCHLIGHT_ALPHA, SEARCHLIGHT_TEX_LENGTH_UNITS, SPLASH_SCALE_MISS, hudMarkStyle,
 } from '../config/ui-config';
 import type { AllyDestroyerParams } from '../core/ally-destroyer-data';
 import type { MountPoint } from '../core/gun-mounts';
@@ -20,10 +22,12 @@ import { degToRad } from '../core/units';
 import { landingNameEn } from '../i18n/en/landing';
 import { isEn } from '../i18n/lang';
 import { gunMountsForSprite, syncShellSprites, type ShellRetexture } from '../systems/mount-shells';
+import { dressBeam } from '../systems/sea-light';
 import { SplashPool } from '../systems/splash-pool';
 import { allyFanFor } from '../ui/ally-fan';
 import { allyMarkLabelShown, allyShipLabelYs } from '../ui/ally-ship-view';
 import type { ScreenRect } from '../ui/landing-markers';
+import { SHIP_LIGHT } from '../systems/ship-lights';
 
 export class AllyDestroyerView {
   private readonly sprite: Phaser.GameObjects.Image;
@@ -47,7 +51,7 @@ export class AllyDestroyerView {
   private readonly muzzles: ShellMuzzles;
   private readonly pt: MountPoint = { x: 0, y: 0 };
   private readonly retex: ShellRetexture = (img, gun) => {
-    img.setTexture(gun === this.p.sinkGunIndex ? TEXTURE_KEYS.shell : TEXTURE_KEYS.tracer);
+    img.setTexture(gun === this.p.sinkGunIndex ? SHELL_WHITE_KEY : TEXTURE_KEYS.gunTracer);
   };
 
   constructor(
@@ -61,12 +65,12 @@ export class AllyDestroyerView {
   ) {
     const fan = allyFanFor(p, hasCoast, boundsHeight);
     this.fan = scene.add.image(p.x, p.y, TEXTURE_KEYS.allyFan).setOrigin(fan.originX, fan.originY).setScale(fan.mPerPx).setAlpha(ALLY_FAN_ALPHA).setDepth(DEPTH.returnRing);
-    this.sprite = scene.add.image(p.x, p.y, TEXTURE_KEYS.destroyerFriendly).setScale(artImageScale(TEXTURE_KEYS.destroyerFriendly)).setAngle(p.headingDeg).setDepth(DEPTH.destroyer);
+    this.sprite = scene.add.image(p.x, p.y, TEXTURE_KEYS.destroyerFriendly).setScale(artImageScale(TEXTURE_KEYS.destroyerFriendly)).setPipeline(SHIP_LIGHT).setAngle(p.headingDeg).setDepth(DEPTH.destroyer);
     const h = degToRad(p.headingDeg);
     const halfY = (this.sprite.displayHeight / 2) * Math.abs(Math.cos(h)) + (this.sprite.displayWidth / 2) * Math.abs(Math.sin(h));
     this.labelX = p.x;
     this.labelY = allyShipLabelYs(p.y, halfY, ESCORT_LABEL_OFFSET_M, 0).labelY;
-    this.label = scene.add.text(this.labelX, this.labelY, isEn() ? landingNameEn(p.labelJa) : p.labelJa, hudTextStyle(ESCORT_LABEL_FONT_PX, ESCORT_TEXT_COLOR)).setOrigin(0.5, 1).setDepth(DEPTH.destroyer);
+    this.label = scene.add.text(this.labelX, this.labelY, isEn() ? landingNameEn(p.labelJa) : p.labelJa, hudMarkStyle(ESCORT_LABEL_FONT_PX, ESCORT_TEXT_COLOR)).setOrigin(0.5, 1).setDepth(DEPTH.destroyer);
     // 探照灯: 光源（テクスチャの下端）を艦の位置に。角度 0 で北へ伸びる（敵の駆逐艦の systems/enemy-fire と同じ絵・倍率・濃さ）
     this.beam = scene.add
       .image(p.x, p.y, TEXTURE_KEYS.searchlight)
@@ -75,10 +79,11 @@ export class AllyDestroyerView {
       .setDepth(DEPTH.light)
       .setScale(p.gunnery.searchlight.rangeM / SEARCHLIGHT_TEX_LENGTH_UNITS / RENDER_SCALE)
       .setVisible(false);
-    this.flash = scene.add.image(p.x, p.y, TEXTURE_KEYS.muzzleFlash).setTint(ALLY_TRACER_TINT).setScale(MUZZLE_FLASH_SCALE / RENDER_SCALE).setDepth(DEPTH.effects).setVisible(false);
+    dressBeam(scene, this.beam);
+    this.flash = scene.add.image(p.x, p.y, TEXTURE_KEYS.muzzleFlash).setTint(ALLY_TRACER_TINT).setScale(MUZZLE_FLASH_SCALE / RENDER_SCALE).setDepth(FX_DEPTH.muzzle).setVisible(false);
     this.shellGun = new Int8Array(p.shellPoolSize).fill(-1);
-    for (let i = 0; i < p.shellPoolSize; i++) this.shells.push(scene.add.image(0, 0, TEXTURE_KEYS.tracer).setScale(1 / RENDER_SCALE).setTint(ALLY_TRACER_TINT).setDepth(DEPTH.shell).setVisible(false));
-    this.splashes = new SplashPool(scene, ALLY_SPLASH_POOL_SIZE, SPLASH_SCALE_MISS, SPLASH_SCALE_HIT);
+    for (let i = 0; i < p.shellPoolSize; i++) this.shells.push(scene.add.image(0, 0, TEXTURE_KEYS.gunTracer).setScale(1 / RENDER_SCALE).setTint(ALLY_TRACER_TINT).setDepth(DEPTH.shell).setVisible(false));
+    this.splashes = new SplashPool(scene, ALLY_SPLASH_POOL_SIZE, SPLASH_SCALE_MISS);
     this.muzzles = new ShellMuzzles(p.shellPoolSize, gunMountsForSprite(this.sprite, p.gunnery.guns));
   }
 
@@ -87,12 +92,12 @@ export class AllyDestroyerView {
     const q = this.muzzles.fire(this.pt, shells, x, y, 0, this.p);
     this.flash.setPosition(q.x, q.y).setAlpha(1).setVisible(true);
     this.flashAge = 0;
-    this.splashes.muzzle(q.x, q.y, true); // 砲口の火花と硝煙（v0.7.0 IP1b。見た目だけ）
+    this.splashes.muzzle(q.x, q.y, true, this.muzzles.lastDeg, this.muzzles.lastGun === 0 ? 120 : 13); // 砲口の火花と硝煙（v0.7.0 IP1b。見た目だけ）
   }
 
   /** 着弾（core の AllyFx。固定ステップの中）: 水柱（生きた PT に当たれば橙で大きく） */
   impact(x: number, y: number, hit: boolean): void {
-    this.splashes.splash(x, y, hit);
+    this.splashes.impact(x, y, hit, 120);
   }
 
   /** 毎フレーム: 扇の濃さ（照らす PT の有無が変わったときだけ）・探照灯・砲弾・閃光・水柱・ラベル（g と target は core/ally-destroyer の状態を読むだけ） */

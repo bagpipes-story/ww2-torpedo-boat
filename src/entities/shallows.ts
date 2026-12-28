@@ -2,11 +2,12 @@
 import Phaser from 'phaser';
 import { DEPTH } from '../config/game-config';
 import { SHALLOW_LABEL_ALPHA, SHALLOW_LABEL_FONT_PX, SHALLOW_TEXT_COLOR, hudTextStyle } from '../config/ui-config';
-import { COAST_LABEL_FONT_PX, COAST_LAND_COLOR, COAST_LINE_COLOR, COAST_LINE_WIDTH, COAST_TEXT_COLOR } from '../config/hunt-config';
+import { COAST_LABEL_FONT_PX, COAST_TEXT_COLOR } from '../config/hunt-config';
 import type { CoastBlock } from '../config/mission-data';
 import type { ShallowRect } from '../core/shallows';
 import { coastLabelEn, shoalLabelEn } from '../i18n/en/hud';
 import { isEn } from '../i18n/lang';
+import { drawLand } from '../systems/land-fill';
 
 export class ShallowsView {
   private readonly graphics: Phaser.GameObjects.Graphics;
@@ -15,11 +16,8 @@ export class ShallowsView {
   constructor(scene: Phaser.Scene, rects: readonly ShallowRect[], coast: CoastBlock | null = null, bounds: { width: number; height: number } | null = null) {
     const g = scene.add.graphics().setDepth(DEPTH.shallows);
     if (coast && bounds) {
-      // 南の岸: 海域の外（y > 高さ）に陸、縁に浜の線、陸の中央にラベル（海域の外なので左右も陸の幅だけ伸ばす）
-      g.fillStyle(COAST_LAND_COLOR, 1);
-      g.fillRect(-coast.landM, bounds.height, bounds.width + coast.landM * 2, coast.landM);
-      g.lineStyle(COAST_LINE_WIDTH, COAST_LINE_COLOR, 1);
-      g.lineBetween(-coast.landM, bounds.height, bounds.width + coast.landM, bounds.height);
+      // 南の岸: 海域の外（y > 高さ）に陸、縁に浜の線、陸の中央にラベル（左右と奥は海域の縁の外へ続いて溶ける＝systems/land-fill）
+      drawLand(g, -coast.landM, bounds.width + coast.landM, bounds.width, bounds.height, 1);
       this.labels.push(scene.add.text(bounds.width / 2, bounds.height + coast.landM / 2, isEn() ? coastLabelEn(coast.label) : coast.label, hudTextStyle(COAST_LABEL_FONT_PX, COAST_TEXT_COLOR)).setOrigin(0.5).setDepth(DEPTH.shallows));
     }
     for (const r of rects) {

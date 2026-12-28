@@ -14,6 +14,12 @@ export { HUD_COLOR_KPI } from './result-text-config';
 export function hudTextStyle(fontSizePx: number, color: string = HUD_COLOR): Phaser.Types.GameObjects.Text.TextStyle {
   return { fontFamily: HUD_FONT, fontSize: `${fontSizePx}px`, color, resolution: RENDER_SCALE };
 }
+/** 海の上に直に出る字（端の印・艇と艦の名札・隊の番号）: 白い航跡や照らされた波の上でも読めるよう、まわりを暗く縁取る。縁の太さの分だけ余白を引く＝字の位置・幅・高さは縁の無い字と同じ */
+export const MARK_STROKE_PX = 4;
+export const MARK_STROKE_COLOR = 'rgba(5,10,22,0.88)';
+export function hudMarkStyle(fontSizePx: number, color: string = HUD_COLOR): Phaser.Types.GameObjects.Text.TextStyle {
+  return { ...hudTextStyle(fontSizePx, color), stroke: MARK_STROKE_COLOR, strokeThickness: MARK_STROKE_PX, padding: { x: -MARK_STROKE_PX / 2, y: -MARK_STROKE_PX / 2 } };
+}
 
 /** HUD の文字サイズと配置（論理 px） */
 export const HUD_FONT_DEBUG_PX = 18;
@@ -127,13 +133,6 @@ export const HOME_MARKER_TOP_MARGIN = TARGET_MARKER_TOP_MARGIN + HUD_FONT_MARKER
 /** Result が押しを受け付けるまでの待ち ms（置き方は result-layout-config）。v0.13.6 で 400 → 700: 「もう一度」は魚雷のボタンの所にあり、沈んだ直後の指はまだ魚雷を押している。ボタンはこの時までに現れ終わる */
 export const RESULT_INPUT_DELAY_MS = 700;
 
-/** 爆発リングの拡大率（命中 / 不発）と不発の色 */
-export const EXPLOSION_SCALE_FROM = 0.2;
-export const EXPLOSION_SCALE_HIT = 1.6;
-export const EXPLOSION_SCALE_DUD = 0.6;
-export const EXPLOSION_TINT_HIT = 0xffa040;
-export const EXPLOSION_TINT_DUD = 0x9a9a9a;
-
 /** 沈没演出: 縮小率と傾き（度） */
 export const SINK_SCALE_TO = 0.6;
 export const SINK_TILT_DEG = 18;
@@ -176,9 +175,6 @@ export const SHELL_POOL_SIZE = 48;
 export const SPLASH_POOL_SIZE = 32;
 export const SPLASH_LIFETIME_S = 0.7;
 export const SPLASH_SCALE_MISS = 0.45;
-export const SPLASH_SCALE_HIT = 0.9;
-export const SPLASH_TINT_MISS = 0xa8c8ff;
-export const SPLASH_TINT_HIT = 0xffa040;
 export const MUZZLE_FLASH_LIFETIME_S = 0.15;
 export const MUZZLE_FLASH_SCALE = 0.6;
 export const MUZZLE_FLASH_TINT = 0xfff0a0;

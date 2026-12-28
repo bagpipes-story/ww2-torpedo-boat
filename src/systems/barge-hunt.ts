@@ -5,6 +5,7 @@
 // v0.10.1 IP1（ユーザーの実機の感想「射出元が艦の中心から全部出ているため不自然」）: 艇の砲の閃光と弾は艇の絵の砲座から（setGunMounts。world-enemies が 1 回）、大発の 13mm の曳光弾は大発の機銃の所から
 //   （閃光・音は今のまま無し）。世界の弾は今のまま中心から（systems/mount-shells・core/shell-muzzles）。
 import Phaser from 'phaser';
+import { FX_DEPTH } from '../config/fx-depth-config';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS, artImageScale } from '../config/game-config';
 import {
   BARGE_BEACHED_ALPHA,
@@ -14,7 +15,6 @@ import {
   GUN_HEAVY_TINT,
   GUN_SHELL_POOL_SIZE,
   GUN_SPLASH_POOL_SIZE,
-  GUN_SPLASH_SCALE_HIT,
   GUN_SPLASH_SCALE_MISS,
   GUN_TRACER_TINT,
   MG_SHELL_POOL_SIZE,
@@ -35,9 +35,10 @@ import { SeededRng } from '../core/rng';
 import { ShellMuzzles } from '../core/shell-muzzles';
 import type { ShoreBatteryParams } from '../core/shore-battery';
 import type { SmokeParams, SmokeState } from '../core/smoke';
-import { gunMountsForSprite, syncShellSprites, type ShellRetexture } from './mount-shells';
+import { dressTracers, gunMountsForSprite, syncShellSprites, type ShellRetexture } from './mount-shells';
 import { ShoreBattery } from './shore-battery';
 import { SplashPool } from './splash-pool';
+import { SHIP_LIGHT } from './ship-lights';
 
 /** 固定ステップで世界から読む部分（MissionWorld がそのまま満たす） */
 export interface BargeHuntView {
@@ -93,10 +94,10 @@ export class BargeHunt {
       const p = this.gunMuzzles.fire(this.pt, this.battery.shells, x, y, 0, this.boat); // 出たばかりの弾に砲座を当てた砲口（v0.10.1 IP1）
       this.flash.setPosition(p.x, p.y).setAlpha(1).setVisible(true);
       this.flashAge = 0;
-      this.splashes.muzzle(p.x, p.y, false); // 砲口の火花（v0.7.0 IP1b。見た目だけ）
+      this.splashes.muzzle(p.x, p.y, false, this.gunMuzzles.lastDeg, this.gunMuzzles.lastGun === 0 ? 40 : 20); // 砲口の火花（v0.7.0 IP1b。見た目だけ）
     },
     onHit: (i, group, x, y) => {
-      this.splashes.splash(x, y, true);
+      this.splashes.impact(x, y, true, group === 0 ? 40 : 20);
       if (hitBarge(this.flotilla, this.p, i, this.g.groups[group]!.damage)) this.sink(i);
     },
     onMiss: (x, y) => this.splashes.splash(x, y, false),
@@ -139,15 +140,16 @@ export class BargeHunt {
     this.magP = g.magazine ?? null;
     this.mag = this.magP ? createMagazine(this.magP) : null;
     this.check = { boat, boatHalfLengthM, boatHalfBeamM, detectOpenM: 0, smokeFactor: 1, smoke: null, smokeParams: null, flashM: 0, boatAfloat: true, dawn: false };
-    this.splashes = new SplashPool(scene, GUN_SPLASH_POOL_SIZE, GUN_SPLASH_SCALE_MISS, GUN_SPLASH_SCALE_HIT);
+    this.splashes = new SplashPool(scene, GUN_SPLASH_POOL_SIZE, GUN_SPLASH_SCALE_MISS);
     this.shown = new Uint8Array(p.count);
-    for (const b of this.flotilla.barges) this.sprites.push(scene.add.image(b.x, b.y, TEXTURE_KEYS.barge).setScale(artImageScale(TEXTURE_KEYS.barge)).setAngle(b.headingDeg).setDepth(DEPTH.destroyer).setVisible(false));
+    for (const b of this.flotilla.barges) this.sprites.push(scene.add.image(b.x, b.y, TEXTURE_KEYS.barge).setScale(artImageScale(TEXTURE_KEYS.barge)).setPipeline(SHIP_LIGHT).setAngle(b.headingDeg).setDepth(DEPTH.destroyer).setVisible(false));
     this.mgMuzzles = new ShellMuzzles(MG_SHELL_POOL_SIZE, this.sprites.length > 0 ? gunMountsForSprite(this.sprites[0]!, [p.gun], this.sprites.length) : null);
     this.gunTex = new Int8Array(GUN_SHELL_POOL_SIZE).fill(-1);
     for (let i = 0; i < GUN_SHELL_POOL_SIZE; i++) this.gunSprites.push(scene.add.image(0, 0, TEXTURE_KEYS.gunTracer).setScale(1 / RENDER_SCALE).setDepth(DEPTH.shell).setVisible(false));
+    dressTracers(this.gunSprites);
     for (let i = 0; i < MG_SHELL_POOL_SIZE; i++) this.mgSprites.push(scene.add.image(0, 0, TEXTURE_KEYS.gunTracer).setScale(1 / RENDER_SCALE).setTint(MG_TRACER_TINT).setDepth(DEPTH.shell).setVisible(false));
-    this.flash = scene.add.image(0, 0, TEXTURE_KEYS.muzzleFlash).setTint(GUN_TRACER_TINT).setScale(GUN_FLASH_SCALE / RENDER_SCALE).setDepth(DEPTH.effects).setVisible(false);
-    this.ring = scene.add.image(0, 0, TEXTURE_KEYS.explosionRing).setTint(TARGET_RING_TINT).setAlpha(TARGET_RING_ALPHA).setScale(TARGET_RING_SCALE / RENDER_SCALE).setDepth(DEPTH.effects).setVisible(false);
+    this.flash = scene.add.image(0, 0, TEXTURE_KEYS.muzzleFlash).setTint(GUN_TRACER_TINT).setScale(GUN_FLASH_SCALE / RENDER_SCALE).setDepth(FX_DEPTH.muzzle).setVisible(false);
+    this.ring = scene.add.image(0, 0, TEXTURE_KEYS.explosionRing).setTint(TARGET_RING_TINT).setAlpha(TARGET_RING_ALPHA).setScale(TARGET_RING_SCALE / RENDER_SCALE).setDepth(FX_DEPTH.mark).setVisible(false);
   }
 
   /** 艇の砲の砲座を付ける（v0.10.1 IP1。world-enemies が自艇の絵から 1 回。無ければ今のまま艇の中心から） */

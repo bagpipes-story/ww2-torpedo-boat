@@ -1,6 +1,6 @@
 // v0.10.4 S1（殴り込みの新しい艦の絵。S0 は扶桑型・最上・駆逐艦の絵で代用）: 戦艦 金剛型（1944 年の金剛・榛名）・大和型（1944 年 10 月の大和）・重巡 妙高型（1944 年）・
 // 軽巡 長良型（1944 年の阿武隈）・水上機母艦 日進（1942 年の竣工時。v0.10.4 S2c）の細部の置き方と、木甲板・防波堤・主砲塔の耳。骨組み（船体の輪郭・主砲塔の位置と向き・塔の足元・煙突・マスト）は ship-art-config の SHIP_ART_LAYOUTS、
-// 描き方は 13 任務の扶桑型・最上と同じ（assets/capital-plan・capital-paint・capital-detail-paint。読み口は assets/capital-kinds）。13 任務は読まない（殴り込みの戦闘の始めに 1 回＝assets/raid-ship-art）。
+// 描き方は 13 任務の扶桑型・最上と同じ（置き方 assets/capital-plan・立体の絵 assets/relief-*。読み口は assets/capital-kinds）。13 任務は読まない（殴り込みの戦闘の始めに 1 回＝assets/raid-ship-art）。
 // 位置は 1944 年の並び（資料は CHANGELOG の v0.10.4 S1。日進だけは 1942 年の竣工時の姿で、並びも位置も確度が低い推定＝CHANGELOG の v0.10.4 S2c）。ゲームの強さの値ではないので data/*.json には置かない。型だけを import する（実行時は何も import しない）。乱数なし。
 import type { CapitalDetail, TowerRow } from './capital-layout-config';
 

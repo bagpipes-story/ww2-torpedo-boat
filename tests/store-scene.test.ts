@@ -10,6 +10,7 @@ const log: string[] = [];
 let raidOpen = true;
 vi.mock('../src/systems/raid-entry', () => ({ raidIsOpen: () => raidOpen }));
 vi.mock('../src/systems/sortie-loadout', () => ({ rewardProgress: () => ({ done: 6, total: 13 }) }));
+vi.mock('../src/ui/store-label', () => ({ spreadLabels: () => undefined }));
 vi.mock('../src/assets/store-art-queue', () => ({ dropStoreTextures: () => log.push('drop') }));
 class FakeView {
   static all: FakeView[] = [];

@@ -10,6 +10,7 @@
 // v0.10.3: 出撃の値の gear（殴り込みで効く艇の装備。ユーザーの決め U1）を data の写しに当ててから夜を組む（config/raid-loadout。無ければ base そのもの＝世界は 1 ビットも同じ）。
 //   ?debug&raid の直行は &custom=<品の id>|all（任務の ?debug&custom と同じ語）で当てる。
 import Phaser from 'phaser';
+import { ensureScreenArt } from '../assets/fx-art-queue';
 import { CAMERA_FOLLOW_LERP, DEBUG_CUSTOM_ALL, DEBUG_CUSTOM_ITEMS, REGISTRY_KEY_DATA, REGISTRY_KEY_INPUT, RENDER_SCALE, SCENE_KEYS, sortieSeed } from '../config/game-config';
 import { DEBUG_RAID_AIRNOW, DEBUG_RAID_DOCTRINE, DEBUG_RAID_FORCE, DEBUG_RAID_NOAIR, DEBUG_RAID_SEED, DEBUG_RAID_STAGE, DEBUG_RAID_TIERS } from '../config/debug-raid';
 import { getGameData, type GameData } from '../config/game-data';
@@ -17,7 +18,7 @@ import { raidDataNoAir, validateRaid } from '../config/raid-data';
 import { raidEffectiveGear, raidSortieData, raidUpgradeIds } from '../config/raid-loadout';
 import { getRaidAllyCatalogue } from '../config/raid-store-data';
 import { getStoreCatalogue } from '../config/store-data';
-import { RAID_ENEMY_TORPEDO_TINT, RAID_ENEMY_WAKE_ALPHA_FACTOR, RAID_ENEMY_WAKE_DOT_POOL, RAID_ZOOM_MIN } from '../config/raid-art-config';
+import { RAID_ENEMY_TORPEDO_TINT, RAID_ENEMY_WAKE_ALPHA_FACTOR, RAID_ZOOM_MIN } from '../config/raid-art-config';
 import { REGISTRY_KEY_RAID, REGISTRY_KEY_RAID_CAM } from '../config/raid-hud-config';
 import { CAMERA_LOOK_AHEAD_M, ZOOM_LERP } from '../config/ui-config';
 import { startMissionInput, type InputState } from '../core/input-state';
@@ -28,6 +29,7 @@ import { clamp, degToRad } from '../core/units';
 import { drawSea } from '../entities/sea';
 import { ensureRaidTextures } from '../assets/raid-ship-art';
 import { RAID_REQ_MENU, RAID_REQ_NEXT, RAID_REQ_NONE, RAID_REQ_RETRY, RAID_REQ_TITLE, RaidBattle } from '../systems/raid-battle';
+import { AircraftFx } from '../systems/aircraft-fx';
 import { RaidAirView } from '../systems/raid-air-view';
 import { RaidArt } from '../systems/raid-art';
 import { RaidBoatsView } from '../systems/raid-boats-view';
@@ -67,6 +69,8 @@ export class RaidScene extends Phaser.Scene {
   private air?: RaidAirView;
   /** v0.13.1 S2（U-A20）: 水上機母艦のブラックキャットの絵（水上機母艦のいない夜は作らない） */
   private cats?: RaidCatView;
+  /** 飛ぶ機の光と海の影（絵だけ） */
+  private planes?: AircraftFx;
   private sea?: Phaser.GameObjects.Graphics;
   private readonly cam: RaidCamView = { headingDeg: 0, cameraZoom: 1, centerX: 0, centerY: 0 };
   /** カメラが追う点（戦闘の anchor を毎フレーム写す。startFollow の的） */
@@ -94,6 +98,7 @@ export class RaidScene extends Phaser.Scene {
   }
 
   create(): void {
+    ensureScreenArt(this.game); // 海と艦艇の絵の残り（ふつうは Title の間に済んでいる）
     const base = (this.data0 = getGameData(this.registry, REGISTRY_KEY_DATA));
     const r0 = this.raidStart;
     // 殴り込みで効く艇の装備と駆逐艦の補強だけを当てた写し（v0.10.3。?debug の all は品の表の全部）
@@ -115,7 +120,7 @@ export class RaidScene extends Phaser.Scene {
     this.boats = new RaidBoatsView(this, w);
     this.flag = new RaidFlagLabel(this, w, this.ships.hulls[0]);
     this.torps = new RaidTorpedoView(this, w);
-    this.enemyTorps = new RaidTorpedoView(this, w, w.enemyTorpedoes, RAID_ENEMY_TORPEDO_TINT, RAID_ENEMY_WAKE_ALPHA_FACTOR, w.enemyTorpedoes.length > 0 ? RAID_ENEMY_WAKE_DOT_POOL : 0);
+    this.enemyTorps = new RaidTorpedoView(this, w, w.enemyTorpedoes, RAID_ENEMY_TORPEDO_TINT, RAID_ENEMY_WAKE_ALPHA_FACTOR);
     this.mg = new RaidMgView(this, w, data, this.boats.imgs[0] ?? null); // 曳光弾は艇の絵の銃座から（v0.10.1 IP1）
     this.art = new RaidArt(this, w, { hulls: this.ships.hulls, allyHulls: this.ships.allyHulls, boatImgs: this.boats.imgs }, this.battle.anchor);
     this.battle.fx.out = this.art;
@@ -126,6 +131,7 @@ export class RaidScene extends Phaser.Scene {
       this.cats = new RaidCatView(this, w, this.art, data.hitRateModel.world.sprite_scale); // v0.13.1 S2: ブラックキャット・落下傘の照明弾・爆弾の水柱
       this.battle.fx.catOut = this.cats;
     }
+    this.planes = new AircraftFx(this);
     if (DEBUG_RAID_AIRNOW && w.air !== null) for (const o of w.air.sorties) o.check.forceTrigger = true; // ?debug&raid の &airnow: 哨戒点を待たずに航跡へ寄る
 
     const world = data.hitRateModel.world;
@@ -148,6 +154,7 @@ export class RaidScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scene.stop(SCENE_KEYS.raidHud);
       this.air?.destroy();
+      this.planes?.destroy();
       this.cats?.destroy();
       this.art?.destroy();
       this.ships?.destroy();
@@ -159,6 +166,7 @@ export class RaidScene extends Phaser.Scene {
       this.sea?.destroy();
       this.air = undefined;
       this.cats = undefined;
+      this.planes = undefined;
       this.art = undefined;
       this.ships = undefined;
       this.boats = undefined;
@@ -193,6 +201,7 @@ export class RaidScene extends Phaser.Scene {
     this.art!.update(realDt);
     this.air!.update();
     this.cats?.update();
+    this.planes!.update();
     this.follow.set(b.anchor.x, b.anchor.y);
     this.updateZoom();
     this.updateLookAhead();

@@ -28,11 +28,75 @@ export interface StoreLabelOpts {
   lineH?: number;
 }
 
+/** 字の寸法（基線の高さなど）は太さと大きさごとに 1 回だけ測る: Phaser は Text を作る度に測り直す（80〜90 の字のある画面を開く瞬間に効く） */
+const METRICS = new Map<number, Phaser.Types.GameObjects.Text.TextMetrics>();
+
+/** 初めて開く画面で、開いた瞬間に描く字の数と、その後の 1 コマに描く字の数 */
+const FIRST_DRAWS = 6;
+const FRAME_DRAWS = 12;
+/** このコマにまだ描ける字の数（ふだんは限りなし）と、寸法だけ決めて字の絵を後のコマに回した物 */
+let room = Infinity;
+let late: StoreText[] = [];
+const OPENED = new Set<string>();
+
+/**
+ * 画面を初めて開く時だけ、字の絵を何コマかに分けて描く（60〜80 の字を 1 コマで描いて GPU へ上げると、開いた瞬間に止まる）。寸法はその場で決めるので並びは同じ。
+ * 2 回目から（交換の後の作り直し・タブ・戻った時）は今までどおり同じコマに全部描く＝ちらつかない。name は画面とタブの名
+ */
+export function spreadLabels(scene: Phaser.Scene, name: string): void {
+  if (OPENED.has(name)) return;
+  OPENED.add(name);
+  room = FIRST_DRAWS;
+  late = [];
+  let opening = true; // 作ったコマの preupdate は数えない
+  const stop = (): void => {
+    scene.events.off('preupdate', step);
+    scene.events.off('shutdown', stop);
+    room = Infinity;
+    late = [];
+  };
+  const step = (): void => {
+    if (opening) { opening = false; return; }
+    room = FRAME_DRAWS;
+    while (late.length > 0 && room > 0) late.shift()!.draw();
+    if (late.length === 0) stop();
+  };
+  scene.events.on('preupdate', step);
+  scene.events.once('shutdown', stop);
+}
+
 /** 空の間は描かない Text（作る時に空の字を描かず、余白・揃え・行の送りを決めてから 1 回だけ描く） */
 class StoreText extends Phaser.GameObjects.Text {
+  /** 字の絵を後のコマへ回した（寸法はもう決まっている） */
+  private due = false;
+
   override updateText(): this {
-    if (this.text !== '') super.updateText();
+    if (this.text === '') return this;
+    if (this.due || room <= 0) {
+      this.measure();
+      if (!this.due) late.push(this);
+      this.due = true;
+      return this;
+    }
+    room--;
+    super.updateText();
     return this;
+  }
+  override willRender(camera: Phaser.Cameras.Scene2D.Camera): boolean {
+    return !this.due && super.willRender(camera);
+  }
+  draw(): void {
+    if (!this.due || !this.scene) return; // 描く前に消えた
+    this.due = false;
+    this.updateText();
+  }
+  /** Phaser の updateText の寸法の所だけ（幅の決めと折り返しはここでは使わない） */
+  private measure(): void {
+    this.style.syncFont(this.canvas, this.context);
+    const size = Phaser.GameObjects.GetTextSize(this, this.style.getTextMetrics(), this.text.split('\n')) as { width: number; height: number };
+    this.width = size.width + PAD.left + PAD.right;
+    this.height = size.height + PAD.top + PAD.bottom;
+    this.updateDisplayOrigin();
   }
 }
 
@@ -124,13 +188,17 @@ export class StoreLabel {
   /** 初めての字: 余白・揃え・行の送りを決めてから 1 回だけ描く */
   private make(): void {
     const { px, o } = this;
+    const kind = px * 2 + (o.bold ? 1 : 0);
+    const known = METRICS.get(kind);
     const t = new StoreText(this.scene, this.x, this.y, '', {
       ...hudTextStyle(px, this.c),
+      ...(known ? { metrics: known } : {}),
       ...(o.bold ? { fontStyle: 'bold' } : {}),
       ...(o.flat ? {} : { shadow: { offsetX: 0, offsetY: RENDER_SCALE, blur: (o.blur ?? 5) * RENDER_SCALE, color: 'rgba(0,0,0,0.85)', stroke: false, fill: true } }),
     });
     Object.assign(t.padding, PAD);
     const m = t.style.getTextMetrics();
+    if (!known) METRICS.set(kind, m);
     if (o.lineH !== undefined) t.lineSpacing = o.lineH - m.fontSize;
     t.style.align = this.align;
     this.ay = PAD.top + Math.round(m.ascent);

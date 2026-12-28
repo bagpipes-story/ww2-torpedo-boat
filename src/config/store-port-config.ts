@@ -145,7 +145,7 @@ export function portActionRect(W: number): StageRect {
 
 /** 改装の道の札（艦級 5 つ。間に矢印・水上機母艦の前は「か」） */
 export const PORT_PATH = {
-  y: 608, h: 96, namePx: 20, nameDx: 10, nameDy: 15, levelPx: 16, levelDx: 9, shipDy: 46, stripDy: 68, stripH: 28, stripPx: 18, orPx: [16, 18], arrow: [8, 11], notchW: 18, notchH: 8, dotR: 5, shipPad: 24, shipSpanM: 226.5, laterA: 0.5, nextA: 0.88,
+  y: 608, h: 96, namePx: 20, nameDx: 10, nameDy: 15, levelPx: 16, levelDx: 9, shipDy: 46, stripDy: 68, stripH: 28, stripPx: 18, orPx: [16, 18], arrow: [8, 11], notchW: 18, notchH: 8, dotR: 5, shipPad: 24, shipSpanM: 226.5, laterA: 0.66, nextA: 1,
 } as const;
 export function portPathGap(W: number): number {
   return portWide(W) ? 34 : 24;

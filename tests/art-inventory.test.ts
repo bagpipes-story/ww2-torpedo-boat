@@ -73,7 +73,7 @@ const PLANNED_NEW: Readonly<Record<string, 'redraw-new' | 'fx'>> = {
   // v0.10.4 S1: 殴り込みの戦艦 金剛型・大和型・重巡 妙高型・軽巡 長良型（assets/raid-ship-art が戦闘の始めに 1 回ずつ＝Boot は作らない）。鍵は ship-art-config の表だけ
   'tex-battleship-kongo': 'redraw-new', 'tex-battleship-yamato': 'redraw-new', 'tex-cruiser-myoko': 'redraw-new', 'tex-cruiser-nagara': 'redraw-new',
   'tex-tender-nisshin': 'redraw-new', // v0.10.4 S2c: 殴り込みの 10 面の水上機母艦 日進（新しい形 'nisshin'）。鍵は ship-art-config の表だけ
-  'tex-splash': 'fx', 'tex-muzzle-flash': 'fx', 'tex-fireball': 'fx', 'tex-flame': 'fx', 'tex-wake-boat': 'fx', 'tex-wake-ship': 'fx', 'tex-wake-puff': 'fx',
+  'tex-muzzle-flash': 'fx',
   'tex-sea-tile': 'fx', 'tex-dawn-glow': 'fx', 'tex-glint': 'fx', 'tex-coast-strip': 'fx',
   'tex-oil-slick': 'fx', // S4（spec の D2 の外。沈没の油の輪が水柱の絵の流用で星形に見えた＝独立の見え方の検査の指摘）
   'tex-spark': 'fx', 'tex-shockwave': 'fx', // IP1b（U3「もっと派手な演出」: 火花・水滴と水面の衝撃波）
@@ -254,9 +254,9 @@ function worldOrigins(): Record<string, string[]> {
 
 describe('世界の絵の原点（setOrigin）は鍵ごとに今のまま', () => {
   const o = worldOrigins();
-  it('探照灯は光源 (0.5, 1)（敵の駆逐艦・卯月）、爆撃進路の線（tex-tracer を伸ばす）は (0, 0.5)、卯月の扇は扇の形の原点', () => {
+  it('探照灯は光源 (0.5, 1)（敵の駆逐艦・卯月）、爆撃進路の線（tex-tracer を伸ばす。v0.13.16 から線だけの絵＝曳光弾は光の尾 tex-tracer-glow）は (0, 0.5)、卯月の扇は扇の形の原点', () => {
     expect(o['searchlight']).toEqual(['0.5, 1']);
-    expect(o['tracer']).toEqual(['0, 0.5', 'default']);
+    expect(o['tracer']).toEqual(['0, 0.5']);
     expect(o['allyFan']).toEqual(['fan.originX, fan.originY']);
   });
   it('描き直すほかの絵（艇・艦・大発・米PT・魚雷・機・星弾・煙幕）は中央（setOrigin なし）', () => {

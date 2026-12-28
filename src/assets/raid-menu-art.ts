@@ -11,10 +11,9 @@ import { shipArtKey } from '../config/ship-art-config';
 import type { RaidTierId } from '../core/raid-refit';
 import type { FleetPlan, LaneCurve } from '../ui/raid-menu-plan';
 import { raidWaveBadges } from '../ui/raid-menu-waves';
-import { ensureAllyTierTextures } from './ally-tier-art';
 import { generateDestroyerTexture } from './destroyer-art';
 import { storeKey, storePiece, storeTogether, type StoreArtPiece } from './store-art-queue';
-import { ALLY_TINT, PATH_ART_K, SHIP_PAD, layDown, source, tierSize } from './store-path-paint';
+import { ALLY_TINT, PATH_ART_K, SHIP_LOOK, SHIP_PAD, layDown, shipWait, source, tierPiece, tierSize } from './store-path-paint';
 import { glow, rgba } from './store-pen';
 
 type Ctx = CanvasRenderingContext2D;
@@ -28,24 +27,22 @@ export function enemyPiece(scene: Phaser.Scene, data: GameData, enemyId: string,
   const key = shipArtKey(enemyId);
   const sprite = data.hitRateModel.world.sprite_scale;
   const p = storePiece(scene, `rm-ship-${enemyId}`, len + 2 * SHIP_PAD, beam + 2 * SHIP_PAD, PATH_ART_K, (c) => [() => layDown(c, source(scene, key), len, beam, PATH_ART_K, null)]);
-  if (p.jobs.length === 0) return p;
-  return { key: p.key, jobs: [() => { if (!scene.textures.exists(key)) generateDestroyerTexture(scene, { lengthUnits: r.length_m * sprite, beamUnits: r.beam_m * sprite }, key); }, ...p.jobs] };
+  return { ...p, wait: shipWait(scene, key, () => generateDestroyerTexture(scene, { lengthUnits: r.length_m * sprite, beamUnits: r.beam_m * sprite }, key)) };
 }
 /** ドックの札の友軍艦（どの級も同じ縮尺＝改装で大きくなるのが見える） */
 export function dockShipPiece(scene: Phaser.Scene, data: GameData, t: RaidTierId, W: number): StoreArtPiece {
   const { lengthM, beamM } = tierSize(data, t);
   const k = raidMenuDockShipK(W);
-  return storePiece(scene, `rm-ally-${t}`, lengthM * k + 2 * SHIP_PAD, beamM * k + 2 * SHIP_PAD, PATH_ART_K, (c) => [() => {
-    ensureAllyTierTextures(scene, data, [t]);
-    layDown(c, source(scene, allyTierTextureKey(t)), lengthM * k, beamM * k, PATH_ART_K, null);
-  }]);
+  const p = storePiece(scene, `rm-ally-${t}`, lengthM * k + 2 * SHIP_PAD, beamM * k + 2 * SHIP_PAD, PATH_ART_K, (c) => [() => layDown(c, source(scene, allyTierTextureKey(t)), lengthM * k, beamM * k, PATH_ART_K, null, SHIP_LOOK.path)]);
+  return { ...p, wait: tierPiece(scene, data, t).wait };
 }
 /** 魚雷艇 1 隻（艇首は左。隊の札と、線の上を走る艇） */
 export function menuBoatPiece(scene: Phaser.Scene, data: GameData): StoreArtPiece {
   const len = RAID_MENU_BERTH.boatLen;
-  const src = source(scene, boatTextureKey(getRaidRules(data).player.boatId));
+  const key = boatTextureKey(getRaidRules(data).player.boatId);
+  const src = source(scene, key);
   const beam = (len * src.width) / src.height;
-  return storePiece(scene, 'rm-pt', len + 2 * SHIP_PAD, beam + 2 * SHIP_PAD, PATH_ART_K, (c) => [() => layDown(c, src, len, beam, PATH_ART_K, ALLY_TINT)]);
+  return { ...storePiece(scene, 'rm-pt', len + 2 * SHIP_PAD, beam + 2 * SHIP_PAD, PATH_ART_K, (c) => [() => layDown(c, src, len, beam, PATH_ART_K, ALLY_TINT)]), wait: shipWait(scene, key, () => undefined) };
 }
 
 // ---- 暗がり（1 枚を画面に伸ばす） ----
@@ -88,9 +85,12 @@ export function smokePiece(scene: Phaser.Scene): StoreArtPiece {
   return storePiece(scene, 'rm-smoke', SMOKE_W, SMOKE_H, PATH_ART_K, (c) => [() => smokeBank(c, 16, SMOKE_W - 16, SMOKE_H / 2, 19, 19, 0.6)]);
 }
 
+/** 敵の印の色（戦闘の艦の素材の色から: 舷・甲板・影・縁・砲塔・艦橋）と、砲塔の点 [中心から艦尾への割合, 砲身の向き（1 は艦首）] */
+const GLYPH_ENEMY = { lit: 0xa34644, deck: 0x74292f, dark: 0x42151c, rim: 0xe87c6a, gun: 0xf4b4a0, house: 0xc97464, guns: [[-0.27, 1], [-0.13, 1], [0.24, -1], [0.38, -1]] } as const;
 // ---- 方針の印（敵は赤い船の形・味方の矢は青・陽動は琥珀） ----
 const { glyphW: GW, glyphH: GH } = RAID_MENU_DOCTRINE;
-const hull = (c: Ctx, x: number, y: number, l: number, b: number): void => {
+/** 船の形（艦首は左） */
+const hullPath = (c: Ctx, x: number, y: number, l: number, b: number): void => {
   c.beginPath();
   c.moveTo(x - l / 2, y);
   c.quadraticCurveTo(x - l * 0.28, y - b / 2, x, y - b / 2);
@@ -98,8 +98,43 @@ const hull = (c: Ctx, x: number, y: number, l: number, b: number): void => {
   c.quadraticCurveTo(x + l / 2, y, x + l * 0.42, y + b / 2);
   c.lineTo(x, y + b / 2);
   c.quadraticCurveTo(x - l * 0.28, y + b / 2, x - l / 2, y);
-  c.fill();
 };
+/** 敵の艦の小さな印（上の図の艦と同じ見せ方: 暗い深紅の甲板・明るい縁・一番明るい砲塔。印の大きさで読めるように砲塔は点で） */
+function enemyGlyph(c: Ctx, x: number, y: number, l: number, b: number): void {
+  const E = GLYPH_ENEMY;
+  c.fillStyle = 'rgba(0,3,8,0.55)';
+  hullPath(c, x + 1, y + 1.6, l, b);
+  c.fill();
+  const g = c.createLinearGradient(0, y - b / 2, 0, y + b / 2);
+  g.addColorStop(0, rgba(E.lit, 1));
+  g.addColorStop(0.5, rgba(E.deck, 1));
+  g.addColorStop(1, rgba(E.dark, 1));
+  c.fillStyle = g;
+  hullPath(c, x, y, l, b);
+  c.fill();
+  c.strokeStyle = rgba(E.rim, 1);
+  c.lineWidth = 1.1;
+  c.lineJoin = 'round';
+  c.stroke();
+  c.lineCap = 'butt';
+  for (const [t, dir] of E.guns) {
+    const gx = x + t * l;
+    c.strokeStyle = rgba(E.gun, 0.95);
+    c.lineWidth = 0.9;
+    for (const s of [-0.75, 0.75]) {
+      c.beginPath();
+      c.moveTo(gx, y + s);
+      c.lineTo(gx - dir * 5.2, y + s);
+      c.stroke();
+    }
+    c.fillStyle = rgba(E.gun, 1);
+    c.beginPath();
+    c.arc(gx, y, 1.9, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.fillStyle = rgba(E.house, 1);
+  c.fillRect(x - 0.02 * l, y - 1.7, 0.17 * l, 3.4);
+}
 /** 矢（点の並びを滑らかにつなぎ、終わりに矢じり） */
 function arrow(c: Ctx, p: readonly (readonly [number, number])[], color: number, w = 3): void {
   c.strokeStyle = c.fillStyle = rgba(color, 1);
@@ -167,8 +202,7 @@ const GLYPH: readonly ((c: Ctx) => void)[] = [
 export const doctrineRef = (d: number): StoreArtPiece => ({ key: storeKey(`rm-doc-${d}`), jobs: [] });
 export function doctrinePieces(scene: Phaser.Scene): StoreArtPiece[] {
   return storeTogether(GLYPH.map((paint, d) => storePiece(scene, `rm-doc-${d}`, GW, GH, PATH_ART_K, (c) => [() => {
-    c.fillStyle = rgba(L.enemy, 1);
-    hull(c, 37, GLYPH_HULL_Y[d]!, 40, 10);
+    enemyGlyph(c, 37, GLYPH_HULL_Y[d]!, 42, 11);
     paint(c);
   }])));
 }

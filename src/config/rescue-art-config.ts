@@ -16,12 +16,17 @@ export const RESCUE_TEX_DENSITY = 2;
 /** 生存者の群の絵: 一辺（単位）・人数の上限（これより多い群はこの数で描く）・人の救命胴衣と頭の半径・その下の泡の半径と濃さ・群の周りの波立ちの半径と濃さ・人の置き方（中心からの単位。多い順に足す） */
 export const SURVIVOR_TEX_UNITS = 44;
 export const SURVIVOR_HEADS_MAX = 8;
-export const SURVIVOR_VEST_R = 2.8;
-export const SURVIVOR_HEAD_R = 1.2;
-export const SURVIVOR_FOAM_R = 4;
-export const SURVIVOR_FOAM_ALPHA = 0.35;
-export const SURVIVOR_RIPPLE_R = 20;
+export const SURVIVOR_VEST_R = 2.7;
+export const SURVIVOR_HEAD_R = 1.3;
+export const SURVIVOR_FOAM_R = 5.2;
+export const SURVIVOR_FOAM_ALPHA = 0.42;
+export const SURVIVOR_RIPPLE_R = 21;
 export const SURVIVOR_RIPPLE_ALPHA = 0.16;
+/** 人ごとの向き（度。決まった表＝いつも同じ絵）と、浮き輪（カーリー筏）を足す人数（この数以上の群は中央に筏と、それにつかまる人） */
+export const SURVIVOR_TURNS: readonly number[] = [20, -70, 130, 200, -20, 80, -120, 35];
+export const SURVIVOR_RAFT_FROM = 5;
+export const SURVIVOR_SKIN_COLOR = 0xd9a27a;
+export const SURVIVOR_RAFT_COLOR = 0xb9b39c;
 export const SURVIVOR_SPOTS: readonly (readonly [number, number])[] = [[0, 0], [7, -3], [-6, 4], [3, 8], [-4, -8], [11, 5], [-11, -2], [6, -11]];
 export const SURVIVOR_VEST_COLOR = 0xff9a3c;
 export const SURVIVOR_HEAD_COLOR = 0x5a3a28;
@@ -30,14 +35,13 @@ export const SURVIVOR_LABEL_DY = 24;
 export const SURVIVOR_LABEL_FONT_PX = 22;
 export const SURVIVOR_LABEL_COLOR = '#ffd9b0';
 
-/** 機雷（見えた物だけ）: 一辺（単位）・球の半径・角の数と長さ・赤い警告の輪の半径と線と濃さ・色 */
+/** 機雷（見えた物だけ）: 一辺（単位）・球の半径・角の数と長さ・赤い警告の光が一番濃い半径と濃さ・色 */
 export const MINE_TEX_UNITS = 44;
 export const MINE_BALL_R = 7;
-export const MINE_HORNS = 5;
+export const MINE_HORNS = 6;
 export const MINE_HORN_UNITS = 2.8;
 export const MINE_RING_R = 19;
-export const MINE_RING_LINE = 2.6;
-export const MINE_RING_ALPHA = 0.85;
+export const MINE_RING_ALPHA = 0.72;
 export const MINE_BALL_COLOR = 0x3b3330;
 export const MINE_RIM_COLOR = 0x8a7a70;
 export const MINE_RING_COLOR = 0xff5a4a;
@@ -51,10 +55,19 @@ export const BUOY_GREEN = 0x3fa15a;
 export const BUOY_SPACING_M = 420;
 export const BUOY_MAX = 24;
 export const BUOY_INSET_M = 10;
+/** 引いた画面でのブイの白い輪の直径の下限（論理の px。見張りで点にしぼまない） */
+export const BUOY_MIN_PX = 12.5;
 
-/** 水路の帯（任務の開始に 1 回描く Graphics）の薄い色: 色と濃さ。機雷原の区画の赤い色は v0.8.5 IP1 で消した（区画を描かない。ユーザー「わざわざ赤くエリアを示さなくていい」） */
+/** 水路の帯（systems/lane-view）の薄い色: 色と濃さ。機雷原の区画の赤い色は v0.8.5 IP1 で消した（区画を描かない。ユーザー「わざわざ赤くエリアを示さなくていい」） */
 export const LANE_FILL_COLOR = 0xbfe6ff;
-export const LANE_FILL_ALPHA = 0.07;
+export const LANE_FILL_ALPHA = 0.12;
+/** 縁の消えていく幅 m（水路の本当の広さの内側） */
+export const LANE_SOFT_M = 12;
+/** 両縁に沿うやわらかい光の筋（どこまでが掃海済みか、引いた画面でも分かる）: 幅 m と画面での最小の幅 px・色・山の濃さ */
+export const LANE_LINE_M = 17;
+export const LANE_LINE_PX = 11;
+export const LANE_LINE_COLOR = 0xd8efff;
+export const LANE_LINE_ALPHA = 0.27;
 
 /** フィッチ: 輪の色（味方の青）と濃さ・艦名の字の大きさ・色・艦の下へのずれ（単位） */
 export const FITCH_RING_COLOR = 0x9ad0ff;
@@ -83,8 +96,6 @@ export const FRIENDLY_LABEL_MERGE_M = 120;
 
 /**
  * 210 mm の砲台の見せ方（v0.8.5 IP5。実機 2 回目「沿岸砲もきちんと描画してください」。systems/shore-guns → systems/shore-battery の artScale）: 絵・砲・砲身・反動・閃光の倍率
- * （us_03 の 75 mm の絵 120 m → 約 190 m。位置は data のまま＝岸の線から陸へ inland_m 600 m）と、砲台の後ろ（南）へ足す陸の幅 m（data の coast.land_m 600 m の陸の端に砲台が載り、
- * 絵の南の半分が陸の外＝背景の色に出ていた。陸の塗りを砲台の y ＋ この幅まで伸ばす。見た目だけ）
+ * （us_03 の 75 mm の絵 120 m → 約 190 m。位置は data のまま＝岸の線から陸へ inland_m 600 m。砲台の後ろまで陸が続くのは陸の塗りの奥行き＝sea-art-config の LAND_BEYOND.depthM）
  */
 export const SHORE_GUNS_ART_SCALE = 1.6;
-export const SHORE_GUNS_LAND_PAD_M = 500;

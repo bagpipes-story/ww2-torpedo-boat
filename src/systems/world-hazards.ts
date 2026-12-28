@@ -38,7 +38,8 @@ export function buildHazards(
   /** 僚艇（要人）への命中（被害 HP と位置。乱数は引かない） */
   escortHit: (damage: number, x: number, y: number) => void,
 ): Hazards {
-  const splash = (x: number, y: number, h: boolean): void => splashes.splash(x, y, h);
+  // 空からの物の外れ: h は爆弾（白い水柱）・ほかは掃射（細い飛沫）
+  const splash = (x: number, y: number, h: boolean): void => (h ? splashes.bomb(x, y) : splashes.splash(x, y, false));
   const fp = s.friendly;
   const friendlyRng = new SeededRng((seed + 2) >>> 0);
   const sp = s.seaplane;

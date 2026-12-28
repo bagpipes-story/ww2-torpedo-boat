@@ -10,7 +10,7 @@ import { CONVOY_LANDING_MARK_LABEL_OFFSET_M, CONVOY_LANDING_MARK_WIDTH } from '.
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS, artImageScale } from '../config/game-config';
 import { COAST_LABEL_FONT_PX, COAST_MARKER_COLOR, COAST_MARKER_TEXT_COLOR } from '../config/hunt-config';
 import { LANDING_MARK_HALF_M, LANDING_STATUS_DY_M, LANDING_STATUS_FONT_PX, LANDING_SUNK_TEXT_COLOR, LANDING_TEXT_HYST_PX } from '../config/landing-config';
-import { ESCORT_LABEL_FONT_PX, ESCORT_LABEL_OFFSET_M, ESCORT_TEXT_COLOR, HUD_COLOR_WARN, SINK_DURATION_MS, SINK_SCALE_TO, SINK_TILT_DEG, hudTextStyle } from '../config/ui-config';
+import { ESCORT_LABEL_FONT_PX, ESCORT_LABEL_OFFSET_M, ESCORT_TEXT_COLOR, HUD_COLOR_WARN, SINK_DURATION_MS, SINK_SCALE_TO, SINK_TILT_DEG, hudMarkStyle, hudTextStyle } from '../config/ui-config';
 import type { SeaBounds } from '../core/boat-motion';
 import type { LandingState, LandingWakes } from '../core/landing';
 import type { LandingParams } from '../core/landing-data';
@@ -21,6 +21,7 @@ import {
   SHIP_TEXT_ABOVE, SHIP_TEXT_BELOW, SHIP_TEXT_HIDDEN, SHIP_TONE_SUNK, SHIP_TONE_WARN, allyMarkLabelShown, allyShipLabelYs, allyShipLabelYsBelow, allyShipStatusKey, allyShipStatusText, allyShipStatusTextEn, allyShipStatusTone, allyShipTextPlace, landingMarkX,
 } from '../ui/ally-ship-view';
 import type { ScreenRect } from '../ui/landing-markers';
+import { SHIP_LIGHT } from '../systems/ship-lights';
 
 export class AllyShip {
   /** 船体の絵（v0.13.1 IP6 から systems/ship-damage-fx が読む） */
@@ -51,7 +52,7 @@ export class AllyShip {
     /** 字が重なってはいけない HUD の矩形（論理 px。ui/landing-markers の landingHudRects） */
     private readonly hud: readonly ScreenRect[],
   ) {
-    this.sprite = scene.add.image(p.x, p.y, TEXTURE_KEYS.transportFriendly).setScale(artImageScale(TEXTURE_KEYS.transportFriendly)).setAngle(p.headingDeg).setDepth(DEPTH.destroyer);
+    this.sprite = scene.add.image(p.x, p.y, TEXTURE_KEYS.transportFriendly).setScale(artImageScale(TEXTURE_KEYS.transportFriendly)).setPipeline(SHIP_LIGHT).setAngle(p.headingDeg).setDepth(DEPTH.destroyer);
     // ラベルは回った絵の外接の箱の上、状態の行はその上（艇首の向きで決まる。動かないので 1 回だけ。R14 A6: 泊地は南の縁から 240 m で、カメラは北の自艇を追うので、
     // 下に置いた字は画面の外か右下の兵装・速力の HUD の下に入った）
     const h = degToRad(p.headingDeg);
@@ -60,8 +61,8 @@ export class AllyShip {
     this.x = p.x;
     this.above = ys;
     this.below = allyShipLabelYsBelow(p.y, halfY, ESCORT_LABEL_OFFSET_M, LANDING_STATUS_DY_M);
-    this.label = scene.add.text(p.x, ys.labelY, isEn() ? landingNameEn(p.labelJa) : p.labelJa, hudTextStyle(ESCORT_LABEL_FONT_PX, ESCORT_TEXT_COLOR)).setOrigin(0.5, 1).setDepth(DEPTH.destroyer);
-    this.status = scene.add.text(p.x, ys.statusY, '', hudTextStyle(LANDING_STATUS_FONT_PX, ESCORT_TEXT_COLOR)).setOrigin(0.5, 1).setDepth(DEPTH.destroyer);
+    this.label = scene.add.text(p.x, ys.labelY, isEn() ? landingNameEn(p.labelJa) : p.labelJa, hudMarkStyle(ESCORT_LABEL_FONT_PX, ESCORT_TEXT_COLOR)).setOrigin(0.5, 1).setDepth(DEPTH.destroyer);
+    this.status = scene.add.text(p.x, ys.statusY, '', hudMarkStyle(LANDING_STATUS_FONT_PX, ESCORT_TEXT_COLOR)).setOrigin(0.5, 1).setDepth(DEPTH.destroyer);
     // 揚陸地点: 艇首の先が浜の線（海域の南の縁）に届く点を中心に砂色の帯、陸の側にラベル（jp_01 の「上陸地点」と同じ帯の太さ・字・下げ）。ラベルは帯の西の端の外に右揃え
     // （jp_04 の出発点と帰投の輪は西＝画面の真ん中の側。帯の真ん中の下だと出発の画面で右下の兵装のボタンの下に入った。jp_01 のレビュー ux-4 と同じ考え）
     const shoreY = bounds.height;

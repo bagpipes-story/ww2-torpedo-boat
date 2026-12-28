@@ -6,6 +6,7 @@
 // v0.6.6（隼艇の 25mm。jp_01 のハード）: 任意の見た目 PtGunLook（系列 seed+22・曳光弾と閃光の色・標的の輪なし）と updateVisuals の shown（偽なら曳光弾・閃光・輪を隠す＝隼艇の絵が見えない間）。既定は自艇の砲のまま。
 // v0.10.1 IP1（ユーザーの実機の感想「射出元が艦の中心から全部出ているため不自然」）: 閃光と曳光弾は艇の絵の銃座から（setMounts で 1 回。自艇は world-enemies・隼艇は systems/gunboat）。
 import Phaser from 'phaser';
+import { FX_DEPTH } from '../config/fx-depth-config';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
 import { GUN_FLASH_LIFETIME_S, GUN_FLASH_SCALE, GUN_TRACER_TINT, TARGET_RING_ALPHA, TARGET_RING_SCALE, TARGET_RING_TINT } from '../config/hunt-config';
 import { PT_GUN_SHELL_POOL_SIZE } from '../config/pt-config';
@@ -17,7 +18,7 @@ import { hitPt } from '../core/pt-damage';
 import { createPtGun, stepPtGun, type PtGunState } from '../core/pt-gun';
 import { SeededRng } from '../core/rng';
 import { ShellMuzzles } from '../core/shell-muzzles';
-import { syncShellSprites } from './mount-shells';
+import { dressTracers, syncShellSprites } from './mount-shells';
 import type { SplashPool } from './splash-pool';
 
 /** 砲の見た目と乱数の系列（v0.6.6）: 系列は seed + seedOffset、曳光弾と砲口の閃光の色、撃っている PT に標的の輪を重ねるか */
@@ -42,13 +43,13 @@ export class PtGun {
       const p = this.muzzles.fire(this.pt, this.state.battery.shells, x, y, 0, this.boat); // 出たばかりの弾に銃座を当てた砲口（v0.10.1 IP1）
       this.flash.setPosition(p.x, p.y).setAlpha(1).setVisible(true);
       this.flashAge = 0;
-      this.splashes.muzzle(p.x, p.y, false); // 砲口の火花（v0.7.0 IP1b。見た目だけ）
+      this.splashes.muzzle(p.x, p.y, false, this.muzzles.lastDeg, 20); // 砲口の火花（v0.7.0 IP1b。見た目だけ）
     },
     // 生きた PT に当たった（gun-battery は ptLive の PT にだけ当てる）: 1 回引いて撃退・撃沈を決め、結末が変わったら絵を持つ側へ
     onHit: (i, group, x, y) => {
       const before = this.q.boats[i]!.fate;
       const fate = hitPt(this.q, this.p, i, this.g.groups[group]!.damage, this.rng.next(), this.ptEvents);
-      this.splashes.splash(x, y, true);
+      this.splashes.impact(x, y, true, 20);
       if (fate !== before) this.onFate(i, fate);
     },
     onMiss: (x, y) => this.splashes.splash(x, y, false),
@@ -72,8 +73,9 @@ export class PtGun {
     this.rng = new SeededRng((seed + look.seedOffset) >>> 0);
     this.state = createPtGun(g, PT_GUN_SHELL_POOL_SIZE);
     for (let i = 0; i < PT_GUN_SHELL_POOL_SIZE; i++) this.tracers.push(scene.add.image(0, 0, TEXTURE_KEYS.gunTracer).setScale(1 / RENDER_SCALE).setTint(look.tint).setDepth(DEPTH.shell).setVisible(false));
-    this.flash = scene.add.image(0, 0, TEXTURE_KEYS.muzzleFlash).setTint(look.tint).setScale(GUN_FLASH_SCALE / RENDER_SCALE).setDepth(DEPTH.effects).setVisible(false);
-    this.ring = look.ring ? scene.add.image(0, 0, TEXTURE_KEYS.explosionRing).setTint(TARGET_RING_TINT).setAlpha(TARGET_RING_ALPHA).setScale(TARGET_RING_SCALE / RENDER_SCALE).setDepth(DEPTH.effects).setVisible(false) : null;
+    dressTracers(this.tracers);
+    this.flash = scene.add.image(0, 0, TEXTURE_KEYS.muzzleFlash).setTint(look.tint).setScale(GUN_FLASH_SCALE / RENDER_SCALE).setDepth(FX_DEPTH.muzzle).setVisible(false);
+    this.ring = look.ring ? scene.add.image(0, 0, TEXTURE_KEYS.explosionRing).setTint(TARGET_RING_TINT).setAlpha(TARGET_RING_ALPHA).setScale(TARGET_RING_SCALE / RENDER_SCALE).setDepth(FX_DEPTH.mark).setVisible(false) : null;
   }
 
   /** 艇の絵の銃座を付ける（v0.10.1 IP1。作った後に 1 回。無ければ今のまま艇の中心から） */

@@ -14,6 +14,9 @@ export class ShellMuzzles {
   private readonly ix: Float64Array;
   private readonly iy: Float64Array;
   private readonly ang: Float32Array;
+  /** 最後の fire の弾の向き（度。砲口から着弾の点へ。見つからなければ NaN）と砲の番号（砲口の火の向きと大きさ＝v0.13.16） */
+  lastDeg = NaN;
+  lastGun = -1;
 
   constructor(
     n: number,
@@ -41,12 +44,19 @@ export class ShellMuzzles {
     out.x = x;
     out.y = y;
     const m = this.mounts;
-    if (m === null) return out;
+    this.lastDeg = NaN;
+    this.lastGun = -1;
     for (let i = 0; i < shells.length; i++) {
       const s = shells[i]!;
       if (!s.active || s.x !== x || s.y !== y || this.tagged(i, s)) continue;
+      this.lastGun = s.gunIndex;
+      if (m === null) {
+        this.lastDeg = radToDeg(Math.atan2(s.vx, -s.vy)); // 砲座の無い撃ち手は向きだけ（撃った順に見分けられない時は初めの弾の向き）
+        return out;
+      }
       m.muzzle(out, shooter, s.gunIndex, pose, s.impactX, s.impactY);
       this.set(i, s, out.x, out.y);
+      this.lastDeg = this.ang[i]!;
       return out;
     }
     return out;

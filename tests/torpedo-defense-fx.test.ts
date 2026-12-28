@@ -1,16 +1,16 @@
 // v0.10.0 S0b Part B: 魚雷への射撃の見た目の持ち主 systems/torpedo-defense-fx（絵だけ。Phaser に依らない＝偽の scene・水柱のプール・爆発のプール）。
 // - 作るのは隊に torpedoDefense のある世界だけ（TorpedoDefenseFx.of。world-art の 1 行）。撃っている口が無ければ何も出さない・何も呼ばない。
 // - 撃っている口（準備の秒の後・狙う魚雷が走っている）ごとに、軽い砲の発射の間隔（60 ÷ (rof × 口に要る門数)）で曳光弾を 1 発（砲口の火花と機銃の音＝muzzle(…, false)）、
-//   2 発に 1 発は着いた所に小さな水柱（splash(…, false)）。曳光弾は普段の砲と同じ絵（tex-tracer）。
+//   2 発に 1 発は着いた所に小さな水柱（splash(…, false)）。曳光弾は普段の砲と同じ絵（tex-tracer-glow）。
 // - 壊された魚雷は 1 回だけ、その位置に水中爆発（爆発のプールの魚雷の見た目 play(x, y, false, true, 大きさ)）。
 import { describe, expect, it } from 'vitest';
+import { TRACER_GLOW_KEY } from '../src/config/fire-art-config';
 import { TDEF_BLAST_SIZE, TDEF_SPLASH_EVERY, TDEF_TRACER_POOL } from '../src/config/torpedo-defense-art-config';
 import type { GunParams } from '../src/core/gunnery';
 import { createTorpedoState, launchTorpedo, type TorpedoState } from '../src/core/torpedo';
 import { code } from './core-rules-kit';
 
 /** systems/torpedo-defense-fx と game-config は DOM の型を読むので型検査に入れない（tests/radar-marker と同じ動的 import。window が無ければ既定値） */
-const GC = (await import(/* @vite-ignore */ ['..', 'src', 'config', 'game-config'].join('/'))) as { TEXTURE_KEYS: { tracer: string } };
 type Fx = { update(realDt: number): void };
 type FxWorld = {
   destroyers: { torpedoDefense: unknown; ships: { out: boolean; state: { x: number; y: number } }[]; gunneryAt(i: number): { guns: GunParams[] } } | null;
@@ -20,7 +20,6 @@ type FxWorld = {
 };
 const FX = (await import(/* @vite-ignore */ ['..', 'src', 'systems', 'torpedo-defense-fx'].join('/'))) as { TorpedoDefenseFx: { of(scene: never, blast: unknown, w: FxWorld): Fx | null } & (new (...a: never[]) => Fx) };
 const TorpedoDefenseFx = FX.TorpedoDefenseFx;
-const TEXTURE_KEYS = GC.TEXTURE_KEYS;
 type TorpedoDefenseFxWorldView = FxWorld;
 
 type Img = { key: string; visible: boolean; x: number; y: number; setScale(): Img; setDepth(): Img; setVisible(v: boolean): Img; setPosition(x: number, y: number): Img; setAngle(): Img; destroy(): void };
@@ -66,14 +65,14 @@ const blastOf = (): { play: (...a: unknown[]) => void; calls: unknown[][] } => {
 };
 
 describe('作るのは射撃のある世界だけ', () => {
-  it('隊が無い・射撃の無い世界は null。ある世界だけ作り、曳光弾の絵は普段の砲と同じ tex-tracer を TDEF_TRACER_POOL 枚', () => {
+  it('隊が無い・射撃の無い世界は null。ある世界だけ作り、曳光弾の絵は普段の砲と同じ tex-tracer-glow を TDEF_TRACER_POOL 枚', () => {
     const { scene, imgs } = sceneOf();
     const o = worldOf();
     expect(TorpedoDefenseFx.of(scene, blastOf(), { ...o.w, destroyers: null })).toBeNull();
     expect(TorpedoDefenseFx.of(scene, blastOf(), { ...o.w, destroyers: { ...o.w.destroyers!, torpedoDefense: null } })).toBeNull();
     expect(TorpedoDefenseFx.of(scene, blastOf(), o.w)).toBeInstanceOf(TorpedoDefenseFx);
     expect(imgs.length).toBe(TDEF_TRACER_POOL);
-    expect(imgs.every((i) => i.key === TEXTURE_KEYS.tracer && !i.visible)).toBe(true);
+    expect(imgs.every((i) => i.key === TRACER_GLOW_KEY && !i.visible)).toBe(true);
   });
   it('world-art: 爆発のプールの後に 1 回作り、弾薬庫の後に進め、破棄で消す', () => {
     const wa = code('src/systems/world-art.ts');

@@ -5,8 +5,8 @@ import type { MissionEndReason } from '../core/mission-flow';
 /** 燃料切れの漂流: 舵は効かず、目標速度 0 で惰性のまま止まる（params.speedMaxMps は機関損傷が書くので触らない） */
 export const DRIFT_INPUT: BoatInput = { headingDeg: NaN, speed01: 0 };
 
-/** 爆発の見た目の種類（v0.7.0 IP2。見た目だけ＝論理・呼ぶ順は変えない）: 'torpedo' は魚雷の命中（大きな水柱。U7）、'blast' はそれ以外（砲弾・爆弾・撃破・沈没・座礁）。IP4 でここへ（mission-effects は DOM の型を引くので Node の型検査の木に入れない） */
-export type ExplosionLook = 'blast' | 'torpedo';
+/** 爆発の見た目の種類（v0.13.16: 'ship' は輸送船＝大きい爆発・'plane' は落ちる機・'craft' は沈んだ小艇＝海にガソリンの火が残る・'blast' は小艇の大きさ）（v0.7.0 IP2。見た目だけ＝論理・呼ぶ順は変えない）: 'torpedo' は魚雷の命中（大きな水柱。U7）、'blast' はそれ以外（砲弾・爆弾・撃破・沈没・座礁）。IP4 でここへ（mission-effects は DOM の型を引くので Node の型検査の木に入れない） */
+export type ExplosionLook = 'blast' | 'torpedo' | 'ship' | 'plane' | 'craft';
 
 /** 世界で起きたことの通知。演出（爆発・揺れ・スロー）と終了は Scene が決める */
 export interface WorldEvents {

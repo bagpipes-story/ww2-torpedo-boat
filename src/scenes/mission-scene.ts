@@ -2,6 +2,7 @@
 // 運動・魚雷・反撃・煙幕・被害・燃料は systems/mission-world.ts。終了理由の判定は core/mission-flow.ts（v0.3.0: 撃沈・撃ち尽くしでは終わらず、帰投地点の輪に入って終わる）、
 // その材料と終わり際の魚雷待ち（v0.6.2 実機 1 回目）は systems/mission-end.ts。
 import Phaser from 'phaser';
+import { ensureScreenArt } from '../assets/fx-art-queue';
 import {
   DEBUG_HISTORICAL,
   CAMERA_FOLLOW_LERP,
@@ -119,6 +120,7 @@ export class MissionScene extends Phaser.Scene {
   }
 
   create(): void {
+    ensureScreenArt(this.game); // 海と艦艇の絵の残り（ふつうは Title の間に済んでいる）
     const base = getGameData(this.registry, REGISTRY_KEY_DATA);
     this.sortie = sortieWithDebugCustom(this.sortie, base); // ?debug&custom（v0.9.0 S0。無ければ同じ物）
     const data = (this.sortieData = sortieGameData(base, this.sortie));

@@ -1,14 +1,15 @@
-// v0.7.0 S2a（アートと音①：コードで描く絵。spec-v0700 §4.2・§7.4）: 艦（駆逐艦 3 種・輸送船）・大発・米PT・魚雷の絵の形の決まり（Phaser に依らない ship-shape と ship-art-config を読む）。
+// v0.7.0 S2a（アートと音①：コードで描く絵。spec-v0700 §4.2・§7.4）: 艦（駆逐艦 3 種・輸送船）・大発・米PT・魚雷の絵の形の決まり（ship-art-config の置き方と、assets/relief-* が焼いた画素）。
 // - 輪郭はテクスチャの矩形 [0, B] × [0, L] の内・艦首の先が上の中央 (B/2, 0)・長さの 0.19〜0.86 は幅いっぱい（R22: 当たりのカプセルを細らせない）・艦尾は L まで。
-// - 部品（艦橋・煙突・砲・発射管の台・ハッチ・点）は船体の縁から 1 単位以上内で、細部は 2 単位以上（R17）。幅 10 単位以上の艦は側の暗い帯あり・大発（7.3）は無し。
+// - 部品（砲・艦橋・煙突など）の置き場は駆逐艦が tests/destroyer-art・大きい艦が capital-art と raid-capital-art。ここは輸送船の置き方だけ。
 // - 大発の輪郭は placeholder のまま（道板 0.76B・道板 0.08L・艇尾は角）。駆逐艦の鍵の表（D3）が data の駆逐艦の id を覆い、値は TEXTURE_KEYS にある。
 // - 魚雷の先端・尾は黄の系統（黄の面積 100%）。パレットの色相は敵 330〜20°・味方 190〜220°。source の pin: Boot・DestroyerGroup・world-enemies・placeholders ≤ 300 行。
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ART_DETAIL_MIN_UNITS, ART_RIM_UNITS, ART_SIDE_BAND_MIN_BEAM_UNITS, PALETTE_ALLY, PALETTE_ENEMY, PALETTE_TRANSPORT, TORPEDO_ART, TORPEDO_TAIL_UNITS, TORPEDO_TIP_UNITS } from '../src/config/boat-art-config';
+import { ART_RIM_UNITS, ART_SIDE_BAND_MIN_BEAM_UNITS, PALETTE_ALLY, PALETTE_ENEMY, PALETTE_TRANSPORT, TORPEDO_ART, TORPEDO_TAIL_UNITS, TORPEDO_TIP_UNITS } from '../src/config/boat-art-config';
 import { BARGE_RAMP_BEAM_SHARE, BARGE_RAMP_LEN_SHARE, SHIP_ART_KEY_BY_ENEMY, SHIP_ART_KIND_BY_KEY, SHIP_ART_LAYOUTS, SHIP_FULL_BEAM_FROM, SHIP_FULL_BEAM_SHARE, SHIP_FULL_BEAM_TO, shipArtKey, shipArtKind, type ShipArtKind, SHIP_TRUE_FORM_KINDS, SHIP_TRUE_FORM_MID, SHIP_TRUE_FORM_MIN_SHARE } from '../src/config/ship-art-config';
-import { bargeShape, shipPartBounds, shipShape, type ShipShape } from '../src/assets/ship-shape';
-import { hullHalfWidthAt } from '../src/assets/boat-shape';
+import { hullHalfWidthAt, hullOutline } from '../src/assets/boat-shape';
+import { reliefBarge } from '../src/assets/relief-barge';
+import { RELIEF_PALETTES } from '../src/config/relief-art-config';
 import { gameData, getBargeParams, getEnemyRecord, getPrototypeMission } from '../src/config/game-data';
 import { validateLandingMissions } from '../src/config/landing-mission-data';
 import { validateAllyDestroyerMissions } from '../src/config/ally-destroyer-mission-data';
@@ -52,23 +53,6 @@ const hsv = (c: number): { h: number; s: number } => {
   return { h: (h * 60 + 360) % 360, s: mx === 0 ? 0 : d / mx };
 };
 
-/** 部品が船体（長さの割合 → 半幅）の内に margin 以上の余白で収まり、細部が 2 単位以上 */
-function expectPartsInside(shape: ShipShape, halfAt: (yFrac: number) => number, label: string): void {
-  expect(shape.parts.length).toBeGreaterThan(3);
-  for (const p of shape.parts) {
-    if (p.kind === 'poly') continue; // 地の面・側の帯（輪郭から作る）
-    const bb = shipPartBounds(p);
-    expect(bb.y0, `${label} ${p.kind} ${p.tone} 艦首`).toBeGreaterThanOrEqual(1 - 1e-9);
-    expect(bb.y1, `${label} ${p.kind} ${p.tone} 艦尾`).toBeLessThanOrEqual(shape.lengthUnits - 1 + 1e-9);
-    const margin = p.tone === 'highlight' && p.alpha < 0.5 ? 0.3 : 1; // 半透明の中心線の筋は船体の内なら良い
-    for (const y of [bb.y0, (bb.y0 + bb.y1) / 2, bb.y1]) {
-      const half = halfAt(y / shape.lengthUnits);
-      expect(Math.max(Math.abs(bb.x0 - shape.beamUnits / 2), Math.abs(bb.x1 - shape.beamUnits / 2)), `${label} ${p.kind} ${p.tone} y ${y.toFixed(1)}`).toBeLessThanOrEqual(half - margin + 1e-9);
-    }
-    expect(Math.min(bb.x1 - bb.x0, bb.y1 - bb.y0), `${label} ${p.kind} ${p.tone}`).toBeGreaterThanOrEqual(ART_DETAIL_MIN_UNITS - 1e-9);
-  }
-}
-
 describe('艦の絵の形（v0.7.0 S2a）', () => {
   it('鍵 → 形の表は 19 枚を覆い（v0.10.4 S2c で日進・v0.13.1 S2 で米の友軍艦 4）、2 枚の輸送船は同じ形、表に無い鍵は陽炎型', () => {
     expect(Object.keys(SHIP_ART_KIND_BY_KEY).sort()).toEqual(SHIPS.map((s) => s.key).sort());
@@ -78,12 +62,12 @@ describe('艦の絵の形（v0.7.0 S2a）', () => {
   });
   it.each(SHIPS)('$key: 輪郭は矩形の内・艦首の先が上の中央・0.19〜0.86 は幅いっぱい（R22。v0.10.4 IP1 から戦艦 3 形は実艦の平面形＝中央部だけ幅いっぱい）・艦尾は L', ({ kind, L, B }) => {
     const layout = SHIP_ART_LAYOUTS[kind];
-    const shape = shipShape(layout, L, B);
-    for (const p of shape.outline) {
+    const outline = hullOutline(layout.hull, L, B);
+    for (const p of outline) {
       expect(p.x).toBeGreaterThanOrEqual(0); expect(p.x).toBeLessThanOrEqual(B + 1e-9);
       expect(p.y).toBeGreaterThanOrEqual(0); expect(p.y).toBeLessThanOrEqual(L + 1e-9);
     }
-    expect(shape.outline[0]).toEqual({ x: B / 2, y: 0 });
+    expect(outline[0]).toEqual({ x: B / 2, y: 0 });
     expect(layout.hull[layout.hull.length - 1]![0]).toBe(1);
     expect(hullHalfWidthAt(layout.hull, 1, B)).toBeGreaterThan(0); // 艦尾は丸いか角（尖らない）
     if (SHIP_TRUE_FORM_KINDS.includes(kind)) {
@@ -103,17 +87,20 @@ describe('艦の絵の形（v0.7.0 S2a）', () => {
     expect(hullHalfWidthAt(layout.hull, 0.19, B)).toBeCloseTo(B / 2, 9);
     expect(hullHalfWidthAt(layout.hull, 0.86, B)).toBeCloseTo(B / 2, 9);
   });
-  it.each(SHIPS)('$key: 部品は縁から 1 単位以上内で 2 単位以上（R17）・側の暗い帯と地と中心線の筋がある', ({ kind, L, B }) => {
-    const layout = SHIP_ART_LAYOUTS[kind];
-    const shape = shipShape(layout, L, B);
-    expectPartsInside(shape, (f) => hullHalfWidthAt(layout.hull, f, B), kind);
-    expect(shape.parts.filter((p) => p.kind === 'poly' && p.tone === 'side')).toHaveLength(2);
-    expect(shape.parts[0]!.tone).toBe('deck');
-    expect(shape.parts.some((p) => p.kind === 'rect' && p.tone === 'highlight' && p.alpha < 0.5)).toBe(true);
-    // 部品どうし（砲・煙突・艦橋・発射管の台）は長さの向きに重ならない（中心線の筋・艦橋の上面・砲塔の点・ハッチの内側・荷役の腕を除く）
-    const solid = shape.parts.filter((p) => p.kind !== 'poly' && p.alpha >= 1 && p.tone !== 'highlight' && !(p.kind === 'rect' && p.tone === 'detail' && p.r === 0) && !(p.kind === 'rect' && p.w === 2 && p.tone === 'super'));
-    const spans = solid.map((p) => shipPartBounds(p)).filter((b) => Math.abs((b.x0 + b.x1) / 2 - B / 2) < 1e-9).sort((a, b) => a.y0 - b.y0);
-    for (let i = 1; i < spans.length; i++) expect(spans[i]!.y0, `${kind} 部品 ${i} の重なり`).toBeGreaterThanOrEqual(spans[i - 1]!.y1 - 1e-9);
+  it('輸送船: 船倉口・艦橋・煙突は船体の内（縁から 1 単位）・2 単位以上で、船倉口どうしと艦橋は長さの向きに重ならない・荷役の腕は船倉口の間から船倉口へ届く', () => {
+    const lay = SHIP_ART_LAYOUTS.transport;
+    const { L, B } = SHIPS.find((s) => s.key === 'tex-transport')!;
+    const half = (f: number): number => hullHalfWidthAt(lay.hull, f, B);
+    const boxes = [...lay.hatches, lay.bridge].map(([f0, f1, w]) => ({ f0, f1, w })).sort((a, b) => a.f0 - b.f0);
+    for (const b of boxes) {
+      for (const f of [b.f0, b.f1]) expect((b.w * B) / 2).toBeLessThanOrEqual(half(f) - 1);
+      expect(Math.min(b.w * B, (b.f1 - b.f0) * L)).toBeGreaterThanOrEqual(2);
+    }
+    for (let i = 1; i < boxes.length; i++) expect(boxes[i]!.f0).toBeGreaterThan(boxes[i - 1]!.f1);
+    const [f, w, l] = lay.funnels[0]!;
+    expect(f - l / 2).toBeGreaterThan(lay.bridge[1]);
+    expect((w * B) / 2).toBeLessThan(half(f) - 1);
+    for (const [d0, d1] of lay.derricks) expect(lay.hatches.some(([h0, h1]) => d0 < h1 && d1 > h0)).toBe(true);
   });
   it('形で見分ける（spec §3.3「違いは色でなく形」）: 陽炎型は連装 3 と船首楼の段、フレッチャー級は単装 5 と平甲板と角のある艦尾、睦月型は単装 4 と切れ込み、輸送船は砲なし・ハッチ 4・丸い艦首', () => {
     const l = SHIP_ART_LAYOUTS;
@@ -135,7 +122,7 @@ describe('艦の絵の形（v0.7.0 S2a）', () => {
     expect(l.subchaser.mounts[0]![0]).toBeLessThan(l.subchaser.bridge[0]);
     expect(l.subchaser.tubs.filter(([f, x]) => x === 0 && f > 0.7)).toHaveLength(1);
   });
-  it('駆逐艦の鍵の表（D3）: data の駆逐艦の id → TEXTURE_KEYS にある鍵（us_destroyer は tex-destroyer-us）。v0.8.1 S2 の敵の卯月の鍵は ship-art-config の表だけ（TEXTURE_KEYS の 53 鍵は変えない＝tests/sfx-inventory）', () => {
+  it('駆逐艦の鍵の表（D3）: data の駆逐艦の id → TEXTURE_KEYS にある鍵（us_destroyer は tex-destroyer-us）。v0.8.1 S2 の敵の卯月の鍵は ship-art-config の表だけ（TEXTURE_KEYS には足さない＝tests/sfx-inventory）', () => {
     const g = readFileSync('src/config/game-config.ts', 'utf8');
     const tableOnly = ['tex-destroyer-mutsuki', 'tex-subchaser', 'tex-battleship-fuso', 'tex-cruiser-mogami', 'tex-battleship-kongo', 'tex-battleship-yamato', 'tex-cruiser-myoko', 'tex-cruiser-nagara', 'tex-tender-nisshin']; // v0.8.2 S2b で直した: 戦艦・重巡の鍵も ship-art-config の表だけ（D-A1・D-A2）。v0.10.4 S1 の殴り込みの 4 艦も
     for (const v of Object.values(SHIP_ART_KEY_BY_ENEMY)) if (!tableOnly.includes(v)) expect(g).toContain(`'${v}'`);
@@ -154,18 +141,20 @@ describe('大発・米PT・魚雷の絵（v0.7.0 S2a）', () => {
   const barge = getBargeParams(gameData, getPrototypeMission(gameData, 'us_03'))!;
   const L = barge.boundsMarginM * 2;
   const B = (barge.halfBeamM * 2 * SS) / HS;
-  it('大発: 輪郭は placeholder のまま（道板 0.76B・0.08L・艇尾は角）・幅 10 単位未満で側の暗い帯なし・部品は内で 2 単位以上', () => {
-    const shape = bargeShape(L, B);
+  it('大発: 平たい艇首の道板（0.76B）から船幅いっぱいへ広がり、艇尾は角（焼いた画素で確かめる＝見分けの鍵）・幅 10 単位未満', () => {
     expect(B).toBeLessThan(ART_SIDE_BAND_MIN_BEAM_UNITS);
-    expect(shape.outline).toEqual([
-      { x: 0.12 * B, y: 0 }, { x: 0.88 * B, y: 0 }, { x: 0.88 * B, y: 0.08 * L }, { x: B, y: 0.08 * L }, { x: B, y: L }, { x: 0, y: L }, { x: 0, y: 0.08 * L }, { x: 0.12 * B, y: 0.08 * L },
-    ]);
     expect(BARGE_RAMP_BEAM_SHARE).toBe(0.76);
     expect(BARGE_RAMP_LEN_SHARE).toBe(0.08);
-    expect(shape.parts.some((p) => p.kind === 'poly' && p.tone === 'side')).toBe(false);
-    expectPartsInside(shape, (f) => (f < BARGE_RAMP_LEN_SHARE ? (BARGE_RAMP_BEAM_SHARE * B) / 2 : B / 2), 'barge');
-    expect(shape.parts.some((p) => p.kind === 'rect' && p.tone === 'side')).toBe(true); // 開いた荷台
-    expect(shape.parts.filter((p) => p.kind === 'disc' && p.tone === 'highlight').length).toBeGreaterThanOrEqual(3); // 荷の点
+    const [D, pad] = [4, 8];
+    const w = Math.ceil(B * D) + pad * 2;
+    const { F } = reliefBarge(L, B, RELIEF_PALETTES.enemy, D, w, Math.ceil(L * D) + pad * 2, pad);
+    const width = (y: number): number => { let n = 0; for (let x = 0; x < w; x++) if (F.m[Math.floor(y * D + pad) * w + x] !== 0) n++; return n / D; };
+    expect(width(0.6) / B).toBeGreaterThan(0.66); // 道板の縁の丸みで 0.76 より少し細い
+    expect(width(0.6) / B).toBeLessThan(0.8);
+    expect(width(L * 0.4)).toBeGreaterThan(B - 0.8);
+    expect(width(L - 1.2)).toBeGreaterThan(B - 0.8);
+    expect(width(-1)).toBe(0);
+    expect(width(L + 1)).toBe(0);
   });
   it('魚雷: 先端 1.5・尾 1 単位、どちらも黄の系統（色相 38〜62°・彩度 ≥ 0.35＝黄の面積 100%）・先端は胴より明るい', () => {
     expect(TORPEDO_TIP_UNITS).toBe(1.5);
@@ -196,7 +185,7 @@ describe('大発・米PT・魚雷の絵（v0.7.0 S2a）', () => {
     expect(dg).toContain('new Destroyer(scene, start, pickets.spec, pickets.shipAi, bounds, lookoutRng, shipArtKey(pickets.enemyId))');
     expect(readFileSync('src/systems/destroyer-setup.ts', 'utf8')).not.toMatch(/textureKey|artKey|shipArt/); // setup には絵の鍵を足さない（snapshot が変わる）
     expect(readFileSync('src/assets/placeholders.ts', 'utf8').split('\n').length).toBeLessThanOrEqual(301);
-    expect(readFileSync('src/assets/ship-art.ts', 'utf8')).toContain('hullTexSize(spec.lengthUnits, spec.beamUnits, RENDER_SCALE)');
+    expect(readFileSync('src/assets/relief-texture.ts', 'utf8')).toContain('hullTexSize(spec.lengthUnits, spec.beamUnits, RENDER_SCALE)');
     expect(readFileSync('src/assets/torpedo-art.ts', 'utf8')).toContain('torpedoTexSize(lengthUnits, RENDER_SCALE)');
   });
 });

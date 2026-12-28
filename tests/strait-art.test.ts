@@ -1,7 +1,7 @@
 // v0.8.0 S2（spec-v0800 §4.3・§4.10・§5.2・§7 の 9、brief L15）: 海峡の両岸の絵。
 // - 岸の帯（assets/coast-shape の coastLines → systems/coast-fx）: 今の岸の任務（南の岸・jp_03 の北の島）の帯の線は v0.7.2 の coast-fx の式・順のまま（Bob も同じ）、
 //   岸の無い任務は空。us_04 は北の岸 1 本・南の岸は水道の切れ目の両側の 2 本（切れ目に帯なし）。
-// - 陸と字（systems/strait-terrain）: 起動時に 1 回の Graphics（命令は us_04 で 10）と字 5（島 3・水道 1・揚陸の地 1）。毎フレームは何もしない。world-art が両岸の任務だけ作る。
+// - 陸と字（systems/strait-terrain）: 起動時に 1 回の Graphics（塗りは systems/land-fill）と字 5（島 3・水道 1・揚陸の地 1）。毎フレームは何もしない。world-art が両岸の任務だけ作る。
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { coastBobs, coastLines, shoreLandSpans, type CoastLine } from '../src/assets/coast-shape';
@@ -70,18 +70,15 @@ describe('岸の帯の線（coastLines）', () => {
 
 describe('陸と字（systems/strait-terrain）', () => {
   const s = code('systems/strait-terrain.ts');
-  it('起動時の 1 回だけ: Graphics 1・塗りの色 1・線の色 1・陸の矩形と浜の線は陸の区間ごと・水道に面した陸の端の線は切れ目ごとに 2 本。毎フレームの口・描き直し・テクスチャ化は無い', () => {
+  it('起動時の 1 回だけ: Graphics 1・陸の塗りと浜の線は陸の区間ごと（systems/land-fill）・水道に面した陸の端の線は切れ目ごとに 2 本。毎フレームの口・描き直し・テクスチャ化は無い', () => {
     expect(s.split('scene.add.graphics()').length - 1).toBe(1);
-    expect(s.split('g.fillStyle(').length - 1).toBe(1);
-    expect(s.split('g.lineStyle(').length - 1).toBe(1);
-    expect(s.split('.fillRect(').length - 1).toBe(2);
-    expect(s.split('.lineBetween(').length - 1).toBe(3);
+    expect(s.split('drawLand(g, sp.x0, sp.x1, width, ').length - 1).toBe(2);
+    expect(s.split('.lineBetween(').length - 1).toBe(2);
     expect(s).not.toMatch(/\bupdate\w*\(|\.clear\(\)|generateTexture|tweens/);
-    // us_04 の数: 陸の区間 3（北 1・南 2）→ 矩形 3・浜の線 3、切れ目 1 → 端の線 2 ＝ 命令 1 + 3 + 1 + 3 + 2 ＝ 10
+    // us_04 の数: 陸の区間 3（北 1・南 2）・切れ目 1
     const sh = buildWorldSetup(gameData, 'us_04', {}).shores!;
     const spans = shoreLandSpans(sh.north, 6000).length + shoreLandSpans(sh.south, 6000).length;
-    const gaps = sh.north.gaps.length + sh.south.gaps.length;
-    expect([spans, gaps, 1 + spans + 1 + spans + 2 * gaps]).toEqual([3, 1, 10]);
+    expect([spans, sh.north.gaps.length + sh.south.gaps.length]).toEqual([3, 1]);
   });
   it('字は島の名・切れ目の名・揚陸の地の名と矢印（us_04 は 5。どれも data の shores・transit から）。字の Text は label の 1 か所だけで作る', () => {
     expect(s.split('scene.add.text(').length - 1).toBe(1);

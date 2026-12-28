@@ -1,6 +1,6 @@
 // v0.7.0 IP2（U8「駆逐艦のグラフィックを見直してクオリティを上げてください。でも、色は現在と同じ単系統のままで」）: 駆逐艦 3 種の描き直しの置き方（Phaser にも Canvas にも依らない）。
 // 骨組みの位置は ship-art-config の SHIP_ART_LAYOUTS（当たりの形 R22・形で見分ける＝陽炎型 連装 3・フレッチャー級 単装 5・睦月型 単装 4）、細部は destroyer-art-config。
-// 艦首が上（y 0）・中心線は x = B/2・世界単位。assets/destroyer-paint が Canvas の 2D に描き、tests/destroyer-art が置き方の決まり（部品は船体の内・大きさ ≥ 2 単位・中心線の部品は重ならない）を確かめる。
+// 艦首が上（y 0）・中心線は x = B/2・世界単位。assets/relief-ship が立体で置き、tests/destroyer-art が置き方の決まり（部品は船体の内・大きさ ≥ 2 単位・中心線の部品は重ならない）を確かめる。
 import { SHIP_ART_LAYOUTS } from '../config/ship-art-config';
 import {
   DESTROYER_BARREL_LEN, DESTROYER_BOAT_LEN_UNITS, DESTROYER_SHORT_BARREL_SHARE, DESTROYER_BOAT_W_UNITS, DESTROYER_DETAILS, DESTROYER_LOCKER_UNITS, DESTROYER_TWIN_LEN, type DestroyerBridgeStyle, type DestroyerDetail,
@@ -12,7 +12,7 @@ import { hullHalfWidthAt, hullOutline, type Pt } from './boat-shape';
 
 export type DestroyerKind = 'kagero' | 'fletcher' | 'mutsuki' | 'subchaser'; // 駆潜艇は v0.8.1 S2b（us_06 のハード）
 /**
- * 戦艦 扶桑型・重巡 最上（v0.8.2 S2b。us_05。置き方は assets/capital-plan。同じ DestroyerPlan の形で destroyer-paint が描く）と、
+ * 戦艦 扶桑型・重巡 最上（v0.8.2 S2b。us_05。置き方は assets/capital-plan。同じ DestroyerPlan の形）と、
  * v0.10.4 S1 の殴り込みの戦艦 金剛型・大和型・重巡 妙高型・軽巡 長良型（細部は config/raid-capital-art-config。殴り込みの戦闘の始めに 1 回＝assets/raid-ship-art）
  */
 export type CapitalKind = 'fuso' | 'mogami' | 'kongo' | 'yamato' | 'myoko' | 'nagara' | 'nisshin' | AllyCapitalKind; // v0.13.1 S2: 殴り込みの米の友軍艦（細部は config/ally-capital-art-config）

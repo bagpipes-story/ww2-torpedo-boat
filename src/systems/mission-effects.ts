@@ -1,5 +1,7 @@
 // 任務中の演出と補助表示: 爆発（v0.7.0 S3b から世界の絵のプール systems/explosion-fx。ここは登録と呼び出しの口だけ＝R12）、見越し点マーカー（v0.5.2 から解放制。?debug では常に）と距離の円（?debug のときだけ）。
 import Phaser from 'phaser';
+import { BOAT_BLAST_SIZE } from '../config/fire-art-config';
+import { FX_DEPTH } from '../config/fx-depth-config';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
 import {
   DEBUG_RING_ALPHA,
@@ -12,7 +14,7 @@ import {
   LEAD_MARKER_TIME_DY,
   LEAD_MARKER_TIME_PX,
   LEAD_MARKER_TINT,
-  hudTextStyle,
+  hudMarkStyle,
 } from '../config/ui-config';
 import type { BoatState } from '../core/boat-motion';
 import { interceptHeadingDeg, velocityFromHeading } from '../core/torpedo-solver';
@@ -34,7 +36,9 @@ export type { ExplosionLook } from './world-events';
 /** 爆発（名前と最初の 4 つの引数は v0.4 のまま。mission-scene の 5 か所から。onTorpedoHit だけ 'torpedo'）。中身は世界の絵のプール（閃光・火球・水柱・輪。dud は小さい版＝水柱なし）。登録の無い間は何もしない */
 export function playExplosion(scene: Phaser.Scene, x: number, y: number, dud: boolean, look: ExplosionLook = 'blast'): void {
   void scene;
-  explosions?.play(x, y, dud, look === 'torpedo');
+  if (look === 'plane') explosions?.plane(x, y);
+  else explosions?.play(x, y, dud, look === 'torpedo', look === 'blast' || look === 'craft' ? BOAT_BLAST_SIZE : 1); // 小艇の爆発は艇の大きさに（v0.13.16）
+  if (look === 'craft') explosions?.onCraftLost?.(x, y);
 }
 
 /**
@@ -53,9 +57,9 @@ export class LeadMarker {
       .setScale(LEAD_MARKER_SCALE / RENDER_SCALE)
       .setTint(LEAD_MARKER_TINT)
       .setAlpha(LEAD_MARKER_ALPHA)
-      .setDepth(DEPTH.effects)
+      .setDepth(FX_DEPTH.mark)
       .setVisible(false);
-    this.time = showTime ? scene.add.text(0, 0, '', hudTextStyle(LEAD_MARKER_TIME_PX, LEAD_MARKER_TIME_COLOR)).setOrigin(0.5, 1).setAlpha(LEAD_MARKER_ALPHA).setDepth(DEPTH.effects).setVisible(false) : null;
+    this.time = showTime ? scene.add.text(0, 0, '', hudMarkStyle(LEAD_MARKER_TIME_PX, LEAD_MARKER_TIME_COLOR)).setOrigin(0.5, 1).setAlpha(LEAD_MARKER_ALPHA).setDepth(FX_DEPTH.mark).setVisible(false) : null;
   }
 
   private hide(): void {

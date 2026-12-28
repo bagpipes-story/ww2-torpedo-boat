@@ -13,7 +13,9 @@
 //   軽巡の無閃光火薬は砲口の閃光の大きさの倍（夜の設定の当たる長さの倍率から＝config/raid-art-config の raidFlashScale）を muzzleOf が返す。
 import type Phaser from 'phaser';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS, artImageScale } from '../config/game-config';
-import { RAID_MAIN_SHELL_SCALE, RAID_SEARCHLIGHT_ALPHA, raidFlashScale } from '../config/raid-art-config';
+import { RAID_SEARCHLIGHT_ALPHA, raidFlashScale } from '../config/raid-art-config';
+import { SHELL_WHITE_KEY, TRACER_GLOW_KEY, gunCaliberMm, shellScale } from '../config/fire-art-config';
+import { GUNBOAT_TRACER_TINT } from '../config/gunboat-config';
 import { allyTierTextureKey } from '../config/ally-tier-art-config';
 import { shipArtKey } from '../config/ship-art-config';
 import { SEARCHLIGHT_BLOCKED_ALPHA_FACTOR, SEARCHLIGHT_TEX_LENGTH_UNITS, SINK_SCALE_TO, SINK_TILT_DEG, STARSHELL_ALPHA, STARSHELL_TEX_RADIUS_UNITS } from '../config/ui-config';
@@ -26,6 +28,8 @@ import { raidSmokeBlocked, raidUnitState } from '../core/raid-units';
 import { ShellMuzzles } from '../core/shell-muzzles';
 import { gunMountsForSprite, syncShellSprites, type ShellRetexture } from './mount-shells';
 import { RAID_GROUP_BATTERY, type RaidMuzzlePoint } from './raid-fx-ports';
+import { SHIP_LIGHT } from './ship-lights';
+import { dressBeam, dressPool } from './sea-light';
 
 /** 見えている絵だけ隠す */
 function hideAll(list: readonly Phaser.GameObjects.Image[]): void {
@@ -45,6 +49,8 @@ interface GroupArt {
   readonly state: BoatState;
   readonly gunnery: GunneryState;
   readonly muzzles: ShellMuzzles;
+  /** 砲ごとの口径 mm（v0.13.16） */
+  readonly cals: readonly number[];
 }
 
 /** 艦 1 隻の絵（船体・弾。探照灯と星弾は敵だけ） */
@@ -65,6 +71,8 @@ interface ShipArt {
   readonly muzzles: ShellMuzzles;
   /** v0.13.9: 砲口の閃光の大きさの倍（無閃光火薬の軽巡だけ 1 未満） */
   readonly flash: number;
+  /** 砲ごとの口径 mm（砲口の火の大きさ。v0.13.16） */
+  readonly cals: readonly number[];
 }
 
 export class RaidShipsView {
@@ -90,13 +98,13 @@ export class RaidShipsView {
       const key = shipArtKey(s.kit.enemyId);
       const a = this.add(scene, key, s.state, s.gunnery, s.gunParams, true);
       this.hulls.push(a.hull);
-      if (s.priority !== null) this.addGroup(scene, a.hull, s.index, 1, s.state, s.priority.state, s.priority.params, 1);
-      if (s.main !== null) this.addGroup(scene, a.hull, s.index, 2, s.state, s.main.state, s.main.params, RAID_MAIN_SHELL_SCALE);
+      if (s.priority !== null) this.addGroup(scene, a.hull, s.index, 1, s.state, s.priority.state, s.priority.params, true);
+      if (s.main !== null) this.addGroup(scene, a.hull, s.index, 2, s.state, s.main.state, s.main.params, true);
     }
     for (const al of w.allies) {
       const a = this.add(scene, allyTierTextureKey(RAID_TIER_IDS[al.tier] ?? 'dd'), al.state, al.gunnery, al.kit.gunnery, false, raidFlashScale(w.setup.allyTiers[al.tier]!.fit.hitLength));
       this.allyHulls.push(a.hull);
-      if (al.battery !== null) this.addGroup(scene, a.hull, w.ships.length + this.allyHulls.length - 1, RAID_GROUP_BATTERY, al.state, al.battery.state, al.battery.params, 1);
+      if (al.battery !== null) this.addGroup(scene, a.hull, w.ships.length + this.allyHulls.length - 1, RAID_GROUP_BATTERY, al.state, al.battery.state, al.battery.params, false);
     }
     this.sinkAge = new Float32Array(this.arts.length).fill(NaN);
     this.dim = new Uint8Array(this.arts.length);
@@ -104,36 +112,52 @@ export class RaidShipsView {
 
   private add(scene: Phaser.Scene, key: string, state: BoatState, gunnery: GunneryState, params: GunneryParams, enemy: boolean, flash = 1): ShipArt {
     const scale = artImageScale(key);
-    const hull = scene.add.image(state.x, state.y, key).setScale(scale).setDepth(DEPTH.destroyer).setAngle(state.headingDeg);
+    const hull = scene.add.image(state.x, state.y, key).setScale(scale).setPipeline(SHIP_LIGHT).setDepth(DEPTH.destroyer).setAngle(state.headingDeg);
     const light = enemy
       ? scene.add.image(0, 0, TEXTURE_KEYS.searchlight).setOrigin(0.5, 1).setAlpha(RAID_SEARCHLIGHT_ALPHA).setDepth(DEPTH.light).setScale(params.searchlight.rangeM / SEARCHLIGHT_TEX_LENGTH_UNITS / RENDER_SCALE).setVisible(false)
       : null;
     const star = enemy
       ? scene.add.image(0, 0, TEXTURE_KEYS.starshell).setAlpha(STARSHELL_ALPHA).setDepth(DEPTH.light).setScale(params.starshell.illumRadiusM / STARSHELL_TEX_RADIUS_UNITS / RENDER_SCALE).setVisible(false)
       : null;
+    if (light !== null) dressBeam(scene, light, RAID_SEARCHLIGHT_ALPHA); // 光の筋と照らされた海（systems/sea-light）
+    if (star !== null) dressPool(scene, star);
+    const cals = params.guns.map((g) => gunCaliberMm(g.id));
+    // 敵の弾は赤みの橙・味方の艦の弾は薄い青（jp_01 の隼艇・jp_04 の卯月と同じ色）＝撃ち合いがどちらの弾か読める（v0.13.16）
+    const small = enemy ? TRACER_GLOW_KEY : TEXTURE_KEYS.gunTracer;
+    const large = enemy ? TEXTURE_KEYS.shell : SHELL_WHITE_KEY;
+    const tint = enemy ? 0xffffff : GUNBOAT_TRACER_TINT;
     const shells: Phaser.GameObjects.Image[] = [];
-    for (let i = 0; i < gunnery.shells.length; i++) shells.push(scene.add.image(0, 0, TEXTURE_KEYS.tracer).setScale(1 / RENDER_SCALE).setDepth(DEPTH.shell).setVisible(false));
+    for (let i = 0; i < gunnery.shells.length; i++) shells.push(scene.add.image(0, 0, small).setScale(1 / RENDER_SCALE).setTint(tint).setDepth(DEPTH.shell).setVisible(false));
     const muzzles = new ShellMuzzles(shells.length, gunMountsForSprite(hull, params.guns));
     const retex: ShellRetexture = (img, gun) => {
-      img.setTexture(dotShell(params.guns[gun]) ? TEXTURE_KEYS.shell : TEXTURE_KEYS.tracer);
+      const big = dotShell(params.guns[gun]);
+      img.setTexture(big ? large : small).setScale((big ? shellScale(cals[gun]!) : 1) / RENDER_SCALE);
     };
-    const a: ShipArt = { hull, scale, light, star, shells, shellGun: new Int8Array(shells.length).fill(-1), retex, state, gunnery, params, muzzles, flash };
+    const a: ShipArt = { hull, scale, light, star, shells, shellGun: new Int8Array(shells.length).fill(-1), retex, state, gunnery, params, muzzles, flash, cals };
     this.arts.push(a);
     return a;
   }
 
   /** v0.10.1 IP2: 砲の組の弾の絵（どれも点・shellScale は点の大きさの倍） */
-  private addGroup(scene: Phaser.Scene, hull: Phaser.GameObjects.Image, ship: number, group: number, state: BoatState, gunnery: GunneryState, params: GunneryParams, shellScale: number): void {
+  private addGroup(scene: Phaser.Scene, hull: Phaser.GameObjects.Image, ship: number, group: number, state: BoatState, gunnery: GunneryState, params: GunneryParams, enemy: boolean): void {
+    const cals = params.guns.map((g) => gunCaliberMm(g.id));
     const shells: Phaser.GameObjects.Image[] = [];
-    for (let i = 0; i < gunnery.shells.length; i++) shells.push(scene.add.image(0, 0, TEXTURE_KEYS.shell).setScale(shellScale / RENDER_SCALE).setDepth(DEPTH.shell).setVisible(false));
-    this.groups.push({ ship, group, shells, state, gunnery, muzzles: new ShellMuzzles(shells.length, gunMountsForSprite(hull, params.guns)) });
+    for (let i = 0; i < gunnery.shells.length; i++) shells.push(scene.add.image(0, 0, enemy ? TEXTURE_KEYS.shell : SHELL_WHITE_KEY).setScale(shellScale(cals[0] ?? 0) / RENDER_SCALE).setTint(enemy ? 0xffffff : GUNBOAT_TRACER_TINT).setDepth(DEPTH.shell).setVisible(false));
+    this.groups.push({ ship, group, shells, state, gunnery, muzzles: new ShellMuzzles(shells.length, gunMountsForSprite(hull, params.guns)), cals });
   }
 
   /** v0.10.1 IP2: 艦 ship の砲の組 group の出たばかりの弾の砲口（systems/raid-fx-bridge の onGroupFire が固定ステップの中で聞く）。見つからなければ out は (x, y) */
-  muzzleOfGroup(ship: number, group: number, x: number, y: number, out: MountPoint): MountPoint {
+  muzzleOfGroup(ship: number, group: number, x: number, y: number, out: MountPoint & { deg?: number; cal?: number }): MountPoint & { deg?: number; cal?: number } {
+    out.deg = NaN;
+    out.cal = 0;
     for (let k = 0; k < this.groups.length; k++) {
       const g = this.groups[k]!;
-      if (g.ship === ship && g.group === group) return g.muzzles.fire(out, g.gunnery.shells, x, y, 0, g.state);
+      if (g.ship === ship && g.group === group) {
+        g.muzzles.fire(out, g.gunnery.shells, x, y, 0, g.state);
+        out.deg = g.muzzles.lastDeg;
+        out.cal = g.cals[g.muzzles.lastGun] ?? 0;
+        return out;
+      }
     }
     out.x = x;
     out.y = y;
@@ -146,11 +170,15 @@ export class RaidShipsView {
    */
   muzzleOf(x: number, y: number, out: RaidMuzzlePoint): RaidMuzzlePoint {
     out.flash = 1;
+    out.deg = NaN;
+    out.cal = 0;
     for (let k = 0; k < this.arts.length; k++) {
       const a = this.arts[k]!;
       if (a.state.x === x && a.state.y === y) {
         out.flash = a.flash;
         a.muzzles.fire(out, a.gunnery.shells, x, y, 0, a.state);
+        out.deg = a.muzzles.lastDeg;
+        out.cal = a.cals[a.muzzles.lastGun] ?? 0;
         return out;
       }
     }

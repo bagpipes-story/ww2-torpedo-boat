@@ -62,11 +62,11 @@ const HOOK_PINS: readonly { readonly file: string; readonly line: string }[] = [
   { file: 'src/systems/world-art.ts', line: '    registerSfxSlowMo(w); //' },
   { file: 'src/systems/world-art.ts', line: '    registerSfxListener(null);\n    registerSfxSlowMo(null);\n' },
   // S2: 絵の層の口 5 行（spec §3.1）＝水柱・砲口（大砲／機銃）・爆発・2 次の爆発・沈み始め
-  { file: 'src/systems/fx-bus.ts', line: "  sparks?.spray(x, y, hit);\n  sfxAt(hit ? 'splash_l' : 'splash_s', x, y);\n" },
-  { file: 'src/systems/fx-bus.ts', line: "  sparks?.muzzle(x, y, big);\n  if (big) sfxGunAt(x, y);\n  else sfxAt('mg', x, y);\n" },
+  { file: 'src/systems/fx-bus.ts', line: "  sfxAt(large ? 'splash_l' : 'splash_s', x, y);\n" },
+  { file: 'src/systems/fx-bus.ts', line: "  sparks?.muzzle(x, y, big, deg, calMm, scale);\n  if (big) sfxGunAt(x, y);\n  else sfxAt('mg', x, y);\n" },
   { file: 'src/systems/explosion-fx.ts', line: "    sfxAt(dud ? 'blast_s' : torpedo ? 'torp_hit' : 'blast_l', x, y); //" },
-  { file: 'src/systems/explosion-fx.ts', line: "    this.blast.secondary(x, y);\n    sfxAt('blast_s', x, y, SFX_SECONDARY_BLAST.gain, 1, SFX_SECONDARY_BLAST.minIntervalS); //" },
-  { file: 'src/systems/sink-fx.ts', line: "    sfxAt('sink', x, y, 1, ship ? 1 : SFX_SINK_SMALL_RATE); //" },
+  { file: 'src/systems/explosion-fx.ts', line: "    sfxAt('blast_s', x, y, SFX_SECONDARY_BLAST.gain, 1, SFX_SECONDARY_BLAST.minIntervalS); //" },
+  { file: 'src/systems/sink-fx.ts', line: "    if (!silent) sfxAt('sink', x, y, 1, ship ? 1 : SFX_SINK_SMALL_RATE); //" },
   { file: 'src/ui/menu-ui.ts', line: "    if (!this.enabled || p.wasCanceled) return;\n    if (!this.silent) sfxUi('ui_tap'); //" }, // IP2: 試聴の場の案のボタンだけ silent
   { file: 'src/ui/title-toggles.ts', line: '    setSoundEnabled(!soundEnabled());\n' },
   // v0.13.7: ストアの札（ボタンと同じ音）と付いた音（前からある弾倉の終わりの音。新しい合成なし）
@@ -275,9 +275,9 @@ describe('音へ届く道は許可表の口だけ（import の許可表。R14）
     for (const p of HOOK_PINS) expect(readFileSync(p.file, 'utf8'), p.file).toContain(p.line);
     expect(HOOK_PINS.length).toBe(33); // v0.10.1 S1a: 殴り込みの聞き手の 2 行・S1b: 殴り込みの曲の 2 行（戦闘で止める・編成の画面で頼む）・v0.13.7: ストアの札と付いた音の 2 行
     expect([...GAME_IMPORTERS_NOW].sort()).toEqual([...ALLOWED_IMPORTERS].sort());
-    // 絵の層の口から呼ぶ位置つきの音は 6 か所だけ（水柱・大砲・機銃・爆発・2 次の爆発・沈み始め）。S1 の代わりの音は残っていない
+    // 絵の層の口から呼ぶ位置つきの音は 7 か所だけ（水柱・大砲・機銃・船体への命中〔v0.13.16。音は前と同じ大きい水柱〕・爆発・2 次の爆発・沈み始め）。S1 の代わりの音は残っていない
     const calls = ['src/systems/fx-bus.ts', 'src/systems/explosion-fx.ts', 'src/systems/sink-fx.ts'].map((f) => (code(f).match(/\bsfx(?:Gun)?At\(/g) ?? []).length);
-    expect(calls).toEqual([3, 2, 1]);
+    expect(calls).toEqual([4, 2, 1]);
     expect(SRC.filter((f) => /SFX_S1_SMALL_BLAST/.test(readFileSync(f, 'utf8')))).toEqual([]);
     expect([...new Set(HOOK_PINS.map((p) => p.file))].sort()).toEqual([...GAME_IMPORTERS_NOW].sort());
     for (const f of TOUCHED) expect(readFileSync(f, 'utf8').split('\n').length, f).toBeLessThanOrEqual(301);

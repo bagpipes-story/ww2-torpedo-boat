@@ -26,6 +26,7 @@ import { StoreActions } from '../ui/store-actions';
 import { storeDockSwitchFx, storeRaidFxPrice, storeRaidFxValue, type StoreEntry, type StoreTab } from '../ui/store-entries';
 import { StoreGearView } from '../ui/store-gear-view';
 import { StoreInfo } from '../ui/store-info';
+import { spreadLabels } from '../ui/store-label';
 import { StoreRaidView } from '../ui/store-raid-view';
 import { storeConfirmText, storeHintLines, storeMainAction, storeTabEntries, storeTabSubs } from '../ui/store-scene-parts';
 import { StoreShell } from '../ui/store-shell';
@@ -103,6 +104,7 @@ export class StoreScene extends Phaser.Scene {
     const want = nat(this.came.selected);
     this.selected = want === undefined ? openingEntry(s, this.entries, (i) => storeItemMissionIds(data, this.entries[i]!.item!).length) : want < this.entries.length ? want : 0;
 
+    spreadLabels(this, `store-${this.tab}`);
     const W = GAME_WIDTH;
     const back = this.backKey === SCENE_KEYS.raidMenu ? pick(STORE_BACK_RAID_JA, STORE_EN.backRaid) : pick(STORE_BACK_JA, STORE_EN.back);
     const note = storeHintLines(data, this.tab)[1] ?? '';

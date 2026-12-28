@@ -4,15 +4,16 @@ import type Phaser from 'phaser';
 import type { StoreArtQueue } from '../assets/store-art-queue';
 import { PATH_ART_K } from '../assets/store-path-paint';
 import { PLAN_KEY, enemyPiece, menuBoatPiece, paintPlan, planBox, scrimPiece, smokePiece } from '../assets/raid-menu-art';
-import { WAKE_FRAME_V, WAKE_TEX_H, WAKE_TEX_W } from '../config/fx-art-config';
-import { DEPTH, GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
+import { MENU_BEAM_KEY, MENU_WAKE_KEY, ensureMenuSeaArt } from '../assets/raid-menu-sea-art';
+import { seaReliefWait } from '../assets/water-art';
+import { DEPTH, GAME_HEIGHT, GAME_WIDTH, TEXTURE_KEYS } from '../config/game-config';
 import { getEnemyRecord, type GameData } from '../config/game-data';
 import {
   RAID_MENU_DECOY_JA, RAID_MENU_DECOY_PX, RAID_MENU_FLAGSHIP_JA, RAID_MENU_FLAGSHIP_PX, RAID_MENU_LIGHT as LT, RAID_MENU_MS as MS, RAID_MENU_WAVES as WV,
 } from '../config/raid-menu-config';
-import { SEA_TILE_LOCAL_H, SEA_TILE_LOCAL_W } from '../config/sea-art-config';
+import { SEA_TILE_LOCAL_H, SEA_TILE_LOCAL_W, SEA_TILE_PERIOD_M } from '../config/sea-art-config';
 import { STAGE_COL } from '../config/store-stage-config';
-import { SEARCHLIGHT_TEX_LENGTH_UNITS } from '../config/ui-config';
+
 import type { RaidLane } from '../core/raid-plan';
 import type { RaidStageSetup } from '../core/raid-types';
 import { pick } from '../i18n/lang';
@@ -24,6 +25,10 @@ import { StorePic } from './store-pic';
 
 const D = DEPTH.hud - 4;
 const WEBGL = 2;
+/** 海の模様の 1 周期の大きさ（論理 px）: 絵の細かさ（assets/water-art が端末で決める）が変わっても図の波の大きさは同じ */
+const SEA_PERIOD_PX = SEA_TILE_PERIOD_M / 2;
+/** 海の面を待つ間、1 コマに描き進める ms */
+const SEA_WAIT_MS = 10;
 /** 線の上の艇の 1 回りの秒（走る＋間） */
 const CYCLE = MS.run + MS.rest;
 
@@ -36,8 +41,11 @@ interface FleetArt {
   on: boolean;
 }
 
+/** 艦の絵の現れ方（航跡と光は、艦の絵が描けてから一緒に出る） */
+const seen = (p: StorePic): number => (p.ready ? p.fade.v : 0);
+
 export class RaidMenuChart {
-  private readonly sea: Phaser.GameObjects.TileSprite | null;
+  private sea: Phaser.GameObjects.TileSprite | null = null;
   private readonly fleet: FleetArt[] = [];
   private readonly lights: Phaser.GameObjects.Image[] = [];
   private readonly runners: StorePic[] = [];
@@ -64,13 +72,18 @@ export class RaidMenuChart {
 
   constructor(private readonly scene: Phaser.Scene, private readonly art: StoreArtQueue, private readonly data: GameData, private readonly squadsMax: number) {
     const W = GAME_WIDTH;
-    // 海: 任務と同じ模様（Canvas の端末は出さない＝任務の海と同じ）
-    this.sea = scene.sys.game.renderer.type === WEBGL
-      ? scene.add.tileSprite(0, 0, SEA_TILE_LOCAL_W, SEA_TILE_LOCAL_H, TEXTURE_KEYS.seaTile).setOrigin(0, 0).setScale(W / SEA_TILE_LOCAL_W, GAME_HEIGHT / SEA_TILE_LOCAL_H).setTileScale(SEA_TILE_LOCAL_W / W, SEA_TILE_LOCAL_H / GAME_HEIGHT).setTint(LT.sea).setDepth(D - 1)
-      : null;
+    // 海: 任務と同じ模様（Canvas の端末は出さない＝任務の海と同じ）。まだ描けていなければ（起動してすぐ開いた時）描けたところで薄くから
+    if (scene.sys.game.renderer.type === WEBGL) {
+      art.want({ key: TEXTURE_KEYS.seaTile, jobs: [], wait: scene.textures.exists(TEXTURE_KEYS.seaTile) ? undefined : seaReliefWait(scene.game, SEA_WAIT_MS) }, (fresh) => {
+        const k = SEA_PERIOD_PX / scene.textures.getFrame(TEXTURE_KEYS.seaTile).width;
+        this.sea = scene.add.tileSprite(0, 0, SEA_TILE_LOCAL_W, SEA_TILE_LOCAL_H, TEXTURE_KEYS.seaTile).setOrigin(0, 0).setScale(W / SEA_TILE_LOCAL_W, GAME_HEIGHT / SEA_TILE_LOCAL_H).setTileScale((SEA_TILE_LOCAL_W / W) * k, (SEA_TILE_LOCAL_H / GAME_HEIGHT) * k).setTint(LT.sea).setDepth(D - 1);
+        if (fresh) scene.tweens.add({ targets: this.sea.setAlpha(0), alpha: 1, duration: MS.fleetIn });
+      });
+    }
     new StorePic(scene, art, W / 2, GAME_HEIGHT / 2, D + 0.6).set(scrimPiece(scene), (img) => void img.setDisplaySize(W, GAME_HEIGHT));
+    ensureMenuSeaArt(scene);
     for (let i = 0; i < LT.max; i++) {
-      this.lights.push(scene.add.image(0, 0, TEXTURE_KEYS.searchlight).setOrigin(0.5, 1).setAlpha(LT.a).setScale(LT.len / SEARCHLIGHT_TEX_LENGTH_UNITS / RENDER_SCALE).setDepth(D + 0.1).setVisible(false));
+      this.lights.push(scene.add.image(0, 0, MENU_BEAM_KEY).setOrigin(0.5, 1).setAlpha(LT.a).setTint(LT.beam).setDisplaySize(LT.len * LT.spread, LT.len).setDepth(D + 0.1).setVisible(false));
     }
     const b = planBox(W);
     this.planImg = scene.add.image(b.x, b.y, '__DEFAULT').setOrigin(0, 0).setDepth(D + 0.8).setVisible(false);
@@ -92,7 +105,7 @@ export class RaidMenuChart {
     while (this.fleet.length < plan.ships.length) {
       this.fleet.push({
         pic: new StorePic(this.scene, this.art, 0, 0, D + 0.4),
-        wake: this.scene.add.image(0, 0, TEXTURE_KEYS.wakeShip, WAKE_FRAME_V).setOrigin(0.5, 0).setAngle(-90).setDepth(D + 0.2).setVisible(false),
+        wake: this.scene.add.image(0, 0, MENU_WAKE_KEY).setOrigin(0.5, 0).setTint(LT.foam).setAngle(-90).setDepth(D + 0.2).setVisible(false),
         x: 0, y: 0, len: 0, on: false,
       });
     }
@@ -107,10 +120,10 @@ export class RaidMenuChart {
       f.x = s.x;
       f.y = s.y;
       f.len = s.len;
-      f.pic.set(enemyPiece(this.scene, this.data, kit.enemyId, W), (img) => void img.setScale(plan.shrink / PATH_ART_K));
-      f.wake.setScale((s.len * 0.16 + 6) / WAKE_TEX_W, (s.len * 0.9 + 20) / WAKE_TEX_H);
+      f.pic.set(enemyPiece(this.scene, this.data, kit.enemyId, W), (img) => void img.setScale(plan.shrink / PATH_ART_K), true); // 今夜の敵が先
+      f.wake.setDisplaySize(s.len * 0.3 + 10, s.len * 1.05 + 24);
       // 探照灯は前の方の護衛から（艦首の側の 2 隻）
-      if (i > 0 && lit < LT.max && s.x < plan.fx) this.lights[lit++]!.setPosition(s.x - s.len * 0.3, s.y - this.lift).setData({ y: s.y, deg: s.y < plan.fy ? -62 : -118 });
+      if (i > 0 && lit < LT.max && s.x < plan.fx) this.lights[lit++]!.setPosition(s.x - s.len * 0.3, s.y - this.lift).setData({ y: s.y, deg: s.y < plan.fy ? -62 : -118, i });
     });
     this.lights.forEach((l, i) => l.setVisible(i < lit));
     this.enter = 0;
@@ -150,7 +163,8 @@ export class RaidMenuChart {
     });
     this.runners.forEach((r, i) => r.show(i < this.curves.length));
     this.runMs = 0;
-    this.run();
+    if (this.ms === 0) this.tick(); // 開いたコマから正しい置き方で（航跡と光が隅に出ない）
+    else this.run();
   }
 
   private placeSmoke(k: number): void {
@@ -184,11 +198,11 @@ export class RaidMenuChart {
       const y = f.y - this.lift + Math.sin(this.ms / 1700 + i * 2.3) * 1.1;
       f.pic.img.setPosition(x, y);
       f.pic.alpha(e);
-      f.wake.setPosition(x + f.len * 0.42, y).setAlpha(0.34 * e);
+      f.wake.setPosition(x + f.len * 0.42, y).setAlpha(LT.wake * e * seen(f.pic));
     }
     for (let i = 0; i < this.lights.length; i++) {
       const l = this.lights[i]!;
-      if (l.visible) l.setY((l.getData('y') as number) - this.lift).setAlpha(LT.a * e).setAngle((l.getData('deg') as number) + Math.sin((this.ms / MS.sweep) * Math.PI * 2 + i * 2.1) * LT.swing);
+      if (l.visible) l.setY((l.getData('y') as number) - this.lift).setAlpha(LT.a * e * seen(this.fleet[l.getData('i') as number]!.pic)).setAngle((l.getData('deg') as number) + Math.sin((this.ms / MS.sweep) * Math.PI * 2 + i * 2.1) * LT.swing);
     }
     this.planImg.setAlpha(e * settled);
     for (let i = 0; i < this.ranks; i++) this.nums[i]!.alpha(e * settled);

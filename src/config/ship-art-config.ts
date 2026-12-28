@@ -23,20 +23,21 @@ export function shipArtKey(enemyId: string): string {
 
 /**
  * v0.7.0 IP2b: 艦の絵のテクスチャの密度（1 世界単位の px ＝ RENDER_SCALE × これ。表に無い鍵は 1）。絵は ART_TEX_DENSITY 倍の画素で描き、スプライトは 1 / (RENDER_SCALE × これ) で表示する
- * （世界の大きさは今のまま）。2 の冪に限る: (1/k)/S と w·S は丸めが変わらないので displayWidth・displayHeight（卯月の名前の y・航跡・火災が読む）は S = 1 とビット同一（tests/art-inventory）
+ * （世界の大きさは今のまま）。2 の冪に限る: (1/k)/S と w·S は丸めが変わらないので displayWidth・displayHeight（卯月の名前の y・航跡・火災が読む）は S = 1 とビット同一（tests/art-inventory）。
+ * 立体の絵（assets/relief-texture）: 遊びの中で見る細かさは光の表（鍵の絵の 1.5〜2 倍）が持つので、鍵の絵（ストア・編成の画面・Canvas の描画）は艦 1・艇 2
  */
 export const ART_TEX_DENSITY: Readonly<Record<string, number>> = {
-  'tex-destroyer': 2, 'tex-destroyer-us': 2, 'tex-destroyer-friendly': 2, 'tex-transport': 2, 'tex-transport-friendly': 2,
-  'tex-destroyer-mutsuki': 2, // v0.8.1 S2（D-A1。敵の卯月）
-  'tex-subchaser': 2, // v0.8.1 S2b（D-A2。ハードの駆潜艇）
-  'tex-battleship-fuso': 2, 'tex-cruiser-mogami': 2, // v0.8.2 S2b（D-A1・D-A2。us_05 の戦艦・重巡）
-  'tex-battleship-kongo': 2, 'tex-battleship-yamato': 2, 'tex-cruiser-myoko': 2, 'tex-cruiser-nagara': 2, // v0.10.4 S1（殴り込みの戦艦・重巡・軽巡）
-  'tex-tender-nisshin': 2, // v0.10.4 S2c（殴り込みの水上機母艦）
-  'tex-ally-cruiser-cleveland': 2, 'tex-ally-cruiser-baltimore': 2, 'tex-ally-battleship-north-carolina': 2, 'tex-ally-tender-curtiss': 2, // v0.13.1 S2（殴り込みの米の友軍艦）
+  'tex-destroyer': 1, 'tex-destroyer-us': 1, 'tex-destroyer-friendly': 1, 'tex-transport': 1, 'tex-transport-friendly': 1,
+  'tex-destroyer-mutsuki': 1, // v0.8.1 S2（D-A1。敵の卯月）
+  'tex-subchaser': 1, // v0.8.1 S2b（D-A2。ハードの駆潜艇）
+  'tex-battleship-fuso': 1, 'tex-cruiser-mogami': 1, // v0.8.2 S2b（D-A1・D-A2。us_05 の戦艦・重巡）
+  'tex-battleship-kongo': 1, 'tex-battleship-yamato': 1, 'tex-cruiser-myoko': 1, 'tex-cruiser-nagara': 1, // v0.10.4 S1（殴り込みの戦艦・重巡・軽巡）
+  'tex-tender-nisshin': 1, // v0.10.4 S2c（殴り込みの水上機母艦）
+  'tex-ally-cruiser-cleveland': 1, 'tex-ally-cruiser-baltimore': 1, 'tex-ally-battleship-north-carolina': 1, 'tex-ally-tender-curtiss': 1, // v0.13.1 S2（殴り込みの米の友軍艦）
   // v0.7.0 IP3（実機 3 回目の U10「自機（魚雷艇）と大発も視覚的なクオリティを上げてください」）: 艇 5 枚・敵の米PT・大発 2 枚。表示は game-config の artImageScale
   'tex-boat-us_elco80': 2, 'tex-boat-us_elco77': 2, 'tex-boat-jp_t38': 2, 'tex-boat-jp_t14': 2, 'tex-boat-jp_h38_hayabusa': 2, 'tex-pt-boat': 2, 'tex-barge': 2, 'tex-barge-friendly': 2,
   // v0.8.5 S2（us_07）: 初期の Higgins・S ボート・味方のフレッチャー級（フィッチとコリー）
-  'tex-boat-us_higgins78': 2, 'tex-sboat': 2, 'tex-destroyer-ally-us': 2,
+  'tex-boat-us_higgins78': 2, 'tex-sboat': 2, 'tex-destroyer-ally-us': 1,
 };
 export function artTexDensity(key: string): number {
   return ART_TEX_DENSITY[key] ?? 1;
@@ -62,9 +63,6 @@ export const SHIP_TRUE_FORM_MID: readonly [number, number] = [0.37, 0.62];
 export const SHIP_TRUE_FORM_MIN_SHARE = 0.65;
 /** 大発の艇首の道板の幅（船幅に対して。v0.4.2 の placeholder の輪郭＝平たい艇首が見分けの鍵） */
 export const BARGE_RAMP_BEAM_SHARE = 0.76;
-
-/** 艦の絵の乱れの乱数の種（絵だけ。ゲームの乱数とは別） */
-export const ART_SEED_SHIP = 7101;
 
 /**
  * 艦の絵の形の種類（S2a。spec §4.2）と、鍵 → 形の表。陽炎型（敵の駆逐艦）・フレッチャー級（jp_06 の米駆逐艦）・睦月型（卯月）・輸送船（敵と味方の 2 枚は同じ形で色だけ違う）・駆潜艇（v0.8.1 S2b）・
@@ -94,7 +92,7 @@ export function shipArtKind(key: string): ShipArtKind {
  * forecastle: 船首楼の段 [位置, 'line'（明るい横線）| 'notch'（切れ込み＝暗い帯）]。null は平甲板。
  * bridge: [前, 後, 幅] 艦橋（上部構造の色の角丸の塊。上面は明るい）。
  * funnels: [位置, 幅（B 倍）, 長さ（割合）] 煙突（暗い楕円に明るい縁）。
- * mounts: [位置, 幅（B 倍）, 砲身の向き 1＝前・−1＝後] 砲。幅 ≥ SHIP_TWIN_MIN_B なら連装の箱（砲身 2 本）、未満は単装の丸い台（砲身 1 本）。
+ * mounts: [位置, 幅（B 倍）, 砲身の向き 1＝前・−1＝後] 砲。幅 ≥ 0.4 なら連装、未満は単装。
  * tubes: [位置, 幅（B 倍）] 魚雷の発射管の台（中央に明るい筋）。tubs: [位置, 中心の x（B 倍）] 機銃の丸い台。
  * hatches: [前, 後, 幅] 船倉のハッチ（明るい縁の暗い矩形。輸送船）。masts: 位置（明るい点）。derricks: [前, 後] 荷役の腕（中心線の 2 単位の線）。
  */
@@ -250,44 +248,5 @@ export const SHIP_ART_LAYOUTS: Readonly<Record<ShipArtKind, ShipArtLayout>> = {
     hatches: [[0.16, 0.24, 0.5], [0.3, 0.38, 0.5], [0.7, 0.78, 0.5], [0.82, 0.9, 0.5]], masts: [0.27, 0.8], derricks: [[0.2, 0.26], [0.28, 0.35], [0.73, 0.79], [0.81, 0.88]],
   },
 };
-/** 側の暗い帯（リムの内側。幅 10 単位以上の艦だけ）: 幅（単位）と長さの範囲 */
-export const SHIP_SIDE_BAND_UNITS = 2;
-export const SHIP_SIDE_BAND_FROM = 0.12;
-export const SHIP_SIDE_BAND_TO = 0.9;
-/** 中心線の明るい筋（枕の陰影。回転に依らない）: 長さの範囲・半幅（B 倍）・濃さ */
-export const SHIP_CENTER_FROM = 0.08;
-export const SHIP_CENTER_TO = 0.95;
-export const SHIP_CENTER_HALF_W_OF_B = 0.15;
-export const SHIP_CENTER_ALPHA = 0.22;
-/** 砲: 連装の箱の長さ（割合）・砲身の長さ（割合。単装は 0.025）・砲身の幅（単位）・連装とみなす幅（B 倍）・連装の砲身の間隔（中心から、単位） */
-export const SHIP_MOUNT_LEN_SHARE = 0.04;
-export const SHIP_BARREL_LEN_SHARE_TWIN = 0.03;
-export const SHIP_BARREL_LEN_SHARE_SINGLE = 0.022;
-export const SHIP_BARREL_UNITS = 2;
-export const SHIP_TWIN_MIN_B = 0.4;
-export const SHIP_TWIN_BARREL_DX = 2;
-/** 発射管の台の長さ（割合）・機銃の台の半径・マストの点の半径・煙突の明るい縁（単位）・ハッチの明るい縁（単位）・角の丸み・船首楼の段の帯の高さ・艦橋の上面の内寄せと濃さ・荷役の腕の幅 */
-export const SHIP_TUBE_LEN_SHARE = 0.035;
-export const SHIP_TUB_R = 1.8;
-export const SHIP_MAST_R = 1.2;
-export const SHIP_FUNNEL_RING_UNITS = 1.5;
-export const SHIP_HATCH_BORDER_UNITS = 2;
-export const SHIP_CORNER_UNITS = 1.5;
-export const SHIP_FORECASTLE_UNITS = 2;
-export const SHIP_BRIDGE_TOP_INSET = 2;
-export const SHIP_BRIDGE_TOP_ALPHA = 0.5;
-export const SHIP_DERRICK_UNITS = 2;
-/** 明るい点（砲塔・台の中心）の半径と濃さ */
-export const SHIP_DOT_R = 1.2;
-export const SHIP_DOT_ALPHA = 0.9;
-
-/** 大発（spec §4.2。輪郭は v0.4.2 の placeholder のまま: 艇首の道板 0.76B・道板の長さ 0.08L・艇尾は角）: 荷台（暗い内側）・荷の点・艇尾の機関と操舵の塊 */
+/** 大発（spec §4.2。輪郭は v0.4.2 の placeholder のまま: 艇首の道板 0.76B・道板の長さ 0.08L・艇尾は角）の道板の長さ。中の物の位置は config/boat-paint-config */
 export const BARGE_RAMP_LEN_SHARE = 0.08;
-export const BARGE_WELL_INSET_UNITS = 2;
-export const BARGE_WELL_FROM = 0.2;
-export const BARGE_WELL_TO = 0.66;
-export const BARGE_CARGO_DOTS: readonly (readonly [number, number])[] = [[0.3, -0.6], [0.42, 0.6], [0.54, -0.6]];
-export const BARGE_CARGO_DOT_R = 1;
-export const BARGE_STERN_FROM = 0.72;
-export const BARGE_STERN_TO = 0.92;
-export const BARGE_STERN_INSET_UNITS = 1.9;

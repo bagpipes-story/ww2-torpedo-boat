@@ -17,8 +17,8 @@ export const PORT_COL = {
   gold: 0xf2b04c, buyFill: 0x4a3414, serviceFill: 0x143a5c, darkFill: 0x080f19, gauge: 0xf2b04c, gaugeOn: 0xc98f3c,
   /** 字: 前のドックの後・まだの艦級の名と値段・無料で替える・先の改装・薄い一言 */
   later: '#8494a4', lockedText: '#9fb0c0', ownText: '#b9d8f4', laterText: '#8fa1b3', dimText: '#7c8d9e',
-  /** 絵に掛ける色: 強化を選んだ時にその艦級でないドックの艦・短い艦の影の下の艦・先の艦・錠・先の矢印・強化の印の後ろのにじみ（次の改装の艦は味方の青のまま＝琥珀を掛けると青と混じって緑灰になる） */
-  dimShip: 0x75808c, underShip: 0x3c4753, laterShip: 0x6f8396, lockTint: 0x8fa1b3, arrow: 0x5a6b7c, warmGlow: 0xffb765, coolGlow: 0x4d8ac8,
+  /** 絵に掛ける色: 強化を選んだ時にその艦級でないドックの艦・短い艦の影の下の艦・錠・先の矢印・強化の印の後ろのにじみ（次の改装の艦は味方の青のまま＝琥珀を掛けると青と混じって緑灰になる） */
+  dimShip: 0x75808c, underShip: 0x3c4753, lockTint: 0x8fa1b3, arrow: 0x5a6b7c, warmGlow: 0xffb765, coolGlow: 0x4d8ac8,
   /** 強化の札の値の行の字・最大の帯の地 */
   valueText: '#b4c3d2', maxFill: 0x281e08,
   /** 段の印の枠: 次・先 */

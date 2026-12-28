@@ -5,11 +5,11 @@
 //   （前は絵に出なかった）・旗艦は砲と爆弾の「魚雷 1 本ぶん」が本数に入っている・味方の艦は九三式の本数（段と応急修理の沈む本数）と失った船体（応急修理で延びた船体の割合）。
 import type Phaser from 'phaser';
 import { PT_FATE_NONE, PT_FATE_SUNK } from '../core/pt-state';
-import type { RaidWorld } from '../core/raid-types';
+import { RAID_FLAGSHIP, type RaidWorld } from '../core/raid-types';
 import { lostShare } from '../core/ship-damage';
 import type { FireWorldView } from './fire-fx';
 import type { MagazineFxWorldView } from './magazine-fx';
-import type { ShipDamageWorldView } from './ship-damage-fx';
+import type { ShipDamageWorldView } from './ship-damage-view';
 import type { TdefSplashes, TorpedoDefenseFxWorldView } from './torpedo-defense-fx';
 import type { WakeWorldView } from './wake-fx';
 
@@ -28,6 +28,8 @@ interface ShipProbe {
   readonly sinking: boolean;
   readonly out: boolean;
   readonly spec: { readonly hitsToSink: number; readonly lengthM: number; readonly beamM: number };
+  /** 旗艦（v0.13.16: 沈没の段がもっと大きい） */
+  readonly flagship?: boolean;
 }
 
 /** 艇の枠（米PT の枠の形）: 位置・HP・燃えている（命中の数 1）・沈んだか海域を出た（結末） */
@@ -63,6 +65,7 @@ export function buildRaidArtViews(w: RaidWorld, hulls: readonly Img[], allyHulls
     get sinking() { return s.sinking; },
     get out() { return s.sinking; },
     spec: { hitsToSink: s.kit.hitsToSink, lengthM: s.kit.lengthM, beamM: s.kit.beamM },
+    flagship: i === RAID_FLAGSHIP,
   }));
   // v0.13.1 S2: 味方の艦は段ごとの記録の寸法と満ちた船体（IP6: 沈む本数は九三式の段ごとの本数。母艦の応急修理で増えた本数も）
   const allies: ShipProbe[] = w.allies.map((a, i) => ({

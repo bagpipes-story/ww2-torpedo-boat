@@ -1,21 +1,27 @@
 // v0.7.0 S3c（アートと音①：コードで描く絵。spec-v0700 §5.4・§5.5・§4.4・§7.8）: 炎と煙・探照灯・星弾・煙幕・岸の帯。
 // - 探照灯・星弾・煙幕（assets/light-shape・light-art）: tex-ab の CHECK と同じ数え方で、探照灯の先端の行の α ≥ 0.6・扇の内の α ≥ 0.85、星弾の半径 92% の内の α ≥ 0.6 と明るい縁、
 //   煙幕の半径の帯（0〜0.4・0.4〜0.7・0.7〜1.0）の α が v0.6.11 の 3 重の円の ±10%（R2・R32）、覆い（α ≥ 0.5）≥ placeholder の 85%、寸法の式は placeholder と同じ（鍵・寸法・原点はそのまま）。
-// - 炎と煙（assets/fire-shape・systems/fire-fx）: 枠の選び方（決まった順・続く枠は保つ・上限 6）、玉の半径 ≤ 15 m（小艇 9）・α ≤ 0.5・持ち主が見えなくなれば 0.3 秒で 0（R10・R26）、
-//   炎の体 ≤ 船幅 0.8、同じ種なら同じ舌、確保は constructor だけ、ADD は炎だけ・深さ。
+// - 炎と煙（assets/fire-shape・systems/fire-fx）: 枠の選び方（決まった順・続く枠は保つ・上限 6）、玉は煙幕より小さい・持ち主が見えなくなれば 0.3 秒で 0（R10・R26）、
+//   炎の体 ≤ 船幅 0.8、確保は constructor だけ、ADD は炎だけ・深さ。
 // - 岸の帯（assets/coast-shape・systems/coast-fx）: jp_03 の陰と壕の絵の幅をよける（R16。S4 でやめて帯を通す＝tests/fx-art-s4）、区間を隙間なく覆い・帯の端の列が続き・区間の端は透明へ落とした列（R24 の 1 枚おきの反転）、
 //   中身は周期で続き・陸の側 112 m・海の側 8 m、毎フレームは何もしない。
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { coastBobs, coastPlan, type CoastBob } from '../src/assets/coast-shape';
-import { assignFireSlots, flameDiameterM, flameFlicker, flameTongues, puffAlpha, puffMaxRadiusM, puffRadiusM } from '../src/assets/fire-shape';
+import { assignFireSlots, flameDiameterM, flameFlicker } from '../src/assets/fire-shape';
 import { searchlightPixels, smokeAlphaAt, smokePixels, starshellAlphaAt, starshellPixels } from '../src/assets/light-shape';
 import {
-  ADD_DEPTH_STEP, ART_SEED_FX, FIRE_HIDE_AFTER_S, FIRE_PUFF_LIFE_S, FIRE_PUFFS, FIRE_SMOKE_DEPTH, FIRE_SMOKE_MAX_ALPHA, FIRE_SMOKE_MAX_RADIUS_M, FIRE_SOURCES, FLAME_ALPHA, FLAME_BEAM_SHARE,
-  SINK_RING_DEPTH, WAKE_DEPTH,
+  FIRE_HIDE_AFTER_S, FIRE_PUFFS, FIRE_SOURCES, FLAME_ALPHA, FLAME_BEAM_SHARE,
 } from '../src/config/fx-art-config';
+import { BOAT_SMOKE_ALPHA, BOAT_SMOKE_R_M } from '../src/config/fire-art-config';
+import { FX_DEPTH } from '../src/config/fx-depth-config';
 import { ART_SEED_COAST, COAST_STRIP_DEPTH, COAST_STRIP_FADE_M, COAST_STRIP_LAND_M, COAST_STRIP_LEN_M, COAST_STRIP_SEA_M } from '../src/config/sea-art-config';
 import { gameData } from '../src/config/game-data';
+import { srcModule } from './relief-kit';
+
+type Curve = (u: number, a: number, b?: number) => number;
+/** systems は window を読む game-config を import するので、計算したパスで読む（tests/fire-art と同じ） */
+const { smokeRadius, smokeAlpha } = await srcModule<{ smokeRadius: Curve; smokeAlpha: Curve }>('systems', 'smoke-field');
 
 const read = (f: string): string => readFileSync(f, 'utf8');
 /** game-config・ui-config は window を読むので tests（Node の型）から import しない＝source から数を読む */
@@ -156,7 +162,7 @@ describe('探照灯・星弾・煙幕の絵（S3c。R2・R32。鍵・寸法・�
 describe('炎と煙（S3c。R10・R26）', () => {
   it('枠の選び方: 燃えている発生源を決まった順で空いた枠へ、続く発生源は同じ枠、上限 FIRE_SOURCES、消えたら空ける', () => {
     expect(FIRE_SOURCES).toBe(6);
-    expect(FIRE_PUFFS).toBe(30); // S4: 16 → 12（tests/fx-art-s4）・IP1b: 12 → 30（U3。tests/fx-art-ip1b）
+    expect(FIRE_PUFFS).toBe(90); // v0.13.16: 30 → 90（煙が長く残る）。 S4: 16 → 12（tests/fx-art-s4）・IP1b: 12 → 30（U3。tests/fx-art-ip1b）
     const n = 9;
     const active = new Uint8Array(n);
     const slotOf = new Int16Array(n).fill(-1);
@@ -175,27 +181,25 @@ describe('炎と煙（S3c。R10・R26）', () => {
     expect(assignFireSlots(active, slotOf, probeOf)).toBe(FIRE_SOURCES);
     expect([...slotOf].filter((s) => s >= 0)).toHaveLength(FIRE_SOURCES);
   });
-  it('煙の玉は煙幕と見分ける: 半径 ≤ 15 m（煙幕の 60 m の 1/4。小艇は 9）・α ≤ 0.5・膨らむ・寿命で 0', () => {
-    expect(FIRE_SMOKE_MAX_RADIUS_M).toBeLessThanOrEqual(15);
-    expect(FIRE_SMOKE_MAX_ALPHA).toBeLessThanOrEqual(0.5);
-    expect(puffMaxRadiusM(true)).toBeLessThanOrEqual(15);
-    expect(puffMaxRadiusM(false)).toBeLessThanOrEqual(9);
+  it('煙の玉（systems/smoke-field の式と config/fire-art-config の BOAT_*）は煙幕と見分ける: 半径は煙幕の 60 m の 0.65 倍まで・α ≤ 0.7・膨らむ・寿命で 0', () => {
+    expect(BOAT_SMOKE_R_M[1] * 1.2).toBeLessThanOrEqual(60 * 0.65);
+    expect(BOAT_SMOKE_ALPHA).toBeLessThanOrEqual(0.7);
     let prev = 0;
-    for (let t = 0; t <= FIRE_PUFF_LIFE_S; t += 0.1) {
-      const r = puffRadiusM(t, FIRE_PUFF_LIFE_S, puffMaxRadiusM(true));
+    for (let u = 0; u <= 1; u += 0.02) {
+      const r = smokeRadius(u, BOAT_SMOKE_R_M[0], BOAT_SMOKE_R_M[1]);
       expect(r).toBeGreaterThanOrEqual(prev);
-      expect(r).toBeLessThanOrEqual(15);
-      expect(puffAlpha(t, FIRE_PUFF_LIFE_S, 0)).toBeLessThanOrEqual(FIRE_SMOKE_MAX_ALPHA + 1e-9);
+      expect(smokeAlpha(u, BOAT_SMOKE_ALPHA)).toBeLessThanOrEqual(BOAT_SMOKE_ALPHA + 1e-9);
       prev = r;
     }
-    expect(puffAlpha(FIRE_PUFF_LIFE_S, FIRE_PUFF_LIFE_S, 0)).toBe(0);
+    expect(smokeAlpha(1, BOAT_SMOKE_ALPHA)).toBe(0);
   });
   it('持ち主が見えなくなった玉は FIRE_HIDE_AFTER_S（0.3 秒）で消える（隠れた敵の位置を指さない＝R26）', () => {
     expect(FIRE_HIDE_AFTER_S).toBe(0.3);
-    expect(puffAlpha(1, FIRE_PUFF_LIFE_S, 0.15)).toBeCloseTo(puffAlpha(1, FIRE_PUFF_LIFE_S, 0) * 0.5, 6);
-    expect(puffAlpha(1, FIRE_PUFF_LIFE_S, 0.3)).toBe(0);
+    const f = readFileSync('src/systems/fire-fx.ts', 'utf8');
+    expect(f).toContain('if (own && !own.visible && !own.sink) this.hidden[k] = this.hidden[k]! + dt;');
+    expect(f).toContain('smokeAlpha(u, BOAT_SMOKE_ALPHA) * Math.max(0, 1 - this.hidden[k]! / FIRE_HIDE_AFTER_S)');
   });
-  it('炎の体は船幅の 0.8 倍まで（小艇で船体の色を覆わない）・ちらつきは α の帯の内・同じ種なら同じ舌（frame で違う）', () => {
+  it('炎の体は船幅の 0.8 倍まで（小艇で船体の色を覆わない）・ちらつきは α の帯の内', () => {
     expect(FLAME_BEAM_SHARE).toBeLessThanOrEqual(0.8);
     for (const beam of [7.3, 8.6, 12.6, 21.6, 32]) expect(flameDiameterM(beam)).toBeLessThanOrEqual(beam * 0.8 + 1e-9);
     const out = new Float32Array(2);
@@ -204,26 +208,24 @@ describe('炎と煙（S3c。R10・R26）', () => {
       expect(out[0]).toBeGreaterThanOrEqual(FLAME_ALPHA[0] - 1e-6);
       expect(out[0]).toBeLessThanOrEqual(FLAME_ALPHA[1] + 1e-6);
     }
-    expect(flameTongues(ART_SEED_FX, 0)).toEqual(flameTongues(ART_SEED_FX, 0));
-    expect(flameTongues(ART_SEED_FX, 0)).not.toEqual(flameTongues(ART_SEED_FX, 1));
   });
   it('深さの読み口（source から）が v0.6.11 の DEPTH と同じ', () => {
     expect(DEPTH).toEqual({ shallows: 1, landingMark: 1.5, smoke: 11, shell: 12, storm: 3 });
     expect([SEARCHLIGHT_COLOR, STARSHELL_COLOR, SMOKE_PUFF_COLOR]).toEqual([0xfff2c0, 0xfff0b0, 0x9aa4b0]);
   });
-  it('fire-fx: 確保は constructor だけ（update に new・scene.add なし）、ADD は炎だけで深さは煙の ＋0.01（R25）、深さは煙幕 11 の上・砲弾 12 の下、玉は持ち主の番号を持つ', () => {
+  it('fire-fx: 確保は constructor だけ（update に new・scene.add なし）、ADD は使わない（v0.13.16: 炎の絵が掛け済みの α で光も出す）・炎の深さは煙の ＋0.01（R25）、深さは煙幕 11 の上・砲弾 12 の下、玉は持ち主の番号を持つ', () => {
     const s = read('src/systems/fire-fx.ts').replace(/\/\/[^\n]*/g, '');
     const ctor = s.slice(s.indexOf('  constructor('), s.indexOf('  update('));
     const rest = s.slice(s.indexOf('  update('), s.indexOf('  destroy('));
     expect(rest).not.toMatch(/\bnew\s|scene\.add\.|\.push\(|tweens/);
-    expect(ctor.split('setBlendMode(BLEND_ADD)').length - 1).toBe(1);
-    expect(ctor).toContain('FIRE_SMOKE_DEPTH + ADD_DEPTH_STEP');
-    expect(ctor).toContain('setTint(FIRE_SMOKE_TINT).setDepth(FIRE_SMOKE_DEPTH)');
+    expect(s).not.toContain('BLEND_ADD');
+    expect(ctor).toContain('.setDepth(FX_DEPTH.flame)');
+    expect(ctor).toContain('SMOKE_FRAMES[0]![0]).setDepth(FX_DEPTH.boatSmoke)');
     expect(s).toContain('private readonly owner = new Int16Array(FIRE_PUFFS)');
-    expect(FIRE_SMOKE_DEPTH).toBeGreaterThan(DEPTH.smoke);
-    expect(FIRE_SMOKE_DEPTH + ADD_DEPTH_STEP).toBeLessThan(DEPTH.shell);
-    expect(SINK_RING_DEPTH).toBeGreaterThan(DEPTH.storm);
-    expect(SINK_RING_DEPTH).toBeLessThan(WAKE_DEPTH);
+    expect(FX_DEPTH.boatSmoke).toBeGreaterThan(DEPTH.smoke);
+    expect(FX_DEPTH.flame).toBeGreaterThan(FX_DEPTH.boatSmoke);
+    expect(FX_DEPTH.flame).toBeLessThan(DEPTH.shell);
+    expect(FX_DEPTH.wake).toBeGreaterThan(DEPTH.storm);
   });
 });
 
@@ -260,7 +262,7 @@ describe('岸の帯（S3c。R16・R24）', () => {
   it('jp_03（S4）: 帯は陰の絵・壕の絵をよけずに岸の端から端まで通す（よけた所の暗緑の矩形をやめた）。壕の岩の絵は帯の上 1.5、陰の絵の陸の側は帯の上（tests/fx-art-s4）', () => {
     const s = read('src/systems/coast-fx.ts').replace(/\/\/[^\n]*/g, '');
     expect(s).not.toMatch(/coastSegments|CAVE_ART_HALF_W_M|COVER_ART_HALF_W_M|shelters/);
-    expect(s).toContain('for (const bob of coastBobs(x0, x1)) {');
+    expect(s).toContain('extendTiles(coastBobs(x0, x1), COAST_STRIP_LEN_M, x0 < 0, x1 > this.width, this.width)'); // 縁の外へは続いて溶ける（tests/land-beyond）
     for (const [a, b] of [[-400, 3600], [-600, 3800]] as const) bobsOk(a, b, coastBobs(a, b));
   });
   it('帯の中身は絵だけの乱数で同じ種なら同じ・周期で続く（x 0 と 512）・樹冠は陸の側 112 m の内・波打ち際は海の側 8 m', () => {
@@ -284,10 +286,10 @@ describe('岸の帯（S3c。R16・R24）', () => {
     const s = read('src/systems/coast-fx.ts').replace(/\/\/[^\n]*/g, '');
     expect(s.split('scene.add.blitter(').length - 1).toBe(1);
     expect(s).not.toMatch(/\bupdate\w*\(/);
-    expect(s).toContain('.setFlip(bob.flipX, flipY)');
+    expect(s).toContain('.setFlip(t.flipX, flipY)');
     expect(s).toContain('ensureCoastStripTexture(scene);');
     const wa = read('src/systems/world-art.ts');
-    for (const line of ['this.fire = new FireFx(scene, w, this.sink);', // IP1b: 沈没の段（sink-fx）を渡す
+    for (const line of ['this.fire = new FireFx(scene, w, this.sink, this.sparks.kit.light);', // IP1b: 沈没の段（sink-fx）を渡す
        'this.coast = new CoastFx(scene, w.setup);', 'this.fire.update(realDt);', 'this.fire.destroy();', 'this.coast.destroy();']) expect(wa).toContain(line);
   });
   it('新しい・触ったファイルは 300 行以下', () => {

@@ -3,15 +3,17 @@
 // 沈む絵は tween を使わず、絵が沈み始めを見てからの実秒で縮み・傾き・薄れ（sea.sink_s）。海域を出た艇（離脱）は隠す。世界は読むだけ。§7: 物は作る時だけ・字は見え方が変わった時だけ。
 import type Phaser from 'phaser';
 import { EVAC_RING_TEX_RADIUS_UNITS } from '../config/evac-config';
+import { FX_DEPTH } from '../config/fx-depth-config';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS, artImageScale, boatTextureKey } from '../config/game-config';
 import {
   RAID_BOARD_RING_ALPHA, RAID_BOARD_RING_M, RAID_BOARD_RING_TINT_AUTO, RAID_BOARD_RING_TINT_MANUAL, RAID_SQUAD_COLOR_AUTO, RAID_SQUAD_COLOR_BOARDED, RAID_SQUAD_COLOR_OUT, RAID_SQUAD_LABEL_OFFSET_PX,
   RAID_SQUAD_LABEL_PX,
 } from '../config/raid-art-config';
-import { SINK_SCALE_TO, SINK_TILT_DEG, hudTextStyle } from '../config/ui-config';
+import { SINK_SCALE_TO, SINK_TILT_DEG, hudMarkStyle } from '../config/ui-config';
 import { raidLeaderOf } from '../core/raid-manual';
 import { RAID_PH_WITHDRAW, type RaidWorld } from '../core/raid-types';
 import { SmokeScreen } from './smoke-screen';
+import { SHIP_LIGHT } from './ship-lights';
 
 export class RaidBoatsView {
   /** 艇の絵（unit の順。絵の層 systems/raid-art の航跡・炎が読む） */
@@ -32,14 +34,14 @@ export class RaidBoatsView {
     const key = boatTextureKey(w.setup.rules.player.boatId);
     this.scale = artImageScale(key);
     this.sinkS = w.setup.rules.sea.sinkS;
-    for (const b of w.boats) this.imgs.push(scene.add.image(b.state.x, b.state.y, key).setScale(this.scale).setDepth(DEPTH.playerBoat).setAngle(b.state.headingDeg));
+    for (const b of w.boats) this.imgs.push(scene.add.image(b.state.x, b.state.y, key).setScale(this.scale).setPipeline(SHIP_LIGHT).setDepth(DEPTH.playerBoat).setAngle(b.state.headingDeg));
     this.sinkAge = new Float32Array(w.boats.length).fill(NaN);
     for (let i = 0; i < w.squads.length; i++) {
-      this.labels.push(scene.add.text(0, 0, String(i + 1), hudTextStyle(RAID_SQUAD_LABEL_PX, RAID_SQUAD_COLOR_AUTO)).setOrigin(0.5, 1).setDepth(DEPTH.effects).setVisible(false));
+      this.labels.push(scene.add.text(0, 0, String(i + 1), hudMarkStyle(RAID_SQUAD_LABEL_PX, RAID_SQUAD_COLOR_AUTO)).setOrigin(0.5, 1).setDepth(FX_DEPTH.mark).setVisible(false));
       this.smokes.push(new SmokeScreen(scene, w.setup.smoke));
     }
     this.lastLook = new Int8Array(w.squads.length).fill(-1);
-    this.ring = scene.add.image(0, 0, TEXTURE_KEYS.evacRing).setScale(RAID_BOARD_RING_M / EVAC_RING_TEX_RADIUS_UNITS / RENDER_SCALE).setTint(RAID_BOARD_RING_TINT_AUTO).setAlpha(RAID_BOARD_RING_ALPHA).setDepth(DEPTH.returnRing).setVisible(false);
+    this.ring = scene.add.image(0, 0, TEXTURE_KEYS.evacRing).setScale(RAID_BOARD_RING_M / EVAC_RING_TEX_RADIUS_UNITS / RENDER_SCALE).setTint(RAID_BOARD_RING_TINT_AUTO).setAlpha(RAID_BOARD_RING_ALPHA).setDepth(FX_DEPTH.mark).setVisible(false);
   }
 
   /** 毎フレーム（固定ステップの後・絵の層の前）。boarded は乗っている隊（-1 は無し）・zoom はカメラの論理ズーム（字の大きさを画面で一定に） */

@@ -1,7 +1,7 @@
 // 艦の傷みの 3 段階の絵の、Phaser に依らない画素の式（v0.13.1 IP6。assets/ship-damage-art が初めて使う時に 1 回 ImageData に書く。tests/ship-damage が確かめる）。
 // 焼け跡（段ごとに 1 枚。艦首が上・横は船幅・縦は船体の長さ）: 甲板の煤の塊（値ノイズで縁を崩す）・破れた穴と赤く燃え残る縁・大破は甲板全体の煤と燃え残りの粒。
 //   船体の輪郭の内だけ（どの艦の平面形よりも細い 1 つの覆い shipBurnMask＝海にはみ出さない）。
-// 煙の玉（白い地。色は表示側の tint）: 値ノイズでむらのある丸い塊（同じ絵を回して使っても繰り返しに見えない）。照り返し: 中心から外へ滑らかに 0。
+// 照り返し: 中心から外へ滑らかに 0。
 // 乱れは決まった hash（core/damage-smoke の smokeHash01）の値ノイズ＝乱数なし。
 import { SHIP_BURN_EMBER_RGB, SHIP_BURN_HOLE_RGB, SHIP_BURN_PLANS, SHIP_BURN_SOOT_RGB, type ShipBurnPlan } from '../config/ship-damage-art-config';
 import { smokeHash01 } from '../core/damage-smoke';
@@ -78,41 +78,25 @@ export function shipBurnAt(plan: ShipBurnPlan, u: number, v: number, ratio: numb
 /** 焼け跡の画素（w × h の枠を段の数だけ縦に並べる） */
 export function shipBurnPixels(w: number, h: number): Uint8ClampedArray {
   const px = new Uint8ClampedArray(w * h * SHIP_BURN_PLANS.length * 4);
-  const at = new Float32Array(4);
-  const ratio = h / w;
-  let i = 0;
-  for (const plan of SHIP_BURN_PLANS) {
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++, i += 4) {
-        shipBurnAt(plan, (x + 0.5) / w - 0.5, (y + 0.5) / h, ratio, at);
-        px[i] = at[0]!;
-        px[i + 1] = at[1]!;
-        px[i + 2] = at[2]!;
-        px[i + 3] = at[3]! * 255;
-      }
-    }
-  }
+  shipBurnRows(px, w, h, 0, h * SHIP_BURN_PLANS.length);
   return px;
 }
 
-/** 煙の玉の画素（白。α だけ） */
-export function shipSmokePixels(s: number): Uint8ClampedArray {
-  const px = new Uint8ClampedArray(s * s * 4);
-  let i = 0;
-  for (let y = 0; y < s; y++) {
-    for (let x = 0; x < s; x++, i += 4) {
-      const u = ((x + 0.5) / s) * 2 - 1;
-      const v = ((y + 0.5) / s) * 2 - 1;
-      const rho = Math.hypot(u, v);
-      const n = roughNoise(u * 3.2 + 9, v * 3.2 + 9, 71);
-      const body = 1 - smooth(0.28, 0.96, rho + (n - 0.5) * 0.62);
-      px[i] = 255;
-      px[i + 1] = 255;
-      px[i + 2] = 255;
-      px[i + 3] = 255 * body * (0.58 + 0.5 * roughNoise(u * 4.6 + 3, v * 4.6 + 3, 83)) * (1 - smooth(0.86, 1, rho));
+/** 焼け跡の画素の from〜to 行（全部の枠を通した行の番号）だけを px へ＝起動の後の絵の列が少しずつ作る */
+export function shipBurnRows(px: Uint8ClampedArray, w: number, h: number, from: number, to: number): void {
+  const at = new Float32Array(4);
+  const ratio = h / w;
+  for (let row = from; row < to; row++) {
+    const plan = SHIP_BURN_PLANS[Math.floor(row / h)]!;
+    let i = row * w * 4;
+    for (let x = 0; x < w; x++, i += 4) {
+      shipBurnAt(plan, (x + 0.5) / w - 0.5, ((row % h) + 0.5) / h, ratio, at);
+      px[i] = at[0]!;
+      px[i + 1] = at[1]!;
+      px[i + 2] = at[2]!;
+      px[i + 3] = at[3]! * 255;
     }
   }
-  return px;
 }
 
 /** 照り返しの画素（白。中心から外へ滑らかに 0） */

@@ -134,6 +134,6 @@ export function buildEnemies(
   hunt?.setGunMounts(ownMounts);
   pts?.gun?.setMounts(ownMounts);
   const enemy = new EnemySide(destroyers, hunt, pts);
-  const shoreGuns = !s.barges && s.shoreBatteries.length > 0 ? new ShoreGuns(scene, s.shoreBatteries, seed, boat, s.boatHalfLengthM, s.boatHalfBeamM, splashes, hitBoat, survivors, mission.coast ? { width: mission.bounds.width, coastY: mission.bounds.height, landM: mission.coast.landM } : null) : null; // 岸（v0.8.5 IP5。砲台の後ろへ陸の塗りを伸ばす＝絵だけ）
+  const shoreGuns = !s.barges && s.shoreBatteries.length > 0 ? new ShoreGuns(scene, s.shoreBatteries, seed, boat, s.boatHalfLengthM, s.boatHalfBeamM, splashes, hitBoat, survivors) : null; // 砲台の後ろの陸は陸の塗りの奥行き（systems/land-fill）が覆う
   return { gunRng, destroyers, escort, escortHit, hunt, pts, gunboat: pts ? pts.gunboat : null, enemy, recon, shoreGuns };
 }

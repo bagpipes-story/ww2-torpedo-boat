@@ -1,14 +1,15 @@
 // 魚雷への射撃（v0.10.0 S0b Part B。史実モードだけ。ユーザーの決め U-T1）の見た目の持ち主（絵だけ）。world-art が隊に torpedoDefense（systems/torpedo-defense）のある世界だけ作る
 // （ほかの世界は作らない＝毎フレームの仕事も物も増えない）。世界・Scene・音の層には何も足さない（新しい出来事を通さない）。毎フレーム読むだけ:
 //   撃っている口（core/torpedo-defense の target＝艦 × 口 → 魚雷の枠。準備の reaction_s の後＝inRangeForS ≥ reaction_s の艦だけ）ごとに、艦の軽い砲の発射の間隔（記録の rof_per_min ×
-//   口に要る門数）で曳光弾を 1 発（普段の砲と同じ絵 tex-tracer を長さだけ TDEF_TRACER_LENGTH_SCALE 倍・速さは記録の shell_speed_mps × time_scale の実秒の速さ）を艦から魚雷の行く先の周り（TDEF_AIM_SPREAD_M）へ飛ばす。
+//   口に要る門数）で曳光弾を 1 発（普段の砲と同じ絵 tex-tracer-glow を長さだけ TDEF_TRACER_LENGTH_SCALE 倍・速さは記録の shell_speed_mps × time_scale の実秒の速さ）を艦から魚雷の行く先の周り（TDEF_AIM_SPREAD_M）へ飛ばす。
 //   撃つたびに砲口の火花と機銃の音（世界の水柱のプール SplashPool の muzzle＝fx-bus の今の口）、TDEF_SPLASH_EVERY 発に 1 発は着いた所に小さな水柱（SplashPool の splash＝水柱の音）。
 //   壊された魚雷（枠ごとの killed）は 1 回だけ、その位置に水中爆発（explosion-fx の魚雷の命中の見た目＝大きな水柱と torp_hit の音）。
 // 散らばりは乱数を使わない（通し番号の黄金比の小数＝R2 の列）。時計は見た目の実秒（world-art の realDt）。論理の状態は読むだけ（tests/art-rules）。確保は作る時だけ（曳光弾は固定長のプール）。
 // v0.10.1 IP1（ユーザーの実機の感想「射出元が艦の中心から全部出ているため不自然」）: 曳光弾と砲口の火花は艦の絵の軽い砲の砲座から（艦の絵 sprite の鍵と大きさ・軽い砲の id。
 //   systems/mount-shells の gunMountsForSprite。絵の無い艦＝tests の偽物は今のまま艦の中心から）。
 import type Phaser from 'phaser';
-import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
+import { TRACER_GLOW_KEY } from '../config/fire-art-config';
+import { DEPTH, RENDER_SCALE } from '../config/game-config';
 import { TDEF_AIM_SPREAD_M, TDEF_BLAST_SIZE, TDEF_SPLASH_EVERY, TDEF_TRACER_LENGTH_SCALE, TDEF_TRACER_MIN_S, TDEF_TRACER_POOL } from '../config/torpedo-defense-art-config';
 import type { GunMounts, MountPoint } from '../core/gun-mounts';
 import type { GunParams } from '../core/gunnery';
@@ -24,7 +25,7 @@ export interface TdefBlastPool {
 /** 世界の水柱のプールの使う口（systems/splash-pool の SplashPool がそのまま満たす） */
 export interface TdefSplashes {
   splash(x: number, y: number, hit: boolean): void;
-  muzzle(x: number, y: number, big: boolean): void;
+  muzzle(x: number, y: number, big: boolean, deg?: number, calMm?: number): void;
 }
 
 /** 魚雷への射撃の読む所（systems/torpedo-defense の ShipTorpedoDefense がそのまま満たす） */
@@ -110,7 +111,7 @@ export class TorpedoDefenseFx {
     }
     this.shown = new Uint8Array(def.killed.length);
     this.torpSpeed = torpedoSpeedMps * timeScale;
-    for (let j = 0; j < TDEF_TRACER_POOL; j++) this.imgs.push(scene.add.image(0, 0, TEXTURE_KEYS.tracer).setScale(1 / RENDER_SCALE, TDEF_TRACER_LENGTH_SCALE / RENDER_SCALE).setDepth(DEPTH.shell).setVisible(false));
+    for (let j = 0; j < TDEF_TRACER_POOL; j++) this.imgs.push(scene.add.image(0, 0, TRACER_GLOW_KEY).setScale(1 / RENDER_SCALE, TDEF_TRACER_LENGTH_SCALE / RENDER_SCALE).setDepth(DEPTH.shell).setVisible(false));
   }
 
   /** 隊に魚雷への射撃のある世界だけ作る（無ければ null＝world-art は毎フレーム何もしない） */
@@ -196,7 +197,7 @@ export class TorpedoDefenseFx {
     this.life[j] = life;
     this.wet[j] = q % TDEF_SPLASH_EVERY === 0 ? 1 : 0;
     this.imgs[j]!.setPosition(sx, sy).setAngle(radToDeg(Math.atan2(ax - sx, -(ay - sy)))).setVisible(true);
-    this.splashes.muzzle(sx, sy, false);
+    this.splashes.muzzle(sx, sy, false, radToDeg(Math.atan2(ax - sx, -(ay - sy))), 25);
   }
 
   destroy(): void {

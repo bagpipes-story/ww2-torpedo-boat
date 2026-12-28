@@ -10,58 +10,40 @@
 import type Phaser from 'phaser';
 import { flameFlicker } from '../assets/fire-shape';
 import { ensureShipDamageTextures } from '../assets/ship-damage-art';
-import { ADD_DEPTH_STEP, BLEND_ADD, FIRE_SMOKE_DEPTH, FLAME_BODY_SHARE, FLAME_FRAME_S, FLAME_TEX_PX } from '../config/fx-art-config';
-import { TEXTURE_KEYS } from '../config/game-config';
-import { RENDERER_WEBGL } from '../config/sea-art-config';
+import { FLAME_FRAMES } from '../assets/fire-atlas';
+import { FIRE_SMOKE_BUSY_STRETCH, FIRE_TEX_A, FLAME_BASE_Y, FLAME_BODY_PX, FLAME_LOOP_S, FLAME_N, LIGHT_FIRE, WIND_DEG } from '../config/fire-art-config';
+import { FX_DEPTH } from '../config/fx-depth-config';
 import {
-  SHIP_BURN_ALPHA, SHIP_BURN_DEPTH, SHIP_BURN_TEX_H, SHIP_BURN_TEX_KEY, SHIP_BURN_TEX_W, SHIP_DAMAGE_SPOTS, SHIP_EMBER_INTERVAL_S, SHIP_FLAME_GROW_S, SHIP_FLAME_LEAN, SHIP_FLAME_M, SHIP_FLAME_SPOT_SCALE,
-  SHIP_FLAME_STRETCH, SHIP_FLAME_TINT, SHIP_FLAMES, SHIP_GLOW_ALPHA, SHIP_GLOW_BEAMS, SHIP_GLOW_DEPTH, SHIP_GLOW_LENGTHS, SHIP_GLOW_SWING, SHIP_GLOW_TEX_KEY, SHIP_GLOW_TEX_PX, SHIP_GLOW_TINT, SHIP_HULL_TINT,
-  SHIP_SMOKE_DRIFT_DEG, SHIP_SMOKE_INTERVAL_S, SHIP_SMOKE_LIFE_S,
+  SHIP_BURN_ALPHA, SHIP_BURN_TEX_H, SHIP_BURN_TEX_KEY, SHIP_BURN_TEX_W, SHIP_DAMAGE_SPOTS, SHIP_EMBER_INTERVAL_S, SHIP_FLAME_GROW_S, SHIP_FLAME_LEAN, SHIP_FLAME_M, SHIP_FLAME_SPOT_SCALE,
+  SHIP_FLAME_STRETCH, SHIP_FLAME_TINT, SHIP_FLAMES, SHIP_GLOW_ALPHA, SHIP_GLOW_BEAMS, SHIP_GLOW_LENGTHS, SHIP_HULL_LIGHT_BEAMS, SHIP_HULL_LIGHT_LENGTH, SHIP_HULL_LIGHT_SHARE, SHIP_HULL_TINT,
+  SHIP_COOKOFF_R_M, SHIP_COOKOFF_S, SHIP_SMOKE_INTERVAL_S, SHIP_SMOKE_LIFE_S,
 } from '../config/ship-damage-art-config';
 import { SHIP_DAMAGE_HEAVY, SHIP_DAMAGE_LIGHT, SHIP_DAMAGE_MEDIUM, SHIP_DAMAGE_NONE, shipDamageSize, shipDamageStage } from '../core/ship-damage';
+import type { FireKit } from './fire-kit';
 import { emitEmber } from './fx-bus';
+import { HullWounds } from './hull-wounds';
+import { LIGHT_KIND } from './light-slots';
+import { gunnedShip, landingShip, type DamagedShip, type Hull, type ShipDamageWorldView } from './ship-damage-view';
 import { SMOKE_OWNER_HIDDEN, SMOKE_OWNER_SHOWN, SMOKE_OWNER_SUNK, ShipSmokeFx } from './ship-smoke-fx';
 
 type Img = Phaser.GameObjects.Image;
-/** 船体の絵（位置・向き・大きさ・見え方を読む。沈む絵の縮みと薄れもここから。書くのは色だけ） */
-type Hull = {
-  readonly visible: boolean; readonly alpha: number; readonly x: number; readonly y: number; readonly rotation: number; readonly displayWidth: number; readonly displayHeight: number;
-  setTint(color: number): unknown;
-};
-
-/** 艦 1 隻（任務の entities/destroyer がそのまま満たす。out は沈み始めたか去った・sinking は沈み始めた・gunShare は砲で失った割合＝殴り込みの艦と輸送船だけ） */
-export interface DamagedShip {
-  readonly sprite: Hull;
-  readonly hitsTaken: number;
-  readonly out: boolean;
-  readonly sinking: boolean;
-  readonly spec: { readonly hitsToSink: number };
-  readonly gunShare?: number;
-}
-
-/** 37mm・40mm で傷んだ輸送船（v0.9.1 IP1・IP2。systems/transport-gunfire の溜まり）・味方の輸送船（jp_04。systems/world-landing） */
-interface GunnedTransport { readonly index: number; readonly state: { readonly damage: number }; readonly p: { readonly sinkDamage: number } }
-interface LandingTransport { readonly hull: Hull; readonly state: { readonly hits: number; readonly sinking: boolean }; readonly p: { readonly hitsToSink: number } }
-
-/** 世界から読む物（MissionWorld がそのまま満たす） */
-export interface ShipDamageWorldView {
-  readonly destroyers: { readonly ships: readonly DamagedShip[] } | null;
-  readonly arms?: { readonly tgun: GunnedTransport | null } | null;
-  readonly landing?: LandingTransport | null;
-}
-
 const MIN_ALPHA = 0.1;
 const SPOTS = SHIP_DAMAGE_SPOTS.length;
 /** 風下の向き（炎の伸びと傾き） */
-const WIND_RAD = (SHIP_SMOKE_DRIFT_DEG * Math.PI) / 180;
+const WIND_RAD = (WIND_DEG * Math.PI) / 180;
 const WIND_X = Math.sin(WIND_RAD);
 const WIND_Y = -Math.cos(WIND_RAD);
 
 export class ShipDamageFx {
   private readonly burns: Img[] = [];
-  private readonly glows: Img[] = [];
   private readonly flames: Img[] = [];
+  /** 海と船体を照らす火の光の枠の最初の番号（v0.13.16。systems/light-fx から借りる。道具箱が無い時は −1＝光なし） */
+  private readonly lightAt: number;
+  /** 炎の今のコマ・次の小さな誘爆までの秒（v0.13.16） */
+  private readonly flameFrame: Int8Array;
+  private readonly cookIn: Float32Array;
   private readonly smoke: ShipSmokeFx;
+  private readonly wounds: HullWounds | null;
   /** 艦ごと: 段・見え方（SMOKE_OWNER_*）・照り返しの今の濃さ・煙と火の粉の次までの秒・出した玉の数・大きさの倍・満ちた時の船体の寸法 */
   private readonly stage: Uint8Array;
   private readonly vis: Uint8Array;
@@ -79,14 +61,16 @@ export class ShipDamageFx {
   private readonly at = new Float64Array(2);
   private t = 0;
 
-  private constructor(scene: Phaser.Scene, private readonly ships: readonly DamagedShip[]) {
+  private constructor(scene: Phaser.Scene, private readonly ships: readonly DamagedShip[], private readonly kit: FireKit | null) {
     ensureShipDamageTextures(scene);
     const n = ships.length;
-    const add = scene.sys.game.renderer.type === RENDERER_WEBGL;
+    this.lightAt = kit ? kit.light.borrow(n) : -1;
     this.stage = new Uint8Array(n);
     this.vis = new Uint8Array(n);
     this.glowNow = new Float32Array(n);
     this.flameNow = new Float32Array(n * SPOTS);
+    this.flameFrame = new Int8Array(n * SPOTS).fill(-1);
+    this.cookIn = new Float32Array(n).fill(SHIP_COOKOFF_S[0]);
     this.emitIn = new Float32Array(n);
     this.emberIn = new Float32Array(n);
     this.count = new Uint32Array(n);
@@ -94,25 +78,23 @@ export class ShipDamageFx {
     this.len = Float32Array.from(ships, (s) => s.sprite.displayHeight);
     this.size = Float32Array.from(this.beam, (b) => shipDamageSize(b));
     for (let i = 0; i < n; i++) {
-      const glow = scene.add.image(0, 0, SHIP_GLOW_TEX_KEY).setTint(SHIP_GLOW_TINT).setDepth(SHIP_GLOW_DEPTH).setVisible(false);
-      if (add) glow.setBlendMode(BLEND_ADD);
-      this.glows.push(glow);
-      this.burns.push(scene.add.image(0, 0, SHIP_BURN_TEX_KEY, 'p0').setFlipX(mirror(i) < 0).setDepth(SHIP_BURN_DEPTH).setVisible(false));
+      this.burns.push(scene.add.image(0, 0, SHIP_BURN_TEX_KEY, 'p0').setFlipX(mirror(i) < 0).setDepth(FX_DEPTH.burn).setVisible(false));
       for (let k = 0; k < SPOTS; k++) {
-        const f = scene.add.image(0, 0, TEXTURE_KEYS.flame, 'p0').setTint(SHIP_FLAME_TINT).setFlipX((i + k) % 2 === 1).setRotation(WIND_RAD).setDepth(FIRE_SMOKE_DEPTH + ADD_DEPTH_STEP).setVisible(false);
-        if (add) f.setBlendMode(BLEND_ADD);
-        this.flames.push(f);
+        const f = scene.add.image(0, 0, FIRE_TEX_A, FLAME_FRAMES[(i + k) % FLAME_FRAMES.length]![0]).setOrigin(0.5, FLAME_BASE_Y).setTint(SHIP_FLAME_TINT).setFlipX((i + k) % 2 === 1);
+        this.flames.push(f.setRotation(WIND_RAD + (((i * 3 + k * 5) % 7) - 3) * 0.05).setDepth(FX_DEPTH.flame).setVisible(false));
       }
     }
-    this.smoke = new ShipSmokeFx(scene, n);
+    this.smoke = new ShipSmokeFx(scene, ships, kit ? kit.view : null);
+    this.wounds = kit ? new HullWounds(scene, ships, kit.rng, kit.smoke, kit.light) : null; // 命中した所に残る穴・燃え残り・炎（v0.13.16。爆発と命中が道具箱の wounds から呼ぶ）
+    if (kit) kit.wounds = this.wounds;
   }
 
   /** 艦の隊か味方の輸送船のいる世界だけ作る（無ければ null＝物も絵の鍵も増えない） */
-  static of(scene: Phaser.Scene, w: ShipDamageWorldView): ShipDamageFx | null {
+  static of(scene: Phaser.Scene, w: ShipDamageWorldView, kit: FireKit | null = null): ShipDamageFx | null {
     const tg = w.arms ? w.arms.tgun : null;
     const ships: DamagedShip[] = w.destroyers ? w.destroyers.ships.map((s, i) => (tg !== null && tg.index === i ? gunnedShip(s, tg) : s)) : [];
     if (w.landing) ships.push(landingShip(w.landing));
-    return ships.length > 0 ? new ShipDamageFx(scene, ships) : null;
+    return ships.length > 0 ? new ShipDamageFx(scene, ships, kit) : null;
   }
 
   /** 毎フレーム（世界の絵の持ち主から。船体の絵の同期の後） */
@@ -133,18 +115,19 @@ export class ShipDamageFx {
       if (shown && st !== SHIP_DAMAGE_NONE) alive += SHIP_SMOKE_LIFE_S[st]! / SHIP_SMOKE_INTERVAL_S[st]!;
     }
     // 見えている玉がプールを超える夜は、出す間隔をみな同じ割合で延ばす（まだ見えている古い玉を使い直さない）
-    const stretch = Math.max(1, (alive * 1.05) / this.smoke.pool);
+    const stretch = Math.max(1, (alive * 1.05) / this.smoke.pool) * (this.kit?.view.busy ? FIRE_SMOKE_BUSY_STRETCH : 1);
     for (let i = 0; i < n; i++) {
       if (this.stage[i] === SHIP_DAMAGE_NONE || this.vis[i] !== SMOKE_OWNER_SHOWN) this.hide(i);
       else this.updateShip(i, realDt, stretch);
     }
     this.smoke.update(realDt, this.vis);
+    this.wounds?.update(realDt);
   }
 
   /** 見えない艦・傷みのない艦: 何も出さない（炎と照り返しの今の値は段の値にしておく＝見えた時にはもう燃えている） */
   private hide(i: number): void {
     if (this.burns[i]!.visible) this.burns[i]!.setVisible(false);
-    if (this.glows[i]!.visible) this.glows[i]!.setVisible(false);
+    this.dark(i);
     this.glowNow[i] = SHIP_GLOW_ALPHA[this.stage[i]!]!;
     for (let k = 0; k < SPOTS; k++) {
       const f = this.flames[i * SPOTS + k]!;
@@ -174,6 +157,7 @@ export class ShipDamageFx {
     const st = this.stage[i]!;
     const hull = this.ships[i]!.sprite;
     const fade = hull.alpha;
+    if (this.kit !== null && this.ships[i]!.sinking) return this.sinkOut(i, st, hull, realDt, stretch); // 船体の写しと甲板の火は沈没の段（systems/sink-hull）が出す
     const burn = this.burns[i]!;
     burn.setPosition(hull.x, hull.y).setRotation(hull.rotation).setScale(hull.displayWidth / SHIP_BURN_TEX_W, hull.displayHeight / SHIP_BURN_TEX_H).setAlpha(SHIP_BURN_ALPHA[st]! * fade);
     const frame = st === SHIP_DAMAGE_LIGHT ? 'p0' : st === SHIP_DAMAGE_MEDIUM ? 'p1' : 'p2';
@@ -191,50 +175,94 @@ export class ShipDamageFx {
       }
       const ph = i * 2.1 + k * 1.3;
       flameFlicker(this.t, ph, this.flick);
-      const name = Math.floor((this.t + ph) / FLAME_FRAME_S) % 2 === 0 ? 'p0' : 'p1';
-      if (f.frame.name !== name) f.setFrame(name);
+      const fr = Math.floor((this.t / FLAME_LOOP_S + ph) * FLAME_N) % FLAME_N;
+      if (fr !== this.flameFrame[i * SPOTS + k]) {
+        this.flameFrame[i * SPOTS + k] = fr;
+        f.setFrame(FLAME_FRAMES[(i + k) % FLAME_FRAMES.length]![fr]!, false, false);
+      }
       const d = grown(now, this.flameTarget(i, k), SHIP_FLAME_M[SHIP_DAMAGE_HEAVY]! * this.size[i]! * SHIP_FLAME_SPOT_SCALE[k]!, realDt);
       this.flameNow[i * SPOTS + k] = d;
       const lean = d * SHIP_FLAME_LEAN;
-      const sc = (d / FLAME_BODY_SHARE / FLAME_TEX_PX) * this.flick[1]! * fade;
+      const sc = (d / FLAME_BODY_PX) * (0.94 + 0.06 * this.flick[1]!) * fade;
       this.spotAt(i, k, hull);
-      f.setPosition(this.at[0]! + WIND_X * lean, this.at[1]! + WIND_Y * lean).setScale(sc, sc * SHIP_FLAME_STRETCH).setAlpha(this.flick[0]!);
+      if (k === 0 && this.kit !== null) this.kit.light.lampAt(this.lightAt + i, this.at[0]!, this.at[1]!); // 船体を照らす灯は、一番大きい炎の所（自分の上部構造と隣の艦）
+      f.setPosition(this.at[0]! + WIND_X * lean, this.at[1]! + WIND_Y * lean).setScale(sc, sc * SHIP_FLAME_STRETCH).setAlpha(0.85 + 0.15 * this.flick[0]!);
       if (!f.visible) f.setVisible(true);
     }
+    if (st === SHIP_DAMAGE_HEAVY && this.kit !== null && fade > 0.9) this.cookOff(i, hull, realDt);
     this.emberIn[i] = this.emberIn[i]! - realDt;
     if (lit > 0 && this.emberIn[i]! <= 0) {
       this.emberIn[i] = SHIP_EMBER_INTERVAL_S[st]!;
       this.spotAt(i, this.count[i]! % lit, hull);
       emitEmber(this.at[0]!, this.at[1]!);
     }
+    this.puff(i, st, lit, hull, realDt, stretch);
+  }
+
+  /** 沈み始めた艦: 焼け跡と炎は隠し（元の船体の絵と一緒に傾くと、沈む写しからずれる）、煙だけ船体が薄れるまで出す */
+  private sinkOut(i: number, st: number, hull: Hull, realDt: number, stretch: number): void {
+    if (this.burns[i]!.visible) this.burns[i]!.setVisible(false);
+    for (let k = i * SPOTS; k < (i + 1) * SPOTS; k++) if (this.flames[k]!.visible) this.flames[k]!.setVisible(false);
+    this.dark(i);
+    this.puff(i, st, SHIP_FLAMES[st]!, hull, realDt, stretch);
+  }
+
+  /** 煙の玉を間隔ごとに 1 つ（燃えている場所を順に。小破は 0 番だけ） */
+  private puff(i: number, st: number, lit: number, hull: Hull, realDt: number, stretch: number): void {
     this.emitIn[i] = this.emitIn[i]! - realDt;
     if (this.emitIn[i]! > 0) return;
     this.emitIn[i] = SHIP_SMOKE_INTERVAL_S[st]! * stretch;
     const c = this.count[i]!;
     this.count[i] = c + 1;
-    this.spotAt(i, lit > 0 ? c % lit : 0, hull); // 煙は燃えている場所を順に（小破は 0 番だけ）
+    const q = c % 6; // 半分は一番大きい炎から＝太い煙が切れ目なく続く。残りをほかの炎で順に（みな同じ割合だと、小さい艦では煙が離れた玉に見えた）
+    this.spotAt(i, lit > 1 && (q & 1) === 1 ? 1 + ((q >> 1) % (lit - 1)) : 0, hull);
     this.smoke.emit(i, st, c, this.at[0]!, this.at[1]!, this.size[i]!, this.beam[i]!);
   }
 
-  /** 海への照り返し（船体の下。a は今の濃さ。艦ごとに少しずれたちらつき） */
+  /** 大破の艦の甲板で時々起きる小さな誘爆（v0.13.16。火の玉と短い光だけ＝音も知らせも無し） */
+  private cookOff(i: number, hull: Hull, realDt: number): void {
+    const kit = this.kit!;
+    this.cookIn[i] = this.cookIn[i]! - realDt;
+    if (this.cookIn[i]! > 0) return;
+    this.cookIn[i] = kit.rng.nextRange(SHIP_COOKOFF_S[0], SHIP_COOKOFF_S[1]);
+    // 燃えている所と所の間で（炎の上に煙を重ねると炎が濁った）
+    const k = Math.floor(kit.rng.next() * SPOTS);
+    this.spotAt(i, k, hull);
+    const ax = this.at[0]!;
+    const ay = this.at[1]!;
+    this.spotAt(i, (k + 1) % SPOTS, hull);
+    const x = (ax + this.at[0]!) / 2;
+    const y = (ay + this.at[1]!) / 2;
+    const r = SHIP_COOKOFF_R_M * this.size[i]! * kit.rng.nextRange(0.7, 1.2);
+    kit.blast(x, y, r, 0, 0.8);
+    kit.light.flash(x, y, r * 6, LIGHT_FIRE, 0.3, 0.7, LIGHT_KIND.pop);
+  }
+
+  /** 海への照り返しと船体に掛かる火の光（a は今の濃さ）: 船体に沿った楕円を火の光の持ち主へ渡す（ゆらぎ・上限・昼の弱めはあちらで） */
   private updateGlow(i: number, st: number, hull: Hull, a: number): void {
-    const glow = this.glows[i]!;
-    if (a <= 0) {
-      if (glow.visible) glow.setVisible(false);
+    if (this.kit === null) return;
+    const W = this.beam[i]! * SHIP_GLOW_BEAMS[st]!;
+    const L = this.len[i]! * SHIP_GLOW_LENGTHS[st]!;
+    if (a <= 0 || W <= 0) {
+      this.dark(i);
       return;
     }
-    const beat = 1 + SHIP_GLOW_SWING * Math.sin(this.t * 7.3 + i * 1.9) * Math.sin(this.t * 3.1 + i);
-    glow.setPosition(hull.x, hull.y).setRotation(hull.rotation).setAlpha(a * beat);
-    glow.setScale((this.beam[i]! * SHIP_GLOW_BEAMS[st]!) / SHIP_GLOW_TEX_PX, (this.len[i]! * SHIP_GLOW_LENGTHS[st]!) / SHIP_GLOW_TEX_PX);
-    if (!glow.visible) glow.setVisible(true);
+    this.kit.light.burn(this.lightAt + i, hull.x + WIND_X * W * 0.08, hull.y + WIND_Y * W * 0.08, L / 2, W / 2, hull.rotation, a, this.beam[i]! * SHIP_HULL_LIGHT_BEAMS, this.len[i]! * SHIP_HULL_LIGHT_LENGTH[st]!, SHIP_HULL_LIGHT_SHARE);
+  }
+
+  /** 艦 i の光を消す */
+  private dark(i: number): void {
+    if (this.kit !== null) this.kit.light.burn(this.lightAt + i, 0, 0, 1, 1, 0, 0, 1, 1, 0);
   }
 
   destroy(): void {
-    for (const list of [this.burns, this.glows, this.flames]) {
+    for (const list of [this.burns, this.flames]) {
       for (const g of list) g.destroy();
       list.length = 0;
     }
     this.smoke.destroy();
+    this.wounds?.destroy();
+    if (this.kit) this.kit.wounds = null;
   }
 }
 
@@ -248,14 +276,4 @@ function grown(now: number, target: number, full: number, realDt: number): numbe
 /** 焼け跡の左右の向き（1 枚の絵を艦ごとに反転して使う＝同じ跡が並んで見えない） */
 function mirror(i: number): number {
   return i % 2 === 1 ? -1 : 1;
-}
-
-/** 砲で撃てる輸送船（魚雷の本数に加えて、37mm・40mm の溜まりの割合も読む） */
-function gunnedShip(s: DamagedShip, tg: GunnedTransport): DamagedShip {
-  return { sprite: s.sprite, spec: s.spec, get hitsTaken() { return s.hitsTaken; }, get out() { return s.out; }, get sinking() { return s.sinking; }, get gunShare() { return tg.state.damage / tg.p.sinkDamage; } };
-}
-
-/** 味方の輸送船（jp_04。絵は entities/ally-ship・状態は core/landing） */
-function landingShip(ld: LandingTransport): DamagedShip {
-  return { sprite: ld.hull, spec: { hitsToSink: ld.p.hitsToSink }, get hitsTaken() { return ld.state.hits; }, get out() { return ld.state.sinking; }, get sinking() { return ld.state.sinking; } };
 }

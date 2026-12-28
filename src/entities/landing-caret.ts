@@ -5,9 +5,10 @@
 // 絵は出撃の組み立てで 1 回だけ作る（▼ は画面の端の印と同じ tex-target-marker を 180° 回す＝新しい絵は無い）。§7: 毎フレームは位置だけ（transform）、出し入れは変わったときだけ、
 // 大きさはズームが変わったときだけ（どのズームでも画面の端の印のラベルと同じ 18 px・同じ間に見える）。
 import Phaser from 'phaser';
+import { FX_DEPTH } from '../config/fx-depth-config';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
 import { LANDING_CARET_DY_PX, LANDING_CARET_LABEL, LANDING_CARET_LABEL_DY_PX } from '../config/landing-config';
-import { HUD_COLOR_WARN, HUD_FONT_MARKER_PX, TARGET_MARKER_SIZE, hudTextStyle } from '../config/ui-config';
+import { HUD_COLOR_WARN, HUD_FONT_MARKER_PX, TARGET_MARKER_SIZE, hudMarkStyle } from '../config/ui-config';
 import { landingCaretFits, type ScreenRect } from '../ui/landing-markers';
 import { LANDING_MARKER_EN } from '../i18n/en/landing';
 import { pick } from '../i18n/lang';
@@ -31,8 +32,8 @@ export class LandingCaret {
     /** ▼ が重なってはいけない矩形（論理 px。ui/landing-markers の landingCaretRects） */
     private readonly rects: readonly ScreenRect[],
   ) {
-    this.arrow = scene.add.image(0, 0, TEXTURE_KEYS.targetMarker).setAngle(CARET_ANGLE_DEG).setDepth(DEPTH.effects).setVisible(false);
-    this.label = scene.add.text(0, 0, pick(LANDING_CARET_LABEL, LANDING_MARKER_EN.caret), hudTextStyle(HUD_FONT_MARKER_PX, HUD_COLOR_WARN)).setOrigin(0.5, 1).setDepth(DEPTH.effects).setVisible(false);
+    this.arrow = scene.add.image(0, 0, TEXTURE_KEYS.targetMarker).setAngle(CARET_ANGLE_DEG).setDepth(FX_DEPTH.mark).setVisible(false);
+    this.label = scene.add.text(0, 0, pick(LANDING_CARET_LABEL, LANDING_MARKER_EN.caret), hudMarkStyle(HUD_FONT_MARKER_PX, HUD_COLOR_WARN)).setOrigin(0.5, 1).setDepth(FX_DEPTH.mark).setVisible(false);
     this.halfW = Math.max(this.label.width, TARGET_MARKER_SIZE) / 2;
     this.topDy = LANDING_CARET_LABEL_DY_PX + this.label.height;
     this.bottomDy = LANDING_CARET_DY_PX - TARGET_MARKER_SIZE / 2;

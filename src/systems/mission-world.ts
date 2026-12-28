@@ -7,7 +7,7 @@ import { FIXED_STEP_S, MAX_STEPS_PER_FRAME, boatTextureKey } from '../config/gam
 import { debugSetupOptions } from '../config/debug-setup';
 import { getBoatTorpedoCount, type GameData } from '../config/game-data';
 import { getKpiMinTargetSpeedMps } from '../config/kpi-data';
-import { SMALL_HIT_DAMAGE_RATIO, SMOKE_POOL_SIZE, SPLASH_POOL_SIZE, SPLASH_SCALE_HIT, SPLASH_SCALE_MISS } from '../config/ui-config';
+import { SMALL_HIT_DAMAGE_RATIO, SMOKE_POOL_SIZE, SPLASH_POOL_SIZE, SPLASH_SCALE_MISS } from '../config/ui-config';
 import { nextSpeedBand, setPerformance, type BoatParams, type SpeedStep } from '../core/boat-motion';
 import { TIME_BOOST_FACTOR } from '../config/control-toggle-config';
 import { SilentThrottle, boostedFrames } from '../core/control-toggles';
@@ -207,12 +207,12 @@ export class MissionWorld {
     // スティック中立=停止なので、出発時は停止している（docs/02 §5、v0.2.1）
     this.boat = new PlayerBoat(scene, s.playerStart, 0, boatTextureKey(s.mission.playerBoatId));
     this.boatDamage = new BoatDamage(this.boat, this.damage, this.damageParams, this.params, events, SMALL_HIT_DAMAGE_RATIO);
-    this.splashes = new SplashPool(scene, SPLASH_POOL_SIZE, SPLASH_SCALE_MISS, SPLASH_SCALE_HIT);
+    this.splashes = new SplashPool(scene, SPLASH_POOL_SIZE, SPLASH_SCALE_MISS);
     this.torpedoes = new TorpedoPool(scene, s.torpedoParams, getBoatTorpedoCount(data, mission.playerBoatId), mission.bounds); // 艇が積む本数（v0.6.8。setup.torpedoCapacity は主兵装の本数のまま）
     this.torpedoUnder = new TorpedoUnder(this.torpedoes.capacity, s.torpedoParams.armingM);
     this.torpedoCall = new TorpedoCallClock(this.torpedoes.capacity);
     const hit = (spec: HitSpec, rng: SeededRng, x: number, y: number, reason: MissionEndReason): void => this.hitBoat(spec, rng, x, y, reason);
-    const onSunk = (x: number, y: number, look: ExplosionLook = 'blast'): void => { if (!s.evac) this.slowMoLeftS = s.slowMoSeconds; this.events.onTargetDestroyed(x, y, look); }; // 撃破（大発・僚艇の沈没）は命中スロー＋Scene の爆発。jp_03（撃墜だけが届く）は爆発だけ（r2 M1）。look は見た目だけ（IP4: 魚雷で沈んだ輸送船は 'torpedo'）
+    const onSunk = (x: number, y: number, look: ExplosionLook = 'craft'): void => { if (!s.evac) this.slowMoLeftS = s.slowMoSeconds; this.events.onTargetDestroyed(x, y, look); }; // 撃破（大発・僚艇の沈没）は命中スロー＋Scene の爆発。jp_03（撃墜だけが届く）は爆発だけ（r2 M1）。look は見た目だけ（IP4: 魚雷で沈んだ輸送船は 'torpedo'）
     this.convoy = s.convoy && s.ptBoats ? new Convoy(scene, s.convoy, s.ptBoats.baseDetectM, s.vis, onSunk) : null; // 味方の大発の輸送隊（v0.6.4。乱数なし）は敵の側の前に（米PT の標的スロットの的。沈没は撃破と同じ演出）
     this.rescue = buildRescue(scene, s, seed, this.splashes, hit); // 救助と機雷原（v0.8.5 S2。us_07 だけ。seed+47 の組み立て＝S3 の模擬と同じ関数）は敵の側の前（沿岸砲の着弾が群を奪う）
     // 敵の側（駆逐艦の隊 seed+1・見張り seed+17・僚艇・大発の隊・米PT の隊 seed+18・v0.8.5 の大発の無い任務の沿岸砲 seed+8）は world-enemies.ts（v0.6.3 で切り出し。生成の順は同じ）。data は煙幕への乱射の値（v0.8.4）と PT の絵の鍵・名（v0.8.5）

@@ -172,5 +172,5 @@ export const RAID_MENU_SKIN_OFF: TitleSkin = { fill: 0x060c16, fillA: 0.62, pres
 export const RAID_MENU_LINE = { lane: 0x8fc8ff, decoy: 0xffc66b, enemy: 0xff9a8a, flag: 0xffd76a } as const;
 /** 動きの秒: 艦隊が入る・海の流れ px/秒・線の上の艇が 1 回走る秒と間・艦隊が上下へ寄る・探照灯の振り */
 export const RAID_MENU_MS = { fleetIn: 420, fleetDx: 60, seaPxS: 9, run: 3000, rest: 500, lift: 260, sweep: 5200 } as const;
-/** 探照灯（先頭の駆逐艦 2 隻まで）: 濃さ・長さ px・振れ幅（度）と、海の色（暗い青に寄せる） */
-export const RAID_MENU_LIGHT = { a: 0.22, len: 250, swing: 26, max: 2, sea: 0x6f8fbe } as const;
+/** 探照灯（先頭の駆逐艦 2 隻まで）: 濃さ・長さ px・先の幅（長さの倍）・振れ幅（度）・色と、海の色（暗い青に寄せる）・航跡の濃さと色 */
+export const RAID_MENU_LIGHT = { a: 0.62, len: 250, spread: 0.3, swing: 26, max: 2, beam: 0xcfe0ee, sea: 0x6f8fbe, wake: 0.9, foam: 0xc4d8ea } as const;

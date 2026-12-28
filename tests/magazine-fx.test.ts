@@ -139,12 +139,12 @@ describe('作法（§7・§9 の 8）と定数', () => {
     expect(s).not.toMatch(/Math\.random|SeededRng|sfx|tweens|scene\.add/);
     expect(readFileSync('src/systems/magazine-fx.ts', 'utf8').split('\n').length - 1).toBeLessThanOrEqual(300);
   });
-  it('音は explosion-fx の今の呼び方だけ（大きい版 blast_l・2 次 blast_s・0.5 秒の内は重ねない）。ExplosionLook と mission-effects は変えない（新しい見た目の種類なし）', () => {
+  it('音は explosion-fx の今の呼び方だけ（大きい版 blast_l・2 次 blast_s・0.5 秒の内は重ねない）。弾薬庫の誘爆のための新しい見た目の種類は足さない（v0.13.16 の種類は爆発の大きさ＝小艇・輸送船・機だけ）', () => {
     const ef = code('src/systems/explosion-fx.ts');
     expect(ef).toContain("sfxAt(dud ? 'blast_s' : torpedo ? 'torp_hit' : 'blast_l', x, y);");
     expect(ef).toContain("sfxAt('blast_s', x, y, SFX_SECONDARY_BLAST.gain, 1, SFX_SECONDARY_BLAST.minIntervalS);");
-    expect(code('src/systems/world-events.ts')).toContain("export type ExplosionLook = 'blast' | 'torpedo';");
-    expect(code('src/systems/mission-effects.ts')).toContain("explosions?.play(x, y, dud, look === 'torpedo');");
+    expect(code('src/systems/world-events.ts')).toContain("export type ExplosionLook = 'blast' | 'torpedo' | 'ship' | 'plane' | 'craft';");
+    expect(code('src/systems/mission-effects.ts')).toContain("explosions?.play(x, y, dud, look === 'torpedo', look === 'blast' || look === 'craft' ? BOAT_BLAST_SIZE : 1);");
   });
   it('定数（見た目。強さの値ではない）: 2 次の遅れ 0.25・0.5 秒・±0.3 L・大きい爆発は今の大きい版より大きい・沈む長さ 0.5 倍', () => {
     expect([...MAGAZINE_SECONDARY_DELAY_S]).toEqual([0.25, 0.5]);

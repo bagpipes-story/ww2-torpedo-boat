@@ -284,17 +284,11 @@ export const TEXTURE_KEYS = {
   seaTile: 'tex-sea-tile', // 海の模様のタイル 512×512（v0.7.0 S3a。assets/sea-art。systems/sea-fx の TileSprite が世界の座標に貼る）
   dawnGlow: 'tex-dawn-glow', // 夜明けの東の光の横のグラデーション 256×64（v0.7.0 S3a。画面へ拡大・深さは海の模様の直上）
   glint: 'tex-glint', // 月のきらめき・昼の白波の筋 16×8（v0.7.0 S3a）
-  splash: 'tex-splash', // 水柱（v0.7.0 S3b。assets/fx-art。爆発の輪と同じ寸法＝SplashPool の scale 定数はそのまま。外れ 青白・命中 橙の tint）
-  muzzleFlash: 'tex-muzzle-flash', // 砲口炎の星（v0.7.0 S3b。輪と同じ寸法。enemy-fire・shore-battery・pt-gun・world-arms・barge-hunt・pt-squadron・ally-destroyer の閃光と爆発の閃光）
-  fireball: 'tex-fireball', // 爆発の火球（v0.7.0 S3b。輪と同じ寸法。ADD で重ねる。systems/explosion-fx）
-  wakeBoat: 'tex-wake-boat', // 小艇の航跡の V 96×128（v0.7.0 S3b。frame p0＝V・p1＝泡。systems/wake-fx）
-  wakeShip: 'tex-wake-ship', // 艦の航跡の V 96×128（v0.7.0 S3b）
-  wakePuff: 'tex-wake-puff', // 航跡の尾の泡 48×64 の frame 2 枚（v0.7.0 IP1a。p0＝泡の帯・p1＝静音の泡。systems/wake-fx）
-  flame: 'tex-flame', // 火災の炎のちらつき 64×64 の frame 2 枚（v0.7.0 S3c。assets/fx-art。ADD・systems/fire-fx）
+  muzzleFlash: 'tex-muzzle-flash', // 砲口のすぐ近くの淡い光（v0.7.0 S3b。輪と同じ寸法。enemy-fire・shore-battery・pt-gun・world-arms・barge-hunt・pt-squadron・ally-destroyer の閃光と爆発の閃光）
   coastStrip: 'tex-coast-strip', // 岸の帯 512×120 の frame 2 枚（v0.7.0 S3c。assets/sea-art が初めて使う時に 1 回。systems/coast-fx の Blitter）
-  oilSlick: 'tex-oil-slick', // 沈没の油の輪（v0.7.0 S4。assets/fx-art。爆発の輪と同じ寸法・色は焼く。systems/fire-fx の沈没の始まり）
+  oilSlick: 'tex-oil-slick', // 油の輪（v0.7.0 S4。assets/fx-art。爆発の輪と同じ寸法・色は焼く。us_07 の沈む駆逐艦のまわり＝systems/rescue-view。沈没の油は火の束＝systems/sink-fx）
   spark: 'tex-spark', // 火花と水滴 32×12 の frame 2 枚（v0.7.0 IP1b。p0＝火の筋・p1＝丸い水滴。assets/fx-art・systems/spark-fx）
-  shockwave: 'tex-shockwave', // 水面の衝撃波の輪 128×128（v0.7.0 IP1b。systems/blast-fx）
+  shockwave: 'tex-shockwave', // 白い輪 128×128（v0.7.0 IP1b。聴音の輪 systems/raid-sonar-view が使う）
   shoreBattery: 'tex-shore-battery', // 沿岸砲の砲台（真上から。v0.7.0 IP1b＝U4。assets/battery-art が初めて使う時に 1 回。systems/shore-battery）
   shoreGun: 'tex-shore-gun', // 沿岸砲の砲（防盾と砲身。回る。v0.7.0 IP1b）
 } as const;

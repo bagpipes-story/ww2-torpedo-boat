@@ -39,7 +39,7 @@ export function buildEvac(scene: Phaser.Scene, w: MissionWorld, seed: number, hi
       return f;
     },
     (spec, rng, x, y) => hit(spec, rng, x, y, 'air_strike'),
-    (x, y, h) => w.splashes.splash(x, y, h),
+    (x, y, h) => (h ? w.splashes.splash(x, y, true) : w.splashes.bomb(x, y)), // 艇への命中は火と煙・爆弾の外れは白い水柱
     damage,
   );
   const terrain = new EvacTerrain(scene, ev, w.setup.mission.bounds);
