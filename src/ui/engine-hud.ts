@@ -23,7 +23,7 @@ import {
   IDENTIFY_PULSE_HZ,
   RUDDER_MARKER_HEIGHT,
   SPEED_HUD_RIGHT_X,
-  hudTextStyle,
+  hudMarkStyle,
 } from '../config/ui-config';
 import type { BoatTelemetry } from '../core/boat-motion';
 import { ENGINE_OK, type EngineStage } from '../core/engine-trouble';
@@ -52,7 +52,7 @@ export class EngineHud {
     const left = GAUGE_RIGHT_X - ENGINE_GAUGE_W_PX;
     this.bg = scene.add.image(left, GAUGE_CENTER_Y, TEXTURE_KEYS.hpBarFill).setOrigin(0, 0.5).setScale(SCALE_X, SCALE_Y).setDepth(DEPTH.hud).setAlpha(ENGINE_GAUGE_BG_ALPHA);
     this.fill = scene.add.image(left, GAUGE_CENTER_Y, TEXTURE_KEYS.hpBarFill).setOrigin(0, 0.5).setScale(0, SCALE_Y).setDepth(DEPTH.hud + 1);
-    this.label = scene.add.text(left - ENGINE_GAUGE_TEXT_GAP_PX, GAUGE_CENTER_Y, '', hudTextStyle(ENGINE_FONT_PX)).setOrigin(1, 0.5).setDepth(DEPTH.hud);
+    this.label = scene.add.text(left - ENGINE_GAUGE_TEXT_GAP_PX, GAUGE_CENTER_Y, '', hudMarkStyle(ENGINE_FONT_PX)).setOrigin(1, 0.5).setDepth(DEPTH.hud);
   }
 
   /** 毎フレーム（HUD の update）。nowMs は scene.time.now（点滅） */

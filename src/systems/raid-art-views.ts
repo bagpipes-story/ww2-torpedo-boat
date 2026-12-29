@@ -16,7 +16,7 @@ import type { WakeWorldView } from './wake-fx';
 type Img = Phaser.GameObjects.Image;
 
 /** 見えない空の船体（任務の自艇の枠を埋める） */
-const NO_HULL = { visible: false, alpha: 0, displayWidth: 1, displayHeight: 1, rotation: 0 } as const;
+const NO_HULL = { x: 0, y: 0, visible: false, alpha: 0, displayWidth: 1, displayHeight: 1, rotation: 0 } as const;
 const NO_STATE = { x: 0, y: 0, headingDeg: 0, speedMps: 0 } as const;
 
 /** 艦の枠（敵の艦 → 味方の艦の順）: 船体の絵・状態・魚雷の命中の数・砲で失った船体の割合・沈み始めたか・去ったか・寸法 */
@@ -107,7 +107,7 @@ export function buildRaidArtViews(w: RaidWorld, hulls: readonly Img[], allyHulls
   const engagements = Uint8Array.from(w.setup.stage.engagements);
   return {
     wake: { band: 'stop', boat: { sprite: NO_HULL, state: NO_STATE }, escort: null, gunboat: null, destroyers: { ships }, hunt: null, convoy: null, pts, evac: null },
-    fire: { boat: { sprite: NO_HULL, state: NO_STATE, sinking: false }, damage: { fireLeftS: 0, hp: 0 }, escort: null, destroyers: { ships }, pts, landing: null },
+    fire: { boat: { sprite: NO_HULL, sinking: false }, damage: { fireLeftS: 0, hp: 0 }, escort: null, destroyers: { ships }, pts, landing: null },
     shipDamage: { destroyers: { ships } },
     magazine: { destroyers: { magazine, ships: enemy } },
     tdef: {

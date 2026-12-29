@@ -5,7 +5,7 @@
 // - 経路: mission-scene の onTorpedoHit だけが 'torpedo' を渡す（見た目だけの引数。論理と呼ぶ順は同じ）。確保は constructor だけ・乱数は絵だけの種・300 行。
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ART_SEED_SPARK, ART_SEED_SINK, ART_SEED_BATTERY } from '../src/config/blast-art-config';
+import { ART_SEED_SPARK, ART_SEED_SINK } from '../src/config/blast-art-config';
 import { ART_SEED_WATER } from '../src/config/water-art-config';
 import { ART_SEED_FX, EXPLOSION_DAY_ADD_DIM } from '../src/config/fx-art-config';
 import { FIRE_RAMP, LIGHT_AIR_SHARE, LIGHT_AIR_TINT, LIGHT_BLAST, LIGHT_FIRE, LIGHT_GUN } from '../src/config/fire-art-config';
@@ -60,7 +60,7 @@ describe('U7: 魚雷の命中の水柱', () => {
     const ws = code('src/systems/water-spouts.ts');
     expect(ws.slice(ws.indexOf('  play('))).not.toMatch(/\bnew\s|scene\.add\.|addQuadLayer\(|\.map\(|\.filter\(/);
     expect(ws.split('new SeededRng(').length - 1).toBe(1);
-    expect(new Set([ART_SEED_WATER, ART_SEED_SPARK, ART_SEED_SINK, ART_SEED_BATTERY, ART_SEED_FX]).size).toBe(5);
+    expect(new Set([ART_SEED_WATER, ART_SEED_SPARK, ART_SEED_SINK, ART_SEED_FX]).size).toBe(4);
     for (const f of ['src/systems/torpedo-column-fx.ts', 'src/systems/water-spouts.ts', 'src/assets/water-column-shape.ts', 'src/config/water-art-config.ts', 'src/systems/explosion-fx.ts', 'src/systems/fire-kit.ts', 'src/scenes/mission-scene.ts']) {
       expect(read(f).split('\n').length - 1, f).toBeLessThanOrEqual(300);
     }

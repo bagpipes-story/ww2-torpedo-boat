@@ -3,10 +3,11 @@
 // 月の光はここでは当てない: ゲームの中では艦の向きに合わせて毎フレーム、ストア・編成の画面と Canvas の描画のためには assets/relief-shade が決まった向きで 1 回当てる（同じ式）。1 隻ごとに 1 回だけ。
 import { GLOW_WINDOW, MOON_DIR, SLOPE_CAP } from '../config/relief-art-config';
 import { RELIEF_LEVELS, buildLevels, type ReliefAtlas } from './relief-atlas';
-import { fillDistance } from './relief-edge';
+import { fillDistanceSteps } from './relief-edge';
 import { MAT, scratch, type ReliefField } from './relief-field';
 import { deckNoise } from './relief-noise';
-import { halfHeights, writeShadows } from './relief-shadow';
+import { halfHeights, SHADOW_DIRS, writeShadow } from './relief-shadow';
+import { drain, type Steps } from './steps';
 
 /** 箱のぼかし（横 → 縦。r は画素） */
 function blur(src: Float32Array, w: number, h: number, r: number, tmp: Float32Array, out: Float32Array): void {
@@ -46,29 +47,40 @@ export interface ReliefWork {
   /** 部品の根元の暗がりの倍（省けば 1） */
   readonly crevice?: number;
   /** 上に載る物を置く残りの仕事（艦だけ。船体と分けて別のフレームで進められる） */
-  readonly dress?: () => void;
+  readonly dress?: () => void | Steps;
 }
 
 /** 焼く仕事の前半: 縁までの距離と影の地図（後半は bakeSurface。1 フレームに半分ずつ進められる＝relief-queue） */
-export function bakeShadows({ F, dist }: ReliefWork): Uint8Array {
-  fillDistance(F, dist);
+export function bakeShadows(work: ReliefWork): Uint8Array {
+  return drain(bakeShadowsSteps(work));
+}
+/** 同じ事を、数 ms より短い切れに分けて（大きな砲台の絵。v0.13.17） */
+export function* bakeShadowsSteps({ F, dist }: ReliefWork): Steps<Uint8Array> {
+  yield* fillDistanceSteps(F, dist);
   const w = F.w * RELIEF_LEVELS;
   const data = new Uint8Array(w * F.h * 4);
   const sw = F.w >> 1;
   const sh = F.h >> 1;
   const hz = halfHeights(F.z, F.w, F.h, sw, sh, scratch(3, sw * sh, false));
-  writeShadows(hz, sw, sh, F.d / 2, MOON_DIR[2] / Math.hypot(MOON_DIR[0], MOON_DIR[1]), data, w, F.w * 2, Math.max(0, (F.pad >> 1) - 2));
+  for (let k = 0; k < SHADOW_DIRS; k++) {
+    writeShadow(k, hz, sw, sh, F.d / 2, MOON_DIR[2] / Math.hypot(MOON_DIR[0], MOON_DIR[1]), data, w, F.w * 2, Math.max(0, (F.pad >> 1) - 2));
+    if (k % 2 === 1) yield;
+  }
   return data;
 }
 
 /** 高さの地図から表を作る（続けて 1 回で） */
 export function bakeRelief(work: ReliefWork): ReliefAtlas {
-  work.dress?.();
+  const d = work.dress?.();
+  if (d) drain(d);
   return bakeSurface(work, bakeShadows(work));
 }
 
 /** 焼く仕事の後半: 地の色・法線・遮りと、縮小の段 */
-export function bakeSurface({ F, dist, crevice = 1 }: ReliefWork, data: Uint8Array): ReliefAtlas {
+export function bakeSurface(work: ReliefWork, data: Uint8Array): ReliefAtlas {
+  return drain(bakeSurfaceSteps(work, data));
+}
+export function* bakeSurfaceSteps({ F, dist, crevice = 1 }: ReliefWork, data: Uint8Array): Steps<ReliefAtlas> {
   const { w: rw, h: rh, d, z, m, c: col, alb } = F;
   const sw = rw >> 1;
   const sh = rh >> 1;
@@ -84,13 +96,14 @@ export function bakeSurface({ F, dist, crevice = 1 }: ReliefWork, data: Uint8Arr
   const r2 = new Float32Array(sw);
   blur(hz, sw, sh, Math.max(1, Math.round(d * 0.55)), tmp, b1);
   blur(hz, sw, sh, Math.max(2, Math.round(d * 2)), tmp, b2);
+  yield;
   const g8 = d / 8;
   const cap2 = SLOPE_CAP * SLOPE_CAP;
   const inv = 1 / d;
   const reach = Math.min(8, (F.pad / d) * 0.8);
   const ke = 127 / reach;
   const edge = 1.6 * inv; // 船体のすぐ外（画素の補間が読む分）まで縁の色を置く
-  for (let j = 0; j < rh; j++) {
+  const row = (j: number): void => {
     const jh = (j >> 1) * sw;
     const jn = Math.min(sh - 1, Math.max(0, (j >> 1) + ((j & 1) * 2 - 1))) * sw;
     for (let i = 0; i < sw; i++) {
@@ -153,6 +166,10 @@ export function bakeSurface({ F, dist, crevice = 1 }: ReliefWork, data: Uint8Arr
       data[b + 2] = col[c + 3]! * 255;
       if (mt === MAT.window) data[b + 3] = GLOW_WINDOW * 255;
     }
+  };
+  for (let j = 0; j < rh; j++) {
+    row(j);
+    if (j % 40 === 39) yield;
   }
   const A: ReliefAtlas = { data, w, h: rh, rw, rh, pad: F.pad, d, reach };
   buildLevels(A);

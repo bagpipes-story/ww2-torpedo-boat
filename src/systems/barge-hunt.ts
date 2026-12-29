@@ -131,10 +131,12 @@ export class BargeHunt {
     private readonly onSunk: (x: number, y: number) => void,
     shores: readonly ShoreBatteryParams[] = [],
     worldSplashes: SplashPool | null = null,
+    /** 岸の線の y（沿岸砲の射界の輪の絵だけ） */
+    shoreY: number | undefined = undefined,
   ) {
     this.bargeRng = new SeededRng((seed + 6) >>> 0);
     this.gunRng = new SeededRng((seed + 7) >>> 0);
-    if (worldSplashes) for (let i = 0; i < shores.length; i++) this.shores.push(new ShoreBattery(scene, shores[i]!, new SeededRng((seed + 8 + i) >>> 0), boat, boatHalfLengthM, boatHalfBeamM, worldSplashes, (spec, rng, x, y) => onBoatHit(spec, rng, x, y, 'shore_battery')));
+    if (worldSplashes) for (let i = 0; i < shores.length; i++) this.shores.push(new ShoreBattery(scene, shores[i]!, new SeededRng((seed + 8 + i) >>> 0), boat, boatHalfLengthM, boatHalfBeamM, worldSplashes, (spec, rng, x, y) => onBoatHit(spec, rng, x, y, 'shore_battery'), null, shoreY));
     this.flotilla = createFlotilla(p, MG_SHELL_POOL_SIZE);
     this.battery = createGunBattery(g, GUN_SHELL_POOL_SIZE);
     this.magP = g.magazine ?? null;

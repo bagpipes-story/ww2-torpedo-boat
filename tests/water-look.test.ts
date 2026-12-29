@@ -2,6 +2,7 @@
 // 見えない船体の航跡と影を描かない・船体のまわりの水は 1 つずつ切れる・主砲の柱は小口径より高く長く、魚雷の命中が一番高い。
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
+import { HAUL_HEADING_DEG } from '../src/config/evac-dock-art-config';
 import { FAST_FROM, HULL_WATER, HULL_WATER_PARTS } from '../src/config/hull-water-config';
 import {
   BEAM_DAY_FLAT, BEAM_DAY_RGB, BEAM_EDGE, COLUMN_TALL_M, SCREEN_DRIFT_MAX, SCREEN_FADE_S, SCREEN_LAYERS, SPOUT_ART, STRIP_COL, STRIP_PAD, STRIP_TEX_W, TORP_TALL_MUL, TRACK_END_S, TRACK_FADE_S, TRACK_REST, WRECK_FOAM_OUT_S, WRECK_LINE_ROWS,
@@ -16,8 +17,10 @@ type LitProbe = (x: number, y: number, reach: number, out: Float32Array) => void
 type Pen = Readonly<Record<string, unknown>>;
 const drawHullWater = (await load('../src/systems/hull-water-draw.ts'))['drawHullWater'] as (pen: Pen, h: HullWater, now: number, probe: LitProbe | null) => void;
 const { beamLight, poolLight, softLight } = (await load('../src/systems/sea-light-draw.ts')) as Record<string, (a: number, b?: number) => number>;
-const { SEA_FS, SEA_LIGHT_FS, LAND_LIGHT_FS, VEIL_FS } = (await load('../src/systems/sea-shader.ts')) as Record<string, string>;
+const { SEA_FS, SEA_LIGHT_FS, VEIL_FS } = (await load('../src/systems/sea-shader.ts')) as Record<string, string>;
+const { LAND_LIGHT_FS } = (await load('../src/systems/land-light-shader.ts')) as Record<string, string>;
 const drawWreckLine = (await load('../src/systems/wreck-line.ts'))['drawWreckLine'] as (pen: Pen, x: number, y: number, ux: number, uy: number, half: number, beam: number, level: number, t: number, seed: number) => void;
+const WakeFx = (await load('../src/systems/wake-fx.ts'))['WakeFx'] as { prototype: object };
 const wakeStrength = (await load('../src/systems/wake-fx.ts'))['wakeStrength'] as (band: 'silent' | 'cruise' | 'full', art: unknown, mps: number) => number;
 
 interface Row { x0: number; y0: number; a0: number; x1: number; y1: number; a1: number }
@@ -64,9 +67,9 @@ describe('灯りの縁は規則の広さ', () => {
     expect([beamLight!(1, 0), beamLight!(0, 0)]).toEqual([0, 0]);
     expect(BEAM_EDGE).toBeGreaterThanOrEqual(0.15);
   });
-  it('海の面と灯りは起伏の絵を 1 回だけ読む・陸の上の光と上の縁の暗がりは絵を読まない（塗りの重さ）', () => {
+  it('海の面と灯りは起伏の絵を 1 回だけ読む・照らされた陸は陸の絵を 1 回だけ・上の縁の暗がりは絵を読まない（塗りの重さ）', () => {
     const reads = (s: string | undefined): number => s!.split('texture2D(').length - 1;
-    expect([SEA_FS, SEA_LIGHT_FS, LAND_LIGHT_FS, VEIL_FS].map(reads)).toEqual([1, 1, 0, 0]);
+    expect([SEA_FS, SEA_LIGHT_FS, LAND_LIGHT_FS, VEIL_FS].map(reads)).toEqual([1, 1, 1, 0]);
     expect(SEA_LIGHT_FS!.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/\bexp\s*\(|\bpow\s*\(/);
   });
   it('煙幕: 円の半径を覆う塊の濃さは 0.85 以上（隠れて見える所は本当に隠れる）・外へはみ出す淡い縁は 1 枚だけ・風のずれは半径の 1/4 まで', () => {
@@ -237,5 +240,25 @@ describe('船体のまわりの水', () => {
     const p = fakePen();
     drawHullWater(p.pen, h, 4.5, null);
     for (const r of p.rows) if (r.a0 + r.a1 > 0) expect(Math.min(Math.abs(r.x0 - 1000), Math.abs(r.x0 - 3000))).toBeLessThan(220);
+  });
+  it('ドックのレールを台車で上がる艇（v0.13.17 IP1。jp_03 は絵だけが動く）の水は絵と一緒に進み、隠れ場所の点に暗い影を残さない', () => {
+    const update = (WakeFx.prototype as { update(dt: number, w: unknown): void }).update, img = { x: 1600, y: 1150, visible: true, alpha: 1, displayHeight: 36, displayWidth: 9 };
+    const h = new HullWater(HULL_WATER.boat, 36, 9, flat, 0), st = { x: 1600, y: 1150, headingDeg: 170, speedMps: 0 };
+    const fx = { clock: 0, sprites: [img], states: [st], hulls: [h], fates: [null], drawn: { x: 0, y: 0, headingDeg: HAUL_HEADING_DEG, speedMps: 0 } };
+    const run = (): Row[] => {
+      update.call(fx, 1 / 60, { band: 'stop', evac: {} });
+      const p = fakePen();
+      drawHullWater(p.pen, h, fx.clock, null);
+      return p.rows.filter((r) => r.a0 + r.a1 > 0);
+    };
+    expect(run().length).toBeGreaterThan(0);
+    for (let k = 0; k < 720; k++) {
+      img.y = 1150 + (k / 720) * 146;
+      const rows = run();
+      if (k > 240) for (const r of rows) expect(Math.abs(r.y0 - img.y)).toBeLessThan(30);
+      expect([h.x, h.fy]).toEqual([1600, k < 3 ? expect.any(Number) : 1]);
+    }
+    img.visible = false; // 屋根の下に入り終えた
+    expect(run()).toHaveLength(0);
   });
 });

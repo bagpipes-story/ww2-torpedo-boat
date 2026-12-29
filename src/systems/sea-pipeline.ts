@@ -16,9 +16,9 @@ class SeaPipeline extends Phaser.Renderer.WebGL.WebGLPipeline {
   private readonly want = new Float32Array(9);
   private tint = NaN;
 
-  constructor(game: Phaser.Game, name: string, fragShader: string) {
+  constructor(game: Phaser.Game, name: string, fragShader: string, vertShader = SEA_VS) {
     super({
-      game, name, vertShader: SEA_VS, fragShader, forceZero: true, batchSize: 512,
+      game, name, vertShader, fragShader, forceZero: true, batchSize: 512,
       attributes: [
         { name: 'inPosition', size: 2 }, { name: 'inWorld', size: 2 }, { name: 'inLocal', size: 2 }, { name: 'inKind', size: 2 },
         ...['inTint', 'inGlow'].map((n) => ({ name: n, size: 4, type: { enum: 0x1401, size: 1 }, normalized: true })),
@@ -89,7 +89,7 @@ export function installSeaSurface(game: Phaser.Game): void {
   if (r.type !== Phaser.WEBGL || !r.pipelines || r.pipelines.has(SEA_PIPES.sea[0])) return;
   try {
     const made = {} as Record<SeaLayer, SeaPipeline>;
-    for (const k of Object.keys(SEA_PIPES) as SeaLayer[]) made[k] = new SeaPipeline(game, SEA_PIPES[k][0], SEA_PIPES[k][1]);
+    for (const k of Object.keys(SEA_PIPES) as SeaLayer[]) made[k] = new SeaPipeline(game, SEA_PIPES[k][0], SEA_PIPES[k][1], k === 'land' ? SEA_PIPES.land[2] : undefined);
     for (const k of Object.keys(SEA_PIPES) as SeaLayer[]) r.pipelines.add(SEA_PIPES[k][0], made[k]);
     for (const k of Object.keys(SEA_PIPES) as SeaLayer[]) made[k].warm();
     setSeaPipes(made);

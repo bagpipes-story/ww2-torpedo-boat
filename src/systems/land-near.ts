@@ -1,4 +1,4 @@
-// この任務の岸の線の一覧（systems/coast-fx が作った時に置き、消える時に空にする）: 着弾の絵（systems/splash-pool）が、陸に落ちた弾で土煙を上げる（水柱を立てない）ために読む。見た目だけ。何も import しない。§7: 確保しない。
+// この任務の岸の線の一覧（systems/land-fx が作った時に置き、消える時に空にする）: 着弾の絵（systems/splash-pool）が、陸に落ちた弾で土煙を上げる（水柱を立てない）ために読む。見た目だけ。何も import しない。§7: 確保しない。
 export interface LandLine { readonly y: number; readonly x0: number; readonly x1: number; /** 陸が線の北（y の小さい側）か */ readonly north: boolean }
 
 const NONE: readonly LandLine[] = [];

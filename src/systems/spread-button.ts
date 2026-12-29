@@ -16,7 +16,7 @@ import {
   SPREAD_BUTTON_LABELS,
   SPREAD_BUTTON_PRESSED_ALPHA,
   TORPEDO_BUTTON_ARM_MS,
-  hudTextStyle,
+  hudMarkStyle,
 } from '../config/ui-config';
 import { nextSpacing, spacingChoices, type SpreadConfig } from '../core/salvo';
 import { SPREAD_LABELS_EN, spreadLabelEn } from '../i18n/en/hud';
@@ -73,7 +73,7 @@ export class SpreadButton {
       .setStrokeStyle(MENU_STROKE_PX, MENU_FILL_COLOR, MENU_STROKE_ALPHA)
       .setDepth(DEPTH.hud)
       .setInteractive(hit, Phaser.Geom.Rectangle.Contains);
-    this.text = scene.add.text(cx, cy, '', hudTextStyle(SPREAD_BUTTON_FONT_PX, HUD_COLOR_STRONG)).setOrigin(0.5).setDepth(DEPTH.hud + 1);
+    this.text = scene.add.text(cx, cy, '', hudMarkStyle(SPREAD_BUTTON_FONT_PX, HUD_COLOR_STRONG)).setOrigin(0.5).setDepth(DEPTH.hud + 1);
     this.refreshLabel();
     this.armTimer = scene.time.delayedCall(TORPEDO_BUTTON_ARM_MS, () => {
       this.armed = true;

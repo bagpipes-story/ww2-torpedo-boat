@@ -10,7 +10,8 @@ import {
   ART_SEED_FX, FIRE_OBJECTS_PER_SOURCE, FIRE_PUFF_INTERVAL_S, FIRE_PUFF_LIFE_S, FIRE_PUFFS, FIRE_SOURCES, SLICK_BUBBLES, SS_LIGHT_COLOR,
 } from '../src/config/fx-art-config';
 import { BOAT_SMOKE_TINTS } from '../src/config/fire-art-config';
-import { COAST_STRIP_DEPTH, COAST_STRIP_SEA_M, EVAC_COVER_LAND_DEPTH, SEA_LIGHT_ART, WHITECAP_ALPHA_MAX } from '../src/config/sea-art-config';
+import { LAND_BAND_DEPTH, LAND_SURF_DEPTH } from '../src/config/land-art-config';
+import { EVAC_COVER_CUT_M, EVAC_COVER_LAND_DEPTH, SEA_LIGHT_ART, WHITECAP_ALPHA_MAX } from '../src/config/sea-art-config';
 
 const read = (f: string): string => readFileSync(f, 'utf8');
 const GC = read('src/config/game-config.ts');
@@ -83,18 +84,18 @@ describe('星弾・昼の海・岸の帯（S4）', () => {
     expect(fx).toContain('if (img.visible !== v) img.setVisible(v);');
     expect(read('src/systems/world-art.ts')).toContain('w.setup.mission.bounds);');
   });
-  it('岸の帯は jp_03 でも切らない。陰の絵は陸の側（岸の線から海へ 8 m）を帯の上・上陸の印の下の深さに、海の側は輪と同じ shallows に分けて置く', () => {
-    expect(COAST_STRIP_DEPTH).toBeLessThan(EVAC_COVER_LAND_DEPTH);
+  it('陸の絵は jp_03 でも切らない。陰の絵は陸の側（岸の線から海へ 8 m）を陸の絵の上・上陸の印の下の深さに、海の側は輪（shallows）のすぐ下に分けて置く', () => {
+    expect(Math.max(...LAND_BAND_DEPTH, LAND_SURF_DEPTH)).toBeLessThan(EVAC_COVER_LAND_DEPTH);
     expect(EVAC_COVER_LAND_DEPTH).toBeLessThan(depthOf('landingMark'));
-    expect(COAST_STRIP_SEA_M).toBe(8);
+    expect(EVAC_COVER_CUT_M).toBe(8);
     const t = read('src/systems/evac-terrain.ts');
-    expect(t).toContain('const land = artImage(scene, a, EVAC_COVER_LAND_DEPTH);');
-    expect(t).toContain('const sea = artImage(scene, a, DEPTH.shallows);');
+    expect(t).toContain('const land = this.image(a, EVAC_COVER_LAND_DEPTH, over), sea = this.image(a, SEA_DEPTH, over);');
+    expect(t).toContain('const SEA_DEPTH = DEPTH.shallows - 0.01;'); // v0.13.17: 急いだ出撃で後から置いても輪に重ならない
     expect(t).toContain('land.setCrop(0, 0, land.width, cut);');
     expect(t).toContain('sea.setCrop(0, cut, sea.width, sea.height - cut);');
   });
   it('触ったファイルは 300 行以下', () => {
-    for (const f of ['src/assets/slick-shape.ts', 'src/assets/fx-art.ts', 'src/systems/fire-fx.ts', 'src/systems/sea-fx.ts', 'src/systems/coast-fx.ts', 'src/assets/coast-shape.ts', 'src/systems/evac-terrain.ts',
+    for (const f of ['src/assets/slick-shape.ts', 'src/assets/fx-art.ts', 'src/systems/fire-fx.ts', 'src/systems/sea-fx.ts', 'src/systems/evac-terrain.ts',
       'src/assets/light-art.ts', 'src/config/fx-art-config.ts', 'src/config/sea-art-config.ts', 'src/config/game-config.ts', 'src/systems/world-art.ts']) {
       expect(read(f).split('\n').length - 1, f).toBeLessThanOrEqual(300);
     }

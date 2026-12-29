@@ -1,85 +1,10 @@
-// 岸の陰の絵（v0.8.1 IP1。us_06。実機 1 回目のユーザー「暗い岸という視覚的表現がマップになく…」）: 2 つの絵。どちらも背に岸のある任務（setup.backdrop）だけ systems/backdrop-fx が作る。
-// - 暗い陸（tex-backdrop-hills。512 m × 陸の側。初めて使う時に 1 回・ページの間残る）: 砂浜（今の岸の帯の浜を残す）の後ろの黒い密林の縁・
-//   岸に沿う 3 本の尾根（星明かりの縁と海の側の陰）・暗い樹冠・奥で透明へ（今の陸の色と陸の名の字はそのまま）。尾根と樹冠は 1 枚に整数の周期・端の写し＝継ぎ目なし。
-// - 岸の陰の海（止まった艦ごと。core/backdrop-zone の升を 1 画素で塗る＝升の中心で本当の判定）: 一様な α・陰の外から 3 升の内は濃い縁・境の升は割合を掛ける。任務ごとに描き、世界の破棄で消す（removeBackdropZoneTexture）。
-// 乱れは絵だけの SeededRng（BACKDROP_ART_SEED）。座標は m を px の倍で。毎フレームは何も描かない（systems/backdrop-fx は Image と Blitter の α と見える／見えないだけ）。
+// 岸の陰の絵（v0.8.1 IP1。us_06。実機 1 回目のユーザー「暗い岸という視覚的表現がマップになく…」）: 岸の陰の海（止まった艦ごと。core/backdrop-zone の升を 1 画素で塗る＝升の中心で本当の判定）。
+// 一様な α・陰の外から 3 升の内は濃い縁・境の升は割合を掛ける。背に岸のある任務（setup.backdrop）だけ systems/backdrop-fx が任務ごとに作り、世界の破棄で消す（removeBackdropZoneTexture）。
+// 陸の側の合図（林に覆われた黒い尾根）は v0.13.17 から陸の絵の中（assets/land-dark-shore）。毎フレームは何も描かない。
 import type Phaser from 'phaser';
-import {
-  BACKDROP_ART_SEED, BACKDROP_HILLS_BASE_COLOR, BACKDROP_HILLS_BEACH_M, BACKDROP_HILLS_CROWNS, BACKDROP_HILLS_CROWN_COLORS, BACKDROP_HILLS_CROWN_R_M, BACKDROP_HILLS_FADE_M,
-  BACKDROP_HILLS_LAND_M, BACKDROP_HILLS_LEN_M, BACKDROP_HILLS_PX_PER_M, BACKDROP_HILLS_RIDGES, BACKDROP_HILLS_RIDGE_COLOR, BACKDROP_HILLS_TEX_KEY, BACKDROP_ZONE_ALPHA, BACKDROP_ZONE_COLOR, BACKDROP_ZONE_EDGE_ALPHA, BACKDROP_ZONE_EDGE_CELLS, BACKDROP_ZONE_EDGE_SUB,
-} from '../config/backdrop-art-config';
+import { BACKDROP_ZONE_ALPHA, BACKDROP_ZONE_COLOR, BACKDROP_ZONE_EDGE_ALPHA, BACKDROP_ZONE_EDGE_CELLS, BACKDROP_ZONE_EDGE_SUB } from '../config/backdrop-art-config';
 import type { BackdropZone } from '../core/backdrop-zone';
-import { SeededRng } from '../core/rng';
 import { paintCanvas } from './sea-art';
-
-const rgba = (c: number, a: number): string => `rgba(${(c >> 16) & 0xff},${(c >> 8) & 0xff},${c & 0xff},${a})`;
-
-/** 砂浜の後ろの密林の縁の、浜の側からの奥行き m（x は 1 枚の中の m。1 枚に整数の周期） */
-function edgeAt(x: number): number {
-  const P = BACKDROP_HILLS_LEN_M;
-  return BACKDROP_HILLS_BEACH_M + 5 * Math.sin((2 * Math.PI * 3 * x) / P) + 3 * Math.sin((2 * Math.PI * 7 * x) / P + 1.3);
-}
-
-/** 尾根 k の奥行き m（砂浜の後ろから。1 枚に整数の周期） */
-function ridgeAt(k: number, x: number): number {
-  const P = BACKDROP_HILLS_LEN_M;
-  return BACKDROP_HILLS_RIDGES[k]! + 14 * Math.sin((2 * Math.PI * (2 + k) * x) / P + k * 1.9) + 6 * Math.sin((2 * Math.PI * (5 + 2 * k) * x) / P + k);
-}
-
-/** 暗い陸の帯（初めて使う時に 1 回。鍵があれば描かない）。上端の行が波打ち際 */
-export function ensureBackdropHillsTexture(scene: Phaser.Scene): void {
-  const K = BACKDROP_HILLS_PX_PER_M;
-  const P = BACKDROP_HILLS_LEN_M;
-  const H = BACKDROP_HILLS_LAND_M;
-  paintCanvas(scene, BACKDROP_HILLS_TEX_KEY, P * K, H * K, (ctx) => {
-    ctx.scale(K, K);
-    // 黒い密林の地（砂浜の後ろの縁から奥へ。奥の FADE m で透明へ）
-    const land = ctx.createLinearGradient(0, 0, 0, H);
-    const f0 = 1 - BACKDROP_HILLS_FADE_M / BACKDROP_HILLS_LAND_M;
-    land.addColorStop(0, rgba(BACKDROP_HILLS_BASE_COLOR, 1));
-    land.addColorStop(f0, rgba(BACKDROP_HILLS_BASE_COLOR, 1));
-    land.addColorStop(1, rgba(BACKDROP_HILLS_BASE_COLOR, 0));
-    ctx.fillStyle = land;
-    ctx.beginPath();
-    ctx.moveTo(0, H);
-    for (let x = 0; x <= P; x += 2) ctx.lineTo(x, edgeAt(x));
-    ctx.lineTo(P, H);
-    ctx.closePath();
-    ctx.fill();
-    // 樹冠（暗い丸の重なり。奥へ薄く。端の写しで継ぎ目なし）
-    const rng = new SeededRng(BACKDROP_ART_SEED);
-    for (let i = 0; i < BACKDROP_HILLS_CROWNS; i++) {
-      const x = rng.next() * P;
-      const d = edgeAt(x) + 4 + rng.next() * (BACKDROP_HILLS_LAND_M - BACKDROP_HILLS_FADE_M - 10);
-      const r = BACKDROP_HILLS_CROWN_R_M[0] + rng.next() * (BACKDROP_HILLS_CROWN_R_M[1] - BACKDROP_HILLS_CROWN_R_M[0]);
-      const col = BACKDROP_HILLS_CROWN_COLORS[Math.floor(rng.next() * BACKDROP_HILLS_CROWN_COLORS.length)]!;
-      const a = Math.max(0, Math.min(1, 1.15 - d / (BACKDROP_HILLS_LAND_M - BACKDROP_HILLS_FADE_M)));
-      for (const dx of x < r ? [0, P] : x > P - r ? [0, -P] : [0]) {
-        const g = ctx.createRadialGradient(x + dx, d, 0, x + dx, d, r);
-        g.addColorStop(0, rgba(col, a));
-        g.addColorStop(0.8, rgba(col, a * 0.8));
-        g.addColorStop(1, rgba(col, 0));
-        ctx.fillStyle = g;
-        ctx.fillRect(x + dx - r, d - r, r * 2, r * 2);
-      }
-    }
-    // 尾根: 海の側に陰の帯（丘の斜面）、尾根の上に星明かりの細い縁（奥の尾根ほど薄く）
-    ctx.lineCap = 'round';
-    for (let k = 0; k < BACKDROP_HILLS_RIDGES.length; k++) {
-      const a = 1 - k * 0.22;
-      ctx.lineWidth = 14;
-      ctx.strokeStyle = rgba(0x000000, 0.35 * a);
-      ctx.beginPath();
-      for (let x = 0; x <= P; x += 2) ctx.lineTo(x, ridgeAt(k, x) + 9);
-      ctx.stroke();
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = rgba(BACKDROP_HILLS_RIDGE_COLOR, 0.85 * a);
-      ctx.beginPath();
-      for (let x = 0; x <= P; x += 2) ctx.lineTo(x, ridgeAt(k, x));
-      ctx.stroke();
-    }
-  });
-}
 
 /** 升 (r, c) の中の SUB × SUB 点のうち岸の陰の割合（境の升の縁を滑らかに。inside は本当の判定＝landBehind） */
 function coverage(z: BackdropZone, r: number, c: number, inside: (x: number, y: number) => boolean): number {

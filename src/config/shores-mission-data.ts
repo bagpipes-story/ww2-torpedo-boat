@@ -1,6 +1,6 @@
 // 海峡の両岸（v0.8.0。us_04「ブラケット海峡の夜」。spec-v0800 §4.3）の任務の読み出し: 任務の v0_1_prototype.shores があれば、北の岸（y 0 の縁の外）と南の岸（海域の高さの縁の外）の
 // 陸の幅・名の字・陸の切れ目（水道）から世界の値（ShoresSetup）を組み、起動時の検査 V-S1〜V-S3 をする（例外は鍵を名指す日本語）。今の岸（coast。南だけ・v0.4.2）とは別の block で
-// 一緒に置けない（今の任務の岸の絵と「岸 N m」の矢印は変えない）。艇は今のまま海域の縁で止まる（陸の当たりは要らない）。絵は S2（systems/strait-terrain・coast-fx）、陸の反射の帯は S1（core/strait-geometry）。
+// 一緒に置けない（今の任務の岸の絵と「岸 N m」の矢印は変えない）。艇は今のまま海域の縁で止まる（陸の当たりは要らない）。絵は S2（systems/strait-terrain。陸は v0.13.17 から land-fx）、陸の反射の帯は S1（core/strait-geometry）。
 // 岸の 1 辺の形（両岸とも同じ）: land_m（陸の幅）・labels（陸の名の字。x は字の中心で陸の上）・gaps_m（任意。陸の無い x の区間）・gap_label_ja（切れ目があるときだけ。その名）。
 import type { GameData, PrototypeMission } from './game-data';
 import { getPrototypeMission, hasHardVariant } from './mission-data';

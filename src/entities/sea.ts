@@ -6,8 +6,10 @@ import { DEBUG_GRID_OFF, DEPTH } from '../config/game-config';
 import { SEA_GRID_LINE_COLOR, SEA_GRID_ON } from '../config/sea-art-config';
 import { SEA_BORDER_COLOR, SEA_BORDER_WIDTH, SEA_GRID_CELL_M, SEA_GRID_LINE_WIDTH } from '../config/ui-config';
 import type { SeaBounds } from '../core/boat-motion';
+import type { LandLine } from '../systems/land-near';
 
-export function drawSea(scene: Phaser.Scene, bounds: SeaBounds): Phaser.GameObjects.Graphics {
+/** coasts: 岸の線（ここには境界の線を引かない＝浜の絵が海に続く。v0.13.17） */
+export function drawSea(scene: Phaser.Scene, bounds: SeaBounds, coasts: readonly LandLine[] = []): Phaser.GameObjects.Graphics {
   const { width, height } = bounds;
   const g = scene.add.graphics().setDepth(DEPTH.sea);
   // 格子の線（100 m）は残す（ユーザーの決め v0.7.0 実機 1 回目の U2「波があったとしても格子の線はあった方がいいです」。色は sea-art-config。?debug&nogrid は比べる道具）。海域の縁はいつも
@@ -25,6 +27,12 @@ export function drawSea(scene: Phaser.Scene, bounds: SeaBounds): Phaser.GameObje
     g.strokePath();
   }
   g.lineStyle(SEA_BORDER_WIDTH, SEA_BORDER_COLOR, 1);
-  g.strokeRect(0, 0, width, height);
+  g.lineBetween(0, 0, 0, height);
+  g.lineBetween(width, 0, width, height);
+  for (const y of [0, height]) {
+    let x = 0;
+    for (const c of coasts) if (c.y === y) { if (c.x0 > x) g.lineBetween(x, y, c.x0, y); x = Math.max(x, c.x1); }
+    if (x < width) g.lineBetween(x, y, width, y);
+  }
   return g;
 }

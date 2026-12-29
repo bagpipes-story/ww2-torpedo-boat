@@ -19,7 +19,7 @@ import {
 } from '../config/evac-config';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, HUD_MARGIN, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
 import {
-  CAMERA_LOOK_AHEAD_M, HOME_COLOR_TEXT, HOME_MARKER_DISTANCE_STEP_M, HOME_MARKER_TOP_MARGIN, HUD_COLOR_WARN, HUD_FONT_MARKER_PX, PLANE_DISTANCE_STEP_M, TARGET_MARKER_MARGIN, TARGET_MARKER_RIGHT_MARGIN, TARGET_MARKER_TOP_MARGIN, hudTextStyle,
+  CAMERA_LOOK_AHEAD_M, HOME_COLOR_TEXT, HOME_MARKER_DISTANCE_STEP_M, HOME_MARKER_TOP_MARGIN, HUD_COLOR_WARN, HUD_FONT_MARKER_PX, PLANE_DISTANCE_STEP_M, TARGET_MARKER_MARGIN, TARGET_MARKER_RIGHT_MARGIN, TARGET_MARKER_TOP_MARGIN, hudMarkStyle, hudTextStyle,
 } from '../config/ui-config';
 import { degToRad } from '../core/units';
 import type { BoatTelemetry } from '../core/boat-motion';
@@ -73,7 +73,7 @@ export class EvacMarks {
       );
       this.haulLabels.push(
         sh.kind === SHELTER_CAVE
-          ? scene.add.text(sh.x, evacCaveMouthY(sq.cfg.bounds.height) + EVAC_CAVE_ROCK_H_M / 2 + EVAC_HAUL_LABEL_GAP_M, '', hudTextStyle(EVAC_HAUL_LABEL_PX, EVAC_HAUL_LABEL_COLOR)).setOrigin(0.5, 0).setDepth(DEPTH.impactRing).setVisible(false)
+          ? scene.add.text(sh.x, evacCaveMouthY(sq.cfg.bounds.height) + EVAC_CAVE_ROCK_H_M / 2 + EVAC_HAUL_LABEL_GAP_M, '', hudMarkStyle(EVAC_HAUL_LABEL_PX, EVAC_HAUL_LABEL_COLOR)).setOrigin(0.5, 0).setDepth(DEPTH.impactRing).setVisible(false)
           : null,
       );
       this.foundRings.push(sh.kind === SHELTER_COVER ? scene.add.image(sh.x, sh.y, TEXTURE_KEYS.evacRing).setScale(ringScale(p.shelterRingM * FOUND_RING_K)).setTint(EVAC_FOUND_TINT).setDepth(DEPTH.returnRing).setVisible(false) : null);

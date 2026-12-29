@@ -45,29 +45,44 @@ export const SHOAL_RIPPLE_M = 11;
 export const SHOAL_RUNNEL_M = 210;
 export const SHOAL_RUNNEL_WIDTH = 0.1;
 
-/** 昼の色 [r, g, b]（夜は SHOAL_TINT を掛けて暗く青く）: 縁の深い水・浅い水・礁の平らな面（2 色）・砂（2 色）・サンゴの塊（影・面・光）・干潟（濡れた砂・乾いた砂・水の筋） */
+/** 昼の色 [r, g, b]（夜は SHOAL_TINT を掛けて暗く青く）: 縁の深い水・浅い水・砂（2 色）・砂だまり・干潟（濡れた砂・乾いた砂・水の筋） */
 export type Rgb = readonly [number, number, number];
-export const SHOAL_COLORS: Readonly<Record<'deep' | 'water' | 'flatDark' | 'flatLight' | 'sandDark' | 'sandLight' | 'headDark' | 'headMid' | 'headLight' | 'mudWet' | 'mudDry' | 'runnel', Rgb>> = {
+export const SHOAL_COLORS: Readonly<Record<'deep' | 'water' | 'sandDark' | 'sandLight' | 'sandBank' | 'mudWet' | 'mudDry' | 'runnel', Rgb>> = {
   deep: [26, 84, 108],
   water: [64, 164, 164],
-  flatDark: [112, 116, 78],
-  flatLight: [166, 160, 110],
   sandDark: [150, 158, 128],
   sandLight: [220, 212, 168],
-  headDark: [66, 62, 44],
-  headMid: [128, 104, 66],
-  headLight: [204, 170, 112],
+  sandBank: [212, 212, 178],
   mudWet: [112, 110, 98],
   mudDry: [176, 166, 140],
   runnel: [88, 112, 126],
 };
+/** 礁の平らな面（2 色）とサンゴの塊（影・面・光）の色・塊の濃さ・まわりの白い砂の輪の濃さ・砂だまり（淡い温かい灰）の濃さ */
+export interface ShoalReefLook {
+  readonly flatDark: Rgb;
+  readonly flatLight: Rgb;
+  readonly headDark: Rgb;
+  readonly headMid: Rgb;
+  readonly headLight: Rgb;
+  readonly head: number;
+  readonly halo: number;
+  readonly bank: number;
+}
+const WARM_REEF: ShoalReefLook = { flatDark: [112, 116, 78], flatLight: [166, 160, 110], headDark: [66, 62, 44], headMid: [128, 104, 66], headLight: [204, 170, 112], head: 1, halo: 0.42, bank: 0 };
+/**
+ * 岸沿いの礁（us_03）は冷たいオリーブと青緑で、塊のまわりとの差も小さく（v0.13.17 IP1。ユーザーの言葉 2026-12-29「浅瀬の上の大発が暗色系統で見づらいですね」）:
+ * 前の赤茶の塊は、そこを這う小さな赤い大発と同じ色・同じ大きさ・同じ暗さだった。赤い系統は敵だけに残す
+ */
+const COOL_REEF: ShoalReefLook = { flatDark: [72, 118, 114], flatLight: [130, 164, 138], headDark: [42, 78, 82], headMid: [74, 118, 108], headLight: [146, 184, 156], head: 0.8, halo: 0.26, bank: 0.65 };
+export const SHOAL_REEF_LOOKS: Readonly<Record<ShoalKind, ShoalReefLook>> = { reef: WARM_REEF, shoal: WARM_REEF, shore: COOL_REEF, flat: WARM_REEF };
 
 /**
  * 光（data の moon）ごとに絵へ掛ける色。夜明けの段で昼の色（SHOAL_DAY_TINT）へ寄せる。
- * 昼の色は種類ごと: 砂とサンゴは昼の海と同じくらいの明るさまで落とす（明るい砂の上では HUD の赤と青の字が読めない）。干潟はもともと暗い砂なので軽く
+ * 昼の色は種類ごと: 砂とサンゴは昼の海と同じくらいの明るさまで落とす（明るい砂の上では HUD の赤と青の字が読めない）。干潟はもともと暗い砂なので軽く。
+ * 岸沿いの礁は青緑へ寄せる（v0.13.17 IP1。前は緑の塊が岸の茂みに見えた。明るさは同じ）
  */
 export const SHOAL_TINT: Readonly<Record<'dark' | 'half' | 'full', number>> = { dark: 0x5c6c8a, half: 0x6e7e9c, full: 0x7a8aa8 };
-export const SHOAL_DAY_TINT: Readonly<Record<ShoalKind, number>> = { reef: 0x8c9aa4, shoal: 0x808e98, shore: 0x8c9aa4, flat: 0xdce2e6 };
+export const SHOAL_DAY_TINT: Readonly<Record<ShoalKind, number>> = { reef: 0x8c9aa4, shoal: 0x808e98, shore: 0x6c9cb4, flat: 0xdce2e6 };
 /** 寄せ波: 光ごとの濃さ・寄せて引く周期 秒・引いた時の濃さの割合 */
 export const SHOAL_FOAM_ALPHA: Readonly<Record<'dark' | 'half' | 'full' | 'day', number>> = { dark: 0.85, half: 0.88, full: 0.9, day: 0.95 };
 /** 寄せ波の色: 底の絵に掛けた色から白へ寄せる割合（夜でも白く見える） */

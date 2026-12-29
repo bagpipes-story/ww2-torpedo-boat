@@ -5,7 +5,7 @@
 // evac の無い任務は null（何も作らない）。
 // AirStrikeFlight を import する（DOM の game-config を読む）のはこのファイルだけ。tests が読む面は systems/world-evac（構造の型）。
 import type Phaser from 'phaser';
-import { evacCaveMouthY } from '../config/evac-config';
+import { PORTAL } from '../config/evac-dock-art-config';
 import { RENDER_SCALE, boatTextureKey } from '../config/game-config';
 import { evacDrawPass } from '../core/evac-air';
 import type { BoatState } from '../core/boat-motion';
@@ -16,6 +16,7 @@ import { EvacMarks } from '../ui/evac-markers';
 import { AirStrikeFlight } from './air-strike-flight';
 import type { BoatDamage } from './boat-damage';
 import { EvacBoatsView } from './evac-boats-view';
+import { EvacCradles } from './evac-cradles';
 import { EvacTerrain } from './evac-terrain';
 import type { MissionWorld } from './mission-world';
 import { WorldEvac } from './world-evac';
@@ -42,8 +43,8 @@ export function buildEvac(scene: Phaser.Scene, w: MissionWorld, seed: number, hi
     (x, y, h) => (h ? w.splashes.splash(x, y, true) : w.splashes.bomb(x, y)), // 艇への命中は火と煙・爆弾の外れは白い水柱
     damage,
   );
-  const terrain = new EvacTerrain(scene, ev, w.setup.mission.bounds);
-  const boats = new EvacBoatsView(scene, evac.sq, boatTextureKey(ev.params.boatId), w.boat.sprite, evacCaveMouthY(w.setup.mission.bounds.height), w.boat.state);
+  const terrain = new EvacTerrain(scene, ev, w.setup.mission.bounds, w.boat.state.x);
+  const boats = new EvacBoatsView(scene, evac.sq, boatTextureKey(ev.params.boatId), w.boat.sprite, w.setup.mission.bounds.height + PORTAL.stopY, w.boat.state, new EvacCradles(scene, ev.params.shelters, w.setup.mission.bounds.height));
   const marks = new EvacMarks(scene, evac.sq);
   const draw = (i: number, center: BoatState): void => flights[i]!.updateVisuals(center, null);
   evac.view = {

@@ -269,7 +269,7 @@ describe('配線（ソース）', () => {
     expect(s.match(/satisfies StoreInit/g)).toHaveLength(2);
     expect(s).not.toMatch(/\n  (?:override )?update\(/);
     expect(s).not.toMatch(/from '[^']*sfx-|\.setText\(|\badd\.(?:text|image|rectangle|graphics)\(/); // 物は描かない・音を鳴らさない
-    expect(s.split('\n').length).toBeLessThanOrEqual(261);
+    expect(s.split('\n').length).toBeLessThanOrEqual(263);
   });
   it('編成の画面: 「味方を足す」はストアが開いている時だけ・味方のタブで開き戻り先は編成の画面。戦闘: 決着の最初のフレームで夜の点を 1 回。Boot: 殴り込みの試しは財布も写し', () => {
     const m = src('scenes/raid-menu-scene.ts');

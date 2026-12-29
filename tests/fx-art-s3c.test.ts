@@ -1,13 +1,10 @@
-// v0.7.0 S3c（アートと音①：コードで描く絵。spec-v0700 §5.4・§5.5・§4.4・§7.8）: 炎と煙・探照灯・星弾・煙幕・岸の帯。
+// v0.7.0 S3c（アートと音①：コードで描く絵。spec-v0700 §5.4・§5.5・§4.4・§7.8）: 炎と煙・探照灯・星弾・煙幕（岸と陸の絵は tests/land-*）。
 // - 探照灯・星弾・煙幕（assets/light-shape・light-art）: tex-ab の CHECK と同じ数え方で、探照灯の先端の行の α ≥ 0.6・扇の内の α ≥ 0.85、星弾の半径 92% の内の α ≥ 0.6 と明るい縁、
 //   煙幕の半径の帯（0〜0.4・0.4〜0.7・0.7〜1.0）の α が v0.6.11 の 3 重の円の ±10%（R2・R32）、覆い（α ≥ 0.5）≥ placeholder の 85%、寸法の式は placeholder と同じ（鍵・寸法・原点はそのまま）。
 // - 炎と煙（assets/fire-shape・systems/fire-fx）: 枠の選び方（決まった順・続く枠は保つ・上限 6）、玉は煙幕より小さい・持ち主が見えなくなれば 0.3 秒で 0（R10・R26）、
 //   炎の体 ≤ 船幅 0.8、確保は constructor だけ、ADD は炎だけ・深さ。
-// - 岸の帯（assets/coast-shape・systems/coast-fx）: jp_03 の陰と壕の絵の幅をよける（R16。S4 でやめて帯を通す＝tests/fx-art-s4）、区間を隙間なく覆い・帯の端の列が続き・区間の端は透明へ落とした列（R24 の 1 枚おきの反転）、
-//   中身は周期で続き・陸の側 112 m・海の側 8 m、毎フレームは何もしない。
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { coastBobs, coastPlan, type CoastBob } from '../src/assets/coast-shape';
 import { assignFireSlots, flameDiameterM, flameFlicker } from '../src/assets/fire-shape';
 import { searchlightPixels, smokeAlphaAt, smokePixels, starshellAlphaAt, starshellPixels } from '../src/assets/light-shape';
 import {
@@ -15,7 +12,6 @@ import {
 } from '../src/config/fx-art-config';
 import { BOAT_SMOKE_ALPHA, BOAT_SMOKE_R_M } from '../src/config/fire-art-config';
 import { FX_DEPTH } from '../src/config/fx-depth-config';
-import { ART_SEED_COAST, COAST_STRIP_DEPTH, COAST_STRIP_FADE_M, COAST_STRIP_LAND_M, COAST_STRIP_LEN_M, COAST_STRIP_SEA_M } from '../src/config/sea-art-config';
 import { gameData } from '../src/config/game-data';
 import { srcModule } from './relief-kit';
 
@@ -229,71 +225,14 @@ describe('炎と煙（S3c。R10・R26）', () => {
   });
 });
 
-describe('岸の帯（S3c。R16・R24）', () => {
-  const bobsOk = (a: number, b: number, bobs: readonly CoastBob[]): void => {
-    const P = COAST_STRIP_LEN_M;
-    expect(bobs[0]!.x).toBe(a);
-    let x = a;
-    for (let i = 0; i < bobs.length; i++) {
-      const bb = bobs[i]!;
-      expect(bb.x).toBe(x);
-      expect(bb.cut + bb.w).toBe(P);
-      x += bb.w;
-      if (i > 0) {
-        const p = bobs[i - 1]!;
-        const right = p.flipX ? p.cut : P; // 左の帯の右端の列
-        const left = bb.flipX ? P : bb.cut; // 右の帯の左端の列
-        const same = p.flipX !== bb.flipX ? Math.abs(right - left) <= 1 : (right % P) === (left % P) || Math.abs(right - left) <= 1;
-        expect(same, `${i}: ${right} | ${left}`).toBe(true);
-      }
-    }
-    expect(Math.abs(x - b)).toBeLessThanOrEqual(1);
-    // 区間の両端は透明へ落とした列（行 1 の x 512）
-    expect(bobs[0]!.flipX && bobs[0]!.row === 1).toBe(true);
-    const last = bobs[bobs.length - 1]!;
-    expect(!last.flipX && last.row === 1).toBe(true);
-    for (let i = 1; i < bobs.length - 1; i++) expect(bobs[i]!.row).toBe(0);
-    // 満帯は 1 枚おきに反転（R24）: 同じ向きの満帯が 3 つ続かない
-    for (let i = 2; i < bobs.length; i++) if (bobs[i]!.w === P && bobs[i - 1]!.w === P && bobs[i - 2]!.w === P) expect(bobs[i]!.flipX === bobs[i - 1]!.flipX && bobs[i - 1]!.flipX === bobs[i - 2]!.flipX).toBe(false);
-  };
-  it('南の岸の全幅（例 us_03 −600〜6,600）と色々な長さを隙間なく覆い、帯の継ぎ目の列が続く', () => {
-    for (const [a, b] of [[-600, 6600], [-400, 3600], [800, 1450], [-400, 500], [2710, 3600], [0, 100], [0, 1024], [0, 1500]] as const) bobsOk(a, b, coastBobs(a, b));
-  });
-  it('jp_03（S4）: 帯は陰の絵・壕の絵をよけずに岸の端から端まで通す（よけた所の暗緑の矩形をやめた）。壕の岩の絵は帯の上 1.5、陰の絵の陸の側は帯の上（tests/fx-art-s4）', () => {
-    const s = read('src/systems/coast-fx.ts').replace(/\/\/[^\n]*/g, '');
-    expect(s).not.toMatch(/coastSegments|CAVE_ART_HALF_W_M|COVER_ART_HALF_W_M|shelters/);
-    expect(s).toContain('extendTiles(coastBobs(x0, x1), COAST_STRIP_LEN_M, x0 < 0, x1 > this.width, this.width)'); // 縁の外へは続いて溶ける（tests/land-beyond）
-    for (const [a, b] of [[-400, 3600], [-600, 3800]] as const) bobsOk(a, b, coastBobs(a, b));
-  });
-  it('帯の中身は絵だけの乱数で同じ種なら同じ・周期で続く（x 0 と 512）・樹冠は陸の側 112 m の内・波打ち際は海の側 8 m', () => {
-    const p = coastPlan(ART_SEED_COAST);
-    expect(coastPlan(ART_SEED_COAST)).toEqual(p);
-    expect(p.sand[0]).toBeCloseTo(p.sand[COAST_STRIP_LEN_M]!, 4);
-    expect(p.surf[0]).toBeCloseTo(p.surf[COAST_STRIP_LEN_M]!, 4);
-    expect(COAST_STRIP_SEA_M).toBe(8);
-    expect(COAST_STRIP_LAND_M).toBe(112);
-    expect(COAST_STRIP_FADE_M).toBe(16);
-    for (const c of p.crowns) {
-      expect(c.y - c.r * 0.5).toBeGreaterThanOrEqual(COAST_STRIP_SEA_M);
-      expect(c.y + c.r).toBeLessThanOrEqual(COAST_STRIP_SEA_M + COAST_STRIP_LAND_M + 1e-6);
-    }
-    // 岸の名の字（陸の中 land_m/2 ≥ 200 m）にかからない
-    for (const m of gameData.missionsSeed.missions as unknown as { v0_1_prototype?: { coast?: { land_m: number } } }[]) if (m.v0_1_prototype?.coast) expect(m.v0_1_prototype.coast.land_m / 2).toBeGreaterThan(COAST_STRIP_LAND_M);
-  });
-  it('coast-fx: 岸の線ごとに Blitter 1 つ（深さ 1.2＝陸の塗り 1 の上・上陸地点の帯 1.5 の下）、毎フレームは何もしない、北の島は上下を反転。world-art が作って破棄する', () => {
-    expect(COAST_STRIP_DEPTH).toBeGreaterThan(DEPTH.shallows);
-    expect(COAST_STRIP_DEPTH).toBeLessThan(DEPTH.landingMark);
-    const s = read('src/systems/coast-fx.ts').replace(/\/\/[^\n]*/g, '');
-    expect(s.split('scene.add.blitter(').length - 1).toBe(1);
-    expect(s).not.toMatch(/\bupdate\w*\(/);
-    expect(s).toContain('.setFlip(t.flipX, flipY)');
-    expect(s).toContain('ensureCoastStripTexture(scene);');
+describe('持ち主（S3c）', () => {
+  it('world-art が炎と陸の絵を作って破棄する（岸と陸の絵は v0.13.17 から systems/land-fx。中身は tests/land-*）', () => {
     const wa = read('src/systems/world-art.ts');
     for (const line of ['this.fire = new FireFx(scene, w, this.sink, this.sparks.kit.light);', // IP1b: 沈没の段（sink-fx）を渡す
-       'this.coast = new CoastFx(scene, w.setup);', 'this.fire.update(realDt);', 'this.fire.destroy();', 'this.coast.destroy();']) expect(wa).toContain(line);
+       'this.land = new LandFx(scene, w.setup, w.boat.state);', 'this.land.update(realDt, w.dawn.lightStep, w.boat.state);', 'this.fire.update(realDt);', 'this.fire.destroy();', 'this.land.destroy();']) expect(wa).toContain(line);
   });
-  it('新しい・触ったファイルは 300 行以下', () => {
-    for (const f of ['src/assets/light-shape.ts', 'src/assets/light-art.ts', 'src/assets/fire-shape.ts', 'src/assets/coast-shape.ts', 'src/systems/fire-fx.ts', 'src/systems/coast-fx.ts', 'src/systems/world-art.ts', 'src/assets/fx-art.ts', 'src/assets/sea-art.ts', 'src/assets/placeholders.ts', 'src/config/fx-art-config.ts', 'src/config/sea-art-config.ts', 'src/config/game-config.ts']) {
+  it('触ったファイルは 300 行以下', () => {
+    for (const f of ['src/assets/light-shape.ts', 'src/assets/light-art.ts', 'src/assets/fire-shape.ts', 'src/systems/fire-fx.ts', 'src/systems/world-art.ts', 'src/assets/fx-art.ts', 'src/assets/sea-art.ts', 'src/assets/placeholders.ts', 'src/config/fx-art-config.ts', 'src/config/sea-art-config.ts', 'src/config/game-config.ts']) {
       expect(read(f).split('\n').length - 1, f).toBeLessThanOrEqual(300);
     }
   });

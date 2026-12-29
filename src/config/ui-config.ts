@@ -17,6 +17,10 @@ export function hudTextStyle(fontSizePx: number, color: string = HUD_COLOR): Pha
 /** 海の上に直に出る字（端の印・艇と艦の名札・隊の番号）: 白い航跡や照らされた波の上でも読めるよう、まわりを暗く縁取る。縁の太さの分だけ余白を引く＝字の位置・幅・高さは縁の無い字と同じ */
 export const MARK_STROKE_PX = 4;
 export const MARK_STROKE_COLOR = 'rgba(5,10,22,0.88)';
+/** 丸いボタンと舵の棒の下の暗い敷き: 明るい浜や畑の上でも輪と字と棒が読める（夜の海の上ではほとんど見えない）。色・濃さ・棒のまわりの幅 px */
+export const HUD_PLATE_COLOR = 0x050a16;
+export const HUD_PLATE_ALPHA = 0.62;
+export const RUDDER_BAR_RIM_PX = 2;
 export function hudMarkStyle(fontSizePx: number, color: string = HUD_COLOR): Phaser.Types.GameObjects.Text.TextStyle {
   return { ...hudTextStyle(fontSizePx, color), stroke: MARK_STROKE_COLOR, strokeThickness: MARK_STROKE_PX, padding: { x: -MARK_STROKE_PX / 2, y: -MARK_STROKE_PX / 2 } };
 }

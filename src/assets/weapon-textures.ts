@@ -4,7 +4,7 @@
 import Phaser from 'phaser';
 import { GUN_BUTTON_FILL, GUN_BUTTON_FILL_ALPHA, GUN_BUTTON_STROKE, GUN_BUTTON_TICK_PX } from '../config/arms-config';
 import { RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
-import { TORPEDO_BUTTON_RADIUS } from '../config/ui-config';
+import { HUD_PLATE_ALPHA, HUD_PLATE_COLOR, TORPEDO_BUTTON_RADIUS } from '../config/ui-config';
 
 export function generateGunButtonTexture(scene: Phaser.Scene): void {
   const k = RENDER_SCALE;
@@ -13,6 +13,8 @@ export function generateGunButtonTexture(scene: Phaser.Scene): void {
   const r = TORPEDO_BUTTON_RADIUS * k;
   const tick = GUN_BUTTON_TICK_PX * k;
   const g = scene.make.graphics({ x: 0, y: 0 }, false);
+  g.fillStyle(HUD_PLATE_COLOR, HUD_PLATE_ALPHA);
+  g.fillCircle(c, c, r);
   g.fillStyle(GUN_BUTTON_FILL, GUN_BUTTON_FILL_ALPHA);
   g.fillCircle(c, c, r);
   g.lineStyle(Math.max(2, 3 * k), GUN_BUTTON_STROKE, 1);

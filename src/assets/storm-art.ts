@@ -58,8 +58,10 @@ export function prepareStorm(scene: Phaser.Scene, hasStorm: boolean): void {
 }
 
 /** 1 切れぶん進める（Briefing の update。礁の絵が終わってから）。仕事が無ければ何もしない */
-export function stepStormPrep(): void {
-  if (pending?.next().done) pending = null;
+export function stepStormPrep(): boolean {
+  if (pending === null) return false;
+  if (pending.next().done) pending = null;
+  return true;
 }
 
 /** 任務の開始: 残りを全部作る */

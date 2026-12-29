@@ -74,10 +74,9 @@ const PLANNED_NEW: Readonly<Record<string, 'redraw-new' | 'fx'>> = {
   'tex-battleship-kongo': 'redraw-new', 'tex-battleship-yamato': 'redraw-new', 'tex-cruiser-myoko': 'redraw-new', 'tex-cruiser-nagara': 'redraw-new',
   'tex-tender-nisshin': 'redraw-new', // v0.10.4 S2c: 殴り込みの 10 面の水上機母艦 日進（新しい形 'nisshin'）。鍵は ship-art-config の表だけ
   'tex-muzzle-flash': 'fx',
-  'tex-sea-tile': 'fx', 'tex-dawn-glow': 'fx', 'tex-glint': 'fx', 'tex-coast-strip': 'fx',
+  'tex-sea-tile': 'fx', 'tex-dawn-glow': 'fx', 'tex-glint': 'fx',
   'tex-oil-slick': 'fx', // S4（spec の D2 の外。沈没の油の輪が水柱の絵の流用で星形に見えた＝独立の見え方の検査の指摘）
   'tex-spark': 'fx', 'tex-shockwave': 'fx', // IP1b（U3「もっと派手な演出」: 火花・水滴と水面の衝撃波）
-  'tex-shore-battery': 'redraw-new', 'tex-shore-gun': 'redraw-new', // IP1b（U4「沿岸砲もリメイク」: 平らな赤い四角＝Graphics の塗りを絵に。鍵は新しい＝v0.6.11 は Graphics で鍵なし）
 };
 /** 艇の絵の鍵（Boot が遊べる任務の自艇・僚艇・隼艇から作る 5 枚） */
 const BOAT_IDS = ['jp_h38_hayabusa', 'jp_t14', 'jp_t38', 'us_elco77', 'us_elco80', 'us_higgins78']; // v0.8.5 S0: us_07 の自艇 Higgins（形は表に無い艇の既定＝elco80 の形。Higgins の形は S2）
@@ -95,7 +94,7 @@ describe('TEXTURE_KEYS の棚卸し（v0.7.0 S0）', () => {
   it('足した鍵は v0.7.0 の予定の分類（PLANNED_NEW）にあり、値は重ならず、艇・陰・壕の絵の鍵とも重ならない', () => {
     for (const [name, value] of Object.entries(TEXTURE_KEYS)) if (!(name in V0611_KEYS)) expect(PLANNED_NEW[value], `${name}: ${value}`).toBeDefined();
     expect(new Set(KEY_VALUES).size).toBe(KEY_VALUES.length);
-    for (const v of KEY_VALUES) expect(v.startsWith('tex-boat-') || v.startsWith('tex-evac-cover-art-') || v === 'tex-evac-cave-art').toBe(false);
+    for (const v of KEY_VALUES) expect(v.startsWith('tex-boat-') || v.startsWith('tex-evac-art-')).toBe(false);
     for (const v of Object.keys(PLANNED_NEW)) expect(v.startsWith('tex-boat-') || v.startsWith('tex-evac-')).toBe(false);
   });
   it('艇の絵の鍵は tex-boat-<艇の id>（v0.6.0）で、Boot が作るのは 6 枚（自艇・僚艇・ハードの隼艇。v0.8.5 S0 から us_07 の Higgins）', () => {

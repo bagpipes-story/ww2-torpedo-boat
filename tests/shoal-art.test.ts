@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { shoalJob, shoalPixels, shoalPlanOf, type ShoalPixels, type ShoalPlan } from '../src/assets/shoal-shape';
 import {
-  ART_SEED_SHOAL, SHOAL_ART_PX_PER_M, SHOAL_BED_DEPTH, SHOAL_COLORS, SHOAL_DAY_TINT, SHOAL_EDGE_OUT_M, SHOAL_EDGE_WOBBLE_M, SHOAL_FOAM_DEPTH, SHOAL_KIND_BY_LABEL, SHOAL_PAD_M, SHOAL_TINT,
+  ART_SEED_SHOAL, SHOAL_ART_PX_PER_M, SHOAL_BED_DEPTH, SHOAL_COLORS, SHOAL_DAY_TINT, SHOAL_EDGE_OUT_M, SHOAL_EDGE_WOBBLE_M, SHOAL_FOAM_DEPTH, SHOAL_KIND_BY_LABEL, SHOAL_PAD_M, SHOAL_REEF_LOOKS, SHOAL_TINT,
 } from '../src/config/shoal-art-config';
 import { DAY_SEA_COLOR } from '../src/config/dawn-config';
 import { SEA_ART_DEPTH } from '../src/config/sea-art-config';
@@ -130,6 +130,19 @@ describe('礁と浅瀬の絵（v0.13.2）', () => {
       const [r, g, b] = SHOAL_COLORS.sandLight;
       expect(lum((r * (t >> 16)) / 255, (g * ((t >> 8) & 255)) / 255, (b * (t & 255)) / 255), k).toBeLessThan(seaL * 1.75);
     }
+  });
+
+  it('大発の這う岸沿いの礁は赤茶を使わない: 塊も平らな面も緑か青緑で、塊とまわりの差は沖の礁より小さい（v0.13.17 IP1。赤い系統は敵だけ）', () => {
+    const lum = ([r, g, b]: readonly [number, number, number]): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    const { shore, reef } = SHOAL_REEF_LOOKS;
+    for (const k of ['flatDark', 'flatLight', 'headDark', 'headMid', 'headLight'] as const) expect(shore[k][1], k).toBeGreaterThan(shore[k][0] * 1.15);
+    expect(lum(shore.flatLight) - lum(shore.headMid)).toBeLessThan(lum(reef.flatLight) - lum(reef.headMid));
+    expect(shore.head).toBeLessThan(1);
+    const p = px(CASES.find((c) => c.id === 'us_03')!); // 焼いた絵: 前は塊（全体の約 1 割）が赤の勝つ画素だった
+    let warm = 0;
+    let n = 0;
+    for (let o = 0; o < p.bed.length; o += 4) if (p.bed[o + 3]! > 200) { n++; if (p.bed[o]! > p.bed[o + 1]! * 1.06 && p.bed[o]! < 170) warm++; }
+    expect(warm / n).toBeLessThan(0.01);
   });
 
   it('世界は読むだけ: 座礁の規則（core/shallows・world-boat）は絵のファイルを import しない', () => {

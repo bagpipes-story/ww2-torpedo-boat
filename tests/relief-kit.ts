@@ -37,6 +37,7 @@ export function fakeArtScene(made: MadeArt[], have: readonly string[] = []): unk
     textures: {
       exists: (key: string) => have.includes(key) || made.some((m) => m.key === key),
       createCanvas: (key: string, w: number, h: number) => { const rec: MadeArt = { key, w, h, img: null, calls: 0, scale: [] }; made.push(rec); return { ...canvas, context: ctxOf(rec) }; },
+      remove: (key: string) => { const i = made.findIndex((m) => m.key === key); if (i >= 0) made.splice(i, 1); },
       get: (key: string) => { const rec = made.find((m) => m.key === key); return { ...canvas, customData: (custom[key] ??= {}), ...(rec ? { context: ctxOf(rec) } : {}) }; },
     },
   };

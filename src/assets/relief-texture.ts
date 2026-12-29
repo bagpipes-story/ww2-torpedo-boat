@@ -10,10 +10,11 @@ import { LitSource } from '../systems/lit-textures';
 import type { LitTexture } from '../systems/ship-light-pipeline';
 import { hullTexSize, type BoatTextureSpec } from './art-dims';
 import { RELIEF_ALIGN, type ReliefAtlas } from './relief-atlas';
-import { bakeRelief, bakeShadows, bakeSurface, type ReliefWork } from './relief-bake';
+import { bakeShadows, bakeShadowsSteps, bakeSurface, bakeSurfaceSteps, type ReliefWork } from './relief-bake';
 import { runRelief } from './relief-queue';
-import { shadeRelief } from './relief-shade';
+import { shadeReliefSteps } from './relief-shade';
 import { paintCanvas } from './sea-art';
+import { drain, type Steps } from './steps';
 
 /** 光の表の細かさ（鍵の絵に対する倍）: 一番寄った画面（ズーム 1）で表の 1.3〜1.7 画素が画面の 1 画素。大きな艦ほど粗くてよい（作る重さと絵の量） */
 function litFine(beam: number): number {
@@ -70,7 +71,7 @@ export function paintRelief(scene: Phaser.Scene, key: string, spec: BoatTextureS
     timed(() => {
       const A = bakeSurface(work!, map!);
       work = map = null;
-      img = finish(textures.get(key) as Phaser.Textures.CanvasTexture, ctx!, w, h, game, A, spec, { fine, cast: castUnits(spec.beamUnits), rim: RIM_LOOKS[faction], air: false });
+      img = drain(finish(textures.get(key) as Phaser.Textures.CanvasTexture, ctx!, w, h, game, A, spec, { fine, cast: castUnits(spec.beamUnits), rim: RIM_LOOKS[faction], air: false }));
     }),
     timed(() => {
       bakeFar(textures.get(key), img!);
@@ -85,9 +86,9 @@ function bakeFar(T: Phaser.Textures.Texture, img: ImageData): void {
   (T.customData as { lit?: LitTexture }).lit?.far.bake(img);
 }
 /** 焼いた表 A を、鍵の絵（決まった向きの光の 1 枚。戻り＝その画素）と、WebGL の時は光の描画の表（customData.lit）に */
-function finish(T: Phaser.Textures.CanvasTexture, ctx: CanvasRenderingContext2D, w: number, h: number, game: Phaser.Game, A: ReliefAtlas, spec: BoatTextureSpec, o: LitLook): ImageData {
+function* finish(T: Phaser.Textures.CanvasTexture, ctx: CanvasRenderingContext2D, w: number, h: number, game: Phaser.Game, A: ReliefAtlas, spec: BoatTextureSpec, o: LitLook): Steps<ImageData> {
   const img = ctx.createImageData(w, h);
-  shadeRelief(A, o.rim, img.data, w, h, o.fine);
+  yield* shadeReliefSteps(A, o.rim, img.data, w, h, o.fine);
   ctx.putImageData(img, 0, 0);
   T.refresh();
   // 描画が WebGL の時だけ（Canvas の描画には gl が無い。phaser は型だけ import する＝世界の試験が読める）
@@ -101,20 +102,42 @@ function finish(T: Phaser.Textures.CanvasTexture, ctx: CanvasRenderingContext2D,
 }
 
 /** 飛ぶ機と沿岸砲の絵を key に（あれば描き直す。鍵の絵は w × h の画素・S は密度）。海の側の影と泡は描かない＝影は形の被りを onMask へ渡して別の絵に（systems/aircraft-fx） */
-export function paintAirRelief(scene: Phaser.Scene, key: string, w: number, h: number, S: number, spec: BoatTextureSpec, rim: RimId, make: ReliefMaker, onMask: (mask: Uint8Array) => void): void {
+export function paintAirRelief(scene: Phaser.Scene, key: string, w: number, h: number, S: number, spec: BoatTextureSpec, rim: RimId, make: ReliefMaker, onMask: (mask: Uint8Array) => void, fine = airFine(S)): void {
   const { textures, game } = scene;
   const T = (textures.exists(key) ? textures.get(key) : textures.createCanvas(key, w, h)) as Phaser.Textures.CanvasTexture;
   const { context } = T;
-  const fine = airFine(S);
   const d = RENDER_SCALE * S * fine;
   const pad = Math.round(AIR_PAD_UNITS * d);
   const [rw, rh] = [align(Math.ceil(w * fine) + pad * 2), align(Math.ceil(h * fine) + pad * 2)];
-  runRelief(key, [() => {
-    const work = make(d, rw, rh, pad);
-    onMask(airMask(work, w, h, fine));
-    const T = textures.get(key) as Phaser.Textures.CanvasTexture;
-    bakeFar(T, finish(T, context, w, h, game, bakeRelief(work), spec, { fine, cast: 0, rim: RIM_LOOKS[rim], air: true }));
-  }]);
+  // 5 つの仕事に分け、それぞれを数 ms より短い切れで進める（大きな砲台の絵を画面の裏で少しずつ。機は今までどおり頼んだ所で続けて済む）
+  let work: ReliefWork | null = null;
+  let map: Uint8Array | null = null;
+  let img: ImageData | null = null;
+  const own = (): Phaser.Textures.CanvasTexture => textures.get(key) as Phaser.Textures.CanvasTexture;
+  runRelief(key, [
+    () => {
+      work = make(d, rw, rh, pad);
+    },
+    function* () {
+      const g = work!.dress?.();
+      if (g) yield* g;
+      yield;
+      onMask(airMask(work!, w, h, fine));
+    },
+    function* () {
+      map = yield* bakeShadowsSteps(work!);
+    },
+    function* () {
+      const A = yield* bakeSurfaceSteps(work!, map!);
+      work = map = null;
+      yield;
+      img = yield* finish(own(), context, w, h, game, A, spec, { fine, cast: 0, rim: RIM_LOOKS[rim], air: true });
+    },
+    () => {
+      bakeFar(own(), img!);
+      img = null;
+    },
+  ]);
 }
 /** 機の形の被り（鍵の絵と同じ大きさ。0〜255）: 海に落ちる影の絵の元 */
 function airMask({ F }: ReliefWork, w: number, h: number, fine: number): Uint8Array {

@@ -10,9 +10,8 @@ export const SEA_RELIEF_KEYS: readonly string[] = ['tex-sea-relief', 'tex-sea-re
 /** 照らされた海の色: 波頭（わずかに冷たい白）と、水の体（青緑。谷は暗いまま） */
 export const LIT_CREST_RGB: readonly [number, number, number] = [0.988, 0.988, 0.98];
 export const LIT_BODY_RGB: readonly [number, number, number] = [0.165, 0.329, 0.455];
-/** 灯りに照らされた海は、岸（海の外）へこの距離 m でなめらかに消える。陸の上は波の無い淡い光だけを、岸からこの距離 m まで */
+/** 灯りに照らされた海は、岸（海の外）へこの距離 m でなめらかに消える（陸の上は木と砂が照らされる＝config/land-light-config） */
 export const SEA_SHORE_FADE_M = 70;
-export const SEA_LAND_FADE_M = 90;
 /** 縮めた起伏の絵へ替える論理のズームの境: [0] より引けば半分・[1] より引けば 1/4 の絵＝細かい波頭が溶け合う（引いた画面で粒に見えない） */
 export const SEA_LEVEL_ZOOM: readonly number[] = [0.66, 0.46];
 
@@ -162,9 +161,6 @@ export const BEAM_ROW_M = 260;
 /** 光の筋の濃さ（光源の近く → 先）と色 */
 export const BEAM_HAZE_ALPHA = 0.32;
 export const BEAM_HAZE_TINT = 0xfff1da;
-/** 陸の上に残る、波の無い淡い光（扇・溜まり。暖かい灰） */
-export const LAND_GLOW_TINT = 0xffeccc;
-export const LAND_GLOW: readonly [number, number] = [0.15, 0.08];
 /** 探照灯の灯（艦艇の上の光の玉）: 暈と芯の直径 m・濃さ・芯の色。船体の色の系統が残るよう小さく（火の光の上限 LIGHT_AIR_CAP 0.35 と同じ考え。大きい白い玉は赤い艦を白くした） */
 export const LAMP_GLOW_M = 44;
 export const LAMP_GLOW = 0.4;

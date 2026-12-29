@@ -14,7 +14,7 @@ import {
   TORPEDO_BUTTON_PRESSED_SCALE,
   TORPEDO_SPREAD_LABEL_GAP,
   TORPEDO_BUTTON_RADIUS,
-  hudTextStyle,
+  hudMarkStyle,
 } from '../config/ui-config';
 import type { InputState } from '../core/input-state';
 import { salvoCountForHold, salvoSpreadDeg, type SpreadConfig } from '../core/salvo';
@@ -57,10 +57,10 @@ export class TorpedoButton {
       .setAlpha(TORPEDO_BUTTON_ALPHA)
       .setDepth(DEPTH.hud)
       .setInteractive();
-    this.label = scene.add.text(cx, cy, '', hudTextStyle(fontPx, HUD_COLOR_STRONG)).setOrigin(0.5).setAlign('center').setDepth(DEPTH.hud + 1);
+    this.label = scene.add.text(cx, cy, '', hudMarkStyle(fontPx, HUD_COLOR_STRONG)).setOrigin(0.5).setAlign('center').setDepth(DEPTH.hud + 1);
     // 「一斉 N 本」の下端は円の上端から TORPEDO_SPREAD_LABEL_GAP 上（縮めたなら縮めた円の上端）
     this.spreadText = scene.add
-      .text(cx, cy - TORPEDO_BUTTON_RADIUS * sizeScale - TORPEDO_SPREAD_LABEL_GAP, '', hudTextStyle(HUD_FONT_BUTTON_PX))
+      .text(cx, cy - TORPEDO_BUTTON_RADIUS * sizeScale - TORPEDO_SPREAD_LABEL_GAP, '', hudMarkStyle(HUD_FONT_BUTTON_PX))
       .setOrigin(0.5, 1)
       .setDepth(DEPTH.hud + 1);
 

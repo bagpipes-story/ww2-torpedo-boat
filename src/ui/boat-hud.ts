@@ -19,6 +19,7 @@ import {
   RUDDER_BAR_HALF_WIDTH,
   RUDDER_MARKER_HEIGHT,
   SPEED_HUD_RIGHT_X,
+  hudMarkStyle,
   hudTextStyle,
 } from '../config/ui-config';
 import type { BoatTelemetry, SpeedStep } from '../core/boat-motion';
@@ -85,15 +86,15 @@ export class BoatHud {
 
     const textBottom = this.rudderBar.y - RUDDER_MARKER_HEIGHT / 2 - HUD_TEXT_GAP;
     this.speedText = scene.add
-      .text(right, textBottom, '', hudTextStyle(HUD_FONT_SPEED_PX, HUD_COLOR_STRONG))
+      .text(right, textBottom, '', hudMarkStyle(HUD_FONT_SPEED_PX, HUD_COLOR_STRONG))
       .setOrigin(1, 1)
       .setDepth(DEPTH.hud);
     this.stepText = scene.add
-      .text(right - HUD_STEP_OFFSET_X, textBottom - HUD_STEP_BASELINE_NUDGE, '', hudTextStyle(HUD_FONT_STEP_PX))
+      .text(right - HUD_STEP_OFFSET_X, textBottom - HUD_STEP_BASELINE_NUDGE, '', hudMarkStyle(HUD_FONT_STEP_PX))
       .setOrigin(1, 1)
       .setDepth(DEPTH.hud);
     this.headingText = scene.add
-      .text(right, textBottom - HUD_HEADING_OFFSET_Y, '', hudTextStyle(HUD_FONT_HEADING_PX))
+      .text(right, textBottom - HUD_HEADING_OFFSET_Y, '', hudMarkStyle(HUD_FONT_HEADING_PX))
       .setOrigin(1, 1)
       .setDepth(DEPTH.hud);
 

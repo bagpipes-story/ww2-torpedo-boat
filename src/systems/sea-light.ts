@@ -1,7 +1,7 @@
 // 灯り: 探照灯の扇・星弾と照明弾の光の溜まり・火が照らす海。持ち主が作った Image（位置・向き・大きさ・濃さ・見える／見えないは今のまま）は値を読む所にして、絵は画面ごとの 5 枚の層がまとめて描く
-// （海の上の溜まり・海の上の扇と火・陸の上の淡い光・艦の上の探照灯の灯・落下傘の玉）。海の上は照らされた波と空気の光を一緒に（systems/sea-pipeline）: 光の溜まりは幾つ重なっても画面いっぱいの 1 回の塗り（systems/sea-pool-sheet）・扇と火は 1 つにつき 1 回（iPhone は塗りの回数が一番効く）。
+// （海の上の溜まり・海の上の扇と火・照らされた陸・艦の上の探照灯の灯・落下傘の玉）。海の上は照らされた波と空気の光を一緒に（systems/sea-pipeline）: 光の溜まりは幾つ重なっても画面いっぱいの 1 回の塗り（systems/sea-pool-sheet）・扇と火は 1 つにつき 1 回（iPhone は塗りの回数が一番効く）。
 // 中身は「照らされた海」（いつもの海と同じ波・同じ流れ）を灯りの形の格子に貼った物＝灯りの中だけ波が浮き上がる。灰色を塗り重ねないので、扇が何本重なっても夜は暗いまま。
-// 海の上の層は陸の下（波が森の上に出ない）。陸の上には、岸から少しだけ波の無い淡い光を置く。
+// 海の上の層は陸の下（波が森の上に出ない）。陸の上では、同じ形の中の木と砂が照らされる（systems/land-light）。
 // 見える広さ＝論理の広さ（扇の角 cone_deg・射程・照明半径）。火（砲口・爆発・燃える船体）が照らす海も同じ層（どの光がいつ・どれだけ明るいかは systems/light-fx が決める）。
 // Canvas のレンダラーと、海の描画を作れない端末では差し替えない（今までの絵のまま）。描き方は sea-light-draw。§7: 描く間に確保しない。
 import type Phaser from 'phaser';
@@ -15,7 +15,8 @@ import {
 import type { LitProbe } from './hull-water-side';
 import type { LightSlots } from './light-slots';
 import { addQuadLayer, glTextureOf, muteImage, muteImageWhile, type QuadPen } from './quad-pen';
-import { drawBeam, drawFireSea, drawGlow, drawLandPool, drawPoolGlow, drawSoftPool } from './sea-light-draw';
+import { landBeam, landFire, landPool, litLand } from './land-light';
+import { drawBeam, drawFireSea, drawGlow, drawPoolGlow, drawSoftPool } from './sea-light-draw';
 import { litAt, radiusOf, type LitBeam, type LitPool } from './sea-light-probe';
 import { seaPhase } from './sea-phase';
 import { addSeaLightLayer, seaTextures, type SeaPen } from './sea-pen';
@@ -46,7 +47,7 @@ class LightStack {
   constructor(scene: Phaser.Scene, sea: readonly unknown[], private readonly flip: unknown) {
     addSeaLightLayer(scene, FX_DEPTH.seaLight, sea, 'pool', (pen) => this.gather(pen).draw(pen, false), () => seaPhase.land && this.sheetOn(scene.cameras.main.worldView));
     addSeaLightLayer(scene, FX_DEPTH.seaLight, sea, 'light', (pen) => this.drawSea(pen), () => this.poolsOn() || this.beamsOn() || this.firesOn());
-    addSeaLightLayer(scene, FX_DEPTH.landLight, sea, 'land', (pen) => this.drawLand(pen), () => seaPhase.land && (this.poolsOn() || this.beamsOn()));
+    addSeaLightLayer(scene, FX_DEPTH.landLight, sea, 'land', (pen) => this.drawLand(pen), () => litLand.length > 0 && (this.poolsOn() || this.beamsOn() || this.firesOn()));
     addQuadLayer(scene, FX_DEPTH.lamp, (pen) => this.drawLamps(pen));
     addQuadLayer(scene, FX_DEPTH.flareBall, (pen) => this.drawFlares(pen));
   }
@@ -121,18 +122,19 @@ class LightStack {
       if (p.softM > 0) drawSoftPool(pen, o.x, o.y, p.softM, o.tintTopLeft, haloOf(o), this.powerOf(p));
       else drawPoolGlow(pen, o.x, o.y, radiusOf(p), haloOf(o), this.powerOf(p));
     }
-    this.drawBeams(pen, false);
+    this.drawBeams(pen);
     for (const L of this.fires) for (let i = 0; i < L.n; i++) if (L.now[i]! > 0) drawFireSea(pen, L, i);
   }
 
-  /** 陸の上の、波の無い淡い光（岸から少しだけ。陸の見える任務だけ） */
+  /** 照らされた木と砂（systems/land-light。陸の見える任務だけ） */
   private drawLand(pen: SeaPen): void {
-    for (const p of this.pools) if (p.img.visible) drawLandPool(pen, p.img.x, p.img.y, radiusOf(p), haloOf(p.img), this.powerOf(p), p.softM > 0);
-    this.drawBeams(pen, true);
+    for (const p of this.pools) if (p.img.visible) landPool(pen, p, this.powerOf(p));
+    for (const b of this.beams) if (b.img.visible) landBeam(pen, b);
+    for (const L of this.fires) for (let i = 0; i < L.n; i++) if (L.now[i]! > 0) landFire(pen, L, i);
   }
 
-  private drawBeams(pen: SeaPen, land: boolean): void {
-    for (const b of this.beams) if (b.img.visible) drawBeam(pen, b.img.x, b.img.y, b.img.angle, b.img.displayHeight, b.img.displayWidth / 2 / b.img.displayHeight, Math.min(1, b.img.alpha / b.base), land);
+  private drawBeams(pen: SeaPen): void {
+    for (const b of this.beams) if (b.img.visible) drawBeam(pen, b.img.x, b.img.y, b.img.angle, b.img.displayHeight, b.img.displayWidth / 2 / b.img.displayHeight, Math.min(1, b.img.alpha / b.base));
   }
 
   /** 艦艇の上: 探照灯の灯 */

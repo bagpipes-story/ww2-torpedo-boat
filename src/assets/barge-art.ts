@@ -4,13 +4,13 @@
 // barge-placeholder の generateBargeTextures・generateFriendlyBargeTexture（Boot の呼び出しの行は変えない＝R14）が船形にこれを呼ぶ。機銃の曳光弾の絵はそのまま。
 import type Phaser from 'phaser';
 import { TEXTURE_KEYS } from '../config/game-config';
-import { RELIEF_PALETTES } from '../config/relief-art-config';
+import { ENEMY_BARGE_PALETTE, RELIEF_PALETTES } from '../config/relief-art-config';
 import type { BoatTextureSpec } from './art-dims';
 import { reliefBarge } from './relief-barge';
 import { paintRelief } from './relief-texture';
 
 /** 大発（敵は赤・味方は青）。原点はテクスチャ中央・艇首が上 */
 export function paintBargeTexture(scene: Phaser.Scene, spec: BoatTextureSpec, friendly: boolean): void {
-  const faction = friendly ? 'ally' : 'enemy';
-  paintRelief(scene, friendly ? TEXTURE_KEYS.bargeFriendly : TEXTURE_KEYS.barge, spec, faction, (d, w, h, pad) => reliefBarge(spec.lengthUnits, spec.beamUnits, RELIEF_PALETTES[faction], d, w, h, pad));
+  const pal = friendly ? RELIEF_PALETTES.ally : ENEMY_BARGE_PALETTE;
+  paintRelief(scene, friendly ? TEXTURE_KEYS.bargeFriendly : TEXTURE_KEYS.barge, spec, friendly ? 'ally' : 'enemyBarge', (d, w, h, pad) => reliefBarge(spec.lengthUnits, spec.beamUnits, pal, d, w, h, pad));
 }

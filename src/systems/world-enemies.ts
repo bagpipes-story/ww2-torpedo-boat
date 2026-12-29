@@ -119,7 +119,7 @@ export function buildEnemies(
   // 魚雷への射撃（v0.10.0 S0b Part B）: 史実モード・艦の隊・data の 3 つが揃う世界だけ（?debug&nodefense の torpedoDefenseOff では作らない）。乱数は seed+59 の 1 系列（作るのはここだけ）
   if (destroyers && data && s.historical && !s.torpedoDefenseOff) destroyers.torpedoDefense = ShipTorpedoDefense.of(data, mission, destroyers, seed);
   // 大発と艇の砲（v0.4.2）: 13mm の被害は砲弾と同じ経路（終了理由 barge_fire）、撃破は命中スロー＋Scene の爆発
-  const hunt = s.barges && s.guns ? new BargeHunt(scene, s.barges, s.guns, seed, boat, s.boatHalfLengthM, s.boatHalfBeamM, hitBoat, onSunk, s.shoreBatteries, splashes) : null;
+  const hunt = s.barges && s.guns ? new BargeHunt(scene, s.barges, s.guns, seed, boat, s.boatHalfLengthM, s.boatHalfBeamM, hitBoat, onSunk, s.shoreBatteries, splashes, mission.bounds.height) : null;
   // 米PT の隊（v0.6.3）: 掃射の被害は砲弾と同じ経路（終了理由 pt_fire）。seed+18 の系列は米PT の任務でだけ作る（ほかの任務の生成と乱数は変えない）。
   // 艇の砲（実機 1 回目から jp_05 の T-14 の 13mm。seed+20 は PtSquadron が砲のあるときだけ作る）で沈めた PT は大発の撃破と同じ onSunk
   // 隼艇（v0.6.6。輸送隊と米PT の隊のある任務の WorldSetup.gunboat だけ）: 隊が隊の後・標的スロットの前に作る（乱数は 25mm の seed+22 だけ。動きと被弾は引かない）
@@ -134,6 +134,6 @@ export function buildEnemies(
   hunt?.setGunMounts(ownMounts);
   pts?.gun?.setMounts(ownMounts);
   const enemy = new EnemySide(destroyers, hunt, pts);
-  const shoreGuns = !s.barges && s.shoreBatteries.length > 0 ? new ShoreGuns(scene, s.shoreBatteries, seed, boat, s.boatHalfLengthM, s.boatHalfBeamM, splashes, hitBoat, survivors) : null; // 砲台の後ろの陸は陸の塗りの奥行き（systems/land-fill）が覆う
+  const shoreGuns = !s.barges && s.shoreBatteries.length > 0 ? new ShoreGuns(scene, s.shoreBatteries, seed, boat, s.boatHalfLengthM, s.boatHalfBeamM, splashes, hitBoat, survivors, mission.bounds.height) : null; // 砲台の後ろの陸は陸の塗りの奥行き（systems/land-fx）が覆う
   return { gunRng, destroyers, escort, escortHit, hunt, pts, gunboat: pts ? pts.gunboat : null, enemy, recon, shoreGuns };
 }

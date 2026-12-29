@@ -14,16 +14,15 @@ describe('陸への着弾', () => {
     expect(onLand(2300, 3100)).toBe(false); // 水道
     expect(onLand(6000, -10)).toBe(false);
   });
-  it('水柱の 3 つの口（小口径・21 cm・爆弾）はどれも、先に陸かを見て土煙へ。岸の線は岸の帯が置き、消える時に空へ戻す', () => {
+  it('水柱の 3 つの口（小口径・21 cm・爆弾）はどれも、先に陸かを見て土煙へ。岸の線は陸の絵の持ち主が置き、消える時に空へ戻す', () => {
     const s = read('src/systems/splash-pool.ts');
     expect(s.split('if (onLand(x, y)) return emitEarth(').length - 1).toBe(3);
     for (const m of ["this.spouts.play('spout'", "this.spouts.play('column', x, y, tallM", "this.spouts.play('column', x, y, BOMB_TALL_M"]) expect(s.lastIndexOf('if (onLand(x, y))', s.indexOf(m))).toBeGreaterThan(s.lastIndexOf('): void {', s.indexOf(m)));
     const bus = read('src/systems/fx-bus.ts');
     expect(bus).toContain('sparks?.earth(x, y, tallM, !large);\n  emitSpray(x, y, large);'); // 音は前と同じ
-    const c = read('src/systems/coast-fx.ts');
-    expect(c.indexOf('setLandLines(lines.map(')).toBeLessThan(c.indexOf('if (lines.length === 0) return;'));
+    const c = read('src/systems/land-fx.ts');
+    expect(c).toContain('setLandLines(landLines(s, LAND_BEYOND.fadeM));'); // 縁の外へ続く陸の絵の上でも（水道の切れ目の端はそのまま＝tests/land-place）
     expect(c).toContain('setLandLines(null);');
-    expect(c).toContain('x0: l.x0 <= 0 ? -LAND_BEYOND.fadeM : l.x0, x1: l.x1 >= this.width ? this.width + LAND_BEYOND.fadeM : l.x1'); // 縁の外へ続く陸の絵の上でも（水道の切れ目の端はそのまま）
     expect(read('src/systems/spark-fx.ts')).toContain('if (flash) this.kit.blast(');
   });
   it('土煙は短く、土の色（赤み ＞ 青み）', () => {

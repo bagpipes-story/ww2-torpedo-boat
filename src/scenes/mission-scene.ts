@@ -2,6 +2,7 @@
 // 運動・魚雷・反撃・煙幕・被害・燃料は systems/mission-world.ts。終了理由の判定は core/mission-flow.ts（v0.3.0: 撃沈・撃ち尽くしでは終わらず、帰投地点の輪に入って終わる）、
 // その材料と終わり際の魚雷待ち（v0.6.2 実機 1 回目）は systems/mission-end.ts。
 import Phaser from 'phaser';
+import { coastSpans } from '../assets/land-border';
 import { ensureScreenArt } from '../assets/fx-art-queue';
 import {
   DEBUG_HISTORICAL,
@@ -132,7 +133,7 @@ export class MissionScene extends Phaser.Scene {
     this.world = new MissionWorld(this, data, this.sortie, this.inputState, this.worldEvents);
     const w = this.world;
     const m = w.setup.mission;
-    drawSea(this, m.bounds); // 世界の表示物より後に作るが、depth（sea=0）で下に描かれる
+    drawSea(this, m.bounds, coastSpans(w.setup)); // 世界の表示物より後に作るが、depth（sea=0）で下に描かれる
     this.shallowsView = new ShallowsView(this, m.shallows, m.coast, m.bounds);
     this.returnView = w.evac ? undefined : new ReturnPointView(this, w.returnPoint); // 空襲下の退避（v0.6.11 S5）は隠れ場所の輪（ui/evac-markers）
 

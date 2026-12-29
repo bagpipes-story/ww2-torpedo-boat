@@ -51,15 +51,18 @@ const BOAT: HullWaterArt = {
   armTan: [0.32, 0.2], armFrom: 0.62, armFadeM: 200, armW: [10, 34], armA: 0.7,
   planes: true, sheetW: 2.5, sheetA: 1, gapM: 1.3, gapA: 0.78,
 };
-export const HULL_WATER: Readonly<Record<'boat' | 'follower' | 'barge' | 'ship', HullWaterArt>> = {
+const BARGE: HullWaterArt = {
+  refMps: 5, rise: [0, 1], floor: 0.2, spacingM: 6, cap: 28, lifeS: [6, 6],
+  churnW: [0.9, 1.7], churnWide: 1, churnA: [0.6, 0.6], churnS: [1.4, 1.4], patternBeams: 12, ragW: [1.3, 0.4], slick: [1.5, 0.12], ribbonA: [0, 0], ribbonW: [1, 1, 1], sway: 0.3,
+  armTan: [0.34, 0.3], armFrom: 0.9, armFadeM: 60, armW: [5, 10], armA: 0.5,
+  planes: false, sheetW: 0.42, sheetA: 0.6, gapM: 0.8, gapA: 0.5,
+};
+export const HULL_WATER: Readonly<Record<'boat' | 'follower' | 'barge' | 'shoalBarge' | 'ship', HullWaterArt>> = {
   boat: BOAT,
   follower: { ...BOAT, cap: 52, spacingM: 12, lifeS: [4, 6] },
-  barge: {
-    refMps: 5, rise: [0, 1], floor: 0.2, spacingM: 6, cap: 28, lifeS: [6, 6],
-    churnW: [0.9, 1.7], churnWide: 1, churnA: [0.6, 0.6], churnS: [1.4, 1.4], patternBeams: 12, ragW: [1.3, 0.4], slick: [1.5, 0.12], ribbonA: [0, 0], ribbonW: [1, 1, 1], sway: 0.3,
-    armTan: [0.34, 0.3], armFrom: 0.9, armFadeM: 60, armW: [5, 10], armA: 0.5,
-    planes: false, sheetW: 0.42, sheetA: 0.6, gapM: 0.8, gapA: 0.5,
-  },
+  barge: BARGE,
+  // 浅瀬の上を這う敵の大発（us_03）: かき混ぜた砂の淡い泡を長めに引き、船体のまわりに柔らかい暗がり（v0.13.17 IP1。ユーザーの言葉「浅瀬の上の大発が…見づらい」）
+  shoalBarge: { ...BARGE, cap: 34, lifeS: [7.5, 7.5], churnW: [1, 2.3], churnA: [0.82, 0.82], churnS: [2, 2], slick: [1.5, 0.2], sheetW: 0.46, sheetA: 0.7, gapM: 1.5, gapA: 0.66 },
   ship: {
     refMps: 14, rise: [0.02, 0.8], floor: 0.12, spacingM: 26, cap: 72, lifeS: [34, 34],
     churnW: [0.62, 1.02], churnWide: 1.1, churnA: [1.05, 1.15], churnS: [4, 5], patternBeams: 14, ragW: [1.08, 0.28], slick: [1.25, 0], ribbonA: [1, 0.72], ribbonW: [0.7, 1.3, 0.8], sway: 0.12,

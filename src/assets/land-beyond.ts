@@ -1,5 +1,5 @@
 // 海域の縁の外の陸（Phaser に依らない式）: 陸と岸の帯は縁の線で切れず、縁の外へ同じ模様のまま続いて、外の海（systems/sea-plane）の波が消える頃に無地の海の色へ溶ける。動ける広さ・陸の規則・海図は同じ（絵だけ）。
-// 濃さは LAND_BEYOND.fade の節の折れ線＝絵の四隅の α だけで出せる（数枚・毎フレームの仕事なし）。使うのは systems/land-fill（塗り）・coast-fx（帯）・backdrop-fx（丘）・shoal-fx（浅瀬）。
+// 濃さは LAND_BEYOND.fade の節の折れ線＝絵の四隅の α だけで出せる（数枚・毎フレームの仕事なし）。使うのは assets/land-quads（陸の絵）・systems/shoal-fx（浅瀬）。
 import { LAND_BEYOND } from '../config/sea-art-config';
 
 /** 縁の線から外へ d m の陸の濃さ（縁の内は 1・fadeM から先は 0） */
@@ -14,8 +14,18 @@ export function landShare(d: number): number {
   return a + ((b - a) * (t - t0)) / (t1 - t0);
 }
 const NODES_M: readonly number[] = LAND_BEYOND.fade.map(([t]) => t * LAND_BEYOND.fadeM);
+/** 四隅の濃さを持てない描画（Canvas）の 1 段の濃さの差の上限 */
+const FLAT_STEP = 0.08;
+const FINE_M: readonly number[] = LAND_BEYOND.fade.flatMap(([t, a], i, F) => {
+  const q = F[i + 1];
+  if (!q) return [t * LAND_BEYOND.fadeM];
+  const n = Math.ceil((a - q[1]) / FLAT_STEP);
+  return Array.from({ length: n }, (_, k) => (t + ((q[0] - t) * k) / n) * LAND_BEYOND.fadeM);
+});
+/** 縁の外の濃さの節 m（縁からの距離）。fine は Canvas のための細かい節 */
+export const fadeNodes = (fine: boolean): readonly number[] => (fine ? FINE_M : NODES_M);
 
-/** x に並べる絵 1 枚: 左端 m・絵の行（岸の帯の 0／1）・絵の中の始まりと幅 m・左右反転（assets/coast-shape の CoastBob と同じ形） */
+/** x に並べる絵 1 枚: 左端 m・絵の行（岸の帯の 0／1）・絵の中の始まりと幅 m・左右反転 */
 export interface LandTile {
   readonly x: number;
   readonly row: 0 | 1;
@@ -46,8 +56,8 @@ export function extendTiles(tiles: readonly LandTile[], period: number, left: bo
 }
 
 /** 海域の縁（x 0 と width）で分ける: inner は縁の内（濃いまま）・outer は縁の外を濃さの節で切った物 */
-export function splitTiles(tiles: readonly LandTile[], width: number): { inner: LandTile[]; outer: LandPiece[] } {
-  const stops = [...NODES_M.map((d) => -d), ...NODES_M.map((d) => width + d)].sort((a, b) => a - b);
+export function splitTiles(tiles: readonly LandTile[], width: number, fine = false): { inner: LandTile[]; outer: LandPiece[] } {
+  const at0 = fadeNodes(fine), stops = [...at0.map((d) => -d), ...at0.map((d) => width + d)].sort((a, b) => a - b);
   const inner: LandTile[] = [];
   const outer: LandPiece[] = [];
   for (const t of tiles) {
@@ -64,29 +74,4 @@ export function splitTiles(tiles: readonly LandTile[], width: number): { inner: 
     }
   }
   return { inner, outer };
-}
-
-/** 陸の塗りの溶ける四角 1 つ: x・岸の線から陸の奥への距離 d（m）と大きさ・濃さ [岸の側の左, 岸の側の右, 奥の左, 奥の右] */
-export interface LandCell {
-  readonly x: number;
-  readonly d: number;
-  readonly w: number;
-  readonly h: number;
-  readonly a: readonly [number, number, number, number];
-}
-/** 陸の区間 x0〜x1（縁の外に出ている側だけ外へ続く）の、濃い四角（縁の内 × 奥行き depthM）のまわりの溶ける四角 */
-export function landCells(x0: number, x1: number, width: number): LandCell[] {
-  const side = (v: number): number => Math.max(0, -v, v - width);
-  const xs = [Math.max(0, x0), Math.min(width, x1)];
-  if (x0 < 0) xs.unshift(...NODES_M.slice(1).map((d) => -d).reverse());
-  if (x1 > width) xs.push(...NODES_M.slice(1).map((d) => width + d));
-  const ds = [0, ...NODES_M.map((d) => LAND_BEYOND.depthM + d)];
-  const share = (x: number, d: number): number => landShare(Math.hypot(side(x), Math.max(0, d - LAND_BEYOND.depthM)));
-  const out: LandCell[] = [];
-  for (let i = 0; i + 1 < xs.length; i++) for (let j = 0; j + 1 < ds.length; j++) {
-    const [a, b, c, e] = [xs[i]!, xs[i + 1]!, ds[j]!, ds[j + 1]!];
-    if (b <= a || (j === 0 && a >= 0 && b <= width)) continue; // 濃い四角は呼ぶ側が塗る
-    out.push({ x: a, d: c, w: b - a, h: e - c, a: [share(a, c), share(b, c), share(a, e), share(b, e)] });
-  }
-  return out;
 }

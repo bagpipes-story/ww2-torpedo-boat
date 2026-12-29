@@ -7,7 +7,7 @@ import Phaser from 'phaser';
 import { CUE_POP_MS, CUE_POP_SCALE } from '../config/arms-config';
 import { DEPTH } from '../config/game-config';
 import { cueAnchorX, type PanelLayout } from '../config/hud-layout-config';
-import { hudTextStyle } from '../config/ui-config';
+import { hudMarkStyle } from '../config/ui-config';
 import { CUE_NONE, type ArmsTelemetry } from '../core/arms-cue';
 import { ArmsCuePicker, armsCueEn, armsCueIsDown, armsCueJa, armsCueOverTorpedo } from './arms-lines';
 import { isEn } from '../i18n/lang';
@@ -30,7 +30,7 @@ export class WeaponCue {
     startSeq: number,
   ) {
     this.picker = new ArmsCuePicker(startSeq);
-    this.text = scene.add.text(layout.gun.x, layout.cue.bottom, '', hudTextStyle(layout.cue.px)).setOrigin(0.5, 1).setDepth(DEPTH.hud + 1).setVisible(false);
+    this.text = scene.add.text(layout.gun.x, layout.cue.bottom, '', hudMarkStyle(layout.cue.px)).setOrigin(0.5, 1).setDepth(DEPTH.hud + 1).setVisible(false);
   }
 
   /** HUD だけの出来事（0 本で魚雷ボタンを押した＝EV_TORP_EMPTY）を今から出す */

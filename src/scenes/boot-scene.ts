@@ -41,6 +41,7 @@ import {
 import { generatePlayerBoatTexture } from '../assets/boat-art';
 import { generateColumnTextures, generateDestroyerTexture, generateExtraDestroyerTextures, generatePicketTextures } from '../assets/destroyer-art';
 import { generateTransportTexture } from '../assets/transport-art';
+import { startFrameClock } from '../systems/frame-clock';
 import { installGfxLevel } from '../systems/gfx-watch';
 import { installSeaSurface } from '../systems/sea-pipeline';
 import { installShipLight } from '../systems/ship-light-pipeline';
@@ -99,6 +100,7 @@ export class BootScene extends Phaser.Scene {
   create(): void {
     initLang(); // v0.11.0 S1: 言語を決める（全部の import の後・どの文を作るより先。systems/lang-storage）
     installShipLight(this.game); // 艦と艇の光の描画（WebGL の時だけ）
+    startFrameClock(this.game); // 1 コマに使った時間（画面の裏で絵を作る仕事が余りだけを使う。v0.13.17）
     installGfxLevel(this.game); // 絵の重さの段（遅い端末では自動で 1 段ずつ下げる。?debug&gfx=0|1|2）
     installSeaSurface(this.game); // 海の面と、灯りに照らされた海の描画（WebGL の時だけ）
     installSmokeVeil(this.game); // 煙幕の描画（船体のまわりで煙がほどける。WebGL の時だけ）

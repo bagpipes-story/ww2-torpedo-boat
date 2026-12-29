@@ -27,48 +27,50 @@ export function halfHeights(z: Float32Array, w: number, h: number, hw: number, h
 
 /** z（w × h。1 単位 d 画素）の 16 方位の日なたを data（幅 stride 画素の RGBA）の x0 の列から書く。tan は光の高さ（水平 1 単位ごとの下がり）・skip は船体の外の余白（画素。海の側の影は読まれないので飛ばす） */
 export function writeShadows(z: Float32Array, w: number, h: number, d: number, tan: number, data: Uint8Array, stride: number, x0: number, skip = 0): void {
+  for (let k = 0; k < SHADOW_DIRS; k++) writeShadow(k, z, w, h, d, tan, data, stride, x0, skip);
+}
+/** 方位 k の 1 枚（大きな絵は方位ごとに分けて進める） */
+export function writeShadow(k: number, z: Float32Array, w: number, h: number, d: number, tan: number, data: Uint8Array, stride: number, x0: number, skip = 0): void {
   // 端の外を読む分の余白つきの「影の屋根」
   const s0 = new Float32Array(Math.max(w, h) + 4);
   const s1 = new Float32Array(Math.max(w, h) + 4);
-  for (let k = 0; k < SHADOW_DIRS; k++) {
-    const page = k >> 2;
-    const base = ((page & 1) * h * stride + x0 + (page >> 1) * w) * 4 + (k & 3);
-    const a = (k * 2 * Math.PI) / SHADOW_DIRS;
-    // 光の来る向き（艦首が −y）
-    const lx = Math.sin(a);
-    const ly = -Math.cos(a);
-    const horiz = Math.abs(lx) > Math.abs(ly);
-    const major = horiz ? lx : ly;
-    const minor = (horiz ? ly : lx) / Math.abs(major);
-    const drop = tan / (d * Math.abs(major));
-    const nMaj = horiz ? w : h;
-    const nMin = horiz ? h : w;
-    const zMaj = horiz ? 1 : w;
-    const zMin = horiz ? w : 1;
-    const oMaj = horiz ? 4 : stride * 4;
-    const oMin = horiz ? stride * 4 : 4;
-    const m0 = Math.floor(minor);
-    const fr = minor - m0;
-    let prev = s0;
-    let cur = s1;
-    prev.fill(-1e3);
-    cur.fill(-1e3);
-    for (let n = skip; n < nMaj - skip; n++) {
-      const p = major > 0 ? nMaj - 1 - n : n; // 光の側の縁から遠い側へ
-      let c = p * zMaj + skip * zMin;
-      let o = base + p * oMaj + skip * oMin;
-      for (let q = skip; q < nMin - skip; q++, c += zMin, o += oMin) {
-        // 1 つ光の側の列の、斜めの分だけずれた所（線形に混ぜる）
-        const r0 = prev[q + m0 + 2]!;
-        const roof = r0 + (prev[q + m0 + 3]! - r0) * fr - drop;
-        const zc = z[c]!;
-        const depth = roof - zc;
-        cur[q + 2] = depth > 0 ? roof : zc;
-        data[o] = depth <= 0.12 ? 255 : depth >= 1.05 ? 0 : 255 - (depth - 0.12) * 274;
-      }
-      const t = prev;
-      prev = cur;
-      cur = t;
+  const page = k >> 2;
+  const base = ((page & 1) * h * stride + x0 + (page >> 1) * w) * 4 + (k & 3);
+  const a = (k * 2 * Math.PI) / SHADOW_DIRS;
+  // 光の来る向き（艦首が −y）
+  const lx = Math.sin(a);
+  const ly = -Math.cos(a);
+  const horiz = Math.abs(lx) > Math.abs(ly);
+  const major = horiz ? lx : ly;
+  const minor = (horiz ? ly : lx) / Math.abs(major);
+  const drop = tan / (d * Math.abs(major));
+  const nMaj = horiz ? w : h;
+  const nMin = horiz ? h : w;
+  const zMaj = horiz ? 1 : w;
+  const zMin = horiz ? w : 1;
+  const oMaj = horiz ? 4 : stride * 4;
+  const oMin = horiz ? stride * 4 : 4;
+  const m0 = Math.floor(minor);
+  const fr = minor - m0;
+  let prev = s0;
+  let cur = s1;
+  prev.fill(-1e3);
+  cur.fill(-1e3);
+  for (let n = skip; n < nMaj - skip; n++) {
+    const p = major > 0 ? nMaj - 1 - n : n; // 光の側の縁から遠い側へ
+    let c = p * zMaj + skip * zMin;
+    let o = base + p * oMaj + skip * oMin;
+    for (let q = skip; q < nMin - skip; q++, c += zMin, o += oMin) {
+      // 1 つ光の側の列の、斜めの分だけずれた所（線形に混ぜる）
+      const r0 = prev[q + m0 + 2]!;
+      const roof = r0 + (prev[q + m0 + 3]! - r0) * fr - drop;
+      const zc = z[c]!;
+      const depth = roof - zc;
+      cur[q + 2] = depth > 0 ? roof : zc;
+      data[o] = depth <= 0.12 ? 255 : depth >= 1.05 ? 0 : 255 - (depth - 0.12) * 274;
     }
+    const t = prev;
+    prev = cur;
+    cur = t;
   }
 }

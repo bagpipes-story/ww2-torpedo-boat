@@ -64,7 +64,7 @@ describe('ボタン', () => {
     const tb = src('src/systems/torpedo-button.ts');
     expect(tb).toContain('.setScale(sizeScale / RENDER_SCALE)');
     expect(tb).toContain('this.button.setScale((TORPEDO_BUTTON_PRESSED_SCALE * this.sizeScale) / RENDER_SCALE);');
-    expect(tb).toContain("cy - TORPEDO_BUTTON_RADIUS * sizeScale - TORPEDO_SPREAD_LABEL_GAP, '', hudTextStyle(HUD_FONT_BUTTON_PX)");
+    expect(tb).toContain("cy - TORPEDO_BUTTON_RADIUS * sizeScale - TORPEDO_SPREAD_LABEL_GAP, '', hudMarkStyle(HUD_FONT_BUTTON_PX)");
     const down = tb.slice(tb.indexOf('private onDown('), tb.indexOf('private onUp('));
     expect(down.indexOf('if (!this.armed || this.pointerId !== -1) return;')).toBeGreaterThan(0);
     expect(down.indexOf('if (this.lastRemaining <= 0) {')).toBeGreaterThan(down.indexOf('if (!this.armed'));

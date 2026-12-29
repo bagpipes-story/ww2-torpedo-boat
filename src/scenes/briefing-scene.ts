@@ -1,12 +1,12 @@
 // Briefing（出撃準備）: 任務の 6 行（目的・成功・月・敵・危険・条件）と史実、出撃前の港内空襲の 2 択、「出撃」（docs/02 §4・§6.8、v0.4.0）。v0.13.5 で Title の一枚絵の続きの画面に作り直した
 // （組み立ては ui/briefing-view、文は ui/briefing-content、置き方は ui/briefing-layout。ここは規則とボタンだけ）。
 // 数値は world-setup で Mission と同じに組む（?debug の上書き込み）。空襲は create で 1 回だけ振り（seed+4）、選んだ Sortie を Mission に渡す。
-// update は任務の礁・浅瀬・暴風の絵を 1 コマに少しずつ作る（v0.13.2・v0.13.4。出撃の瞬間に止まらないように）のと、画面の仕事 1 つ・入りの動き・絵の揺れ。
+// update は画面の仕事 1 つ・入りの動き・絵の揺れと、任務の礁・陸・砲台・暴風の絵を 1 コマの余りで少しずつ（v0.13.2・v0.13.4・v0.13.17。出撃の瞬間に止まらないように）。
 // v0.9.0 IP3: 史実モード × デフォルトで達成した任務だけ、任務名の右にトロフィー（IP5 から語は「ハード・史実・装備デフォルトで達成」）。
 // v0.9.0 S1: 「出撃」の上に「装備: デフォルト／カスタム」（ストアが開いていて効く装着中の品がある時だけ。ui/briefing-loadout。IP1 から史実モードでも）。カスタムなら出撃に custom の印を付け、数値の行もその data で組む。
 import Phaser from 'phaser';
-import { prepareShoals, stepShoalPrep } from '../assets/shoal-art';
-import { prepareStorm, stepStormPrep } from '../assets/storm-art';
+import { prepareMissionArt, stepMissionArt } from '../assets/mission-art';
+import { MISSION_ART_BRIEF, MISSION_ART_ENTRY, MISSION_ART_ENTRY_MS } from '../config/mission-art-config';
 import { BRF_AMBER, BRF_BACK_PAD, BRF_BACK_PX, BRF_CTA_PX, BRF_CTA_WAIT_PX, BRF_ENTRY, BRF_MIN_PX, BRF_RAID_SUB_PX } from '../config/briefing-layout-config';
 import { DEBUG_RAID_OVERRIDE, GAME_HEIGHT, GAME_WIDTH, PROTOTYPE_MISSION_ID, REGISTRY_KEY_DATA, REGISTRY_KEY_PENDING_SORTIE, RENDER_SCALE, SCENE_KEYS, sortieSeed } from '../config/game-config';
 import { getGameData, getRaidParams } from '../config/game-data';
@@ -18,6 +18,7 @@ import { HOME_COLOR_TEXT, HUD_COLOR_STRONG, HUD_COLOR_WARN } from '../config/ui-
 import { isEn, pick } from '../i18n/lang';
 import { BRIEF_EN } from '../i18n/en/briefing';
 import { RAID_DISPERSE, RAID_NONE, RAID_STAY, isBriefingInit, raidOutcomeText, raidOutcomeTextEn, rollRaid, type RaidParams, type Sortie } from '../core/sortie';
+import { frameRoomMs } from '../systems/frame-clock';
 import { buildWorldSetup } from '../systems/world-setup';
 import { MenuButton, addBuildLabel } from '../ui/menu-ui';
 import { sortieGameData } from '../config/custom-loadout';
@@ -54,6 +55,8 @@ export class BriefingScene extends Phaser.Scene {
   /** 警報の札の見出し（選ぶと答えに替わる） */
   private outcome?: Phaser.GameObjects.Text;
   private view?: BriefingView;
+  /** 画面を開いてからの ms（絵を作る仕事の控えめな間） */
+  private artMs = 0;
   /** 次の画面でも一枚絵を使う（Title へ戻る・装備の切り替え）／海図も使う（装備の切り替え） */
   private keepPoster = false;
   private keepArt = false;
@@ -95,8 +98,8 @@ export class BriefingScene extends Phaser.Scene {
     const data = sortieGameData(base, this.sortie);
     const setup = buildWorldSetup(data, id, debugSetupOptions(this.sortie, this.hard));
 
-    prepareShoals(this, setup.mission); // 礁と浅瀬の絵を読んでいる間に作る（v0.13.2。update）
-    prepareStorm(this, setup.storm !== null); // 暴風の絵も（v0.13.4。礁の絵の後）
+    prepareMissionArt(this, setup); // 礁・壕・沿岸砲・陸・暴風の絵を、読んでいる間に画面の裏で作る（選択画面の続き。assets/mission-art。update）
+    this.artMs = this.still ? MISSION_ART_ENTRY_MS : 0;
 
     // 一枚絵は Title の続き（同じ絵・同じ時計・切り替わりの途中ならその続き。Result から来た時は後のコマで描いて浮かべる）
     const hero = new TitleHero(this, id, { briefing: true, t: Number(this.registry.get(REGISTRY_KEY_HERO_CLOCK) ?? 0), under: (this.registry.get(REGISTRY_KEY_HERO_UNDER) as HeroUnder | null | undefined) ?? null });
@@ -153,10 +156,11 @@ export class BriefingScene extends Phaser.Scene {
     });
   }
 
-  /** 礁と浅瀬の絵（v0.13.2）を 1 コマぶん進め、できていれば暴風の絵（v0.13.4）を 1 切れ進める（無い任務・できている時は何もしない）。それから画面の仕事と動き（v0.13.5） */
+  /** 画面の仕事と動き（v0.13.5）→ 残った時間で任務の絵（v0.13.17。入りの動きの間は控えめに） */
   override update(_time: number, deltaMs: number): void {
-    if (!stepShoalPrep(this)) stepStormPrep();
     this.view?.update(deltaMs);
+    this.artMs += deltaMs;
+    stepMissionArt(this, frameRoomMs(this.artMs < MISSION_ART_ENTRY_MS ? MISSION_ART_ENTRY : MISSION_ART_BRIEF));
   }
 
   /** 空襲の 2 択（空襲の夜に 1 回だけ。ヘッドレスからも呼べる） */

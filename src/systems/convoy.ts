@@ -12,6 +12,7 @@ import {
   CONVOY_BEACHED_ALPHA, CONVOY_BEACHED_LABEL, CONVOY_BEACHED_TINT, CONVOY_LANDING_MARK_LABEL, CONVOY_LANDING_MARK_LABEL_OFFSET_M, CONVOY_LANDING_MARK_PAD_M, CONVOY_LANDING_MARK_WIDTH,
   CONVOY_MARKER_LABEL, CONVOY_TARGET_LABEL,
 } from '../config/convoy-config';
+import { landingLabelStyle } from '../config/land-label-config';
 import { BARGE_BEACHED_ALPHA, BARGE_BEACHED_TINT, COAST_LABEL_FONT_PX, COAST_MARKER_COLOR, COAST_MARKER_TEXT_COLOR } from '../config/hunt-config';
 import { ESCORT_LABEL_FONT_PX, ESCORT_LABEL_OFFSET_M, ESCORT_TEXT_COLOR, HUD_COLOR_WARN, SINK_DURATION_MS, SINK_SCALE_TO, SINK_TILT_DEG, hudMarkStyle, hudTextStyle } from '../config/ui-config';
 import type { BoatState } from '../core/boat-motion';
@@ -86,7 +87,7 @@ export class Convoy {
       const mk = convoyLandingMark(this.p, this.p.beach, CONVOY_LANDING_MARK_PAD_M, CONVOY_LANDING_MARK_LABEL_OFFSET_M);
       this.mark = scene.add.graphics().setDepth(DEPTH.landingMark);
       this.mark.lineStyle(CONVOY_LANDING_MARK_WIDTH, COAST_MARKER_COLOR, 1).lineBetween(mk.x0, mk.y, mk.x1, mk.y);
-      this.markLabel = scene.add.text(mk.labelX, mk.labelY, pick(CONVOY_LANDING_MARK_LABEL, CONVOY_LABEL_EN.landingPoint), hudTextStyle(COAST_LABEL_FONT_PX, COAST_MARKER_TEXT_COLOR)).setOrigin(mk.labelOriginX, 0).setDepth(DEPTH.landingMark);
+      this.markLabel = scene.add.text(mk.labelX, mk.labelY, pick(CONVOY_LANDING_MARK_LABEL, CONVOY_LABEL_EN.landingPoint), landingLabelStyle(COAST_LABEL_FONT_PX, COAST_MARKER_TEXT_COLOR)).setOrigin(mk.labelOriginX, 0).setDepth(DEPTH.landingMark);
     }
     for (const b of this.state.barges) {
       this.sprites.push(scene.add.image(b.x, b.y, TEXTURE_KEYS.bargeFriendly).setScale(artImageScale(TEXTURE_KEYS.bargeFriendly)).setPipeline(SHIP_LIGHT).setAngle(b.headingDeg).setDepth(DEPTH.destroyer).setVisible(false));

@@ -6,6 +6,10 @@
 /** 素材 1 つ: 月の光が真上の平らな面に当たった時に画面に見える色 R・G・B（0〜255）と、つや（0〜1）。光の前の地の色は assets/relief-shade の albedoOf が逆算する */
 export type MatColor = readonly [number, number, number, number];
 export type FactionId = 'enemy' | 'ally' | 'own' | 'cargo';
+/** 敵の大発で差し替える素材（番号 → 色）: 荷台の板・舷・機関の覆い・道板と艇長の台・道板の桁・荷・兵の頭と縄・艇長 */
+const BARGE_REDS: Readonly<Record<number, MatColor>> = {
+  2: [164, 44, 46, 0.07], 4: [232, 48, 46, 0.3], 6: [240, 82, 74, 0.24], 7: [238, 66, 60, 0.35], 8: [255, 134, 116, 0.5], 10: [250, 164, 146, 0.05], 18: [92, 22, 30, 0.3], 20: [238, 122, 108, 0.2],
+};
 /** 素材の番号（assets/relief-field の MAT）の順: なし・鋼の甲板・木・リノリウム・舷・水線の帯・構造物・屋根・砲塔・砲身・防水布・煙突・煤・帆布・短艇の中・硝子・機・印・暗い金具・張り出し・昇降口・管・窓・副砲 */
 export const RELIEF_PALETTES: Readonly<Record<FactionId, readonly MatColor[]>> = {
   enemy: [
@@ -29,6 +33,12 @@ export const RELIEF_PALETTES: Readonly<Record<FactionId, readonly MatColor[]>> =
     [188, 116, 105, 0.6], [40, 21, 24, 0.6], [154, 90, 84, 0.4],
   ],
 };
+
+/**
+ * 敵の大発だけの色（v0.13.17 IP1。ユーザーの言葉 2026-12-29「浅瀬の上の大発が暗色系統で見づらいですね」）: 艦の赤は暗い甲板の上に明るい砲塔を置く組み立て＝長さ 30・幅 7 単位の大発では暗い所だけが残り、浅瀬の岩と同じ明るさに沈んだ。
+ * 舷と道板を明るく鮮やかな赤に、荷台の窪みだけを暗く残す。形・大きさ・当たりは同じ。素材の並びは RELIEF_PALETTES と同じで、大発の使わない素材は敵の表のまま
+ */
+export const ENEMY_BARGE_PALETTE: readonly MatColor[] = RELIEF_PALETTES.enemy.map((c, i) => BARGE_REDS[i] ?? c);
 
 /** 月の光: 画面の左上から（x は右・y は下・z は上。長さ 1 に直して使う）。艦が回っても世界に固定 */
 export const MOON_DIR: readonly [number, number, number] = [-0.52, -0.6, 0.62];
@@ -71,7 +81,7 @@ export interface RimLook {
   readonly stop?: number;
 }
 /** 夜の機（ブラックキャット）は、照明弾に照らされた明るい波の上でも形が読める淡い氷灰（ユーザーの言葉「黒色でとても見づらいです。見えるようにしてください」）・陸の物は草木の暗い緑＝光の帯なし */
-export type RimId = FactionId | 'nightPlane' | 'enemyPlane' | 'shoreGun' | 'land';
+export type RimId = FactionId | 'nightPlane' | 'enemyPlane' | 'enemyBarge' | 'shoreGun' | 'land';
 export const RIM_LOOKS: Readonly<Record<RimId, RimLook>> = {
   enemy: { color: [226, 116, 100], px: [1.5, 1.6], alpha: [0.78, 0.8], fill: 0, swell: 0, shade: 0.64 },
   ally: { color: [146, 210, 255], px: [2, 2], alpha: [0.85, 0.92], fill: 0.08, swell: 0, shade: 0.72 },
@@ -79,8 +89,9 @@ export const RIM_LOOKS: Readonly<Record<RimId, RimLook>> = {
   cargo: { color: [214, 108, 95], px: [1.5, 1.6], alpha: [0.78, 0.8], fill: 0, swell: 0, shade: 0.64 },
   nightPlane: { color: [208, 222, 236], px: [1.8, 2.4], alpha: [0.95, 1], fill: 0.75, swell: 0.9, shade: 0.9 },
   enemyPlane: { color: [255, 184, 160], px: [1.4, 1.7], alpha: [0.88, 0.95], fill: 0.1, swell: 0, shade: 0.88 },
-  shoreGun: { color: [232, 138, 120], px: [1.5, 1.6], alpha: [0.8, 0.85], fill: 0, swell: 0, shade: 0.64 },
-  land: { color: [34, 46, 28], px: [1.5, 1.5], alpha: [0.78, 0.8], fill: 0, swell: 0, shade: 0.64 },
+  enemyBarge: { color: [255, 176, 158], px: [1.5, 1.4], alpha: [0.9, 0.72], fill: 0, swell: 0, shade: 0.86 },
+  shoreGun: { color: [238, 142, 122], px: [1.2, 1.5], alpha: [0.55, 0.8], fill: 0, swell: 0, shade: 0.64 },
+  land: { color: [40, 40, 28], px: [1, 1], alpha: [0.3, 0.16], fill: 0, swell: 0, shade: 0.64 },
 };
 /** 白い自艇だけ（とても小さな絵なので、影と隙間の暗さが集まると鼠色に見える。影の濃さは RIM_LOOKS.own.umbra）: 甲板の縁の溝の明るさの倍・部品の根元の暗がりの倍・
  * 焼いた 1 枚の絵の中くらいの明るさを持ち上げる量（光の描画は材料を縮めてから光を当てるので、同じ式でも縮めた絵より明るい。段が替わっても艇の白さが変わらない） */
@@ -97,10 +108,6 @@ export const FAR_EDGE_SHADE = 0.86;
 export const NIGHT_PLANE_COLOR: MatColor = [140, 164, 188, 0.35];
 /** 敵の機の胴と翼（艦の舷と同じ深い赤。明るい縁 RIM_LOOKS.enemyPlane で夜の海からも昼の海からも浮く） */
 export const ENEMY_PLANE_COLOR: MatColor = [112, 42, 41, 0.42];
-/** 沿岸砲の装甲と砲身（艦の主砲塔より一段深い赤＝昼の光でも桃色に見えない） */
-export const SHORE_GUN_COLORS: Readonly<Record<'turret' | 'barrel' | 'mount' | 'roof', MatColor>> = {
-  turret: [116, 49, 45, 0.55], barrel: [112, 48, 44, 0.85], mount: [80, 34, 34, 0.3], roof: [138, 64, 57, 0.4],
-};
 
 /** 海の側: 水際の暗い隙間の幅（単位）と px の下限・濃さ／広い暗がりの幅（距離の目盛りの端の倍）と濃さ／海に落ちる影の濃さ */
 export const SEA_CONTACT: readonly [number, number, number] = [0.7, 0.9, 0.76];

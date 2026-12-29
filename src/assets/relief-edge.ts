@@ -1,6 +1,7 @@
 // 船体の縁までの符号つきの距離（単位。内が正・外が負）の面: 縁をどの倍率でもなめらかに切る（段々にならない）・縁の帯・水際の暗がり・舷を洗う泡を、描画の側（systems/ship-light-shader）がこの 1 つの値から作る。
 // 船体の近くは輪郭の式のまま（relief-hull の carveHull・多角形の艇は polyDistance）、離れた海の側は半分の細かさの格子で距離を伝えて埋める。Phaser に依らない。
 import { scratch, type ReliefField } from './relief-field';
+import { drain, type Steps } from './steps';
 
 /** まだ分からない所の印 */
 export const FAR = -99;
@@ -51,6 +52,10 @@ export function polyDistance(F: ReliefField, pts: readonly (readonly [number, nu
 
 /** FAR の所を距離で埋める: 半分の細かさの格子で |勾配| = 1 を 4 方向に掃いて解き、なめらかに戻す */
 export function fillDistance(F: ReliefField, dist: Float32Array): void {
+  drain(fillDistanceSteps(F, dist));
+}
+/** 同じ事を、数 ms より短い切れに分けて */
+export function* fillDistanceSteps(F: ReliefField, dist: Float32Array): Steps {
   const { w, h } = F;
   const sw = w >> 1;
   const sh = h >> 1;
@@ -91,6 +96,7 @@ export function fillDistance(F: ReliefField, dist: Float32Array): void {
         if (v < U[o]!) U[o] = v;
       }
     }
+    yield;
   }
   for (let y = 0; y < h; y++) {
     const t = Math.min(sh - 1.001, Math.max(0, y / 2 - 0.25));
@@ -107,6 +113,7 @@ export function fillDistance(F: ReliefField, dist: Float32Array): void {
       const q = U[o + sw]! + (U[o + sw + 1]! - U[o + sw]!) * fu;
       dist[k] = -(p + (q - p) * fv);
     }
+    if (y % 200 === 199) yield;
   }
 }
 
@@ -137,6 +144,9 @@ function edt1(f: Float64Array, n: number, d: Float64Array, v: Int32Array, z: Flo
 
 /** 部品を重ねた形（機のように輪郭の式が無い物）の符号つきの距離を、素材のある画素から作る（面の全部。機 1 枚は 3 万画素ほど） */
 export function maskDistance(F: ReliefField, dist: Float32Array): void {
+  drain(maskDistanceSteps(F, dist));
+}
+export function* maskDistanceSteps(F: ReliefField, dist: Float32Array): Steps {
   const { w, h, m } = F;
   const n = Math.max(w, h);
   const [f, d, v, z] = [new Float64Array(n), new Float64Array(n), new Int32Array(n), new Float64Array(n + 1)];
@@ -147,6 +157,7 @@ export function maskDistance(F: ReliefField, dist: Float32Array): void {
       for (let y = 0; y < h; y++) f[y] = (m[y * w + x] !== 0) === (side === 1) ? 1e12 : 0;
       edt1(f, h, d, v, z);
       for (let y = 0; y < h; y++) g[y * w + x] = d[y]!;
+      if (x % 64 === 63) yield;
     }
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) f[x] = g[y * w + x]!;
@@ -155,6 +166,7 @@ export function maskDistance(F: ReliefField, dist: Float32Array): void {
         const k = y * w + x;
         if ((m[k] !== 0) === (side === 1)) dist[k] = (side * (Math.sqrt(d[x]!) - 0.5)) / F.d;
       }
+      if (y % 64 === 63) yield;
     }
   }
 }
