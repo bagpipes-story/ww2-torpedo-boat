@@ -6,7 +6,7 @@ import { MISSION_ART_PLAY } from '../config/mission-art-config';
 import { frameBetweenMs, frameNo, frameRoomMs } from '../systems/frame-clock';
 import { gfxLevel } from '../systems/gfx-level';
 import { prepareBatteryArt, stepBatteryPrep } from './battery-art';
-import { prepareEvacArt, stepEvacArtPrep, type EvacShelterView } from './evac-terrain-art';
+import { docksWanting, prepareEvacArt, stepEvacArtPrep, type EvacShelterView } from './evac-terrain-art';
 import { fxArtDone } from './fx-art-queue';
 import { dropLand, landWanting, prepareLand, stepLand, type LandEye } from './land-art';
 import type { LandSource } from './land-source';
@@ -23,7 +23,7 @@ export interface MissionArtSource extends LandSource {
 /** 任務の絵の仕事を用意する（同じ任務なら続きから。ほかの任務の絵と作りかけは捨てる） */
 export function prepareMissionArt(scene: Phaser.Scene, s: MissionArtSource): void {
   prepareShoals(scene, s.mission);
-  prepareEvacArt(scene, s.evac?.params.shelters, s.mission.bounds.height);
+  prepareEvacArt(scene, s.evac?.params.shelters, s.mission.bounds.height, s.playerStart?.x);
   prepareBatteryArt(scene, s.shoreBatteries.map((b) => b.gun.id));
   prepareLand(scene, s);
   prepareStorm(scene, s.storm !== null);
@@ -55,7 +55,7 @@ export function growMissionArt(scene: Phaser.Scene, eye?: LandEye): void {
   const frame = frameNo();
   if (frame > 0 && frame === grownAt) return;
   grownAt = frame;
-  const seen = landWanting(eye), room = MISSION_ART_PLAY[seen ? 0 : 1], least = room[1];
+  const seen = landWanting(eye), room = MISSION_ART_PLAY[seen || docksWanting() ? 0 : 1], least = room[1];
   const ms = gfxLevel.late(frameBetweenMs()) ? least : frameRoomMs(room);
   const t0 = performance.now();
   heavy = ms > least;

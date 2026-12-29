@@ -116,12 +116,12 @@ export const BATTERY_GROUNDS: Readonly<Record<BatterySite, BatteryGroundLook>> =
 };
 
 /**
- * 射界の輪（systems/battery-arc。見た目だけ・起動時に 1 回）: 海の上だけに塗り、縁へ向けて濃くなる帯・柔らかい縁の線・内へ向く目盛り。陸の上では線が薄れて消える（塗りの真っ直ぐな縁を陸に残さない）
- * 扇の数・塗りの α [内, 縁]・帯の幅（半径の割合と上限 m）・線の太さと α・線の縁の柔らかさ m・外の淡い光 [幅 m, α]・陸の塗りが消える幅 m・陸の端の線の α の倍・目盛りの間隔 度・長さ m [細, 太]・太さ・α
+ * 射界の輪（systems/battery-arc。見た目だけ・起動時に 1 回）: 中はほとんど塗らず（v0.13.17 IP1。ユーザーの言葉「沿岸砲の圏内だと赤色になるので余計にみづらい」＝赤は敵の艇に残す）、縁のすぐ内だけの短い光・柔らかい縁の線・内へ向く目盛り。陸の上では線が薄れて消える（塗りの真っ直ぐな縁を陸に残さない）
+ * 扇の数・塗りの α [中, 縁]・帯の幅（半径の割合と上限 m）・線の太さと α・線の縁の柔らかさ m・外の淡い光 [幅 m, α]・陸の塗りが消える幅 m・陸の端の線の α の倍・目盛りの間隔 度・長さ m [細, 太]・太さ・α
  */
 export const BATTERY_ARC_ART = {
   /** 射程の短い砲（us_03 の 75 mm ＝ 900 m）は線も目盛りも光も細く */
   smallM: 1500, small: 0.66,
-  sectors: 72, fill: [0.1, 0.17] as readonly [number, number], band: [0.16, 260] as readonly [number, number], line: 4.6, lineAlpha: 0.85, soft: 1.8, glow: [26, 0.16] as readonly [number, number], landFade: 40, landLine: 0.12,
-  tickDeg: 10, tickLen: [14, 28] as readonly [number, number], tickWidth: 3.2, tickAlpha: 0.8,
+  sectors: 72, fill: [0.03, 0.24] as readonly [number, number], band: [0.075, 130] as readonly [number, number], line: 4.6, lineAlpha: 0.85, soft: 1.8, glow: [26, 0.16] as readonly [number, number], landFade: 40, landLine: 0.12,
+  tickDeg: 10, tickLen: [20, 40] as readonly [number, number], tickWidth: 3.2, tickAlpha: 0.8,
 } as const;

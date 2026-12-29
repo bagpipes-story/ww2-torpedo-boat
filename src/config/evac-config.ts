@@ -8,34 +8,23 @@ export const EVAC_ISLAND_LAND_M = 400;
 /** 屋我地島の名の字の大きさ px（南の岸の COAST_LABEL_FONT_PX と同じ） */
 export const EVAC_ISLAND_LABEL_PX = 36;
 /**
- * 壕の口（v0.6.11 IP1 の U10「レールの画面での描写が線一本で何がなんだかわかりません」）: 南の岸の陸に掘った口。岩の縁の中に暗い口（楕円）。
- * 中心は岸の線 y（海域の高さ）から陸へ EVAC_CAVE_DEPTH_M。幅・高さ m と色
+ * 壕の口（v0.6.11 IP1 の U10「レールの画面での描写が線一本で何がなんだかわかりません」）: 上げた艇が消える点。
+ * 岸の線 y（海域の高さ）から陸へ EVAC_CAVE_DEPTH_M（v0.13.17 IP1 からはアーチの坑口の屋根の下＝config/evac-dock-art-config）
  */
 export const EVAC_CAVE_DEPTH_M = 40;
-/** 岩の縁の高さ m（% の札の位置。岩の縁の絵は v0.6.11 IP2 から assets/evac-terrain-art＝config/evac-art-config） */
+/** 岩の縁の高さ m（% の札の位置。絵は assets/evac-dock-paint） */
 export const EVAC_CAVE_ROCK_H_M = 90;
-export const EVAC_CAVE_MOUTH_W_M = 66;
-export const EVAC_CAVE_MOUTH_H_M = 64;
-export const EVAC_CAVE_RGB = [7, 9, 8] as const;
 /** 壕の口の中心の y（岸の線 bounds.height から陸へ。systems/evac-terrain が描き、上げている艇はここへ入る＝systems/evac-boats-view、% の札はその下＝ui/evac-markers） */
 export function evacCaveMouthY(boundsHeight: number): number {
   return boundsHeight + EVAC_CAVE_DEPTH_M;
 }
 /**
  * 引き上げの斜路（スリップウェイ。U10）: 隠れ場所の点の少し海側から壕の口までのコンクリートの斜路（海の中は薄く＝水に沈んだ部分）、2 本のレール、枕木。
- * 斜路の幅・海の側へ出す長さ m・色・海の中の濃さ、レールの間隔（中心から左右）・太さ m・色、枕木の幅・厚さ・間隔 m・色
+ * 斜路の幅・海の側へ出す長さ m・急いで出撃した時の下絵の海の中の濃さ。レールと枕木と色は config/evac-dock-art-config（v0.13.17 IP1）
  */
 export const EVAC_RAMP_W_M = 36;
 export const EVAC_RAMP_SEA_M = 30;
-export const EVAC_RAMP_RGB = [176, 169, 150] as const;
 export const EVAC_RAMP_SEA_ALPHA = 0.45;
-export const EVAC_RAIL_GAUGE_M = 8;
-export const EVAC_RAIL_WIDTH_M = 3;
-export const EVAC_RAIL_RGB = [46, 42, 40] as const;
-export const EVAC_TIE_W_M = 28;
-export const EVAC_TIE_H_M = 3;
-export const EVAC_TIE_STEP_M = 9;
-export const EVAC_TIE_RGB = [98, 70, 44] as const;
 /**
  * レールで上げている艇の進み（U9「一艇ずつレールで引き上げている進捗（一艇ごと）をレールの下部にでも%で表示」）: 壕の口の下（陸）の札「2隻目 45%」の字の大きさ（論理 px。
  * 隠れ場所の札と同じくズームが変わった時だけ 1/zoom＝見張り 0.5 でも画面上この大きさ）・岩の縁の下端からの間 m（負は岩の縁に少し重ねる＝W 1280 の既定のズームで右下の速力の HUD「停止」から離す）・色

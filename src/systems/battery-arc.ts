@@ -1,6 +1,6 @@
 // 沿岸砲の射界の輪（見た目だけ。規則の半円＝砲の有効射程と同じ半径）: 網の目（assets/battery-shape の batteryArcMesh）は起動時に 1 回だけ求め、毎フレームは四角を積むだけ（systems/quad-pen）。画面に掛からない輪は何も積まない。
 // Graphics の三角では、Phaser が毎フレーム全部の命令を読み直していた（1 つで約 1.6 万個の数・72 KB の確保）。Canvas のレンダラーでは Graphics のまま（三角ごとに平らな濃さ）。§7: 描く間に確保しない。
-// 前の「平らな扇の塗り＋線」は、陸の上に真っ直ぐな塗りの縁を残していた（us_07 では岸から 600 m の横線）。海の上だけを塗り、縁へ向けて濃くし、線と目盛りで届く所を示す。塗る面は前の扇より広くない。
+// 前の「平らな扇の塗り＋線」は、陸の上に真っ直ぐな塗りの縁を残していた（us_07 では岸から 600 m の横線）。届く所は縁の線・内へ向く目盛り・縁のすぐ内の短い光で示し、中はほとんど塗らない（v0.13.17 IP1。中の敵が赤に沈まない）。塗る面は前の扇より広くない。
 import type Phaser from 'phaser';
 import { batteryArcMesh, type ArcVertex } from '../assets/battery-shape';
 import { ensureFxArt } from '../assets/fx-art-queue';
@@ -38,12 +38,18 @@ export function drawBatteryArc(scene: Phaser.Scene, x: number, y: number, r: num
   });
 }
 
-/** Canvas の描画: 頂点ごとの濃さが無い＝三角ごとに平らな濃さ */
+/** Canvas の描画: 頂点ごとの濃さが無い＝四角を PLAIN_STEPS の細い帯に分けて、帯ごとに平らな濃さ（三角ごとに塗ると、内の縁がのこぎりの歯に見えた） */
+const PLAIN_STEPS = 6;
 function plain(scene: Phaser.Scene, v: readonly ArcVertex[], x: number, y: number): Phaser.GameObjects.Graphics {
   const g = scene.add.graphics().setDepth(DEPTH.destroyer);
-  for (let i = 0; i < v.length; i += 3) {
-    const [a, b, c] = [v[i]!, v[i + 1]!, v[i + 2]!];
-    g.fillStyle(BATTERY_ARC_COLOR, (a[2] + b[2] + c[2]) / 3).fillTriangle(x + a[0], y + a[1], x + b[0], y + b[1], x + c[0], y + c[1]);
+  for (let i = 0; i < v.length; i += 6) {
+    const [a, b, c, d] = CORNERS.map((k) => v[i + k]!) as [ArcVertex, ArcVertex, ArcVertex, ArcVertex];
+    const n = Math.abs(c[2] + d[2] - a[2] - b[2]) > 0.06 ? PLAIN_STEPS : 1;
+    const at = (p: ArcVertex, q: ArcVertex, t: number): { x: number; y: number } => ({ x: x + p[0] + (q[0] - p[0]) * t, y: y + p[1] + (q[1] - p[1]) * t });
+    for (let k = 0; k < n; k++) {
+      const t = (k + 0.5) / n;
+      g.fillStyle(BATTERY_ARC_COLOR, ((a[2] + b[2]) * (1 - t) + (c[2] + d[2]) * t) / 2).fillPoints([at(a, c, k / n), at(b, d, k / n), at(b, d, (k + 1) / n), at(a, c, (k + 1) / n)], true);
+    }
   }
   return g;
 }

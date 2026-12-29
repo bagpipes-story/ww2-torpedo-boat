@@ -5,7 +5,7 @@ type Room = readonly [number, number, number];
 export const MISSION_ART_ENTRY: Room = [12, 2, 5];
 export const MISSION_ART_BRIEF: Room = [12, 2, 10];
 export const MISSION_ART_ENTRY_MS = 1000;
-/** 任務の中: 見えている陸がまだの間・ほか（下限があるので、余りの無い端末でも必ず進む） */
+/** 任務の中: 見えている陸か運天港のドックがまだの間・ほか（下限があるので、余りの無い端末でも必ず進む） */
 export const MISSION_ART_PLAY: readonly [Room, Room] = [[11, 2, 7], [9, 1, 3]];
 /** 選択画面: 画面がもう TITLE_BAKE_BUSY_MS 使っていれば休む・同じ任務を見ている時間が TITLE_BAKE_WAIT_MS になってから */
 export const TITLE_BAKE: Room = [10, 0, 6];

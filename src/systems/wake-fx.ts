@@ -6,6 +6,7 @@
 import type Phaser from 'phaser';
 import { ensureFxArt } from '../assets/fx-art-queue';
 import type { SpeedBand } from '../assets/fx-shape';
+import { HAUL_HEADING_DEG } from '../config/evac-dock-art-config';
 import { WAKE_HIDE_BELOW_MPS, WAKE_HULL_ALPHA_MIN } from '../config/fx-art-config';
 import { FX_DEPTH } from '../config/fx-depth-config';
 import { HULL_WATER, type HullWaterArt } from '../config/hull-water-config';
@@ -19,6 +20,8 @@ import { WATER_STRIP_KEY } from '../config/water-art-config';
 
 /** 船体の絵から読む物（Phaser の Image が満たす） */
 export interface HullImg {
+  readonly x: number;
+  readonly y: number;
   readonly visible: boolean;
   readonly alpha: number;
   readonly displayHeight: number;
@@ -50,6 +53,8 @@ export interface WakeWorldView {
 
 /** 船体の絵がこの割合より縮んだら沈んでいる（沈む絵は縮みながら消える） */
 const SINK_SHRINK = 0.97;
+/** 絵が記録の点からこれだけ離れたら、レールの上（m） */
+const HAULED_FROM_M = 0.5;
 
 const smooth = (a: number, b: number, x: number): number => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -74,6 +79,8 @@ export class WakeFx {
   /** 沈み始めたかを言う所（艦と自艇。無い船体は絵の縮みで分かる） */
   private readonly fates: ({ readonly sinking?: boolean } | null)[] = [];
   private clock = 0;
+  /** 絵だけがドックのレールを進む艇（jp_03。systems/evac-boats-view）の、絵のある所と向き */
+  private readonly drawn = { x: 0, y: 0, headingDeg: HAUL_HEADING_DEG, speedMps: 0 };
 
   constructor(scene: Phaser.Scene, w: WakeWorldView) {
     ensureFxArt(scene);
@@ -88,7 +95,7 @@ export class WakeFx {
     if (w.escort) add(w.escort.sprite, w.escort.state.boat, A.boat);
     if (w.gunboat) add(w.gunboat.sprite, w.gunboat.state.boat, A.boat);
     if (w.destroyers) for (const s of w.destroyers.ships) add(s.sprite, s.state, A.ship, s);
-    if (w.hunt) for (let i = 0; i < w.hunt.sprites.length; i++) add(w.hunt.sprites[i]!, w.hunt.flotilla.barges[i]!, A.barge);
+    if (w.hunt) for (let i = 0; i < w.hunt.sprites.length; i++) add(w.hunt.sprites[i]!, w.hunt.flotilla.barges[i]!, A.shoalBarge);
     if (w.convoy) for (let i = 0; i < w.convoy.sprites.length; i++) add(w.convoy.sprites[i]!, w.convoy.state.barges[i]!, A.barge);
     if (w.pts) for (let i = 0; i < w.pts.sprites.length; i++) add(w.pts.sprites[i]!, w.pts.section.boats[i]!, A.boat);
     const sq = w.evac ? w.evac.sq : null;
@@ -116,7 +123,12 @@ export class WakeFx {
       const seen = img.visible && img.alpha > 0;
       const dead = this.fates[i]?.sinking === true || img.displayWidth < h.beam * SINK_SHRINK;
       const k = !dead && seen && img.alpha >= WAKE_HULL_ALPHA_MIN ? wakeStrength(i === 0 ? w.band : null, h.art, st.speedMps) * img.alpha : 0;
-      h.follow(st, k, seen ? img.alpha : 0, this.clock, realDt, dead);
+      const hauled = w.evac !== null && seen && !dead && Math.abs(img.x - st.x) + Math.abs(img.y - st.y) > HAULED_FROM_M;
+      if (hauled) { // 台車で上がる艇: 船体のまわりの水は絵と一緒に進む（前は記録の点に艇の形の暗い影が残り、沈んだ艇に見えた）。泡は立てない
+        this.drawn.x = img.x;
+        this.drawn.y = img.y;
+      }
+      h.follow(hauled ? this.drawn : st, hauled ? 0 : k, seen ? img.alpha : 0, this.clock, realDt, dead);
     }
   }
 

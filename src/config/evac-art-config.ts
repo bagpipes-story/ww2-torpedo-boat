@@ -2,9 +2,8 @@
 // （evac-config と同じ考え）。位置は隠れ場所の点（data の evac.shelters）からの相対 m。何も import しない。
 // U11（ユーザー「屋我地の陰の方も視覚的に何がなんだかよくわからないので岩などを描画したりしてビジュアルのクオリティを上げてください」）。
 
-/** 陰の絵の 1 m あたりの px（既定のズーム 0.75 × RENDER_SCALE 2 ＝ 画面の 1.5 px/m に合わせる）と、壕と斜路の絵の px */
+/** 陰の絵の 1 m あたりの px（既定のズーム 0.75 × RENDER_SCALE 2 ＝ 画面の 1.5 px/m に合わせる）。壕のドックの絵は config/evac-dock-art-config */
 export const EVAC_ART_PX_PER_M = 1.5;
-export const EVAC_CAVE_PX_PER_M = 2;
 /** 岩の絵の乱れの乱数の種（絵だけ。ゲームの乱数とは別） */
 export const EVAC_ART_SEED = 1945;
 
@@ -54,22 +53,9 @@ export const SHORE_ROCK_STEP_M = 22;
 export const SHORE_ROCK_MAX_M = 13;
 export const SHORE_ROCK_MIN_M = 4;
 
-/**
- * 壕の口の周りの岩と木（南の岸の陸。口の中心からの相対 m。斜路とレールと暗い口は systems/evac-terrain の slip が上に描く）:
- * 岩の縁は楕円（半径 CAVE_RIM_RX_M・CAVE_RIM_RY_M）に並べた岩の塊、脇の岩（dx, dy, 半径）、木々（dx, dy, 半径。口の真下は % の札のため空ける）
- */
+/** 壕のドックのまわりで陸の絵がよける広さ（assets/land-avoid。口の中心から左右・陸の奥へ m）。v0.13.17 の値のまま＝まわりの森と道は同じ。ドックの絵そのものの範囲は config/evac-dock-art-config */
 export const CAVE_ART_HALF_W_M = 150;
-export const CAVE_ART_UP_M = 70;
 export const CAVE_ART_DOWN_M = 130;
-export const CAVE_RIM_RX_M = 52;
-export const CAVE_RIM_RY_M = 42;
-export const CAVE_RIM_CHUNK_M = 17;
-export const CAVE_SIDE_ROCKS: readonly (readonly [number, number, number])[] = [
-  [-78, -12, 12], [-96, 14, 8], [80, -8, 11], [100, 18, 7],
-];
-export const CAVE_TREES: readonly (readonly [number, number, number])[] = [
-  [-104, 50, 22], [-128, 22, 16], [-92, 96, 22], [106, 48, 22], [130, 18, 15], [96, 98, 22], [-132, 84, 16], [134, 82, 16],
-];
 
 /** 陰に隠れている艇の絵の色（evac-config の EVAC_HIDDEN_ALPHA と合わせて「陰の下」に見せる。見つかればふつうの色） */
 export const EVAC_HIDDEN_TINT = 0x8796a8;

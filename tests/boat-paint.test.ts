@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { BOAT_ART_LAYOUTS, type BoatArtKind } from '../src/config/boat-art-config';
 import { BOAT_PAINT_DETAILS } from '../src/config/boat-paint-config';
 import { gameData, getBargeParams, getPrototypeMission } from '../src/config/game-data';
-import { fakeArtScene, isAllyLit, isEnemyHue, shareOf, texPixels, srcModule, type MadeArt, type PaintFn } from './relief-kit';
+import { ENEMY_BARGE_PALETTE, RELIEF_PALETTES, RIM_LOOKS } from '../src/config/relief-art-config';
+import { fakeArtScene, hsvOf, isAllyLit, isEnemyHue, meanOf, shareOf, texPixels, srcModule, type MadeArt, type PaintFn } from './relief-kit';
 
 const { paintBargeTexture } = await srcModule<{ paintBargeTexture: PaintFn }>('assets', 'barge-art');
 
@@ -32,6 +33,17 @@ describe('大発の描き方（assets/relief-barge）', () => {
     let n = 0;
     for (let i = 3; i < img!.length; i += 4) if (img![i]! > 127) n++;
     expect(n / (w * h)).toBeGreaterThan(0.78); // 角ばった船形（艇首の道板は幅 0.76B）
+  });
+  it('敵の大発は艦の舷より明るく鮮やかな赤（平均で v 0.6 以上・彩度 0.6 以上）・縁は敵の機と同じくらい明るい（v0.13.17 IP1「浅瀬の上の大発が暗色系統で見づらい」）', () => {
+    const made: MadeArt[] = [];
+    paintBargeTexture(fakeArtScene(made) as never, spec, false);
+    const c = hsvOf(...meanOf(made[0]!.img!));
+    expect(c.v).toBeGreaterThan(0.6);
+    expect(c.s).toBeGreaterThan(0.6);
+    expect(ENEMY_BARGE_PALETTE.length).toBe(RELIEF_PALETTES.enemy.length);
+    for (const m of ENEMY_BARGE_PALETTE) expect(isEnemyHue(hsvOf(m[0], m[1], m[2])), `${m}`).toBe(true);
+    const lum = ([r, g, b]: readonly number[]): number => 0.3 * r! + 0.59 * g! + 0.11 * b!;
+    expect(lum(RIM_LOOKS.enemyBarge.color)).toBeGreaterThan(lum(RIM_LOOKS.enemy.color) * 1.25);
   });
   it('作法: 描き方のファイルは phaser を import せず 300 行以下・絵の乱数は使わない', () => {
     for (const f of ['src/assets/relief-boat.ts', 'src/assets/relief-barge.ts', 'src/assets/relief-transport.ts', 'src/config/boat-paint-config.ts']) {

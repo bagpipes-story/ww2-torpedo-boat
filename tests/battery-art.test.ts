@@ -121,7 +121,7 @@ describe('4 枚の絵', () => {
 });
 
 describe('射界の輪', () => {
-  it.each([[900, 60], [2600, 600]])('半径 %d m・岸まで %d m: 線は規則の半径・塗りは岸の線から landFade の内で消える・前の濃さ以上', (r, shore) => {
+  it.each([[900, 60], [2600, 600]])('半径 %d m・岸まで %d m: 線は規則の半径・塗りは岸の線から landFade の内で消える・中はほとんど塗らず縁の内側だけ光る（v0.13.17 IP1）', (r, shore) => {
     const v = batteryArcMesh(r, shore);
     expect(v.length % 3).toBe(0);
     let at = 0;
@@ -135,10 +135,14 @@ describe('射界の輪', () => {
       if (d < r - 40 && -y < shore - BATTERY_ARC_ART.landFade - 1) expect(a).toBeLessThan(1e-6);
     }
     expect(at).toBeGreaterThanOrEqual(0.75); // 前の線の α
-    // 海の上の塗りは前の 0.1 以上
+    // 赤は縁に集める（ユーザーの言葉 2026-12-29「沿岸砲の圏内だと赤色になるので余計にみづらいです」）: 縁から 0.15 × 半径より内は 4% まで・縁のすぐ内は 0.2 以上
+    const near = r - BATTERY_ARC_ART.line - BATTERY_ARC_ART.soft - 1;
+    const inside = v.filter(([x, y]) => Math.hypot(x, y) < r * 0.85);
+    expect(inside.length).toBeGreaterThan(50);
+    for (const [, , a] of inside) expect(a).toBeLessThanOrEqual(0.04);
     for (const deg of [0, 20, -35]) {
       const [sx, sy] = batteryDir(deg);
-      expect(v.some(([x, y, a]) => Math.abs(x - sx * r * 0.7) < r * 0.25 && Math.abs(y - sy * r * 0.7) < r * 0.25 && a >= 0.1)).toBe(true);
+      expect(v.some(([x, y, a]) => Math.hypot(x, y) > near && Math.hypot(x, y) < r && Math.hypot(x - sx * r, y - sy * r) < r * 0.06 && a >= 0.2)).toBe(true);
     }
   });
 });

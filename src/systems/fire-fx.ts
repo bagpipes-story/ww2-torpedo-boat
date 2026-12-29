@@ -24,17 +24,19 @@ import type { LightFx } from './light-fx';
 import type { SinkFx, SinkHull } from './sink-fx';
 import { SMOKE_PER_M, dayTints, smokeAlpha, smokeByDay, smokeFrame, smokeRadius } from './smoke-field';
 
-type Img = { readonly visible: boolean; readonly alpha: number; readonly displayWidth: number; readonly displayHeight: number; readonly rotation: number };
+type Img = { readonly x: number; readonly y: number; readonly visible: boolean; readonly alpha: number; readonly displayWidth: number; readonly displayHeight: number; readonly rotation: number };
 type Pos = { readonly x: number; readonly y: number };
 
 /** 世界から読む物（MissionWorld がそのまま満たす。world-art の ArtWorldView に入る） */
 export interface FireWorldView {
-  readonly boat: { readonly sprite: Img; readonly state: Pos; readonly sinking: boolean };
+  readonly boat: { readonly sprite: Img; readonly sinking: boolean };
   readonly damage: { readonly fireLeftS: number; readonly hp: number };
   readonly escort: { readonly sprite: Img; readonly state: { readonly boat: Pos; readonly hits: number; readonly sunk: boolean } } | null;
   readonly destroyers: { readonly ships: readonly { readonly sprite: Img; readonly state: Pos; readonly sinking: boolean; readonly flagship?: boolean }[] } | null;
   readonly pts: { readonly sprites: readonly Img[]; readonly section: { readonly boats: readonly (Pos & { readonly hp: number; readonly hitsTaken: number; readonly fate: number })[] } } | null;
   readonly landing: { readonly state: Pos & { readonly sinking: boolean } } | null;
+  /** jp_03: 座席の艇がドックの屋根の下（炎は屋根より上の深さなので、入ったら消す） */
+  readonly evac?: { readonly view: { readonly boats: { readonly seatUnder: boolean } } | null } | null;
 }
 
 /** 発生源の読み口（constructor で 1 回作る。read が毎フレーム欄を書き直す） */
@@ -100,7 +102,8 @@ export class FireFx {
     const P = this.probes;
     const b = w.boat;
     const d = w.damage;
-    P.push(probe(b.sprite.displayWidth, false, (p) => set(p, d.fireLeftS > 0 && d.hp > 0, b.sinking, shown(b.sprite), b.state, b.sprite)));
+    const ev = w.evac;
+    P.push(probe(b.sprite.displayWidth, false, (p) => set(p, d.fireLeftS > 0 && d.hp > 0, b.sinking, shown(b.sprite) && !ev?.view?.boats.seatUnder, b.sprite, b.sprite))); // 絵のある所（ドックのレールを上がる間は記録の点と違う。v0.13.17 IP1）
     const e = w.escort;
     if (e) P.push(probe(e.sprite.displayWidth, false, (p) => set(p, e.state.hits > 0 && !e.state.sunk, e.state.sunk, shown(e.sprite), e.state.boat, e.sprite)));
     if (w.destroyers) for (const s of w.destroyers.ships) P.push(probe(s.sprite.displayWidth, true, (p) => set(p, false, s.sinking, shown(s.sprite), s.state, s.sprite), s.flagship === true)); // 艦は沈没の始まりだけ（v0.13.1 IP6）

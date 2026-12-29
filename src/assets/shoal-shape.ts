@@ -3,7 +3,7 @@
 // 乱れは格子の値の補間（NoiseField。x の周期 ＝ 絵の幅＝並べても継ぎ目が無い）。乱数は絵だけの SeededRng（呼ぶ側が種を渡す）。
 import {
   SHOAL_ALPHA_MAX, SHOAL_BAND_PERIOD_M, SHOAL_COLORS, SHOAL_CREST_M, SHOAL_EDGE_FADE_M, SHOAL_EDGE_OUT_M, SHOAL_EDGE_WOBBLE_M, SHOAL_GROOVE_ALPHA, SHOAL_HEADS_PER_HA,
-  SHOAL_KIND_BY_LABEL, SHOAL_KIND_DEFAULT, SHOAL_PAD_M, SHOAL_RIPPLE_M, SHOAL_RUNNEL_M, SHOAL_RUNNEL_WIDTH, SHOAL_SPUR_LEN_M, SHOAL_SPUR_STEP_M, SHOAL_WARP_M, type Rgb, type ShoalKind,
+  SHOAL_KIND_BY_LABEL, SHOAL_KIND_DEFAULT, SHOAL_PAD_M, SHOAL_REEF_LOOKS, SHOAL_RIPPLE_M, SHOAL_RUNNEL_M, SHOAL_RUNNEL_WIDTH, SHOAL_SPUR_LEN_M, SHOAL_SPUR_STEP_M, SHOAL_WARP_M, type Rgb, type ShoalKind,
 } from '../config/shoal-art-config';
 import { SeededRng } from '../core/rng';
 import type { ShallowRect } from '../core/shallows';
@@ -112,6 +112,7 @@ function shoalKit(p: ShoalPlan, k: number, seed: number, out: ShoalPixels): { bi
   const gPool = flat ? g((x, y) => smooth(0.45, 0.6, bigA.at(wx(x, y), wy(x, y))) * midA.at(wx(x, y), wy(x, y) * 1.5 + (wobB.at(x, y) - 0.5) * 60)) : null;
   const rows = [gA, gB, gWob, gBigB, gBig, gMid, gLen, gLen2, ...(gPool ? [gPool] : [])];
   const C = SHOAL_COLORS;
+  const R = SHOAL_REEF_LOOKS[p.kind];
   const openL = p.padL > 0;
   const openR = p.padR > 0;
   const openT = p.padT > 0;
@@ -202,9 +203,10 @@ function shoalKit(p: ShoalPlan, k: number, seed: number, out: ShoalPixels): { bi
           const sand = (shoal ? 0.86 : 0.62 + shoreT * 0.25) * depth;
           mix(C.sandDark, sand);
           mix(C.sandLight, sand * smooth(0.42, 0.72, shoal ? big * 0.7 + mid * 0.3 : mid));
+          if (R.bank > 0) mix(C.sandBank, R.bank * depth * (1 - rock) * smooth(0.52, 0.7, bB * 0.6 + nA * 0.4 + (mB - 0.5) * 0.16)); // 大きな淡い砂だまり（のっぺりした一色にしない）
           if (rock > 0) {
-            mix(C.flatDark, rock * depth * 0.85);
-            mix(C.flatLight, rock * depth * 0.75 * smooth(0.45, 0.7, mid));
+            mix(R.flatDark, rock * depth * 0.85);
+            mix(R.flatLight, rock * depth * 0.75 * smooth(0.45, 0.7, mid));
           }
           // 砂の紋と粒
           const amp = rock < 0.9 && mid > 0.42 ? (shoal ? 0.034 : 0.03) * (1 - rock) * depth * smooth(0.42, 0.66, mid) : 0;
@@ -222,7 +224,7 @@ function shoalKit(p: ShoalPlan, k: number, seed: number, out: ShoalPixels): { bi
               const thin = clamp01(e / L);
               const groove = smooth(-0.35 + thin * 1.15, 0.25 + thin * 0.75, v) * reach;
               mix(C.deep, groove * SHOAL_GROOVE_ALPHA);
-              mix(C.flatDark, (1 - smooth(-0.8, -0.1, v)) * reach * 0.5 * smooth(4, 20, e));
+              mix(R.flatDark, (1 - smooth(-0.8, -0.1, v)) * reach * 0.5 * smooth(4, 20, e));
               a *= 1 - 0.3 * groove * (1 - smooth(10, 50, e));
             }
             // 礁の外の稜: 浅く白い帯
@@ -235,17 +237,17 @@ function shoalKit(p: ShoalPlan, k: number, seed: number, out: ShoalPixels): { bi
           if (heads) {
             // 塊の周りの白い砂の輪 → サンゴの塊（北西からの光で面を分け、南東に影）
             const ha = heads.halo[j * W + i]!;
-            if (ha > 0) mix(C.sandLight, ha * 0.42 * depth);
+            if (ha > 0) mix(C.sandLight, ha * R.halo * depth);
             const shade = topAt(heads, i - 3, j - 3);
-            if (shade > 0) mix(C.headDark, shade * 0.5);
+            if (shade > 0) mix(R.headDark, shade * 0.5 * R.head);
             if (head > 0) {
               const n = topAt(heads, i + 2, j + 2) - topAt(heads, i - 2, j - 2);
-              const body = smooth(0, 0.35, head);
-              mix(C.headDark, body * 0.85);
-              mix(C.headMid, body * (0.45 + fn * 0.45) * smooth(0.15, 0.6, head));
-              mix(C.flatLight, body * 0.4 * smooth(0.55, 0.7, bB));
-              mix(C.headLight, clamp01(n * 1.3 + 0.12) * 0.8 * body);
-              a = Math.max(a, body * SHOAL_ALPHA_MAX * smooth(0, 12, e));
+              const body = smooth(0, 0.35, head) * R.head;
+              mix(R.headDark, body * 0.85);
+              mix(R.headMid, body * (0.45 + fn * 0.45) * smooth(0.15, 0.6, head));
+              mix(R.flatLight, body * 0.4 * smooth(0.55, 0.7, bB));
+              mix(R.headLight, clamp01(n * 1.3 + 0.12) * 0.8 * body);
+              a = Math.max(a, smooth(0, 0.35, head) * SHOAL_ALPHA_MAX * smooth(0, 12, e));
             }
           }
           // 寄せ波: 縁に沿う切れ切れの白と、その内側の泡の筋
