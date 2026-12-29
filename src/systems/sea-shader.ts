@@ -3,7 +3,8 @@
 // 起伏の絵: r＝いつもの海の明るさ（α を掛け終えた白）・g＝その α・b＝照らされた波頭の白・a＝照らされた水の体。模様の曲がりと明るさのむらは頂点で（引いた画面で 1,024 m の繰り返しが並んで見えない）。
 // 灯りの形（扇・円・火の楕円）と明るさの断面は画素ごとに式で出す＝格子を細かく割らずに済み、縁に帯や段が出ない。GLSL の文字列の中の注は ASCII だけ。
 import { SEA_MOOD, SEA_TILE_PERIOD_M } from '../config/sea-art-config';
-import { BEAM_DAY_FLAT, BEAM_DAY_RGB, BEAM_EDGE, FIRE_CREST_SPAN, HUD_VEIL_ALPHA, HUD_VEIL_TINT, LIT_BODY_RGB, LIT_CREST_RGB, POOL_EDGE, SEA_LAND_FADE_M, SEA_SHORE_FADE_M } from '../config/water-art-config';
+import { BEAM_DAY_FLAT, BEAM_DAY_RGB, BEAM_EDGE, FIRE_CREST_SPAN, HUD_VEIL_ALPHA, HUD_VEIL_TINT, LIT_BODY_RGB, LIT_CREST_RGB, POOL_EDGE, SEA_SHORE_FADE_M } from '../config/water-art-config';
+import { LAND_LIGHT_FS, LAND_LIGHT_VS } from './land-light-shader';
 
 const f = (x: number): string => x.toFixed(5);
 const v3 = (a: readonly [number, number, number]): string => `vec3(${a.map(f).join(',')})`;
@@ -132,8 +133,8 @@ void main () {
 }
 `;
 
-/** 灯り（探照灯・火・縁の無い溜まりと溜まりの真下の照り返し。land だけは縁のある溜まりも）が照らす海と、空気の光。海の面の上に重ねる。land は陸の上の層＝海の外にだけ、波の無い淡い光を置く（絵を読まない） */
-const lightFs = (land: boolean): string => `
+/** 灯り（探照灯・火・縁の無い溜まりと溜まりの真下の照り返し）が照らす海と、空気の光。海の面の上に重ねる（陸の上は systems/land-light-shader） */
+export const SEA_LIGHT_FS = `
 #define SHADER_NAME SEA_LIGHT_FS
 ${HEAD}
 uniform float uPlain;  /* 1: flat light, no waves (slow phones) */
@@ -152,18 +153,13 @@ void main () {
     m = (1.0 - smoothstep(${f(1 - BEAM_EDGE)}, 1.0, abs(s))) * step(vLocal.x, 1.0);
     lit = smoothstep(0.0, 0.05, d) * (1.0 - 0.42 * d * d) * (1.0 - smoothstep(0.78, 1.0, d)) * (1.0 - 0.16 * s * s);
     air = (0.78 * fall(8.0 * d) + 0.24) * sqrt(max(0.0, 1.0 - d)) * fall(8.0 * s * s);
-  }${land ? ` else if (kind < 0.5) {
-    m = 1.0 - smoothstep(${f((1 - POOL_EDGE) ** 2)}, 1.0, r2);
-    lit = 0.5 + 0.5 * fall(7.5 * r2);
-    air = 0.0;
-  }` : ''} else {
+  } else {
     m = max(0.0, 1.0 - r2);
     lit = fall(2.7 * r2);
     air = fall(kind > 2.5 ? 3.8 * sqrt(r2) : 6.0 * r2 * vKind.y);
   }
   float o = max(vOut.x, vOut.y);  /* metres outside the sea */
-${land ? `  gl_FragColor = vec4(vGlow.rgb * (m * lit * step(0.0, o) * (1.0 - smoothstep(0.0, ${f(SEA_LAND_FADE_M)}, o))), 0.0);
-}` : `  m *= 1.0 - smoothstep(0.0, ${f(SEA_SHORE_FADE_M)}, o);
+  m *= 1.0 - smoothstep(0.0, ${f(SEA_SHORE_FADE_M)}, o);
   vec4 t = vec4(0.0, 0.0, 0.085, 0.27);  /* the mean of the relief */
   if (uPlain < 0.999 && vTint.a > 0.0) t = mix(texture2D(uMainSampler, vUv), t, max(uPlain, ${f(BEAM_DAY_FLAT)} * day));  /* the glow under a flare needs no waves */
   float w = t.b;
@@ -179,10 +175,8 @@ ${land ? `  gl_FragColor = vec4(vGlow.rgb * (m * lit * step(0.0, o) * (1.0 - smo
   float b = t.a * k * m * m;  /* the colour of the water melts into the night before the crests do */
   w *= k * m;
   gl_FragColor = vec4((${v3(LIT_CREST_RGB)} * w + mix(${v3(LIT_BODY_RGB)}, ${v3(BEAM_DAY_RGB)}, day) * b) * vTint.rgb + vGlow.rgb * (air * m), (w + b) * (1.0 - day));  /* by day the beam only adds a pale, even cone: the sea is brighter than its body colour */
-}`}
+}
 `;
-export const SEA_LIGHT_FS = lightFs(false);
-export const LAND_LIGHT_FS = lightFs(true);
 
 const rgbOf = (c: number): readonly [number, number, number] => [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255];
 /** 画面の上の縁の暗がり（systems/hud-veil）: 上の縁で一番濃く、vLocal.y ＝ 1 でなめらかに 0。絵を読まない */
@@ -196,13 +190,13 @@ void main () {
 }
 `;
 
-/** 層の種類ごとの pipeline の名と GLSL: いつもの海・光の溜まりに照らされた海も一緒に・光の溜まりだけ・ほかの灯りに照らされた海・陸の上の淡い光・画面の上の縁の暗がり（systems/hud-veil） */
+/** 層の種類ごとの pipeline の名と GLSL: いつもの海・光の溜まりに照らされた海も一緒に・光の溜まりだけ・ほかの灯りに照らされた海・照らされた陸（systems/land-light。頂点の式も別）・画面の上の縁の暗がり（systems/hud-veil） */
 export const SEA_PIPES = {
   sea: ['SeaSurface', SEA_FS],
   lit: ['SeaLit', LIT_FS],
   pool: ['SeaPool', POOL_FS],
   light: ['SeaLight', SEA_LIGHT_FS],
-  land: ['SeaLandLight', LAND_LIGHT_FS],
+  land: ['SeaLandLight', LAND_LIGHT_FS, LAND_LIGHT_VS],
   veil: ['SeaVeil', VEIL_FS],
 } as const;
 export type SeaLayer = keyof typeof SEA_PIPES;

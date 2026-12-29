@@ -11,6 +11,7 @@
 //   ?debug&raid の直行は &custom=<品の id>|all（任務の ?debug&custom と同じ語）で当てる。
 import Phaser from 'phaser';
 import { ensureScreenArt } from '../assets/fx-art-queue';
+import { dropMissionArt } from '../assets/mission-art';
 import { CAMERA_FOLLOW_LERP, DEBUG_CUSTOM_ALL, DEBUG_CUSTOM_ITEMS, REGISTRY_KEY_DATA, REGISTRY_KEY_INPUT, RENDER_SCALE, SCENE_KEYS, sortieSeed } from '../config/game-config';
 import { DEBUG_RAID_AIRNOW, DEBUG_RAID_DOCTRINE, DEBUG_RAID_FORCE, DEBUG_RAID_NOAIR, DEBUG_RAID_SEED, DEBUG_RAID_STAGE, DEBUG_RAID_TIERS } from '../config/debug-raid';
 import { getGameData, type GameData } from '../config/game-data';
@@ -99,6 +100,7 @@ export class RaidScene extends Phaser.Scene {
 
   create(): void {
     ensureScreenArt(this.game); // 海と艦艇の絵の残り（ふつうは Title の間に済んでいる）
+    dropMissionArt(this); // 前の任務の陸と礁と砲台の絵を下ろす（約 20 MB。v0.13.17）
     const base = (this.data0 = getGameData(this.registry, REGISTRY_KEY_DATA));
     const r0 = this.raidStart;
     // 殴り込みで効く艇の装備と駆逐艦の補強だけを当てた写し（v0.10.3。?debug の all は品の表の全部）

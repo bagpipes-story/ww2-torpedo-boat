@@ -16,7 +16,8 @@ type LitProbe = (x: number, y: number, reach: number, out: Float32Array) => void
 type Pen = Readonly<Record<string, unknown>>;
 const drawHullWater = (await load('../src/systems/hull-water-draw.ts'))['drawHullWater'] as (pen: Pen, h: HullWater, now: number, probe: LitProbe | null) => void;
 const { beamLight, poolLight, softLight } = (await load('../src/systems/sea-light-draw.ts')) as Record<string, (a: number, b?: number) => number>;
-const { SEA_FS, SEA_LIGHT_FS, LAND_LIGHT_FS, VEIL_FS } = (await load('../src/systems/sea-shader.ts')) as Record<string, string>;
+const { SEA_FS, SEA_LIGHT_FS, VEIL_FS } = (await load('../src/systems/sea-shader.ts')) as Record<string, string>;
+const { LAND_LIGHT_FS } = (await load('../src/systems/land-light-shader.ts')) as Record<string, string>;
 const drawWreckLine = (await load('../src/systems/wreck-line.ts'))['drawWreckLine'] as (pen: Pen, x: number, y: number, ux: number, uy: number, half: number, beam: number, level: number, t: number, seed: number) => void;
 const wakeStrength = (await load('../src/systems/wake-fx.ts'))['wakeStrength'] as (band: 'silent' | 'cruise' | 'full', art: unknown, mps: number) => number;
 
@@ -64,9 +65,9 @@ describe('灯りの縁は規則の広さ', () => {
     expect([beamLight!(1, 0), beamLight!(0, 0)]).toEqual([0, 0]);
     expect(BEAM_EDGE).toBeGreaterThanOrEqual(0.15);
   });
-  it('海の面と灯りは起伏の絵を 1 回だけ読む・陸の上の光と上の縁の暗がりは絵を読まない（塗りの重さ）', () => {
+  it('海の面と灯りは起伏の絵を 1 回だけ読む・照らされた陸は陸の絵を 1 回だけ・上の縁の暗がりは絵を読まない（塗りの重さ）', () => {
     const reads = (s: string | undefined): number => s!.split('texture2D(').length - 1;
-    expect([SEA_FS, SEA_LIGHT_FS, LAND_LIGHT_FS, VEIL_FS].map(reads)).toEqual([1, 1, 0, 0]);
+    expect([SEA_FS, SEA_LIGHT_FS, LAND_LIGHT_FS, VEIL_FS].map(reads)).toEqual([1, 1, 1, 0]);
     expect(SEA_LIGHT_FS!.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/\bexp\s*\(|\bpow\s*\(/);
   });
   it('煙幕: 円の半径を覆う塊の濃さは 0.85 以上（隠れて見える所は本当に隠れる）・外へはみ出す淡い縁は 1 枚だけ・風のずれは半径の 1/4 まで', () => {

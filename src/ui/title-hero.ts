@@ -105,6 +105,11 @@ export class TitleHero {
     return this.job !== null;
   }
 
+  /** 描いているか、重ねて替えている途中か（選択画面の先回りが待つ） */
+  get busy(): boolean {
+    return this.job !== null || this.fading;
+  }
+
   /** 任務の絵に替える（1 コマに 1 つずつ描き、描けたら重ねる。途中で別の任務を選べば描きかけは捨てる） */
   show(id: string): void {
     if ((this.job?.id ?? this.layers[this.front]!.id) === id) return;

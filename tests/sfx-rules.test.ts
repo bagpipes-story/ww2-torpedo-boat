@@ -63,7 +63,7 @@ const HOOK_PINS: readonly { readonly file: string; readonly line: string }[] = [
   { file: 'src/systems/world-art.ts', line: '    registerSfxListener(null);\n    registerSfxSlowMo(null);\n' },
   // S2: 絵の層の口 5 行（spec §3.1）＝水柱・砲口（大砲／機銃）・爆発・2 次の爆発・沈み始め
   { file: 'src/systems/fx-bus.ts', line: "  sfxAt(large ? 'splash_l' : 'splash_s', x, y);\n" },
-  { file: 'src/systems/fx-bus.ts', line: "  sparks?.muzzle(x, y, big, deg, calMm, scale);\n  if (big) sfxGunAt(x, y);\n  else sfxAt('mg', x, y);\n" },
+  { file: 'src/systems/fx-bus.ts', line: "  sparks?.muzzle(x, y, big, deg, calMm, scale);\n  if (big) sfxGunAt(sx, sy);\n  else sfxAt('mg', sx, sy);\n" },
   { file: 'src/systems/explosion-fx.ts', line: "    sfxAt(dud ? 'blast_s' : torpedo ? 'torp_hit' : 'blast_l', x, y); //" },
   { file: 'src/systems/explosion-fx.ts', line: "    sfxAt('blast_s', x, y, SFX_SECONDARY_BLAST.gain, 1, SFX_SECONDARY_BLAST.minIntervalS); //" },
   { file: 'src/systems/sink-fx.ts', line: "    if (!silent) sfxAt('sink', x, y, 1, ship ? 1 : SFX_SINK_SMALL_RATE); //" },

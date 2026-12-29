@@ -113,6 +113,32 @@ export class SeaPen {
     this.t1 = t1;
   }
 
+  /** 陸の絵に替える（systems/land-light。この後の patch が読む） */
+  picture(tex: unknown): void {
+    this.tex = tex;
+    this.pipe!.setTexture2D(tex);
+    this.has = false;
+  }
+  /** 絵の四角 1 つ: 世界の四角・絵の中の場所 0〜1・灯りの中の場所の 1 次式 loc（systems/land-light）・足す光の色と濃さ（左上・右上・左下・右下） */
+  patch(x0: number, y0: number, x1: number, y1: number, u0: number, v0: number, u1: number, v1: number, loc: Float64Array, tl: number, tr: number, bl: number, br: number): void {
+    const X0 = this.a * (x0 - this.sx) + this.e, X1 = this.a * (x1 - this.sx) + this.e, Y0 = this.d * (y0 - this.sy) + this.f, Y1 = this.d * (y1 - this.sy) + this.f; // 回さないカメラ
+    if (X1 < 0 || Y1 < 0 || X0 > this.w || Y0 > this.h) return;
+    const k = this.pipe!;
+    if (k.shouldFlush(6)) {
+      k.flush();
+      k.setTexture2D(this.tex);
+    }
+    const n = this.kind;
+    const a = loc[0]! + loc[1]! * x0, b = loc[0]! + loc[1]! * x1, c = loc[3]! + loc[4]! * x0, d = loc[3]! + loc[4]! * x1;
+    const a0 = loc[2]! * y0, a1 = loc[2]! * y1, c0 = loc[5]! * y0, c1 = loc[5]! * y1;
+    k.vert(X0, Y0, u0, v0, a + a0, c + c0, n, 0, 0, tl);
+    k.vert(X0, Y1, u0, v1, a + a1, c + c1, n, 0, 0, bl);
+    k.vert(X1, Y1, u1, v1, b + a1, d + c1, n, 0, 0, br);
+    k.vert(X0, Y0, u0, v0, a + a0, c + c0, n, 0, 0, tl);
+    k.vert(X1, Y1, u1, v1, b + a1, d + c1, n, 0, 0, br);
+    k.vert(X1, Y0, u1, v0, b + a0, d + c0, n, 0, 0, tr);
+  }
+
   /** 前の行との間の四角が画面に掛かるか */
   private seen(lx: number, ly: number, rx: number, ry: number): boolean {
     const p = this.p;

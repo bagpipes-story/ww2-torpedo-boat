@@ -8,6 +8,7 @@
 import Phaser from 'phaser';
 import { CONVOY_LANDING_MARK_LABEL_OFFSET_M, CONVOY_LANDING_MARK_WIDTH } from '../config/convoy-config';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS, artImageScale } from '../config/game-config';
+import { landingLabelStyle } from '../config/land-label-config';
 import { COAST_LABEL_FONT_PX, COAST_MARKER_COLOR, COAST_MARKER_TEXT_COLOR } from '../config/hunt-config';
 import { LANDING_MARK_HALF_M, LANDING_STATUS_DY_M, LANDING_STATUS_FONT_PX, LANDING_SUNK_TEXT_COLOR, LANDING_TEXT_HYST_PX } from '../config/landing-config';
 import { ESCORT_LABEL_FONT_PX, ESCORT_LABEL_OFFSET_M, ESCORT_TEXT_COLOR, HUD_COLOR_WARN, SINK_DURATION_MS, SINK_SCALE_TO, SINK_TILT_DEG, hudMarkStyle, hudTextStyle } from '../config/ui-config';
@@ -71,7 +72,7 @@ export class AllyShip {
     this.mark.lineStyle(CONVOY_LANDING_MARK_WIDTH, COAST_MARKER_COLOR, 1).lineBetween(mx - LANDING_MARK_HALF_M, shoreY, mx + LANDING_MARK_HALF_M, shoreY);
     this.markRight = mx - LANDING_MARK_HALF_M;
     this.markTop = shoreY + CONVOY_LANDING_MARK_LABEL_OFFSET_M;
-    this.markLabel = scene.add.text(this.markRight, this.markTop, isEn() ? landingNameEn(p.markLabelJa) : p.markLabelJa, hudTextStyle(COAST_LABEL_FONT_PX, COAST_MARKER_TEXT_COLOR)).setOrigin(1, 0).setDepth(DEPTH.landingMark);
+    this.markLabel = scene.add.text(this.markRight, this.markTop, isEn() ? landingNameEn(p.markLabelJa) : p.markLabelJa, landingLabelStyle(COAST_LABEL_FONT_PX, COAST_MARKER_TEXT_COLOR)).setOrigin(1, 0).setDepth(DEPTH.landingMark);
   }
 
   /** 毎フレーム: 状態の行の鍵が変わったときだけ文と色を書く（wakes はこのフレームの走っている雷跡。core/landing の landingWakes） */

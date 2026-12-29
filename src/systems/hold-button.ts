@@ -2,7 +2,7 @@
 // 押下はボタン上で、解放は同じ指ならどこで離しても拾う（指が滑っても確実に離しを検出する）。
 import Phaser from 'phaser';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
-import { HUD_COLOR_STRONG, HUD_FONT_BUTTON_PX, ROUND_BUTTON_ALPHA, ROUND_BUTTON_DISABLED_ALPHA_FACTOR, ROUND_BUTTON_PRESSED_SCALE, hudTextStyle } from '../config/ui-config';
+import { HUD_COLOR_STRONG, HUD_FONT_BUTTON_PX, ROUND_BUTTON_ALPHA, ROUND_BUTTON_DISABLED_ALPHA_FACTOR, ROUND_BUTTON_PRESSED_SCALE, hudMarkStyle } from '../config/ui-config';
 
 export interface HoldButtonHandlers {
   onDown?: () => void;
@@ -56,7 +56,7 @@ export class HoldButton {
       const f = this.button.frame;
       this.button.setInteractive(new Phaser.Geom.Circle(f.width / 2, f.height / 2, (opts.hitR * RENDER_SCALE) / sizeScale), Phaser.Geom.Circle.Contains);
     }
-    this.label = scene.add.text(cx, cy, '', hudTextStyle(opts.fontPx ?? HUD_FONT_BUTTON_PX, HUD_COLOR_STRONG)).setOrigin(0.5).setAlign('center').setDepth(DEPTH.hud + 1);
+    this.label = scene.add.text(cx, cy, '', hudMarkStyle(opts.fontPx ?? HUD_FONT_BUTTON_PX, HUD_COLOR_STRONG)).setOrigin(0.5).setAlign('center').setDepth(DEPTH.hud + 1);
     if (opts.name !== undefined) {
       this.button.setName(opts.name);
       this.label.setName(opts.name);

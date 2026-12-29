@@ -97,9 +97,8 @@ describe('配線（ソース）', () => {
   const scene = src('scenes/briefing-scene.ts');
   const view = src('ui/briefing-view.ts');
   it('礁・浅瀬の絵と暴風の絵は前のまま: Briefing の間に礁を先に・1 コマに 1 つ', () => {
-    expect(scene).toContain('prepareShoals(this, setup.mission);');
-    expect(scene).toContain('prepareStorm(this, setup.storm !== null);');
-    expect(method(scene, 'override update(')).toMatch(/\{\n {4}if \(!stepShoalPrep\(this\)\) stepStormPrep\(\);\n {4}this\.view\?\.update\(deltaMs\);$/);
+    expect(scene).toContain('prepareMissionArt(this, setup);'); // v0.13.17: 礁・壕・沿岸砲・陸・暴風の 1 本の列（assets/mission-art。tests/mission-art）
+    expect(method(scene, 'override update(')).toMatch(/this\.view\?\.update\(deltaMs\);\n {4}this\.artMs \+= deltaMs;\n {4}stepMissionArt\(this, frameRoomMs\(/); // 画面の仕事が先・絵は残った時間だけ
   });
   it('画面の仕事は 1 コマに 1 つ・一枚絵を描く仕事は、ほかの仕事が無いコマだけ', () => {
     expect(method(view, '  private step(): boolean')).toContain('this.jobs.shift()');

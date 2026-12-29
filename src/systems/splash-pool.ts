@@ -45,9 +45,9 @@ export class SplashPool {
     emitSpray(x, y, true);
   }
 
-  /** 砲口の火（見た目だけ。閃光を出す所から。big＝大砲。deg は撃つ向き・calMm は口径＝v0.13.16） */
-  muzzle(x: number, y: number, big: boolean, deg = NaN, calMm = 0): void {
-    emitMuzzle(x, y, big, deg, calMm);
+  /** 砲口の火（見た目だけ。閃光を出す所から。big＝大砲。deg は撃つ向き・calMm は口径＝v0.13.16・sx, sy は音の出る点＝省けば同じ点） */
+  muzzle(x: number, y: number, big: boolean, deg = NaN, calMm = 0, sx = x, sy = y): void {
+    emitMuzzle(x, y, big, deg, calMm, 1, sx, sy);
   }
 
   updateVisuals(realDt: number): void {

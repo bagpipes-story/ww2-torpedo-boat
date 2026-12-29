@@ -5,6 +5,7 @@ import {
 } from '../config/relief-art-config';
 import type { ReliefAtlas } from './relief-atlas';
 import { SHADOW_DIRS } from './relief-shadow';
+import { drain, type Steps } from './steps';
 
 /** 明るさ x（0〜）→ 画面の値 0〜1 */
 export function toneOf(x: number): number {
@@ -39,7 +40,11 @@ function tone(x: number): number {
 }
 
 /** 画面の左上からの月（絵の座標のまま＝艦首が上の時の向き）で塗った RGBA（ow × oh。船体の枠だけ）。fine は 1 画素に入る表の画素（1 辺）・look は縁の帯の見せ方 */
-export function shadeRelief(A: ReliefAtlas, { color: rim, alpha: [rimA], shade: rimShade, fill, swell, umbra = SHADOW_DEPTH }: RimLook, out: Uint8ClampedArray, ow: number, oh: number, fine: number): void {
+export function shadeRelief(A: ReliefAtlas, look: RimLook, out: Uint8ClampedArray, ow: number, oh: number, fine: number): void {
+  drain(shadeReliefSteps(A, look, out, ow, oh, fine));
+}
+/** 同じ事を、数 ms より短い切れに分けて（大きな砲台の絵） */
+export function* shadeReliefSteps(A: ReliefAtlas, { color: rim, alpha: [rimA], shade: rimShade, fill, swell, umbra = SHADOW_DEPTH }: RimLook, out: Uint8ClampedArray, ow: number, oh: number, fine: number): Steps {
   const { data, w, rw, rh, pad, d, reach } = A;
   const ll = Math.hypot(MOON_DIR[0], MOON_DIR[1], MOON_DIR[2]);
   const [lx, ly, lz] = [MOON_DIR[0] / ll, MOON_DIR[1] / ll, MOON_DIR[2] / ll];
@@ -59,7 +64,7 @@ export function shadeRelief(A: ReliefAtlas, { color: rim, alpha: [rimA], shade: 
   // 小さな機（輪郭を太らせる物）は引いた画面でしか使われない＝焼いた 1 枚でも、縁の帯を太く・胴と翼を明るく（光の描画の無い端末でも夜の海の上で読める）
   const [wide, body] = swell > 0 ? [RIM_WIDTH_UNITS * (1 + swell), fill] : [RIM_WIDTH_UNITS, 0];
   const even = umbra < SHADOW_DEPTH ? WHITE_BOAT.flat : 0;
-  for (let y = 0; y < oh; y++) {
+  const row = (y: number): void => {
     const ty = Math.floor(y * fine) + pad;
     for (let x = 0; x < ow; x++) {
       const tx = Math.floor(x * fine) + pad;
@@ -117,5 +122,9 @@ export function shadeRelief(A: ReliefAtlas, { color: rim, alpha: [rimA], shade: 
       }
       out[o + 3] = cov >= 1 ? 255 : cov * 255;
     }
+  };
+  for (let y = 0; y < oh; y++) {
+    row(y);
+    if (y % 48 === 47) yield;
   }
 }

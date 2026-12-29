@@ -2,24 +2,20 @@
 // （evac-config と同じ考え）。位置は隠れ場所の点（data の evac.shelters）からの相対 m。何も import しない。
 // U11（ユーザー「屋我地の陰の方も視覚的に何がなんだかよくわからないので岩などを描画したりしてビジュアルのクオリティを上げてください」）。
 
-/** テクスチャの 1 m あたりの px（既定のズーム 0.75 × RENDER_SCALE 2 ＝ 画面の 1.5 px/m に合わせる） */
+/** 陰の絵の 1 m あたりの px（既定のズーム 0.75 × RENDER_SCALE 2 ＝ 画面の 1.5 px/m に合わせる）と、壕と斜路の絵の px */
 export const EVAC_ART_PX_PER_M = 1.5;
+export const EVAC_CAVE_PX_PER_M = 2;
 /** 岩の絵の乱れの乱数の種（絵だけ。ゲームの乱数とは別） */
 export const EVAC_ART_SEED = 1945;
 
-/** 岩の色: 影・暗い面・中の面・明るい上の縁・割れ目 */
-export const ROCK_SHADOW = 0x05080b;
-export const ROCK_DARK = 0x3a342d;
-export const ROCK_MID = 0x564c40;
-export const ROCK_LIGHT = 0x8e8169;
-export const ROCK_CRACK = 0x231f1b;
-/** 緑（崖の上の木々）: 暗い・中・明るい */
-export const TREE_DARK = 0x1d3317;
-export const TREE_MID = 0x2c4a20;
-export const TREE_LIGHT = 0x4b7232;
-/** 岩に当たる波の白 */
-export const FOAM_COLOR = 0xdfe9ee;
-export const FOAM_ALPHA = 0.6;
+/** 石灰岩の色（v0.13.17。昼の光の平らな面）: 明るい面・灰色の面・黒ずみとえぐれ・苔（色の記録は「石灰岩」だけ＝RGB は設計） */
+export const ROCK_LIMESTONE = { pale: [206, 198, 174], grey: [148, 144, 132], dark: [74, 72, 68], moss: [96, 108, 62] } as const;
+/** 崖の上の高い木々（まわりの林より少しだけ明るい）: 色の幅 [暗い側, 明るい側]・海の岩の頭の草 */
+export const GROVE_COLOR = [[46, 64, 32], [68, 84, 40]] as const;
+export const SHRUB_COLOR = [[70, 92, 48], [104, 116, 62]] as const;
+/** 岩に当たる波の白と、岩のまわりの浅い水 */
+export const FOAM_RGB = [228, 238, 240] as const;
+export const SHOAL_RGB = [104, 152, 150] as const;
 
 /**
  * 陰「屋我地の陰（東）」の絵（北の岸 y 0 の際。陰の点の x から左右 COVER_ART_HALF_W_M、陸へ COVER_ART_LAND_M、海は陰の点から COVER_ART_SEA_M まで）。
@@ -42,7 +38,7 @@ export const COVER_SHADE: readonly (readonly [number, number, number])[] = [
   [155, 182, 0.12],
   [120, 165, 0.12],
 ];
-export const COVER_SHADE_COLOR = 0x03070c;
+export const COVER_SHADE_RGB = [3, 9, 16] as const;
 /** 入り江の口の外の岩（陰の点から dx, dy, 半径 m） */
 export const COVER_BOULDERS: readonly (readonly [number, number, number])[] = [
   [-168, -18, 19], [-200, 10, 13], [-140, 26, 10], [-118, 46, 9], [-152, 54, 8], [-232, -30, 10], [-245, 30, 8],
@@ -67,7 +63,6 @@ export const CAVE_ART_UP_M = 70;
 export const CAVE_ART_DOWN_M = 130;
 export const CAVE_RIM_RX_M = 52;
 export const CAVE_RIM_RY_M = 42;
-export const CAVE_RIM_CHUNKS = 11;
 export const CAVE_RIM_CHUNK_M = 17;
 export const CAVE_SIDE_ROCKS: readonly (readonly [number, number, number])[] = [
   [-78, -12, 12], [-96, 14, 8], [80, -8, 11], [100, 18, 7],

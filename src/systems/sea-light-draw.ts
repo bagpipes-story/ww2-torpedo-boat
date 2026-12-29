@@ -4,12 +4,12 @@
 import { FLIP_PLACES } from '../assets/water-art';
 import {
   BEAM_EDGE, BEAM_HAZE_ALPHA, BEAM_HAZE_TINT, BEAM_ROW_M, BEAM_WATER_ALPHA, BEAM_WATER_TINT, FIRE_CREST_GAIN, FIRE_CREST_SPAN, FIRE_LOBE_GAIN, FIRE_LOBE_REACH, FIRE_SEA_GLOW, FIRE_SEA_SECTORS, FLIP_SHEET, FLIP_TEX_H, FLIP_TEX_W,
-  LAND_GLOW, LAND_GLOW_TINT, POOL_EDGE, POOL_FAR, POOL_GLOW, POOL_GLOW_M, POOL_SECTORS, POOL_WATER_ALPHA,
+  POOL_EDGE, POOL_FAR, POOL_GLOW, POOL_GLOW_M, POOL_SECTORS, POOL_WATER_ALPHA,
 } from '../config/water-art-config';
 import { packGlow, packTint, type QuadPen } from './quad-pen';
 import type { LightSlots } from './light-slots';
 import type { SeaPen } from './sea-pen';
-import { KIND_BEAM, KIND_FIRE, KIND_POOL, KIND_SOFT } from './sea-shader';
+import { KIND_BEAM, KIND_FIRE, KIND_SOFT } from './sea-shader';
 import { seaPhase } from './sea-phase';
 import { shipDay } from './ship-lights';
 
@@ -58,18 +58,12 @@ function fan(pen: SeaPen, x: number, y: number, fx: number, fy: number, len: num
   }
 }
 
-/** 探照灯に照らされた海と光の筋: 光源 (x, y)・向き 度・射程 m・扇の半角の tan・明るさ 0〜1（煙幕で遮られていれば小さい）。land は陸の上の淡い光（扇が海の外へ出る時だけ） */
-export function drawBeam(pen: SeaPen, x: number, y: number, deg: number, len: number, tan: number, power: number, land: boolean): void {
+/** 探照灯に照らされた海と光の筋: 光源 (x, y)・向き 度・射程 m・扇の半角の tan・明るさ 0〜1（煙幕で遮られていれば小さい） */
+export function drawBeam(pen: SeaPen, x: number, y: number, deg: number, len: number, tan: number, power: number): void {
   const fx = Math.sin(deg * DEG);
   const fy = -Math.cos(deg * DEG);
   if (power <= 0 || !pen.near(x + (fx * len) / 2, y + (fy * len) / 2, len * 0.56)) return;
-  if (land) {
-    const w = len * tan;
-    const ex = x + fx * len;
-    const ey = y + fy * len;
-    if (inSea(ex, ey) && inSea(ex - fy * w, ey + fx * w) && inSea(ex + fy * w, ey - fx * w)) return;
-    pen.glow = packGlow(LAND_GLOW_TINT, LAND_GLOW[0] * power);
-  } else pen.glow = packGlow(BEAM_HAZE_TINT, BEAM_HAZE_ALPHA * power * (1 + 0.06 * Math.sin(seaPhase.t * 0.9 + x * 0.01)));
+  pen.glow = packGlow(BEAM_HAZE_TINT, BEAM_HAZE_ALPHA * power * (1 + 0.06 * Math.sin(seaPhase.t * 0.9 + x * 0.01)));
   pen.reach = shipDay.t; // 昼の光の中では、波頭を拾わない淡く平らな扇になる
   fan(pen, x, y, fx, fy, len, tan, packTint(BEAM_WATER_TINT, BEAM_WATER_ALPHA * power));
 }
@@ -87,14 +81,6 @@ function disc(pen: SeaPen, x: number, y: number, R: number, tint: number): void 
       pen.row(x + c * r0 * R, y + s * r0 * R, c * r0, s * r0, tint, x + c * r1 * R, y + s * r1 * R, c * r1, s * r1, tint);
     }
   }
-}
-
-/** 陸の上に残る、溜まりの波の無い淡い光: 中心 (x, y)・半径 m・色・明るさ。soft は縁の無い溜まり。溜まりが海の内に収まっていれば何も描かない */
-export function drawLandPool(pen: SeaPen, x: number, y: number, R: number, glowRgb: number, power: number, soft: boolean): void {
-  if (power <= 0 || !pen.near(x, y, R) || (x > R && y > R && x < 2 * seaPhase.halfW - R && y < 2 * seaPhase.halfH - R)) return;
-  pen.kind = soft ? KIND_SOFT : KIND_POOL;
-  pen.glow = packGlow(glowRgb, LAND_GLOW[1] * power);
-  disc(pen, x, y, R, 0);
 }
 
 /** 照り返しを描く広さ（POOL_GLOW_M の倍。外は見えない明るさ） */
@@ -149,6 +135,3 @@ export function drawFireSea(pen: SeaPen, L: LightSlots, i: number): void {
     pen.row(x, y, 0, 0, heart, x + px * reach, y + py * reach, c, s, packTint(rgb, crest * (1 + (FIRE_LOBE_GAIN - 1) * lobe)));
   }
 }
-
-/** 世界の点が海の内か */
-const inSea = (x: number, y: number): boolean => Math.abs(x - seaPhase.halfW) < seaPhase.halfW && Math.abs(y - seaPhase.halfH) < seaPhase.halfH;

@@ -16,7 +16,7 @@ export const EVAC_CAVE_DEPTH_M = 40;
 export const EVAC_CAVE_ROCK_H_M = 90;
 export const EVAC_CAVE_MOUTH_W_M = 66;
 export const EVAC_CAVE_MOUTH_H_M = 64;
-export const EVAC_CAVE_COLOR = 0x0b0f0a;
+export const EVAC_CAVE_RGB = [7, 9, 8] as const;
 /** 壕の口の中心の y（岸の線 bounds.height から陸へ。systems/evac-terrain が描き、上げている艇はここへ入る＝systems/evac-boats-view、% の札はその下＝ui/evac-markers） */
 export function evacCaveMouthY(boundsHeight: number): number {
   return boundsHeight + EVAC_CAVE_DEPTH_M;
@@ -27,15 +27,15 @@ export function evacCaveMouthY(boundsHeight: number): number {
  */
 export const EVAC_RAMP_W_M = 36;
 export const EVAC_RAMP_SEA_M = 30;
-export const EVAC_RAMP_COLOR = 0xa29c8a;
+export const EVAC_RAMP_RGB = [176, 169, 150] as const;
 export const EVAC_RAMP_SEA_ALPHA = 0.45;
 export const EVAC_RAIL_GAUGE_M = 8;
 export const EVAC_RAIL_WIDTH_M = 3;
-export const EVAC_RAIL_COLOR = 0x2a2a2a;
+export const EVAC_RAIL_RGB = [46, 42, 40] as const;
 export const EVAC_TIE_W_M = 28;
 export const EVAC_TIE_H_M = 3;
 export const EVAC_TIE_STEP_M = 9;
-export const EVAC_TIE_COLOR = 0x5a4128;
+export const EVAC_TIE_RGB = [98, 70, 44] as const;
 /**
  * レールで上げている艇の進み（U9「一艇ずつレールで引き上げている進捗（一艇ごと）をレールの下部にでも%で表示」）: 壕の口の下（陸）の札「2隻目 45%」の字の大きさ（論理 px。
  * 隠れ場所の札と同じくズームが変わった時だけ 1/zoom＝見張り 0.5 でも画面上この大きさ）・岩の縁の下端からの間 m（負は岩の縁に少し重ねる＝W 1280 の既定のズームで右下の速力の HUD「停止」から離す）・色

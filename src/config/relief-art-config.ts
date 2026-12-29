@@ -79,8 +79,8 @@ export const RIM_LOOKS: Readonly<Record<RimId, RimLook>> = {
   cargo: { color: [214, 108, 95], px: [1.5, 1.6], alpha: [0.78, 0.8], fill: 0, swell: 0, shade: 0.64 },
   nightPlane: { color: [208, 222, 236], px: [1.8, 2.4], alpha: [0.95, 1], fill: 0.75, swell: 0.9, shade: 0.9 },
   enemyPlane: { color: [255, 184, 160], px: [1.4, 1.7], alpha: [0.88, 0.95], fill: 0.1, swell: 0, shade: 0.88 },
-  shoreGun: { color: [232, 138, 120], px: [1.5, 1.6], alpha: [0.8, 0.85], fill: 0, swell: 0, shade: 0.64 },
-  land: { color: [34, 46, 28], px: [1.5, 1.5], alpha: [0.78, 0.8], fill: 0, swell: 0, shade: 0.64 },
+  shoreGun: { color: [238, 142, 122], px: [1.2, 1.5], alpha: [0.55, 0.8], fill: 0, swell: 0, shade: 0.64 },
+  land: { color: [40, 40, 28], px: [1, 1], alpha: [0.3, 0.16], fill: 0, swell: 0, shade: 0.64 },
 };
 /** 白い自艇だけ（とても小さな絵なので、影と隙間の暗さが集まると鼠色に見える。影の濃さは RIM_LOOKS.own.umbra）: 甲板の縁の溝の明るさの倍・部品の根元の暗がりの倍・
  * 焼いた 1 枚の絵の中くらいの明るさを持ち上げる量（光の描画は材料を縮めてから光を当てるので、同じ式でも縮めた絵より明るい。段が替わっても艇の白さが変わらない） */
@@ -97,10 +97,6 @@ export const FAR_EDGE_SHADE = 0.86;
 export const NIGHT_PLANE_COLOR: MatColor = [140, 164, 188, 0.35];
 /** 敵の機の胴と翼（艦の舷と同じ深い赤。明るい縁 RIM_LOOKS.enemyPlane で夜の海からも昼の海からも浮く） */
 export const ENEMY_PLANE_COLOR: MatColor = [112, 42, 41, 0.42];
-/** 沿岸砲の装甲と砲身（艦の主砲塔より一段深い赤＝昼の光でも桃色に見えない） */
-export const SHORE_GUN_COLORS: Readonly<Record<'turret' | 'barrel' | 'mount' | 'roof', MatColor>> = {
-  turret: [116, 49, 45, 0.55], barrel: [112, 48, 44, 0.85], mount: [80, 34, 34, 0.3], roof: [138, 64, 57, 0.4],
-};
 
 /** 海の側: 水際の暗い隙間の幅（単位）と px の下限・濃さ／広い暗がりの幅（距離の目盛りの端の倍）と濃さ／海に落ちる影の濃さ */
 export const SEA_CONTACT: readonly [number, number, number] = [0.7, 0.9, 0.76];

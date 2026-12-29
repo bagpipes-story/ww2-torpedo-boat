@@ -15,7 +15,7 @@ const uses = (re: RegExp): string[] => SRC.filter((f) => re.test(code(f)));
 describe('重ね順の表（config/fx-depth-config）', () => {
   it('下から 海の光（岸の陰の上・陸と帰投の輪の下）→ 陸の淡い光 → うねり → 航跡 → 雷跡 → 油 → 船体（9〜10）→ 船体の光 → 煙幕（11）→ 煙 → 炎 → 砲弾（12）→ 砲口 → 火の玉 → 水柱 → 破片 → 遊ぶ人の印 → 画面の上の縁の暗がり', () => {
     const d = FX_DEPTH;
-    const order = [BACKDROP_ZONE_DEPTH, d.seaLight, 1, 2, d.landLight, 3, d.ripple, d.wake, d.track, d.oil, 8, 9, d.wreckBelow, d.wreck, d.wreckFoam, d.burn, 10, d.hullLight, 11, d.shipSmoke, d.fieldSmoke, d.boatSmoke, d.flame, d.lamp, 12, d.muzzle, d.flareBall, 14, d.blast, d.column, d.chunk, d.spark, d.mark, d.veil];
+    const order = [BACKDROP_ZONE_DEPTH, d.seaLight, d.landLight, 1, 2, 3, d.ripple, d.wake, d.track, d.oil, 8, 9, d.wreckBelow, d.wreck, d.wreckFoam, d.burn, 10, d.hullLight, 11, d.shipSmoke, d.fieldSmoke, d.boatSmoke, d.flame, d.lamp, 12, d.muzzle, d.flareBall, 14, d.blast, d.column, d.chunk, d.spark, d.mark, d.veil];
     for (let i = 1; i < order.length; i++) expect(order[i]!, `${i} 番`).toBeGreaterThan(order[i - 1]!);
   });
   it('前の深さの定数は残っていない（決める所は表の 1 つ）', () => {
@@ -43,7 +43,7 @@ describe('光・風・列は 1 つずつ', () => {
     expect(code('src/systems/sea-light-draw.ts')).not.toContain('pen.use(');
     expect(s.split('addSeaLightLayer(').length - 1).toBe(3); // 光の溜まり・扇と火・陸の見える任務だけの陸の上
     expect(s.split('addQuadLayer(').length - 1).toBe(2); // 灯りごとに層を作らない
-    expect(s).toContain('() => seaPhase.land && (this.poolsOn() || this.beamsOn())');
+    expect(s).toContain('() => litLand.length > 0 && (this.poolsOn() || this.beamsOn() || this.firesOn())');
     expect(s).toContain('(pen) => this.gather(pen).draw(pen, false)'); // 溜まりごとに塗らない
     expect(s).toContain('() => seaPhase.land && this.sheetOn(scene.cameras.main.worldView)'); // 陸の無い海では、いつもの海の塗りと一緒に（systems/sea-surface）
     expect(s).toContain("scene.events.once('shutdown', () => stacks.delete(scene));"); // 次の出撃で消えた層を使わない

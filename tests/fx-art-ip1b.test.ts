@@ -1,21 +1,17 @@
 // v0.7.0 IP1b（実機 1 回目の直し②。ユーザーの U3「もっと派手な演出、数でも大丈夫」・U4「沿岸砲もリメイクお願いします」）: Phaser に依らない式・数の上限・同じ種で同じ・作法の pin。
 // - 火花・水滴の弧（跳んで落ちる・寿命で 0）、沈没の段の 2 次の爆発の時刻と置く所、プールの数。
-// - 火花と衝撃波の画素（frame 2 枚・縁の外は 0）。沿岸砲の形（絵の一辺の内・赤い印・後ろの口・同じ種で同じ）と砲の向き（射界の限り・回る速さ）。
+// - 火花と衝撃波の画素（frame 2 枚・縁の外は 0）。沿岸砲の砲の向き（射界の限り・回る速さ）。
 // - source の pin: 確保は constructor だけ・乱数は絵だけの種・fx-bus の登録と破棄・SplashPool の飛沫と砲口・7 か所の砲口・沿岸砲は Graphics の四角をやめた・300 行。
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { shockwavePixels, sinkBlastAtInto, sinkBlastTimes, sparkPixels, sparkPoseInto } from '../src/assets/blast-shape';
-import { batteryAimDeg, batteryBags, batteryFits, batteryNet, turnToward } from '../src/assets/battery-shape';
+import { batteryAimDeg, turnToward } from '../src/assets/battery-shape';
 import {
-  ART_SEED_BATTERY, BATTERY_AIM_LIMIT_DEG, BATTERY_ART_SIZE_M, BATTERY_BAG_GAP_DEG, BATTERY_BAGS, BATTERY_IDLE_SWING_DEG, BATTERY_NET_BLOBS,
   SHOCK_TEX_PX, SHOCK_TEX_RING_PX, SHOCK_TEX_WIDTH_PX, SINK_BLAST_TIMES_BOAT,
   SINK_BLAST_TIMES_SHIP, SPARK_CHUNK_POOL, SPARK_HOT_POOL, SPARK_KINDS, SPARK_TEX_H, SPARK_TEX_W,
 } from '../src/config/blast-art-config';
+import { BATTERY_AIM_LIMIT_DEG, BATTERY_IDLE_SWING_DEG } from '../src/config/battery-art-config';
 import { FIRE_OBJECTS_PER_SOURCE, FIRE_PUFF_INTERVAL_S, FIRE_PUFF_LIFE_S, FIRE_PUFFS } from '../src/config/fx-art-config';
-
-import { fakeArtScene, isEnemyHue, shareOf, srcModule, type MadeArt, type PaintFn } from './relief-kit';
-
-const { ensureShoreBatteryTextures } = await srcModule<{ ensureShoreBatteryTextures: PaintFn }>('assets', 'battery-art');
 
 const read = (f: string): string => readFileSync(f, 'utf8');
 const lines = (f: string): number => read(f).split('\n').length - 1;
@@ -84,33 +80,6 @@ describe('火花と衝撃波の絵（IP1b）', () => {
 });
 
 describe('沿岸砲の絵（IP1b。U4）', () => {
-  it('形: 土嚢 22 個は後ろ（南）の口を空ける・擬装の塊は海の側 ±40° を空ける・どれも絵の一辺の内・同じ種で同じ', () => {
-    const bags = batteryBags();
-    expect(bags).toHaveLength(BATTERY_BAGS);
-    for (const b of bags) {
-      const deg = ((Math.atan2(b.x, -b.y) * 180) / Math.PI + 360) % 360;
-      expect(Math.abs(deg - 180)).toBeGreaterThanOrEqual(BATTERY_BAG_GAP_DEG / 2 - 1e-6);
-    }
-    const net = batteryNet(ART_SEED_BATTERY);
-    expect(net).toHaveLength(BATTERY_NET_BLOBS);
-    expect(net).toEqual(batteryNet(ART_SEED_BATTERY));
-    expect(net).not.toEqual(batteryNet(ART_SEED_BATTERY + 1));
-    for (const n of net) {
-      const deg = ((Math.atan2(n.x, -n.y) * 180) / Math.PI + 360) % 360;
-      expect(deg).toBeGreaterThanOrEqual(40);
-      expect(deg).toBeLessThanOrEqual(320);
-    }
-    expect(batteryFits(BATTERY_ART_SIZE_M, ART_SEED_BATTERY)).toBe(true);
-    expect(batteryFits(BATTERY_ART_SIZE_M * 0.6, ART_SEED_BATTERY)).toBe(false);
-  });
-  it('v0.13.15: 陣営は回る砲の赤の系統で読む（床の赤い印はやめた）。砲台は土と土嚢と草木の色・どちらも純白なし・2 枚だけ', () => {
-    const made: MadeArt[] = [];
-    ensureShoreBatteryTextures(fakeArtScene(made, []) as never);
-    expect(made.map((m) => m.key)).toEqual(['tex-shore-battery', 'tex-shore-gun']);
-    expect(shareOf(made[1]!.img!, isEnemyHue)).toBeGreaterThan(0.98);
-    expect(shareOf(made[0]!.img!, isEnemyHue)).toBeLessThan(0.6);
-    for (const m of made) expect(shareOf(m.img!, (c) => c.v < 0.995 || c.s > 0.02)).toBe(1);
-  });
   it('砲の向き: 気づいて射界の中なら艇の方位（±85° に収める）、ふだんは海へ ±24° の首振り。回る速さは 1 回の上限まで', () => {
     expect(batteryAimDeg(true, 0, -100, 0)).toBeCloseTo(0);
     expect(batteryAimDeg(true, 100, -100, 0)).toBeCloseTo(45);
@@ -142,7 +111,7 @@ describe('作法の pin（IP1b）', () => {
     const sp = read('src/systems/splash-pool.ts');
     expect(sp).toContain('      emitHullHit(x, y, calMm);\n      return;'); // v0.13.16: 船体への命中は火（水柱は立てない）
     expect(sp).toContain('emitSpray(x, y, false);');
-    expect(sp).toContain('emitMuzzle(x, y, big, deg, calMm);'); // v0.13.16: 撃つ向きと口径
+    expect(sp).toContain('emitMuzzle(x, y, big, deg, calMm, 1, sx, sy);'); // v0.13.16: 撃つ向きと口径
     for (const [f, big] of [['src/systems/enemy-fire.ts', true], ['src/systems/pt-gun.ts', false], ['src/systems/world-arms.ts', false], ['src/systems/barge-hunt.ts', false], ['src/systems/pt-squadron.ts', false], ['src/entities/ally-destroyer.ts', true], ['src/systems/shore-battery.ts', true]] as const) {
       expect(read(f).split('this.splashes.muzzle(').length - 1, f).toBe(1);
       expect(read(f), f).toMatch(big ? /splashes\.muzzle\([^;]*, true, [^;]+\); \/\/ 砲口の火/ : /splashes\.muzzle\([^;]*, false, [^;]+\); \/\/ 砲口の火花/);
@@ -151,14 +120,13 @@ describe('作法の pin（IP1b）', () => {
   it('沿岸砲: Graphics の赤い四角と線の砲身をやめ、砲台と回る砲の絵（鍵は新しい 2 つ）。射界の半円・ラベル・砲弾・閃光の鍵はそのまま', () => {
     const s = read('src/systems/shore-battery.ts').replace(/\/\/[^\n]*/g, '');
     expect(s).not.toMatch(/fillRect|strokeRect|lineBetween|BATTERY_COLOR/);
-    expect(s).toContain('TEXTURE_KEYS.shoreBattery');
-    expect(s).toContain('TEXTURE_KEYS.shoreGun');
-    expect(s).toContain('g.slice(p.x, p.y, r, Math.PI, 2 * Math.PI, false);');
-    expect(s).toContain('scene.add.text(p.x, p.y + half + BATTERY_LABEL_GAP_M, pick(BATTERY_LABEL, BATTERY_LABEL_EN),'); // v0.11.0 S5: 英語の札（i18n/en/barge）
+    expect(s).toContain('const K = ensureBatteryArt(scene, l);'); // v0.13.17: 種類ごとの 4 枚（tests/battery-art）
+    expect(s).toContain('this.graphics = drawBatteryArc(scene, p.x, p.y, p.gun.effectiveM, shoreY);');
+    expect(s).toContain('scene.add.text(p.x, p.y + half + l.labelGapM, pick(BATTERY_LABEL, BATTERY_LABEL_EN),'); // v0.11.0 S5: 英語の札（i18n/en/barge）
     expect(s).toContain('stepShoreBattery(this.state, this.p, c, this.rng, feelDt, dt, this.events);');
     expect(s).not.toMatch(/this\.state\.\w+\s*=(?!=)/);
   });
   it('触った・作った src は 300 行以下（pt-squadron は 300 のまま）', () => {
-    for (const f of ['src/systems/spark-fx.ts', 'src/systems/fire-kit.ts', 'src/systems/sink-fx.ts', 'src/systems/fx-bus.ts', 'src/systems/fire-fx.ts', 'src/systems/explosion-fx.ts', 'src/systems/world-art.ts', 'src/systems/shore-battery.ts', 'src/systems/splash-pool.ts', 'src/assets/blast-shape.ts', 'src/assets/battery-shape.ts', 'src/assets/battery-art.ts', 'src/assets/fx-art.ts', 'src/config/blast-art-config.ts', 'src/config/fx-art-config.ts', 'src/systems/pt-squadron.ts']) expect(lines(f), f).toBeLessThanOrEqual(300);
+    for (const f of ['src/systems/spark-fx.ts', 'src/systems/fire-kit.ts', 'src/systems/sink-fx.ts', 'src/systems/fx-bus.ts', 'src/systems/fire-fx.ts', 'src/systems/explosion-fx.ts', 'src/systems/world-art.ts', 'src/systems/shore-battery.ts', 'src/systems/splash-pool.ts', 'src/assets/blast-shape.ts', 'src/assets/battery-shape.ts', 'src/assets/battery-art.ts', 'src/assets/fx-art.ts', 'src/config/blast-art-config.ts', 'src/config/battery-art-config.ts', 'src/config/fx-art-config.ts', 'src/systems/pt-squadron.ts']) expect(lines(f), f).toBeLessThanOrEqual(300);
   });
 });

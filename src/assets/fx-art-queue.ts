@@ -54,6 +54,9 @@ export function stepFxArt(game: Phaser.Game): boolean {
   return !r.done;
 }
 
+/** 列がもう済んでいるか（選択画面の先回り systems/title-bake が待つ） */
+export const fxArtDone = (game: Phaser.Game): boolean => doneFor === game;
+
 /** Boot の終わり: 画面の裏で作り始める（終われば外す） */
 export function startFxArt(game: Phaser.Game): void {
   if (DEBUG_ENABLED) (window as unknown as Record<string, unknown>)['__fxArt'] = fxArtStats;

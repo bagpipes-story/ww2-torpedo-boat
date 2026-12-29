@@ -232,7 +232,7 @@ describe('配線（ソース）', () => {
   it('札は選ぶ・選んでいる札をもう一度で出撃準備・「出撃準備」も同じ口。seed と registry の覚え方は今まで通り', () => {
     expect(scene).toContain('(i) => (i === this.index ? this.open() : this.select(i))');
     expect(scene).toContain('skin: TITLE_SKIN_GOLD }, () => this.open());');
-    expect(scene).toContain('seed: seedForBriefing(this.registry.get(REGISTRY_KEY_PENDING_SORTIE), missionId, sortieSeed()), hard: titleHard(this), historical: titleHistorical(this, this.data0) };');
+    expect(scene).toContain('seed: this.bake!.seedFor(missionId), hard: titleHard(this), historical: titleHistorical(this, this.data0) };');
     expect(scene.split('\n').length).toBeLessThanOrEqual(301);
   });
   it('メニューの曲を頼み、曲と音は別の鍵で切り替えて題を直す。作った物は SHUTDOWN で壊す', () => {
@@ -242,9 +242,9 @@ describe('配線（ソース）', () => {
     for (const f of ['this.diff', 'this.hist', 'this.marker', 'this.soundBtn', 'this.musicBtn', 'this.langBtn', 'this.cta']) expect(scene).toMatch(new RegExp(`for \\(const b of \\[[^\\]]*${f.replace('.', '\\.')}[,\\]]`));
     expect(scene).toContain('      this.hero?.destroy(this.keepPoster, under);'); // v0.13.5: 出撃準備へ行く時だけ、選んでいる任務の絵（切り替わりの途中なら下の絵も）を残す
   });
-  it('update は絵の動きと札の絵だけ（物を作る・文を替えるを毎コマしない）。札の絵は 1 コマに 1 枚', () => {
+  it('update は絵の動きと札の絵と、余りで進む先回りの仕事（v0.13.17。systems/title-bake）だけ（物を作る・文を替えるを毎コマしない）。札の絵は 1 コマに 1 枚', () => {
     const body = /override update\([^)]*\): void \{\n([\s\S]*?)\n  \}/.exec(scene)![1]!;
-    expect(body.trim().split('\n').map((l) => l.trim().replace(/ \/\/.*$/, ''))).toEqual(['this.hero?.update(deltaMs);', 'this.cards?.step();']);
+    expect(body.trim().split('\n').map((l) => l.trim().replace(/ \/\/.*$/, ''))).toEqual(['this.hero?.update(deltaMs);', 'this.cards?.step();', 'const e = this.entries[this.index];', 'if (e?.playable && !this.leaving) this.bake?.update(deltaMs, e.id, titleHard(this), this.hero?.busy !== false || this.input.activePointer.isDown);']);
     const hero = src('ui/title-hero.ts');
     const upd = hero.slice(hero.indexOf('  update(dtMs: number'), hero.indexOf('  private releaseHeld(): void'));
     expect(upd.length).toBeGreaterThan(200);

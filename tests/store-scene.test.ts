@@ -12,6 +12,8 @@ vi.mock('../src/systems/raid-entry', () => ({ raidIsOpen: () => raidOpen }));
 vi.mock('../src/systems/sortie-loadout', () => ({ rewardProgress: () => ({ done: 6, total: 13 }) }));
 vi.mock('../src/ui/store-label', () => ({ spreadLabels: () => undefined }));
 vi.mock('../src/assets/store-art-queue', () => ({ dropStoreTextures: () => log.push('drop') }));
+const landDrops: unknown[] = [];
+vi.mock('../src/assets/mission-art', () => ({ dropMissionArt: (scene: unknown) => landDrops.push(scene) }));
 class FakeView {
   static all: FakeView[] = [];
   cards = [{ rect: {} }];
@@ -89,6 +91,11 @@ const id = (r: Run, i = r.s.selected): string => r.s.entries[i]!.id;
 const at = (r: Run, x: string): number => r.s.entries.findIndex((e) => e.id === x);
 
 describe('開いた時と戻る時', () => {
+  it('開いた時に、前の任務の陸と礁と砲台の絵を下ろす（GPU に 約 20 MB。v0.13.17）', () => {
+    landDrops.length = 0;
+    const r = open({});
+    expect(landDrops).toEqual([r.s]);
+  });
   it('選ぶ札が無ければ 今交換できる一番多くの任務で効く品（無ければ次の目標）・渡されればその札。道具が読む口（cards・docks・tabs・back）はタブの中身と上の段の物', () => {
     const r = open({ points: 5000, owned: ['fuel_tank'] });
     expect([id(r), r.view().shows, r.view().previews]).toEqual(['smoke_large', [r.s.selected], [[-1, 0]]]); // 37mm（3,000 点）は 1 任務だけ

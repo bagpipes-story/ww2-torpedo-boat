@@ -290,7 +290,7 @@ describe('作法の pin（Boot・world-visuals・mission-world・sea-fx・鍵）
     expect(gc).toContain("has('nogrid')");
     const sea = read('src/entities/sea.ts');
     expect(sea).toContain('if (SEA_GRID_ON && !DEBUG_GRID_OFF) {');
-    expect(sea).toContain('g.strokeRect(0, 0, width, height);');
+    expect(sea).toContain('for (const y of [0, height]) {'); // 縁の線。岸の絵のある区間だけ引かない（v0.13.17。tests/land-place）
   });
   it('WorldDawn は段（lightStep）を updateVisuals で書き、dayStart を読める', () => {
     const d = read('src/systems/world-dawn.ts');

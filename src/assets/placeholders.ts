@@ -11,6 +11,9 @@ import {
   ROUND_BUTTON_RADIUS,
   RUDDER_BAR_HALF_WIDTH,
   RUDDER_BAR_HEIGHT,
+  RUDDER_BAR_RIM_PX,
+  HUD_PLATE_ALPHA,
+  HUD_PLATE_COLOR,
   RUDDER_MARKER_HEIGHT,
   RUDDER_MARKER_WIDTH,
   STICK_KNOB_RADIUS,
@@ -60,11 +63,14 @@ export function generateUiTextures(scene: Phaser.Scene, silentRingRatio: number)
   const barW = Math.ceil(RUDDER_BAR_HALF_WIDTH * 2 * k);
   const barH = Math.ceil(RUDDER_BAR_HEIGHT * k);
   g = scene.make.graphics({ x: 0, y: 0 }, false);
-  g.fillStyle(COLOR_UI, 0.35);
-  g.fillRect(0, 0, barW, barH);
+  const rim = Math.ceil(RUDDER_BAR_RIM_PX * k); // 暗い敷きが棒のまわりに少し出る（真ん中で置く＝棒の場所は同じ）
+  g.fillStyle(HUD_PLATE_COLOR, HUD_PLATE_ALPHA);
+  g.fillRect(0, 0, barW + 2 * rim, barH + 2 * rim);
+  g.fillStyle(COLOR_UI, 0.5);
+  g.fillRect(rim, rim, barW, barH);
   g.fillStyle(COLOR_UI, 0.9);
-  g.fillRect(barW / 2 - k, 0, 2 * k, barH);
-  g.generateTexture(TEXTURE_KEYS.rudderBar, barW, barH);
+  g.fillRect(rim + barW / 2 - k, rim, 2 * k, barH);
+  g.generateTexture(TEXTURE_KEYS.rudderBar, barW + 2 * rim, barH + 2 * rim);
   g.destroy();
 
   const mW = Math.ceil(RUDDER_MARKER_WIDTH * k);
@@ -127,6 +133,8 @@ export function generateSmokeTextures(scene: Phaser.Scene): void {
   const k = RENDER_SCALE;
   const d = Math.ceil(ROUND_BUTTON_RADIUS * 2 * k) + 4;
   const g = scene.make.graphics({ x: 0, y: 0 }, false);
+  g.fillStyle(HUD_PLATE_COLOR, HUD_PLATE_ALPHA);
+  g.fillCircle(d / 2, d / 2, ROUND_BUTTON_RADIUS * k);
   g.fillStyle(COLOR_UI, 0.25);
   g.fillCircle(d / 2, d / 2, ROUND_BUTTON_RADIUS * k);
   g.lineStyle(Math.max(2, 3 * k), COLOR_UI, 1);
@@ -185,6 +193,8 @@ export function generateTorpedoButtonTexture(scene: Phaser.Scene): void {
   const k = RENDER_SCALE;
   const d = Math.ceil(TORPEDO_BUTTON_RADIUS * 2 * k) + 4;
   const g = scene.make.graphics({ x: 0, y: 0 }, false);
+  g.fillStyle(HUD_PLATE_COLOR, HUD_PLATE_ALPHA);
+  g.fillCircle(d / 2, d / 2, TORPEDO_BUTTON_RADIUS * k);
   g.fillStyle(COLOR_UI, 0.25);
   g.fillCircle(d / 2, d / 2, TORPEDO_BUTTON_RADIUS * k);
   g.lineStyle(Math.max(2, 3 * k), COLOR_TORPEDO, 1);

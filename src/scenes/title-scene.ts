@@ -4,9 +4,9 @@
 // - 初めに選ぶ任務: 前に選んでいた任務。出撃で新しく達成していたら次のまだの任務（ui/title-layout の titleInitialIndex。registry に覚える＝保存しない）。
 // - ストアと殴り込みの入口は開いている端末だけ（ui/title-corner）。開いて初めての Title で支度金を 1 回配る。
 // - 曲と音・言語のボタン（押すと覚えて作り直す）。英語は使う所で isEn() ? 英語 : 日本語。
-// update は絵の動きと札の絵（1 コマに 1 枚）だけ（確保なし。§7）。
+// update は絵の動きと札の絵（1 コマに 1 枚）と、眺めている間の余りで任務の陸などを先に作る仕事（systems/title-bake）だけ（確保なし。§7）。
 import Phaser from 'phaser';
-import { DEBUG_UNLOCK_ALL, DEPTH, GAME_HEIGHT, GAME_WIDTH, REGISTRY_KEY_CAMPAIGN, REGISTRY_KEY_DATA, REGISTRY_KEY_PENDING_SORTIE, RENDER_SCALE, SCENE_KEYS, sortieSeed } from '../config/game-config';
+import { DEBUG_UNLOCK_ALL, DEPTH, GAME_HEIGHT, GAME_WIDTH, REGISTRY_KEY_CAMPAIGN, REGISTRY_KEY_DATA, REGISTRY_KEY_PENDING_SORTIE, RENDER_SCALE, SCENE_KEYS } from '../config/game-config';
 import { titleTabAchievedJa } from '../config/achieved-config';
 import { missionAchieveEn, missionAchieveJa } from '../config/briefing-data';
 import { getCampaigns, getMenuEntries, playableMissionIds, unlockPrereqIds } from '../config/campaign-data';
@@ -21,13 +21,14 @@ import { HUD_COLOR_STRONG, hudTextStyle } from '../config/ui-config';
 import { achievedCount, type AchievedRecord } from '../core/achieved-record';
 import type { MenuEntry } from '../core/briefing';
 import { campaignStatus, type CampaignStatus } from '../core/campaign';
-import { seedForBriefing, type BriefingInit } from '../core/sortie';
+import type { BriefingInit } from '../core/sortie';
 import { isEn, pick } from '../i18n/lang';
 import { EN_TITLE } from '../i18n/en/title';
 import { chooseLang } from '../systems/lang-storage';
 import { clearedMissionIds, markCampaignUnlocked, migrateLegacyUnlocks, unlockedCampaignIds } from '../systems/progress-storage';
 import { sfxMusic } from '../systems/sfx-bus';
 import { shownAchievedRecord } from '../systems/sortie-loadout';
+import { TitleBake } from '../systems/title-bake';
 import { titleMark } from '../ui/achieved-texts';
 import { MenuButton, addBuildLabel } from '../ui/menu-ui';
 import { TitleCards } from '../ui/title-cards';
@@ -58,6 +59,8 @@ export class TitleScene extends Phaser.Scene {
   /** 出撃準備へ渡す一枚絵の任務（描き直さない。v0.13.5） */
   private keepPoster?: string;
   private info?: TitleInfo;
+  /** 見ている任務の陸などを先に作り始める（v0.13.17） */
+  private bake?: TitleBake;
   private cards?: TitleCards;
   private data0!: GameData;
   private entries: MenuEntry[] = [];
@@ -90,6 +93,7 @@ export class TitleScene extends Phaser.Scene {
 
     this.hero = new TitleHero(this, ids[this.index]!, { t: Number(this.registry.get(REGISTRY_KEY_HERO_CLOCK) ?? 0) }); // 出撃準備から戻った時は絵の動きの続き（v0.13.5）
     this.keepPoster = undefined;
+    this.bake = new TitleBake(this, data);
     addBuildLabel(this);
     sfxMusic(MUSIC_CTX_MENU); // メニューの曲（v0.7.2 S1。標本ができていて context が動いていれば上げる。最初のタップは待たない）
     this.add.text(TITLE_M, TITLE_LOGO_Y, TITLE_LOGO_TEXT, { ...hudTextStyle(TITLE_LOGO_PX, HUD_COLOR_STRONG), fontStyle: 'bold' }).setDepth(DEPTH.hud).setShadow(0, 2, 'rgba(0,0,0,0.8)', 6);
@@ -145,6 +149,8 @@ export class TitleScene extends Phaser.Scene {
   override update(_time: number, deltaMs: number): void {
     this.hero?.update(deltaMs);
     this.cards?.step();
+    const e = this.entries[this.index];
+    if (e?.playable && !this.leaving) this.bake?.update(deltaMs, e.id, titleHard(this), this.hero?.busy !== false || this.input.activePointer.isDown);
   }
 
   /** 札 i を選ぶ（絵と中身を替え、registry に覚える） */
@@ -220,13 +226,13 @@ export class TitleScene extends Phaser.Scene {
     this.scene.restart();
   }
 
-  /** 出撃準備: 同じ任務の保留（Briefing で選ぶ前に戻った夜）があればその seed、無ければ新しい seed で Briefing へ */
+  /** 出撃準備: 同じ任務の保留（Briefing で選ぶ前に戻った夜）があればその seed、無ければ新しい seed（先に引いてある物。systems/title-bake）で Briefing へ */
   private open(): void {
     const e = this.entries[this.index];
     if (this.leaving || !e || !e.playable) return;
     this.leaving = true;
     const missionId = (this.keepPoster = e.id);
-    const init: BriefingInit = { missionId, seed: seedForBriefing(this.registry.get(REGISTRY_KEY_PENDING_SORTIE), missionId, sortieSeed()), hard: titleHard(this), historical: titleHistorical(this, this.data0) };
+    const init: BriefingInit = { missionId, seed: this.bake!.seedFor(missionId), hard: titleHard(this), historical: titleHistorical(this, this.data0) };
     this.registry.set(REGISTRY_KEY_PENDING_SORTIE, init);
     this.scene.start(SCENE_KEYS.briefing, init);
   }

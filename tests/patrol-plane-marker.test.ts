@@ -107,6 +107,6 @@ describe('配線（ui/hud-markers のソース）', () => {
     expect(bh).toContain('const right = SPEED_HUD_RIGHT_X;');
     expect(bh).toContain('.image(right - RUDDER_BAR_HALF_WIDTH, bottom - RUDDER_MARKER_HEIGHT / 2, TEXTURE_KEYS.rudderBar)');
     expect(bh).toContain('const textBottom = this.rudderBar.y - RUDDER_MARKER_HEIGHT / 2 - HUD_TEXT_GAP;');
-    expect(bh).toContain('.text(right, textBottom - HUD_HEADING_OFFSET_Y, \'\', hudTextStyle(HUD_FONT_HEADING_PX))');
+    expect(bh).toContain('.text(right, textBottom - HUD_HEADING_OFFSET_Y, \'\', hudMarkStyle(HUD_FONT_HEADING_PX))');
   });
 });

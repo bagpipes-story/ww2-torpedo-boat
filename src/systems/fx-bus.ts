@@ -20,11 +20,11 @@ export function emitEarth(x: number, y: number, tallM: number, large: boolean): 
   emitSpray(x, y, large);
 }
 
-/** 砲口（big＝大砲。deg は撃つ向き・calMm は口径・scale は大きさの倍＝火の玉と煙と光と火花）。v0.7.1 S1: 機銃の発砲音、S2: 大砲の発砲音（距離の帯で近い音／遠雷） */
-export function emitMuzzle(x: number, y: number, big: boolean, deg = NaN, calMm = 0, scale = 1): void {
+/** 砲口（big＝大砲。deg は撃つ向き・calMm は口径・scale は大きさの倍＝火の玉と煙と光と火花・sx, sy は音の出る点＝省けば同じ点）。v0.7.1 S1: 機銃の発砲音、S2: 大砲の発砲音（距離の帯で近い音／遠雷） */
+export function emitMuzzle(x: number, y: number, big: boolean, deg = NaN, calMm = 0, scale = 1, sx = x, sy = y): void {
   sparks?.muzzle(x, y, big, deg, calMm, scale);
-  if (big) sfxGunAt(x, y);
-  else sfxAt('mg', x, y);
+  if (big) sfxGunAt(sx, sy);
+  else sfxAt('mg', sx, sy);
 }
 
 /** 砲口の火だけ（v0.13.16。殴り込みの艇の機銃。音は無し） */

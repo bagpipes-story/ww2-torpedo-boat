@@ -6,6 +6,7 @@
 // 出る時に消す。選んだ札・札の帯の位置・種類ごとの前の札は作り直しをまたいで渡す。
 // 札の並び（表の順）・状態・主ボタンの act は ui/store-entries のまま。重巡のドックの改装の 2 択は主ボタン 1 つと、改装の道の札で選ぶ branch（0 戦艦・1 水上機母艦。v0.13.7）。
 import Phaser from 'phaser';
+import { dropMissionArt } from '../assets/mission-art';
 import { dropStoreTextures } from '../assets/store-art-queue';
 import { GAME_HEIGHT, GAME_WIDTH, REGISTRY_KEY_DATA, RENDER_SCALE, SCENE_KEYS } from '../config/game-config';
 import { getGameData } from '../config/game-data';
@@ -90,6 +91,7 @@ export class StoreScene extends Phaser.Scene {
   }
 
   create(): void {
+    dropMissionArt(this); // 前の任務の陸と礁と砲台の絵を下ろす（約 20 MB。v0.13.17）
     this.cameras.main.setZoom(RENDER_SCALE).centerOn(GAME_WIDTH / 2, GAME_HEIGHT / 2).setBackgroundColor(STORE_BG);
     this.leaving = false;
     const data = getGameData(this.registry, REGISTRY_KEY_DATA);

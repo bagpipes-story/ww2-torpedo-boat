@@ -9,6 +9,8 @@ import { GFX_CAP_MS, GFX_FADE_S, GFX_FREE_MS, GFX_GAIN, GFX_IDLE_MUL, GFX_SETTLE
 const towards = (v: number, to: number, step: number): number => (v < to ? Math.min(to, v + step) : Math.max(to, v - step));
 /** 測り始めの 2 コマは、前のコマの描き残しを待つ分が混じる */
 const WORK_SKIP = 2;
+/** 60 コマの端末で 1 コマ落ちたと見る間 ms */
+const LATE_MS = 21;
 
 export class GfxLevel {
   level = 0;
@@ -47,6 +49,11 @@ export class GfxLevel {
   /** 1 コマの仕事の ms を測ってほしい（測ったら work へ） */
   get asks(): boolean {
     return this.asked >= 0;
+  }
+
+  /** このコマの本当の間 deltaMs は、この端末のふつうより遅れているか（任務の中で絵を焼く仕事が譲る。assets/mission-art） */
+  late(deltaMs: number): boolean {
+    return deltaMs > Math.max(LATE_MS, this.idle * GFX_IDLE_MUL);
   }
 
   /** 段を決めて自動の切り下げを止める（?debug&gfx=0|1|2） */

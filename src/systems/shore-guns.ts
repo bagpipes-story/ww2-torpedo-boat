@@ -4,11 +4,10 @@
 // 着弾ごとに onLand（世界の救助が群から 1 名を奪う。乱数なし）。被害は世界の hitBoat（終了理由 shore_battery）。テレメトリと Result の読み口は大発の狩りの shore* と同じ名。
 // v0.8.5 IP2（実機 1 回目「沿岸砲の砲撃が生存者に至近弾となったら1名ずつ死亡発生するように」）: 自艇を撃てない砲台（気づいていない・射界の外・煙幕で線が切れた・沈み始めた）があり
 // 救助の時間の内なら、隊で 1 本の時計（rescue.shelling.interval_s）ごとに生存者の海へ 1 発（core/survivor-shelling。乱数 seed+48。弾・水柱・音は自艇へ撃つ弾と同じ道）。
-// v0.8.5 IP5（実機 2 回目「沿岸砲もきちんと描画してください」）: 絵だけ 210 mm の大きさ（config/rescue-art-config の SHORE_GUNS_ART_SCALE）にし、砲台の後ろ（南）へ陸の塗りを伸ばす
-//   （data の陸の幅 600 m の端に砲台が載っていた）。砲台の位置・射界・弾は data のまま。画面の外の砲台は HUD の端の印「砲台 N m」（ui/rescue-markers）が指す。
-// §7: 砲台の絵・弾・閃光は ShoreBattery が起動時に作る。陸の塗りも起動時 1 回の Graphics。毎ステップは確保しない。
+// v0.8.5 IP5（実機 2 回目「沿岸砲もきちんと描画してください」）: 絵だけ 210 mm の大きさ（v0.13.17 から config/battery-art-config の heavy。砲台の後ろの陸は systems/land-fx の絵が続く）。
+//   砲台の位置・射界・弾は data のまま。画面の外の砲台は HUD の端の印「砲台 N m」（ui/rescue-markers）が指す。
+// §7: 砲台の絵・弾・閃光は ShoreBattery が起動時に作る。毎ステップは確保しない。
 import type Phaser from 'phaser';
-import { SHORE_GUNS_ART_SCALE } from '../config/rescue-art-config';
 import type { BoatState } from '../core/boat-motion';
 import type { HitSpec } from '../core/gunnery';
 import type { MissionEndReason } from '../core/mission-flow';
@@ -57,10 +56,12 @@ export class ShoreGuns {
     splashes: SplashPool,
     hitBoat: (spec: HitSpec, rng: SeededRng, x: number, y: number, reason: MissionEndReason) => void,
     private readonly survivors: ShoreGunsSurvivors | null,
+    /** 岸の線の y（射界の輪の絵だけ） */
+    shoreY: number,
   ) {
     const onLand = survivors ? (x: number, y: number, aimed: boolean): void => survivors.onShell(x, y, aimed) : null;
     for (let i = 0; i < batteries.length; i++) {
-      this.shores.push(new ShoreBattery(scene, batteries[i]!, new SeededRng((seed + SHORE_GUNS_SEED_OFFSET + i) >>> 0), boat, boatHalfLengthM, boatHalfBeamM, splashes, (spec, rng, x, y) => hitBoat(spec, rng, x, y, 'shore_battery'), onLand, SHORE_GUNS_ART_SCALE));
+      this.shores.push(new ShoreBattery(scene, batteries[i]!, new SeededRng((seed + SHORE_GUNS_SEED_OFFSET + i) >>> 0), boat, boatHalfLengthM, boatHalfBeamM, splashes, (spec, rng, x, y) => hitBoat(spec, rng, x, y, 'shore_battery'), onLand, shoreY, i));
     }
     this.boat = boat;
     this.free = new Uint8Array(batteries.length);

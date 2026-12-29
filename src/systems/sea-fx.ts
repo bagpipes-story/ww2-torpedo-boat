@@ -178,7 +178,9 @@ export class SeaFx {
     this.tile = webgl ? scene.add.tileSprite(0, 0, SEA_TILE_LOCAL_W, SEA_TILE_LOCAL_H, TEXTURE_KEYS.seaTile).setOrigin(0, 0).setDepth(SEA_ART_DEPTH).setVisible(false) : null;
     seaPhase.halfW = bounds.width / 2;
     seaPhase.halfH = bounds.height / 2;
-    seaPhase.land = false; // 岸の帯（systems/coast-fx）のある任務だけ真にする
+    seaPhase.coastN = seaPhase.coastS = false;
+    seaPhase.solid = [];
+    seaPhase.land = false; // 岸のある任務だけ真にする（systems/land-fx）
     this.moonA = MOON_GLADE_ALPHA[moon];
     const dressed = this.tile !== null && dressSea(scene, this.tile, bounds); // 海の面と空の光の照り返しを 1 回の塗りで（模様の並びが見えないよう升の角ごとに曲げる）
     this.glow = scene.add.image(0, 0, TEXTURE_KEYS.dawnGlow).setScrollFactor(0).setOrigin(1, 0.5).setDepth(DAWN_GLOW_DEPTH).setVisible(false);

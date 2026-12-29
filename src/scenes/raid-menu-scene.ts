@@ -5,6 +5,7 @@
 // Title の「殴り込み」と結果の板の「編成へ」・一時停止の「出撃をやめる」から来る。出撃は選びを覚えて（systems/raid-storage の recordRaidChoice。1 回の setItem）新しい夜（seed は sortieSeed）で Raid へ。
 // 曲は Title と同じメニューの曲（戦闘では systems/raid-art が止める）。update は持たない（動くのは ui/raid-menu-chart の tween だけ）。
 import Phaser from 'phaser';
+import { dropMissionArt } from '../assets/mission-art';
 import { StoreArtQueue, dropStoreTextures } from '../assets/store-art-queue';
 import { pathPieces } from '../assets/store-path-paint';
 import { DEBUG_RAID_TIERS } from '../config/debug-raid';
@@ -99,6 +100,7 @@ export class RaidMenuScene extends Phaser.Scene {
   }
 
   create(): void {
+    dropMissionArt(this); // 前の任務の陸と礁と砲台の絵を下ろす（約 20 MB。v0.13.17）
     this.cameras.main.setZoom(RENDER_SCALE).centerOn(GAME_WIDTH / 2, GAME_HEIGHT / 2);
     this.data0 = getGameData(this.registry, REGISTRY_KEY_DATA);
     this.rules = validateRaid(this.data0);
