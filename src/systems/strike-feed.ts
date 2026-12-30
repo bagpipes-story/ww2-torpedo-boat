@@ -146,7 +146,6 @@ export class StrikeFeed {
         t.hitOf = d.spec.hitsToSink;
         t.hitX = x;
         t.hitY = y;
-        t.hitBig = 1;
       }
       if (d.sinking && this.sunk[i] === 0) {
         this.sunk[i] = 1;

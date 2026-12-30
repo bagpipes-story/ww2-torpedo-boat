@@ -11,6 +11,8 @@ const NO_FRAME: HudFrame = { w: 0, h: 0, u0: 0, v0: 0, u1: 0, v1: 0 };
 const COLON = NUM_CHARS.indexOf(':');
 /** 9 切りの角の大きさ（論理 px）と、絵の枠の辺 */
 const CUT = 12;
+/** 描ける数の限り */
+const NUM_LIMIT = 1e6;
 
 export class HudPen {
   private pen!: QuadSink;
@@ -114,8 +116,9 @@ export class HudPen {
     }
   }
 
-  /** 数字の幅（桁数から） */
+  /** 数字の幅（桁数から）。数でない・桁が多すぎる値は幅なし（num も描かない） */
   numWidth(size: number, n: number): number {
+    if (!(Math.abs(n) < NUM_LIMIT)) return 0;
     return this.digits(Math.abs(n)) * NUM_PX[size]! * NUM_ADVANCE;
   }
   private digits(n: number): number {
@@ -123,8 +126,9 @@ export class HudPen {
     for (let v = Math.floor(n); v >= 10; v = Math.floor(v / 10)) d++;
     return d;
   }
-  /** 整数を左端 x・真ん中 y から。戻りは右端の x */
+  /** 整数を左端 x・真ん中 y から。戻りは右端の x。数でない・負・大きすぎる値は描かない（描く途中の例外は画面ごと止まる） */
   num(size: number, n: number, x: number, y: number, tint: number, a = 1, k = 1): number {
+    if (!(n >= 0 && n < NUM_LIMIT)) return x;
     const adv = NUM_PX[size]! * NUM_ADVANCE * k;
     const d = this.digits(n);
     let v = Math.floor(n);

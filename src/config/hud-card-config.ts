@@ -4,8 +4,8 @@
 export const CARD = { x: 20, y: 12, w: 330, h: 137, rowB: 77, colW: 88 } as const;
 /** 上の段: 目の真ん中・字の左端・見つかり方と速さの境・速さの字の左端・題と数の真ん中の高さ・見失われる帯 */
 export const HERO = { eyeX: 49, eyeY: 44, x: 81, split: 218, speedX: 232, capY: 26.5, numY: 56.5, barY: 72.2, barW: 126, barH: 3.6, rainX: 206 } as const;
-/** 下の段の升: 字の左端 3 つ・題と数の真ん中の高さ・帯（上端・幅・高さ）・火災と機関の印（左端から） */
-export const TILE = { x: [32, 142, 252], capY: 89.5, numY: 114, barY: 129.5, barW: 88, barH: 5, signX: 79, sign2X: 55 } as const;
+/** 下の段の升: 字の左端 3 つ・題と数の真ん中の高さ・帯（上端・幅・高さ）・火災と機関の印（左端から）・失った乗員の右端（左端から）・帯の下の印の高さ（隊の艇） */
+export const TILE = { x: [32, 142, 252], capY: 89.5, numY: 114, barY: 129.5, barW: 88, barH: 5, signX: 79, sign2X: 55, right: 92, underY: 141.6 } as const;
 /** 右の列: 字の左端と真ん中・艦影の真ん中の高さ（数の時） */
 export const SIDE = { x: 361, w: 68, cx: 394, topY: 46 } as const;
 /** 史実・カスタムの小さい札（札の下の縁に付く） */
@@ -28,16 +28,18 @@ type CardWordStyle = keyof typeof CARD_WORD_STYLE;
 /** 語の鍵 → 作り（語そのものは下の CARD_WORDS_JA と i18n/en/hud-card の CARD_WORDS_EN） */
 export const CARD_WORDS = {
   stop: 'state', silent: 'state', cruise: 'state', full: 'state', seen: 'state', lit: 'state', flare: 'state', hidden: 'state',
-  range: 'cap', wave: 'cap', waveNone: 'state', waveDone: 'state', air: 'cap', airRadar: 'big',
-  hp: 'cap', hpShort: 'cap', crew: 'tag', fuel: 'cap', fuelTight: 'tag', fuelSlow: 'tag', fuelOut: 'tag', dawn: 'cap', raid: 'cap', rescue: 'cap',
+  range: 'cap', noShips: 'cap', wave: 'cap', waveNone: 'state', air: 'cap', airRadar: 'big',
+  hp: 'cap', hpShort: 'cap', fuel: 'cap', fuelTight: 'tag', fuelSlow: 'tag', fuelOut: 'tag', dawn: 'cap', raid: 'cap', rescue: 'cap',
   heat: 'cap', heatWarn: 'big', heatFinal: 'big', limp: 'cap', land: 'cap', landDone: 'big', landLost: 'big', flagHp: 'cap', escorts: 'cap',
+  doManual: 'cap', doAssault: 'cap', doStealth: 'cap', doDecoy: 'cap', doFlank: 'cap', doWave: 'cap', doAttack: 'cap', doLeave: 'cap',
   hist: 'tag', custom: 'tag', histCustom: 'tag', auto: 'knob',
 } as const satisfies Readonly<Record<string, CardWordStyle>>;
 export type CardWord = keyof typeof CARD_WORDS;
 export const CARD_WORDS_JA: Readonly<Record<CardWord, string>> = {
   stop: '停止', silent: '静音', cruise: '巡航', full: '全速', seen: '発見された！', lit: '照射中！', flare: '照明弾！', hidden: '煙幕の中',
-  range: '見つかる距離', wave: '次の波', waveNone: '波なし', waveDone: '確定', air: '空から見える', airRadar: 'レーダー',
-  hp: '艇 HP', hpShort: 'HP', crew: '乗員', fuel: '燃料', fuelTight: '帰投ぎりぎり', fuelSlow: '減速で帰投', fuelOut: '燃料切れ', dawn: '夜明け', raid: '空襲', rescue: '救助',
+  range: '見つかる距離', noShips: '狙う艦なし', wave: '次の波', waveNone: '波なし', air: '空から見える', airRadar: 'レーダー',
+  hp: '艇 HP', hpShort: 'HP', fuel: '燃料', fuelTight: '帰投ぎりぎり', fuelSlow: '減速で帰投', fuelOut: '燃料切れ', dawn: '夜明け', raid: '空襲', rescue: '救助',
   heat: '機関の熱', heatWarn: '過熱', heatFinal: '限界', limp: '不調', land: '揚陸', landDone: '完了', landLost: '沈没', flagHp: '旗艦', escorts: '護衛',
+  doManual: '操縦中', doAssault: '強襲', doStealth: '奇襲', doDecoy: '陽動', doFlank: '側面', doWave: '波状', doAttack: '雷撃', doLeave: '離脱',
   hist: '史実', custom: 'カスタム', histCustom: '史実・カスタム', auto: '自動',
 };

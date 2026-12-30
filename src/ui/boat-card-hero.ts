@@ -1,24 +1,28 @@
 // 艇の札の上の段（v0.13.20）: 見つかり方（目の印・題・見つかる距離）と速さ（速力帯・kt）。速さが距離を買う、を 1 目で。
 // 見つかった瞬間は升ごと赤く塗って 2.4 秒、その後は紺に戻して目・語・数だけ赤い（撃たれ続ける間に画面を赤く塗りつぶさない）。題は「発見された！」「照射中！」「照明弾！」「煙幕の中」に替わり、見失われる間は細い帯が縮む。
+// 見つかっていない間の目は速さの帯に従う: 停止・静音は閉じた目、巡航は半目、全速は見開いた目が速さと同じ橙＝「速いほど見つかる」が見える。敵が距離のそばなら琥珀。
+// 見つかったまま煙で線が切れている間は、赤い字と縮む帯のまま、印だけ赤い雲に（敵はまだ覚えている）。
 // jp_02 は空からの見え方（機の印）、jp_03 は次の波まで（見つかる距離の無い任務）。
 import { CARD, CARD_BRIGHT_S, CARD_RED_FADE_S, CARD_RED_OFF_S, CARD_RED_S, HERO, type CardWord } from '../config/hud-card-config';
 import { NUM_H, NUM_L } from '../config/hud-atlas-config';
-import { INK_AMBER, INK_DIM, INK_IVORY, INK_LUME, INK_ORANGE, INK_RED, INK_RED_DEEP, INK_SMOKE, INK_WHITE } from '../config/hud-ink-config';
+import { INK_AMBER, INK_IVORY, INK_LUME, INK_ORANGE, INK_RED, INK_RED_DEEP, INK_SMOKE, INK_WHITE } from '../config/hud-ink-config';
 import { cardKey } from '../assets/hud-glyphs';
 import type { HudFrame } from '../assets/hud-atlas-build';
 import {
-  AIR_HIDDEN, AIR_NONE, AIR_RADAR, STEALTH_AIR, STEALTH_CLEAR, STEALTH_FLARE, STEALTH_LIT, STEALTH_NEAR, STEALTH_SMOKE, WAVE_DONE, WAVE_NEXT, WAVE_NONE, WAVE_OFF, stealthHot, type HudView,
+  AIR_HIDDEN, AIR_NONE, AIR_RADAR, STEALTH_AIR, STEALTH_CLEAR, STEALTH_FLARE, STEALTH_LIT, STEALTH_NEAR, STEALTH_SEEN, STEALTH_SMOKE, WAVE_NEXT, WAVE_NONE, WAVE_OFF, stealthHot, type HudView,
 } from '../core/hud-view';
 import type { HudPen } from '../systems/hud-pen';
-import { Bright, cardBar, cardCap } from './boat-card-parts';
+import { Bright, cardBar, cardCap, cardDash } from './boat-card-parts';
 
 /** 赤く塗ってから次に塗るまで（見つかる・外れるを繰り返す間に点滅しない） */
 const REPAINT_S = 6;
 const RANGE_STEP_M = 50;
+/** 速力帯 → 札の色（帯の語と kt と、見つかっていない間の目と距離）: 全速だけ橙 */
+const BAND_INK = [INK_IVORY, INK_IVORY, INK_IVORY, INK_ORANGE] as const;
 
 export class CardHero {
   private readonly eyes: { shut: HudFrame; half: HudFrame; open: HudFrame; smoke: HudFrame; plane: HudFrame; radar: HudFrame; beam: HudFrame; flare: HudFrame; rain: HudFrame };
-  private readonly w: Record<'range' | 'seen' | 'lit' | 'flare' | 'hidden' | 'wave' | 'waveNone' | 'waveDone' | 'air' | 'airRadar', HudFrame>;
+  private readonly w: Record<'range' | 'seen' | 'lit' | 'flare' | 'hidden' | 'wave' | 'waveNone' | 'air' | 'airRadar' | 'noShips', HudFrame>;
   private readonly bands: readonly HudFrame[];
   private readonly m: HudFrame;
   private readonly kt: HudFrame;
@@ -32,7 +36,7 @@ export class CardHero {
     const f = (n: string): HudFrame => pen.frameOf(n);
     const w = (n: CardWord): HudFrame => pen.frameOf(cardKey(n));
     this.eyes = { shut: f('eyeShut'), half: f('eyeHalf'), open: f('eyeOpen'), smoke: f('smoke'), plane: f('plane'), radar: f('radar'), beam: f('beam'), flare: f('flare'), rain: f('rain') };
-    this.w = { range: w('range'), seen: w('seen'), lit: w('lit'), flare: w('flare'), hidden: w('hidden'), wave: w('wave'), waveNone: w('waveNone'), waveDone: w('waveDone'), air: w('air'), airRadar: w('airRadar') };
+    this.w = { range: w('range'), seen: w('seen'), lit: w('lit'), flare: w('flare'), hidden: w('hidden'), wave: w('wave'), waveNone: w('waveNone'), air: w('air'), airRadar: w('airRadar'), noShips: w('noShips') };
     this.bands = [w('stop'), w('silent'), w('cruise'), w('full')];
     this.m = pen.unitOf(NUM_L, 'm');
     this.kt = pen.unitOf(NUM_L, 'kt');
@@ -70,14 +74,19 @@ export class CardHero {
     const smoke = s === STEALTH_SMOKE;
     const near = s === STEALTH_NEAR;
     const clear = s === STEALTH_CLEAR || v.air === AIR_HIDDEN;
-    const icon = s === STEALTH_LIT ? eyes.beam : s === STEALTH_FLARE ? eyes.flare : radar ? eyes.radar : v.air !== AIR_NONE && !clear ? eyes.plane : hot ? eyes.open : near ? eyes.half : smoke ? eyes.smoke : eyes.shut;
-    const ink = hot ? (red > 0.5 ? INK_WHITE : INK_RED) : near ? INK_AMBER : smoke ? INK_SMOKE : INK_LUME;
+    const flying = v.air !== AIR_NONE;
+    const band = flying || clear ? 0 : v.band; // 空から見られる任務は機の印のまま・相手がいなければ目を閉じる
+    const icon = s === STEALTH_LIT ? eyes.beam : s === STEALTH_FLARE ? eyes.flare : radar ? eyes.radar : flying && !clear ? eyes.plane : smoke || (s === STEALTH_SEEN && v.smoked) ? eyes.smoke : hot || band === 3 ? eyes.open : near || band === 2 ? eyes.half : eyes.shut;
+    const calm = BAND_INK[band]!;
+    const ink = hot ? (red > 0.5 ? INK_WHITE : INK_RED) : near ? INK_AMBER : smoke ? INK_SMOKE : calm;
     const beat = hot && red <= 0.5 ? 0.86 + 0.14 * Math.sin(t * 5) : 1;
     p.img(icon, HERO.eyeX, HERO.eyeY, ink, clear ? 0.45 : hot ? beat : near || smoke ? 1 : this.rangeB.a, hot ? 1 : 0.92);
-    const word = !hot ? (smoke ? w.hidden : v.air !== AIR_NONE ? w.air : w.range) : s === STEALTH_LIT ? w.lit : s === STEALTH_FLARE ? w.flare : s === STEALTH_AIR && radar ? w.air : w.seen;
-    cardCap(p, word, HERO.x, HERO.capY, hot || smoke ? ink : near ? INK_AMBER : INK_LUME, hot || smoke ? 1 : clear ? 0.42 : near ? 0.95 : 0.7);
+    // 敵の艦隊がみな去った（夜明け）: 題を「狙う艦なし」に（追っていた人に、もう相手がいないと分かる）
+    const gone = s === STEALTH_CLEAR && v.tallyGone && !v.noBoat;
+    const word = !hot ? (gone ? w.noShips : smoke ? w.hidden : flying ? w.air : w.range) : s === STEALTH_LIT ? w.lit : s === STEALTH_FLARE ? w.flare : s === STEALTH_AIR && radar ? w.air : w.seen;
+    cardCap(p, word, HERO.x, HERO.capY, hot || smoke ? ink : near ? INK_AMBER : INK_LUME, hot || smoke ? 1 : gone ? 0.85 : clear ? 0.42 : near ? 0.95 : 0.7);
     if (clear || v.detectM <= 0) {
-      if (!hot) p.bar(HERO.x + 1, HERO.numY - 1, 22, 3, INK_DIM, 0.55); // 狙う艦がいない・止まっていて見えない
+      if (!hot) cardDash(p, HERO.x, HERO.numY); // 狙う艦がいない・止まっていて見えない
       return;
     }
     if (radar) { // レーダーに距離は無い（止まっていても映る）
@@ -85,7 +94,7 @@ export class CardHero {
       return;
     }
     const n = Math.round(v.detectM / RANGE_STEP_M) * RANGE_STEP_M;
-    const inkN = hot || near ? ink : INK_IVORY;
+    const inkN = hot || near ? ink : calm;
     const a = hot || near ? 1 : this.rangeB.a;
     const r = p.num(NUM_H, n, HERO.x, HERO.numY, inkN, a);
     p.img(this.m, r + this.m.w / 2 - 1, HERO.numY + 5, inkN, 0.72 * a);
@@ -93,26 +102,28 @@ export class CardHero {
     if (hot && s !== STEALTH_AIR && v.hold01 > 0.01 && v.hold01 < 0.995) cardBar(p, HERO.x, HERO.barY, HERO.barW, HERO.barH, v.hold01, red > 0.5 ? INK_WHITE : INK_RED, 1); // 見失われかけ
   }
 
-  /** 空襲下の退避（jp_03）: 次の波まで。10 秒を切れば赤 */
+  /** 空襲下の退避（jp_03）: 次の波まで。10 秒を切れば赤。空襲が去った後は当てはまる波が無いので横棒 */
   private wave(p: HudPen, t: number): void {
     const { v, w } = this;
     const on = v.waveState === WAVE_NEXT;
     const near = on && v.waveS <= 10;
     const ink = near ? INK_RED : INK_LUME;
     p.img(this.eyes.plane, HERO.eyeX, HERO.eyeY, ink, on ? (near ? 0.8 + 0.2 * Math.sin(t * 7) : 0.9) : 0.45, 0.86);
-    cardCap(p, w.wave, HERO.x, HERO.capY, ink, 0.72);
+    cardCap(p, w.wave, HERO.x, HERO.capY, ink, on || v.waveState === WAVE_NONE ? 0.72 : 0.42);
     if (on) p.clock(NUM_H, Math.max(0, Math.ceil(v.waveS)), HERO.x, HERO.numY, near ? INK_RED : INK_IVORY, near ? 1 : 0.9);
-    else if (v.waveState === WAVE_NONE || v.waveState === WAVE_DONE) cardCap(p, v.waveState === WAVE_DONE ? w.waveDone : w.waveNone, HERO.x, HERO.numY, INK_IVORY, 0.8);
+    else if (v.waveState === WAVE_NONE) cardCap(p, w.waveNone, HERO.x, HERO.numY, INK_IVORY, 0.8);
+    else cardDash(p, HERO.x, HERO.numY);
   }
 
-  /** 速力帯と kt。守る上限を超えている間は琥珀（赤は見つかった時と敵だけ。超えた輪は舵輪の面が赤くなる） */
+  /** 速力帯と kt（同じ色）。守る上限を超えている間は琥珀（赤は見つかった時と敵だけ。超えた輪は舵輪の面が赤くなる） */
   private speed(p: HudPen): void {
     const { v } = this;
-    const ink = v.band <= 1 ? INK_LUME : v.band === 2 ? INK_AMBER : INK_ORANGE;
-    const over = !Number.isNaN(v.limitKt) && v.speedKt > v.limitKt;
+    if (v.noBoat) return cardDash(p, HERO.speedX, HERO.numY);
+    const ink = BAND_INK[v.band]!;
     cardCap(p, this.bands[v.band]!, HERO.speedX, HERO.capY, ink, 1);
-    const a = over ? 1 : this.bandB.a;
-    const r = p.num(NUM_H, Math.max(0, Math.round(v.speedKt)), HERO.speedX, HERO.numY, over ? INK_AMBER : INK_IVORY, a);
-    p.img(this.kt, r + this.kt.w / 2, HERO.numY + 5, over ? INK_AMBER : INK_LUME, 0.72 * a);
+    const inkN = v.over ? INK_AMBER : ink;
+    const a = v.over ? 1 : this.bandB.a;
+    const r = p.num(NUM_H, Math.max(0, Math.round(v.speedKt)), HERO.speedX, HERO.numY, inkN, a);
+    p.img(this.kt, r + this.kt.w / 2, HERO.numY + 5, v.over ? INK_AMBER : INK_LUME, 0.72 * a);
   }
 }

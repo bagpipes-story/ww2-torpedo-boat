@@ -5,6 +5,8 @@ export const SEA_ENEMY = 1;
 export const SEA_FRIEND = 2;
 /** 海の上の字（隠れ場所の名・4 名 …）: 端の印だけがよける */
 export const SEA_LABEL = 3;
+/** 沿岸砲（絵は陸の上にいつも出ている） */
+export const SEA_BATTERY = 4;
 /** 覚える箱の数の上限 */
 const SEA_BOX_MAX = 48;
 

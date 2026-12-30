@@ -35,14 +35,15 @@ export interface HudTelemetry {
   sinkKind: number;
   /** 命中・撃沈の所（世界の m。印を爆発のそばに出す） */
   hitX: number; hitY: number; sinkX: number; sinkY: number;
-  /** 命中・撃沈の印の大きさ（1 大きい・0 小さい＝大発と、殴り込みでほかの隊が沈めた護衛） */
-  hitBig: number; sinkBig: number;
+  /** 撃沈の印の大きさ（1 大きい・0 小さい＝大発と、殴り込みでほかの隊が沈めた護衛） */
+  sinkBig: number;
   /** 走っている魚雷が狙った艦: 今も目で見えていて沈んでいない間だけ真、その世界の点 */
   aimOn: boolean; aimX: number; aimY: number;
   /** 自艇への砲弾・爆弾の命中の通し番号と、撃った側の方位（度。分からなければ NaN）。波・火・座礁は数えない */
   hurtSeq: number; hurtDeg: number;
+  /** 浅瀬の速さの上限を守り続ける間（一度警告が出てから、入って出るか、艇首がよそを向いて 3 秒たつまで。core/reef-watch） */
+  reef: boolean;
   /** 速力帯の境と全速（kt。舵輪の輪）・静音の上限 */
-  stopKt: number;
   silentKt: number;
   cruiseKt: number;
   maxKt: number;
@@ -51,7 +52,7 @@ export interface HudTelemetry {
 export function createHudTelemetry(): HudTelemetry {
   return {
     magLeft: 0, magMax: 0, reload01: NaN, douse01: 0, running: 0, runLeftS: NaN, fired: 0, litDeg: NaN, hold01: 0,
-    hitSeq: 0, hitKind: 0, hitN: 0, hitOf: 0, sinkSeq: 0, sinkKind: 0, hitX: 0, hitY: 0, sinkX: 0, sinkY: 0, hitBig: 1, sinkBig: 1, aimOn: false, aimX: 0, aimY: 0, hurtSeq: 0, hurtDeg: NaN, stopKt: 0, silentKt: 1, cruiseKt: 2, maxKt: 3,
+    hitSeq: 0, hitKind: 0, hitN: 0, hitOf: 0, sinkSeq: 0, sinkKind: 0, hitX: 0, hitY: 0, sinkX: 0, sinkY: 0, sinkBig: 1, aimOn: false, aimX: 0, aimY: 0, hurtSeq: 0, hurtDeg: NaN, reef: false, silentKt: 1, cruiseKt: 2, maxKt: 3,
   };
 }
 

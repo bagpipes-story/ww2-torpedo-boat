@@ -47,7 +47,6 @@ export class RaidStrikeFeed {
     t.hitOf = ship === RAID_FLAGSHIP ? of : 0;
     t.hitX = x;
     t.hitY = y;
-    t.hitBig = 1;
     this.ownShip = own ? ship : this.ownShip;
   }
   private ownShip = -1;

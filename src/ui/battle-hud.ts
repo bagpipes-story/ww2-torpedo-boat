@@ -16,6 +16,7 @@ import { HudLayer } from '../systems/hud-layer';
 import { PauseControl, type Cancelable } from '../systems/pause-control';
 import { VirtualStick } from '../systems/virtual-stick';
 import { BoatCard } from './boat-card';
+import { DialSea } from './dial-sea';
 import { HelmFace } from './helm-face';
 import { setMarkerHost, type MarkerHost } from './marker-host';
 import { PadPanel, type PadHas } from './pad-panel';
@@ -64,7 +65,7 @@ export class BattleHud {
     scene.registry.set(REGISTRY_KEY_HUD_VIEW, this.view);
     this.stick = new VirtualStick(scene, input);
     this.rings = layer.add(new RingFaces(pen));
-    this.helm = layer.add(new HelmFace(pen, this.view, this.stick));
+    this.helm = layer.add(new HelmFace(pen, this.view, this.stick, new DialSea(scene, this.view)));
     this.card = layer.add(new BoatCard(pen, this.view));
     this.pads = new PadPanel(scene, input, o.has, o.spread, this.view, o.onEmpty);
     this.weapons = layer.add(new WeaponFaces(pen, this.view, this.pads, o.spread));
@@ -122,6 +123,7 @@ export class BattleHud {
     this.pause.button.tick(dt * 1000);
     if (this.input.switchTap) this.stick.dropHold(); // 乗り換えで舵を持ち越さない（新しい隊がいきなり人の操縦になる）
     this.pads.update(dt);
+    view.gold01 = this.pads.cues.gold01; // 金の間はほかの琥珀の輪を沈める（ui/helm-ring・systems/boat-marks）
     this.helm.tick(dt);
     this.card.tick(dt);
     const hot = view.stealth >= 4;

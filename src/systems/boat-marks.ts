@@ -4,6 +4,7 @@
 import type Phaser from 'phaser';
 import { RENDER_SCALE } from '../config/game-config';
 import { FX_DEPTH } from '../config/fx-depth-config';
+import { GOLD_DIM } from '../config/hud-dial-config';
 import { INK_AMBER, INK_BLUE, INK_LUME, INK_RED, INK_SMOKE } from '../config/hud-ink-config';
 import type { HudFrame } from '../assets/hud-atlas-build';
 import { REGISTRY_KEY_AIM, type AimView } from '../core/aim-view';
@@ -57,6 +58,7 @@ export class BoatMarks {
   private wasHot = false;
   private spotS = 0;
   private spotGapS = 0;
+  private seat = NaN;
   private home01 = 0;
   private homeA = 1;
   private shownR = 0;
@@ -89,11 +91,12 @@ export class BoatMarks {
     const v = this.view;
     this.litS = Math.max(0, this.litS - dt);
     const lit = v !== null && v.stealth === STEALTH_LIT;
+    const hot = v !== null && stealthHot(v.stealth);
+    if (v !== null && v.seat !== this.seat) this.board(v, hot, lit);
     if (lit && !this.wasLit) this.litS = 1.2;
     this.wasLit = lit;
     this.spotS = Math.max(0, this.spotS - dt);
     this.spotGapS -= dt;
-    const hot = v !== null && stealthHot(v.stealth);
     if (hot && !this.wasHot && this.spotGapS <= 0) {
       this.spotS = SPOT.s;
       this.spotGapS = this.src.raid ? SPOT.raidGapS : SPOT.gapS;
@@ -106,6 +109,17 @@ export class BoatMarks {
     this.homeA += ((under ? 0 : 1) - this.homeA) * Math.min(1, dt * 7);
     // 速力の段が替わると、輪がなめらかに広がる・縮む
     if (v !== null) this.shownR = this.shownR <= 0 || v.detectM <= 0 ? v.detectM : this.shownR + (v.detectM - this.shownR) * Math.min(1, dt * 5);
+  }
+
+  /** 別の艇に乗った（［切替］・隊長艇の交代）: その艇の今の様子から始める＝もう見つかっている隊へ替えても「今見つかった」と言わない・前の艇の輪と弧を持ち越さない */
+  private board(v: HudView, hot: boolean, lit: boolean): void {
+    if (!Number.isNaN(this.seat)) {
+      this.wasHot = hot;
+      this.wasLit = lit;
+      this.spotS = this.litS = this.hurtS = 0;
+      this.shownR = v.detectM;
+    }
+    this.seat = v.seat;
   }
 
   private drawSea(p: HudPen): void {
@@ -132,12 +146,14 @@ export class BoatMarks {
     const n = Math.max(12, Math.min(72, Math.round((2 * Math.PI * Rpx) / (near ? 44 : 40))));
     const step = 360 / n;
     const ink = near ? INK_AMBER : s === STEALTH_SMOKE ? INK_SMOKE : INK_LUME;
-    const a = (near ? 0.9 : 0.42) * fade;
+    // 今撃てる（魚雷の盤が金の）間は、琥珀の輪を沈める＝目を引く金は 1 つだけ
+    const calm = near ? 1 - GOLD_DIM * v.gold01 : 1;
+    const a = (near ? 0.9 * calm : 0.42) * fade;
     for (let i = 0; i < n; i++) p.arc(x, y, R, (near ? 3 : 2) * px, i * step, i * step + step * (near ? 0.7 : 0.46), ink, a);
     if (near && !Number.isNaN(v.enemyDeg)) {
       // 見えている敵の側だけ濃く（どちらから見つかりそうか）
-      p.arc(x, y, R, 16 * px, v.enemyDeg - 26, v.enemyDeg, INK_AMBER, 0, 0.6 * fade, true);
-      p.arc(x, y, R, 16 * px, v.enemyDeg, v.enemyDeg + 26, INK_AMBER, 0.6 * fade, 0, true);
+      p.arc(x, y, R, 16 * px, v.enemyDeg - 26, v.enemyDeg, INK_AMBER, 0, 0.6 * calm * fade, true);
+      p.arc(x, y, R, 16 * px, v.enemyDeg, v.enemyDeg + 26, INK_AMBER, 0.6 * calm * fade, 0, true);
     }
   }
 

@@ -52,21 +52,36 @@ export const WAVE_NEXT = 1;
 export const WAVE_NONE = 2;
 export const WAVE_DONE = 3;
 
+/** 乗っている隊が今している事（殴り込みだけ）: 無し・人が舵を取っている・役（強襲・奇襲・陽動・側面・波状）・雷撃・離脱。札の語は ui/boat-card-tiles */
+export const DOING_NONE = 0;
+export const DOING_MANUAL = 1;
+export const DOING_ASSAULT = 2;
+export const DOING_STEALTH = 3;
+export const DOING_DECOY = 4;
+export const DOING_FLANK = 5;
+export const DOING_WAVE = 6;
+export const DOING_ATTACK = 7;
+export const DOING_WITHDRAW = 8;
+
 /** ［切替］の先: 隊の番号（0 始まり）・自動へ・無い */
 export const SWITCH_AUTO = 100;
 export const SWITCH_NONE = -1;
 
 export interface HudView {
   // 舵輪
-  headingDeg: number; speedKt: number; stopKt: number; silentKt: number; cruiseKt: number; maxKt: number; band: number; silentOn: boolean;
+  headingDeg: number; speedKt: number; silentKt: number; cruiseKt: number; maxKt: number; band: number; silentOn: boolean;
   /** 今守る速さの上限 kt（暴風・浅瀬・機の目・機関。無ければ NaN）と、曲がれの合図 */
   limitKt: number; turn: number; turnDeg: number;
+  /** その上限を超えている（浅瀬の中だけは 1 kt 手前から＝超えた瞬間に座礁するので、気づける間を置く） */
+  over: boolean;
   /** 命じている速さ（0〜1。静音の間はいっぱい＝静音の上限）と、方針（自動）が舵を取っている（殴り込みの、まだ手を触れていない隊） */
   order01: number; autoHelm: boolean;
   /** 縁の輪の印の方位（度。出さなければ NaN）: 帰投・見えている敵・レーダー・機・照らす光 */
   homeDeg: number; enemyDeg: number; radarDeg: number; planeDeg: number; litDeg: number;
   // 見つかり方
   stealth: StealthState; detectM: number; rain: boolean; hold01: number;
+  /** 一番近い艦との線が煙で遮られている（見つかったままの間も真＝札は赤い字のまま、印だけ雲に替わる） */
+  smoked: boolean;
   /** 次の波まで秒と段（jp_03 だけ）・空からの見え方（jp_02 だけ） */
   waveS: number; waveState: number; air: number;
   // 左上の札
@@ -83,30 +98,38 @@ export interface HudView {
   /** 隊の 3 隻の HP（jp_03 だけ。沈んだ艇は −1。隊の無い任務は hasSquadHp が偽） */
   hasSquadHp: boolean; readonly squadHp: Float64Array;
   // 右の盤
-  tubes: number; aboard: number; torpOk: boolean; salvoOut: number; running: number; runLeftS: number;
+  tubes: number; aboard: number; torpOk: boolean;
+  /** 魚雷の盤の金（今撃て）の濃さ 0〜1（ui/battle-hud が ui/pad-cues から写す）: 金の間はほかの琥珀の輪を沈める */
+  gold01: number;
   gunOk: boolean; magLeft: number; magMax: number; reload01: number; reloadN: number; firing: boolean;
   smokeLeftS: number; smokeTotalS: number; smokeCoolS: number; smokeCoolTotalS: number;
   douse01: number; identifyOn: boolean; identifyLeftS: number; identifyTotalS: number; nextSquad: number;
   /** 帰る段（呼びかけが立った） */
-  goHome: boolean; homeM: number;
+  goHome: boolean;
   /** 自艇のそばに出ている命令の板の側: −1 上・1 下・0 無し（家への山形が板の裏を流れない） */
   plateV: number;
   /** 赤い命令の板が出ている（赤く叫ぶのは一度に 1 つ＝舵輪の赤い輪は細く引く） */
   plateRed: boolean;
+  /** 「撃沈！」の印が出た回の通し番号（ui/battle-hud が印から写す。増えた時に札の艦影へ金の線を引く）。NaN なら待たずに引く */
+  strikeBeat: number;
   // 殴り込みだけ（任務は 0・−1）
   /** 乗っている艇が替わった印（切替・交代で値が変わる。HP・乗員の減りを前の艇と比べない） */
   seat: number;
+  /** 乗れる隊がもう無い（味方の艦がまだ戦っている夜）: 札の HP と速さは「—」、舵輪は艇首と輪を出さない、煙幕の盤は眠る */
+  noBoat: boolean;
+  /** 乗っている隊が今している事（DOING_*） */
+  doing: number;
   squadBoats: number; squadMax: number; squadNo: number; flagHits: number; flagOf: number;
 }
 
 export function createHudView(): HudView {
   return {
-    headingDeg: 0, speedKt: 0, stopKt: 0.5, silentKt: 18, cruiseKt: 30, maxKt: 39, band: 0, silentOn: false, limitKt: NaN, turn: TURN_NONE, turnDeg: 0, order01: 0, autoHelm: false,
-    homeDeg: NaN, enemyDeg: NaN, radarDeg: NaN, planeDeg: NaN, litDeg: NaN, stealth: STEALTH_SAFE, detectM: 0, rain: false, hold01: 0, waveS: NaN, waveState: WAVE_OFF, air: AIR_NONE,
+    headingDeg: 0, speedKt: 0, silentKt: 18, cruiseKt: 30, maxKt: 39, band: 0, silentOn: false, limitKt: NaN, over: false, turn: TURN_NONE, turnDeg: 0, order01: 0, autoHelm: false,
+    homeDeg: NaN, enemyDeg: NaN, radarDeg: NaN, planeDeg: NaN, litDeg: NaN, stealth: STEALTH_SAFE, detectM: 0, rain: false, hold01: 0, smoked: false, waveS: NaN, waveState: WAVE_OFF, air: AIR_NONE,
     clockKind: CLOCK_DAWN, clockS: 0, clockPast: false, clock01: 0, clockHot: false, hp: 0, hpMax: 1, crew: 0, fire: false, engine: false, fuel01: 1, fuelNeed01: 0, fuelWarn: false, hasFuel: true,
-    heat01: NaN, heatStage: 0, land: LAND_NONE, land01: 0, landS: 0, limpS: 0, tally: TALLY_NONE, tallyOf: 0, tallySunk: 0, tallyTransport: 0, tallyGone: false, hasSquadHp: false, squadHp: new Float64Array(3), tubes: 0, aboard: 0, torpOk: false, salvoOut: 0, running: 0, runLeftS: NaN, gunOk: true, magLeft: 0, magMax: 0, reload01: NaN, reloadN: 0, firing: false,
+    heat01: NaN, heatStage: 0, land: LAND_NONE, land01: 0, landS: 0, limpS: 0, tally: TALLY_NONE, tallyOf: 0, tallySunk: 0, tallyTransport: 0, tallyGone: false, hasSquadHp: false, squadHp: new Float64Array(3), tubes: 0, aboard: 0, torpOk: false, gold01: 0, gunOk: true, magLeft: 0, magMax: 0, reload01: NaN, reloadN: 0, firing: false,
     smokeLeftS: 0, smokeTotalS: 1, smokeCoolS: 0, smokeCoolTotalS: 1, douse01: 0, identifyOn: false, identifyLeftS: 0, identifyTotalS: 5, nextSquad: SWITCH_NONE,
-    goHome: false, homeM: 0, plateV: 0, plateRed: false, seat: 0, squadBoats: 0, squadMax: 0, squadNo: -1, flagHits: 0, flagOf: 0,
+    goHome: false, plateV: 0, plateRed: false, strikeBeat: NaN, seat: 0, noBoat: false, doing: DOING_NONE, squadBoats: 0, squadMax: 0, squadNo: -1, flagHits: 0, flagOf: 0,
   };
 }
 

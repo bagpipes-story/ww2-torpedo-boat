@@ -2,6 +2,8 @@
 import type { MagazineParams, MagazineState } from '../core/magazine';
 import { bearingDeg, createHudTelemetry, type HudTelemetry } from '../core/hud-telemetry';
 import type { BoatTelemetry } from '../core/boat-telemetry';
+import { ReefWatch } from '../core/reef-watch';
+import { SHALLOW_NONE, distanceToShallowsM } from '../core/shallows';
 import { mpsToKt } from '../core/units';
 import type { MissionWorld } from './mission-world';
 import { StrikeFeed } from './strike-feed';
@@ -11,15 +13,19 @@ export class HudTelemetryFeed {
   /** 命中・撃沈・狙った艦・自艇の被弾（systems/strike-feed） */
   readonly strikes: StrikeFeed;
   private readonly magP: MagazineParams | null;
+  private readonly reef = new ReefWatch();
+  /** 浅瀬の警告が一番早く出る m（全速で warn_lookahead_s 秒ぶん）と、前に見た世界の秒 */
+  private readonly reefKeepM: number;
+  private stepS = 0;
 
   constructor(private readonly w: MissionWorld) {
     this.strikes = new StrikeFeed(w, this.t);
     this.magP = w.hunt?.g.magazine ?? w.pts?.gun?.g.magazine ?? w.arms?.magazineParams ?? null;
     const t = this.t;
-    t.stopKt = mpsToKt(w.params.stopMaxMps);
     t.silentKt = mpsToKt(w.params.silentMaxMps);
     t.cruiseKt = mpsToKt(w.params.cruiseMaxMps);
     t.maxKt = mpsToKt(w.params.speedMaxMps);
+    this.reefKeepM = w.params.speedMaxMps * w.setup.timeScale * w.setup.grounding.warnLookaheadS;
   }
 
   /** いま使っている弾倉（主兵装の砲か、艦と機への新しい道） */
@@ -38,8 +44,18 @@ export class HudTelemetryFeed {
     t.douse01 = b.onFire && b.extinguishHoldS > 0 ? Math.min(1, w.extinguishHeldS / b.extinguishHoldS) : 0;
     this.strikes.refresh(b);
     this.lookers(b);
+    this.reefs(b);
   }
 
+  /** 一度警告の出た浅瀬の上限を、抜けるか離れるまで覚える（core/reef-watch） */
+  private reefs(b: BoatTelemetry): void {
+    const { w, t, reef } = this;
+    const dt = Math.max(0, w.stepTimeS - this.stepS);
+    this.stepS = w.stepTimeS;
+    const s = w.boat.state;
+    const ahead = b.shallowState === SHALLOW_NONE && reef.on ? distanceToShallowsM(w.setup.mission.shallows, s.x, s.y, s.headingDeg) : 0;
+    t.reef = reef.step(b.shallowState, ahead, this.reefKeepM, dt);
+  }
 
   /** 照らしている艦の方位と、見失うまでの残り */
   private lookers(b: BoatTelemetry): void {

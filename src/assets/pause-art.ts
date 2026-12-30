@@ -96,7 +96,7 @@ export function paintContacts(c: Ctx, v: ChartView, list: readonly PauseContact[
       c.beginPath();
       c.arc(x, y, 5, 0, TAU);
       c.lineWidth = 2.4;
-      c.strokeStyle = rgba(PAUSE_COLOR.fuel, 1);
+      c.strokeStyle = rgba(PAUSE_COLOR.rescue, 1);
       c.stroke();
       continue;
     }

@@ -8,6 +8,7 @@ import type { HudView } from '../core/hud-view';
 import type { HudFrame } from '../assets/hud-atlas-build';
 import type { MarksSource } from './boat-marks';
 import type { HudPen } from './hud-pen';
+import { drawReticle } from './reticle';
 
 /** 線の長さ m・武装の前の 100 m・目盛りの間 m */
 const AIM = { armM: 100, len: 1300, tick: 200, bowM: 14 } as const;
@@ -46,19 +47,7 @@ export class TorpedoMarks {
     const live = v.aboard > 0 && v.torpOk;
     const want = live && lock ? 1 : 0;
     this.lock01 += (want - this.lock01) * 0.25;
-    const k = this.lock01;
-    const a = live ? 0.8 + 0.2 * k : 0.35;
-    const ink = live ? INK_GOLD : INK_DIM;
-    if (k > 0.02) p.arc(x, y, 14 * px, 18 * px, 0, 360, ink, 0.45 * k, undefined, true);
-    p.arc(x, y, 14 * px, (1.8 + 1.2 * k) * px, 0, 360, ink, a);
-    p.arc(x, y, 1.6 * px, 3.2 * px, 0, 360, ink, a);
-    const r0 = (23 - 5 * k) * px;
-    const r1 = (33 - 9 * k) * px;
-    for (let i = 0; i < 4; i++) {
-      const s = i === 1 ? 1 : i === 3 ? -1 : 0;
-      const c = i === 0 ? -1 : i === 2 ? 1 : 0;
-      p.line(x + s * r0, y + c * r0, x + s * r1, y + c * r1, (2.4 + k) * px, ink, a);
-    }
+    drawReticle(p, x, y, px, live, this.lock01);
   }
 
   /** 離せば出る線: 艇首から本数ぶん。武装の前の 100 m は点線、その先は薄れていく線と 200 m おきの目盛り */

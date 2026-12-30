@@ -13,9 +13,10 @@ import {
 } from '../core/hud-view';
 import type { BoatTelemetry } from '../core/boat-telemetry';
 import type { SpeedStep } from '../core/boat-motion';
-import { SHALLOW_NONE } from '../core/shallows';
+import { SHALLOW_INSIDE, SHALLOW_NONE } from '../core/shallows';
 import { STORM_INSIDE, STORM_NEAR } from '../core/storm';
 import { mpsToKt } from '../core/units';
+import { SHALLOW_SPEED_WARN_MARGIN_KT } from '../config/hunt-config';
 import { planeApproaching } from './hud-lines';
 import { landingLeftS } from './landing-lines';
 import { PATROL_STATUS_DAWN, PATROL_STATUS_HIDDEN, PATROL_STATUS_HULL, PATROL_STATUS_RADAR, PATROL_STATUS_SORTIE, patrolStatusOf } from './patrol-lines';
@@ -40,12 +41,12 @@ export function writeMissionView(v: HudView, t: BoatTelemetry, s: MissionViewSet
   const h = t.hud!;
   v.headingDeg = t.headingDeg;
   v.speedKt = mpsToKt(t.speedMps);
-  v.stopKt = h.stopKt;
   v.silentKt = h.silentKt;
   v.cruiseKt = h.cruiseKt;
   v.maxKt = h.maxKt;
   v.band = BAND[t.targetStep];
   v.limitKt = limitOf(t);
+  v.over = overLimit(t, v);
   v.homeDeg = t.evac.enabled || t.atHome ? NaN : bearingDeg(t.homeDx, t.homeDy);
   v.enemyDeg = t.enemySighted ? bearingDeg(t.enemyDx, t.enemyDy) : NaN;
   v.planeDeg = Number.isNaN(t.planeDx) ? NaN : bearingDeg(t.planeDx, t.planeDy);
@@ -89,8 +90,7 @@ export function writeMissionView(v: HudView, t: BoatTelemetry, s: MissionViewSet
   v.tubes = s.tubes;
   v.aboard = a.torpedoesAboard;
   v.torpOk = a.torpedoUsable;
-  v.running = h.running;
-  v.runLeftS = h.runLeftS;
+  v.gunOk = t.hp > 0;
   v.magLeft = h.magLeft;
   v.magMax = h.magMax;
   v.reload01 = h.reload01;
@@ -105,23 +105,28 @@ export function writeMissionView(v: HudView, t: BoatTelemetry, s: MissionViewSet
   v.identifyLeftS = t.friendlyPhase === FF_CHALLENGE ? t.friendlyLeftS : 0;
   v.identifyTotalS = s.identifyTotalS;
   v.nextSquad = t.evac.enabled ? t.evac.nextSwitch : SWITCH_NONE;
-  v.goHome = t.callFlags !== 0 && !t.atHome && !t.evac.enabled;
-  v.homeM = t.homeEdgeM;
+  v.goHome = t.callFlags !== 0 && !t.fuelEmpty && !t.atHome && !t.evac.enabled; // 燃料切れの漂流では急かさない（帰れない）
 }
 
-/** 今守る速さの上限（近い・中の物だけ。いちばん低い物） */
+/** 機の「減速」を舵輪に出す近さ m。遠い機や、艦に見つかっている間（逃げる方が先）は、上の 1 行の琥珀だけ */
+export const PLANE_SLOW_M = 3000;
+/** 今守る速さの上限（近い・中の物だけ。いちばん低い物。浅瀬は一度警告が出たら抜けるか離れるまで＝core/reef-watch） */
 function limitOf(t: BoatTelemetry): number {
   let k = Infinity;
   if (t.stormState === STORM_NEAR || t.stormState === STORM_INSIDE) k = Math.min(k, t.stormSafeKt);
-  if (t.shallowState !== SHALLOW_NONE) k = Math.min(k, t.shallowSafeKt);
-  if (planeApproaching(t) && t.planeWake) k = Math.min(k, t.planeWakeKt);
+  if (t.shallowState !== SHALLOW_NONE || t.hud!.reef) k = Math.min(k, t.shallowSafeKt);
+  if (planeApproaching(t) && t.planeWake && t.planeDistM <= PLANE_SLOW_M && !t.playerDetected && !t.illuminated) k = Math.min(k, t.planeWakeKt);
   if (t.gunMission && t.gunStatus === GUN_FIRING && t.gunFast) k = Math.min(k, t.gunSteadyKt); // 速すぎて当たらない
   if (t.engine.on && t.engine.stage === ENGINE_FINAL && t.hud) k = Math.min(k, t.hud.cruiseKt);
   return k === Infinity ? NaN : k;
 }
+/** 上限を超えている。浅瀬の中だけは 1 kt 手前から（超えた瞬間に座礁する＝超えてからでは遅い） */
+const overLimit = (t: BoatTelemetry, v: HudView): boolean => v.speedKt > v.limitKt || (t.shallowState === SHALLOW_INSIDE && Math.round(v.speedKt) >= t.shallowSafeKt - SHALLOW_SPEED_WARN_MARGIN_KT);
 
+/** 見つかり方の段。見つかっている間は、煙で線が切れても「見つかった」のまま（敵は 8 秒覚えている・弾もまだ落ちてくる）＝煙は印（smoked）だけ。灰の「煙幕の中」は見つかっていない時だけ。殴り込みと同じ順 */
 function writeStealth(v: HudView, t: BoatTelemetry): void {
   v.detectM = t.detectRangeM;
+  v.smoked = t.hiddenBySmoke;
   const pst = patrolStatusOf(t.patrol, t.targetStep, t.dawn.reached && t.dawn.strikeEnabled);
   v.air = pst >= 0 ? airOf(pst) : AIR_NONE;
   if (t.evac.enabled) {
@@ -138,8 +143,8 @@ function writeStealth(v: HudView, t: BoatTelemetry): void {
     v.detectM = 0;
   } else if (t.illuminated && !t.hiddenBySmoke) v.stealth = t.starLit ? STEALTH_FLARE : STEALTH_LIT;
   else if (t.starLit) v.stealth = STEALTH_FLARE;
-  else if (t.hiddenBySmoke) v.stealth = STEALTH_SMOKE;
   else if (t.playerDetected) v.stealth = STEALTH_SEEN;
+  else if (t.hiddenBySmoke) v.stealth = STEALTH_SMOKE;
   else if (t.enemySighted && t.enemyDx * t.enemyDx + t.enemyDy * t.enemyDy < (t.detectRangeM * STEALTH_NEAR_RATIO) ** 2) v.stealth = STEALTH_NEAR;
   else v.stealth = STEALTH_SAFE;
 }

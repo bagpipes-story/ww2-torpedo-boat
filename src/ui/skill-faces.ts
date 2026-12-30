@@ -101,6 +101,7 @@ export class SkillFaces implements HudDrawable {
 
   private smoke(p: HudPen, x: number, y: number, k: number): void {
     const { v, panel } = this;
+    if (v.noBoat) return this.asleep(p, 'smoke', x, y, k); // 乗れる隊が無い
     const laying = v.smokeLeftS > 0;
     const cooling = !laying && v.smokeCoolS > 0;
     if (panel.cues.denyS > 0 && (laying || cooling)) this.denied(p, y, laying ? v.smokeLeftS : v.smokeCoolS, panel.cues.denyS);
