@@ -5,6 +5,7 @@ import { DIAL_X, DIAL_Y, PAD_FAN, PAD_GUN, PAD_SKILL, PAD_TORPEDO } from '../con
 import { DEPTH, GAME_WIDTH } from '../config/game-config';
 import { RAID_END_CAM, RAID_END_HUD_FADE_S } from '../config/raid-end-config';
 import { REGISTRY_KEY_AIM } from '../core/aim-view';
+import { HomeGate } from '../core/home-call';
 import { createHudView, type HudView } from '../core/hud-view';
 import type { HudTelemetry } from '../core/hud-telemetry';
 import type { InputState } from '../core/input-state';
@@ -64,6 +65,8 @@ export class BattleHud {
   private fading = false;
   /** 前のフレームの乗っている隊（替わったら、前の隊で始めた押しを捨てる） */
   private squadSeen = -2;
+  /** 帰る段は、命中と撃沈の大きい印が消えてから */
+  private readonly homeGate = new HomeGate();
 
   constructor(private readonly scene: Phaser.Scene, private readonly input: InputState, o: BattleHudOptions) {
     const layer = (this.layer = new HudLayer(scene, DEPTH.hud - 1));
@@ -134,6 +137,8 @@ export class BattleHud {
     }
     const { view } = this;
     this.calm.step(view, dt);
+    view.goHome = this.homeGate.step(view.goHome, this.sea.stamp.busy, dt);
+    view.strikeBeat = this.sea.stamp.beats;
     view.silentOn = this.input.silentOn;
     view.order01 = this.stick.order01;
     this.host.t += dt;

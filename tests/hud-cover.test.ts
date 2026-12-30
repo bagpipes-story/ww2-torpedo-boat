@@ -101,3 +101,17 @@ describe('systems/view-labels', () => {
     expect(boat.drawn().y).toBe(640);
   });
 });
+
+describe('隊の番号と輪（config/view-config の ringNumberPx）', () => {
+  it('どの引き・寄りでも、輪の線が番号の字に掛からない（輪のすぐ上か、輪の中）', async () => {
+    const { ringNumberPx } = (await import(/* @vite-ignore */ ['..', 'src', 'config', 'view-config'].join('/'))) as { ringNumberPx(r: number, base: number, px: number): number };
+    for (const [ringM, base, px] of [[55, 30, 22], [50, 30, 26], [59, 30, 26]] as const) for (let z = 0.3; z < 2.4; z += 0.05) {
+      const r = ringM * z;
+      const foot = ringNumberPx(r, base, px);
+      expect(foot >= r || foot + px * 1.2 < r, `${ringM} ${z.toFixed(2)}`).toBe(true);
+      expect(foot).toBeLessThan(67);
+    }
+    expect(ringNumberPx(0, 30, 22)).toBe(30); // 輪の無い隊は今までの所
+    expect(ringNumberPx(55 * 0.75, 30, 22)).toBeCloseTo(42.25);
+  });
+});

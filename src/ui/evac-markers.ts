@@ -15,7 +15,7 @@ import {
   EVAC_SHELTER_RING_ALPHA, EVAC_SHELTER_TINT, EVAC_TARGET_ALPHA_MAX, EVAC_TARGET_ALPHA_MIN, EVAC_TARGET_PULSE_HZ, EVAC_TARGET_TINT,
 } from '../config/evac-config';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
-import { VIEW_FIXED_NAME, VIEW_SLIDE_NAME, viewRingFade } from '../config/view-config';
+import { VIEW_FIXED_NAME, VIEW_SLIDE_NAME, ringNumberPx, viewRingFade } from '../config/view-config';
 import { HOME_COLOR_TEXT, HOME_MARKER_DISTANCE_STEP_M, PLANE_DISTANCE_STEP_M, hudMarkStyle, hudTextStyle } from '../config/ui-config';
 import type { BoatTelemetry } from '../core/boat-motion';
 import { G_FOUND, G_GONE, G_HAULING, SHELTER_CAVE, SHELTER_COVER } from '../core/evac-data';
@@ -112,7 +112,6 @@ export class EvacMarks {
     }
     // 隊の番号・狙われた隊の赤い輪・見つかった陰
     const pulse = EVAC_TARGET_ALPHA_MIN + (EVAC_TARGET_ALPHA_MAX - EVAC_TARGET_ALPHA_MIN) * (0.5 + 0.5 * Math.cos(2 * Math.PI * EVAC_TARGET_PULSE_HZ * nowS));
-    const off = EVAC_NUMBER_OFFSET_PX / zoom;
     for (let gi = 0; gi < sq.groups.length; gi++) {
       const g = sq.groups[gi]!;
       const lead = evacLeader(g);
@@ -124,7 +123,8 @@ export class EvacMarks {
         this.lastLook[gi] = look;
         tx.setText(g.phase === G_GONE ? '×' : String(gi + 1)).setColor(EVAC_NUMBER_COLORS[look & 7]!).setFontStyle(gi === sq.control ? 'bold' : '');
       }
-      tx.setPosition(at.x, at.y - off);
+      const ringM = targeted ? EVAC_GROUP_RING_M * TARGET_RING_K : gi === sq.control ? EVAC_GROUP_RING_M : 0;
+      tx.setPosition(at.x, at.y - ringNumberPx(ringM * zoom, EVAC_NUMBER_OFFSET_PX, EVAC_NUMBER_PX) / zoom); // 輪の線が番号に掛からない
       const ring = this.targetRings[gi]!;
       if ((targeted ? 1 : 0) !== this.lastTarget[gi]) {
         this.lastTarget[gi] = targeted ? 1 : 0;

@@ -15,32 +15,45 @@ const NAME_FONT = 'Menlo, Consolas, monospace';
 
 const em = (s: string): number => [...s].reduce((w, ch) => w + (ch.charCodeAt(0) > 0x2000 ? 1 : 0.68), 0);
 
+/** 全角の「！」は枠の両脇が空いていて、字から離れて見える: 前の字へこの em だけ寄せる */
+const BANG_IN = 0.3;
+const bang = (s: string): number => (s.endsWith('！') ? 1 : 0);
+
 /** 斜めの太い字。hot は撃沈（大きく熱い色） */
 function word(name: string, text: string, px: number, hot: boolean): HudPart {
+  const main = text.slice(0, text.length - bang(text));
   return {
-    name, w: Math.ceil(em(text) * px * 1.04 + px * 0.5 + 18), h: Math.ceil(px * 1.42),
+    name, w: Math.ceil((em(text) - bang(text) * BANG_IN) * px * 1.04 + px * 0.5 + 18), h: Math.ceil(px * 1.42),
     draw: (c) => {
       c.save();
       c.transform(1, 0, -0.14, 1, 0, 0);
       c.font = `900 ${px}px ${FONT}`;
-      c.textAlign = 'center';
+      c.textAlign = 'left';
       c.textBaseline = 'middle';
       c.lineJoin = 'round';
+      const y = px * 0.03;
+      const wide = c.measureText(main).width;
+      const x = -(wide + bang(text) * (1 - BANG_IN) * px) / 2;
+      /** 字と「！」を同じ仕方で（縁 → 面の順に両方。「！」の縁が前の字の面に乗らない） */
+      const both = (f: (s: string, x: number) => void): void => {
+        f(main, x);
+        if (bang(text)) f('！', x + wide - BANG_IN * px);
+      };
       c.shadowColor = 'rgba(0,3,10,0.64)';
       c.shadowBlur = 7;
       c.shadowOffsetY = 3;
       c.strokeStyle = '#1c0f02';
       c.lineWidth = px * 0.17;
-      c.strokeText(text, 0, px * 0.03);
+      both((s, at) => c.strokeText(s, at, y));
       c.shadowColor = 'rgba(0,0,0,0)';
       c.strokeStyle = hot ? '#fff1cf' : '#ffe9bd';
       c.lineWidth = px * 0.05; // 画数の多い「撃」がつぶれない太さ
-      c.strokeText(text, 0, px * 0.03);
+      both((s, at) => c.strokeText(s, at, y));
       const g = c.createLinearGradient(0, -px * 0.5, 0, px * 0.5);
       const stops = hot ? ([[0, '#fff0bd'], [0.42, '#ffc546'], [0.58, '#ff9d26'], [1, '#e2601a']] as const) : ([[0, '#fff8df'], [0.45, '#ffd667'], [1, '#eea233']] as const);
       for (const [t, v] of stops) g.addColorStop(t, v);
       c.fillStyle = g;
-      c.fillText(text, 0, px * 0.03);
+      both((s, at) => c.fillText(s, at, y));
       c.restore();
     },
   };

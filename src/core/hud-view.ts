@@ -93,6 +93,8 @@ export interface HudView {
   plateV: number;
   /** 赤い命令の板が出ている（赤く叫ぶのは一度に 1 つ＝舵輪の赤い輪は細く引く） */
   plateRed: boolean;
+  /** 「撃沈！」の印が出た回の通し番号（ui/battle-hud が印から写す。増えた時に札の艦影へ金の線を引く）。NaN なら待たずに引く */
+  strikeBeat: number;
   // 殴り込みだけ（任務は 0・−1）
   /** 乗っている艇が替わった印（切替・交代で値が変わる。HP・乗員の減りを前の艇と比べない） */
   seat: number;
@@ -106,7 +108,7 @@ export function createHudView(): HudView {
     clockKind: CLOCK_DAWN, clockS: 0, clockPast: false, clock01: 0, clockHot: false, hp: 0, hpMax: 1, crew: 0, fire: false, engine: false, fuel01: 1, fuelNeed01: 0, fuelWarn: false, hasFuel: true,
     heat01: NaN, heatStage: 0, land: LAND_NONE, land01: 0, landS: 0, limpS: 0, tally: TALLY_NONE, tallyOf: 0, tallySunk: 0, tallyTransport: 0, tallyGone: false, hasSquadHp: false, squadHp: new Float64Array(3), tubes: 0, aboard: 0, torpOk: false, salvoOut: 0, running: 0, runLeftS: NaN, gunOk: true, magLeft: 0, magMax: 0, reload01: NaN, reloadN: 0, firing: false,
     smokeLeftS: 0, smokeTotalS: 1, smokeCoolS: 0, smokeCoolTotalS: 1, douse01: 0, identifyOn: false, identifyLeftS: 0, identifyTotalS: 5, nextSquad: SWITCH_NONE,
-    goHome: false, homeM: 0, plateV: 0, plateRed: false, seat: 0, squadBoats: 0, squadMax: 0, squadNo: -1, flagHits: 0, flagOf: 0,
+    goHome: false, homeM: 0, plateV: 0, plateRed: false, strikeBeat: NaN, seat: 0, squadBoats: 0, squadMax: 0, squadNo: -1, flagHits: 0, flagOf: 0,
   };
 }
 

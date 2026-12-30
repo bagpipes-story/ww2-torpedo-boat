@@ -64,7 +64,7 @@ describe('置き場', () => {
     f.keep(f.boatX - 57, by - 57, f.boatX + 57, by + 57);
     return f;
   };
-  it('印は自艇から見て物のある側に出る（差は 68 度まで）・道から 84 px より内へ入らない', () => {
+  it('印は自艇から見て物のある側に出る（差は 68 度まで）・押す物に掛からない', () => {
     for (const W of WIDTHS) for (const [bx, by] of BOATS) for (const text of [false, true]) for (let a = 0; a < 360; a += 5) {
       const f = field(W, bx, by, text);
       const d = (a * Math.PI) / 180;
@@ -87,6 +87,18 @@ describe('置き場', () => {
       if (!f.place(f.boatX + Math.sin(d) * 1500, by - Math.cos(d) * 1500, HALF, PIN.up, PIN.down, createMarkerSlot())) lost++;
     }
     expect(lost / all).toBeLessThan(0.02);
+  });
+  it('1.28 倍に大きくなった帰投の印も、［任務］と知らせの 1 行（2 段でも）の下をくぐって上の縁に出る。道から 122 px より内へは入らない', () => {
+    const K = 1.28;
+    for (const W of WIDTHS) for (const bottom of [89, 116]) for (const by of [430, 545]) for (let a = -16; a <= 16; a += 4) {
+      const f = field(W, 0, by);
+      f.keep(380, 0, W - 330, bottom);
+      const d = (a * Math.PI) / 180;
+      expect(f.place(W / 2 + Math.sin(d) * 1500, by - Math.cos(d) * 1500, HALF * K, PIN.up * K, PIN.down * K, createMarkerSlot()), `${W} ${bottom} ${by} ${a}`).toBe(true);
+      const out = f.out.y - PIN.up * K >= bottom || f.out.x + HALF * K <= 380 || f.out.x - HALF * K >= W - 330;
+      expect(out).toBe(true);
+      expect(f.out.y).toBeLessThanOrEqual(RIM.top + Math.max(...RIM.textDips) + 0.5);
+    }
   });
   it('同じ向きに 6 つ重なっても互いに掛からず、入らない物は出さない', () => {
     for (const W of WIDTHS) for (let a = 0; a < 360; a += 10) {

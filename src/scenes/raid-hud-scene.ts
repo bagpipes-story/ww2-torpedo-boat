@@ -8,6 +8,7 @@ import { getGameData } from '../config/game-data';
 import { RAID_ZOOM_MIN } from '../config/raid-art-config';
 import { RAID_END_PANEL_DELAY_MS, RAID_PAUSE_NOTE_JA, RAID_PAUSE_QUIT_JA, RAID_PAUSE_QUIT_SUB_JA, REGISTRY_KEY_RAID, REGISTRY_KEY_RAID_CAM } from '../config/raid-hud-config';
 import type { InputState } from '../core/input-state';
+import { TARGET_FLAGSHIP } from '../core/hud-telemetry';
 import { raidStageNameJa } from '../core/raid-data';
 import { RAID_END_NONE, RAID_END_WIPED, RAID_FLAGSHIP } from '../core/raid-types';
 import { seaX, seaY } from '../core/sea-view';
@@ -56,6 +57,8 @@ export class RaidHudScene extends Phaser.Scene {
   private endCamera?: RaidEndCamera;
   /** 決着を見た時の scene.time.now（NaN はまだ） */
   private endSeenMs = NaN;
+  /** 見た命中の回（旗艦の縁の印を光らせる） */
+  private hitSeen = 0;
 
   constructor() {
     super(SCENE_KEYS.raidHud);
@@ -90,6 +93,7 @@ export class RaidHudScene extends Phaser.Scene {
     const intro = isEn() ? raidIntroEn(sg.n, raidStageNameEn(b.w.setup.rules, sg.n), b.w.doctrine, b.w.autoPick) : raidIntroJa(sg.n, this.stageNameJa, b.w.doctrine, b.w.autoPick);
     this.desk = new RaidDesk(b.events, (i) => this.onScreen(i), intro);
     this.hud.sea.stamp.begin(b.strikes.t);
+    this.hitSeen = b.strikes.t.hitSeq;
     this.hud.sea.plate.ring = 16; // 隊長艇の輪と番号（systems/raid-boats-view）の外へ
     this.markers = new RaidMarkers(this, b, cam);
     this.keyboard = new KeyboardInput(this, input, true); // Tab で［切替］
@@ -127,6 +131,10 @@ export class RaidHudScene extends Phaser.Scene {
     this.turnCue.write(hud.view, null, desk.act + desk.why, desk.act === '' ? LINE_NONE : LINE_ORDER, 0);
     hud.update(dt);
     hud.tellSea(desk, news, dt);
+    if (news.hitSeq !== this.hitSeen) {
+      this.hitSeen = news.hitSeq;
+      if (news.hitKind === TARGET_FLAGSHIP) this.markers?.strike();
+    }
     if (b.w.end === RAID_END_NONE) {
       this.markers?.refresh(news.aimOn && news.aimX === b.w.ships[RAID_FLAGSHIP]!.state.x ? news.runLeftS : NaN);
       return;

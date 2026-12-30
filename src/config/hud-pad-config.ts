@@ -52,7 +52,7 @@ export const PAD_GOLD = { hi: 0xffdf9a, mid: 0xf4b752, lo: 0xc98528, edge: 0xffe
 /** 印の大きさ（論理 px。使う大きさで焼く） */
 export const ICON_PX: Readonly<Record<string, number>> = { gun: 61, smoke: 43, lookout: 42, douse: 42, identify: 42, swap: 47, auto: 21, zoom: 25, silent: 24, fast: 23, pano: 24, pause: 31, lock: 15 };
 /** 盤の中の置き場（真ん中からの y）: 印と語。大きい順に 魚雷・機銃・技能・左の丸 */
-export const PAD_COMPOSE = { torpedo: { icon: -11, word: 37 }, gun: { icon: -9, word: 31 }, skill: { icon: -9.5, word: 21.5 }, ring: { icon: -8.5, word: 13 } } as const;
+export const PAD_COMPOSE = { torpedo: { icon: -11, word: 37 }, gun: { icon: -13, word: 31 }, skill: { icon: -9.5, word: 21.5 }, ring: { icon: -8.5, word: 13 } } as const;
 /** 親指の外の知らせ: 機銃の交換の秒（右端の W からの幅・y）・煙幕を断った時の秒（同） */
 export const CALL_RELOAD = { dx: 288, y: 520 } as const;
 export const CALL_SMOKE_DX = 128;

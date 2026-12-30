@@ -61,5 +61,7 @@ export const VIEW_FLIP_NAME = 'view-flip';
 export const viewLabelScale = (zoom: number): number => (zoom > VIEW_LABEL_MAX_ZOOM ? VIEW_LABEL_MAX_ZOOM / zoom : zoom < VIEW_LABEL_MIN_ZOOM ? 0 : 1);
 /** 自艇のまわりの太い輪（jp_03 の操作中の隊・殴り込みの乗っている隊）は、寄るほど薄く（拡大の 2 倍で 0.63・3 倍で 0.34）＝船を隠さない */
 export const viewRingFade = (zoom: number): number => (zoom > VIEW_LABEL_MAX_ZOOM ? (VIEW_LABEL_MAX_ZOOM / zoom) ** 1.5 : 1);
+/** 輪の付いた隊（操作中・乗っている・狙われた）の番号の、艇から字の足までの px: 輪の線が字に掛からない所＝輪のすぐ上。寄って輪が大きい時は輪の中（ふだんの base） */
+export const ringNumberPx = (ringPx: number, base: number, textPx: number): number => (ringPx < base || ringPx > base + textPx * 1.2 + 4 ? base : ringPx + 1);
 /** 端の印を全景の間は物の所に立てる: 矢印の先から物まで px */
 export const VIEW_PIN = { gapPx: 17 } as const;

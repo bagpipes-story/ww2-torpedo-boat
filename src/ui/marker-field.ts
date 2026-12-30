@@ -1,4 +1,4 @@
-// 端の印の置き場（v0.13.20。純粋。tests/marker-field）: 自艇から物の方へ伸ばした線が通り道（ui/marker-rim）に当たる所。先に置いた印・字の行・板・海の上の名札に掛かるなら、道に沿って少し横へ、または 40 px まで内へ（上の字の行の下だけは 84 px）。
+// 端の印の置き場（v0.13.20。純粋。tests/marker-field）: 自艇から物の方へ伸ばした線が通り道（ui/marker-rim）に当たる所。先に置いた印・字の行・板・海の上の名札に掛かるなら、道に沿って少し横へ、または 40 px まで内へ（上の字の行の下だけは 122 px まで）。
 // 自艇の反対側へは決して回さない（本当の向きから 68 度まで）。空いた所が無ければ出さない＝後から置く（大事でない）方が消える（舵輪の縁に向きは出ている）。前の版は空いた所を探して海の真ん中まで入り、自艇の反対側で逆を指した。
 // ちらつかない決め: 前のフレームの「ずらし方」をひいきする。箱は決まった数の表に書くだけ・確保しない（§7）。
 import { RIM } from '../config/hud-sea-config';
@@ -12,7 +12,7 @@ interface MarkerSlot { on: boolean; k: number; dip: number }
 export const createMarkerSlot = (): MarkerSlot => ({ on: false, k: 0, dip: 0 });
 /** ずらしの重さ: 道に沿って 1 px・内へ 1 px・前と同じずらしのひいき */
 const COST = { slide: 1, dip: 1.5, keep: 34 } as const;
-const DIPS: readonly number[] = [...RIM.dips, RIM.textDip];
+const DIPS: readonly number[] = [...RIM.dips, ...RIM.textDips];
 const costOf = (k: number, j: number): number => Math.abs(k) * RIM.step * COST.slide + DIPS[j]! * COST.dip;
 /** ずらし方の全部を軽い順に 1 回だけ並べる（空いた最初の所が答え＝ふだんは 1〜3 か所しか見ない） */
 const TRIES = (() => {
@@ -75,8 +75,8 @@ export class MarkerField {
   private fits(at: number, k: number, j: number, ux: number, uy: number, half: number, up: number, down: number): boolean {
     const { rim, out, boatX, boatY } = this;
     const i = (at + k + rim.n * 2) % rim.n;
-    // 上の縁だけは、［任務］と知らせの 2 行の下をくぐる深い段も試す（家の印が字の行に負けて消えない）
-    if (j === RIM.dips.length && !(rim.iy[i]! > 0.95 && rim.y[i]! < 60)) return false;
+    // 上の縁だけは、［任務］と知らせの行の下をくぐる深い段も試す（家の印が字の行に負けて消えない）
+    if (j >= RIM.dips.length && !(rim.iy[i]! > 0.95 && rim.y[i]! < 60)) return false;
     const x = rim.x[i]! + rim.ix[i]! * DIPS[j]!;
     const y = rim.y[i]! + rim.iy[i]! * DIPS[j]!;
     const dx = x - boatX;

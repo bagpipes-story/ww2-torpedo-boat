@@ -48,6 +48,7 @@ export class SeaSide {
   bannerBottom = 0;
   bannerHalfW = 0;
   private spotSeq = -1;
+  private wasPano = false;
 
   constructor(private readonly scene: Phaser.Scene, layer: HudLayer, private readonly view: HudView) {
     const { pen } = layer;
@@ -66,6 +67,10 @@ export class SeaSide {
     if (sea && plate.shown) pushSeaBox(sea, SEA_FRIEND, plate.midX, plate.midY, plate.halfW, plate.halfH);
     if (news) stamp.watch(news);
     stamp.tick(dt);
+    // 全景を開いた: 次の敵を探す海図の上に、もう読んだ大きい印を残さない（「撃沈！」の拍を待つ間は出し切る）
+    const pano = sea !== null && sea.pano;
+    if (pano && !this.wasPano && !stamp.pending) stamp.fade();
+    this.wasPano = pano;
     if (sea) sea.n = n;
     line.hasTask = this.taskHalfW > 0;
     line.cardRight = this.cardRight;

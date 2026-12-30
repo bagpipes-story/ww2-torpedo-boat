@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { KEEP, PLATE, PLATE_FLIP_S, STAMP } from '../src/config/hud-sea-config';
 import { aimMissDeg, meetS } from '../src/core/aim-pick';
-import { HOME_CALL, HomeCall } from '../src/core/home-call';
+import { HOME_CALL, HomeCall, HomeGate } from '../src/core/home-call';
 import { SEA_ENEMY, SEA_FRIEND, SEA_LABEL, createSeaView, pushSeaBox, seaCover, type SeaView } from '../src/core/sea-view';
 import { SeededRng } from '../src/core/rng';
 import { interceptHeadingDeg } from '../src/core/torpedo-solver';
@@ -107,44 +107,59 @@ describe('命令の板', () => {
   });
 });
 
+const UP = STAMP.up;
+const spotOf = (): { dx: number; dy: number; fixed: boolean; own: boolean } => ({ dx: 0, dy: 0, fixed: false, own: false });
 describe('命中の印', () => {
   it('爆発のすぐ上。押す物の外・自艇とほかの船に重ねない・当たった艦そのものはよけない', () => {
-    const o = { dx: 0, dy: 0, fixed: false };
+    const o = spotOf();
     const v = sea(652, 500);
     pushSeaBox(v, SEA_ENEMY, 700, 300, 60, 30);
-    stampSpot(v, 1304, 700, 310, 130, 70, o, null);
-    expect(o).toEqual({ dx: 0, dy: -STAMP.up, fixed: false });
+    stampSpot(v, 1304, 700, 310, 130, 70, UP, o, null);
+    expect(o).toEqual({ dx: 0, dy: -STAMP.up, fixed: false, own: false });
     pushSeaBox(v, SEA_FRIEND, 700, 200, 90, 30); // 上に味方の船
-    stampSpot(v, 1304, 700, 310, 130, 70, o, null);
+    stampSpot(v, 1304, 700, 310, 130, 70, UP, o, null);
     expect(seaCover(v, 1, 700 + o.dx, 310 + o.dy, 130, 70)).toBe(0);
     for (const W of [1280, 1304, 1344]) for (let x = -200; x < W + 200; x += 60) for (let y = -60; y < 780; y += 60) {
-      stampSpot(v, W, x, y, 130, 70, o, null);
-      expect(o.fixed).toBe(x < -40 || x > W + 40 || y < -40 || y > 760);
-      const py = o.fixed ? o.dy : clampY(y + o.dy, 70);
-      const px = o.fixed ? o.dx : clampX(W, x + o.dx, 130, py + 70);
+      stampSpot(v, W, x, y, 130, 70, UP, o, null);
+      expect(o.fixed || o.own).toBe(x < -40 || x > W + 40 || y < -40 || y > 760);
+      const py = o.fixed ? o.dy : o.own ? 500 + o.dy : clampY(y + o.dy, 70);
+      const px = o.fixed ? o.dx : o.own ? 652 + o.dx : clampX(W, x + o.dx, 130, py + 70);
       expect(px - 130 >= STAMP.left && px + 130 <= W - STAMP.right && py >= STAMP.top && py <= STAMP.bottom).toBe(true);
       expect(circle(px, py, 130, 70, W - KEEP.gun.dx, KEEP.gun.y, 56) || circle(px, py, 130, 70, W - KEEP.tubes.dx, KEEP.tubes.y, KEEP.tubes.r), `${W} ${x} ${y}`).toBe(false);
       expect(Math.abs(px - 652) >= 130 + 30 || Math.abs(py - 500) >= 70 + 30, `${W} ${x} ${y}`).toBe(true);
     }
   });
+  it('撃沈は命中より高く: 名の行の下の端も、沈んでいく駆逐艦の船体（ふだんの引きで半分 約 45 px）より上', () => {
+    const o = spotOf();
+    stampSpot(sea(652, 600), 1304, 652, 420, 150, 90, STAMP.upSunk, o, null);
+    expect(o.dy).toBe(-STAMP.upSunk);
+    expect(STAMP.upSunk - 58 - 18).toBeGreaterThan(45); // 58＝字から名の行まで・18＝行の高さの半分（ui/stamp）
+  });
 });
 
 describe('命中の知らせ（爆発が画面の外）', () => {
-  it('爆発の側に止めて出す。自艇のまわりは広く空け、続けての拍（撃沈！）は同じ所', () => {
-    const o = { dx: 0, dy: 0, fixed: false };
+  it('爆発の側か、自艇のすぐ横に出す。自艇に掛からず、続けての拍（撃沈！）は同じ所', () => {
+    const o = spotOf();
     for (const [bx, by] of [[652, 500], [652, 220], [420, 360], [900, 360]] as const) {
       const v = sea(bx, by);
       for (const [x, y] of [[2600, 360], [-900, 200], [652, -700], [700, 1500], [2200, -400]] as const) {
-        stampSpot(v, 1304, x, y, 130, 70, o, null);
-        expect(o.fixed).toBe(true);
-        expect(Math.abs(o.dx - bx) >= 130 + 60 || Math.abs(o.dy - by) >= 70 + 60, `${bx},${by} ${x},${y} → ${o.dx},${o.dy}`).toBe(true);
+        stampSpot(v, 1304, x, y, 130, 70, UP, o, null);
+        expect(o.fixed || o.own).toBe(true);
+        const [px, py] = o.own ? [bx + o.dx, by + o.dy] : [o.dx, o.dy];
+        expect(Math.abs(px - bx) >= 130 + 60 || Math.abs(py - by) >= 70 + 60, `${bx},${by} ${x},${y} → ${px},${py}`).toBe(true);
         const was = { ...o };
-        stampSpot(v, 1304, x + 30, y + 10, 130, 70, o, was);
-        expect([o.dx, o.dy]).toEqual([was.dx, was.dy]);
+        stampSpot(v, 1304, x + 30, y + 10, 130, 70, UP, o, was);
+        expect(o).toEqual(was);
       }
     }
-    stampSpot(sea(652, 500), 1304, 2600, 300, 130, 70, o, null);
-    expect(o.dx).toBeGreaterThan(820); // 右の旗艦なら右に
+    stampSpot(sea(652, 500), 1304, 2600, 300, 130, 70, UP, o, null);
+    expect(o.own ? 652 + o.dx : o.dx).toBeGreaterThan(820); // 右の旗艦なら右に
+  });
+  it('撃って離れる時（艦は北、自艇は画面の上の方）: 反対の南でなく、自艇の横に', () => {
+    const o = spotOf();
+    stampSpot(sea(652, 169), 1304, 700, -260, 130, 70, UP, o, null);
+    expect(o.own).toBe(true);
+    expect(Math.abs(o.dy)).toBeLessThan(40);
   });
 });
 
@@ -162,6 +177,20 @@ describe('家への合図', () => {
     expect(run(h, HOME_CALL.driftS - 1, 90)).toBe(0);
     expect(run(h, 2, 90)).toBeGreaterThan(0.9);
     expect(h.step(false, 0, 90, 1)).toBe(0);
+  });
+});
+
+describe('帰る段を始める時（HomeGate）', () => {
+  it('同じ瞬間の命中の印が消えるまで待つ・始まった後の印では引っ込めない・取り消されれば戻る', () => {
+    const g = new HomeGate();
+    expect(g.step(true, false, DT)).toBe(false); // 印はこのフレームの後で立つ
+    for (let i = 0; i < 180; i++) expect(g.step(true, true, DT)).toBe(false);
+    let n = 0;
+    while (!g.step(true, false, DT)) n++;
+    expect(n * DT).toBeCloseTo(0.2, 1);
+    expect(g.step(true, true, DT)).toBe(true);
+    expect(g.step(false, false, DT)).toBe(false);
+    expect(g.step(true, false, DT)).toBe(false);
   });
 });
 

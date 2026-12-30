@@ -68,6 +68,8 @@ export class HudScene extends Phaser.Scene {
   /** 自艇の航跡（v0.13.12。一時停止の海図だけが読む）と、帰投地点（自艇の位置を出す） */
   track = new TrackLog(TRACK_POINTS, TRACK_STEP_M, TRACK_JUMP_M);
   private home = { x: 0, y: 0 };
+  /** 見た命中の回（縁の印を光らせる） */
+  private hitSeen = 0;
   /** Mission が launch で渡す Sortie の任務（v0.4.0） */
   private missionId: string = PROTOTYPE_MISSION_ID;
   /** 難易度ハード（v0.4.5。出撃から） */
@@ -135,6 +137,7 @@ export class HudScene extends Phaser.Scene {
     this.line = new MissionLine(buffer);
     this.desk = new MissionDesk(buffer);
     this.hud.sea.stamp.begin(t.hud);
+    this.hitSeen = t.hud?.hitSeq ?? 0;
     const objective = objectiveSpecOf(t, mission.convoy?.arrive_quota ?? 0); // 成否の数のある任務だけ（v0.8.5 IP7。沈めて帰る・生きて帰る任務は null）
     if (objective) this.objectiveLine = new ObjectiveLine(this, objective);
     // 史実モードとカスタムの印（v0.5.2・v0.9.0）: 左上の札の下の縁の小さい札
@@ -195,8 +198,13 @@ export class HudScene extends Phaser.Scene {
     sea.bannerBottom = this.dawnBanner!.bottom;
     sea.bannerHalfW = this.dawnBanner!.halfW;
     hud.tellSea(this.desk!, t.hud ?? null, dt);
-    const aim = t.hud !== undefined && t.hud.aimOn;
-    this.markers?.refresh(t, hud.view.goHome, aim ? t.hud!.runLeftS : NaN, aim ? t.hud!.aimX - this.ownX : NaN, aim ? t.hud!.aimY - this.ownY : NaN);
+    const { hud: news } = t;
+    const aim = news !== undefined && news.aimOn;
+    if (news && news.hitSeq !== this.hitSeen) {
+      this.hitSeen = news.hitSeq;
+      this.markers?.strike(t, news.hitX - this.ownX, news.hitY - this.ownY);
+    }
+    this.markers?.refresh(t, hud.view.goHome, aim ? news.runLeftS : NaN, aim ? news.aimX - this.ownX : NaN, aim ? news.aimY - this.ownY : NaN);
     this.track.push(this.ownX, this.ownY);
     this.cue?.update(t.arms, now, hud.pads.torpedo?.pressed ?? false);
     this.sfx?.update(t, delta); // 音は最後（HUD の描き換えの後。HUD には触らない）

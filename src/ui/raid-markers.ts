@@ -77,6 +77,11 @@ export class RaidMarkers {
     else m.refresh(lead.state.x - ox, lead.state.y - oy, true, c, undefined, true, ox - b.anchor.x, oy - b.anchor.y);
   }
 
+  /** 旗艦に魚雷が当たった: 印が縁に出ていれば金に光る */
+  strike(): void {
+    this.flag.flash();
+  }
+
   /** 隠す（夜の決着の後。以後は refresh を呼ばない） */
   hide(): void {
     this.flag.refresh(NaN, NaN, false, this.cam);
