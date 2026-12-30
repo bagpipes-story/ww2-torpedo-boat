@@ -29,7 +29,7 @@ export class OrderPlate implements HudDrawable {
   private readonly why: Phaser.GameObjects.Text;
   private readonly f: { plate: HudFrame; solid: HudFrame; edge: HudFrame; glow: HudFrame };
   private readonly place = new PlatePlacer();
-  private readonly at = { W: GAME_WIDTH, w: 0, h: 0, cardRight: 0, textBottom: 0, arrowDeg: NaN };
+  private readonly at = { W: GAME_WIDTH, w: 0, h: 0, cardRight: 0, textBottom: 0, arrowDeg: NaN, ring: 0 };
   private a = 0;
   private on = false;
   private text = '';
@@ -49,6 +49,9 @@ export class OrderPlate implements HudDrawable {
     this.why = scene.add.text(0, 0, '', style(PLATE.whyPx, false)).setOrigin(0.5).setDepth(DEPTH.hud + 2).setVisible(false);
     this.f = { plate: pen.frameOf('plate'), solid: pen.frameOf('solid'), edge: pen.frameOf('edge'), glow: pen.frameOf('glow') };
   }
+
+  /** 自艇のまわりに輪と番号がある（殴り込み）: その分だけ離す px */
+  set ring(px: number) { this.at.ring = px; }
 
   /** 見つかった瞬間（命令が出ていれば出さない） */
   flash(text: string, s: number): void {

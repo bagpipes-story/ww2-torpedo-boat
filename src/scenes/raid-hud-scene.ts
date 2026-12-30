@@ -88,6 +88,7 @@ export class RaidHudScene extends Phaser.Scene {
     const intro = isEn() ? raidTopLineEn(sg.n, raidStageNameEn(b.w.setup.rules, sg.n), b.w.doctrine, b.w.autoPick, sg.durationS) : `${raidStageJa(sg.n, this.stageNameJa)} ・ 方針 ${raidDoctrineLineJa(b.w.doctrine, b.w.autoPick)}`;
     this.desk = new RaidDesk(b.events, (i) => this.onScreen(i), intro);
     this.hud.sea.stamp.begin(b.strikes.t);
+    this.hud.sea.plate.ring = 16; // 隊長艇の輪と番号（systems/raid-boats-view）の外へ
     this.markers = new RaidMarkers(this, b, cam);
     this.keyboard = new KeyboardInput(this, input, true); // Tab で［切替］
     this.pinch = new PinchZoom(this, input, cam, RAID_ZOOM_MIN, data.hitRateModel.world.camera_zoom_max);

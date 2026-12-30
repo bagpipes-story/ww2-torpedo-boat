@@ -2,11 +2,11 @@
 // 自艇の反対側へは決して回さない（本当の向きから 68 度まで）。空いた所が無ければ出さない＝後から置く（大事でない）方が消える（舵輪の縁に向きは出ている）。前の版は空いた所を探して海の真ん中まで入り、自艇の反対側で逆を指した。
 // ちらつかない決め: 前のフレームの「ずらし方」をひいきする。箱は決まった数の表に書くだけ・確保しない（§7）。
 import { RIM } from '../config/hud-sea-config';
-import { SEA_LABEL, type SeaView } from '../core/sea-view';
+import { SEA_FRIEND, SEA_LABEL, type SeaView } from '../core/sea-view';
 import { buildRim, rimHit, type Rim, type RimShape } from './marker-rim';
 
 /** 避ける箱の数の上限（字の行・板・名札 ＋ 印） */
-const MAX = 40;
+const MAX = 56;
 /** 1 つの印の今のずらし方（印が 1 つずつ持つ） */
 export interface MarkerSlot { on: boolean; k: number; dip: number }
 export const createMarkerSlot = (): MarkerSlot => ({ on: false, k: 0, dip: 0 });
@@ -41,14 +41,15 @@ export class MarkerField {
     this.rim = buildRim(this.shape);
   }
 
-  /** 毎フレームの始め: 箱を空にして、自艇の点と海の上の名札を入れる */
+  /** 毎フレームの始め: 箱を空にして、自艇の点と、海の上の名札・守る小さい物を入れる */
   begin(sea: SeaView | null): void {
     this.n = 0;
     if (!sea) return;
     this.boatX = sea.boatX;
     this.boatY = sea.boatY;
     if (sea.pano) return;
-    for (let i = 0; i < sea.n; i++) if (sea.kind[i] === SEA_LABEL && sea.hw[i]! < 180) this.keep(sea.x[i]! - sea.hw[i]!, sea.y[i]! - sea.hh[i]!, sea.x[i]! + sea.hw[i]!, sea.y[i]! + sea.hh[i]!);
+    // 字と、守る小さい物（僚艇・生存者の群）。敵と大きい船は、縁に来た時に印が横へ跳ねないように入れない
+    for (let i = 0; i < sea.n; i++) if (sea.kind[i] === SEA_LABEL ? sea.hw[i]! < 180 : sea.kind[i] === SEA_FRIEND && sea.hw[i]! < 34) this.keep(sea.x[i]! - sea.hw[i]!, sea.y[i]! - sea.hh[i]!, sea.x[i]! + sea.hw[i]!, sea.y[i]! + sea.hh[i]!);
   }
   /** 避ける箱 */
   keep(x0: number, y0: number, x1: number, y1: number): void {

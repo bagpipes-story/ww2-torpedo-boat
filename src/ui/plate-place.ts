@@ -12,6 +12,8 @@ export interface PlateIn {
   readonly textBottom: number;
   /** 自艇のそばに出ている矢印の向き（度。無ければ NaN）: その側では板を遠ざける */
   readonly arrowDeg: number;
+  /** 自艇のまわりの輪と番号の分だけ余分に離す px（殴り込みの隊長艇） */
+  readonly ring: number;
 }
 /** 場所の候補: 上下（−1 上・1 下）× 左右へのずらし（0・−1・1） */
 const SIDES = [[-1, 0], [1, 0], [-1, -1], [-1, 1], [1, -1], [1, 1]] as const;
@@ -50,13 +52,16 @@ export class PlatePlacer {
     this.down = this.down ? v.boatY < PLATE_FLIP_Y.up : v.boatY < PLATE_FLIP_Y.down;
     let best = Infinity;
     let k = 0;
-    const free = this.spot < 0 || this.spot > 5 || this.sinceS >= PLATE_FLIP_S;
+    let over = this.spot < 0 || this.spot > 5;
     for (let s = 0; s < SIDES.length; s++) {
       const c = this.cost(v, i, s) - (s === this.spot ? COST.keep : 0);
+      if (s === this.spot) over = Math.abs(this.tx - v.boatX) < i.w / 2 + 14 && Math.abs(this.ty - v.boatY) < i.h / 2 + 18;
       if (c >= best) continue;
       best = c;
       k = s;
     }
+    // 画面の縁に押されて自艇に掛かる時（自艇が画面を大きく横切った）だけは、1 秒を待たない
+    const free = this.sinceS >= PLATE_FLIP_S || over;
     if (free && k !== this.spot) {
       this.moved = true;
       this.sinceS = 0;
@@ -72,7 +77,7 @@ export class PlatePlacer {
     const [ud, lr] = SIDES[s]!;
     const hw = i.w / 2;
     const hh = i.h / 2;
-    let gap: number = PLATE.gap;
+    let gap: number = PLATE.gap + i.ring;
     if (!Number.isNaN(i.arrowDeg) && Math.cos((i.arrowDeg * Math.PI) / 180) * -ud > 0.5) gap = PLATE.gapTurn;
     const y = v.boatY + ud * (gap + hh);
     const top = i.textBottom + 8 + hh;

@@ -10,7 +10,7 @@ import { PlatePlacer, type PlateIn } from '../src/ui/plate-place';
 import { clampX, clampY, stampSpot } from '../src/ui/stamp-place';
 
 const DT = 1 / 60;
-const at = (W: number, over: Partial<PlateIn> = {}): PlateIn => ({ W, w: 360, h: PLATE.h2, cardRight: 354, textBottom: 78, arrowDeg: NaN, ...over });
+const at = (W: number, over: Partial<PlateIn> = {}): PlateIn => ({ W, w: 360, h: PLATE.h2, cardRight: 354, textBottom: 78, arrowDeg: NaN, ring: 0, ...over });
 const sea = (x: number, y: number): SeaView => {
   const v = createSeaView();
   v.boatX = x;
