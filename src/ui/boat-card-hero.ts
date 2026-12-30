@@ -75,7 +75,7 @@ export class CardHero {
     const near = s === STEALTH_NEAR;
     const clear = s === STEALTH_CLEAR || v.air === AIR_HIDDEN;
     const flying = v.air !== AIR_NONE;
-    const band = flying || clear ? 0 : v.band; // 空から見られる任務は機の印のまま・相手がいなければ目を閉じる
+    const band = flying || clear || smoke ? 0 : v.band; // 空から見られる任務・煙の中・相手がいない間は速さの色を付けない
     const icon = s === STEALTH_LIT ? eyes.beam : s === STEALTH_FLARE ? eyes.flare : radar ? eyes.radar : flying && !clear ? eyes.plane : smoke || (s === STEALTH_SEEN && v.smoked) ? eyes.smoke : hot || band === 3 ? eyes.open : near || band === 2 ? eyes.half : eyes.shut;
     const calm = BAND_INK[band]!;
     const ink = hot ? (red > 0.5 ? INK_WHITE : INK_RED) : near ? INK_AMBER : smoke ? INK_SMOKE : calm;
@@ -115,15 +115,14 @@ export class CardHero {
     else cardDash(p, HERO.x, HERO.numY);
   }
 
-  /** 速力帯と kt（同じ色）。守る上限を超えている間は琥珀（赤は見つかった時と敵だけ。超えた輪は舵輪の面が赤くなる） */
+  /** 速力帯と kt（いつも同じ色）。守る上限を超えている間は琥珀（赤は見つかった時と敵だけ。超えた輪は舵輪の面が赤くなる） */
   private speed(p: HudPen): void {
     const { v } = this;
     if (v.noBoat) return cardDash(p, HERO.speedX, HERO.numY);
-    const ink = BAND_INK[v.band]!;
+    const ink = v.over ? INK_AMBER : BAND_INK[v.band]!;
     cardCap(p, this.bands[v.band]!, HERO.speedX, HERO.capY, ink, 1);
-    const inkN = v.over ? INK_AMBER : ink;
     const a = v.over ? 1 : this.bandB.a;
-    const r = p.num(NUM_H, Math.max(0, Math.round(v.speedKt)), HERO.speedX, HERO.numY, inkN, a);
-    p.img(this.kt, r + this.kt.w / 2, HERO.numY + 5, v.over ? INK_AMBER : INK_LUME, 0.72 * a);
+    const r = p.num(NUM_H, Math.max(0, Math.round(v.speedKt)), HERO.speedX, HERO.numY, ink, a);
+    p.img(this.kt, r + this.kt.w / 2, HERO.numY + 5, ink, 0.66 * a);
   }
 }

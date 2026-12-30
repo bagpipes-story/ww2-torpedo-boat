@@ -10,7 +10,7 @@ export const DIAL_MARK = { gap: 2.5, small: 6.5, home: 13.4 } as const;
 /** 魚雷の盤が金（今撃て）の間に、琥珀の輪（舵輪の外の輪と、海の上の見つかる距離の輪）を沈める割合 */
 export const GOLD_DIM = 0.6;
 /** 船・見越し点・僚艇・沿岸砲が舵輪の下に入った時: 透かす濃さの引き（面・帯の灯り・縁の輪）と、引く秒・戻す秒 */
-export const DIAL_UNDER = { r: 130, face: 0.55, band: 0.7, bezel: 0.35, inS: 0.15, outS: 0.4 } as const;
+export const DIAL_UNDER = { r: 130, face: 0.95, band: 1, bezel: 0.45, inS: 0.15, outS: 0.4 } as const;
 export const BUILD_LABEL = { x: 24, y: 706, px: 16 } as const;
 /** 上の［任務］の行（海の側の寸法は config/hud-sea-config） */
 export const TASK_LINE_Y = 22;

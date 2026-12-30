@@ -147,7 +147,7 @@ export class CardTiles {
     } else {
       const ca = this.crewA;
       // 題は替えない。狭ければ短い題（HP）
-      const tight = ca > 0 && this.crew(p, XH + TILE.right, ca) < XH + w.hp.w - 5;
+      const tight = ca > 0 && this.crew(p, XH + TILE.right, ca) < XH + w.hp.w - 1;
       cardCap(p, tight ? w.hpShort : w.hp, XH, CY, low ? INK_RED : INK_LUME, low ? 0.95 : 0.72);
     }
     p.num(NUM_L, Math.ceil(v.hp), XH, NY, low ? INK_RED : this.hpB.on01 > 0 ? INK_WHITE : INK_IVORY, a);

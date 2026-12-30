@@ -18,6 +18,7 @@ import { HelmRing } from './helm-ring';
 
 /** 「どちらへでも曲がれ」の弧の長さ（度） */
 const SWEEP = 62;
+const D2R = Math.PI / 180;
 /** 帯の灯り（青いガラスの光。速いほど明るい。帯の色は札の語が言う） */
 const BAND_GLASS = 0x7fb4dc;
 const BAND_A = [0, 0.17, 0.2, 0.25] as const;
@@ -124,7 +125,7 @@ export class HelmFace implements HudDrawable {
       const d = 45 + i * 90;
       if (this.marks.marked(d, ARROW_CLEAR_DEG)) continue;
       const r = R + 14 - 5 * beat;
-      p.img(this.f.arrow, dialX(d, r), dialY(d, r), INK_AMBER, 1, 0.7, d + 180);
+      p.img(this.f.arrow, DIAL_X + Math.sin(d * D2R) * r, DIAL_Y - Math.cos(d * D2R) * r, INK_AMBER, 1, 0.7, d + 180);
     }
   }
 
@@ -138,7 +139,7 @@ export class HelmFace implements HudDrawable {
       return;
     }
     // 自艇の艇首がつまみの上に来ている間は、つまみの山形を消す（印を重ねない）
-    const over = Math.hypot(stick.knobX - dialX(v.headingDeg, BEZEL_MID), stick.knobY - dialY(v.headingDeg, BEZEL_MID)) < KNOB_UNDER_HULL;
+    const over = Math.hypot(stick.knobX - this.x(v.headingDeg, BEZEL_MID), stick.knobY - this.y(v.headingDeg, BEZEL_MID)) < KNOB_UNDER_HULL;
     p.img(over ? this.f.knobBare : this.f.knob, stick.knobX, stick.knobY, stick.holding ? 0xbfd9ec : INK_WHITE, v.noBoat ? 0.45 : stick.holding ? 0.72 : 1, stick.active ? 1.05 : 1);
   }
 
@@ -152,12 +153,19 @@ export class HelmFace implements HudDrawable {
     const far = Math.min(1, Math.max(0, (Math.abs(left) - 3) / 6));
     if (far <= 0) return;
     p.arc(DIAL_X, DIAL_Y, BEZEL_MID, 4.6, h + Math.sign(left) * 6, h + left, INK_GOLD, 0.3 * far, far);
-    if (Math.hypot(stick.knobX - DIAL_X, stick.knobY - DIAL_Y) < KNOB_ON_RIM) p.img(this.f.pointer, dialX(ordered, BEZEL_MID + 1), dialY(ordered, BEZEL_MID + 1), INK_GOLD, far, 0.92, ordered);
+    if (Math.hypot(stick.knobX - DIAL_X, stick.knobY - DIAL_Y) < KNOB_ON_RIM) p.img(this.f.pointer, this.x(ordered, BEZEL_MID + 1), this.y(ordered, BEZEL_MID + 1), INK_GOLD, far, 0.92, ordered);
   }
   /** 自艇の艇首（白い船体）: つまみの上に描く＝いつも見える */
   private hull(p: HudPen): void {
     const h = this.v.headingDeg;
-    p.img(this.f.lubber, dialX(h, BEZEL_MID), dialY(h, BEZEL_MID), INK_WHITE, 1, 0.84, h);
+    p.img(this.f.lubber, this.x(h, BEZEL_MID), this.y(h, BEZEL_MID), INK_WHITE, 1, 0.84, h);
+  }
+
+  private x(deg: number, r: number): number {
+    return dialX(deg, r);
+  }
+  private y(deg: number, r: number): number {
+    return dialY(deg, r);
   }
 
   /** 曲がれ: 縁の輪の上を、艇首から曲がる先へ流れる太い弧と矢じり（どちらへでも・片側・その方位へ）。縁の外には出さない＝画面の端で切れない */
@@ -184,6 +192,6 @@ export class HelmFace implements HudDrawable {
     const at = from + (to - from) * ((this.t * 1.5) % 1);
     p.arc(DIAL_X, DIAL_Y, BEZEL_MID, 11, at, Math.abs(to - at) < 12 ? to : at + s * 12, INK_WHITE, 0, 0.75);
     const a = to + s * 5;
-    p.img(this.f.arrow, dialX(a, BEZEL_MID), dialY(a, BEZEL_MID), INK_AMBER, 1, 1.6, to + s * 95);
+    p.img(this.f.arrow, this.x(a, BEZEL_MID), this.y(a, BEZEL_MID), INK_AMBER, 1, 1.6, to + s * 95);
   }
 }

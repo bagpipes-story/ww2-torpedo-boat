@@ -3,7 +3,8 @@
 // 殴り込みは沈めた護衛 n/N（敵の艦はいつも見えている戦い＝初めから赤）、jp_05 は機関の熱、jp_04 は揚陸の残り。出すのは HUD と Briefing がもう言っている数だけ。値は core/hud-view から。
 import { CARD, CARD_BRIGHT_S, CARD_TALLY_MAX, SIDE, TILE, type CardWord } from '../config/hud-card-config';
 import { NUM_L, NUM_M } from '../config/hud-atlas-config';
-import { INK_AMBER, INK_BLUE, INK_DIM, INK_GOLD, INK_IVORY, INK_LUME, INK_ORANGE, INK_RED } from '../config/hud-ink-config';
+import { INK_BLUE, INK_DIM, INK_GOLD, INK_IVORY, INK_LUME, INK_ORANGE, INK_RED } from '../config/hud-ink-config';
+import { PAUSE_COLOR } from '../config/pause-config';
 import { cardKey } from '../assets/hud-glyphs';
 import type { HudFrame } from '../assets/hud-atlas-build';
 import { LAND_DONE, LAND_GOING, LAND_LOST, TALLY_ESCORTS, TALLY_NONE, type HudView } from '../core/hud-view';
@@ -167,7 +168,7 @@ export class CardSide {
       const wd = p.numWidth(NUM_L, n) + 13;
       p.sign(NUM_M, '%', p.num(NUM_L, n, SIDE.cx - wd / 2, NY, INK_IVORY, this.heatB.a) + 1, NY + 4, INK_LUME, 0.62);
     }
-    cardBar(p, SIDE.x, BY, SIDE.w, BH, v.heat01, s === 0 ? INK_AMBER : ink, 1);
+    cardBar(p, SIDE.x, BY, SIDE.w, BH, v.heat01, s === 0 ? PAUSE_COLOR.fuel : ink, 1); // ふだんは燃料と同じ鋼の色（琥珀は「今する事」）
   }
 
   /** 揚陸（jp_04）: 味方の輸送船・残りの秒・割合。済めば「完了」、先に沈めば「沈没」 */
