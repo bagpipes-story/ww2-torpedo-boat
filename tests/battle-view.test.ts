@@ -83,9 +83,9 @@ describe('配線（v0.13.18）', () => {
     expect(ms).toContain('this.telemetry.view = this.view.view;');
     expect(rs).toContain('this.cam.view = this.view.view;');
   });
-  it('世界は見方を読まない（zoomOn・zoomLong・panoOn を読むのはカメラ・印・丸・一時停止と、入力の持ち主だけ）', () => {
+  it('世界は見方を読まない（zoomOn・zoomLong・panoOn を読むのはカメラ（殴り込みの夜の終わりも）・印・丸・一時停止と、入力の持ち主だけ）', () => {
     const files = ['core', 'systems', 'entities', 'ui', 'scenes'].flatMap((d) => readdirSync(new URL(`../src/${d}`, import.meta.url)).filter((f) => f.endsWith('.ts')).map((f) => `${d}/${f}`));
-    expect(files.filter((f) => /\b(zoomOn|zoomLong|panoOn)\b/.test(code(f))).sort()).toEqual(['core/input-state.ts', 'scenes/mission-scene.ts', 'scenes/pause-scene.ts', 'scenes/raid-scene.ts', 'systems/battle-view.ts', 'systems/control-toggle-buttons.ts']);
+    expect(files.filter((f) => /\b(zoomOn|zoomLong|panoOn)\b/.test(code(f))).sort()).toEqual(['core/input-state.ts', 'scenes/mission-scene.ts', 'scenes/pause-scene.ts', 'scenes/raid-scene.ts', 'systems/battle-view.ts', 'systems/control-toggle-buttons.ts', 'ui/raid-end-camera.ts']);
   });
   it('印は絵の見える・見えないと濃さをそのまま写す（見えていない敵は全景でも出ない）・見えない敵を探す値を読まない', () => {
     const vm = code('systems/view-marks.ts');
