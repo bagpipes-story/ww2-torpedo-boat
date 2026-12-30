@@ -4,7 +4,8 @@ import type Phaser from 'phaser';
 import { FRAME_GLOW, SMOKE_FRAMES } from '../assets/fire-atlas';
 import { ensureFxArt } from '../assets/fx-art-queue';
 import { FIRE_B_H, FIRE_B_W, FIRE_TEX_B, GLOW_PX, SMOKE_BODY, SMOKE_N, SMOKE_PX } from '../config/fire-art-config';
-import { glTextureOf, packTint, type QuadPen } from './quad-pen';
+import { glTextureOf } from './quad-layer';
+import { packTint, type QuadPen } from './quad-pen';
 
 /** 四角を積む口（いつものペンと、煙幕のすき間を知るペン＝systems/smoke-pen のどちらでも） */
 export type SpritePen = Pick<QuadPen, 'use' | 'sprite'>;

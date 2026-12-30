@@ -1,6 +1,6 @@
 // 停泊して揚陸する味方の輸送船と米PT の雷撃（v0.6.9 S6a。jp_04「多号作戦・オルモック湾へ」。docs/02 §6.11、spec-v069 §5.1〜§5.3・R4・R5・R8（F13d・F16）・R12）の HUD の文とキー:
 // 2 行目の平常（揚陸の % と狙う米PT）・見えている PT（静音／速い）・去った後の待ち・モード 36（見張りの報告・走っている雷跡）・モード 35（斉射・被雷・不発・外れ・沈没・揚陸完了）・
-// 呼びかけの語（決着「揚陸完了 ・ 」「輸送船 沈没 ・ 」、決着の前の夜明け近し・燃料少の待ち）と、右上の揚陸の時計（ui/landing-clock）。
+// 呼びかけの語（決着「揚陸完了 ・ 」「輸送船 沈没 ・ 」、決着の前の夜明け近し・燃料少の待ち）と、右上の揚陸の時計（v0.13.20 から艇の札 ui/boat-card-side）。
 // R14（S6a-fix）: モード 37「米PT N m（方角） ・ 輸送船が射線に入る！ 離れて戦え」（A1。赤い線のすぐ下）、決着の前の帰投の輪の中「帰投の輪 ・ 揚陸を見届けるまで待て あと N 秒」（A5。モード 3）、
 // 慌てた・戦いながらの斉射は「輸送船の{方角} N m から」（A4）、同じステップの斉射は「米PT 2 隻が…輸送船へ 6 本」（A3）、雷跡の秒は 1 以上（A7）。35・36・37・輪の待ちの文は landingLine（A11）。
 // S8 のレビュー（F）: モード 37 は輸送船から見た PT の方角と距離「米PT が輸送船を狙う！ 輸送船の{方角} N m ・ 離れて戦え」（前の「輸送船が射線に入る」は自艇の射線とも読めた・
@@ -16,7 +16,7 @@ import { HOME_COLOR_TEXT, HUD_COLOR_STRONG, HUD_COLOR_WARN } from '../config/hud
 import type { BoatTelemetry } from '../core/boat-motion';
 import { bearingJa } from '../core/briefing';
 import {
-  LANDING_DIST_STEP_M, LANDING_REPORT_NEAR, LD_DONE, LD_SUNK, LD_UNLOADING, LE_CALM, LE_DONE, LE_DUD, LE_ENGAGED, LE_HIT, LE_HURRIED, LE_LIT_SALVO, LE_MISS, LE_SUNK, LE_SUNK_DONE,
+  LANDING_DIST_STEP_M, LANDING_REPORT_NEAR, LD_SUNK, LE_CALM, LE_DONE, LE_DUD, LE_ENGAGED, LE_HIT, LE_HURRIED, LE_LIT_SALVO, LE_MISS, LE_SUNK, LE_SUNK_DONE,
   type LandingTelemetry,
 } from '../core/landing';
 import { LANDING_HITS_MAX, LANDING_UNLOAD_MAX_S } from '../core/landing-data';
@@ -280,14 +280,3 @@ export function landingLine(t: BoatTelemetry, mode: number, ev: LandingEventView
   return null;
 }
 
-/** 右上の揚陸の時計（ui/landing-clock）のキー: 段階 | 揚陸の後に沈んだ << 2 | 揚陸中の残りの秒 << 3（1 秒に 1 回だけ変わる） */
-export function landingClockKey(l: LandingTelemetry): number {
-  return l.phase | (l.sunkAfterDone ? 4 : 0) | ((l.phase === LD_UNLOADING ? landingLeftS(l) : 0) << 3);
-}
-
-/** 右上の揚陸の時計の文と色（20 px・184 px の内）: 揚陸中「揚陸 あと N 秒」、揚陸完了（味方の青。その後に沈めば「揚陸完了（沈没）」）、揚陸の前に沈んだ「輸送船 沈没」（警告色） */
-export function landingClockLine(l: LandingTelemetry): HudLine {
-  if (l.phase === LD_DONE) return { text: l.sunkAfterDone ? '揚陸完了（沈没）' : '揚陸完了', color: HOME_COLOR_TEXT };
-  if (l.phase === LD_SUNK) return { text: '輸送船 沈没', color: HUD_COLOR_WARN };
-  return { text: `揚陸 あと ${landingLeftS(l)} 秒`, color: HUD_COLOR_STRONG };
-}

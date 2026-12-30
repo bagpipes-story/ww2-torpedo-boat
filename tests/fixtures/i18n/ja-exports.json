@@ -1,6 +1,12 @@
 {
  "base": "2a7ce73",
  "modules": {
+  "assets/hud-atlas-stamps.ts": {
+   "STAMP_HIT_JA": "276902d08cb99235",
+   "STAMP_KILL_JA": "307caaf3bba0748f",
+   "STAMP_SUNK_JA": "3dbba93344dc8492",
+   "STAMP_TARGET_JA": "14b51979c364a49c"
+  },
   "config/achieved-config.ts": {
    "RESULT_ACHIEVED_JA": "874b827f425d9229",
    "RESULT_CONDITION_PREFIX_JA": "53863ec36feabb05",
@@ -15,9 +21,7 @@
    "CHART_START_JA": "fe5bba382150cd0d"
   },
   "config/control-toggle-config.ts": {
-   "CONTROL_LOCK_NOTE_JA": "629bd344d3cadbb9",
-   "CONTROL_TOGGLES": "3581f7eb575e061b",
-   "CONTROL_TOGGLE_LABELS": "05ce238e3405610e"
+   "CONTROL_LOCK_NOTE_JA": "629bd344d3cadbb9"
   },
   "config/convoy-config.ts": {
    "CONVOY_BEACHED_LABEL": "51690438a213e228",
@@ -35,12 +39,16 @@
    "GUNFIRE_BURNT_JA": "ab104de2f8b705c7",
    "GUNFIRE_FIRE_JA": "fd41c6da221dd910"
   },
-  "config/hud-layout-config.ts": {},
+  "config/hud-atlas-config.ts": {
+   "HUD_WORDS_JA": "1e087a8599485c5b"
+  },
+  "config/hud-card-config.ts": {
+   "CARD_WORDS_JA": "d6683c8527dc52de"
+  },
   "config/hunt-config.ts": {
    "BARGE_MARKER_LABEL": "ae2b908444673716",
    "BATTERY_LABEL": "d890019ad0097c7b",
-   "COAST_MARKER_LABEL": "deee5e137ae5edb7",
-   "GUN_BUTTON_LABEL": "d6d3676b6b900e24"
+   "COAST_MARKER_LABEL": "deee5e137ae5edb7"
   },
   "config/landing-config.ts": {
    "LANDING_CARET_LABEL": "39fa3974c61720b4",
@@ -185,8 +193,6 @@
    "BRIEF_LOADOUT_CUSTOM_JA": "cae5691685baeb93",
    "BRIEF_LOADOUT_DEFAULT_JA": "477113ae614b5b8b",
    "BRIEF_LOADOUT_DEFAULT_SUB_JA": "9318eaf697159bbc",
-   "HUD_CUSTOM_BADGE_JA": "8574c03f7dfd300b",
-   "HUD_HIST_CUSTOM_BADGE_JA": "24f0573d7d79da02",
    "RESULT_CUSTOM_TAG_JA": "290dfbf4d7972b2c",
    "STORE_ALLY_OWNED_JA": "f104b448854c19b5",
    "STORE_ALLY_OWNED_SUB_JA": "956ac6f680c7c700",
@@ -261,8 +267,6 @@
   },
   "config/ui-config.ts": {
    "ESCORT_LABEL": "3cc9de364e59bd12",
-   "HUD_HIST_BADGE_JA": "1d885ee81c416f05",
-   "PAUSE_BUTTON_LABEL": "571d0422c043a189",
    "SPREAD_BUTTON_LABELS": "89e00258cd7de9f8"
   },
   "core/briefing.ts": {
@@ -302,11 +306,9 @@
   "systems/pt-telemetry.ts": {},
   "systems/recon-telemetry.ts": {},
   "systems/rescue-view.ts": {},
-  "systems/spread-button.ts": "unimportable",
   "systems/storm-front.ts": {},
   "systems/strait-result-part.ts": {},
   "systems/telemetry-create.ts": {},
-  "systems/torpedo-button.ts": "unimportable",
   "ui/ally-lines.ts": {
    "ALLY_RING_JA": "6d8d79974efd867e"
   },
@@ -330,7 +332,6 @@
    "BARRAGE_LINE": "e00ceb4734901aa8",
    "BARRAGE_LINE_JA": "d3738ad67d2282db"
   },
-  "ui/boat-hud.ts": {},
   "ui/briefing-content.ts": {},
   "ui/briefing-typeset.ts": {},
   "ui/convoy-lines.ts": {
@@ -347,13 +348,10 @@
   "ui/evac-markers.ts": {},
   "ui/evac-result.ts": {},
   "ui/evac-text.ts": {},
-  "ui/fuel-gauge.ts": {},
   "ui/gunboat-lines.ts": {},
-  "ui/hp-bar.ts": {},
   "ui/hud-lines.ts": {
    "ADRIFT_LINE": "07c8fadb26f64450",
    "CALL_LABEL": "2c452771c4ba439b",
-   "STATUS_LABEL": "69e8b9a05ca60fc8",
    "STEP_LABEL": "8f70e0b24468f7f9",
    "WAITING_LINE": "4cf7e9c9f7c8602a"
   },
@@ -363,6 +361,11 @@
    "LANDING_WAIT_JA": "8024372fabb1c661"
   },
   "ui/landing-result.ts": {},
+  "ui/line-desk.ts": {},
+  "ui/line-split.ts": {
+   "SEP_JA": "8e4fb115575c2a98"
+  },
+  "ui/mission-desk.ts": {},
   "ui/mission-line.ts": {},
   "ui/objective-specs.ts": {},
   "ui/patrol-lines.ts": {},
@@ -374,6 +377,7 @@
   "ui/pt-lines.ts": {},
   "ui/radar-lines.ts": {},
   "ui/radar-result.ts": {},
+  "ui/raid-end-doc.ts": {},
   "ui/raid-lines.ts": {
    "RAID_DOCTRINE_JA": "3870f59eaae94669"
   },
@@ -382,7 +386,6 @@
   "ui/raid-menu-texts.ts": {
    "RAID_DOCTRINE_DESC_JA": "09d0459270d72986"
   },
-  "ui/raid-panel.ts": "unimportable",
   "ui/recon-result.ts": {
    "RECON_RESULT_KPI_TAIL_JA": "6fb4b451264b84a1"
   },
@@ -405,6 +408,9 @@
    "RESULT_POINTS_SEP_JA": "2afcd6bb0dd0b5f1"
   },
   "ui/result-wrap.ts": {},
+  "ui/sea-side.ts": {
+   "SPOTTED_JA": "3e5f45d5e7824792"
+  },
   "ui/store-entries.ts": {},
   "ui/store-info-layout.ts": {},
   "ui/store-raid-info.ts": {},
@@ -417,10 +423,10 @@
   "ui/torpedo-defense-lines.ts": {
    "TORPEDO_DEFENSE_LINE": "4b59f6bcddd8b7b7"
   },
+  "ui/turn-cue.ts": {},
   "ui/under-lines.ts": {
    "UNDER_LINE": "046559738efc6a24",
    "UNDER_LINE_JA": "0c568829625953f1"
-  },
-  "ui/weapon-panel.ts": "unimportable"
+  }
  }
 }

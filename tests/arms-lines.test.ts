@@ -11,8 +11,8 @@ import { briefingNumbers, buildWorldSetup } from '../src/systems/world-setup';
 import { ARMS_BRIEFING_BARGE_JA, ARMS_BRIEFING_SHIP_JA, ARMS_BRIEFING_TRANSPORT_JA, armsBriefingJa, armsResultLineJa, blindKindJa } from '../src/ui/arms-lines';
 import type { ArmsResult } from '../src/ui/result-types';
 import { ARMS_CUE_DOWN_MS, ARMS_CUE_TORP_MS, CUE_DOWN_COLOR } from '../src/config/arms-config';
-import { CUE_MAX_W, CUE_PX } from '../src/config/hud-layout-config';
-import { HUD_COLOR_STRONG, HUD_COLOR_WARN } from '../src/config/hud-text-config';
+import { WEAPON_CUE, cueAnchorX } from '../src/config/hud-dial-config';
+import { HUD_COLOR_STRONG } from '../src/config/hud-text-config';
 import {
   CUE_NONE,
   EV_DOWN_SEAPLANE,
@@ -58,8 +58,13 @@ describe('文と色（spec-v068 §4.5）', () => {
     expect(armsCueJa(CUE_NONE, 0).text).toBe('');
     expect(armsCueJa(99, 0).text).toBe('');
   });
-  it(`どの文も ${CUE_PX} px で ${CUE_MAX_W} px 以内（数は 2 桁まで）`, () => {
-    for (const c of [...EVENTS, ...STATES]) for (const n of [0, 4, 9, 99]) expect(textWidthPx(armsCueJa(c, n).text, CUE_PX), `${c} ${n}`).toBeLessThanOrEqual(CUE_MAX_W);
+  it('どの文も兵装の上の帯（config/hud-dial-config の WEAPON_CUE）に収まり、出どころの盤へ寄せても帯から出ない', () => {
+    for (const W of [1280, 1304, 1344]) for (const c of [...EVENTS, ...STATES]) for (const n of [0, 4, 9, 99]) for (const over of [false, true]) {
+      const w = textWidthPx(armsCueJa(c, n).text, WEAPON_CUE.px);
+      const x = cueAnchorX(W, over, w);
+      expect(x - w / 2, `${c} ${n}`).toBeGreaterThanOrEqual(W - WEAPON_CUE.leftDx - 1e-6);
+      expect(x + w / 2, `${c} ${n}`).toBeLessThanOrEqual(W - WEAPON_CUE.rightDx + 1e-6);
+    }
   });
   it('寄せる先: 魚雷の出来事（狙う艦の無い魚雷・0 本）は魚雷の上、撃墜と状態は機銃の上', () => {
     expect(EVENTS.filter(armsCueOverTorpedo)).toEqual([EV_TORP_BARGE, EV_TORP_PT, EV_TORP_NOSHIP, EV_TORP_EMPTY]);

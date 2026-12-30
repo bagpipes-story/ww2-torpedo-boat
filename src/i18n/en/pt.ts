@@ -2,7 +2,7 @@
 // 味方の大発の輸送隊（jp_01）と隼艇（jp_01 のハード）の行と Result・世界の札、機関の不調（jp_05）の行と右下の字と Result。
 // 日本語は ui/pt-lines・pt-gun-lines・pt-chase-lines・convoy-lines・gunboat-lines・engine-lines のまま（使う所で isEn() ? 英語 : 日本語）。値の import は ./format・./hud だけ（R8）。
 // 名（PT の隊・隼艇・砲・沈む時の言葉）は data とテレメトリの日本語の値をキーに引く（表に無ければ一般の語＝日本語を出さない）。距離と方角は呼ぶ側がキーから出して渡す。
-// 長さ（tests/i18n-jp-hud）: 2 行目は W 1280 で lineFitScale に縮んでも 16 px 以上・世界の札と右下の字は日本語の幅の内。
+// 長さ（tests/i18n-jp-hud）: 2 行目は上の 1 行（ui/info-line。W 1280）で 16 px 以上・世界の札は日本語の幅の内。
 import { NBSP, SEP, count } from './format';
 
 const m = (n: number): string => `${n}${NBSP}m`;
@@ -220,9 +220,6 @@ export const ENGINE_EN = {
   limp: (maxKt: number, s: number): string => `Engine limping${SEP}Max ${kt(maxKt)} (${sec(s)} left)`,
   /** 米PT の行の後ろの札（0 なし・1 限界・2 不調） */
   tags: ['', `${SEP}Own engine: limit`, `${SEP}Own engine: limping`] as readonly string[],
-  /** 右下の字（平常・過熱・限界）と不調 */
-  gauge: ['Engine heat', 'Engine hot', 'Engine limit'] as readonly string[],
-  gaugeLimp: (s: number): string => `Engine limp ${sec(s)}`,
   resultLimp: (limps: number, s: number, finals: number): string => `Engine limped ${count(limps, 'time')} (${sec(s)} total)${SEP}Limit ${count(finals, 'time')}`,
   resultFinal: (finals: number): string => `Engine limit ${count(finals, 'time')}${SEP}No limping`,
   resultWarn: (warns: number): string => `Engine hot ${count(warns, 'time')}${SEP}No limit`,

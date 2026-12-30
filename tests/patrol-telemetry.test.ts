@@ -116,7 +116,7 @@ describe('再出撃の遅れ（R17・F12）と結果の行の秒', () => {
 describe('ソースの pin', () => {
   it('画面外の「敵機」の矢印は水上機・夜明けの空襲・夜の哨戒機のどれかがある任務で作る（?debug&nostrike の jp_02 でも夜の機）', () => {
     const src = readFileSync(new URL('../src/ui/hud-markers.ts', import.meta.url), 'utf8');
-    expect(src).toContain('if (telemetry.seaplaneEnabled || telemetry.dawn.strikeEnabled || telemetry.patrol.enabled) this.planeMarker');
+    expect(src).toContain('if (t.seaplaneEnabled || t.dawn.strikeEnabled || t.patrol.enabled) this.plane = ');
   });
   it('テレメトリの順: 水上機 → 夜の哨戒 → 夜明け（夜明けは来ているときだけ上書き）', () => {
     const src = readFileSync(new URL('../src/systems/mission-telemetry.ts', import.meta.url), 'utf8');

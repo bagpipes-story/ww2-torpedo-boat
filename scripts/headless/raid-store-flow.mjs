@@ -174,18 +174,18 @@ async function mainFlow() {
     const force = { squads: b.w.squads.length, allies: b.w.allies.length };
     const kt = b.w.setup.boat.speedMaxMps / 0.514444; // 機関の整備で 39 → 41 kt
     const ally = { rangeM: b.w.setup.rules.allies.torpedoRangeM, litRangeM: b.w.setup.rules.allies.litTorpedoRangeM, hullHp: b.w.setup.ally.hullHp }; // 遠距離雷撃で照らされた時だけ 3,300 → 3,800 m・応急修理は買っていない
-    const badge = window.__flow.texts('RaidHud').includes('［カスタム］');
+    const badge = window.__game.scene.getScene('RaidHud').hud.card.badge !== 0; // 札の下の小さい札（図の版に焼いた字なので文では読めない）
     for (let i = 0; i < 60 * 60 * 12 && b.w.end === 0; i++) window.__hl.frame(f);
-    window.__flow.run(60 * 3, f);
-    return { tapped, force, kt, ally, badge, end: b.w.end, hits: b.w.torpedoHits, escorts: b.w.escortsSunk, store: b.storeNote, texts: window.__flow.texts('RaidHud') };
+    window.__flow.run(60 * 3.5, f); // 結果の画面は決着の 2.5 秒後・ボタンはその 0.7 秒後から効く（v0.13.20）
+    return { tapped, force, kt, ally, badge, end: b.w.end, hits: b.w.torpedoHits, escorts: b.w.escortsSunk, store: b.storeNote, tile: window.__game.scene.getScene('RaidHud').endPanel.doc.store };
   }, F);
-  check(Math.abs(e1.kt - 41) < 0.01 && e1.badge, `装備が効く: 艇の最大速力 ${e1.kt.toFixed(2)} kt（機関の整備）・HUD の左上に「［カスタム］」`);
+  check(Math.abs(e1.kt - 41) < 0.01 && e1.badge, `装備が効く: 艇の最大速力 ${e1.kt.toFixed(2)} kt（機関の整備）・左上の札の下に「カスタム」`);
   check(e1.ally.litRangeM === 3800 && e1.ally.rangeM === 3300 && e1.ally.hullHp === 300, `補強が効く: 味方の駆逐艦の撃つ距離は照らされた時 ${e1.ally.litRangeM} m・ほかは ${e1.ally.rangeM} m（遠距離雷撃）・船体 ${e1.ally.hullHp}（応急修理は無し）`);
   const want = e1.hits * 100 + e1.escorts * 300 + (e1.end === 1 ? 1000 : 0);
   check(e1.tapped && e1.force.squads === 3 && e1.force.allies === 1, `出撃: 3 隊・駆逐艦 1（${JSON.stringify(e1.force)}）`);
   check(e1.end !== 0 && e1.store !== null && e1.store.credited === want && e1.store.total === 3500 + want && e1.store.memory === true, `夜の点: 命中 ${e1.hits}・護衛 ${e1.escorts}・${e1.end === 1 ? '勝ち' : `end ${e1.end}`} → +${want}（${JSON.stringify(e1.store)}）`);
   const line = `ストア +${want.toLocaleString('en-US')}（計 ${(3500 + want).toLocaleString('en-US')} 点）`; // 「試し（保存しない）」は上の面の進みの行に 1 回
-  check(e1.texts.includes(line), `結果の板: 「${line}」`);
+  check(e1.tile !== null && `${e1.tile.label} ${e1.tile.value}${e1.tile.note}` === line, `結果の板: 「${line}」の升`);
   await shot(page, 'result');
 
   // 5) 「編成へ」の財布・「← タイトルへ」→ Title の「ストア」は艇の装備のタブ・「← 任務一覧」

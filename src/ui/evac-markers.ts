@@ -4,12 +4,9 @@
 //   色と字は見え方が変わったときだけ＝灰 停泊・白 走る・暗い緑 隠れた・黄 見つかった・赤 狙われている・灰の × 全滅、操作中は太字）。字はズームが変わった時だけ setScale(1/zoom)
 //   （見張り 0.5 でも画面上 EVAC_NUMBER_PX）。Text は番号 6 ＋ 札 4 ＋ レールの札（壕ごと 3）＝13。
 //   v0.6.11 IP1 の U9: 壕で上げている隊がある間だけ、その壕の口の下（陸）に「2隻目 45%」（レールの上の艇の番目と進み＝core/evac-shelter の evacHaulPct。整数の % が変わったときだけ setText）。
-// - EvacEdgeMarkers（ui/hud-markers が evac の任務だけ作る。帰投の印「帰投 N m」は出さない＝r2 L8）: 画面の外の狙われた隊（操作中の隊を除く）への赤い「第4隊 600 m」を ≤ EVAC_EDGE_TARGETS、
-//   近い空いた隠れ場所への青い「西の壕 800 m」1 本（入っている・上げている・隠れている間は出さない）。ラベルの名は替わったときだけ（EdgeMarker.setPrefix）。右下の速力の角を避け、近い矢印から縁に沿ってずらす。
-//   ラベルは画面の枠の左右 HUD_MARGIN の内（S8b の labelInset。左の縁の「西の壕 1200 m」が W 1280 で画面の外へ出た）。上下の縁で横に並ぶ矢印はラベルの幅で離す（S8b）。
-//   画面の点はカメラの本当の中心から（t.evac.camDx/Dy。jp_03 の海は 3,200 × 1,250 m と小さく、見張り 0.5 ではカメラが海の縁で止まって自艇が画面の中心に無い＝EdgeMarker の「自艇＋見越し」の見方では
-//   画面の内の隊にも矢印が出た。ヘッドレスの画面写しで見つけた）。「画面の内なら隠す」は本当の画面の矩形（hideMargin 0＝隼艇の矢印と同じ。上の HUD の帯の下に見えている隊の赤い輪と番号にも
-//   矢印を出さない）。距離は座席から（平方根は出す矢印だけ）。
+// - EvacEdgeMarkers（ui/hud-markers が evac の任務だけ作る。帰投の印は出さない＝r2 L8）: 画面の外の狙われた隊（操作中の隊を除く）へ赤い番号の印を EVAC_EDGE_TARGETS 本まで（狙っている間だけ）と、
+//   近い空いた隠れ場所への青い壕の印 1 本（距離つき。入っている・上げている・隠れている間は出さない）。
+//   画面の点はカメラの本当の中心から（t.evac.camDx/Dy。jp_03 の海は 3,200 × 1,250 m と小さく、カメラが海の縁で止まって自艇が画面の中心から離れる）。「画面の内なら隠す」は本当の画面の矩形。
 // §7: 物は constructor だけで作る（Image 4 ＋ 1 ＋ 6 ＋ 陰の数・Text 10・端の矢印 4）。毎フレームは位置と濃さ、字は変わったときだけ。
 import Phaser from 'phaser';
 import {
@@ -17,11 +14,9 @@ import {
   EVAC_CONTROL_TINT, EVAC_EDGE_TARGETS, EVAC_FOUND_TINT, EVAC_GROUP_RING_M, EVAC_LABEL_PX, EVAC_NUMBER_OFFSET_PX, EVAC_NUMBER_PX, EVAC_RING_TEX_RADIUS_UNITS, EVAC_SHELTER_FULL_ALPHA,
   EVAC_SHELTER_RING_ALPHA, EVAC_SHELTER_TINT, EVAC_TARGET_ALPHA_MAX, EVAC_TARGET_ALPHA_MIN, EVAC_TARGET_PULSE_HZ, EVAC_TARGET_TINT,
 } from '../config/evac-config';
-import { DEPTH, GAME_HEIGHT, GAME_WIDTH, HUD_MARGIN, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
+import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
 import { VIEW_FIXED_NAME, viewRingFade } from '../config/view-config';
-import {
-  HOME_COLOR_TEXT, HOME_MARKER_DISTANCE_STEP_M, HOME_MARKER_TOP_MARGIN, HUD_COLOR_WARN, HUD_FONT_MARKER_PX, PLANE_DISTANCE_STEP_M, TARGET_MARKER_MARGIN, TARGET_MARKER_RIGHT_MARGIN, TARGET_MARKER_TOP_MARGIN, hudMarkStyle, hudTextStyle,
-} from '../config/ui-config';
+import { HOME_COLOR_TEXT, HOME_MARKER_DISTANCE_STEP_M, PLANE_DISTANCE_STEP_M, hudMarkStyle, hudTextStyle } from '../config/ui-config';
 import type { BoatTelemetry } from '../core/boat-motion';
 import { G_FOUND, G_GONE, G_HAULING, SHELTER_CAVE, SHELTER_COVER } from '../core/evac-data';
 import { evacHaulPct } from '../core/evac-shelter';
@@ -31,8 +26,6 @@ import { EVAC_NUMBER_COLORS, evacNumberLook } from './evac-lines';
 import { EVAC_MARKER_EN, evacGroupNameEn, evacShelterNameEn } from '../i18n/en/evac';
 import { isEn } from '../i18n/lang';
 import { viewOffX, viewOffY } from './marker-view';
-import { PAUSE_CLUSTER, clearOfPauseCluster } from './pause-cluster';
-import { EDGE_EPS_PX, avoidCorner, separateMarker, type MarkerRect, type MarkerShift } from './marker-separation';
 
 /** 輪の Image の倍率（半径 m へ） */
 const ringScale = (radiusM: number): number => radiusM / EVAC_RING_TEX_RADIUS_UNITS / RENDER_SCALE;
@@ -188,62 +181,37 @@ export class EvacMarks {
   }
 }
 
-/** 端の矢印が止まる縁の矩形（狙われた隊は「PT」と同じ上端・ラベルは矢印の下、隠れ場所は帰投と同じ上端・ラベルは矢印の上） */
-const TARGET_RECT: MarkerRect = { left: TARGET_MARKER_MARGIN, top: TARGET_MARKER_TOP_MARGIN, right: GAME_WIDTH - TARGET_MARKER_RIGHT_MARGIN, bottom: GAME_HEIGHT - TARGET_MARKER_MARGIN };
-const SHELTER_RECT: MarkerRect = { left: TARGET_MARKER_MARGIN, top: HOME_MARKER_TOP_MARGIN, right: GAME_WIDTH - TARGET_MARKER_RIGHT_MARGIN, bottom: GAME_HEIGHT - TARGET_MARKER_MARGIN };
-/** 2 本の矢印を離す px（字 2 行ぶん。ui/hud-markers の隼艇と同じ）。上下の縁では横に並ぶラベルが重ならないよう、2 つのラベルの幅の半分ずつ ＋ この px（S8b） */
-const SEP_PX = HUD_FONT_MARKER_PX * 2 + 8;
-const LABEL_SEP_GAP_PX = 12;
-const shift: MarkerShift = { dx: 0, dy: 0 };
-
+/** 狙われた隊（操作中の隊を除く）の赤い番号と、近い空いた隠れ場所の青い壕（距離つき）。置き場は ui/marker-field＝壕が先（自分の行き先）、狙われた隊は番号の順 */
 export class EvacEdgeMarkers {
   private readonly targets: EdgeMarker[] = [];
   private readonly shelter: EdgeMarker;
 
-  /** keepLeft・keepTop は右下の速力の HUD の角（ui/hud-markers の SPEED_HUD_KEEP_*） */
-  constructor(scene: Phaser.Scene, private readonly keepLeft: number, private readonly keepTop: number) {
+  constructor(scene: Phaser.Scene) {
     for (let i = 0; i < EVAC_EDGE_TARGETS; i++) {
-      this.targets.push(new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: '', stepM: PLANE_DISTANCE_STEP_M, labelAbove: false, roundUp: true, topMargin: TARGET_MARKER_TOP_MARGIN, color: HUD_COLOR_WARN, hideMargin: 0, labelInset: HUD_MARGIN }));
+      const m = new EdgeMarker(scene, { sign: 'boat', num: 0, textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: '', stepM: PLANE_DISTANCE_STEP_M, roundUp: true, hideMargin: 0 });
+      m.showM = false;
+      this.targets.push(m);
     }
-    this.shelter = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: '', stepM: HOME_MARKER_DISTANCE_STEP_M, labelAbove: true, roundUp: true, topMargin: HOME_MARKER_TOP_MARGIN, color: HOME_COLOR_TEXT, hideMargin: 0, labelInset: HUD_MARGIN, hideInPano: true });
+    this.shelter = new EdgeMarker(scene, { sign: 'cave', textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: '', stepM: HOME_MARKER_DISTANCE_STEP_M, roundUp: true, hideMargin: 0, hideInPano: true });
   }
 
-  /** 毎フレーム（ui/hud-markers の refresh から）。狙われた隊は隊の番号の順に（操作中の隊を除く） */
+  /** 毎フレーム（ui/hud-markers の refresh から） */
   refresh(t: BoatTelemetry): void {
     const e = t.evac;
     // EdgeMarker は「自艇＋見越し」を画面の中心とみなす（sx = (dx − sin(h) × 見越し) × zoom）。カメラの本当の中心へ置き直すずれ（無ければ 0＝今までの見方）
     const ox = Number.isNaN(e.camDx) ? 0 : e.camDx - viewOffX(t);
     const oy = Number.isNaN(e.camDy) ? 0 : e.camDy - viewOffY(t);
+    if (e.near >= 0) this.shelter.setPrefix(isEn() ? evacShelterNameEn(e.shelterLabels[e.near] ?? '') : (e.shelterLabels[e.near] ?? ''));
+    this.shelter.refresh(e.nearDx - ox, e.nearDy - oy, e.near >= 0 && !Number.isNaN(e.nearDx), t, e.nearEdgeM);
     let k = 0;
     for (let gi = 0; gi < e.groupDx.length && k < this.targets.length; gi++) {
       if ((e.targetedMask & (1 << gi)) === 0 || gi === e.control || Number.isNaN(e.groupDx[gi]!)) continue;
       const m = this.targets[k++]!;
-      const dx = e.groupDx[gi]!;
-      const dy = e.groupDy[gi]!;
       m.setPrefix(isEn() ? evacGroupNameEn(e.groupLabels[gi] ?? '') : (e.groupLabels[gi] ?? ''));
-      m.refresh(dx - ox, dy - oy, true, t, undefined, true, ox, oy); // 距離は座席から（EdgeMarker が画面の外の時だけ平方根。v0.6.11 S8）
-      this.place(m, TARGET_RECT, k - 1);
+      m.setNum(gi + 1);
+      m.refresh(e.groupDx[gi]! - ox, e.groupDy[gi]! - oy, true, t, undefined, true, ox, oy);
     }
     for (; k < this.targets.length; k++) this.targets[k]!.refresh(NaN, NaN, false, t);
-    const sm = this.shelter;
-    if (e.near >= 0) sm.setPrefix(isEn() ? evacShelterNameEn(e.shelterLabels[e.near] ?? '') : (e.shelterLabels[e.near] ?? ''));
-    sm.refresh(e.nearDx - ox, e.nearDy - oy, e.near >= 0 && !Number.isNaN(e.nearDx), t, e.nearEdgeM);
-    this.place(sm, SHELTER_RECT, this.targets.length);
-  }
-
-  /** 右下の速力の角を避け、先に出ている矢印（0〜before − 1）から縁に沿ってずらす */
-  private place(m: EdgeMarker, r: MarkerRect, before: number): void {
-    if (!m.isShown) return;
-    m.nudge(avoidCorner(m.shownX, m.shownY, r, this.keepLeft, this.keepTop, shift).dx, shift.dy);
-    for (let j = 0; j < before; j++) {
-      const a = this.targets[j]!;
-      if (!a.isShown) continue;
-      // 上下の縁（左右の縁でない）ではラベルが横に並ぶ: 字 2 行ぶんでは「第4隊 900 m」「第6隊 900 m」が重なった（S8b のヘッドレスの画面写し）
-      const side = Math.abs(m.shownX - r.left) < EDGE_EPS_PX || Math.abs(m.shownX - r.right) < EDGE_EPS_PX;
-      const sep = side ? SEP_PX : Math.max(SEP_PX, (a.labelWidth + m.labelWidth) / 2 + LABEL_SEP_GAP_PX);
-      m.nudge(separateMarker(a.shownX, a.shownY, m.shownX, m.shownY, r, sep, shift).dx, shift.dy);
-    }
-    clearOfPauseCluster(m, PAUSE_CLUSTER);
   }
 
   destroy(): void {

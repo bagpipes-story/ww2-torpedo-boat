@@ -24,8 +24,6 @@ export const evacGroupNameEn = (ja: string): string => GROUP_EN[ja] ?? 'Squad';
 export const evacShelterNameEn = (ja: string): string => SHELTER_EN[ja] ?? 'Shelter';
 export const evacShelterShortEn = (ja: string): string => SHELTER_SHORT_EN[ja] ?? evacShelterNameEn(ja);
 export const evacIslandEn = (ja: string): string => ISLAND_EN[ja] ?? 'Island';
-/** ［切替］の丸の字（次の隊の名。日本語の「切替\n第4隊」） */
-export const evacSwitchLabelEn = (ja: string): string => `Switch\n${evacGroupShortEn(ja)}`;
 /** 短い隊の名（［切替］の丸と、狙いを並べる予告の行） */
 export const evacGroupShortEn = (ja: string): string => GROUP_SHORT_EN[ja] ?? 'Sq';
 /** 方角（日本語の 8 方位）の短い字 */
@@ -81,16 +79,6 @@ export const EVAC_ANNOUNCE_EN = {
   /** 予告の中央の帯 */
   bannerRepass: (wave: number): string => `Wave ${wave} — Flight is back`,
   bannerWave: (wave: number, planes: number, flights: number): string => `Wave ${wave} — Raid ${planes} planes ×${flights}`,
-} as const;
-
-/** 3 行目（20 px ≤ 596 px）: 「Squad 3 HP 60/60/— · next 0:18」 */
-export const EVAC_STATUS_EN = {
-  sunk: '—',
-  join: '/',
-  settled: 'final',
-  noWave: 'no waves',
-  next: (mss: string): string => `next ${mss}`,
-  line: (g: string, hp: string, next: string): string => `${g} HP ${hp}${SEP}${next}`,
 } as const;
 
 /** 決着（240 秒）の中央の帯 */

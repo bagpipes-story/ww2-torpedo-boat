@@ -179,7 +179,7 @@ describe('絵の重さの段', () => {
     expect(q.flat).toBe(true);
   });
   it('段が替わると、船体の光の代わりの絵（star shell の下の Image）が戦闘の途中でも出る・戻れば消える（Phaser の描き方は Image を this に呼ぶ）', async () => {
-    const { muteImageWhile } = (await import(/* @vite-ignore */ new URL('../src/systems/quad-pen.ts', import.meta.url).pathname)) as { muteImageWhile: (img: unknown, on: () => boolean) => void };
+    const { muteImageWhile } = (await import(/* @vite-ignore */ new URL('../src/systems/quad-layer.ts', import.meta.url).pathname)) as { muteImageWhile: (img: unknown, on: () => boolean) => void };
     const img = { drawn: 0, renderWebGL(this: { drawn: number }): void { this.drawn++; } };
     let lit = true;
     muteImageWhile(img, () => lit);

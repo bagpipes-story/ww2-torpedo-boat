@@ -218,8 +218,6 @@ export const DEPTH = {
   aircraft: 14,
   effects: 20,
   hud: 1000,
-  stickBase: 990,
-  stickKnob: 991,
 } as const;
 
 /** 固定ステップ積分（CLAUDE.md §7）。値は step-config（v0.5.0 で分けた。テストと命中率の模擬が DOM 無しで読む） */
@@ -259,9 +257,6 @@ export const TEXTURE_KEYS = {
   allyFan: 'tex-ally-fan', // 卯月の見張りの扇（v0.6.10。海の上の薄い一色・陸を切り落とした 1 枚。ui/ally-fan）
   torpedo: 'tex-torpedo',
   wakeDot: 'tex-wake-dot',
-  torpedoButton: 'tex-torpedo-button',
-  /** 機銃のボタン（v0.6.8。橙の輪と 4 つの目盛り。assets/weapon-textures） */
-  gunButton: 'tex-gun-button',
   explosionRing: 'tex-explosion-ring',
   targetMarker: 'tex-target-marker',
   homeMarker: 'tex-home-marker',
@@ -274,17 +269,10 @@ export const TEXTURE_KEYS = {
   tracer: 'tex-tracer',
   searchlight: 'tex-searchlight',
   starshell: 'tex-starshell',
-  hpBarBg: 'tex-hp-bar-bg',
-  hpBarFill: 'tex-hp-bar-fill',
-  roundButton: 'tex-round-button',
   smokePuff: 'tex-smoke-puff',
   aircraft: 'tex-aircraft',
   enemyAircraft: 'tex-aircraft-enemy',
   rainStreak: 'tex-rain-streak',
-  stickBase: 'tex-stick-base',
-  stickKnob: 'tex-stick-knob',
-  rudderBar: 'tex-rudder-bar',
-  rudderMarker: 'tex-rudder-marker',
   barge: 'tex-barge',
   bargeFriendly: 'tex-barge-friendly', // 味方の大発（v0.6.4。assets/barge-placeholder。赤い tex-barge を tint しても青くならないので別の 1 枚）
   gunTracer: 'tex-gun-tracer',

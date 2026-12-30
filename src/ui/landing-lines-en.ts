@@ -1,14 +1,14 @@
 // 揚陸と米PT の雷撃（jp_04）・卯月の HUD の文の英語（v0.11.0 S4b）: ui/landing-lines・ui/ally-lines と同じ分かれ・同じ色・同じキー（キーは日本語の landingKey・
-// landingEventKey・landingClockKey のまま）で、句は i18n/en/landing。呼ぶ側（ui/special-line・ui/landing-clock・ui/pt-lines-en・ui/pt-gun-lines-en・ui/dawn-lines-en）が
+// landingEventKey のまま）で、句は i18n/en/landing。呼ぶ側（ui/special-line・ui/pt-lines-en・ui/pt-gun-lines-en・ui/dawn-lines-en）が
 // isEn() ? 英語 : 日本語。Phaser も DOM を読む config も使わない。
 import { HOME_COLOR_TEXT, HUD_COLOR_STRONG, HUD_COLOR_WARN } from '../config/hud-text-config';
 import type { AllyTelemetry } from '../core/ally-telemetry';
 import type { BoatTelemetry } from '../core/boat-motion';
 import { bearingJa } from '../core/briefing';
-import { LANDING_DIST_STEP_M, LANDING_REPORT_NEAR, LD_DONE, LD_SUNK, LE_CALM, LE_DONE, LE_DUD, LE_ENGAGED, LE_HIT, LE_HURRIED, LE_LIT_SALVO, LE_MISS, LE_SUNK, LE_SUNK_DONE, type LandingTelemetry } from '../core/landing';
+import { LANDING_DIST_STEP_M, LANDING_REPORT_NEAR, LD_SUNK, LE_CALM, LE_DONE, LE_DUD, LE_ENGAGED, LE_HIT, LE_HURRIED, LE_LIT_SALVO, LE_MISS, LE_SUNK, LE_SUNK_DONE, type LandingTelemetry } from '../core/landing';
 import { LANDING_HITS_MAX } from '../core/landing-data';
 import { CALL_FUEL } from '../core/mission-flow';
-import { LANDING_CLOCK_EN, LANDING_LINE_EN, landingNameEn, landingWaitTailEn } from '../i18n/en/landing';
+import { LANDING_LINE_EN, landingNameEn, landingWaitTailEn } from '../i18n/en/landing';
 import type { HudLine } from './hud-lines';
 import { landingLeftS, landingPct, type LandingEventView } from './landing-lines';
 import { MISSION_LANDING_EVENT, MISSION_LANDING_FIRE_LINE, MISSION_LANDING_THREAT, MISSION_PT_PASS, MISSION_WAITING, landingFireLineShown, landingRingWaiting } from './mission-mode';
@@ -108,9 +108,3 @@ export function landingLineEn(t: BoatTelemetry, mode: number, ev: LandingEventVi
   return null;
 }
 
-/** 右上の揚陸の時計（landingClockLine の英語。キーは日本語の landingClockKey のまま） */
-export function landingClockLineEn(l: LandingTelemetry): HudLine {
-  if (l.phase === LD_DONE) return { text: l.sunkAfterDone ? LANDING_CLOCK_EN.doneSunk : LANDING_CLOCK_EN.done, color: HOME_COLOR_TEXT };
-  if (l.phase === LD_SUNK) return { text: LANDING_CLOCK_EN.sunk, color: HUD_COLOR_WARN };
-  return { text: LANDING_CLOCK_EN.left(landingLeftS(l)), color: HUD_COLOR_STRONG };
-}

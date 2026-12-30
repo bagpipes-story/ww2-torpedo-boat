@@ -68,9 +68,8 @@ export const BRIEF_SORTIE_JA = '出撃';
 export const BRIEF_SORTIE_WAIT_JA = '先に 2 択を選ぶ';
 
 /** 下端の大きいボタンの置き方（一時停止・殴り込みの夜の終わりの板・ストア）と、Result の「任務一覧」「もう一度」の語（v0.13.6 から Result の置き方は result-layout-config） */
-export const RESULT_BUTTON_H = 96;
+const RESULT_BUTTON_H = 96;
 export const RESULT_BUTTON_Y = GAME_HEIGHT - HUD_MARGIN - RESULT_BUTTON_H;
-export const RESULT_BUTTON_PX = 32;
 export const RESULT_LIST_X = HUD_MARGIN;
 export const RESULT_RETRY_JA = 'もう一度';
 export const RESULT_RETRY_SUB_JA = '同じ任務・新しい夜';

@@ -54,7 +54,7 @@ describe('作法の pin（S3b）', () => {
     for (const f of ['src/systems/pt-gun.ts', 'src/systems/barge-hunt.ts']) expect(read(f), f).toMatch(/this\.ring = [^\n]*TEXTURE_KEYS\.explosionRing/);
     expect(read('src/systems/air-strike-flight.ts')).toContain('TEXTURE_KEYS.explosionRing');
     expect(read('src/systems/enemy-seaplane.ts')).toContain('TEXTURE_KEYS.explosionRing');
-    expect(read('src/systems/mission-effects.ts')).toContain('.image(0, 0, TEXTURE_KEYS.explosionRing)'); // 見越し点
+    expect(read('src/systems/mission-effects.ts')).not.toContain('TEXTURE_KEYS.explosionRing'); // 見越し点は v0.13.20 から照準の輪（systems/torpedo-marks。HUD の 1 枚の絵）
   });
   it('mission-effects の playExplosion は名前と引数のまま登録先へ渡すだけ（new も tween も無い）。world-art が作って登録し、破棄で外す（R12）。mission-scene は onTorpedoHit の 1 行に見た目の印だけ（IP2）', () => {
     const me = read('src/systems/mission-effects.ts');

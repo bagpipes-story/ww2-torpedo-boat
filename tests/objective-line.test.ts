@@ -5,8 +5,7 @@
 // - 同じ数を 2 段に出さない: 2 行目・3 行目の常の文から数を抜いた（平常の僚艇の HP・大発の撃破・輸送隊の数・揚陸の %・報告の追尾の秒・退避の残存と隠れた艇と空襲が去るまで）。
 import { describe, expect, it } from 'vitest';
 import { HOME_COLOR_TEXT, HUD_COLOR_WARN } from '../src/config/hud-text-config';
-import { HUD_LAYOUT_M, R_SKILL } from '../src/config/hud-layout-config';
-import { OBJECTIVE_LINE_COLOR, OBJECTIVE_LINE_DY, OBJECTIVE_LINE_PX, OBJECTIVE_LINE_SIDE_KEEP_PX } from '../src/config/objective-hud-config';
+import { OBJECTIVE_LINE_COLOR, OBJECTIVE_LINE_PX, OBJECTIVE_LINE_SIDE_KEEP_PX } from '../src/config/objective-hud-config';
 import { SURVIVOR_LABEL_COLOR } from '../src/config/rescue-art-config';
 import type { BoatTelemetry } from '../src/core/boat-telemetry';
 import { createConvoyTelemetry } from '../src/core/convoy';
@@ -109,17 +108,18 @@ describe('キー: 文が変わる数で変わり、同じ数なら同じ（setTe
     }
   });
 
-  it('ObjectiveLine: 同じキーのフレームは setText・setColor・setScale を呼ばない（偽の scene の Text で数える）', async () => {
-    const calls = { setText: 0, setColor: 0, setScale: 0 };
+  it('ObjectiveLine: 同じキーのフレームは setText・setColor・setScale・setX を呼ばない（偽の scene の Text で数える）。左上の札が広がったら右へよけ直す（v0.13.20）', async () => {
+    const calls = { setText: 0, setColor: 0, setScale: 0, setX: 0 };
     const txt = {
-      width: 300, scaleX: 1, text: '',
+      width: 300, displayWidth: 300, scaleX: 1, text: '', x: 0,
       setOrigin() { return this; }, setDepth() { return this; }, destroy() {},
       setText(s: string) { calls.setText++; this.text = s; return this; },
       setColor() { calls.setColor++; return this; },
       setScale(k: number) { calls.setScale++; this.scaleX = k; return this; },
+      setX(x: number) { calls.setX++; this.x = x; return this; },
     };
     const scene = { add: { text: () => txt } };
-    const { ObjectiveLine } = (await import(/* @vite-ignore */ ['..', 'src', 'ui', 'objective-line'].join('/'))) as { ObjectiveLine: new (s: unknown, spec: ObjectiveSpec) => { refresh(t: T): void } };
+    const { ObjectiveLine } = (await import(/* @vite-ignore */ ['..', 'src', 'ui', 'objective-line'].join('/'))) as { ObjectiveLine: new (s: unknown, spec: ObjectiveSpec) => { leftLimit: number; readonly centerX: number; refresh(t: T): void } };
     let keyCalls = 0;
     let n = 3;
     const spec: ObjectiveSpec = { id: 'fake', key: () => (keyCalls++, n), text: () => `［任務］${n}`, tone: () => (n >= 5 ? OBJ_TONE_DONE : OBJ_TONE_NORMAL) };
@@ -133,13 +133,13 @@ describe('キー: 文が変わる数で変わり、同じ数なら同じ（setTe
     n = 5;
     line.refresh(t);
     expect([calls.setText, calls.setColor, txt.text]).toEqual([3, 2, '［任務］5']);
+    expect(calls.setX).toBe(1); // 置いた後は動かない
+    line.leftLimit = 2000;
+    for (let i = 0; i < 60; i++) line.refresh(t);
+    expect([calls.setX, line.centerX, calls.setText]).toEqual([2, 2150, 3]);
   });
 });
 
-/** 置き場所（IP5 の tests/rescue-mission-line と同じ見積もり。ui-config: HUD_MARGIN 24・3 行目の上端 80・字の高さは px × 1.3） */
-const LINE3_TOP = 24 + 26 + 22 + 8;
-const LINE_H = (px: number): number => px * 1.3;
-const TOP_MARKER_Y = Math.min(179 - 9, 217 - 0.35 * 56 - LINE_H(18));
 const FUEL_FLAG_RIGHT = 24 + 120 + textWidthPx('全速では届かない・減速', 18);
 const maxPx = (w: number): number => w - 2 * OBJECTIVE_LINE_SIDE_KEEP_PX;
 
@@ -159,12 +159,6 @@ describe('任務の行の置き場所（W 1280・1560）', () => {
     BARGE_OBJECTIVE.text(barge({ bargesSunk: 3, bargesTotal: 12 })),
     ESCORT_OBJECTIVE.text(escort({ escortHp: 100 })),
   ];
-  it('字は 3 行目の下端より下・上の縁の端の印より上', () => {
-    const top = LINE3_TOP + OBJECTIVE_LINE_DY;
-    expect(top).toBeGreaterThanOrEqual(LINE3_TOP + LINE_H(20));
-    expect(top + LINE_H(OBJECTIVE_LINE_PX)).toBeLessThan(TOP_MARKER_Y);
-    expect(code('src/config/ui-config.ts')).toContain('export const HUD_STATUS_OFFSET_Y = HUD_DEBUG_LINE_HEIGHT + HUD_FONT_MISSION_PX + 8;');
-  });
   it('どの文も縮めた後に燃料の注意の右・技能の列の左。W 1560 は等倍、W 1280 は 0.8 倍まで', () => {
     for (const w of [1280, 1560]) {
       for (const s of longest) {
@@ -172,21 +166,19 @@ describe('任務の行の置き場所（W 1280・1560）', () => {
         const k = statusFitScale(tw, maxPx(w));
         const half = (tw * k) / 2;
         expect(w / 2 - half, s).toBeGreaterThan(FUEL_FLAG_RIGHT);
-        expect(w / 2 + half, s).toBeLessThan(w - HUD_LAYOUT_M - 2 * R_SKILL);
         if (w === 1560) expect(k, s).toBe(1);
         else expect(k, s).toBeGreaterThanOrEqual(0.8);
       }
     }
   });
-  it('配線: Hud は鍵のある任務だけ作る・板は無い・2 行目（boat-hud・mission-line）は任務の行に触らない', () => {
+  it('配線: Hud は鍵のある任務だけ作る・板は無い・2 行目（mission-line）は任務の行に触らない', () => {
     const hud = code('src/scenes/hud-scene.ts');
-    expect(hud).toContain('const objective = objectiveSpecOf(this.telemetry, mission.convoy?.arrive_quota ?? 0);');
+    expect(hud).toContain('const objective = objectiveSpecOf(t, mission.convoy?.arrive_quota ?? 0);');
     expect(hud).toContain('if (objective) this.objectiveLine = new ObjectiveLine(this, objective);');
-    expect(hud).toContain('this.objectiveLine?.refresh(this.telemetry);');
+    expect(hud).toContain('this.objectiveLine.refresh(t);');
     const line = code('src/ui/objective-line.ts');
-    expect(line).toContain('if (key === this.lastKey) return;');
+    expect(line).toContain('if (key === this.lastKey) {');
     expect(line).not.toMatch(/rectangle|setStrokeStyle|setRounded|graphics/);
-    expect(code('src/ui/boat-hud.ts')).not.toContain('objective-');
     expect(code('src/ui/mission-line.ts')).not.toContain('objective-');
   });
 });

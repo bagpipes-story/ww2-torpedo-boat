@@ -12,7 +12,6 @@ import {
   SHIP_TEXT_ABOVE, SHIP_TEXT_BELOW, SHIP_TEXT_HIDDEN, SHIP_TONE_FRIENDLY, SHIP_TONE_SUNK, SHIP_TONE_WARN, allyShipLabelYs, allyShipLabelYsBelow, allyShipStatusKey, allyShipStatusText, allyMarkLabelShown, allyShipStatusTone, allyShipTextPlace, landingMarkX,
 } from '../src/ui/ally-ship-view';
 import { landingHudRects } from '../src/ui/landing-markers';
-import { RUDDER_HALF, speedHudRightX } from '../src/config/hud-layout-config';
 
 const S = buildWorldSetup(gameData, 'jp_04', {});
 const P = S.landing!.params;
@@ -134,7 +133,7 @@ describe('字が HUD に重なるとき（S6b。S6a-fix の報告: 南を向い�
   it('下に置くときは上の置き方の鏡: ラベルの上端は外接の箱の下端から offset 下、状態の行の上端はその statusDy 下', () => {
     expect(allyShipLabelYsBelow(P.y, 40, 8, 26)).toEqual({ labelY: P.y + 48, statusY: P.y + 74 });
   });
-  const HUD = landingHudRects({ W: 1560, H: 720, topBandBottom: 170, has: { smoke: false, identify: false }, pause: { x: 56, y: 297, r: 32 }, stick: { x: 174, y: 546, r: 110 }, speedLeft: speedHudRightX(1560) - 2 * RUDDER_HALF - 8, speedTop: 580 });
+  const HUD = landingHudRects(1560, { smoke: false, identify: false });
   /** 船の中心の論理画面の y（ズーム z、外接の箱の半分 halfY m、字の高さ 24 px）から上・下の箱を作って置き場所を決める */
   const placeAt = (prev: number, sx: number, sy: number, z = 0.75, halfY = 40, hyst = 24): number => {
     const a = allyShipLabelYs(sy / z, halfY, 18, 26);
@@ -145,27 +144,26 @@ describe('字が HUD に重なるとき（S6b。S6a-fix の報告: 南を向い�
     expect(placeAt(SHIP_TEXT_ABOVE, 700, 400)).toBe(SHIP_TEXT_ABOVE);
     expect(placeAt(SHIP_TEXT_ABOVE, 1000, 128)).toBe(SHIP_TEXT_BELOW);
     expect(placeAt(SHIP_TEXT_ABOVE, 1000, 20)).toBe(SHIP_TEXT_HIDDEN); // 下の字も帯に入る（上の字は画面の上の外でも「重なる」）
-    expect(placeAt(SHIP_TEXT_ABOVE, 1500, 300, 0.75, 20)).toBe(SHIP_TEXT_HIDDEN); // 上は消火、下は見張りのボタン
-    expect(placeAt(SHIP_TEXT_ABOVE, 1500, 380, 0.75, 20)).toBe(SHIP_TEXT_BELOW); // 下は空いた識別の段（jp_04 には無い）
+    expect(placeAt(SHIP_TEXT_ABOVE, 1500, 340, 0.75, 20)).toBe(SHIP_TEXT_HIDDEN); // 上も下も技能の列（消火と見張りの盤）
+    expect(placeAt(SHIP_TEXT_ABOVE, 1500, 240, 0.75, 20)).toBe(SHIP_TEXT_ABOVE); // 空いた煙幕・識別の段（jp_04 には無い）
     expect(placeAt(SHIP_TEXT_ABOVE, 700, 760)).toBe(SHIP_TEXT_ABOVE); // 画面の下の外（見えない）は上のまま
-    expect(placeAt(SHIP_TEXT_ABOVE, 200, 500)).toBe(SHIP_TEXT_HIDDEN); // スティックの台座
-    expect(placeAt(SHIP_TEXT_ABOVE, 905, 700)).toBe(SHIP_TEXT_ABOVE); // 画面の下の真ん中（速力の表示の左。late-1 の t 48 は端の印の避ける角 W − 624 で消えていた）
-    expect(placeAt(SHIP_TEXT_ABOVE, 1000, 650)).toBe(SHIP_TEXT_HIDDEN); // 速力の表示の上（上の字の下端 606・下の字の上端 694 がどちらも 580〜720 に入る）
-    expect(placeAt(SHIP_TEXT_ABOVE, 1000, 620)).toBe(SHIP_TEXT_ABOVE); // 上の字の下端 576 は針路の文（588〜）の上 8 px より上
+    expect(placeAt(SHIP_TEXT_ABOVE, 200, 540)).toBe(SHIP_TEXT_HIDDEN); // 舵輪
+    expect(placeAt(SHIP_TEXT_ABOVE, 905, 700)).toBe(SHIP_TEXT_ABOVE); // 画面の下の真ん中（v0.13.20 から速力の表示は無い）
+    expect(placeAt(SHIP_TEXT_ABOVE, 1300, 600)).toBe(SHIP_TEXT_HIDDEN); // 機銃の上
   });
   it('境で行き来しない: 良い方（上 > 下 > 出さない）へ移るのは hyst px 余分に空いてから、悪い方へは重なったらすぐ', () => {
-    // 上の箱の上端 = y − (40 + 18 + 26 + 24) × 0.75 = y − 81 → 帯の下端 170 に触れない最小の y は 251、余分 24 px なら 275
-    expect(placeAt(SHIP_TEXT_ABOVE, 700, 251)).toBe(SHIP_TEXT_ABOVE);
-    expect(placeAt(SHIP_TEXT_ABOVE, 700, 250)).toBe(SHIP_TEXT_BELOW);
-    expect(placeAt(SHIP_TEXT_BELOW, 700, 251)).toBe(SHIP_TEXT_BELOW);
-    expect(placeAt(SHIP_TEXT_BELOW, 700, 274)).toBe(SHIP_TEXT_BELOW);
-    expect(placeAt(SHIP_TEXT_BELOW, 700, 275)).toBe(SHIP_TEXT_ABOVE);
-    // 下の箱の上端 = y + (40 + 18) × 0.75 = y + 43.5 → 帯に触れない最小の y は 126.5、出さないからは 150.5
-    expect(placeAt(SHIP_TEXT_BELOW, 700, 127)).toBe(SHIP_TEXT_BELOW);
-    expect(placeAt(SHIP_TEXT_BELOW, 700, 126)).toBe(SHIP_TEXT_HIDDEN);
-    expect(placeAt(SHIP_TEXT_HIDDEN, 700, 150)).toBe(SHIP_TEXT_HIDDEN);
-    expect(placeAt(SHIP_TEXT_HIDDEN, 700, 151)).toBe(SHIP_TEXT_BELOW);
-    expect(placeAt(SHIP_TEXT_HIDDEN, 1500, 300, 0.75, 20)).toBe(SHIP_TEXT_HIDDEN);
+    // 上の箱の上端 = y − (40 + 18 + 26 + 24) × 0.75 = y − 81 → 帯の下端 82 に触れない最小の y は 163、余分 24 px なら 187
+    expect(placeAt(SHIP_TEXT_ABOVE, 700, 163)).toBe(SHIP_TEXT_ABOVE);
+    expect(placeAt(SHIP_TEXT_ABOVE, 700, 162)).toBe(SHIP_TEXT_BELOW);
+    expect(placeAt(SHIP_TEXT_BELOW, 700, 163)).toBe(SHIP_TEXT_BELOW);
+    expect(placeAt(SHIP_TEXT_BELOW, 700, 186)).toBe(SHIP_TEXT_BELOW);
+    expect(placeAt(SHIP_TEXT_BELOW, 700, 187)).toBe(SHIP_TEXT_ABOVE);
+    // 下の箱の上端 = y + (40 + 18) × 0.75 = y + 43.5 → 帯に触れない最小の y は 38.5、出さないからは 62.5
+    expect(placeAt(SHIP_TEXT_BELOW, 700, 39)).toBe(SHIP_TEXT_BELOW);
+    expect(placeAt(SHIP_TEXT_BELOW, 700, 38)).toBe(SHIP_TEXT_HIDDEN);
+    expect(placeAt(SHIP_TEXT_HIDDEN, 700, 62)).toBe(SHIP_TEXT_HIDDEN);
+    expect(placeAt(SHIP_TEXT_HIDDEN, 700, 63)).toBe(SHIP_TEXT_BELOW);
+    expect(placeAt(SHIP_TEXT_HIDDEN, 1500, 340, 0.75, 20)).toBe(SHIP_TEXT_HIDDEN);
     for (let y = -200; y <= 900; y += 7) for (const prev of [SHIP_TEXT_ABOVE, SHIP_TEXT_BELOW, SHIP_TEXT_HIDDEN]) {
       const at = placeAt(prev, 700, y);
       expect(placeAt(at, 700, y), `${prev} ${y}`).toBe(at); // 同じ画面なら次のフレームも同じ

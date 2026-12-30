@@ -1,34 +1,15 @@
 // v0.8.0 S4（spec-v0800 §4.9・D-R10、brief L27）: 緑の端の印「レーダー N m」（ui/radar-marker・radar-marker-pick）。
 // - 選び方: 画面の外で、目の届く距離より遠く（目の内は赤い「敵 N m」の役）、赤い印の艦の今の位置から 300 m より離れた、今の自艇から一番近い輝点。どれも無ければ出さない。
-// - 置き方（tests/hud-layout と同じ箱・論理幅 1280・1344・1560・1584）: 縁の全周の方位で、矢印とラベルが右下の速力と兵装の角・兵装の上の文・右端の技能の列に触れず、ラベルは画面の内。
-//   ラベル「レーダー 4000 m」は今の印の半幅 56 より広いので、右の縁と下の縁（速力の HUD を避ける時）はその分だけ左で止める。
-// - 見せ方の定数の理由（同じ艦の古い輝点の 300 m は data の列の速さ × time_scale × 掃引の秒 ＋ 丸めの半分以上・色は輝点と同じ・離す px は字 2 行）。§7: 毎フレームの本体に確保なし。
-import { readFileSync } from 'node:fs';
+// - 同じ艦の古い輝点の 300 m は data の列の速さ × time_scale × 掃引の秒 ＋ 丸めの半分以上・色は輝点と同じ。置き場は tests/marker-field（v0.13.20）
 import { describe, expect, it } from 'vitest';
-import { MARKER_LABEL_HALF, R_GUN, TEXT_GAP, markerRightMargin, panelLayout, speedHudKeepLeft, speedHudRightX, type PanelRect } from '../src/config/hud-layout-config';
-import { RADAR_BLIP_COLOR, RADAR_MARKER_TEX_KEY } from '../src/config/radar-art-config';
-import {
-  RADAR_MARKER_LABEL_INSET_PX, RADAR_MARKER_LABEL_JA, RADAR_MARKER_RIGHT_EXTRA_PX, RADAR_MARKER_SAME_SHIP_M, RADAR_MARKER_SEP_PX, RADAR_MARKER_STEP_M, RADAR_MARKER_TEXT_COLOR,
-} from '../src/config/strait-hud-config';
+import { RADAR_MARKER_SAME_SHIP_M, RADAR_MARKER_STEP_M} from '../src/config/strait-hud-config';
 import type { RadarTelemetry } from '../src/core/boat-telemetry';
-import { markerOnScreen } from '../src/ui/edge-marker-screen';
-import { avoidCorner, type MarkerRect, type MarkerShift } from '../src/ui/marker-separation';
-import { pickRadarEdgeBlip, radarRightEdgeShift, type RadarPick, type RadarPickScreen } from '../src/ui/radar-marker-pick';
-import { textWidthPx } from './pt-ui-kit';
+import { pickRadarEdgeBlip, type RadarPick, type RadarPickScreen } from '../src/ui/radar-marker-pick';
 import { code } from './sfx-rules-kit';
 import { kitWorld } from './transit-world-kit';
 
-/** ui-config・game-config は DOM を読むので型検査に入れない（tests/torpedo-free-kit と同じ動的 import。window が無ければ既定値＝論理幅の値は使わない） */
-const UI = (await import(/* @vite-ignore */ ['..', 'src', 'config', 'ui-config'].join('/'))) as Record<string, number>;
-const GC = (await import(/* @vite-ignore */ ['..', 'src', 'config', 'game-config'].join('/'))) as Record<string, number>;
-const H = 720;
-const TOP = UI['TARGET_MARKER_TOP_MARGIN']!;
-const MARGIN = UI['TARGET_MARKER_MARGIN']!;
-/** ui/hud-markers の SPEED_HUD_KEEP_TOP の式（hud-markers は Phaser を引くので式を ui-config の値で組む。下の source の pin と同じ式） */
-const KEEP_TOP = H - GC['HUD_MARGIN']! - UI['RUDDER_MARKER_HEIGHT']! - UI['HUD_TEXT_GAP']! - UI['HUD_HEADING_OFFSET_Y']! - UI['HUD_FONT_HEADING_PX']! - UI['HUD_FONT_MARKER_PX']! * 3;
-const FONT = 18;
-const LABEL = `${RADAR_MARKER_LABEL_JA} 4000 m`;
-const HALF = textWidthPx(LABEL, FONT) / 2;
+const TOP = 40;
+const MARGIN = 40;
 
 /** 輝点だけのレーダーのテレメトリ（自艇は原点） */
 function tel(blips: [number, number][]): RadarTelemetry {
@@ -83,71 +64,14 @@ describe('選び方（pickRadarEdgeBlip）', () => {
   });
 });
 
-/** ui/edge-marker の refresh の縁の点の写し（中心からの方向 (sx, sy) を縁の矩形へクランプ） */
-function edgePoint(W: number, sx: number, sy: number): [number, number] {
-  const cx = W / 2;
-  const cy = H / 2;
-  const sideW = sx > 0 ? cx - markerRightMargin(W) : cx - MARGIN;
-  const k = Math.min(sideW / Math.max(Math.abs(sx), 1e-6), (sy >= 0 ? cy - MARGIN : cy - TOP) / Math.max(Math.abs(sy), 1e-6));
-  return [cx + sx * k, cy + sy * k];
-}
-const inter = (a: PanelRect, b: PanelRect): boolean => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
-
-describe('置き方（hud-layout の箱。brief L27）', () => {
-  it('縁の全周（1° おき）で、矢印とラベルは右下の速力の HUD・兵装の当たりと上の文・右端の技能の当たりに触れず、ラベルは画面の内（論理幅 4 つ）', () => {
-    const keepTop = KEEP_TOP;
-    expect(keepTop).toBe(534);
-    expect(code('src/ui/hud-markers.ts')).toContain('export const SPEED_HUD_KEEP_TOP = GAME_HEIGHT - HUD_MARGIN - RUDDER_MARKER_HEIGHT - HUD_TEXT_GAP - HUD_HEADING_OFFSET_Y - HUD_FONT_HEADING_PX - HUD_FONT_MARKER_PX * 3;');
-    expect(code('src/ui/hud-markers.ts')).toContain('const SPEED_HUD_KEEP_LEFT = SPEED_HUD_RIGHT_X - RUDDER_BAR_HALF_WIDTH * 2 - HUD_FONT_MARKER_PX * 4;');
-    for (const W of [1280, 1344, 1560, 1584]) {
-      const rect: MarkerRect = { left: MARGIN, top: TOP, right: W - markerRightMargin(W), bottom: H - MARGIN };
-      const L = panelLayout(W, { smoke: true, identify: true });
-      const sp = speedHudRightX(W);
-      const boxes: [string, PanelRect][] = [
-        ['speedHud', { x0: sp - 240, y0: 584, x1: sp, y1: 696 }],
-        ['cue', { x0: L.cue.left, y0: L.cue.bottom - Math.round(L.cue.px * 1.2), x1: L.cue.right, y1: L.cue.bottom }],
-        ['gun', { x0: L.gun.x - R_GUN - 1.8, y0: L.gun.y - R_GUN - 1.8, x1: L.gun.x + R_GUN + 1.8, y1: L.gun.y + R_GUN + 1.8 }],
-        ['torpedo', { x0: L.torpedo.x - L.torpedo.r - 1.8, y0: L.torpedo.y - L.torpedo.r - 1.8, x1: W, y1: H }],
-        ...L.skills.map((s): [string, PanelRect] => [s.kind, { x0: s.x - 45.8, y0: s.y - 45.8, x1: s.x + 45.8, y1: s.y + 45.8 }]),
-      ];
-      const sh: MarkerShift = { dx: 0, dy: 0 };
-      for (let deg = 0; deg < 360; deg++) {
-        const r = (deg * Math.PI) / 180;
-        let [x, y] = edgePoint(W, Math.sin(r) * 5000, -Math.cos(r) * 5000);
-        avoidCorner(x, y, rect, speedHudKeepLeft(W) - RADAR_MARKER_RIGHT_EXTRA_PX, keepTop, sh);
-        x += sh.dx;
-        y += sh.dy;
-        x += radarRightEdgeShift(x, rect, RADAR_MARKER_RIGHT_EXTRA_PX, sh).dx;
-        const lx = Math.min(Math.max(x, RADAR_MARKER_LABEL_INSET_PX + HALF), W - RADAR_MARKER_LABEL_INSET_PX - HALF); // EdgeMarker の labelInset
-        const gap = MARGIN * 0.35;
-        const label: PanelRect = { x0: lx - HALF, y0: y + gap, x1: lx + HALF, y1: y + gap + FONT * 1.25 };
-        const arrow: PanelRect = { x0: x - 9, y0: y - 9, x1: x + 9, y1: y + 9 };
-        for (const [k, b] of boxes) {
-          expect(inter(label, b), `W ${W} ${deg}° label × ${k}`).toBe(false);
-          expect(inter(arrow, b), `W ${W} ${deg}° arrow × ${k}`).toBe(false);
-        }
-        expect(label.x0 >= 0 && label.x1 <= W && label.y1 <= H, `W ${W} ${deg}°`).toBe(true);
-      }
-    }
-  });
-  it('ラベルの幅とずらしの px: 「レーダー 4000 m」18 px で 147.9 px＝半幅は今の印より 17.9 px 広い→ 18 px 左で止めると右の縁のラベルは兵装のパネルの左 − 8 の内', () => {
-    expect(Math.round(textWidthPx(LABEL, FONT) * 10) / 10).toBe(147.9);
-    expect(RADAR_MARKER_RIGHT_EXTRA_PX).toBe(Math.ceil(HALF - MARKER_LABEL_HALF));
-    for (const W of [1280, 1344, 1560, 1584]) expect(W - markerRightMargin(W) - RADAR_MARKER_RIGHT_EXTRA_PX + HALF).toBeLessThanOrEqual(panelLayout(W, { smoke: true, identify: true }).panelLeft - TEXT_GAP);
+describe('印', () => {
+  it('画面の内の余白は印の隠す余白と同じ・色は輝点の緑の仲間・作るのはレーダーのある任務だけで敵と家と敵機の後', () => {
+    const mk = code('src/ui/radar-marker.ts');
+    expect(mk).toContain('topMargin: HIDE_MARGIN, sideMargin: HIDE_MARGIN');
+    expect(mk).toContain("sign: 'radar', ink: INK_RADAR");
     expect(RADAR_MARKER_STEP_M).toBe(100);
-  });
-  it('色は輝点と同じ緑・離す px は字 2 行（隼艇の印と同じ）・矢印の絵は Boot で 1 枚（tex-target-marker の色違い）', () => {
-    expect(RADAR_MARKER_TEXT_COLOR).toBe(`#${RADAR_BLIP_COLOR.toString(16).padStart(6, '0')}`);
-    expect(RADAR_MARKER_SEP_PX).toBe(FONT * 2 + 8);
-    expect(readFileSync('src/config/ui-config.ts', 'utf8')).toContain('export const HUD_FONT_MARKER_PX = 18;');
-    expect(code('src/scenes/boot-scene.ts')).toContain('generateTargetMarkerTexture(this, RADAR_MARKER_TEX_KEY, TARGET_MARKER_SIZE, RADAR_BLIP_COLOR);');
-    expect(RADAR_MARKER_TEX_KEY).toBe('tex-radar-marker');
-    expect(code('src/config/game-config.ts')).not.toContain('tex-radar-marker'); // TEXTURE_KEYS の棚卸し（tests/art-inventory）は変えない
-    // 作るのはレーダーのある任務だけ（ほかの任務の印の数と作る順は今のまま）・敵・帰投・敵機の後に refresh
     const hm = code('src/ui/hud-markers.ts');
-    expect(hm).toContain('if (telemetry.radar.enabled) {');
-    expect(hm.indexOf('this.radarMarker?.refresh(telemetry, this.radarOthers, SPEED_HUD_KEEP_LEFT, SPEED_HUD_KEEP_TOP);')).toBeGreaterThan(hm.indexOf('pm?.refresh('));
-    expect(hm).toContain('this.radarOthers = this.relayMarker ? [this.targetMarker, this.homeMarker, this.planeMarker, this.relayMarker] : [this.targetMarker, this.homeMarker, this.planeMarker];'); // v0.8.2 S4: 報告の任務（us_05）は中継の印からも離す（ほかの任務は今の 3 つ）
-    expect(markerOnScreen(0, 0, 640, 360, TOP, MARGIN)).toBe(true);
+    expect(hm).toContain('if (t.radar.enabled) this.radar = new RadarEdgeMarker(scene);');
+    expect(hm.indexOf('this.radar?.refresh(t);')).toBeGreaterThan(hm.indexOf('this.plane?.refresh('));
   });
 });

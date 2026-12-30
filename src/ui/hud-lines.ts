@@ -18,26 +18,8 @@ export const STEP_LABEL: Record<SpeedStep, string> = {
   full: '全速',
 };
 
-/** 敵影×発見×照射×照明弾の 16 状態。index = (敵影あり ? 1 : 0) | (発見された ? 2 : 0) | (照らされている ? 4 : 0) | (照明弾 ? 8 : 0) */
-const STATUS_BASE = ['敵影なし ・ 未発見', '敵影あり ・ 未発見', '敵影なし ・ 発見された！', '敵影あり ・ 発見された！'] as const;
-const STATUS_LIT: readonly string[] = [
-  ...STATUS_BASE,
-  ...STATUS_BASE.map((s) => `${s} ・ 探照灯に照射中！`),
-  ...STATUS_BASE.map((s) => `${s} ・ 照明弾！`),
-  ...STATUS_BASE.map((s) => `${s} ・ 照明弾！`),
-];
-/** bit0 敵影, bit1 発見, bit2 探照灯, bit3 照明弾（艦の星弾か水上機の照明弾）, bit4 煙幕に隠れている（隠れている間は照らされないので照射の文は出ない） */
-export const STATUS_LABEL: readonly string[] = [...STATUS_LIT, ...STATUS_LIT.map((_, i) => `${STATUS_BASE[i & 3]!} ・ 煙幕に隠れている`)];
-/** 撃沈後の 3 行目（見つかる距離は付けない） */
-export const STATUS_SUNK = 32;
-/** 夜明けに退いて狙う艦がいなくなった後の 3 行目（v0.6.2。ui/dawn-lines の shipsGoneStatusJa。見つかる距離は付けない） */
-export const STATUS_GONE = 33;
 /** 発見距離の表示刻み m（速力段ごとの段階値なので、変わるのは段が変わったときだけ） */
 export const DETECT_RANGE_STEP_M = 50;
-/** 3 行目の文（v0.11.0 S3a で ui/boat-hud から移した。英語は i18n/en/hud の statusLineEn）: 状態・見つかる距離・雨（艦と艇を結ぶ線が暴風の帯にかかる） */
-export function statusLineJa(status: number, detectM: number, rain: boolean): string {
-  return `${STATUS_LABEL[status]!} ・ 見つかる距離 ${detectM} m${rain ? '（雨）' : ''}`;
-}
 /** 2 行目「帰投せよ」の理由（core/mission-flow のビット → 文言） */
 export const CALL_LABEL: Record<number, string> = {
   [CALL_FUEL]: '燃料少 ',

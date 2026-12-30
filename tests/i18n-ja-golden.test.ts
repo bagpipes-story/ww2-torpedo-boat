@@ -2,7 +2,7 @@
 // 日本語の字を集め、名前ごとの sha を基準（tests/fixtures/i18n/ja-exports.json＝2a7ce73）と比べる。字の保存（i18n-literals）は字の中身を、ここは組んだ後の値を見る。
 // module は動的な import（パスは文字列）で読む＝tsconfig.node の型検査は window を触る module を読まない。Phaser を import する module は Node で読めないので
 // 基準に「読めない」と書いておく（読めなくなった・読めるようになったも違い）。値は名前と sha の多重集合で比べる（同じ名前・同じ値の書き出しを別の file へ動かすのは良い）。
-// 基準の作り直し（v0.11.0 の間はしない）: UPDATE_I18N=1 npx vitest run tests/i18n-ja-golden
+// 基準の作り直し（v0.11.0 の間はしない）: UPDATE_I18N=1 npx vitest run tests/i18n-ja-golden（わざと残した 2 つ＝scenes/result-scene の "unimportable" と ui/mission-line の {} が落ちるので、替わった所だけを手で直す）
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';

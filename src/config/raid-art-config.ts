@@ -5,14 +5,14 @@
 export const RAID_SQUAD_LABEL_PX = 22;
 export const RAID_SQUAD_LABEL_OFFSET_PX = 30;
 /** 隊の番号の色: 乗っている隊・方針で動く隊・離脱している隊（魚雷を撃ち終えて海域の外へ） */
-export const RAID_SQUAD_COLOR_BOARDED = '#ffe27a';
+export const RAID_SQUAD_COLOR_BOARDED = '#f6f3e4';
 export const RAID_SQUAD_COLOR_AUTO = '#9fd0ff';
 export const RAID_SQUAD_COLOR_OUT = '#7a8796';
-/** 乗っている隊の隊長艇の輪（tex-evac-ring を流用）: 半径 m・色（乗っているだけ＝方針のまま・人の操縦）・濃さ */
+/** 乗っている隊の隊長艇の輪（tex-evac-ring を流用）: 半径 m・色（方針のまま＝舵輪の「自動」の輪と同じ青・人の操縦＝自艇の白）・濃さ */
 export const RAID_BOARD_RING_M = 55;
-export const RAID_BOARD_RING_TINT_AUTO = 0xffe27a;
-export const RAID_BOARD_RING_TINT_MANUAL = 0x7fe0d0;
-export const RAID_BOARD_RING_ALPHA = 0.85;
+export const RAID_BOARD_RING_TINT_AUTO = 0x8fc8ff;
+export const RAID_BOARD_RING_TINT_MANUAL = 0xf6f3e4;
+export const RAID_BOARD_RING_ALPHA = 0.7;
 /** 探照灯の扇の濃さ（任務は 1 隻ずつで 0.2。殴り込みは 5〜7 隻の扇が重なって海が白く飛ぶので薄く。煙幕で線が切れた時はこれに任務と同じ倍率を掛ける） */
 export const RAID_SEARCHLIGHT_ALPHA = 0.11;
 /** 水柱のプール（任務の 32 より多い。艦 7 隻の主砲と 25mm・味方の駆逐艦の砲）。砲口の火は v0.13.16 から systems/fire-kit のプール */

@@ -1,42 +1,26 @@
 // 殴り込みモード（v0.10.1 S1a）の戦闘の HUD の文（ui/raid-lines）・出撃の値の読み（systems/raid-start）・戦闘の絵と HUD のファイルの作法（毎フレームの口で確保しない・世界へ書かない）。
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { RAID_DOCTRINE_AUTO, RAID_DOCTRINE_DECOY_STEALTH, RAID_DOCTRINE_ENVELOP, RAID_ROLE_DECOY, RAID_ROLE_STEALTH } from '../src/core/raid-data';
+import { RAID_DOCTRINE_AUTO, RAID_DOCTRINE_DECOY_STEALTH, RAID_DOCTRINE_ENVELOP } from '../src/core/raid-data';
 import {
   RAID_EV_ALLY_SUNK, RAID_EV_ALLY_TORPEDOED, RAID_EV_AUTO, RAID_EV_BOARD, RAID_EV_ENEMY_TORPEDO, RAID_EV_BOAT_SUNK, RAID_EV_DOCTRINE, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_HIT, RAID_EV_ESCORT_SUNK, RAID_EV_FLAG_DUD, RAID_EV_FLAG_HIT, RAID_EV_FLAG_SUNK,
   RAID_EV_DAWN_RUSH, RAID_EV_LAUNCH, RAID_EV_MANUAL, RAID_EV_SHOT_DOWN,
 } from '../src/core/raid-events';
-import { RAID_END_DAWN, RAID_END_SPENT, RAID_END_WIN, RAID_END_WIPED, RAID_PH_APPROACH, RAID_PH_ATTACK, RAID_PH_GONE, RAID_PH_LOST, RAID_PH_WITHDRAW } from '../src/core/raid-types';
-import { RAID_END_LINE_PX, RAID_END_PANEL_W, RAID_END_TITLE_PX, RAID_LINE_PX } from '../src/config/raid-hud-config';
+import { RAID_END_DAWN, RAID_END_SPENT, RAID_END_WIN, RAID_END_WIPED } from '../src/core/raid-types';
+import { RAID_END_UI } from '../src/config/raid-end-config';
 import { raidStartChecked } from '../src/systems/raid-start';
 import {
-  RAID_DOCTRINE_JA, RAID_TONE_BAD, RAID_TONE_GOOD, RAID_TONE_INFO, raidClockJa, raidEndLinesJa, raidEndTitleJa, raidEventJa, raidEventTone, raidSpeedLineJa, raidSquadLineJa, raidTopLineJa,
+  RAID_DOCTRINE_JA, RAID_TONE_BAD, RAID_TONE_GOOD, RAID_TONE_INFO, raidClockJa, raidEndLinesJa, raidEndTitleJa, raidEventJa, raidEventTone,
 } from '../src/ui/raid-lines';
 import { textWidthPx } from './pt-ui-kit';
+import { topLinePx } from './top-line-kit';
 import { RAID_RULES } from './raid-kit';
 
-/** 上中央の 2〜4 行目が使える幅（論理幅 1280 で右端の技能の縦一列 W − 112 の手前 8 px まで・左右対称）と、夜の終わりの板の中の幅 */
-const LINE_MAX_PX = 2 * (1280 - 112 - 8 - 640);
-const PANEL_INNER_PX = RAID_END_PANEL_W - 2 * 24;
 
 describe('上中央の行の文', () => {
   it('2 行目: 面・方針（自動は今選んでいる方針）・夜明けまで（切り上げの分:秒）。伸びの面は名が無い', () => {
-    expect(raidTopLineJa(1, '前衛の艦隊', RAID_DOCTRINE_AUTO, RAID_DOCTRINE_DECOY_STEALTH, 371.2)).toBe('1 面 前衛の艦隊 ・ 方針 自動（陽動＋奇襲） ・ 夜明けまで 6:12');
-    expect(raidTopLineJa(3, '快速の旗艦', 3, 0, 59.01)).toBe('3 面 快速の旗艦 ・ 方針 波状攻撃 ・ 夜明けまで 1:00');
-    expect(raidTopLineJa(7, '', 0, 0, -3)).toBe('7 面 ・ 方針 強襲 ・ 夜明けまで 0:00');
     expect(raidClockJa(0)).toBe('0:00');
     expect(RAID_DOCTRINE_JA).toEqual(['強襲', '陽動＋奇襲', '包囲連携', '波状攻撃', '自動']);
-  });
-
-  it('4 行目: 方針のまま（役か段）・人の操縦・乗れる隊なし', () => {
-    expect(raidSquadLineJa(0, false, RAID_ROLE_STEALTH, RAID_PH_APPROACH, 3, 3, 12)).toBe('第 1 隊 自動（奇襲） ・ 艇 3/3 ・ 魚雷 12 本');
-    expect(raidSquadLineJa(1, false, RAID_ROLE_DECOY, RAID_PH_ATTACK, 2, 3, 8)).toBe('第 2 隊 自動（雷撃） ・ 艇 2/3 ・ 魚雷 8 本');
-    expect(raidSquadLineJa(2, false, RAID_ROLE_DECOY, RAID_PH_WITHDRAW, 1, 3, 0)).toBe('第 3 隊 自動（離脱中） ・ 艇 1/3 ・ 魚雷 0 本');
-    expect(raidSquadLineJa(3, true, RAID_ROLE_DECOY, RAID_PH_APPROACH, 3, 3, 12)).toBe('第 4 隊 操縦中 ・ 艇 3/3 ・ 魚雷 12 本');
-    expect(raidSquadLineJa(-1, false, 0, 0, 0, 3, 0)).toBe('乗れる隊なし');
-    expect(raidSquadLineJa(0, false, 0, RAID_PH_GONE, 0, 3, 0)).toContain('離脱した');
-    expect(raidSquadLineJa(0, false, 0, RAID_PH_LOST, 0, 3, 0)).toContain('全滅');
-    expect(raidSpeedLineJa(38.6, 365.4)).toBe('39 kt ・ 針路 005°');
   });
 
   it('3 行目の出来事: 文と調子（よい・悪い・ふつう）', () => {
@@ -66,22 +50,11 @@ describe('上中央の行の文', () => {
     for (const [k, a, b, text, tone] of rows) {
       expect(raidEventJa(k, a, b)).toBe(text);
       expect(raidEventTone(k)).toBe(tone);
-      expect(textWidthPx(text, RAID_LINE_PX)).toBeLessThanOrEqual(LINE_MAX_PX);
+      expect(topLinePx(text), text).toBeGreaterThanOrEqual(16);
     }
     expect(raidEventJa(99, 0, 0)).toBe('');
   });
 
-  it('いちばん長い 2 行目・4 行目も論理幅 1280 で右端のボタンの列に届かない', () => {
-    for (const [i, name] of RAID_RULES.stages.map((s, k) => [k, s.nameJa] as const)) {
-      for (let d = 0; d < RAID_DOCTRINE_JA.length; d++) {
-        for (let p = 0; p < 4; p++) expect(textWidthPx(raidTopLineJa(i + 1, name, d, p, 599), RAID_LINE_PX), `${name} ${d} ${p}`).toBeLessThanOrEqual(LINE_MAX_PX);
-      }
-    }
-    expect(textWidthPx(raidSquadLineJa(3, false, RAID_ROLE_STEALTH, RAID_PH_WITHDRAW, 3, 3, 12), RAID_LINE_PX)).toBeLessThanOrEqual(LINE_MAX_PX);
-  });
-});
-
-describe('夜の終わりの板の文', () => {
   it('題（勝ち・夜明け・撃ち尽くし・全滅）と数の行。いちばん長い行も板の中', () => {
     expect([RAID_END_WIN, RAID_END_DAWN, RAID_END_SPENT, RAID_END_WIPED].map((e) => raidEndTitleJa(e, false))).toEqual(['勝利 — 旗艦撃沈', '夜明け — 旗艦を逃した', '魚雷を撃ち尽くした — 旗艦は健在', '全滅']);
     expect(raidEndTitleJa(RAID_END_WIN, true)).toBe('勝利 — 旗艦撃沈（弾薬庫の誘爆）');
@@ -93,8 +66,7 @@ describe('夜の終わりの板の文', () => {
       '沈んだ艇 12/12 隻 ・ 味方の駆逐艦 2/2 隻',
       '5 面 決戦の本隊 ・ 方針 自動（陽動＋奇襲） ・ 7:00',
     ]);
-    for (const l of lines) expect(textWidthPx(l, RAID_END_LINE_PX), l).toBeLessThanOrEqual(PANEL_INNER_PX);
-    for (const e of [RAID_END_WIN, RAID_END_DAWN, RAID_END_SPENT, RAID_END_WIPED]) expect(textWidthPx(raidEndTitleJa(e, true), RAID_END_TITLE_PX)).toBeLessThanOrEqual(PANEL_INNER_PX);
+    for (const e of [RAID_END_WIN, RAID_END_DAWN, RAID_END_SPENT, RAID_END_WIPED]) expect(textWidthPx(raidEndTitleJa(e, true).split(' — ')[0]!, RAID_END_UI.WORD_PX)).toBeLessThanOrEqual(RAID_END_UI.WORD_MAX_W * 1.2); // 大きい語は幅に収まるまで少し縮む
     // 味方の駆逐艦の無い夜は行に出さない
     expect(raidEndLinesJa({ stage: 1, stageNameJa: '前衛の艦隊', doctrine: 0, autoPick: 0, endS: 49, flagHits: 0, flagHitsToSink: 7, fired: 0, hits: 0, shotDown: 0, escortsSunk: 0, escorts: 4, boatsSunk: 3, boats: 3, alliesSunk: 0, allies: 0 })[3]).toBe('沈んだ艇 3/3 隻');
   });
@@ -140,7 +112,7 @@ describe('戦闘の絵と HUD のファイルの作法（CLAUDE.md §7・tests/a
   const FILES = [
     'src/systems/raid-art.ts', 'src/systems/raid-ships-view.ts', 'src/systems/raid-boats-view.ts', 'src/systems/raid-torpedo-view.ts', 'src/systems/raid-mg-view.ts', 'src/systems/raid-battle.ts',
     'src/systems/raid-star-view.ts', 'src/systems/raid-sonar-view.ts', 'src/systems/raid-vt-puffs.ts', // v0.13.9: 友軍艦の追加装備の絵
-    'src/scenes/raid-scene.ts', 'src/scenes/raid-hud-scene.ts', 'src/ui/raid-hud.ts', 'src/ui/raid-panel.ts', 'src/ui/raid-markers.ts',
+    'src/scenes/raid-scene.ts', 'src/scenes/raid-hud-scene.ts', 'src/ui/raid-desk.ts', 'src/ui/raid-markers.ts',
   ];
   it.each(FILES)('%s: 毎フレームの口の本体で new・.map(・.filter(・オブジェクトのリテラル・tween を作らない。Math.random を使わない。300 行以下', (f) => {
     const s = code(f);

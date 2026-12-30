@@ -124,7 +124,7 @@ export function patrolLine(t: BoatTelemetry, mode: number): HudLine {
 /** 3 行目の状態の番号（40 番台。今の 0〜33 と重ならない）: 出撃中・レーダーで見えている・航跡・動く船体・止まって見えない・夜明けの空襲。哨戒の無い任務と、空襲の無い OFF（沈没・?debug&nostrike）は -1（今の 3 行目） */
 export const PATROL_STATUS_SORTIE = 40;
 export const PATROL_STATUS_RADAR = 41;
-export const PATROL_STATUS_WAKE = 42;
+const PATROL_STATUS_WAKE = 42;
 export const PATROL_STATUS_HULL = 43;
 export const PATROL_STATUS_HIDDEN = 44;
 export const PATROL_STATUS_DAWN = 45;
@@ -143,12 +143,3 @@ export function patrolStatusOf(p: PatrolTelemetry, band: SpeedStep, dawnRaid = f
   return band === 'silent' ? PATROL_STATUS_HULL : PATROL_STATUS_HIDDEN;
 }
 
-/** 3 行目の文と警告色か（状態が変わったときだけ ui/boat-hud が書く。警告でなければ HUD の地の色） */
-export function patrolStatusLine(p: PatrolTelemetry, status: number): { text: string; warn: boolean } {
-  if (status === PATROL_STATUS_SORTIE) return { text: '発見された ・ 全速で走り 投下で転舵', warn: true };
-  if (status === PATROL_STATUS_RADAR) return { text: '空から ・ レーダーで見えている', warn: true };
-  if (status === PATROL_STATUS_WAKE) return { text: `空から ・ 航跡は ${p.wakeDetectM} m で見える`, warn: true };
-  if (status === PATROL_STATUS_HULL) return { text: `空から ・ 動く船体は ${p.nearM} m で見える`, warn: false };
-  if (status === PATROL_STATUS_DAWN) return { text: '空から ・ 夜明けの空襲（止まっても見える）', warn: true };
-  return { text: '空から ・ 止まっていて見えない', warn: false };
-}

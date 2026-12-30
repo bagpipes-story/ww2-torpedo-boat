@@ -1,7 +1,7 @@
 // 殴り込みの戦闘の HUD の文と夜の終わりの板の英語（v0.11.0 S6。ui/raid-lines の日本語と同じ分かれ・同じ数の並び）。句は i18n/en/raid。
-// 呼ぶ側（ui/raid-hud・ui/raid-end-panel・scenes/raid-menu-scene）が isEn() ? 英語 : 日本語。キャッシュの鍵は日本語の側と同じ（文を作るのは鍵が変わった時だけ）。
+// 呼ぶ側（ui/raid-desk・ui/raid-end-panel・scenes/raid-menu-scene）が isEn() ? 英語 : 日本語。キャッシュの鍵は日本語の側と同じ（文を作るのは鍵が変わった時だけ）。
 // 面の名は data の日本語の名から表で（core/raid-data の raidStageNameJa と同じ選び＝手作りの面・11 面からの step・尾の「大艦隊 +k」）。
-import { RAID_DOCTRINE_AUTO, RAID_ROLE_ASSAULT, RAID_ROLE_DECOY, RAID_ROLE_FLANK, RAID_ROLE_STEALTH, RAID_ROLE_WAVE, type RaidRules } from '../core/raid-data';
+import { RAID_DOCTRINE_AUTO, type RaidRules } from '../core/raid-data';
 import { raidEndlessTailK } from '../core/raid-endless';
 import {
   RAID_EV_AIR_BOMB_HIT, RAID_EV_AIR_DOWN, RAID_EV_AIR_FLARE, RAID_EV_AIR_FLARE_ME, RAID_EV_AIR_GROUNDED, RAID_EV_AIR_LAUNCH, RAID_EV_AIR_RUN_ME, RAID_EV_ALLY_SUNK, RAID_EV_ALLY_TORPEDOED, RAID_EV_AUTO, RAID_EV_CAT_ARRIVE, RAID_EV_CAT_RECALL, RAID_EV_TENDER_ATTACK, RAID_EV_BOARD, RAID_EV_BOAT_SUNK, RAID_EV_DAWN_RUSH, RAID_EV_DOCTRINE, RAID_EV_DOCTRINE_SET, RAID_EV_ENEMY_TORPEDO, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_HIT, RAID_EV_ESCORT_SUNK,
@@ -9,9 +9,9 @@ import {
 } from '../core/raid-events';
 import type { RaidEndNote } from '../core/raid-progress';
 import type { RaidStoreNote } from '../core/raid-allies';
-import { RAID_END_DAWN, RAID_END_SPENT, RAID_END_WIN, RAID_END_WIPED, RAID_PH_ATTACK, RAID_PH_GONE, RAID_PH_LOST, RAID_PH_WITHDRAW, type RaidWorld } from '../core/raid-types';
+import { RAID_END_DAWN, RAID_END_SPENT, RAID_END_WIN, RAID_END_WIPED, type RaidWorld } from '../core/raid-types';
 import { SEP } from '../i18n/en/format';
-import { RAID_DOCTRINE_EN, RAID_END_EN, RAID_ESCORT_NOUN_EN, RAID_EVENT_EN, RAID_HUD_EN, RAID_PHASE_EN, RAID_ROLE_EN, raidStageNameEnOf } from '../i18n/en/raid';
+import { RAID_DOCTRINE_EN, RAID_END_EN, RAID_ESCORT_NOUN_EN, RAID_EVENT_EN, RAID_HUD_EN, raidStageNameEnOf } from '../i18n/en/raid';
 import { storePartEn } from '../i18n/en/result';
 import { raidClockJa, raidEndCountsOf, type RaidEndCounts } from './raid-lines';
 import { formatPoints } from './store-texts';
@@ -38,35 +38,9 @@ export function raidDoctrineLineEn(doctrine: number, autoPick: number): string {
   return doctrine === RAID_DOCTRINE_AUTO ? RAID_HUD_EN.autoDoctrine(name, RAID_DOCTRINE_EN[autoPick] ?? '') : name;
 }
 
-/** 2 行目: 「Stage 1 Vanguard fleet · Doctrine Auto (Decoy + Stealth) · Dawn in 6:12」 */
-export function raidTopLineEn(stage: number, nameEn: string, doctrine: number, autoPick: number, leftS: number): string {
-  return RAID_HUD_EN.top(raidStageEn(stage, nameEn), raidDoctrineLineEn(doctrine, autoPick), raidClockJa(leftS));
-}
-
-/** 隊が方針で動いている時の様子（役か段） */
-export function raidSquadDoingEn(role: number, phase: number): string {
-  if (phase === RAID_PH_LOST) return RAID_PHASE_EN.lost;
-  if (phase === RAID_PH_GONE) return RAID_PHASE_EN.gone;
-  if (phase === RAID_PH_WITHDRAW) return RAID_PHASE_EN.withdraw;
-  if (phase === RAID_PH_ATTACK) return RAID_PHASE_EN.attack;
-  if (role === RAID_ROLE_ASSAULT) return RAID_ROLE_EN.assault;
-  if (role === RAID_ROLE_STEALTH) return RAID_ROLE_EN.stealth;
-  if (role === RAID_ROLE_DECOY) return RAID_ROLE_EN.decoy;
-  if (role === RAID_ROLE_FLANK) return RAID_ROLE_EN.flank;
-  if (role === RAID_ROLE_WAVE) return RAID_ROLE_EN.wave;
-  return '';
-}
-
-/** 4 行目: 「Squad 1 Auto (Stealth) · Boats 3/3 · 12 torpedoes」／人の操縦は「Squad 1 Manual · …」。squad が -1 は「No squad to board」 */
-export function raidSquadLineEn(squad: number, manual: boolean, role: number, phase: number, active: number, perSquad: number, torpedoes: number): string {
-  if (squad < 0) return RAID_HUD_EN.noSquad;
-  return RAID_HUD_EN.squad(squad + 1, manual ? RAID_HUD_EN.manual : RAID_HUD_EN.auto(raidSquadDoingEn(role, phase)), active, perSquad, torpedoes);
-}
-
-/** 右下: 「24 kt · HDG 045°」 */
-export function raidSpeedLineEn(kt: number, headingDeg: number): string {
-  const h = ((Math.round(headingDeg) % 360) + 360) % 360;
-  return RAID_HUD_EN.speed(Math.round(kt), String(h).padStart(3, '0'));
+/** 始まりの行（夜明けまでの秒は艇の札が出す）: 「Stage 1 Vanguard fleet · Doctrine Auto (Decoy + Stealth)」 */
+export function raidIntroEn(stage: number, nameEn: string, doctrine: number, autoPick: number): string {
+  return RAID_HUD_EN.top(raidStageEn(stage, nameEn), raidDoctrineLineEn(doctrine, autoPick));
 }
 
 const escortNounEn = (code: number): string => RAID_ESCORT_NOUN_EN[code] ?? RAID_ESCORT_NOUN_EN[0]!;

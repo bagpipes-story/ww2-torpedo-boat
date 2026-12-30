@@ -1,5 +1,5 @@
 // 米の任務の固有の文の英語（v0.11.0 S5）: 大発掃討（us_03）・海峡のレーダーと列（us_04・us_05 の片道）・報告（us_05）・止まった艦（us_06）・救助（us_07）と史実モードの 2 行目。
-// 英語の組み立てが日本語と同じ色を返し、英語の字だけで、数が日本語と同じ順か（分かれの取り違えの網）、置き場に収まるか（2 行目は W 1280 で lineFitScale に縮んで 16 px 以上・
+// 英語の組み立てが日本語と同じ色を返し、英語の字だけで、数が日本語と同じ順か（分かれの取り違えの網）、置き場に収まるか（2 行目は W 1280 で 2 段に分かれて 16 px 以上・
 // 任務の行は 556 px に縮んで 16 px 以上・Result は 1,232 px に縮んで 16 px 以上・左上の時計は 184 px）、data の名が表に全部あるか、呼ぶ側が言語で分けているかを見る。
 // 材料はシード付きの乱数で欄を重ねた小さな物（Phaser なし）。
 import { readFileSync } from 'node:fs';
@@ -31,7 +31,6 @@ import { anchorLine, anchorWithdrawJa } from '../src/ui/anchor-texts';
 import { anchorLineEn, anchorResultLineEn, anchorWithdrawEn } from '../src/ui/anchor-lines-en';
 import { BARRAGE_LINE, BARRAGE_LINE_EN } from '../src/ui/barrage-lines';
 import { bargeEventLineEn, bargeResultHeadEn, bargeResultLinesEn, bargeRunLineEn, bargeSightedLineEn, batteryLineEn, gunLineEn } from '../src/ui/barge-lines-en';
-import { lineFitScale } from '../src/ui/dawn-lines';
 import { bargeEventLine, bargeResultLines, bargeRunLine, bargeSightedLine, batteryLine, gunLine, normalLineJa } from '../src/ui/hud-lines';
 import { normalLineEn } from '../src/ui/hud-lines-en';
 import { MISSION_BOW_ON } from '../src/ui/mission-mode';
@@ -45,8 +44,8 @@ import {
   rescueBannerLinesEn, rescueCallHeadEn, rescueFriendlyLineEn, rescueHeadEn, rescueMissionLineEn, rescueResultLinesEn, rescueStandingEn, rescueTimeLineEn,
 } from '../src/ui/rescue-lines-en';
 import { rescueFriendlyLineJa, rescueHeadJa, rescueResultLines, rescueTimeLineJa } from '../src/ui/rescue-result';
-import {
-  rescueBannerLines, rescueBlowJa, rescueCallHeadJa, rescueClockJa, rescueMineJa, rescueMissionLineJa, rescueObjectiveFriendlyJa, rescueObjectiveJa, rescuePickedJa, rescueRetreatJa, rescueSboatJa,
+import { 
+  rescueBannerLines, rescueBlowJa, rescueCallHeadJa, rescueMineJa, rescueMissionLineJa, rescueObjectiveFriendlyJa, rescueObjectiveJa, rescuePickedJa, rescueRetreatJa, rescueSboatJa,
   rescueSeaShellJa, rescueShellJa, rescueStandingJa, rescueTransferJa, rescueWave2Ja,
 } from '../src/ui/rescue-texts';
 import type { BargeResult, PtResult } from '../src/ui/result-types';
@@ -54,13 +53,15 @@ import { straitLine } from '../src/ui/strait-lines';
 import { radarEventLineEn, radarResultLineEn, straitLineEn, straitResultLineEn } from '../src/ui/strait-lines-en';
 import { straitResultLineJa, type StraitResult } from '../src/ui/strait-result';
 import { TORPEDO_DEFENSE_LINE, TORPEDO_DEFENSE_LINE_EN } from '../src/ui/torpedo-defense-lines';
+import { topLinePx } from './top-line-kit';
 import { textWidthPx } from './pt-ui-kit';
 
 const src = (f: string): string => readFileSync(join(__dirname, '..', 'src', f), 'utf8');
 /** 英語の字（ASCII と · × — → ← − ✓ ° NBSP） */
 const ALLOWED = /^[\x20-\x7e·×—→←−✓° \n]*$/;
 const digits = (s: string): string[] => s.match(/\d+/g) ?? [];
-const line2Px = (s: string): number => 22 * lineFitScale(textWidthPx(s, 22), 1280, 220);
+/** 上の 1 行に出した時の字の px（v0.13.20。tests/top-line-kit） */
+const line2Px = topLinePx;
 const resultPx = (s: string, px: number): number => px * Math.min(1, 1232 / textWidthPx(s, px));
 const objectivePx = (s: string): number => OBJECTIVE_LINE_PX * Math.min(1, 556 / textWidthPx(s, OBJECTIVE_LINE_PX));
 const BEARINGS = ['北', '北東', '東', '南東', '南', '南西', '西', '北西'];
@@ -381,11 +382,6 @@ describe('救助（us_07）', () => {
       const [g, h] = both(() => rescueBannerLines(t), () => rescueBannerLinesEn(t));
       expect(h.length).toBe(g.length);
       g.forEach((l, k) => sameNums(l, h[k]!, 'banner'));
-      const mss = `${int(r, 7)}:${String(int(r, 60)).padStart(2, '0')}`;
-      const reached = r.next() < 0.5;
-      const [p, q] = both(() => rescueClockJa(reached, mss), () => RESCUE.rescueClockEn(reached, mss));
-      sameNums(p, q, 'clock');
-      expect(textWidthPx(q, 20), q).toBeLessThanOrEqual(184);
     }
   });
   it('Result の本文・味方の艇・状況の頭・救助の時間の行は同じ数・1,232 px に縮んで 16 px 以上', () => {

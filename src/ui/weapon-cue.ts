@@ -1,12 +1,12 @@
-// 兵装の上の 1 行（v0.6.8。spec-v068 §3.2・§4.5）: 右下の兵装（角の魚雷・その左の機銃）の上（下端 y 488 = 魚雷の上端 496 − 8）に 22 px の 1 行。
+// 兵装の上の 1 行（v0.6.8。置き場は v0.13.20 から config/hud-dial-config の WEAPON_CUE＝親指の左上の数字の上）: 22 px の 1 行。
 // 出来事（狙う艦の無い魚雷・撃墜・0 本で魚雷）は決まった秒だけ、状態（機銃を押している間の（v0.9.1 IP2 からは艦を撃っている間は文なし＝ユーザーが 2026-12-01 に取り除いた）「弾倉交換」など）はその間。大発の下・PT の下の魚雷と対空は出さない（v0.6.10 S0。ui/arms-lines の armsCueSilent）。
 // どれを出すかは ui/arms-lines の ArmsCuePicker（魚雷を押している間は隠す > 出ている出来事 > 状態 > 無し）。魚雷の出来事は魚雷のボタンの上、ほかは機銃のボタンの上に寄せ、
-// 文の幅が帯 [W − 288, W − 24] に収まるよう中心を寄せる（config/hud-layout-config の cueAnchorX）。撃墜は金色で 1.25 → 1 に飛び出す（tween はその時だけ作る）。
+// 文の幅が帯に収まるよう中心を寄せる（cueAnchorX）。撃墜は金色で 1.25 → 1 に飛び出す（tween はその時だけ作る）。
 // §7: 文・色・位置・見せる／隠すは（番号・数）が変わったときだけ書く（寄せる先は番号で決まる）。
 import Phaser from 'phaser';
 import { CUE_POP_MS, CUE_POP_SCALE } from '../config/arms-config';
-import { DEPTH } from '../config/game-config';
-import { cueAnchorX, type PanelLayout } from '../config/hud-layout-config';
+import { DEPTH, GAME_WIDTH } from '../config/game-config';
+import { WEAPON_CUE, cueAnchorX } from '../config/hud-dial-config';
 import { hudMarkStyle } from '../config/ui-config';
 import { CUE_NONE, type ArmsTelemetry } from '../core/arms-cue';
 import { ArmsCuePicker, armsCueEn, armsCueIsDown, armsCueJa, armsCueOverTorpedo } from './arms-lines';
@@ -25,12 +25,11 @@ export class WeaponCue {
 
   constructor(
     private readonly scene: Phaser.Scene,
-    private readonly layout: PanelLayout,
     /** Hud を作ったときの世界の出来事の通し番号（それより前の出来事は出さない） */
     startSeq: number,
   ) {
     this.picker = new ArmsCuePicker(startSeq);
-    this.text = scene.add.text(layout.gun.x, layout.cue.bottom, '', hudMarkStyle(layout.cue.px)).setOrigin(0.5, 1).setDepth(DEPTH.hud + 1).setVisible(false);
+    this.text = scene.add.text(cueAnchorX(GAME_WIDTH, false, 0), WEAPON_CUE.bottom, '', hudMarkStyle(WEAPON_CUE.px)).setOrigin(0.5, 1).setDepth(DEPTH.hud + 1).setVisible(false);
   }
 
   /** HUD だけの出来事（0 本で魚雷ボタンを押した＝EV_TORP_EMPTY）を今から出す */
@@ -38,7 +37,7 @@ export class WeaponCue {
     this.picker.local(code, nowMs);
   }
 
-  /** 毎フレーム（ui/weapon-panel の update から）。torpedoHeld は魚雷ボタンを押している間 */
+  /** 毎フレーム（scenes/hud-scene の update から）。torpedoHeld は魚雷ボタンを押している間 */
   update(a: ArmsTelemetry, nowMs: number, torpedoHeld: boolean): void {
     const p = this.picker;
     p.pick(a, nowMs, torpedoHeld);
@@ -59,7 +58,7 @@ export class WeaponCue {
       this.shownColor = line.color;
       this.text.setColor(line.color);
     }
-    this.text.setX(cueAnchorX(this.layout, armsCueOverTorpedo(code) ? 'torpedo' : 'gun', this.text.width));
+    this.text.setX(cueAnchorX(GAME_WIDTH, armsCueOverTorpedo(code), this.text.width));
     this.text.setVisible(true);
     if (pop) {
       p.popPending = false;

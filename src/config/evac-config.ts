@@ -47,8 +47,8 @@ export const EVAC_BANNER_MS = 2000;
 /** 近い隠れ場所の距離の刻み m（2 行目と端の矢印。変わったときだけ組み直す） */
 export const EVAC_DIST_STEP_M = 20;
 /** 輪の絵（assets の generateEvacRingTexture。Boot で 1 回）: 半径・線の太さ（単位 × RENDER_SCALE px）。線は半径の 1/8（隊の輪 50 m で 6 m＝見張り 0.5 で 3 px） */
-export const EVAC_RING_TEX_RADIUS_UNITS = 32;
-export const EVAC_RING_LINE_UNITS = 4;
+export const EVAC_RING_TEX_RADIUS_UNITS = 64;
+export const EVAC_RING_LINE_UNITS = 3.2;
 /** 隊の輪の半径 m（隊長艇を中心に。縦列 40 m × 2 の半ばを囲む）と隠れ場所の輪の濃さ（空き枠が隊の隻数より少ない＝満杯は薄く） */
 export const EVAC_GROUP_RING_M = 50;
 export const EVAC_SHELTER_RING_ALPHA = 0.55;

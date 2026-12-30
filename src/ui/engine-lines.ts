@@ -1,21 +1,12 @@
 // 機関の不調（v0.6.5。jp_05。docs/02 §6.11 の jp_05・§6.8、spec-v065 §D）の文: 2 行目のモード 28〜30（過熱の出来事・限界（全速の帯）・機関の状態）とそのキー、
-// 米PT の行（赤い線・航過と連射の結果・接触）の末尾の札「 ・ 自艇 機関限界／機関不調」、右下の熱の帯の字・色・幅の刻み（ui/engine-hud が変わったときだけ書く）、Result の 1 行。
+// 米PT の行（赤い線・航過と連射の結果・接触）の末尾の札「 ・ 自艇 機関限界／機関不調」、熱の帯（艇の札 ui/boat-card-side が変わったときだけ書く）、Result の 1 行。
 // レビューの直し: 札に「自艇」（ux-3: 米PT で始まる行の末尾の「機関 不調」が米PT の機関と読めた）、右下の平常の字は「機関の熱」（ux-5: HP の旗「機関損傷」と同じ名詞で
 // 「機関は平常」と読めた）、不調の字は「機関 不調 あと N 秒」（ux-4: 単位の無い数が秒と読めなかった）。
 // Phaser も DOM を読む config も使わない（tests から型検査ごと読める）。「巡航以下」は右下の速力の段の字（停止／静音／巡航／全速）と同じ言葉。
 // 熱の値そのものは文に出さない（キーは段と不調の残りの秒の整数だけ＝熱が少し動いても組み直さない）。回復の行は出さない（右下の字が「機関 過熱」に戻り、速さが戻る）。
-import {
-  ENGINE_GAUGE_STEPS,
-  ENGINE_TEXT_FINAL,
-  ENGINE_TEXT_OK,
-  ENGINE_TEXT_WARN,
-  ENGINE_TINT_FINAL,
-  ENGINE_TINT_OK,
-  ENGINE_TINT_WARN,
-} from '../config/engine-config';
 import { HUD_COLOR_STRONG, HUD_COLOR_WARN } from '../config/hud-text-config';
 import type { BoatTelemetry } from '../core/boat-motion';
-import { ENGINE_FINAL, ENGINE_LIMP, ENGINE_OK, ENGINE_WARN, type EngineStage, type EngineTelemetry } from '../core/engine-trouble';
+import { ENGINE_FINAL, ENGINE_LIMP, ENGINE_OK, type EngineTelemetry } from '../core/engine-trouble';
 import type { EngineResult } from './result-types';
 import type { HudLine } from './hud-lines';
 import { MISSION_ENGINE_EVENT, MISSION_ENGINE_FINAL, MISSION_ENGINE_STATUS } from './mission-mode';
@@ -66,33 +57,6 @@ export function engineTagJa(tagKey: number): string {
   return TAG_JA[tagKey] ?? '';
 }
 
-/** 右下の熱の帯の幅の刻み（熱を 1/ENGINE_GAUGE_STEPS に丸める。0〜ENGINE_GAUGE_STEPS） */
-export function engineGaugeStep(heat: number): number {
-  return Math.round((heat < 0 ? 0 : heat > 1 ? 1 : heat) * ENGINE_GAUGE_STEPS);
-}
-
-const GAUGE_JA: readonly string[] = ['機関の熱', '機関 過熱', '機関 限界'];
-
-/** 右下の字（key は engineStageKey）: 「機関の熱」「機関 過熱」「機関 限界」「機関 不調 あと 8 秒」（数は残りの秒の切り上げ） */
-export function engineGaugeLabel(key: number): string {
-  const st = key & STAGE_MASK;
-  return st === ENGINE_LIMP ? `機関 不調 あと ${key >> K_LEFT} 秒` : GAUGE_JA[st]!;
-}
-
-/** 帯の色: 平常 緑・過熱 黄・限界と不調 赤 */
-export function engineGaugeTint(stage: EngineStage): number {
-  return stage === ENGINE_OK ? ENGINE_TINT_OK : stage === ENGINE_WARN ? ENGINE_TINT_WARN : ENGINE_TINT_FINAL;
-}
-
-/** 字の色: 平常は HUD の地の色・過熱 黄・限界と不調 警告色 */
-export function engineGaugeTextColor(stage: EngineStage): string {
-  return stage === ENGINE_OK ? ENGINE_TEXT_OK : stage === ENGINE_WARN ? ENGINE_TEXT_WARN : ENGINE_TEXT_FINAL;
-}
-
-/** 点滅する段（限界と不調。識別ボタンと同じ速さで濃さだけ） */
-export function engineGaugePulses(stage: EngineStage): boolean {
-  return stage >= ENGINE_FINAL;
-}
 
 /**
  * Result の 1 行（spec §D.4。20 px。CLAUDE.md §9: full_to_limp_s を動かす根拠）: 不調があれば回数・秒の和・限界の回数、限界まで行けば「不調なし」、過熱までなら「限界なし」、ほかは「過熱なし」。

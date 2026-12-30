@@ -26,7 +26,7 @@ export interface InputState {
   identifyTap: boolean;
   /** 「射撃」ボタン（主兵装が砲の任務。v0.4.2）を押している間 true。v0.6.8 から全任務で読む（艇の機銃は魚雷の任務でも艦と機を撃てる） */
   gunHeld: boolean;
-  /** ［切替］ボタンのタップ（v0.6.11 S4。jp_03 の操る隊を替える。世界の入力の消費 systems/world-evac が消費して false に戻す。S5 から右端の識別の段のボタン ui/weapon-panel と Tab キー）。ほかの任務では誰も読まない */
+  /** ［切替］ボタンのタップ（v0.6.11 S4。jp_03 の操る隊を替える。世界の入力の消費 systems/world-evac が消費して false に戻す。S5 から右端の識別の段のボタン ui/pad-panel と Tab キー）。ほかの任務では誰も読まない */
   switchTap: boolean;
   /** 「静音」（v0.8.3。左の一時停止の右）: 入れている間はスティックいっぱいで艇の静音の上限（世界の core/control-toggles の SilentThrottle が速度の指令を縮める。InputState の speed01 は倒した量のまま）。
    * 押すたびに入り切り。一時停止（resetInput）では切れず、任務の始まり（startMissionInput）で切れる */

@@ -1,5 +1,5 @@
 // 空襲下の退避（v0.6.11 S5。jp_03。spec-v0611-r2 §10.1・§10.2・§10.3）の HUD の文: 上中央の 2 行目（ui/mission-mode の MISSION_EVAC の中の行。上ほど優先＝evacLineMode）・
-// そのキャッシュのキー（evacLineKey。ui/mission-line-keys が lKey の欄で渡す＝mission-line は差し引き 0 行）・3 行目（evacStatusLine。ui/boat-hud の statusText の枝。20 px で ≤ 596 px）・
+// そのキャッシュのキー（evacLineKey。ui/mission-line-keys が lKey の欄で渡す＝mission-line は差し引き 0 行）・
 // 予告の中央の帯と決着の帯の文（ui/dawn-banner・ui/dawn-lines）・地図の上の隊の番号の見え方（ui/evac-markers）。
 // 予告の行・そのキー・中央の帯は ui/evac-announce（S8b で分けた。尾の規則 r2 M10・1 編隊ごとの機の数・始まる前に隠れた狙いは「第6隊を見失う」）。
 // S8b: スティックを倒したまま引き継いだ（latch SW_WAIT_NEUTRAL）直後の EVAC_TAKE_HOLD_S は「…を引き継いだ ・ 離してから倒すと操る」を予告・出来事より上に（落下の行の下）。
@@ -13,7 +13,7 @@ import {
   EVA_NONE, EVE_DOWN, EVE_FOUND, EVE_GUN, EVE_HIDDEN, EVE_LOST, EVE_SETTLE, EVE_SINK, EVS_GONE, EVS_LEADER, EVS_SEAT, EVS_SEAT_END, type EvacTelemetry,
 } from '../core/evac-telemetry';
 import { evacAnnounceJa, evacAnnounceKey } from './evac-announce';
-import { EVAC_LINE_MAX_PX, EVAC_LINE_PX as LINE_PX, evacGroupJa as groupJa, evacPlaceJa as placeJa, jaWidthPx, mssJa, shortPlaceJa } from './evac-text';
+import { EVAC_LINE_MAX_PX, EVAC_LINE_PX as LINE_PX, evacGroupJa as groupJa, evacPlaceJa as placeJa, jaWidthPx, shortPlaceJa } from './evac-text';
 import type { HudLine } from './hud-lines';
 
 // S8b で分けた道具と予告の行（今までの名のまま出す）
@@ -213,24 +213,6 @@ export function evacLine(e: EvacTelemetry): HudLine {
     default:
       return strong(fit((p) => `${g}を操作中 ・ 近い隠れ場所 ${p} 空き ${e.nearFree} ・ ${distJa(e.nearEdgeM)}`, placeJa(e, e.near)));
   }
-}
-
-/** 3 行目のキー（操作中の隊・3 隻の HP（切り上げ）・次の波の秒か「波なし」「確定」。残存・隠れている艇は v0.8.5 IP7 から任務の行）。2^53 未満 */
-export function evacStatusKey(e: EvacTelemetry): number {
-  let k = e.control;
-  for (let i = 0; i < 3; i++) k = k * 128 + (e.hp[i]! < 0 ? 127 : Math.ceil(e.hp[i]!));
-  return k * 1024 + (e.settled ? 1023 : Number.isNaN(e.nextWaveS) ? 1022 : Math.min(1021, Math.ceil(e.nextWaveS)));
-}
-
-/**
- * 3 行目（20 px で ≤ 596 px）: 「第3隊 HP 60・60・60 ・ 次 0:18」（沈んだ艇は「沈」、最後の波の後は「波なし」、決着の後は「確定」）。
- * 残存・隠れた艇（v0.6.11 の「残 18／18 ・ 隠 15」）は v0.8.5 IP7 から 4 行目の任務の行（ui/objective-specs の EVAC_OBJECTIVE。同じ数を 2 段に出さない）
- */
-export function evacStatusLine(e: EvacTelemetry): string {
-  let hp = '';
-  for (let i = 0; i < 3; i++) hp += `${i > 0 ? '・' : ''}${e.hp[i]! < 0 ? '沈' : Math.ceil(e.hp[i]!)}`;
-  const next = e.settled ? '確定' : Number.isNaN(e.nextWaveS) ? '波なし' : `次 ${mssJa(e.nextWaveS)}`;
-  return `${groupJa(e, e.control)} HP ${hp} ・ ${next}`;
 }
 
 /**

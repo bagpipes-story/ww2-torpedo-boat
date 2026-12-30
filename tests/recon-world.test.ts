@@ -248,7 +248,7 @@ describe('無線の手（world-enemies。L22）', () => {
     }
     const we = code('src/systems/world-enemies.ts');
     expect(we).toContain('const shipHit = recon ? (spec: HitSpec, rng: SeededRng, x: number, y: number, reason: MissionEndReason): void => { recon.onShellHit(spec.damage); hitBoat(spec, rng, x, y, reason); } : hitBoat;');
-    expect(we).toContain("f.setHitHandler((gunIndex, x, y) => shipHit(destroyers.gunneryAt(i).guns[gunIndex]!, gunRng, x, y, 'destroyed'))");
+    expect(we).toContain("f.setHitHandler((gunIndex, x, y) => { destroyers.hitBy = i; shipHit(destroyers.gunneryAt(i).guns[gunIndex]!, gunRng, x, y, 'destroyed'); })") /* v0.13.20: hitBy は撃たれた向きの弧（絵）だけが読む */;
     expect(we.split('recon.onShellHit(').length - 1).toBe(1); // 僚艇の手・大発・米PT・機は引かない
   });
 });

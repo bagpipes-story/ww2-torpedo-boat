@@ -6,19 +6,6 @@ import { RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
 import {
   DEBUG_RING_LINE_WIDTH,
   DEBUG_RING_RADIUS_UNITS,
-  HP_BAR_HEIGHT,
-  HP_BAR_WIDTH,
-  ROUND_BUTTON_RADIUS,
-  RUDDER_BAR_HALF_WIDTH,
-  RUDDER_BAR_HEIGHT,
-  RUDDER_BAR_RIM_PX,
-  HUD_PLATE_ALPHA,
-  HUD_PLATE_COLOR,
-  RUDDER_MARKER_HEIGHT,
-  RUDDER_MARKER_WIDTH,
-  STICK_KNOB_RADIUS,
-  STICK_RADIUS,
-  TORPEDO_BUTTON_RADIUS,
   RETURN_RING_FILL_ALPHA,
   RETURN_RING_LINE_WIDTH,
   RETURN_RING_TEX_RADIUS_UNITS,
@@ -27,60 +14,11 @@ import { paintEnemyShellTextures } from './fire-tracer-art';
 import { paintSearchlightTexture, paintSmokePuffTexture, paintStarshellTexture } from './light-art';
 import { paintTorpedoTexture } from './torpedo-art';
 
-/** 色の意味は固定（docs/02 §7）: 自艇=白、敵=薄い赤、味方=薄い青、魚雷=黄 */
-const COLOR_PLAYER = 0xf2f5f8;
-const COLOR_TORPEDO = 0xffe066;
 const COLOR_WAKE = 0xdfe8f2;
-const COLOR_UI = 0x9fb3c8;
 /** 雷跡の点の半径（世界単位） */
 const WAKE_DOT_RADIUS_UNITS = 2.5;
 /** 爆発リングの半径（世界単位）。tween で拡大する */
 const EXPLOSION_RING_RADIUS_UNITS = 40;
-
-/**
- * スティックの台座（輪）とノブ（円）、舵バーとマーカー。HUD 座標（論理 px）× RENDER_SCALE で作る。
- * silentRingRatio: 静音帯の上限に当たる倒し量（0〜1。デッドゾーン込みで Boot が計算）。台座にその半径の輪を描き「ここまでが静音」を見せる
- */
-export function generateUiTextures(scene: Phaser.Scene, silentRingRatio: number): void {
-  const k = RENDER_SCALE;
-
-  const baseD = Math.ceil(STICK_RADIUS * 2 * k) + 4;
-  let g = scene.make.graphics({ x: 0, y: 0 }, false);
-  g.lineStyle(Math.max(2, 3 * k), COLOR_UI, 1);
-  g.strokeCircle(baseD / 2, baseD / 2, STICK_RADIUS * k);
-  g.lineStyle(Math.max(1, k), COLOR_UI, 0.7);
-  g.strokeCircle(baseD / 2, baseD / 2, STICK_RADIUS * k * silentRingRatio);
-  g.generateTexture(TEXTURE_KEYS.stickBase, baseD, baseD);
-  g.destroy();
-
-  const knobD = Math.ceil(STICK_KNOB_RADIUS * 2 * k) + 2;
-  g = scene.make.graphics({ x: 0, y: 0 }, false);
-  g.fillStyle(COLOR_UI, 1);
-  g.fillCircle(knobD / 2, knobD / 2, STICK_KNOB_RADIUS * k);
-  g.generateTexture(TEXTURE_KEYS.stickKnob, knobD, knobD);
-  g.destroy();
-
-  const barW = Math.ceil(RUDDER_BAR_HALF_WIDTH * 2 * k);
-  const barH = Math.ceil(RUDDER_BAR_HEIGHT * k);
-  g = scene.make.graphics({ x: 0, y: 0 }, false);
-  const rim = Math.ceil(RUDDER_BAR_RIM_PX * k); // 暗い敷きが棒のまわりに少し出る（真ん中で置く＝棒の場所は同じ）
-  g.fillStyle(HUD_PLATE_COLOR, HUD_PLATE_ALPHA);
-  g.fillRect(0, 0, barW + 2 * rim, barH + 2 * rim);
-  g.fillStyle(COLOR_UI, 0.5);
-  g.fillRect(rim, rim, barW, barH);
-  g.fillStyle(COLOR_UI, 0.9);
-  g.fillRect(rim + barW / 2 - k, rim, 2 * k, barH);
-  g.generateTexture(TEXTURE_KEYS.rudderBar, barW + 2 * rim, barH + 2 * rim);
-  g.destroy();
-
-  const mW = Math.ceil(RUDDER_MARKER_WIDTH * k);
-  const mH = Math.ceil(RUDDER_MARKER_HEIGHT * k);
-  g = scene.make.graphics({ x: 0, y: 0 }, false);
-  g.fillStyle(COLOR_PLAYER, 1);
-  g.fillRect(0, 0, mW, mH);
-  g.generateTexture(TEXTURE_KEYS.rudderMarker, mW, mH);
-  g.destroy();
-}
 
 /** 魚雷（v0.7.0 S2a から assets/torpedo-art。黄の胴・明るい先端・暗い尾。寸法は同じ）と雷跡の点（変えない＝R8）、爆発リング（変えない＝D2） */
 export function generateTorpedoTextures(scene: Phaser.Scene, torpedoLengthUnits: number): void {
@@ -105,43 +43,17 @@ export function generateTorpedoTextures(scene: Phaser.Scene, torpedoLengthUnits:
   g.destroy();
 }
 
-/** 反撃（v0.2.1）: 砲弾の点、曳光弾、探照灯の扇（光源を下端に・光は上へ。原点は光源）、星弾の照明円、HP バー */
+/** 反撃（v0.2.1）: 砲弾の点、曳光弾、探照灯の扇（光源を下端に・光は上へ。原点は光源）、星弾の照明円 */
 export function generateGunneryTextures(scene: Phaser.Scene, searchlightConeDeg: number): void {
-  const k = RENDER_SCALE;
   paintEnemyShellTextures(scene); // 砲弾と曳光弾の光の尾（v0.13.16。assets/fire-tracer-art。鍵は同じ）
 
   // 探照灯の扇・星弾の照明円（v0.7.0 S3c から assets/light-art の画素の式。鍵・寸法・原点は同じ）
   paintSearchlightTexture(scene, searchlightConeDeg);
   paintStarshellTexture(scene);
-
-  const bw = Math.ceil(HP_BAR_WIDTH * k);
-  const bh = Math.ceil(HP_BAR_HEIGHT * k);
-  let g = scene.make.graphics({ x: 0, y: 0 }, false);
-  g.fillStyle(COLOR_UI, 0.3);
-  g.fillRect(0, 0, bw, bh);
-  g.generateTexture(TEXTURE_KEYS.hpBarBg, bw, bh);
-  g.destroy();
-  g = scene.make.graphics({ x: 0, y: 0 }, false);
-  g.fillStyle(0xffffff, 1); // 表示時に tint で色を付ける
-  g.fillRect(0, 0, bw, bh);
-  g.generateTexture(TEXTURE_KEYS.hpBarFill, bw, bh);
-  g.destroy();
 }
 
-/** 技能の丸ボタン（煙幕・消火・見張り・識別。v0.6.8 実機 1 回目から右端の縦一列で R44 に縮めて使う。一時停止も同じ絵）と、煙幕の煙（世界単位 × RENDER_SCALE。表示時に半径へ拡縮） */
+/** 煙幕の煙（世界単位 × RENDER_SCALE。表示時に半径へ拡縮） */
 export function generateSmokeTextures(scene: Phaser.Scene): void {
-  const k = RENDER_SCALE;
-  const d = Math.ceil(ROUND_BUTTON_RADIUS * 2 * k) + 4;
-  const g = scene.make.graphics({ x: 0, y: 0 }, false);
-  g.fillStyle(HUD_PLATE_COLOR, HUD_PLATE_ALPHA);
-  g.fillCircle(d / 2, d / 2, ROUND_BUTTON_RADIUS * k);
-  g.fillStyle(COLOR_UI, 0.25);
-  g.fillCircle(d / 2, d / 2, ROUND_BUTTON_RADIUS * k);
-  g.lineStyle(Math.max(2, 3 * k), COLOR_UI, 1);
-  g.strokeCircle(d / 2, d / 2, ROUND_BUTTON_RADIUS * k);
-  g.generateTexture(TEXTURE_KEYS.roundButton, d, d);
-  g.destroy();
-
   // 煙幕の煙（v0.7.0 S3c から assets/light-art の柔らかい塊。鍵・寸法は同じ。表示時の alpha で全体の濃さを決める）
   paintSmokePuffTexture(scene);
 }
@@ -188,17 +100,3 @@ export function generateReturnTextures(scene: Phaser.Scene): void {
   g.destroy();
 }
 
-/** 魚雷ボタン（HUD 座標 × RENDER_SCALE） */
-export function generateTorpedoButtonTexture(scene: Phaser.Scene): void {
-  const k = RENDER_SCALE;
-  const d = Math.ceil(TORPEDO_BUTTON_RADIUS * 2 * k) + 4;
-  const g = scene.make.graphics({ x: 0, y: 0 }, false);
-  g.fillStyle(HUD_PLATE_COLOR, HUD_PLATE_ALPHA);
-  g.fillCircle(d / 2, d / 2, TORPEDO_BUTTON_RADIUS * k);
-  g.fillStyle(COLOR_UI, 0.25);
-  g.fillCircle(d / 2, d / 2, TORPEDO_BUTTON_RADIUS * k);
-  g.lineStyle(Math.max(2, 3 * k), COLOR_TORPEDO, 1);
-  g.strokeCircle(d / 2, d / 2, TORPEDO_BUTTON_RADIUS * k);
-  g.generateTexture(TEXTURE_KEYS.torpedoButton, d, d);
-  g.destroy();
-}

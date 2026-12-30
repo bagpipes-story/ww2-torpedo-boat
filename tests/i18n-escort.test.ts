@@ -1,5 +1,5 @@
 // 僚艇（us_01 要人脱出）の英語（v0.11.0 S4a の後。実機の指摘 2026-12-14「僚艇と他二行？日本語でした」）: 2 行目（沈没・遅れ・被弾）・4 行目の任務の行・
-// Result の行・海の上の札。英語の組み立てが日本語と同じ色を返し、英語の字だけで、数が日本語と同じ順か、置き場に収まるか（2 行目は W 1280 で lineFitScale に縮んで
+// Result の行・海の上の札。英語の組み立てが日本語と同じ色を返し、英語の字だけで、数が日本語と同じ順か、置き場に収まるか（2 行目は W 1280 で 2 段に分かれて
 // 16 px 以上・任務の行は 556 px に縮んで 16 px 以上・Result は 1,232 px に縮んで 16 px 以上）、呼ぶ側が言語で分けているかを見る。
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,16 +8,17 @@ import { OBJECTIVE_LINE_PX } from '../src/config/objective-hud-config';
 import { DAWN_AIR_ENEMY } from '../src/core/dawn-air';
 import { ESCORT_LABEL_EN, VIP_BOAT_EN } from '../src/i18n/en/escort';
 import { setLang } from '../src/i18n/lang';
-import { lineFitScale } from '../src/ui/dawn-lines';
 import { escortHitLine, escortLagLine, escortLostLine, escortResultLine } from '../src/ui/hud-lines';
 import { escortHitLineEn, escortLagLineEn, escortLostLineEn, escortResultLineEn } from '../src/ui/hud-lines-en';
 import { ESCORT_OBJECTIVE } from '../src/ui/objective-specs';
 import { tele, textWidthPx } from './pt-ui-kit';
+import { topLinePx } from './top-line-kit';
 
 const src = (f: string): string => readFileSync(join(__dirname, '..', 'src', f), 'utf8');
 const ALLOWED = /^[\x20-\x7e·×—→←−✓° \n]*$/;
 const digits = (s: string): string[] => s.match(/\d+/g) ?? [];
-const line2Px = (s: string): number => 22 * lineFitScale(textWidthPx(s, 22), 1280, 220);
+/** 上の 1 行に出した時の字の px（v0.13.20。tests/top-line-kit） */
+const line2Px = topLinePx;
 const resultPx = (s: string, px: number): number => px * Math.min(1, 1232 / textWidthPx(s, px));
 const objectivePx = (s: string): number => OBJECTIVE_LINE_PX * Math.min(1, 556 / textWidthPx(s, OBJECTIVE_LINE_PX));
 

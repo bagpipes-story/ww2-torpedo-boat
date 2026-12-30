@@ -42,7 +42,7 @@ describe('world-landing と world-visuals の配線', () => {
     const s = code('systems/world-landing.ts');
     const fn = s.slice(s.indexOf('export function buildLanding'));
     expect(fn.split('buildAlly(').length).toBe(2);
-    expect(fn).toContain('landingCaretRects(k), buildAlly(scene, s, pts, seed, hud));');
+    expect(fn).toContain('landingCaretRects(GAME_WIDTH, has), buildAlly(scene, s, pts, seed, hud));');
     expect(s).not.toMatch(/ALLY_(?:LOOKOUT|GUN)_SEED_OFFSET/);
   });
 });

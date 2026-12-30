@@ -3,8 +3,8 @@
 //   manual 2 隊・強襲・seed 2: スティックで第 1 隊を旗艦へ全速で寄せ（人の操縦になる）、1,800 m の内で扇 2 本を撃って背を向け、30 秒後にタップで 1 本ずつ（戦える艇ごとに 2＋1 本）。
 //          その 5 秒後に機銃を 1.5 秒押す（閃光の艇と、見えている曳光弾 tex-gun-tracer の数）。第 2 隊は方針のまま。
 //   switch ［切替］で第 2 隊へ（第 1 隊は方針に戻る）・Tab の代わりに switchTap。一時停止（Raid が止まり Pause の左下が「出撃をやめる」）→ 再開。
-//   markers 全戦力（8 隊＋駆逐艦 3）の自動と包囲連携・seed 1 を決着まで回し、10 フレームおきに出ている端の印（旗艦・隊）の矢印とラベルの箱が互いに重ならないか（v0.10.3 IP2:
-//          ui/edge-pack の並べ直し。実機の画面写しで「第2隊」「第8隊」が重なった）。
+//   markers 全戦力（8 隊＋駆逐艦 3）の自動と包囲連携・seed 1 を決着まで回し、10 フレームおきに出ている端の印（旗艦・隊）の丸と距離の字の箱が互いに重ならないか（v0.10.3 IP2:
+//          ui/marker-field の置き場。実機の画面写しで「第2隊」「第8隊」が重なった）。
 //   fit    v0.13.9 の友軍艦の追加装備: 10 面・8 隊＋駆逐艦・軽巡・重巡・水上機母艦（&tiers）・&custom=all の夜を決着まで回し、知らせ 3 つ（転舵・星弾・旗艦を照らした）が出て、星弾の光・金色の光・
 //          水中聴音の輪・VT 信管の炸裂が 1 度は見え、夜の終わりの板に「装備:」の行があって板の高さが 8 行の時と同じか。同じ夜を装備なしでも回し、新しい絵の物が 1 つも無く「装備:」の行が無いか。
 //   shots  SHOTDIR がある時だけ: 全戦力・自動・seed 1 を毎フレーム描きながら（ズーム 0.32＝見張りの引き）、旗艦に一番近い隊へ乗り換えて見る。engaged（探照灯と砲弾）・hit（魚雷の命中
@@ -45,7 +45,8 @@ function runToEnd(o) {
     if (d > max) max = d;
   }
   for (let i = 0; i < o.tailFrames; i++) hl.frame(o.frameMs);
-  const hudTexts = hl.texts('RaidHud');
+  const endPanel = hl.game().scene.getScene('RaidHud').endPanel;
+  const hudTexts = [...hl.texts('RaidHud'), ...(endPanel ? endPanel.lines : [])]; // 夜の終わりの画面の字は入れ子（v0.13.20）
   return {
     frames: k, end: w.end, endS: Math.round(w.endS * 1000) / 1000, steps: w.steps, fired: w.torpedoesFired, hits: w.torpedoHits, flagHits: w.flagshipHits, shotDown: w.torpedoesShotDown,
     escortsSunk: w.escortsSunk, boatsSunk: w.boats.filter((x) => !x.afloat).length, alliesSunk: w.allies.filter((x) => !x.afloat).length, events: b.events.seq, boarded: b.boarded,
@@ -124,7 +125,7 @@ function switchRun(o) {
   hl.frame(o.frameMs);
   hl.frame(o.frameMs);
   out.after = [b.boarded, w.squads[0].manual, w.squads[1].manual];
-  out.squadLine = hl.texts('RaidHud').find((t) => /^第 \d 隊 (自動|操縦中)/.test(t)) ?? '';
+  out.squadNo = hl.game().registry.get('hudView').squadNo; // 札の隊の番号
   const hud = hl.game().scene.getScene('RaidHud');
   hud.pause.open();
   for (let i = 0; i < 5; i++) hl.frame(o.frameMs);
@@ -154,13 +155,15 @@ function retryRun(o) {
   return { fresh, same, title: hl.active('Title'), raid: hl.active('Raid'), raidHud: hl.active('RaidHud') };
 }
 
-/** 端の印の重なり（v0.10.3 IP2）: 決着まで回し、10 フレームおきに出ている印の矢印とラベルの箱（EdgeMarker の writeBoxes）が互いに重なる組を数える */
+/** 端の印の重なり（v0.10.3 IP2）: 決着まで回し、10 フレームおきに出ている印の矢印とラベルの箱が互いに重なる組を数える */
 function markersRun(o) {
   const hl = window.__hl;
   const w = hl.battle().w;
   const mk = hl.game().scene.getScene('RaidHud').markers;
   const ms = [mk.flag, ...mk.squads];
-  const boxes = ms.map(() => ({ a: { x0: 0, x1: 0, y0: 0, y1: 0 }, l: { x0: 0, x1: 0, y0: 0, y1: 0 } }));
+  /** 印の箱（丸・矢印・距離の字。ui/edge-marker の refresh が置き場に渡す物の内側）。場所を替えて薄い間は数えない */
+  const boxOf = (m) => { const k = m.size; const up = m.over && m.showM ? 38 : 26; const down = !m.over && m.showM ? 38 : 25; const w = m.showM ? 25 : 23; return { x0: m.shownX - w * k, x1: m.shownX + w * k, y0: m.shownY - up * k, y1: m.shownY + down * k }; };
+  const solid = (m) => m.isShown && m.moveA > 0.7; // 描かずに回すので濃さは見ない（置き場は毎フレーム決まった所）
   const hit = (p, q) => p.x0 < q.x1 && q.x0 < p.x1 && p.y0 < q.y1 && q.y0 < p.y1;
   let samples = 0;
   let overlaps = 0;
@@ -169,24 +172,18 @@ function markersRun(o) {
   for (let k = 0; k < o.maxFrames && w.end === 0; k++) {
     hl.frame(o.frameMs);
     if (k % 10 !== 0) continue;
-    let shown = 0;
-    ms.forEach((m, i) => {
-      if (!m.isShown) return;
-      m.writeBoxes(boxes[i].a, boxes[i].l);
-      shown++;
-    });
+    const shown = ms.filter(solid).length;
     if (shown < 2) continue;
     samples++;
     shownMax = Math.max(shownMax, shown);
     for (let i = 0; i < ms.length; i++) {
       for (let j = i + 1; j < ms.length; j++) {
-        if (!ms[i].isShown || !ms[j].isShown) continue;
-        const A = boxes[i];
-        const B = boxes[j];
-        if (hit(A.l, B.l) || hit(A.a, B.l) || hit(A.l, B.a) || hit(A.a, B.a)) {
+        if (!solid(ms[i]) || !solid(ms[j])) continue;
+        const A = boxOf(ms[i]);
+        const B = boxOf(ms[j]);
+        if (hit(A, B)) {
           overlaps++;
-          const bx = (q) => `[${Math.round(q.x0)}..${Math.round(q.x1)}×${Math.round(q.y0)}..${Math.round(q.y1)}]`;
-          if (bad.length < 6) bad.push(`t ${w.nowS.toFixed(1)} ${i === 0 ? '旗艦' : `第${i}隊`}-第${j}隊 (${Math.round(ms[i].shownX)},${Math.round(ms[i].shownY)})(${Math.round(ms[j].shownX)},${Math.round(ms[j].shownY)}) 矢${bx(A.a)}字${bx(A.l)}／矢${bx(B.a)}字${bx(B.l)}`);
+          if (bad.length < 6) bad.push(`t ${w.nowS.toFixed(1)} ${i === 0 ? '旗艦' : `第${i}隊`}-第${j}隊 (${Math.round(ms[i].shownX)},${Math.round(ms[i].shownY)})(${Math.round(ms[j].shownX)},${Math.round(ms[j].shownY)})`);
         }
       }
     }
@@ -224,7 +221,7 @@ function fitRun(o) {
   }
   for (let i = 0; i < o.tailFrames; i++) hl.frame(o.frameMs);
   const p = hl.game().scene.getScene('RaidHud').endPanel;
-  return { end: w.end, endS: w.endS, counts: [w.sonarTurns, w.starShells, w.shipAaDowned, w.flagWarheadExtra, w.cats ? w.cats.flagCalls : 0], seen, events, views: [!!stars, !!sonar, !!vt], panelH: p ? p.objs[0].height : 0, lines: p ? p.objs.slice(2).map((t) => t.text) : [] };
+  return { end: w.end, endS: w.endS, counts: [w.sonarTurns, w.starShells, w.shipAaDowned, w.flagWarheadExtra, w.cats ? w.cats.flagCalls : 0], seen, events, views: [!!stars, !!sonar, !!vt], lines: p ? p.lines : [] };
 }
 
 /** 描きながら回し、3 つの場面で止める（返すのは場面の名と、その時の HUD の文）。撮るのは呼ぶ側。乗る隊は旗艦に一番近い隊（乗るだけ＝方針のまま。世界は変わらない） */
@@ -347,7 +344,7 @@ try {
       console.log(`markers ${doctrine}`, JSON.stringify(r));
       check(errors.length === 0, `markers ${doctrine}: ページのエラー 0（${errors.length}）`);
       check(r.squads === 8 && r.samples > 50 && r.shownMax >= 4, `markers ${doctrine}: 8 隊の夜で印が 2 つ以上出ている標本 ${r.samples}・一度に最大 ${r.shownMax} 本`);
-      check(r.overlaps === 0, `markers ${doctrine}: 端の印の矢印とラベルが重ならない（重なった組 ${r.overlaps}${r.bad.length ? `・${r.bad.join('／')}` : ''}）`);
+      check(r.overlaps === 0, `markers ${doctrine}: 端の印が重ならない（重なった組 ${r.overlaps}${r.bad.length ? `・${r.bad.join('／')}` : ''}）`);
       await ctx.close();
     }
   }
@@ -365,7 +362,7 @@ try {
     out.fit = res;
     check((f.events[29] ?? 0) > 0 && f.events[30] === 1 && (f.events[31] ?? 0) === f.counts[4] && f.counts[4] > 0, `fit: 知らせ 転舵 ${f.events[29] ?? 0}・星弾 ${f.events[30] ?? 0}（夜に 1 回）・旗艦を照らした ${f.events[31] ?? 0}`);
     check(f.seen.star > 0 && f.seen.call > 0 && f.seen.sonar > 0 && f.seen.vt > 0, `fit: 見えたフレーム 星弾 ${f.seen.star}・誘導の光 ${f.seen.call}・聴音の輪 ${f.seen.sonar}・VT の炸裂 ${f.seen.vt}`);
-    check(f.lines.some((t) => t.startsWith('装備: ')) && f.panelH === n.panelH, `fit: 板に「装備:」の行・高さは装備なしの板と同じ（${f.panelH} と ${n.panelH}）`);
+    check(f.lines.some((t) => t.startsWith('装備: ')) && !n.lines.some((t) => t.startsWith('装備: ')), 'fit: 結果に「装備:」の行（装備なしの夜には無い）');
     check(!n.views.some(Boolean) && !n.lines.some((t) => t.startsWith('装備: ')) && !Object.keys(n.events).some((k) => Number(k) >= 29), 'fit（装備なし）: 新しい絵・知らせ・板の行は無い');
   }
   if (cases.includes('shots') && shotDir) {
