@@ -85,7 +85,7 @@ export class CardHero {
     const a = hot || near ? 1 : this.rangeB.a;
     const r = p.num(NUM_H, n, HERO.x, HERO.numY, inkN, a);
     p.img(this.m, r + this.m.w / 2 - 1, HERO.numY + 5, inkN, 0.72 * a);
-    if (v.rain) p.img(eyes.rain, HERO.rainX, HERO.numY + 1, red > 0.5 ? INK_WHITE : 0x9cc4e6, 0.95, 0.42);
+    if (v.rain) p.img(eyes.rain, Math.min(HERO.rainX, r + this.m.w + 14), HERO.numY + 1, red > 0.5 ? INK_WHITE : 0x9cc4e6, 0.95, 0.42);
     if (hot && s !== STEALTH_AIR && v.hold01 > 0.01 && v.hold01 < 0.995) cardBar(p, HERO.x, HERO.barY, HERO.barW, HERO.barH, v.hold01, red > 0.5 ? INK_WHITE : INK_RED, 1); // 見失われかけ
   }
 

@@ -29,7 +29,7 @@ const NOW_MERGE = 7;
 const KNOB_ON_RIM = 70;
 /** 艇首の印とつまみの真ん中がこれより近ければ重なっている */
 const KNOB_UNDER_HULL = 26;
-/** 物の方位の印: 台の倍率・敵が帰投の印と重なる角（度）と、その時に内へずらす px */
+/** 物の方位の印: 台の倍率・先に置いた印と重なる角（度）と、その時に内へずらす px */
 const MARK_K = 0.54;
 const MARK_NEAR_DEG = 15;
 const MARK_STEP_IN = 22;
@@ -43,6 +43,8 @@ export class HelmFace implements HudDrawable {
   private ktSeen = 0;
   private steadyS = 0;
   private now01 = 0;
+  /** このフレームに置いた印の方位と半径（使い回す） */
+  private readonly at = { n: 0, deg: new Float64Array(4), r: new Float64Array(4) };
 
   constructor(pen: HudPen, private readonly v: HudView, private readonly stick: VirtualStick) {
     const f = (n: string): HudFrame => pen.frameOf(n);
@@ -173,22 +175,33 @@ export class HelmFace implements HudDrawable {
     p.img(this.f.lubber, this.x(h, BEZEL_MID), this.y(h, BEZEL_MID), INK_WHITE, 1, 0.84, h);
   }
 
-  /** 縁のすぐ内: 物の来る方位（端の印と同じ台）。帰投はいちばん上に描く＝隠れない */
+  /** 縁のすぐ内: 物の来る方位（端の印と同じ台）。大事な順に置き、近い方位に重なる物は内へ 1 段。描くのは逆の順＝帰投がいちばん上（隠れない） */
   private bearings(p: HudPen): void {
-    const { v } = this;
-    const home = v.homeDeg;
-    this.mark(p, this.f.radar, v.radarDeg, INK_RADAR, home);
-    this.mark(p, this.f.plane, v.planeDeg, INK_RED, home);
-    this.mark(p, this.f.ship, v.enemyDeg, INK_RED, home);
-    if (Number.isNaN(home)) return;
-    if (!v.goHome) return this.badge(p, this.f.home, home, DIAL_TRACK_R, INK_BLUE, 1);
+    const { v, f, at } = this;
+    at.n = 0;
+    const home = this.place(v.homeDeg);
+    const ship = this.place(v.enemyDeg);
+    const plane = this.place(v.planeDeg);
+    this.badge(p, f.radar, v.radarDeg, this.place(v.radarDeg), INK_RADAR);
+    this.badge(p, f.plane, v.planeDeg, plane, INK_RED);
+    this.badge(p, f.ship, v.enemyDeg, ship, INK_RED);
+    if (!v.goHome || home === 0) return this.badge(p, f.home, v.homeDeg, home, INK_BLUE);
     // 帰れ: 青く塗った台に濃い家＝縁の中でいちばん明るい
-    const x = this.x(home, DIAL_TRACK_R);
-    const y = this.y(home, DIAL_TRACK_R);
-    const beat = 0.5 + 0.5 * Math.sin(this.t * 4);
-    p.img(this.f.glow, x, y, INK_BLUE, 0.5 + 0.4 * beat, 0.86);
-    p.img(this.f.lamp, x, y, INK_BLUE, 1, 0.3);
-    p.img(this.f.home, x, y, 0x0a1a2c, 1, 0.38);
+    const x = this.x(v.homeDeg, home);
+    const y = this.y(v.homeDeg, home);
+    p.img(f.glow, x, y, INK_BLUE, 0.7 + 0.2 * Math.sin(this.t * 4), 0.86);
+    p.img(f.lamp, x, y, INK_BLUE, 1, 0.3);
+    p.img(f.home, x, y, 0x0a1a2c, 1, 0.38);
+  }
+  /** この方位の印の半径（出さなければ 0）。先に置いた印に近ければ内へ */
+  private place(deg: number): number {
+    if (Number.isNaN(deg)) return 0;
+    const { at } = this;
+    let r = DIAL_TRACK_R;
+    for (let i = 0; i < at.n; i++) if (Math.abs(wrapDeg180(deg - at.deg[i]!)) < MARK_NEAR_DEG && at.r[i]! === r) r -= MARK_STEP_IN;
+    at.deg[at.n] = deg;
+    at.r[at.n++] = r;
+    return r;
   }
   private x(deg: number, r: number): number {
     return DIAL_X + Math.sin(deg * D2R) * r;
@@ -196,15 +209,12 @@ export class HelmFace implements HudDrawable {
   private y(deg: number, r: number): number {
     return DIAL_Y - Math.cos(deg * D2R) * r;
   }
-  private mark(p: HudPen, f: HudFrame, deg: number, ink: number, home: number): void {
-    if (Number.isNaN(deg)) return;
-    this.badge(p, f, deg, !Number.isNaN(home) && Math.abs(wrapDeg180(deg - home)) < MARK_NEAR_DEG ? DIAL_TRACK_R - MARK_STEP_IN : DIAL_TRACK_R, ink, 1);
-  }
-  private badge(p: HudPen, f: HudFrame, deg: number, r: number, ink: number, k: number): void {
+  private badge(p: HudPen, f: HudFrame, deg: number, r: number, ink: number): void {
+    if (r === 0) return;
     const x = this.x(deg, r);
     const y = this.y(deg, r);
-    p.img(this.f.badge, x, y, ink, 1, MARK_K * k);
-    p.img(f, x, y, ink, 1, 0.3 * k);
+    p.img(this.f.badge, x, y, ink, 1, MARK_K);
+    p.img(f, x, y, ink, 1, 0.3);
   }
 
   /** 曲がれ: 縁の輪の上を、艇首から曲がる先へ流れる太い弧と矢じり（どちらへでも・片側・その方位へ）。縁の外には出さない＝画面の端で切れない */
