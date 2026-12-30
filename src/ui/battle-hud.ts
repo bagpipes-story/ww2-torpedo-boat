@@ -8,6 +8,7 @@ import { createHudView, type HudView } from '../core/hud-view';
 import type { HudTelemetry } from '../core/hud-telemetry';
 import type { InputState } from '../core/input-state';
 import type { SpreadConfig } from '../core/salvo';
+import { StealthCalm } from '../core/stealth-calm';
 import { REGISTRY_KEY_HUD_VIEW } from '../systems/boat-marks';
 import { ControlToggleButtons } from '../systems/control-toggle-buttons';
 import { HudLayer } from '../systems/hud-layer';
@@ -50,6 +51,7 @@ export class BattleHud {
   private readonly skills: SkillFaces;
   private readonly rings: RingFaces;
   private hot = false;
+  private readonly calm = new StealthCalm();
   /** 引っ込めた（夜の終わりの画面が上に出ている） */
   private closed = false;
 
@@ -94,6 +96,7 @@ export class BattleHud {
   update(dt: number): void {
     if (this.closed) return;
     const { view } = this;
+    this.calm.step(view, dt);
     view.silentOn = this.input.silentOn;
     view.order01 = this.stick.order01;
     this.host.t += dt;
