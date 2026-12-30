@@ -48,10 +48,12 @@ describe.each(['ja', 'en'] as const)('本物の 2 行目の文（%s）', (lang) 
     for (const l of (await got).lines) {
       const o = desk(l);
       const want = linePieces(l.text).filter((s) => !saidPiece(l.mode, s)).map((s) => reconNote(l.mode, s)).join('').replace(HOME_M, '$1');
+      const alone = /(?:^| [・·] )(\d+ 番機|Plane \d+)(?= [・·] |$)/; // 何番機かは、板のわけの横に入らなければ言わない
+      const no = o.act !== '' && !alone.test(o.why) ? linePieces(l.text).find((s) => /^\d+ 番機$|^Plane \d+$/.test(s)) ?? '' : '';
       // 機雷の板だけは、知らせの頭（機雷！）の代わりにする事を言う
       const act = o.act === (lang === 'ja' ? MINE_ACT_JA : MINE_ACT_EN) ? linePieces(l.text)[0]! : o.act;
       if (act !== o.act) expect(act).toBe(lang === 'ja' ? '機雷！' : 'Mine!');
-      expect(flat(act + o.why + o.line), `${l.mode} ${l.text} → [${o.act}] (${o.why}) ${o.line}`).toBe(flat(want));
+      expect(flat(act + o.why + o.line), `${l.mode} ${l.text} → [${o.act}] (${o.why}) ${o.line}`).toBe(flat(no === '' ? want : want.replace(no, '')));
     }
   });
   it('帰投の印が縁に出ていない間は「帰投せよ」の距離も残り、薄くしない。出ている間は印だけが距離を言う', async () => {
@@ -73,6 +75,16 @@ describe.each(['ja', 'en'] as const)('本物の 2 行目の文（%s）', (lang) 
       if (hands) expect(o.act, l.text).not.toBe('');
       if (l.danger && o.act !== '') expect(o.red || !/爆弾|Bomb away/.test(l.text), l.text).toBe(true);
     }
+  });
+  it('何番機かは、わけ（爆撃進路）と一緒に板にある＝上の 1 行に 1 つだけ残らない', async () => {
+    let n = 0;
+    for (const l of (await got).lines) {
+      const o = desk(l);
+      if (o.act === '' || !/\d+ 番機|Plane \d+/.test(o.why + o.line)) continue;
+      n++;
+      expect(linePieces(o.line).filter((s) => /^\d+ 番機$|^Plane \d+$/.test(s)), `${l.text} → [${o.act}] (${o.why}) ${o.line}`).toEqual([]);
+    }
+    expect(n).toBeGreaterThan(20);
   });
   it('切れた記号・ひとりの括弧が残らない', async () => {
     for (const l of (await got).lines) {

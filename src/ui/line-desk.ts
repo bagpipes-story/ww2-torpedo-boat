@@ -1,5 +1,5 @@
 // 知らせの机（v0.13.20。純粋。tests/line-split・line-corpus）: 2 行目の 1 文と、その行のモード（ui/mission-mode）から、
-//   自艇のそばの板（今する事 1 つ＋小さい 1 段）と、上の 1 行（出来事・案内）に分ける。板に入り切らない切れ端は上の 1 行へ回す（危ない事を先に）＝どの切れ端も消えない。
+//   自艇のそばの板（今する事 1 つ＋小さい 1 段）と、上の 1 行（出来事・案内）に分ける。板に入り切らない切れ端は上の 1 行へ回す（危ない事を先に）＝どの切れ端も消えない（何番機かだけは、わけと離れるなら言わない）。
 // 板を出すのは「1 秒の内に手を動かす」時だけ: 爆弾・米PT の航過・衝突・浅瀬と暴風の減速・識別・機雷。ほかの赤い行（来る途中の敵機・突撃・遅れた僚艇）は上の 1 行（琥珀・薄くしない）。
 // 夜の水上機の「減速！」は、機が近くて（PLANE_ORDER_M）どの艦にも見つかっていない間だけ板になる（撃たれている時に遠い機のための減速を大きく言わない。呼ぶ側の danger）。
 import { MINE_ACT_EN } from '../i18n/en/hud-orders';
@@ -146,8 +146,10 @@ function orderOf(pieces: readonly string[], o: DeskOut, red: boolean): string[] 
     take.add(n);
   }
   o.why = joinPieces(rest.filter((_, n) => take.has(n)));
-  const left = rest.filter((_, n) => !take.has(n));
+  const left = rest.filter((t, n) => !take.has(n) && !PLANE_NO.test(t)); // 板に入り切らなかった何番機かは言わない
   return [...left.filter(isWarning), ...left.filter((s) => !isWarning(s))];
 }
-/** 小さい 1 段に入れる順: わけ → 危ない事 → 二つ目のする事（旋回中は逆へ） → ほか → 何番機か */
-const need = (p: readonly string[], n: number): number => (n === 0 ? 0 : isWarning(p[n]!) ? 1 : actRank(p[n]!) < 9 || /逆へ|the other way/.test(p[n]!) ? 2 : /^\d+ 番機$|^Plane \d+$/.test(p[n]!) ? 4 : 3);
+/** 何番機か（わけ「爆撃進路」の続き。1 つだけで上の 1 行に残ると何の事か分からない） */
+const PLANE_NO = /^\d+ 番機$|^Plane \d+$/;
+/** 小さい 1 段に入れる順: わけ → 危ない事 → 二つ目のする事（旋回中は逆へ） → 何番機か → ほか（それだけで読める事＝上の 1 行でもよい） */
+const need = (p: readonly string[], n: number): number => (n === 0 ? 0 : isWarning(p[n]!) ? 1 : actRank(p[n]!) < 9 || /逆へ|the other way/.test(p[n]!) ? 2 : PLANE_NO.test(p[n]!) ? 3 : 4);

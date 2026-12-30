@@ -104,6 +104,7 @@ export const CARRIED_OWNERS = {
   'ui/line-desk.ts:deskOf': '同上（止まれ・減速・暴風の切れ端）',
   'ui/line-desk.ts:orderOf': '同上（「！」の付いた知らせ）',
   'ui/line-desk.ts:need': '同上（落とす順）',
+  'ui/line-desk.ts:PLANE_NO': '同上（何番機か）',
   'ui/line-split.ts:ACTS': '同上（する事の語の順）',
   'ui/line-split.ts:isWarning': '同上（警告の語）',
   'ui/line-split.ts:linePieces': '同上（区切り）',
