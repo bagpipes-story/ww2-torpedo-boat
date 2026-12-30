@@ -36,6 +36,18 @@ describe('通り道', () => {
   });
 });
 
+describe('帰る段の大きい帰投の印', () => {
+  it('1.28 倍に大きくなっても、魚雷の盤の当たりに掛からない', () => {
+    for (const W of WIDTHS) for (const top of [404, 304, 204, 104]) {
+      const r = buildRim({ W, cardRight: 354, columnTop: top });
+      for (let i = 0; i < r.n; i++) {
+        const [x, y] = [r.x[i]!, r.y[i]!];
+        expect(circleHit([x - 32, y - 49, x + 32, y + 49], W - KEEP.tubes.dx, KEEP.tubes.y, KEEP.tubes.r), `${W} ${top} ${x},${y}`).toBe(false);
+      }
+    }
+  });
+});
+
 describe('置き場', () => {
   const field = (W: number, bx: number, by: number, text = false): MarkerField => {
     const f = new MarkerField(W, 354, 104);
