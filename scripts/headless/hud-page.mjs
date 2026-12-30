@@ -42,8 +42,8 @@ export function hudAudit(K) {
   const say = line.shown ? { x0: r1(line.left), x1: r1(line.right), y0: line.text.y, y1: r1(line.bottom), text: line.full, px: r1(22 * line.text.scaleX) } : null;
   if (say && (say.x0 < h.card.right || say.x1 > W - K.lineRight + 1)) bad.push(`上の 1 行「${say.text}」が左右の限りの外 ${say.x0}..${say.x1}`);
   if (say && box && cut(say, box, 1)) bad.push(`上の 1 行と板が重なる「${say.text}」「${box.act}」`);
-  // 端の印（場所を移っている間は数えない）
-  const marks = h.layer.under.filter((m) => m.isShown && m.moveA > 0.7 && m.a > 0.7).map((m) => {
+  // 端の印（置き場から 20 px より離れて滑っている間は数えない＝薄く描いている moveA）
+  const marks = h.layer.under.filter((m) => m.isShown && m.moveA > 0.95 && m.a > 0.7).map((m) => {
     const k = m.size;
     const x = m.shownX;
     const y = m.shownY;

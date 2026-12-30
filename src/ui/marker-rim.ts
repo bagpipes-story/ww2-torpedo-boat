@@ -26,14 +26,14 @@ function clearOfDial(d: number): [number, number] {
   }
 }
 
-/** 道の角の点（時計回り。左上の札の右から） */
+/** 道の角の点（時計回り。左上の札の右から）。角は、帰る段に 1.28 倍になる帰投の印でも盤に掛からない所（tests/marker-field） */
 function rimCorners(s: RimShape): readonly (readonly [number, number])[] {
   const { W } = s;
   const { card, pause, dial, gun, column, build } = KEEP;
   const cx = s.cardRight + PIN.half + PAD;
   const out: [number, number][] = [[cx, RIM.top]];
   const colX = W - column.dx - PIN.half - PAD;
-  const colTop = s.columnTop - column.half - PIN.down - 2;
+  const colTop = s.columnTop - column.half - PIN.down - 10;
   if (colTop > RIM.top + 20) out.push([W - RIM.side, RIM.top], [W - RIM.side, colTop], [colX, colTop]);
   else out.push([colX, RIM.top]);
   // 列の左 → 魚雷の弧の左上 → 機銃の上と左 → 下の縁
@@ -43,7 +43,7 @@ function rimCorners(s: RimShape): readonly (readonly [number, number])[] {
   // 舵輪の右肩を回って、一時停止の塊の右 → 札の下
   for (let d = 80; d >= 12; d -= 17) out.push(clearOfDial(d));
   const px = pause.x + pause.r + PIN.half;
-  out.push([px, 372], [px, card.y1 + PIN.up + PAD + 26], [px + 34, card.y1 + PIN.up + PAD], [cx, card.y1 + PIN.up + PAD]);
+  out.push([px, 362], [px, card.y1 + PIN.up + PAD + 26], [px + 34, card.y1 + PIN.up + PAD], [cx, card.y1 + PIN.up + PAD]);
   return out;
 }
 

@@ -220,7 +220,7 @@ export function hudProbe(o) {
   } catch (e) {
     if (!(e instanceof Error) || e.message !== 'stop') throw e;
   }
-  hl.render();
+  for (let i = 0; i < 90; i++) hl.render(); // カメラの追従は描く時だけ進む（下の haulProbe と同じ）
   const m = hl.mission();
   const z = m.cameras.main.zoom / window.__game.scene.getScene('Hud').cameras.main.zoom; // 論理ズーム（Hud のカメラのズームは RENDER_SCALE）
   const world = m.children.list.filter((x) => x.visible && (x.type === 'Text' || (x.type === 'Image' && x.texture && x.texture.key === 'tex-evac-ring')));

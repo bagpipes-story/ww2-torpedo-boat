@@ -69,8 +69,8 @@ describe('S4 の濾し（scripts/headless/ab-replay の S4_FILTER・s4Hud）', (
     expect(inj[2]!.text).toBe('敵影なし ・ 未発見 ・ 見つかる距離 500 mX'); // 濾しの試し: 隠したフレームの 3 行目に 'X'
   });
   it('配線（source）: 再生の写しと HUD の物の写しの両方が濾しを通る。RADARUI は B・NORADAR は A が出し側で先に回り、印をもう一方へ渡す。結果に masked', () => {
-    expect(SRC).toContain("s.hud = o.s4 ? window.__s4Hud(hl.objects('Hud'), o.s4, frames.length).filter((x) => x.type === 'Text').map((x) => x.text) : hl.texts('Hud');");
-    expect(SRC).toContain("hud: o.s4 ? window.__s4Hud(hl.objects('Hud'), o.s4, frames.length) : hl.objects('Hud')");
+    expect(SRC).toContain("s.hud = o.s4 ? window.__s4Hud(hl.objects('Hud'), o.s4, frames.length).filter((x) => x.type === 'Text').map((x) => x.text) : o.says ? hl.says() : hl.texts('Hud');");
+    expect(SRC).toContain("hud: o.s4 ? window.__s4Hud(hl.objects('Hud'), o.s4, frames.length) : o.says ? hl.says() : hl.objects('Hud')");
     expect(SRC).toContain("return { ...S4_FILTER, re: c.radarui ? S4_FILTER.lineRe : S4_FILTER.radarOnlyRe, source: side === src, marks: {}, inject: c.filtertest === true && side !== src };");
     expect(SRC).toContain("const src = c.radarui ? 'B' : 'A';");
     expect(SRC).toContain('const r2 = await second.page.evaluate(abRun, { ...o, s4: { ...s4Of(c, c.radarui ? \'A\' : \'B\'), marks: r1.marks } });');
