@@ -122,7 +122,7 @@ try {
     const b = window.__hl.battle();
     for (let i = 0; i < 60 * 60 * 12 && b.w.end === 0; i++) window.__hl.frame(f);
     window.__flow.run(60 * 3, f);
-    return { end: b.w.end, note: b.endNote, texts: window.__flow.texts('RaidHud') };
+    return { end: b.w.end, note: b.endNote, texts: [...window.__flow.texts('RaidHud'), ...window.__game.scene.getScene('RaidHud').endPanel.lines] };
   }, F);
   const won = e1.end === 1;
   check(e1.end !== 0 && e1.note !== null && e1.note.memory === true, `決着（end ${e1.end}）・面の進みを記録（写し）`);
