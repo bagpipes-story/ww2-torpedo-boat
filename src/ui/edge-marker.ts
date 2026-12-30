@@ -46,6 +46,8 @@ const FADE = 13;
 const EASE = 20;
 /** 帰る段の家の印の倍 */
 const LOUD_K = 1.28;
+/** その矢じりの先まで（画面の縁から印の真ん中まで） */
+const LOUD_EDGE = 46;
 
 export class EdgeMarker implements HudDrawable {
   private readonly host: MarkerHost | undefined;
@@ -169,8 +171,9 @@ export class EdgeMarker implements HudDrawable {
     }
     p.alpha = this.a * (this.pinned ? 1 : this.moveA);
     const { f, loud } = this;
-    const x = this.mx;
-    const y = this.my;
+    // 大きい家の印は矢じりが画面の縁で切れない所まで内へ
+    const x = loud ? Math.min(GAME_WIDTH - LOUD_EDGE, Math.max(LOUD_EDGE, this.mx)) : this.mx;
+    const y = loud ? Math.max(LOUD_EDGE, this.my) : this.my;
     const ink = this.highlight ? this.highlight.tint : this.ink;
     const k = loud ? LOUD_K : this.size;
     if (this.size < 1) p.alpha *= 0.82;
