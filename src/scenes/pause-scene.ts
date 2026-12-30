@@ -9,7 +9,9 @@ import Phaser from 'phaser';
 import { pauseScrimPiece } from '../assets/pause-art';
 import { StoreArtQueue, dropStoreTextures } from '../assets/store-art-queue';
 import { pathPieces } from '../assets/store-path-paint';
+import { stretchSides } from '../ui/side-bleed';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, REGISTRY_KEY_INPUT, RENDER_SCALE, SCENE_KEYS } from '../config/game-config';
+import { SCREEN_BLEED } from '../config/screen-bleed';
 import {
   PAUSE_NOTE_JA, PAUSE_QUIT_BAR_COLOR, PAUSE_QUIT_BAR_H, PAUSE_QUIT_HOLD_MS, PAUSE_QUIT_JA, PAUSE_QUIT_SUB_JA, PAUSE_RESUME_JA, PAUSE_TITLE_JA, TITLE_MUSIC_OFF_JA, TITLE_MUSIC_ON_JA, TITLE_SOUND_OFF_JA,
   TITLE_SOUND_ON_JA,
@@ -67,8 +69,8 @@ export class PauseScene extends Phaser.Scene {
     this.camera = whole ? undefined : new PauseCamera(cam, gap.x - GAME_WIDTH / 2, gap.y - GAME_HEIGHT / 2, cam.zoom / RENDER_SCALE);
     const art = new StoreArtQueue(this);
     // 下の Hud・Mission に指を通さない（いちばん上のシーンの当たりで止まる）
-    this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x03070e, PAUSE_DIM_A).setOrigin(0, 0).setDepth(DEPTH.hud - 2).setInteractive();
-    new StorePic(this, art, GAME_WIDTH / 2, GAME_HEIGHT / 2, DEPTH.hud - 1).set(pauseScrimPiece(this, raid), (img) => void img.setDisplaySize(GAME_WIDTH, GAME_HEIGHT));
+    this.add.rectangle(-SCREEN_BLEED.x, 0, GAME_WIDTH + 2 * SCREEN_BLEED.x, GAME_HEIGHT, 0x03070e, PAUSE_DIM_A).setOrigin(0, 0).setDepth(DEPTH.hud - 2).setInteractive();
+    new StorePic(this, art, GAME_WIDTH / 2, GAME_HEIGHT / 2, DEPTH.hud - 1).set(pauseScrimPiece(this, raid), (img) => void stretchSides(this, img.setDisplaySize(GAME_WIDTH, GAME_HEIGHT)));
     if (raid) art.want(pathPieces(this, GAME_WIDTH), () => undefined);
     addBuildLabel(this);
     // 題・一言（殴り込みの一言とやめるの文は呼ぶ側＝raid-hud-scene が今の言語で渡す）と、任務か殴り込みの中身

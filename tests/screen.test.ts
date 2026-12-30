@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { landscapeSize, logicalWidthFor, renderScaleFor, screenBoxFor, shortViewPx } from '../src/core/screen';
+import { bleedFor, fullLandscapeWidth, gameBoxFor, landscapeSize, logicalWidthFor, renderScaleFor, screenBoxFor, shortViewPx } from '../src/core/screen';
 
 // iPhone 15 の CSS px（横 852 × 393）と safe-area（横: 左右 59・下 21、縦: 上 59・下 34）
 const LAND = { top: 0, right: 59, bottom: 21, left: 59 };
@@ -68,5 +68,36 @@ describe('描画スケールの上限（v0.7.0 IP3。ユーザーの決め U9「
     expect(1440 * 720 * big * big).toBeLessThanOrEqual(MAXPX * (1 + 1e-12));
     expect(big).toBeLessThan(Math.min(3000 / 1440, 1500 / 720) * 3);
     expect(renderScaleFor(100, 50, 1280, 720, 3, CAP, 1)).toBe(1);
+  });
+});
+
+describe('左右の safe-area の下まで描く（v0.13.19）', () => {
+  const NONE = { top: 0, right: 0, bottom: 0, left: 0 };
+  it('はみ出す幅: iPhone 15 は片側 109（canvas 1562＝幅 852 の全部）。safe-area の無い端末・刻みの残りは 0', () => {
+    expect(fullLandscapeWidth(852, 393, LAND, 393, 852)).toBe(852);
+    expect(bleedFor(852, 393, 1344, 720)).toBe(109);
+    expect((((1344 + 2 * 109) * 393) / 720)).toBeGreaterThanOrEqual(852);
+    expect(bleedFor(852, 393, 1560, 720)).toBe(0); // safe-area 0 の横長
+    expect(bleedFor(667, 375, 1280, 720)).toBe(0); // SE
+    expect(bleedFor(3000, 1000, 1584, 720)).toBe(200);
+  });
+  it('縦で起動: 起動直後にずれた innerHeight でなく画面の長辺。片側だけの切り欠きは狭い側に合わせる', () => {
+    expect(fullLandscapeWidth(393, 832, PORT, 393, 852)).toBe(852);
+    expect(fullLandscapeWidth(393, 852, PORT, 393, 852)).toBe(852);
+    expect(fullLandscapeWidth(800, 900, NONE, 1920, 1080)).toBe(900); // PC の窓は画面の大きさを使わない
+    expect(fullLandscapeWidth(852, 393, { ...LAND, right: 0 }, 393, 852)).toBe(793);
+  });
+  it('枠: HUD の枠は今までと同じ所・同じ倍率で、canvas だけが画面の端まで。見積もりが外れても HUD は safe-area の内', () => {
+    const b = gameBoxFor(852, 393, LAND, 1344, 720, 109);
+    const k = b.height / 720;
+    expect(b.height).toBeCloseTo(393, 6);
+    expect(b.left).toBeLessThanOrEqual(0);
+    expect(b.left + b.width).toBeGreaterThanOrEqual(852);
+    expect(b.left + 109 * k).toBeGreaterThanOrEqual(59);
+    expect(b.left + (109 + 1344) * k).toBeLessThanOrEqual(793);
+    const wide = gameBoxFor(852, 393, LAND, 1560, 720, 40); // 起動の時に safe-area が 0 と読めた
+    const q = wide.height / 720;
+    expect(wide.left + 40 * q).toBeGreaterThanOrEqual(59 - 1e-9);
+    expect(gameBoxFor(852, 393, LAND, 1344, 720, 0)).toEqual(screenBoxFor(852, 393, LAND));
   });
 });

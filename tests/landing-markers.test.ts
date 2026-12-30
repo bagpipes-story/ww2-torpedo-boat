@@ -288,7 +288,7 @@ describe('配線（ソース）', () => {
     const upd = c.slice(c.indexOf('update(show: boolean, x: number, y: number): boolean {'), c.indexOf('destroy(): void {'));
     expect(upd.length).toBeGreaterThan(100);
     for (const bad of ['new ', 'scene.add', 'setText', '[', '`']) expect(upd, bad).not.toContain(bad);
-    expect(upd).toContain('const on = show && v.width > 0 && landingCaretFits((x - v.x) * z, (y - v.y) * z, GAME_WIDTH, GAME_HEIGHT, this.halfW, this.topDy, this.bottomDy, this.rects);');
+    expect(upd).toContain('const on = show && v.width > 0 && landingCaretFits((x - v.x) * z - SCREEN_BLEED.x, (y - v.y) * z, GAME_WIDTH, GAME_HEIGHT, this.halfW, this.topDy, this.bottomDy, this.rects);');
     expect(upd).toContain('if (on !== this.shown) {');
     expect(upd).toContain('if (z !== this.zoom) {');
     expect(c).toContain('this.topDy = LANDING_CARET_LABEL_DY_PX + this.label.height;');

@@ -8,6 +8,7 @@
 import Phaser from 'phaser';
 import { CONVOY_LANDING_MARK_LABEL_OFFSET_M, CONVOY_LANDING_MARK_WIDTH } from '../config/convoy-config';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS, artImageScale } from '../config/game-config';
+import { SCREEN_BLEED } from '../config/screen-bleed';
 import { landingLabelStyle } from '../config/land-label-config';
 import { COAST_LABEL_FONT_PX, COAST_MARKER_COLOR, COAST_MARKER_TEXT_COLOR } from '../config/hunt-config';
 import { LANDING_MARK_HALF_M, LANDING_STATUS_DY_M, LANDING_STATUS_FONT_PX, LANDING_SUNK_TEXT_COLOR, LANDING_TEXT_HYST_PX } from '../config/landing-config';
@@ -93,7 +94,7 @@ export class AllyShip {
     const v = cam.worldView;
     if (v.width <= 0) return;
     const z = cam.zoom / RENDER_SCALE;
-    const mr = (this.markRight - v.x) * z;
+    const mr = (this.markRight - v.x) * z - SCREEN_BLEED.x;
     const mt = (this.markTop - v.y) * z;
     const mark = allyMarkLabelShown(this.markShown, mr - this.markLabel.width * z, mt, mr, mt + this.markLabel.height * z, this.hud, LANDING_TEXT_HYST_PX);
     if (mark !== this.markShown) {
@@ -102,7 +103,7 @@ export class AllyShip {
     }
     const sh = this.status.height;
     const at = allyShipTextPlace(
-      this.place, (this.x - this.halfW - v.x) * z, (this.x + this.halfW - v.x) * z,
+      this.place, (this.x - this.halfW - v.x) * z - SCREEN_BLEED.x, (this.x + this.halfW - v.x) * z - SCREEN_BLEED.x,
       (this.above.statusY - sh - v.y) * z, (this.above.labelY - v.y) * z, (this.below.labelY - v.y) * z, (this.below.statusY + sh - v.y) * z, this.hud, LANDING_TEXT_HYST_PX,
     );
     if (at === this.place) return;

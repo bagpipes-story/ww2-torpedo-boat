@@ -4,7 +4,7 @@
 // → 枠は position: fixed にして、innerWidth/innerHeight と safe-area（CSS の env() を小さな要素で測る）から左上と大きさを入れる（core/screen.ts）。
 // iOS は起動直後と回転の途中に落ち着く前の値を返すので、起動時・回転時に少し間を置いて何度か測り直す。Phaser の FIT は 0.5 秒ごとに親の大きさを見て合わせ直す。
 // 作るのは起動時の 1 回だけ（§7: 毎フレームは触らない。測り直しは resize・回転のイベントのときだけ）。
-import { landscapeSize, screenBoxFor, type Insets } from '../core/screen';
+import { fullLandscapeWidth, gameBoxFor, landscapeSize, type Insets } from '../core/screen';
 
 /** 起動時と回転の後に測り直す時刻（ms） */
 const REFIT_DELAYS_MS = [0, 100, 250, 500, 1000, 2000] as const;
@@ -26,8 +26,11 @@ function readInsets(): Insets {
   return ins;
 }
 
+/** 論理の幅・高さと、左右へはみ出す幅（config/game-config が起動の時に 1 回だけ入れる。それまでは今までの枠） */
+let shape = { w: 1, h: 1, bleed: 0 };
+
 function fit(el: HTMLElement): void {
-  const b = screenBoxFor(window.innerWidth, window.innerHeight, readInsets());
+  const b = gameBoxFor(window.innerWidth, window.innerHeight, readInsets(), shape.w, shape.h, shape.bleed);
   el.style.left = `${b.left}px`;
   el.style.top = `${b.top}px`;
   el.style.width = `${b.width}px`;
@@ -39,10 +42,10 @@ function burst(el: HTMLElement): void {
 }
 
 /**
- * 枠を今の画面に合わせ、以後は resize・回転で合わせ直す。戻り値は横持ちの枠の大きさ（CSS px。論理幅と描画倍率を決める）。
+ * 枠を今の画面に合わせ、以後は resize・回転で合わせ直す。戻り値は横持ちの枠の大きさ（CSS px。論理幅と描画倍率を決める）と、左右の safe-area の下まで広げた幅 full。
  * window が無い（テスト）・#game が無いなら null
  */
-export function startScreenFit(): { width: number; height: number } | null {
+export function startScreenFit(): { width: number; height: number; full: number } | null {
   if (typeof window === 'undefined' || typeof document === 'undefined') return null;
   const el = document.getElementById('game');
   if (!el) return null;
@@ -51,5 +54,16 @@ export function startScreenFit(): { width: number; height: number } | null {
   window.addEventListener('resize', () => fit(el));
   window.addEventListener('orientationchange', () => burst(el));
   window.visualViewport?.addEventListener('resize', () => fit(el));
-  return landscapeSize(window.innerWidth, window.innerHeight, readInsets());
+  const ins = readInsets();
+  const full = fullLandscapeWidth(window.innerWidth, window.innerHeight, ins, window.screen.width, window.screen.height);
+  // 縦で起動したホーム画面のアプリ（上の safe-area がある）は、起動直後にずれる innerHeight でなく画面の長辺から見積もる
+  const tall = window.innerWidth < window.innerHeight && ins.top > 0 ? full : window.innerHeight;
+  return { ...landscapeSize(window.innerWidth, tall, ins), full };
+}
+
+/** 論理の形を入れて枠を置き直す（Phaser を作る前に 1 回） */
+export function setScreenShape(w: number, h: number, bleed: number): void {
+  shape = { w, h, bleed };
+  const el = document.getElementById('game');
+  if (el) fit(el);
 }

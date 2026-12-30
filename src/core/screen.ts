@@ -78,3 +78,37 @@ export function renderScaleFor(fitW: number, fitH: number, logicalW: number, log
   if (logicalW * logicalH * k * k <= maxPixels) return k;
   return Math.max(1, Math.sqrt(maxPixels / (logicalW * logicalH)));
 }
+
+/** 縦で起動した時、ページの高さが画面の長辺よりこれ以下だけ足りないなら、横にした時の幅は画面の長辺と見なす（CSS px。ホーム画面のアプリの短く開いた分・Safari のツールバー） */
+const LONG_SIDE_GAP_MAX = 160;
+/**
+ * 横持ちにした時、真ん中を safe-area の真ん中に置いたまま左右へ広げられる幅（CSS px。v0.13.19）。横で起動すれば今の幅（左右の safe-area が違う端末は狭い側に合わせる）。
+ * 縦で起動した時は画面の長辺（window.screen は向きにも起動直後のずれにも依らない）
+ */
+export function fullLandscapeWidth(innerWidth: number, innerHeight: number, ins: Insets, screenW: number, screenH: number): number {
+  if (innerWidth >= innerHeight) return Math.max(1, innerWidth - Math.abs(ins.left - ins.right));
+  const long = Math.max(screenW, screenH);
+  return long > innerHeight && long - innerHeight <= LONG_SIDE_GAP_MAX ? long : innerHeight;
+}
+
+/** 左右へはみ出して描く海の幅の下限（刻みの切り捨ての残りでは広げない）・上限（論理 px・片側） */
+export const BLEED_MIN = 8;
+export const BLEED_MAX = 200;
+/** HUD の枠（論理幅 logicalW）の左右へ、safe-area の下まで描く幅（論理 px・片側。端に細い黒が残らないよう切り上げ）。safe-area の無い端末は 0＝今までの画面 */
+export function bleedFor(fullW: number, height: number, logicalW: number, logicalH: number): number {
+  const d = ((logicalH * fullW) / Math.max(1, height) - logicalW) / 2;
+  return d < BLEED_MIN ? 0 : Math.min(BLEED_MAX, Math.ceil(d));
+}
+
+/**
+ * ゲームの枠（#game。CSS px）: bleed が 0 なら今までの枠（safe-area の内側）。あれば HUD の枠が safe-area に収まる倍率のまま、左右へ bleed ずつ広い枠を同じ真ん中に置く
+ * （画面の外へ出た分は切れる＝起動の時の見積もりが外れても、HUD がノッチに掛かることは無い）
+ */
+export function gameBoxFor(innerWidth: number, innerHeight: number, ins: Insets, logicalW: number, logicalH: number, bleed: number): ScreenBox {
+  const safe = screenBoxFor(innerWidth, innerHeight, ins);
+  if (bleed <= 0) return safe;
+  const k = Math.min(safe.width / logicalW, safe.height / logicalH);
+  const width = (logicalW + 2 * bleed) * k;
+  const height = logicalH * k;
+  return { left: safe.left + (safe.width - width) / 2, top: safe.top + (safe.height - height) / 2, width, height };
+}
