@@ -73,10 +73,12 @@ export interface HudView {
   headingDeg: number; speedKt: number; silentKt: number; cruiseKt: number; maxKt: number; band: number; silentOn: boolean;
   /** 今守る速さの上限 kt（暴風・浅瀬・機の目・機関。無ければ NaN）と、曲がれの合図 */
   limitKt: number; turn: number; turnDeg: number;
-  /** その上限を超えている（浅瀬の中だけは 1 kt 手前から＝超えた瞬間に座礁するので、気づける間を置く） */
-  over: boolean;
+  /** その上限を超えている（浅瀬の中だけは 1 kt 手前から＝超えた瞬間に座礁するので、気づける間を置く）と、今まさに超えている上限 kt（無ければ NaN。艇首がもうそれた浅瀬の、覚えだけの上限は数えない） */
+  over: boolean; overKt: number;
   /** 命じている速さ（0〜1。静音の間はいっぱい＝静音の上限）と、方針（自動）が舵を取っている（殴り込みの、まだ手を触れていない隊） */
   order01: number; autoHelm: boolean;
+  /** 倒したまま乗り換えた＝一度離すまで舵が効かない（jp_03。まだ回る分の弧と針を出さず、つまみを薄く） */
+  helmDead: boolean;
   /** 縁の輪の印の方位（度。出さなければ NaN）: 帰投・見えている敵・レーダー・機・照らす光 */
   homeDeg: number; enemyDeg: number; radarDeg: number; planeDeg: number; litDeg: number;
   // 見つかり方
@@ -125,7 +127,7 @@ export interface HudView {
 
 export function createHudView(): HudView {
   return {
-    headingDeg: 0, speedKt: 0, silentKt: 18, cruiseKt: 30, maxKt: 39, band: 0, silentOn: false, limitKt: NaN, over: false, turn: TURN_NONE, turnDeg: 0, order01: 0, autoHelm: false,
+    headingDeg: 0, speedKt: 0, silentKt: 18, cruiseKt: 30, maxKt: 39, band: 0, silentOn: false, limitKt: NaN, over: false, overKt: NaN, turn: TURN_NONE, turnDeg: 0, order01: 0, autoHelm: false, helmDead: false,
     homeDeg: NaN, enemyDeg: NaN, radarDeg: NaN, planeDeg: NaN, litDeg: NaN, stealth: STEALTH_SAFE, detectM: 0, rain: false, hold01: 0, smoked: false, waveS: NaN, waveState: WAVE_OFF, air: AIR_NONE,
     clockKind: CLOCK_DAWN, clockS: 0, clockPast: false, clock01: 0, clockHot: false, hp: 0, hpMax: 1, crew: 0, fire: false, engine: false, fuel01: 1, fuelNeed01: 0, fuelWarn: false, hasFuel: true,
     heat01: NaN, heatStage: 0, land: LAND_NONE, land01: 0, landS: 0, limpS: 0, tally: TALLY_NONE, tallyOf: 0, tallySunk: 0, tallyTransport: 0, tallyGone: false, hasSquadHp: false, squadHp: new Float64Array(3), tubes: 0, aboard: 0, torpOk: false, gold01: 0, gunOk: true, magLeft: 0, magMax: 0, reload01: NaN, reloadN: 0, firing: false,

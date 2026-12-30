@@ -23,6 +23,8 @@ const LIFE_S = [1.5, 2.7, 1.5] as const;
 const FADE_S = 0.32;
 /** 同じ艦への続けた命中は、この間は跳ね直さず数だけ替える */
 const REPOP_S = 0.9;
+/** 自艇の横などに出した字が、爆発の点からこれより離れていれば矢印で指す px */
+const POINT_FROM = 190;
 
 export class Stamp implements HudDrawable {
   private readonly words: readonly HudFrame[];
@@ -51,7 +53,7 @@ export class Stamp implements HudDrawable {
   private sinkSeq = 0;
   /** 「撃沈！」「撃破！」が出た回（小さい印を大きい印に譲った時も数える） */
   beats = 0;
-  /** 爆発が画面の外にある時の、印から見た向き（ラジアン。上が 0・時計回り）。画面の中なら NaN */
+  /** 爆発が画面の外（か、字から離れた所）にある時の、印から見た向き（ラジアン。上が 0・時計回り）。字のすぐ下なら NaN */
   private away = NaN;
   /** 画面の点（描く時の真ん中） */
   x = 0;
@@ -168,7 +170,8 @@ export class Stamp implements HudDrawable {
         this.y = clampY(v.boatY + this.spot.dy, 60);
         this.x = clampX(GAME_WIDTH, v.boatX + this.spot.dx, (this.words[this.kind]!.w / 2) * this.k, this.y + 72 * this.k);
       }
-      this.away = far ? Math.atan2(bx - this.x, this.y - by) : NaN;
+      // 爆発が画面の中（縁のすぐ内）でも、字が離れていれば指す
+      this.away = Number.isNaN(this.endX) && Math.hypot(bx - this.x, by - this.y) > POINT_FROM ? Math.atan2(bx - this.x, this.y - by) : NaN;
       return;
     }
     const hw = (this.words[this.kind]!.w / 2) * this.k;
@@ -191,11 +194,11 @@ export class Stamp implements HudDrawable {
     const burst = Math.max(0, 1 - t / 0.45);
     p.imgXY(this.glow, x, y + 12 * k, (w.w * 1.25 * k) / this.glow.w, (w.h * 2 * k) / this.glow.h, 0x02060d, 0.5 * a);
     p.imgXY(this.glow, x, y, (w.w * (1.15 + 0.5 * burst) * k) / this.glow.w, (w.h * 1.4 * k) / this.glow.h, INK_GOLD, (0.14 + 0.3 * burst) * a);
-    if (k === 1 && kind !== STAMP_KILL) {
+    if (k === 1 && kind !== STAMP_KILL && !this.spot.own) { // 自艇の横の知らせは、線を自艇と火災の札へ伸ばさない
       const open = Math.min(1, t / 0.24);
       const half = w.w / 2 - 8;
       // 押す物の下へは伸ばさない（狭い側に両脇をそろえる。短すぎれば線は出さない）
-      const room = Math.min(x - half - STAMP.left + 24, GAME_WIDTH - STAMP.right + 24 - x - half);
+      const room = Math.min(x - half - STAMP.left + 24, GAME_WIDTH - STAMP.lineRight - x - half);
       const len = Math.min(sunk ? 150 : 96, room) * open;
       for (let s = -1; s <= 1 && room > 40; s += 2) {
         const x0 = x + s * half;

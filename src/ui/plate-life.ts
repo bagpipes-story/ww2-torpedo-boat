@@ -1,5 +1,5 @@
 // 命令の板の一生（v0.13.20。純粋。tests/plate-life）: 今 言われている命令（ui/line-desk の答え）→ 板に出ている物。確保しない。
-// - 出たら 1.2 秒は消えない。替えてよいのは、赤い命令（次の数秒で痛む）と、もっと低い速さだけ。
+// - 出たら 1.2 秒は消えない。替えてよいのは、赤い命令（次の数秒で痛む）・もっと低い速さ・別のする事（「今すぐ止まれ！」→「全速で走り 投下で転舵」＝前の命令はもう逆の事を言っている）だけ。別の命令は「できた」ではない＝静かな姿を挟まない。
 // - できたら（言われた方へ向けた・琥珀の命令がもう言われていない）すぐ静かな姿（calm）になり、0.5 秒で去る。向けた命令は上の 1 行へ移り（moved）、大きく外れたらまた赤で出る。
 // - 速さの限りが 2 つ（浅瀬 15 kt と機 18 kt など）が入れ替わる間は、低い方を出し続ける（数が読むうちに替わらない）。高い方は上の 1 行が言う（other）。
 //   守るまで出す限り（浅瀬＝座礁は任務の終わり）は、ほかの知らせが行を取っている間も、超えていれば出し続ける。
@@ -92,7 +92,12 @@ export class PlateLife {
       this.other = (still || this.awayS < slowKeepS) && w.kt > this.kt;
       return this.other || this.ageS < minS;
     }
-    if (still || this.awayS < this.sureS) {
+    if (still) {
+      this.calm = false;
+      return true;
+    }
+    if (w.act !== '') return false;
+    if (this.awayS < this.sureS) {
       this.calm = false;
       return true;
     }

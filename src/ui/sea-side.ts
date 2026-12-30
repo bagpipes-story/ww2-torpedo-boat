@@ -33,6 +33,8 @@ export interface DeskAnswer {
   readonly red: boolean;
   /** できた後の静かな板か（任務だけ）・上の 1 行を消さない・薄くしない */
   readonly calm?: boolean;
+  /** 着弾まで場所を替えない板か（任務だけ） */
+  readonly steady?: boolean;
   readonly lineStay?: boolean;
   readonly bright?: boolean;
   readonly line: string;
@@ -92,6 +94,7 @@ export class SeaSide {
       this.spotSeq = sea.spotSeq;
       if (stamp.shown) pushSeaBox(sea, SEA_FRIEND, stamp.x, stamp.y + 20, stamp.halfW, 56);
     }
+    plate.steady = d.steady === true;
     plate.update(d.act, d.why, d.red, d.calm === true, sea, this.cardRight, Math.max(line.bottom, this.bannerBottom), arrowDeg(view), view.turn === TURN_ANY || view.turn === TURN_READY ? TURN_SPREAD : 0, dt);
     view.plateV = plate.shown && sea && !sea.pano ? (plate.midY < sea.boatY ? -1 : 1) : 0;
     view.plateRed = plate.shown && d.act !== '' && d.red && d.calm !== true;

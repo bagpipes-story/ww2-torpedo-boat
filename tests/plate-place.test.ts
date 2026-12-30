@@ -86,6 +86,25 @@ describe('命令の板', () => {
     }
     expect(last).toBeGreaterThan(0);
   });
+  it('hold の間は、敵の船が下に来ても場所を替えない（自艇に掛かる時だけ替える）。引っ込んで出直す時（wake）は選び直してよい', () => {
+    const p = new PlatePlacer();
+    p.step(sea(652, 400), at(1304, { hold: true }), DT);
+    const v = sea(652, 400);
+    pushSeaBox(v, SEA_ENEMY, 652, 300, 60, 30);
+    let moves = 0;
+    for (let i = 0; i < 180; i++) {
+      p.step(v, at(1304, { hold: true }), DT);
+      if (p.moved) moves++;
+    }
+    expect([moves, p.y < 400]).toEqual([0, true]);
+    p.wake();
+    p.step(v, at(1304, { hold: true }), DT);
+    expect([p.moved, p.y > 400]).toEqual([true, true]);
+    for (let i = 0; i < 180; i++) {
+      p.step(sea(652, 400), at(1304, { hold: true }), DT);
+      expect(p.moved).toBe(false);
+    }
+  });
   it('曲がれの矢印のある側では、矢印の外まで離れる（両脇の矢印は、艇首がどこを向いても 2 つとも見る）', () => {
     for (let h = 0; h < 360; h += 10) {
       const v = sea(652, 450);
@@ -121,13 +140,26 @@ describe('命中の印', () => {
     expect(seaCover(v, 1, 700 + o.dx, 310 + o.dy, 130, 70)).toBe(0);
     for (const W of [1280, 1304, 1344]) for (let x = -200; x < W + 200; x += 60) for (let y = -60; y < 780; y += 60) {
       stampSpot(v, W, x, y, 130, 70, UP, o, null);
-      expect(o.fixed || o.own).toBe(x < -40 || x > W + 40 || y < -40 || y > 760);
+      if (x < -40 || x > W + 40 || y < -40 || y > 760) expect(o.fixed || o.own).toBe(true);
       const py = o.fixed ? o.dy : o.own ? 500 + o.dy : clampY(y + o.dy, 70);
       const px = o.fixed ? o.dx : o.own ? 652 + o.dx : clampX(W, x + o.dx, 130, py + 70);
       expect(px - 130 >= STAMP.left && px + 130 <= W - STAMP.right && py >= STAMP.top && py <= STAMP.bottom).toBe(true);
       expect(circle(px, py, 130, 70, W - KEEP.gun.dx, KEEP.gun.y, 56) || circle(px, py, 130, 70, W - KEEP.tubes.dx, KEEP.tubes.y, KEEP.tubes.r), `${W} ${x} ${y}`).toBe(false);
       expect(Math.abs(px - 652) >= 130 + 30 || Math.abs(py - 500) >= 70 + 30, `${W} ${x} ${y}`).toBe(true);
     }
+  });
+  it('爆発が画面の上の縁のすぐ内で、自艇も上にいる: どの所も同じ高さへ押されて自艇に掛かるなら、自艇の横へ（自艇は隠れない）', () => {
+    const o = spotOf();
+    for (const [bx, by, x, y] of [[512, 174, 350, -28], [479, 210, 302, -9], [652, 190, 652, -30], [900, 200, 1000, 10]] as const) {
+      const v = sea(bx, by);
+      pushSeaBox(v, SEA_FRIEND, bx + 80, by - 90, 175, 38); // 命令の板
+      stampSpot(v, 1304, x, y, 112, 74, UP, o, null);
+      const [px, py] = o.own ? [bx + o.dx, by + o.dy] : o.fixed ? [o.dx, o.dy] : [clampX(1304, x + o.dx, 112, y + o.dy + 74), clampY(y + o.dy, 74)];
+      expect(Math.abs(px - bx) >= 112 + 30 || Math.abs(py - by) >= 74 + 30, `${bx},${by} ${x},${y} → ${px},${py}`).toBe(true);
+    }
+    const v = sea(479, 210);
+    stampSpot(v, 1304, 302, -9, 112, 74, UP, o, null);
+    expect([o.own, o.dx > 112]).toEqual([true, true]);
   });
   it('撃沈は命中より高く: 名の行の下の端も、沈んでいく駆逐艦の船体（ふだんの引きで半分 約 45 px）より上', () => {
     const o = spotOf();

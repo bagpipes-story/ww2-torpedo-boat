@@ -2,6 +2,7 @@
 import { CALL_FUEL } from '../core/mission-flow';
 import { DAWN_AIR_ENEMY } from '../core/dawn-air';
 import { ENGINE_FINAL } from '../core/engine-trouble';
+import { SW_WAIT_NEUTRAL } from '../core/evac-data';
 import { FF_CHALLENGE, FF_STRAFE } from '../core/friendly';
 import { GUN_FIRING } from '../core/gun-battery';
 import { bearingDeg } from '../core/hud-telemetry';
@@ -48,8 +49,10 @@ export function writeMissionView(v: HudView, t: BoatTelemetry, s: MissionViewSet
   v.cruiseKt = h.cruiseKt;
   v.maxKt = h.maxKt;
   v.band = BAND[t.targetStep];
-  v.limitKt = limitOf(t);
-  v.over = overLimit(t, v);
+  v.limitKt = limitOf(t, h.reef);
+  const now = limitOf(t, h.reefNear);
+  v.overKt = v.speedKt > now ? now : NaN;
+  v.over = !Number.isNaN(v.overKt) || reefEdge(t, v);
   v.homeDeg = t.evac.enabled || t.atHome ? NaN : bearingDeg(t.homeDx, t.homeDy);
   v.enemyDeg = t.enemySighted ? bearingDeg(t.enemyDx, t.enemyDy) : NaN;
   v.planeDeg = Number.isNaN(t.planeDx) ? NaN : bearingDeg(t.planeDx, t.planeDy);
@@ -108,8 +111,9 @@ export function writeMissionView(v: HudView, t: BoatTelemetry, s: MissionViewSet
   v.identifyLeftS = t.friendlyPhase === FF_CHALLENGE ? t.friendlyLeftS : 0;
   v.identifyTotalS = s.identifyTotalS;
   v.nextSquad = t.evac.enabled ? t.evac.nextSwitch : SWITCH_NONE;
-  // 燃料切れの漂流（帰れない）と、敵艦隊がいなくなって終わる 2 秒の間（帰らなくてよい）は急かさない
-  v.goHome = t.callFlags !== 0 && !t.fuelEmpty && !t.atHome && !t.evac.enabled && !(s.fleetClears && fleetOut(t));
+  v.helmDead = t.evac.enabled && t.evac.latch === SW_WAIT_NEUTRAL;
+  // 自艇が沈んだ後・燃料切れの漂流（帰れない）・敵艦隊がいなくなって終わる 2 秒の間（帰らなくてよい）は急かさない
+  v.goHome = t.callFlags !== 0 && t.hp > 0 && !t.fuelEmpty && !t.atHome && !t.evac.enabled && !(s.fleetClears && fleetOut(t));
 }
 
 /** 敵の駆逐艦と輸送船がみな沈んだか去った */
@@ -117,18 +121,18 @@ const fleetOut = (t: BoatTelemetry): boolean => t.dawn.shipsGone || (t.destroyer
 
 /** 機の「減速」を大きく言う時（舵輪の輪と ui/mission-desk の板が同じ物を読む）: 機が近くて、どの艦にも見つかっていない間だけ。遠い機や、艦に見つかっている間（逃げる方が先）は、上の 1 行の琥珀だけ */
 export const planeOrders = (t: BoatTelemetry): boolean => t.planeDistM <= PLANE_ORDER_M && !(t.playerDetected || t.illuminated || t.starLit);
-/** 今守る速さの上限（近い・中の物だけ。いちばん低い物。浅瀬は一度警告が出たら抜けるか離れるまで＝core/reef-watch） */
-function limitOf(t: BoatTelemetry): number {
+/** 今守る速さの上限（近い・中の物だけ。いちばん低い物。reef は警告の消えた浅瀬も数えるか: 舵輪の琥珀の輪は抜けるか離れるまで〔core/reef-watch〕、「超えている」は艇首の先にまだある間だけ） */
+function limitOf(t: BoatTelemetry, reef: boolean): number {
   let k = Infinity;
   if (t.stormState === STORM_NEAR || t.stormState === STORM_INSIDE) k = Math.min(k, t.stormSafeKt);
-  if (t.shallowState !== SHALLOW_NONE || t.hud!.reef) k = Math.min(k, t.shallowSafeKt);
+  if (t.shallowState !== SHALLOW_NONE || reef) k = Math.min(k, t.shallowSafeKt);
   if (planeApproaching(t) && t.planeWake && planeOrders(t)) k = Math.min(k, t.planeWakeKt);
   if (t.gunMission && t.gunStatus === GUN_FIRING && t.gunFast) k = Math.min(k, t.gunSteadyKt); // 速すぎて当たらない
   if (t.engine.on && t.engine.stage === ENGINE_FINAL && t.hud) k = Math.min(k, t.hud.cruiseKt);
   return k === Infinity ? NaN : k;
 }
-/** 上限を超えている。浅瀬の中だけは 1 kt 手前から（超えた瞬間に座礁する＝超えてからでは遅い） */
-const overLimit = (t: BoatTelemetry, v: HudView): boolean => v.speedKt > v.limitKt || (t.shallowState === SHALLOW_INSIDE && Math.round(v.speedKt) >= t.shallowSafeKt - SHALLOW_SPEED_WARN_MARGIN_KT);
+/** 浅瀬の中だけは、上限の 1 kt 手前から超えたと同じに出す（超えた瞬間に座礁する＝超えてからでは遅い） */
+const reefEdge = (t: BoatTelemetry, v: HudView): boolean => t.shallowState === SHALLOW_INSIDE && Math.round(v.speedKt) >= t.shallowSafeKt - SHALLOW_SPEED_WARN_MARGIN_KT;
 
 /** 見つかり方の段。見つかっている間は、煙で線が切れても「見つかった」のまま（敵は 8 秒覚えている・弾もまだ落ちてくる）＝煙は印（smoked）だけ。灰の「煙幕の中」は見つかっていない時だけ。殴り込みと同じ順 */
 function writeStealth(v: HudView, t: BoatTelemetry): void {

@@ -43,6 +43,8 @@ export interface HudTelemetry {
   hurtSeq: number; hurtDeg: number;
   /** 浅瀬の速さの上限を守り続ける間（一度警告が出てから、入って出るか、艇首がよそを向いて 3 秒たつまで。core/reef-watch） */
   reef: boolean;
+  /** その浅瀬が、まだ今の艇首の先にある（偽なら輪だけ残し、急かさない） */
+  reefNear: boolean;
   /** 落ちてくる爆弾が狙う点（海の上の輪）の方位（度。落ちていなければ NaN）: 曲がれの矢印は、投下の瞬間にこの反対の側へ決まる（ui/turn-cue） */
   bombDeg: number;
   /** 速力帯の境と全速（kt。舵輪の輪）・静音の上限 */
@@ -54,7 +56,7 @@ export interface HudTelemetry {
 export function createHudTelemetry(): HudTelemetry {
   return {
     magLeft: 0, magMax: 0, reload01: NaN, douse01: 0, running: 0, runLeftS: NaN, fired: 0, litDeg: NaN, hold01: 0,
-    hitSeq: 0, hitKind: 0, hitN: 0, hitOf: 0, sinkSeq: 0, sinkKind: 0, hitX: 0, hitY: 0, sinkX: 0, sinkY: 0, sinkBig: 1, aimOn: false, aimX: 0, aimY: 0, hurtSeq: 0, hurtDeg: NaN, bombDeg: NaN, reef: false, silentKt: 1, cruiseKt: 2, maxKt: 3,
+    hitSeq: 0, hitKind: 0, hitN: 0, hitOf: 0, sinkSeq: 0, sinkKind: 0, hitX: 0, hitY: 0, sinkX: 0, sinkY: 0, sinkBig: 1, aimOn: false, aimX: 0, aimY: 0, hurtSeq: 0, hurtDeg: NaN, bombDeg: NaN, reef: false, reefNear: false, silentKt: 1, cruiseKt: 2, maxKt: 3,
   };
 }
 

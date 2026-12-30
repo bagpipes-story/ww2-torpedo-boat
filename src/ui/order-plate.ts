@@ -28,6 +28,8 @@ const CALM = 22;
 const CALM_A = 0.7;
 /** 「発見された！」を出しておく最短の秒 */
 const FLASH_MIN_S = 0.4;
+/** 引っ込んでからこの秒の内にまた出る板（続けて落ちてくる爆弾）は、前の場所をひいきする */
+const PLACE_KEEP_S = 1.5;
 
 const style = (px: number, bold: boolean): Phaser.Types.GameObjects.Text.TextStyle => ({ ...hudTextStyle(px, TXT_IVORY), ...(bold ? { fontStyle: 'bold' } : {}), stroke: TXT_RIM, strokeThickness: 4, padding: { x: 1, y: 1 } });
 
@@ -48,6 +50,8 @@ export class OrderPlate implements HudDrawable {
   private calm01 = 0;
   /** 静かな板が場所を替えるしかなくなった: 跳ばずに、その場で先に去る */
   private left = false;
+  /** 引っ込んでからの秒 */
+  private offS = 0;
   private redrawS = 0;
   private born = 0;
   private x = 0;
@@ -57,6 +61,8 @@ export class OrderPlate implements HudDrawable {
   private flashedS = 0;
   private flashText = '';
   t = 0;
+  /** この板は消えるまで場所を替えない（落ちてくる爆弾。ui/sea-side が毎フレーム書く。自艇に掛かる時だけは替える） */
+  steady = false;
 
   constructor(scene: Phaser.Scene, pen: HudPen) {
     this.act = scene.add.text(0, 0, '', style(PLATE.actPx, true)).setOrigin(0.5).setDepth(DEPTH.hud + 2).setVisible(false);
@@ -98,6 +104,8 @@ export class OrderPlate implements HudDrawable {
     this.on = want !== '' && sea !== null && !this.left;
     if (this.on && (want !== this.wantAct || small !== this.wantWhy || hot !== this.red || soft !== this.calm)) this.compose(want, small, hot, soft);
     this.calm01 += ((this.calm ? 1 : 0) - this.calm01) * Math.min(1, dt * CALM);
+    const back = this.a < 0.05;
+    this.offS = this.on ? 0 : this.offS + dt;
     const out = this.y - this.at.h / 2 < textBottom ? OUT * 3 : OUT; // 上の行に掛かる所で去る時は、すぐ（字と字が重なって見えない）
     this.a += ((this.on ? 1 : 0) - this.a) * Math.min(1, dt * (this.on ? IN : out));
     if (this.a < 0.03 && !this.on) this.a = 0;
@@ -106,14 +114,15 @@ export class OrderPlate implements HudDrawable {
       this.at.textBottom = textBottom;
       this.at.arrowDeg = arrowDeg;
       this.at.arrowSpan = arrowSpan;
-      this.at.hold = act === '' || soft;
+      this.at.hold = act === '' || soft || this.steady;
       const { place } = this;
+      if (back) place.wake();
       place.step(sea, this.at, dt);
       if (place.moved && soft && this.a > 0.3) {
         this.left = true;
         place.reset(); // また出る時は、自由に選び直して出る
-      } else if (place.moved) {
-        this.a = 0.1; // 場所を替える時は自艇の上を横切らず、消えて出る
+      } else if (place.moved || back) {
+        this.a = 0.1; // 出る時と場所を替える時は自艇の上を横切らず、その場に薄く出る
         this.x = place.x;
         this.y = place.y;
       } else {
@@ -124,7 +133,7 @@ export class OrderPlate implements HudDrawable {
         this.x += dx * k;
         this.y += dy * k;
       }
-    } else if (this.a === 0) this.place.reset();
+    } else if (this.a === 0 && this.offS > PLACE_KEEP_S) this.place.reset();
     this.show();
   }
 

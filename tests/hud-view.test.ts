@@ -77,10 +77,18 @@ describe('任務の計器の値', () => {
     const kt = (k: number): number => k * 0.514444;
     const storm = (k: number): HudView => view(mission({ stormState: STORM_NEAR, stormSafeKt: 18, speedMps: kt(k) }));
     expect([storm(17.9).over, storm(18.2).over]).toEqual([false, true]);
-    const reef = (k: number, state: number, keep = false): HudView => view(mission({ shallowState: state, shallowSafeKt: 15, speedMps: kt(k) }, { reef: keep }));
+    const reef = (k: number, state: number, keep = false, near = false): HudView => view(mission({ shallowState: state, shallowSafeKt: 15, speedMps: kt(k) }, { reef: keep, reefNear: near }));
     expect([reef(13.4, SHALLOW_INSIDE).over, reef(13.6, SHALLOW_INSIDE).over]).toEqual([false, true]);
     expect([reef(14.5, SHALLOW_NONE).limitKt, reef(14.5, SHALLOW_NONE, true).limitKt, reef(14.5, SHALLOW_NONE, true).over]).toEqual([NaN, 15, false]);
     expect(view(mission()).over).toBe(false);
+    // 艇首がもうそれた浅瀬: 輪は琥珀のまま残り、全速でも「超えている」とは言わない（板も静まる）。まだ先にあれば赤い
+    const away = reef(39, SHALLOW_NONE, true, false);
+    expect([away.limitKt, away.over, away.overKt]).toEqual([15, false, NaN]);
+    const ahead = reef(39, SHALLOW_NONE, true, true);
+    expect([ahead.limitKt, ahead.over, ahead.overKt]).toEqual([15, true, 15]);
+    // ほかの上限（暴風 18 kt）を超えていれば、覚えだけの浅瀬があってもそちらで言う
+    const both = view(mission({ stormState: STORM_NEAR, stormSafeKt: 18, shallowState: SHALLOW_NONE, shallowSafeKt: 15, speedMps: kt(30) }, { reef: true }));
+    expect([both.limitKt, both.over, both.overKt]).toEqual([15, true, 18]);
   });
   it('燃料切れの漂流では「帰れ」と急かさない。沈めば機銃の盤も眠る', () => {
     expect(view(mission({ callFlags: CALL_FUEL, fuelEmpty: true })).goHome).toBe(false);
@@ -88,6 +96,7 @@ describe('任務の計器の値', () => {
     const home = (o: Partial<BoatTelemetry>, fleetClears = true): boolean => view(mission({ callFlags: CALL_FUEL, transportEnabled: true, ...o }), { ...SETUP, fleetClears }).goHome;
     expect([home({}), home({ destroyerSunk: true }), home({ destroyerSunk: true, transportSunk: true }), home({ destroyerSunk: true, transportSunk: true }, false)]).toEqual([true, true, false, true]);
     expect([view(mission()).gunOk, view(mission({ hp: 0 })).gunOk]).toEqual([true, false]);
+    expect([home({}), home({ hp: 0 })]).toEqual([true, false]); // 沈んだ艇を家へ急かさない
   });
   it('守る速さの上限はいちばん低い物。機関の限界は巡航まで', () => {
     expect(view(mission()).limitKt).toBeNaN();

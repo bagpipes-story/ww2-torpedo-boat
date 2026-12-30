@@ -9,6 +9,7 @@ const DT = 1 / 60;
 interface Txt { text: string; visible: boolean; alpha: number; color: string; sets: number }
 interface Plate {
   readonly shown: boolean;
+  steady: boolean;
   readonly halfH: number;
   readonly midY: number;
   flash(text: string, s: number): void;
@@ -114,6 +115,20 @@ describe('板の出入り', () => {
     expect(Math.max(...seen)).toBeLessThanOrEqual(y + 1); // 自艇の下へは出ない
     say(0.5, false); // 大きく外れた: また赤で、今の空いた側に
     expect([p.shown, p.midY > sea.boatY]).toEqual([true, true]);
+  });
+  it('落ちてくる爆弾の板（steady）: 自艇が高い所へ動いても、消えるまで同じ側。続けて落ちる次の板も、すぐなら同じ側をひいきする', () => {
+    for (const steady of [false, true]) {
+      const { p, sea, run } = mount();
+      p.steady = steady;
+      sea.boatY = 300;
+      const seen = new Set<number>();
+      for (let i = 0; i < 78; i++) {
+        if (i === 40) sea.boatY = 225; // 舵を切ってカメラが動いた
+        run(DT, '転舵！', '爆弾投下！', true);
+        if (p.shown) seen.add(Math.sign(p.midY - sea.boatY));
+      }
+      expect([...seen]).toEqual(steady ? [-1] : [-1, 1]);
+    }
   });
   it('字の描き直しは文が変わった時だけ・数字だけの違いは半秒に 1 回', () => {
     const { texts, run } = mount();

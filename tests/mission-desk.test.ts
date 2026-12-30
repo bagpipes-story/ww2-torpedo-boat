@@ -207,6 +207,40 @@ describe('自艇の沈没・できた命令・矢印', () => {
     run(MISSION_PT_PASS, DT);
     expect([d.act, d.line]).toEqual(['南東へ全速で転舵', '']);
   });
+  it('赤い板が引っ込んだ後、いつもの案内は 1.5 秒待って戻る（続けて落ちる爆弾の合間に点かない）。出来事と警告の行は待たない', () => {
+    const { d, b, run } = mount();
+    const evac = mission({ evac: { ...createEvacTelemetry(6), enabled: true, phase: G_UNDERWAY } });
+    const seen: string[] = [];
+    for (let k = 0; k < 4; k++) {
+      b.setText('爆弾投下！ 転舵！').setColor(HUD_COLOR_WARN);
+      for (const x of run(MISSION_EVAC, 1.3, evac)) seen.push(x.line);
+      expect(d.red && d.act !== '').toBe(true);
+      b.setText('第1隊を操作中 ・ 近い隠れ場所 南 400 m').setColor(HUD_COLOR_STRONG);
+      for (const x of run(MISSION_EVAC, 0.5, evac)) seen.push(x.line);
+    }
+    expect(new Set(seen)).toEqual(new Set(['']));
+    run(MISSION_EVAC, 0.9, evac);
+    expect(d.line).toBe('');
+    run(MISSION_EVAC, 0.2, evac);
+    expect(d.line).toContain('第1隊を操作中');
+    b.setText('爆弾投下！ 転舵！').setColor(HUD_COLOR_WARN);
+    run(MISSION_EVAC, 1, evac);
+    b.setText('隠れる所が無い ・ 切り替えてほかの隊を見よ').setColor(HUD_COLOR_WARN);
+    run(MISSION_EVAC, 0.1, evac);
+    expect(d.line).toContain('隠れる所が無い');
+  });
+  it('落ちてくる爆弾の板と「沈没」は、場所を替えない（steady）', () => {
+    const { d, b, run } = mount();
+    const at = (threat: number): BoatTelemetry => mission({ hud: { ...createHudTelemetry(), bombDeg: threat === AS_T_FALLING ? 40 : NaN }, dawn: { ...createDawnTelemetry(), threat } });
+    b.setText('爆撃進路 ・ 1 番機 ・ 投下で転舵（旋回中は逆へ）').setColor(HUD_COLOR_WARN);
+    run(MISSION_STRIKE, 1, at(AS_T_RUN));
+    expect(d.steady).toBe(false);
+    b.setText('爆弾投下！ 転舵！');
+    run(MISSION_STRIKE, 0.1, at(AS_T_FALLING));
+    expect(d.steady).toBe(true);
+    run(MISSION_STRIKE, 1, mission({ hp: 0 }));
+    expect([d.act, d.steady]).toEqual(['沈没', true]);
+  });
   it('爆撃: 用意 → 片側。浅瀬の減速の板の間は、文に転舵の語があっても矢印を出さない', () => {
     const { d, v, b, run } = mount();
     const at = (threat: number): BoatTelemetry => mission({ hud: { ...createHudTelemetry(), bombDeg: 40 }, dawn: { ...createDawnTelemetry(), threat } });

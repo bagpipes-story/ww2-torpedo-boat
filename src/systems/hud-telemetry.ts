@@ -90,5 +90,6 @@ export class HudTelemetryFeed {
     const s = w.boat.state;
     const ahead = b.shallowState === SHALLOW_NONE && reef.on ? distanceToShallowsM(w.setup.mission.shallows, s.x, s.y, s.headingDeg) : 0;
     t.reef = reef.step(b.shallowState, ahead, this.reefKeepM, dt);
+    t.reefNear = reef.on && reef.near;
   }
 }

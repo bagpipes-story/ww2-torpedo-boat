@@ -73,6 +73,35 @@ describe('できた命令', () => {
   });
 });
 
+describe('別の命令に替わる時', () => {
+  it('「あと 1 秒で止まれ」→「今すぐ止まれ！」→「全速で走り 投下で転舵」: 静かな姿（できた）を挟まず、その場で替わる', () => {
+    const l = new PlateLife();
+    drive(l, want('あと 3 秒で止まれ'), 2);
+    for (const w of [want('今すぐ止まれ！'), want('全速で走り 投下で転舵', { holdS: 5 })]) {
+      const r = drive(l, w, 2.5);
+      expect(r).toHaveLength(1);
+      expect(r[0]).toMatchObject({ act: w.act, calm: false });
+    }
+    // 1.2 秒より若くても、逆の事を言う板は残さない
+    drive(l, want('今すぐ止まれ！'), 0.3);
+    drive(l, want('全速で走り 投下で転舵'), DT);
+    expect([l.act, l.calm]).toEqual(['全速で走り 投下で転舵', false]);
+    // 速さの命令 → 識別 → 速さの命令も同じ
+    for (const w of [STORM, want('識別せよ 5'), STORM]) {
+      expect(drive(l, w, 1.5).map((x) => [x.act, x.calm])).toEqual([[w.act, false]]);
+    }
+    expect(drive(l, NONE, 0.1)[0]!.calm).toBe(true); // もう何も言われていない＝できた
+  });
+  it('守るまで出す浅瀬の減速は、超えている間はほかの琥珀に譲らない', () => {
+    const l = new PlateLife();
+    drive(l, SHOAL, 2, false, 12);
+    drive(l, want('識別せよ 5'), 0.5, false, 12);
+    expect([l.act, l.calm]).toEqual([SHOAL.act, false]);
+    drive(l, want('識別せよ 5'), DT);
+    expect(l.act).toBe('識別せよ 5');
+  });
+});
+
 describe('速さの限り', () => {
   it('暴風の減速は 5 秒で言い終え、同じ形の文の浅瀬の減速は、その後でも板に出る', () => {
     const l = new PlateLife();

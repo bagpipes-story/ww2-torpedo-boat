@@ -12,7 +12,7 @@ import { pick } from '../i18n/lang';
 import { evacInShelterPhase, evacIsNews } from './evac-lines';
 import { planeOrders } from './hud-view-mission';
 import { INK_LINE_GOOD, INK_LINE_OWN, INK_LINE_PLAIN, INK_LINE_WARN, createDeskOut, deskOf, type DeskOut } from './line-desk';
-import { LINE_GUIDE, LINE_INFO, LINE_NONE, LINE_ORDER, TONE_BAD, TONE_PLAIN, TONE_SLOW } from './line-level';
+import { LINE_EVENT, LINE_GUIDE, LINE_INFO, LINE_NONE, LINE_ORDER, TONE_BAD, TONE_PLAIN, TONE_SLOW } from './line-level';
 import { limitKtOf, lineShape, wantsTurn } from './line-split';
 import type { LineBuffer } from './line-buffer';
 import { MISSION_BATTERY, MISSION_EVAC, MISSION_NORMAL, MISSION_PATROL_ATTACK, MISSION_PLANE, MISSION_PLANE_ATTACK, MISSION_RESCUE_EVENT, MISSION_STRIKE } from './mission-mode';
@@ -36,6 +36,8 @@ const OPENING_S = 6.4;
 const BADGE_HOLD_S = 0.5;
 /** 上の 1 行が言う事を無くしてから引っ込めるまでの秒（板と行の間を 1 つの知らせが細かく行き来しても、行が瞬かない。赤い板が出たらすぐ譲る） */
 const LINE_HOLD_S = 0.4;
+/** 赤い板が引っ込んでから、いつもの案内（ふつうの色の行）を戻すまでの秒（続けて落ちてくる爆弾の合間に、読めない長さで点かない） */
+const GUIDE_REST_S = 1.5;
 
 /** そのモードの赤い行が、今まさに落ちてくる・進路に入られた・照らされている時か（機の「減速！」は、近くて、どの艦にも見つかっていない時） */
 export function dangerNow(mode: number, t: BoatTelemetry, text: string): boolean {
@@ -77,6 +79,8 @@ export class MissionDesk {
   private openS = OPENING_S;
   /** 上の 1 行に言う事が無くなってからの秒 */
   private goneS = LINE_HOLD_S;
+  /** 赤い板が引っ込んでからの秒（出ている間は 0） */
+  private afterRedS = GUIDE_REST_S;
   /** 大発を 1 度でも見た（狩り場の手引きを消してよい） */
   private sawBarge = false;
   private sunk = false;
@@ -91,6 +95,8 @@ export class MissionDesk {
   get why(): string { return this.life.why; }
   get red(): boolean { return this.life.red; }
   get calm(): boolean { return this.life.calm; }
+  /** 爆弾が落ちてくる間の赤い板（と「沈没」）: 消えるまで場所を替えない（読んで舵を切る数秒に、艇の反対側へ跳ばない） */
+  get steady(): boolean { return this.sunk || (this.life.red && this.cue.falling); }
   /** 上の 1 行を消さない・薄くしない */
   get lineStay(): boolean { return this.out.stay; }
   get bright(): boolean { return this.out.bright; }
@@ -135,11 +141,13 @@ export class MissionDesk {
       this.read(mode, danger, t, v);
     }
     this.cue.write(v, t, this.raw, this.steer ? LINE_ORDER : LINE_NONE, t.rudder);
-    life.step(want, this.cue.obeyed, v.speedKt > v.limitKt ? v.limitKt : NaN, dt);
+    life.step(want, this.cue.obeyed, v.overKt, dt);
     if (life.act !== want.act || life.calm) v.turn = TURN_NONE; // 矢印は、その命令が板に出ている間だけ
     // 板が言い終えた命令と、低い速さに譲った命令は、上の 1 行が元の文で言う
     const told = life.moved || life.other;
-    const line = told ? out.full : out.line;
+    this.afterRedS = life.act !== '' && life.red ? 0 : this.afterRedS + dt;
+    const rest = !told && this.afterRedS > 0 && this.afterRedS < GUIDE_REST_S && out.tone === TONE_PLAIN && out.kind !== LINE_EVENT;
+    const line = told ? out.full : rest ? '' : out.line;
     this.goneS = line === '' ? this.goneS + dt : 0;
     if (line !== '' || (life.act !== '' && life.red) || this.goneS >= LINE_HOLD_S) {
       this.line = line;

@@ -35,6 +35,14 @@ describe('core/reef-watch', () => {
     expect(step(w, SHALLOW_NONE, KEEP + 1, REEF_AWAY_S - 0.2)).toBe(true); // 遠い浅瀬は「先に無い」
     expect(step(w, SHALLOW_NONE, KEEP + 1, 0.4)).toBe(false);
   });
+  it('艇首の先にまだあるか（near）は、輪が残っている間も今の艇首で言う', () => {
+    const w = new ReefWatch();
+    step(w, SHALLOW_APPROACHING, 0, 0.1);
+    step(w, SHALLOW_NONE, 400, 0.5);
+    expect([w.on, w.near]).toEqual([true, true]);
+    step(w, SHALLOW_NONE, Infinity, 1 / 60);
+    expect([w.on, w.near]).toEqual([true, false]);
+  });
   it('座礁したら覚えを消す', () => {
     const w = new ReefWatch();
     step(w, SHALLOW_APPROACHING, 0, 0.1);

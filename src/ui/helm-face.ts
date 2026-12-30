@@ -140,7 +140,7 @@ export class HelmFace implements HudDrawable {
     }
     // 自艇の艇首がつまみの上に来ている間は、つまみの山形を消す（印を重ねない）
     const over = Math.hypot(stick.knobX - this.x(v.headingDeg, BEZEL_MID), stick.knobY - this.y(v.headingDeg, BEZEL_MID)) < KNOB_UNDER_HULL;
-    p.img(over ? this.f.knobBare : this.f.knob, stick.knobX, stick.knobY, stick.holding ? 0xbfd9ec : INK_WHITE, v.noBoat ? 0.45 : stick.holding ? 0.72 : 1, stick.active ? 1.05 : 1);
+    p.img(over ? this.f.knobBare : this.f.knob, stick.knobX, stick.knobY, stick.holding ? 0xbfd9ec : INK_WHITE, v.noBoat || v.helmDead ? 0.45 : stick.holding ? 0.72 : 1, stick.active ? 1.05 : 1);
   }
 
   /** 縁の輪: まだ回る分の弧と、命じた針路の針（そろえば消える。つまみが縁の輪に掛かっていれば、つまみが針） */
@@ -148,7 +148,7 @@ export class HelmFace implements HudDrawable {
     const h = this.v.headingDeg;
     const { stick } = this;
     const ordered = stick.orderDeg;
-    if (Number.isNaN(ordered)) return;
+    if (Number.isNaN(ordered) || this.v.helmDead) return; // 効かない命令の「まだ回る分」は約束しない
     const left = wrapDeg180(ordered - h);
     const far = Math.min(1, Math.max(0, (Math.abs(left) - 3) / 6));
     if (far <= 0) return;
