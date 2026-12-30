@@ -17,7 +17,8 @@ const em = (s: string): number => [...s].reduce((w, ch) => w + (ch.charCodeAt(0)
 
 /** 全角の「！」は枠の両脇が空いていて、字から離れて見える: 前の字へこの em だけ寄せる */
 const BANG_IN = 0.3;
-const bang = (s: string): number => (s.endsWith('！') ? 1 : 0);
+/** 終わりが全角の感嘆符（U+FF01）か 0・1 */
+const bang = (s: string): number => (s.charCodeAt(s.length - 1) === 0xff01 ? 1 : 0);
 
 /** 斜めの太い字。hot は撃沈（大きく熱い色） */
 function word(name: string, text: string, px: number, hot: boolean): HudPart {
@@ -37,7 +38,7 @@ function word(name: string, text: string, px: number, hot: boolean): HudPart {
       /** 字と「！」を同じ仕方で（縁 → 面の順に両方。「！」の縁が前の字の面に乗らない） */
       const both = (f: (s: string, x: number) => void): void => {
         f(main, x);
-        if (bang(text)) f('！', x + wide - BANG_IN * px);
+        if (bang(text)) f(text.slice(main.length), x + wide - BANG_IN * px);
       };
       c.shadowColor = 'rgba(0,3,10,0.64)';
       c.shadowBlur = 7;
