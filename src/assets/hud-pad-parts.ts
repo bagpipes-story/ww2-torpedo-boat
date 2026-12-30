@@ -5,7 +5,9 @@ import { RING_ICONS, disc, ring, type IconDraw, type Pen2D } from './hud-icons';
 import { SKILL_ICONS } from './hud-icons-pads';
 import { torpedoArt } from './hud-pad-torpedo';
 import { GLYPH_FONT } from './hud-glyphs';
-import { HUD_WORDS, type HudWord } from '../config/hud-atlas-config';
+import { HUD_WORDS, HUD_WORDS_JA } from '../config/hud-atlas-config';
+import { HUD_WORDS_EN } from '../i18n/en/hud-words';
+import { pick } from '../i18n/lang';
 import { PAD_GUN } from '../config/hud-dial-config';
 import { ICON_PX, PAD_GOLD, TUBE } from '../config/hud-pad-config';
 
@@ -182,8 +184,8 @@ function dark(c: Pen2D, text: string, px: number, y: number, maxW = Infinity): v
   c.restore();
 }
 
-/** 部品の一覧（枠は論理 px）。en は英語の語 */
-export function hudPadParts(en: boolean): HudPart[] {
+/** 部品の一覧（枠は論理 px） */
+export function hudPadParts(): HudPart[] {
   const sq = (name: string, s: number, draw: (c: Pen2D) => void): HudPart => ({ name, w: s, h: s, draw });
   const icons = { ...SKILL_ICONS, ...RING_ICONS };
   const out = [
@@ -194,7 +196,7 @@ export function hudPadParts(en: boolean): HudPart[] {
     sq('torpedo', 92, (c) => torpedoArt(c, false)), sq('torpedoDark', 92, (c) => torpedoArt(c, true)),
     { name: 'tubeOn', w: 46, h: 24, draw: tube(0) }, { name: 'tubeOff', w: 46, h: 24, draw: tube(1) }, { name: 'tubeLit', w: 46, h: 24, draw: tube(2) },
     sq('times2', 32, times(2, 0xffd48a, 0xe39a3a)), sq('times3', 32, times(3, 0xfff0b0, 0xf0c04a)),
-    { name: 'w-bTorpDark', w: 90, h: 30, draw: (c: Pen2D) => { const w: HudWord = HUD_WORDS.bTorp; dark(c, en ? w[1] : w[0], w[2], 0, w[4]); } },
+    { name: 'w-bTorpDark', w: 90, h: 30, draw: (c: Pen2D) => dark(c, pick(HUD_WORDS_JA, HUD_WORDS_EN).bTorp, HUD_WORDS.bTorp[0], 0, HUD_WORDS.bTorp[2]) },
   ];
   for (const [name, draw] of Object.entries(icons)) out.push(sq(`i-${name}`, ICON_PX[name]! + ICON_PAD * 2, (c) => relief(c, ICON_PX[name]!, draw)));
   return out;

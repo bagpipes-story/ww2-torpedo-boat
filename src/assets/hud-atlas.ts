@@ -3,35 +3,39 @@
 import type Phaser from 'phaser';
 import { HUD_ATLAS_KEY } from '../config/hud-atlas-config';
 import { RENDER_SCALE } from '../config/game-config';
-import { isEn } from '../i18n/lang';
+import { pick } from '../i18n/lang';
 import { hudAtlasWork, type HudAtlas } from './hud-atlas-build';
 
 let atlas: HudAtlas | null = null;
-let atlasEn = false;
+let atlasLang = '';
 let job: Generator<void, HudAtlas> | null = null;
-let jobEn = false;
+let jobLang = '';
+const lang = (): string => pick('ja', 'en');
 /** 焼いた時間の印（道具と Safari の記録が performance.getEntriesByName で読む） */
 const MEASURE = 'hud-atlas';
+/** 1 回の仕事でまとめて焼く ms（部品 1 つは割らない） */
+const STEP_MS = 3;
 
-/** 仕事を 1 つ進める（今の言語の絵ができていれば false） */
+/** 仕事を数 ms ぶん進める（今の言語の絵ができていれば false） */
 function step(): boolean {
-  const en = isEn() ? true : false;
-  if (atlas && atlasEn === en) return false;
-  if (!job || jobEn !== en) {
-    job = hudAtlasWork(RENDER_SCALE, en);
-    jobEn = en;
+  const now = lang();
+  if (atlas && atlasLang === now) return false;
+  if (!job || jobLang !== now) {
+    job = hudAtlasWork(RENDER_SCALE);
+    jobLang = now;
   }
   const t0 = performance.now();
-  const r = job.next();
+  let r = job.next();
+  while (!r.done && performance.now() - t0 < STEP_MS) r = job.next();
   performance.measure(MEASURE, { start: t0 });
   if (!r.done) return true;
   atlas = r.value;
-  atlasEn = en;
+  atlasLang = now;
   job = null;
   return false;
 }
 
-export const hasHudArt = (): boolean => atlas !== null && atlasEn === (isEn() ? true : false);
+export const hasHudArt = (): boolean => atlas !== null && atlasLang === lang();
 export function* hudArtWork(): Generator<void> {
   while (step()) yield;
 }

@@ -1,7 +1,8 @@
 // HUD の数字と短い語（v0.13.20）: メニューと同じ字（HUD_FONT の太字）を、暗い縁付きの白で 1 字ずつ焼く。色は掛ける＝縁は暗いまま。毎フレーム変わる数を Phaser の Text にしない（字の描き直しと送りが iPhone で重い）。
-import { HUD_WORDS, NUM_CHARS, NUM_PX, UNIT_WORDS, type HudWord } from '../config/hud-atlas-config';
+import { HUD_WORDS, HUD_WORDS_JA, NUM_CHARS, NUM_PX, UNIT_WORDS, type HudWordKey, type HudWordStyle } from '../config/hud-atlas-config';
 import { CARD_WORDS, CARD_WORDS_JA, CARD_WORD_STYLE, type CardWord } from '../config/hud-card-config';
 import { CARD_WORDS_EN } from '../i18n/en/hud-card';
+import { HUD_WORDS_EN } from '../i18n/en/hud-words';
 import { pick } from '../i18n/lang';
 import type { HudPart } from './hud-atlas-build';
 import type { Pen2D } from './hud-icons';
@@ -40,22 +41,22 @@ function widthOf(text: string, px: number, bold: boolean): number {
   return ruler.measureText(text).width;
 }
 
-export function hudGlyphs(en: boolean): HudPart[] {
-  const out: HudPart[] = [];
-  NUM_PX.forEach((px, size) => {
-    for (const ch of NUM_CHARS) out.push({ name: numKey(size, ch), w: Math.ceil(px * 0.62) + 6, h: Math.ceil(px * 0.98) + 4, draw: (c) => rim(c, ch, px, true, size === 3 ? 2.2 : 2.6) });
+/** 数字・単位・語の部品（幅を測るので 1 つずつ出す） */
+export function* hudGlyphs(): Generator<HudPart> {
+  for (const [size, px] of NUM_PX.entries()) {
+    for (const ch of NUM_CHARS) yield { name: numKey(size, ch), w: Math.ceil(px * 0.62) + 6, h: Math.ceil(px * 0.98) + 4, draw: (c) => rim(c, ch, px, true, size === 3 ? 2.2 : 2.6) };
     const up = Math.round(px * 0.66);
-    for (const u of UNIT_WORDS) out.push({ name: unitKey(size, u), w: Math.ceil(widthOf(u, up, false)) + 7, h: up + 9, draw: (c) => rim(c, u, up, false, 2.2) });
-  });
-  for (const [key, w] of Object.entries(HUD_WORDS) as [string, HudWord][]) {
-    const text = en ? w[1] : w[0];
+    for (const u of UNIT_WORDS) yield { name: unitKey(size, u), w: Math.ceil(widthOf(u, up, false)) + 7, h: up + 9, draw: (c) => rim(c, u, up, false, 2.2) };
+  }
+  const words = pick(HUD_WORDS_JA, HUD_WORDS_EN);
+  for (const [key, [px, bold, maxW]] of Object.entries(HUD_WORDS) as [HudWordKey, HudWordStyle][]) {
+    const text = words[key];
     if (text === '') continue;
-    out.push({ name: wordKey(key), w: Math.ceil(Math.min(w[4] ?? Infinity, widthOf(text, w[2], w[3]))) + 8, h: Math.ceil(w[2] * 1.3) + 5, draw: (c) => rim(c, text, w[2], w[3], w[4] === undefined ? 2.4 : 1.5, w[4]) }); // 盤の語（幅の限りのある語）はガラスの上に乗るので縁を細く
+    yield { name: wordKey(key), w: Math.ceil(Math.min(maxW ?? Infinity, widthOf(text, px, bold))) + 8, h: Math.ceil(px * 1.3) + 5, draw: (c) => rim(c, text, px, bold, maxW === undefined ? 2.4 : 1.5, maxW) }; // 盤の語（幅の限りのある語）はガラスの上に乗るので縁を細く
   }
   const card = pick(CARD_WORDS_JA, CARD_WORDS_EN);
   for (const key of Object.keys(CARD_WORDS) as CardWord[]) {
     const [px, bold] = CARD_WORD_STYLE[CARD_WORDS[key]];
-    out.push({ name: cardKey(key), w: Math.ceil(widthOf(card[key], px, bold)) + 8, h: Math.ceil(px * 1.3) + 5, draw: (c) => rim(c, card[key], px, bold, px < 18 ? 2 : 2.4) });
+    yield { name: cardKey(key), w: Math.ceil(widthOf(card[key], px, bold)) + 8, h: Math.ceil(px * 1.3) + 5, draw: (c) => rim(c, card[key], px, bold, px < 18 ? 2 : 2.4) };
   }
-  return out;
 }
