@@ -156,7 +156,8 @@ describe('出す・出さないの決まり（ui/landing-markers）', () => {
     expect(fits(400, 160)).toBe(false); // 左上の札
     expect(fits(1300, 400)).toBe(true); // 技能の列の左の海
     expect(fits(1470, 300)).toBe(false); // 消火の盤
-    expect(fits(1470, 240)).toBe(true); // 空いた段（jp_04 に見張り・消火のほかは無い）
+    expect(fits(1470, 240)).toBe(false); // 消火（下から 3 つ目の段。煙幕の無い艇でも動かない）
+    expect(fits(1470, 140)).toBe(true); // 空いた段（jp_04 に識別は無い）
     expect(fits(1300, 560)).toBe(false); // 機銃
     expect(fits(174, 546)).toBe(true); // 舵輪の上は ▼ のまま
     expect(fits(1100, 650)).toBe(true);
