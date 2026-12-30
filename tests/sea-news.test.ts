@@ -12,7 +12,7 @@ import { createRaidWorld } from '../src/core/raid-world';
 import { setLang } from '../src/i18n/lang';
 import { buildRaidSetup, raidForceOf } from '../src/systems/raid-setup';
 import { RaidStrikeFeed } from '../src/systems/raid-strike-feed';
-import { LINE_GUIDE, LINE_NONE } from '../src/ui/line-level';
+import { LINE_GUIDE, LINE_NONE, TONE_BAD } from '../src/ui/line-level';
 import { RaidDesk } from '../src/ui/raid-desk';
 
 /** systems/strike-feed は世界の型（DOM の型を辿る）を import するので動的に読む（tests/raid-night-fittings と同じ） */
@@ -136,11 +136,16 @@ describe('殴り込みの知らせ（ui/raid-desk）', () => {
       pushRaidEvent(log, RAID_EV_BOAT_SUNK, 0, 1, 5);
       run(2);
       pushRaidEvent(log, RAID_EV_BOAT_SUNK, 0, 0, 7);
-      pushRaidEvent(log, RAID_EV_BOARD, 1, 0, 7);
-      run(0.1);
+      run(DT * 2);
+      pushRaidEvent(log, RAID_EV_BOARD, 1, 0, 7); // 乗り換えは次のフレームに来る
+      run(DT);
+      expect([d.line, d.tone]).toEqual([want, TONE_BAD]); // 悪い知らせ＝頭の切れ端が琥珀（ui/line-runs）
+      run(3);
       expect(d.line).toBe(want);
-      pushRaidEvent(log, RAID_EV_BOARD, 2, 0, 12);
       run(4);
+      pushRaidEvent(log, RAID_EV_BOARD, 2, 0, 14);
+      run(0.1);
+      expect(d.line).toContain(lang === 'ja' ? '第 3 隊に乗った' : '3');
       expect(d.line).not.toContain(lang === 'ja' ? '全滅' : 'lost');
     }
   });

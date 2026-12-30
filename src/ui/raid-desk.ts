@@ -9,7 +9,7 @@ import {
 } from '../core/raid-events';
 import { RAID_EVENT_EN } from '../i18n/en/raid';
 import { isEn, pick } from '../i18n/lang';
-import { LINE_EVENT, LINE_GUIDE, LINE_NONE, TONE_GOOD, TONE_PLAIN, TONE_SLOW } from './line-level';
+import { LINE_EVENT, LINE_GUIDE, LINE_NONE, TONE_BAD, TONE_GOOD, TONE_PLAIN } from './line-level';
 import { actRank, linePieces, joinPieces } from './line-split';
 import { RAID_NO_SQUAD_JA, RAID_TONE_BAD, RAID_TONE_GOOD, raidEventJa, raidEventTone, raidHandoverJa } from './raid-lines';
 import { raidEventEn } from './raid-lines-en';
@@ -19,6 +19,8 @@ const MIN_S = 1.6;
 const INTRO_S = 4.5;
 /** 警告の板を出しておく最短の秒（危険が一瞬で過ぎても読める） */
 const WARN_MIN_S = 1.5;
+/** 隊の最後の艇が沈んでからこの秒の内の乗り換えは、沈んだから移った */
+const HANDOVER_S = 0.5;
 
 /** 知らせの大事さ（待っている間に比べる）と、始まりの行に割り込める大事さ */
 const weight = (kind: number): number => (kind === RAID_EV_FLAG_CALL ? 3 : kind === RAID_EV_LAUNCH || kind === RAID_EV_MANUAL || kind === RAID_EV_SHOT_DOWN || kind === RAID_EV_ESCORT_DUD ? 0 : raidEventTone(kind) === RAID_TONE_BAD ? 2 : 1);
@@ -44,8 +46,9 @@ export class RaidDesk {
   private nextW = -1;
   /** 今の行は始まりの行 */
   private intro = true;
-  /** この update で最後の 1 隻を失った隊（−1 は無い）: 続けて乗り換えたら、2 つを 1 つの知らせに */
+  /** 最後の 1 隻を失ったばかりの隊（−1 は無い）と、それからの秒: すぐ続けて乗り換えたら（次のフレームに来る）、2 つを 1 つの知らせに */
   private lost = -1;
+  private lostS = 0;
 
   /** onScreen は護衛 i が画面に写っているか（写っていれば撃沈は印が言う） */
   constructor(private readonly ev: RaidEventLog, private readonly onScreen: (ship: number) => boolean, intro: string) {
@@ -56,7 +59,8 @@ export class RaidDesk {
   /** danger は 1 爆撃進路か落下中・2 照明弾の光の中・0 なし（systems/raid-strike-feed の airDanger）・alone は乗れる隊がもう無い */
   update(dt: number, danger: number, alone = false): void {
     const { ev } = this;
-    this.lost = -1;
+    this.lostS += dt;
+    if (this.lostS > HANDOVER_S) this.lost = -1;
     for (; this.seq < ev.seq; ) {
       this.seq++;
       const i = raidEventIndex(ev, this.seq);
@@ -102,12 +106,17 @@ export class RaidDesk {
     if (kind === RAID_EV_ESCORT_SUNK && this.onScreen(b)) return;
     if (kind === RAID_EV_AIR_FLARE_ME || kind === RAID_EV_AIR_RUN_ME) return this.setWarn(kind === RAID_EV_AIR_RUN_ME ? 1 : this.warn === 1 ? 1 : 2);
     if (kind === RAID_EV_BOARD && this.seq === 1) return; // 始まりの「第 1 隊に乗った」は面の名に譲る
-    if (kind === RAID_EV_BOAT_SUNK && b === 0) this.lost = a;
+    if (kind === RAID_EV_BOAT_SUNK && b === 0) {
+      this.lost = a;
+      this.lostS = 0;
+    }
     if (kind === RAID_EV_BOARD && this.lost >= 0) {
-      // 乗っていた隊が無くなって移った: 沈没の知らせより大事（画面が別の所へ動いた訳）
+      // 乗っていた隊が無くなって移った: 画面が別の所へ動いた訳なので、待たせずに出す（沈没の知らせはこの文が言う）
+      this.ageS = INTRO_S;
       this.nextW = 3;
       this.nextText = isEn() ? RAID_EVENT_EN.handover(this.lost + 1, a + 1) : raidHandoverJa(this.lost, a);
-      this.nextTone = TONE_SLOW;
+      this.nextTone = TONE_BAD;
+      this.lost = -1;
       return;
     }
     const w = weight(kind);
@@ -115,6 +124,6 @@ export class RaidDesk {
     this.nextW = w;
     this.nextText = textOf(kind, a, b);
     const tone = raidEventTone(kind);
-    this.nextTone = tone === RAID_TONE_GOOD ? TONE_GOOD : tone === RAID_TONE_BAD ? TONE_SLOW : TONE_PLAIN;
+    this.nextTone = tone === RAID_TONE_GOOD ? TONE_GOOD : tone === RAID_TONE_BAD ? TONE_BAD : TONE_PLAIN;
   }
 }
