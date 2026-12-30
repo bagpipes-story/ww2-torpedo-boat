@@ -178,6 +178,22 @@ describe('自艇の沈没・できた命令・矢印', () => {
     run(MISSION_PT_PASS, 1);
     expect([d.act, d.line]).toEqual(['', '米PT 航過！ 南東へ全速で転舵']);
   });
+  it('上の 1 行は、板との間を知らせが細かく行き来しても瞬かない。赤い板が出たら、すぐ譲る', () => {
+    const { d, b, run } = mount();
+    b.setText('敵機 3500 m ・ 航跡を見られた ・ 18 kt 以下に減速！').setColor(HUD_COLOR_WARN);
+    run(MISSION_PLANE, 1, mission({ planeDistM: 3500 }));
+    const line = d.line;
+    expect(line).not.toBe('');
+    for (let k = 0; k < 8; k++) {
+      b.setText('浅瀬まで 400 m ・ 12 kt 以下に減速！');
+      expect(run(MISSION_SHALLOWS, 0.15).every((x) => x.line === line)).toBe(true);
+      b.setText('敵機 3500 m ・ 航跡を見られた ・ 18 kt 以下に減速！');
+      expect(run(MISSION_PLANE, 0.15, mission({ planeDistM: 3500 })).every((x) => x.line === line)).toBe(true);
+    }
+    b.setText('米PT 航過！ ・ 南東へ全速で転舵');
+    run(MISSION_PT_PASS, DT);
+    expect([d.act, d.line]).toEqual(['南東へ全速で転舵', '']);
+  });
   it('爆撃: 用意 → 片側。浅瀬の減速の板の間は、文に転舵の語があっても矢印を出さない', () => {
     const { d, v, b, run } = mount();
     const at = (threat: number): BoatTelemetry => mission({ hud: { ...createHudTelemetry(), bombDeg: 40 }, dawn: { ...createDawnTelemetry(), threat } });

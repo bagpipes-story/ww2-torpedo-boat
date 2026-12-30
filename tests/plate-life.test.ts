@@ -31,14 +31,16 @@ describe('最短 1.2 秒', () => {
     expect(r.map((x) => [x.act !== '', x.calm])).toEqual([[true, true], [false, false]]);
     expect(0.2 + r[0]!.s).toBeCloseTo(PLATE_LIFE.minS, 1);
   });
-  it('長く出ていた命令は、言われなくなったらすぐ消える。速さの命令だけは「守れた」を半秒見せる', () => {
+  it('赤い命令は、言われなくなったらすぐ消える。琥珀（減速・止まれ・識別）は「できた」を半秒見せる', () => {
     const l = new PlateLife();
     drive(l, TURN, 3);
     expect(drive(l, NONE, 0.1).at(-1)!.act).toBe('');
-    drive(l, STORM, 3);
-    const r = drive(l, NONE, 2);
-    expect([r[0]!.act, r[0]!.calm]).toEqual([STORM.act, true]);
-    expect(r[0]!.s).toBeCloseTo(PLATE_LIFE.calmS, 1);
+    for (const w of [STORM, want('あと 4 秒で止まれ'), want('識別せよ 5')]) {
+      drive(l, w, 3);
+      const r = drive(l, NONE, 5);
+      expect([r[0]!.act, r[0]!.calm]).toEqual([w.act, true]);
+      expect(r[0]!.s).toBeCloseTo(PLATE_LIFE.calmS, 1);
+    }
   });
   it('赤い命令は待たせない', () => {
     const l = new PlateLife();

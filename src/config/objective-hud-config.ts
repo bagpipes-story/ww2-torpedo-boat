@@ -12,7 +12,7 @@ export const OBJECTIVE_LINE_RIM_PX = 4;
 /** 字の色: 常（IP5 の生存者の橙の字＝rescue-art-config の SURVIVOR_LABEL_COLOR と同じ値。tests が確かめる）。達成は味方の青（HOME_COLOR_TEXT）・未達は警告の色（HUD_COLOR_WARN） */
 export const OBJECTIVE_LINE_COLOR = '#ffd9b0';
 /** 数の色（色の段の順＝常・達成・未達。同じ色相で一段明るい） */
-export const OBJECTIVE_LINE_BRIGHT: readonly string[] = ['#fff3e2', '#d6ebff', '#ffc9c0'];
+export const OBJECTIVE_LINE_BRIGHT: readonly string[] = ['#ffe8cd', '#bfe0ff', '#ffb3a8'];
 /** 頭の札（「［史実］」と同じ全角の括弧）・達成の数に届いた尾（帰投しなければ未達のまま）・もう届かない尾 */
 export const OBJECTIVE_TAG_JA = '［任務］';
 export const OBJECTIVE_DONE_JA = '帰投で達成';

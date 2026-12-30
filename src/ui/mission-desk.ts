@@ -34,7 +34,7 @@ export const SUNK_JA = '沈没';
 const OPENING_S = 6.4;
 /** 帰投の印が出た・消えたを、この秒続いてから文に効かせる（距離が点いたり消えたりしない） */
 const BADGE_HOLD_S = 0.5;
-/** 上の 1 行が言う事を無くしてから引っ込めるまでの秒（板と行の間を 1 つの知らせが細かく行き来しても、行が瞬かない） */
+/** 上の 1 行が言う事を無くしてから引っ込めるまでの秒（板と行の間を 1 つの知らせが細かく行き来しても、行が瞬かない。赤い板が出たらすぐ譲る） */
 const LINE_HOLD_S = 0.4;
 
 /** そのモードの赤い行が、今まさに落ちてくる・進路に入られた・照らされている時か（機の「減速！」は、近くて、どの艦にも見つかっていない時） */
@@ -141,7 +141,7 @@ export class MissionDesk {
     const told = life.moved || life.other;
     const line = told ? out.full : out.line;
     this.goneS = line === '' ? this.goneS + dt : 0;
-    if (line !== '' || this.goneS >= LINE_HOLD_S) {
+    if (line !== '' || (life.act !== '' && life.red) || this.goneS >= LINE_HOLD_S) {
       this.line = line;
       this.kind = told ? LINE_GUIDE : out.kind;
       this.tone = told && out.tone !== TONE_BAD ? TONE_SLOW : out.tone;

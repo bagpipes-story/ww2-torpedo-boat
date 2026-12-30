@@ -43,7 +43,7 @@ export function taskRuns(text: string, px: number, tagPx: number, base: string, 
     // 数と注（括弧の中は語のまま控えめに）
     piece.split(NUMS).filter((s) => s !== '').forEach((s, k) => {
       const num = /^\d/.test(s);
-      out.push({ text: s, px, bold: num, color: num ? bright : base, a: num ? 1 : NOTE.test(s) ? 0.66 : 0.84, gap: k === 0 ? at.gap : 0, rule: k === 0 && at.rule });
+      out.push({ text: s, px, bold: num, color: num ? bright : base, a: num ? 1 : NOTE.test(s) ? 0.66 : 0.8, gap: k === 0 ? at.gap : 0, rule: k === 0 && at.rule });
     });
   });
   return out;
