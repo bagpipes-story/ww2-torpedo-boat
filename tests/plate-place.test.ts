@@ -105,6 +105,20 @@ describe('命令の板', () => {
       expect(p.moved).toBe(false);
     }
   });
+  it('曲がれと言う板は、初めから広い側に出る: 舵を切って自艇が画面の上の縁まで動いても、反対側へ跳ばない', () => {
+    // 南へ曲がれば上の縁へ、北へ曲がれば下の縁へ動く
+    for (const [deg, y1] of [[180, 124], [0, 596]] as const) {
+      for (const y0 of [300, 360, 420, 470]) {
+        const p = new PlatePlacer();
+        let moves = -1; // 初めの 1 回は出る所を選ぶだけ
+        for (let i = 0; i < 80; i++) {
+          p.step(sea(560 + i * 2, y0 + Math.sign(y1 - y0) * Math.min(i * 6, Math.abs(y1 - y0))), at(1304, { arrowDeg: deg, hold: true }), DT);
+          if (p.moved) moves++;
+        }
+        expect([moves, p.y > y1], `${deg} ${y0}`).toEqual([0, deg === 180]);
+      }
+    }
+  });
   it('曲がれの矢印のある側では、矢印の外まで離れる（両脇の矢印は、艇首がどこを向いても 2 つとも見る）', () => {
     for (let h = 0; h < 360; h += 10) {
       const v = sea(652, 450);

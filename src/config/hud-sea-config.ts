@@ -16,6 +16,8 @@ export const KEEP = {
 export const PLATE = { gap: 64, gapTurn: 116, padX: 20, h1: 52, h2: 76, actPx: 31, whyPx: 20, actY: 25, whyY: 57, maxW: 540 } as const;
 /** 自艇がこれより上にいる時は板を下に（戻る時は少し余分に下がってから） */
 export const PLATE_FLIP_Y = { down: 235, up: 290 } as const;
+/** カメラは艇首の先を写す＝自艇は画面の真ん中から、艇首と反対の側へこの px の所に来る（ふだんの引き） */
+export const BOAT_SWING = 240;
 /** 夜の水上機の「減速！」が板になる機までの距離 m（遠い間は上の 1 行。ui/mission-desk） */
 export const PLANE_ORDER_M = 3000;
 /** 板が場所を替える間は最低この秒 */

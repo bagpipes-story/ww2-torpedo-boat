@@ -1,6 +1,6 @@
 // 命令の板の置き場（v0.13.20。純粋。tests/plate-place）: 自艇の上（高い所にいる時は下）。敵の船・見越し点・守る船に重なるなら反対側か左右へ逃がす。押す物と左上の札には掛けない。
 // ちらつかない決め: 場所を替えるのは 1 秒に 1 回まで・今の場所を少しひいきする・上下の境は行きと帰りで違う高さ。確保しない（答えは同じ入れ物に書く）。
-import { KEEP, PLATE, PLATE_FLIP_S, PLATE_FLIP_Y, SEA_H } from '../config/hud-sea-config';
+import { BOAT_SWING, KEEP, PLATE, PLATE_FLIP_S, PLATE_FLIP_Y, SEA_H } from '../config/hud-sea-config';
 import { SEA_ENEMY, SEA_LABEL, seaCover, type SeaView } from '../core/sea-view';
 
 export interface PlateIn {
@@ -21,6 +21,8 @@ export interface PlateIn {
 }
 /** 場所の候補: 上下（−1 上・1 下）× 左右へのずらし（0・−1・1） */
 const SIDES = [[-1, 0], [1, 0], [-1, -1], [-1, 1], [1, -1], [1, 1]] as const;
+/** 上と下の広さの差がこれより小さければ替えない px */
+const FLIP_SLACK = 30;
 /** 敵の船に掛かる・見越し点に掛かる・守る船に掛かる・好きな側でない・横へずらした・今の場所のひいき */
 const COST = { enemy: 1000, lead: 700, friend: 420, side: 110, shift: 90, off: 0.5, keep: 60, blocked: 5000 } as const;
 
@@ -57,7 +59,7 @@ export class PlatePlacer {
       this.y = i.textBottom + 12 + i.h / 2;
       return;
     }
-    this.down = this.down ? v.boatY < PLATE_FLIP_Y.up : v.boatY < PLATE_FLIP_Y.down;
+    this.down = Number.isNaN(i.arrowDeg) ? v.boatY < (this.down ? PLATE_FLIP_Y.up : PLATE_FLIP_Y.down) : this.roomBelow(v.boatY, i);
     let best = Infinity;
     let k = 0;
     let over = this.spot < 0 || this.spot > 5;
@@ -79,6 +81,17 @@ export class PlatePlacer {
     this.cost(v, i, this.spot);
     this.x = this.tx;
     this.y = this.ty;
+  }
+
+  /** 曲がれの矢印の間: 舵を切るとカメラが艇首の先へ回り、自艇が画面を縦に大きく動く。今の所と曲がった先の所の両方で、下の方が広いか（初めから広い側に出し、途中で反対側へ跳ばない） */
+  private roomBelow(y: number, i: PlateIn): boolean {
+    const a = SEA_H / 2 + BOAT_SWING * up(i.arrowDeg - i.arrowSpan);
+    const b = SEA_H / 2 + BOAT_SWING * up(i.arrowDeg + i.arrowSpan);
+    const high = Math.min(y, a, b);
+    const low = Math.max(y, a, b);
+    const top = i.textBottom + 8 + i.h + PLATE.gapTurn;
+    const bottom = SEA_H - 30 - i.h - PLATE.gapTurn;
+    return bottom - low - (high - top) > (this.down ? -FLIP_SLACK : FLIP_SLACK);
   }
 
   /** 場所 s の点を tx・ty に書き、悪さを返す */
