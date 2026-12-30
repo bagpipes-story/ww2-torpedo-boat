@@ -134,6 +134,17 @@ describe('煙幕の呼びかけ', () => {
     run(d, ready({ stealth: STEALTH_SAFE }), aim, 0.3);
     expect(d.callS).toBe(0);
   });
+  it('魚雷を押している間も控え、離した後に鳴らす（親指は 1 本）', () => {
+    const c = new PadCues();
+    const aim = createAimView();
+    run(c, ready(), aim, 0.1);
+    aim.count = 2;
+    run(c, ready({ stealth: STEALTH_SEEN }), aim, 1.5);
+    expect(c.callS).toBe(0);
+    aim.count = 0;
+    c.step(DT, ready({ stealth: STEALTH_SEEN }), aim);
+    expect(c.callS).toBe(CUES.callS);
+  });
   it('機銃で戦う任務: 大発に気づかれても呼ばない・沿岸砲に狙われたら呼ぶ', () => {
     const c = new PadCues();
     const aim = createAimView();

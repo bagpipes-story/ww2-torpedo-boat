@@ -1,7 +1,6 @@
 // 任務の 2 行目の文（ui/mission-line が覚え書きに組む）→ 命令の板と上の 1 行（v0.13.20。分け方は ui/line-desk・板の出方は ui/plate-life・矢印は ui/turn-cue）。「今まさに危ない」はテレメトリの段から決める（文は読まない）。
 // 自艇が沈んだ後は「沈没」だけ・出だしに何も言う事の無い任務（沈めて帰る us_02・jp_06）は、達成の条件（Briefing の「成功」の頭の 1 文）を 6 秒。
 // §7: 文・色・モード・危なさ・帰投の印の有無のどれかが変わった時だけ切り直す（毎フレームは比べるだけ）。
-import { PLANE_ORDER_M } from '../config/hud-sea-config';
 import { HOME_COLOR_TEXT, HUD_COLOR_WARN } from '../config/hud-text-config';
 import { HUD_COLOR_KPI } from '../config/result-text-config';
 import { AS_T_FALLING, AS_T_RUN } from '../core/air-strike';
@@ -11,6 +10,7 @@ import { SP_RUN } from '../core/seaplane';
 import { SUNK_EN } from '../i18n/en/hud-orders';
 import { pick } from '../i18n/lang';
 import { evacInShelterPhase } from './evac-lines';
+import { planeOrders } from './hud-view-mission';
 import { INK_LINE_GOOD, INK_LINE_OWN, INK_LINE_PLAIN, INK_LINE_WARN, createDeskOut, deskOf, type DeskOut } from './line-desk';
 import { LINE_GUIDE, LINE_INFO, LINE_NONE, LINE_ORDER, TONE_BAD, TONE_PLAIN, TONE_SLOW } from './line-level';
 import { limitKtOf, lineShape, wantsTurn } from './line-split';
@@ -43,7 +43,7 @@ export function dangerNow(mode: number, t: BoatTelemetry, text: string): boolean
     case MISSION_STRIKE: return t.dawn.threat === AS_T_FALLING || t.dawn.threat === AS_T_RUN;
     case MISSION_PATROL_ATTACK: return t.patrol.threat === AS_T_FALLING || t.patrol.threat === AS_T_RUN;
     case MISSION_PLANE_ATTACK: return t.planeBombAir || t.planePhase === SP_RUN || (t.planeFlareOn && !t.destroyerSunk);
-    case MISSION_PLANE: return t.planeDistM <= PLANE_ORDER_M && !(t.playerDetected || t.illuminated || t.starLit);
+    case MISSION_PLANE: return planeOrders(t);
     case MISSION_BATTERY: return t.batteryAlerted;
     case MISSION_EVAC: return BOMB.test(text) && !evacInShelterPhase(t.evac.phase);
     case MISSION_RESCUE_EVENT: return MINE.test(text);

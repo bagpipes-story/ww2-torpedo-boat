@@ -10,6 +10,7 @@ interface Txt { text: string; visible: boolean; alpha: number; color: string; se
 interface Plate {
   readonly shown: boolean;
   readonly halfH: number;
+  readonly midY: number;
   flash(text: string, s: number): void;
   endFlash(): void;
   hide(): void;
@@ -18,7 +19,7 @@ interface Plate {
 }
 const { OrderPlate } = (await import(/* @vite-ignore */ ['..', 'src', 'ui', 'order-plate'].join('/'))) as { OrderPlate: new (scene: unknown, pen: unknown) => Plate };
 
-function mount(): { p: Plate; texts: Txt[]; ink: () => { n: number; tints: number[] }; run: (s: number, act?: string, why?: string, red?: boolean, calm?: boolean) => void } {
+function mount(): { p: Plate; sea: ReturnType<typeof createSeaView>; texts: Txt[]; ink: () => { n: number; tints: number[] }; run: (s: number, act?: string, why?: string, red?: boolean, calm?: boolean) => void } {
   const texts: Txt[] = [];
   const scene = {
     add: {
@@ -42,7 +43,7 @@ function mount(): { p: Plate; texts: Txt[]; ink: () => { n: number; tints: numbe
   sea.boatX = 652;
   sea.boatY = 500;
   return {
-    p, texts,
+    p, sea, texts,
     ink: () => {
       const got = { n: 0, tints: [] as number[] };
       const add = (...a: number[]): void => { got.n++; got.tints.push(a.find((v, i) => i > 4 && v > 1000) ?? -1); };
@@ -95,6 +96,24 @@ describe('板の出入り', () => {
     expect(ink().tints).toContain(0x0d1a2b);
     run(DT * 3, '南東へ全速で転舵', '米PT 航過！', true);
     expect(texts[0]!.sets).toBe(before[0]);
+  });
+  it('できた後の板は、自艇が動いても反対側へ跳ばず、その場で先に去る。また言われれば、空いた側に出る', () => {
+    const { p, sea, run } = mount();
+    const say = (s: number, calm: boolean): void => run(s, '南東へ全速で転舵', '米PT 航過！', true, calm);
+    say(1.2, false);
+    const y = p.midY;
+    expect(y).toBeLessThan(sea.boatY);
+    say(0.1, true);
+    sea.boatY = 150; // 高い所へ動いた: 赤い板なら下へ移る
+    const seen: number[] = [];
+    for (let i = 0; i < 40; i++) {
+      say(DT, true);
+      if (p.shown) seen.push(p.midY);
+    }
+    expect(p.shown).toBe(false);
+    expect(Math.max(...seen)).toBeLessThanOrEqual(y + 1); // 自艇の下へは出ない
+    say(0.5, false); // 大きく外れた: また赤で、今の空いた側に
+    expect([p.shown, p.midY > sea.boatY]).toEqual([true, true]);
   });
   it('字の描き直しは文が変わった時だけ・数字だけの違いは半秒に 1 回', () => {
     const { texts, run } = mount();

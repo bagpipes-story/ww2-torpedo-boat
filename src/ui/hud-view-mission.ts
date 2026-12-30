@@ -16,6 +16,7 @@ import type { SpeedStep } from '../core/boat-motion';
 import { SHALLOW_INSIDE, SHALLOW_NONE } from '../core/shallows';
 import { STORM_INSIDE, STORM_NEAR } from '../core/storm';
 import { mpsToKt } from '../core/units';
+import { PLANE_ORDER_M } from '../config/hud-sea-config';
 import { SHALLOW_SPEED_WARN_MARGIN_KT } from '../config/hunt-config';
 import { planeApproaching } from './hud-lines';
 import { landingLeftS } from './landing-lines';
@@ -114,14 +115,14 @@ export function writeMissionView(v: HudView, t: BoatTelemetry, s: MissionViewSet
 /** 敵の駆逐艦と輸送船がみな沈んだか去った */
 const fleetOut = (t: BoatTelemetry): boolean => t.dawn.shipsGone || (t.destroyerSunk && (!t.transportEnabled || t.transportSunk));
 
-/** 機の「減速」を舵輪に出す近さ m。遠い機や、艦に見つかっている間（逃げる方が先）は、上の 1 行の琥珀だけ */
-export const PLANE_SLOW_M = 3000;
+/** 機の「減速」を大きく言う時（舵輪の輪と ui/mission-desk の板が同じ物を読む）: 機が近くて、どの艦にも見つかっていない間だけ。遠い機や、艦に見つかっている間（逃げる方が先）は、上の 1 行の琥珀だけ */
+export const planeOrders = (t: BoatTelemetry): boolean => t.planeDistM <= PLANE_ORDER_M && !(t.playerDetected || t.illuminated || t.starLit);
 /** 今守る速さの上限（近い・中の物だけ。いちばん低い物。浅瀬は一度警告が出たら抜けるか離れるまで＝core/reef-watch） */
 function limitOf(t: BoatTelemetry): number {
   let k = Infinity;
   if (t.stormState === STORM_NEAR || t.stormState === STORM_INSIDE) k = Math.min(k, t.stormSafeKt);
   if (t.shallowState !== SHALLOW_NONE || t.hud!.reef) k = Math.min(k, t.shallowSafeKt);
-  if (planeApproaching(t) && t.planeWake && t.planeDistM <= PLANE_SLOW_M && !t.playerDetected && !t.illuminated) k = Math.min(k, t.planeWakeKt);
+  if (planeApproaching(t) && t.planeWake && planeOrders(t)) k = Math.min(k, t.planeWakeKt);
   if (t.gunMission && t.gunStatus === GUN_FIRING && t.gunFast) k = Math.min(k, t.gunSteadyKt); // 速すぎて当たらない
   if (t.engine.on && t.engine.stage === ENGINE_FINAL && t.hud) k = Math.min(k, t.hud.cruiseKt);
   return k === Infinity ? NaN : k;

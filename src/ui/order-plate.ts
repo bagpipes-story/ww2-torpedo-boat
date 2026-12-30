@@ -46,6 +46,8 @@ export class OrderPlate implements HudDrawable {
   private red = false;
   /** できた後の静かな姿 0〜1 */
   private calm01 = 0;
+  /** 静かな板が場所を替えるしかなくなった: 跳ばずに、その場で先に去る */
+  private left = false;
   private redrawS = 0;
   private born = 0;
   private x = 0;
@@ -90,9 +92,10 @@ export class OrderPlate implements HudDrawable {
       small = '';
       hot = true;
     }
-    if (!this.on && want !== '') this.born = 1; // 引っ込んでいた板が（同じ文でも）また出た
-    this.on = want !== '' && sea !== null;
     const soft = calm && act !== ''; // 命令が無い時の「発見された！」は静まらない
+    if (!soft) this.left = false;
+    if (!this.on && want !== '' && !this.left) this.born = 1; // 引っ込んでいた板が（同じ文でも）また出た
+    this.on = want !== '' && sea !== null && !this.left;
     if (this.on && (want !== this.wantAct || small !== this.wantWhy || hot !== this.red || soft !== this.calm)) this.compose(want, small, hot, soft);
     this.calm01 += ((this.calm ? 1 : 0) - this.calm01) * Math.min(1, dt * CALM);
     this.a += ((this.on ? 1 : 0) - this.a) * Math.min(1, dt * (this.on ? IN : OUT));
@@ -102,10 +105,13 @@ export class OrderPlate implements HudDrawable {
       this.at.textBottom = textBottom;
       this.at.arrowDeg = arrowDeg;
       this.at.arrowSpan = arrowSpan;
-      this.at.hold = act === '';
+      this.at.hold = act === '' || soft;
       const { place } = this;
       place.step(sea, this.at, dt);
-      if (place.moved) {
+      if (place.moved && soft && this.a > 0.3) {
+        this.left = true;
+        place.reset(); // また出る時は、自由に選び直して出る
+      } else if (place.moved) {
         this.a = 0.1; // 場所を替える時は自艇の上を横切らず、消えて出る
         this.x = place.x;
         this.y = place.y;

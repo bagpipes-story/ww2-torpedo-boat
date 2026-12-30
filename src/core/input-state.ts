@@ -8,7 +8,7 @@ export interface InputState {
   speed01: number;
   /** スティックに触れている間 true。キーボード入力はこの間は無視する */
   stickActive: boolean;
-  /** 指を離した後も HUD が舵を命じ続けている（v0.13.20。systems/virtual-stick の持ち越し）。乗っている隊が沈んで次の隊へ移る時は、その舵を持って行かない（releaseHeldHelm） */
+  /** 指を離した後も HUD が舵を命じ続けている（v0.13.20。systems/virtual-stick の持ち越し）。乗っている隊が沈んで次の隊へ移る時は、その舵を持って行かない（releaseLostSquad） */
   helmHeld: boolean;
   /** 魚雷ボタンのタップ（1 本）。Mission が消費して false に戻す */
   fireTap: boolean;
@@ -64,6 +64,12 @@ export function resetInput(s: InputState): void {
   s.identifyTap = false;
   s.gunHeld = false;
   s.switchTap = false;
+}
+
+/** 乗っている隊が沈んで次の隊へ移る時（殴り込み）: 前の隊に命じていた物を持って行かない＝次の隊は方針のまま走る。舵輪に指が乗っていれば、その指が次の隊も操る（機銃も続ける） */
+export function releaseLostSquad(s: InputState): void {
+  releaseHeldHelm(s);
+  if (!s.stickActive) s.gunHeld = false;
 }
 
 /** 指の乗っていない舵（HUD の持ち越し）だけを中立に戻す。指が乗っていれば何もしない */

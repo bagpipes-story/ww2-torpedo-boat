@@ -218,6 +218,8 @@ export class EdgeMarker implements HudDrawable {
     this.opts.labelPrefix = prefix;
   }
   get isShown(): boolean { return this.visible && !this.pinned; }
+  /** 印と距離が画面に出ている（全景で物の所に立っている間も） */
+  get isDrawn(): boolean { return this.visible; }
   get shownX(): number { return this.mx; }
   get shownY(): number { return this.my; }
   /** 出している距離（道具が読む） */

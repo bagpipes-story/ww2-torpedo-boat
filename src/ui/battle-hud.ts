@@ -149,8 +149,11 @@ export class BattleHud {
     this.toggles.refresh(dt);
     this.pause.button.tick(dt * 1000);
     if (view.squadNo !== this.squadSeen) {
-      // 乗っている隊が替わった（沈んで次の隊へ移った時も）: 前の隊で押し始めた魚雷は捨てる
-      if (this.squadSeen !== -2) this.pads.torpedo?.cancel();
+      // 乗っている隊が替わった（沈んで次の隊へ移った時も）: 前の隊で押し始めた魚雷は捨てる。機銃は、世界の側が放した時（systems/raid-battle）だけ盤も戻す
+      if (this.squadSeen !== -2) {
+        this.pads.torpedo?.cancel();
+        if (!this.input.gunHeld) this.pads.gun?.cancel();
+      }
       this.squadSeen = view.squadNo;
       this.stick.dropHold();
     }

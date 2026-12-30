@@ -163,6 +163,20 @@ describe('乗り換えの規則（設計の既定）', () => {
     expect(b.anchor).toEqual(at);
   });
 
+  it('機銃を押したまま乗っている隊が沈んでも、次の隊は方針のまま走り続ける（撃つのをやめる）。舵輪に指があれば、その指が次の隊を操って撃ち続ける', () => {
+    for (const steer of [false, true]) {
+      const input = createInputState();
+      const b = new RaidBattle(RAID_SETUP, raidForceOf(2, 0, 'auto'), 4, input);
+      input.gunHeld = true;
+      input.stickActive = steer;
+      if (steer) Object.assign(input, { headingDeg: 90, speed01: 1 });
+      run(b, 10);
+      for (const bt of b.w.squads[0]!.boats) raidSinkBoat(b.w, bt);
+      run(b, 2);
+      expect([b.boarded, b.w.squads[1]!.manual, input.gunHeld]).toEqual([1, steer, steer]);
+    }
+  });
+
   it('倍速: 1 フレームに世界の 1 回分を 2 回（固定ステップの幅は同じ）', () => {
     const input = createInputState();
     const a = new RaidBattle(RAID_SETUP, raidForceOf(4, 2, 'auto'), 5, input);
