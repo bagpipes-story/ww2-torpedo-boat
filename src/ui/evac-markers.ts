@@ -15,7 +15,7 @@ import {
   EVAC_SHELTER_RING_ALPHA, EVAC_SHELTER_TINT, EVAC_TARGET_ALPHA_MAX, EVAC_TARGET_ALPHA_MIN, EVAC_TARGET_PULSE_HZ, EVAC_TARGET_TINT,
 } from '../config/evac-config';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
-import { VIEW_FIXED_NAME, viewRingFade } from '../config/view-config';
+import { VIEW_FIXED_NAME, VIEW_SLIDE_NAME, viewRingFade } from '../config/view-config';
 import { HOME_COLOR_TEXT, HOME_MARKER_DISTANCE_STEP_M, PLANE_DISTANCE_STEP_M, hudMarkStyle, hudTextStyle } from '../config/ui-config';
 import type { BoatTelemetry } from '../core/boat-motion';
 import { G_FOUND, G_GONE, G_HAULING, SHELTER_CAVE, SHELTER_COVER } from '../core/evac-data';
@@ -64,7 +64,7 @@ export class EvacMarks {
       // 札は海の側（南の岸の壕は輪の上、北の岸の陰は輪の下）
       const above = sh.y > midY;
       this.shelterLabels.push(
-        scene.add.text(sh.x, above ? sh.y - p.shelterRingM - LABEL_GAP_M : sh.y + p.shelterRingM + LABEL_GAP_M, '', hudTextStyle(EVAC_LABEL_PX, HOME_COLOR_TEXT)).setOrigin(0.5, above ? 1 : 0).setDepth(DEPTH.impactRing).setName(VIEW_FIXED_NAME),
+        scene.add.text(sh.x, above ? sh.y - p.shelterRingM - LABEL_GAP_M : sh.y + p.shelterRingM + LABEL_GAP_M, '', hudTextStyle(EVAC_LABEL_PX, HOME_COLOR_TEXT)).setOrigin(0.5, above ? 1 : 0).setDepth(DEPTH.impactRing).setName(VIEW_SLIDE_NAME),
       );
       this.haulLabels.push(
         sh.kind === SHELTER_CAVE

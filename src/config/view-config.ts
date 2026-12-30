@@ -55,6 +55,9 @@ export const VIEW_MARK = {
 export const VIEW_LABEL_MAX_ZOOM = 1.1;
 export const VIEW_LABEL_MIN_ZOOM = 0.45;
 export const VIEW_FIXED_NAME = 'view-fixed';
+/** 同じく大きさは自分で合わせ、盤の下に入る時は消える前に横へ滑ってよける名（jp_03 の隠れ場所）／艇の下に付く名で、下に切れるなら艇の上へ回る（僚艇・隼艇） */
+export const VIEW_SLIDE_NAME = 'view-slide';
+export const VIEW_FLIP_NAME = 'view-flip';
 export const viewLabelScale = (zoom: number): number => (zoom > VIEW_LABEL_MAX_ZOOM ? VIEW_LABEL_MAX_ZOOM / zoom : zoom < VIEW_LABEL_MIN_ZOOM ? 0 : 1);
 /** 自艇のまわりの太い輪（jp_03 の操作中の隊・殴り込みの乗っている隊）は、寄るほど薄く（拡大の 2 倍で 0.63・3 倍で 0.34）＝船を隠さない */
 export const viewRingFade = (zoom: number): number => (zoom > VIEW_LABEL_MAX_ZOOM ? (VIEW_LABEL_MAX_ZOOM / zoom) ** 1.5 : 1);

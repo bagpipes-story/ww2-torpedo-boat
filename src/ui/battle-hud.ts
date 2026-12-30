@@ -17,6 +17,7 @@ import { PauseControl, type Cancelable } from '../systems/pause-control';
 import { VirtualStick } from '../systems/virtual-stick';
 import { BoatCard } from './boat-card';
 import { HelmFace } from './helm-face';
+import { REGISTRY_KEY_HUD_ROOM, type HudRoom } from './hud-cover';
 import { setMarkerHost, type MarkerHost } from './marker-host';
 import { PadPanel, type PadHas } from './pad-panel';
 import { WeaponFaces } from './pad-faces';
@@ -51,6 +52,8 @@ export class BattleHud {
   private readonly weapons: WeaponFaces;
   private readonly skills: SkillFaces;
   private readonly rings: RingFaces;
+  /** 海の上の名札がよける物（systems/view-labels が読む） */
+  private readonly room: HudRoom;
   private hot = false;
   private readonly calm = new StealthCalm();
   /** 引っ込んでいる秒（決着から。NaN はまだ戦っている）と、すっかり引っ込めた印 */
@@ -67,6 +70,8 @@ export class BattleHud {
     this.helm = layer.add(new HelmFace(pen, this.view, this.stick));
     this.card = layer.add(new BoatCard(pen, this.view));
     this.pads = new PadPanel(scene, input, o.has, o.spread, this.view, o.onEmpty);
+    this.room = { cardRight: this.card.right, skills: this.pads.spots.map((s) => s.y), torpedo: o.has.torpedo, gun: o.has.gun, fan: o.has.fan !== null };
+    scene.registry.set(REGISTRY_KEY_HUD_ROOM, this.room);
     this.weapons = layer.add(new WeaponFaces(pen, this.view, this.pads, o.spread));
     this.skills = layer.add(new SkillFaces(pen, this.view, this.pads, input));
     this.sea = new SeaSide(scene, layer, this.view);
@@ -96,7 +101,7 @@ export class BattleHud {
       return;
     }
     const { spots } = this.pads;
-    sea.cardRight = this.card.right;
+    this.room.cardRight = sea.cardRight = this.card.right;
     sea.columnTop = spots.length > 0 ? spots[spots.length - 1]!.y : 720;
     sea.update(d, news, dt, this.host.t);
     sea.begin(this.host, this.pads.torpedo?.pressed ?? false, this.pads.gunDown && !Number.isNaN(this.view.reload01));
@@ -164,6 +169,7 @@ export class BattleHud {
   destroy(): void {
     this.scene.registry.remove(REGISTRY_KEY_HUD_VIEW);
     this.scene.registry.remove(REGISTRY_KEY_AIM);
+    this.scene.registry.remove(REGISTRY_KEY_HUD_ROOM);
     this.pause.destroy();
     this.toggles.destroy();
     this.pads.destroy();
