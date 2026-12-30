@@ -79,15 +79,15 @@ export class MissionScene extends Phaser.Scene {
     onTorpedoHit: (x, y, dud) => {
       playExplosion(this, x, y, dud, 'torpedo');
       if (dud) return;
-      this.hudFeed?.strikes.struck(x, y);
       this.shakeCamera();
+      this.hudFeed?.strikes.struck(x, y);
     },
     // 撃沈では終わらない（帰投が目標。制空権下で敵艦隊がいなくなれば cleared）。終了判定は update の MissionEnd（systems/mission-end）
     onDestroyerSunk: () => {},
     onTargetDestroyed: (x, y, look) => {
       playExplosion(this, x, y, false, look);
-      this.hudFeed?.strikes.struck(x, y);
       this.shakeCamera();
+      this.hudFeed?.strikes.struck(x, y);
     },
     onShellHit: (x, y, small, destroyed) => {
       playExplosion(this, x, y, small);

@@ -67,6 +67,6 @@ describe('砲台を見えるように（位置は data のまま）', () => {
     expect(LAND_BANDS[1][1]).toBeGreaterThan(600 + 95 * scale); // 砲台（岸から 600 m）の絵の後ろまで濃い陸
     expect(code('src/systems/shore-guns.ts')).toContain('onLand, shoreY, i));');
     expect(RESCUE_BATTERY_PULSE_MS).toBeLessThan(RESCUE_BATTERY_MARKER_HOLD_MS);
-    expect(code('src/ui/hud-markers.ts')).toContain('PAUSE_CLUSTER, telemetry.rescue.batteryDx.length);');
+    expect(code('src/ui/hud-markers.ts')).toContain('if (t.rescue) this.rescue = new RescueEdgeMarkers(scene, t.rescue.fitchJa, t.rescue.batteryDx.length);');
   });
 });
