@@ -2,15 +2,15 @@
 // 秒と相手は「撃った時に目で見えていた艦」だけで決まる（systems/strike-feed）＝不発・外れを早く言わない・見えなくなった艦には出さない。太さは画面の px でそろえる。§7: 1 枚の絵の四角を積むだけ・確保しない。
 import { NUM_L } from '../config/hud-atlas-config';
 import { INK_DIM, INK_GOLD } from '../config/hud-ink-config';
-import { LOCK_MIN_RANGE_M, reticleLock, type AimView } from '../core/aim-view';
+import { ARM_M, LOCK_MIN_RANGE_M, reticleLock, reticleNear, type AimView } from '../core/aim-view';
 import type { HudTelemetry } from '../core/hud-telemetry';
 import type { HudView } from '../core/hud-view';
 import type { HudFrame } from '../assets/hud-atlas-build';
 import type { MarksSource } from './boat-marks';
 import type { HudPen } from './hud-pen';
 
-/** 線の長さ m・武装の前の 100 m・目盛りの間 m */
-const AIM = { armM: 100, len: 1300, tick: 200, bowM: 14 } as const;
+/** 線の長さ m・武装の前の距離・目盛りの間 m */
+const AIM = { armM: ARM_M, len: 1300, tick: 200, bowM: 14 } as const;
 /** 狙った艦の弧: 半径（px。着く頃に縮む）・弧の長さ（度）・秒の字の倍 */
 const RUN = { r: 62, more: 26, arcDeg: 44, numK: 0.92 } as const;
 const D2R = Math.PI / 180;
@@ -35,8 +35,12 @@ export class TorpedoMarks {
     const dx = on ? lead.x - own.x : 0;
     const dy = on ? lead.y - own.y : 0;
     this.lined = on && reticleLock(dx, dy, own.headingDeg, this.lined);
-    const lock = this.lined && dx * dx + dy * dy > LOCK_MIN_RANGE_M * LOCK_MIN_RANGE_M;
-    if (aim) aim.lock = lock;
+    const dist = on ? Math.sqrt(dx * dx + dy * dy) : 0; // 見越し点は狙う艦と同じ距離に出る（systems/mission-effects の LeadMarker）
+    const lock = this.lined && dist > LOCK_MIN_RANGE_M;
+    if (aim) {
+      aim.lock = lock;
+      aim.near = lock && reticleNear(dist, aim.goodM, aim.near);
+    }
     if (on && v.aboard > 0) this.reticle(p, lead.x, lead.y, v, px, lock);
     this.countdown(p, this.src.news, px, t);
   }

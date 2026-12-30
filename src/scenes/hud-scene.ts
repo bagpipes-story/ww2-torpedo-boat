@@ -16,6 +16,7 @@ import {
 } from '../config/game-config';
 import { effectiveFuelAllotmentGal, getBoatRecord, getBoatSmokeParams, getFriendlyParams, getGameData, getPrototypeMission } from '../config/game-data';
 import { getLoadout } from '../config/loadout-data';
+import { goodShotM } from '../core/aim-view';
 import type { InputState } from '../core/input-state';
 import type { SpreadConfig } from '../core/salvo';
 import { isSortie, type Sortie } from '../core/sortie';
@@ -30,6 +31,7 @@ import { BattleHud } from '../ui/battle-hud';
 import { CARD_BADGE_BOTH, CARD_BADGE_CUSTOM, CARD_BADGE_HIST, CARD_BADGE_NONE } from '../ui/boat-card';
 import { DebugHud } from '../ui/debug-hud';
 import { HudMarkers } from '../ui/hud-markers';
+import { writeMissionHints } from '../ui/pad-hints';
 import { writeMissionView, type MissionViewSetup } from '../ui/hud-view-mission';
 import { DawnBanner } from '../ui/dawn-banner';
 import { LineBuffer } from '../ui/line-buffer';
@@ -125,6 +127,7 @@ export class HudScene extends Phaser.Scene {
         skills: { smoke: smoke !== null, switch: t.evac.enabled, lookout: true, douse: true, identify: t.friendlyEnabled },
       },
       spread,
+      goodM: goodShotM(data.hitRateModel.kpi_by_range),
       onEmpty: () => this.cue?.local(EV_TORP_EMPTY, this.time.now),
       extra: () => [this.pinch],
     });
@@ -179,6 +182,7 @@ export class HudScene extends Phaser.Scene {
     writeMissionView(hud.view, t, this.viewSetup);
     this.line!.refresh(t, now);
     this.desk!.update(this.line!.mode, t, hud.view, dt);
+    writeMissionHints(hud.pads.hints, t);
     hud.update(dt);
     const { sea } = hud;
     if (this.objectiveLine) {

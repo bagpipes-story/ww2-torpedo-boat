@@ -35,6 +35,8 @@ export class PauseControl {
   private guard?: Phaser.Time.TimerEvent;
   /** 再開の後の待ちが明けた（もう乗っている指を舵輪と機銃が引き継ぐ。ui/battle-hud が入れる） */
   onReady?: () => void;
+  /** 戦いが終わった（ui/battle-hud の leave が入れる。殴り込みの決着だけ）: もう開かない */
+  closed = false;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -54,7 +56,7 @@ export class PauseControl {
 
   /** 止める（任務が動いていて、まだ止めていないときだけ） */
   open(): void {
-    if (this.paused || !this.scene.scene.isActive(this.worldKey)) return;
+    if (this.closed || this.paused || !this.scene.scene.isActive(this.worldKey)) return;
     this.paused = true;
     for (const c of this.controls()) c?.cancel();
     this.button.cancel();

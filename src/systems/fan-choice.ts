@@ -1,7 +1,7 @@
-// 扇の間隔の選び（v0.13.20）: 押すたびに 狭 → 中 → 広。選んだ間隔は覚える（Registry と localStorage。前の版と同じ鍵）。絵は ui/pad-faces。
+// 扇の間隔の選び（v0.13.20）: 並んだ 3 つ（狭・中・広）のうち、触った物になる。選んだ間隔は覚える（Registry と localStorage。前の版と同じ鍵）。絵は ui/pad-faces。
 import type Phaser from 'phaser';
 import { SPREAD_BUTTON_LABELS } from '../config/ui-config';
-import { nextSpacing, spacingChoices, type SpreadConfig } from '../core/salvo';
+import { spacingChoices, type SpreadConfig } from '../core/salvo';
 
 /** 覚える場所（Registry の鍵と localStorage の鍵。前の版と同じ） */
 const REGISTRY_KEY_SPREAD_DEG = 'salvoSpacingDeg';
@@ -18,7 +18,7 @@ function loadStored(): number {
 export class FanChoice {
   private readonly choices: number[];
 
-  constructor(private readonly scene: Phaser.Scene, readonly spread: SpreadConfig, private readonly defaultDeg: number, choices: readonly number[]) {
+  constructor(private readonly scene: Phaser.Scene, readonly spread: SpreadConfig, defaultDeg: number, choices: readonly number[]) {
     this.choices = spacingChoices(choices, defaultDeg, SPREAD_BUTTON_LABELS.length);
     const remembered = scene.registry.get(REGISTRY_KEY_SPREAD_DEG) as number | undefined;
     spread.spacingDeg = [remembered ?? NaN, loadStored()].find((d) => this.choices.includes(d)) ?? defaultDeg;
@@ -27,8 +27,11 @@ export class FanChoice {
   get index(): number {
     return Math.max(0, this.choices.indexOf(this.spread.spacingDeg));
   }
-  next(): void {
-    this.spread.spacingDeg = nextSpacing(this.choices, this.spread.spacingDeg, this.defaultDeg);
+  /** i 番目に（今の選びなら何もしない） */
+  select(i: number): void {
+    const deg = this.choices[i];
+    if (deg === undefined || deg === this.spread.spacingDeg) return;
+    this.spread.spacingDeg = deg;
     this.scene.registry.set(REGISTRY_KEY_SPREAD_DEG, this.spread.spacingDeg);
     try {
       globalThis.localStorage?.setItem(STORAGE_KEY, String(this.spread.spacingDeg));

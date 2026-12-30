@@ -1,10 +1,11 @@
 // 右の盤の持ち主（v0.13.20）: 魚雷・機銃・扇・技能（煙幕・切替・見張り・消火・識別）の指の受け口を作り、InputState に書く。任務と殴り込みで同じ物（中身の値は core/hud-view）。
 // 指の決め: 魚雷＝離して撃つ（長押しで 2 → 3 → 4 本）・押している間は海に線・120 px より外へ滑らせて離せば撃たない。煙幕＝押した瞬間に出す（使える 0.6 秒前からの押しは待って出す）。
 // 見張り＝短く押せば出しっぱなし・長く押せば押している間だけ。消火＝1 回押せば乗員が消し切るまで続ける（長押しでも同じ）。機銃＝押している間（出だしの待ちの間から押していれば引き継ぐ）。
-// 指を取り上げられた時（touchcancel）は撃たない。§7: update は値を比べるだけ・確保しない。
+// 扇＝触った 1 つ（狭・中・広）になる（外へ滑らせて離せば替えない）。殴り込みで方針が舵を取る隊を撃って引き継いだ時は、今の針路と速さを保つ（takeOver）。
+// 指を取り上げられた時（touchcancel）は撃たない。一時停止は指の乗っている押しだけを取り消し、1 回押しの見張りと消火は再開の後に続ける（restore）。§7: update は値を比べるだけ・確保しない。
 import type Phaser from 'phaser';
 import { PAD_FAN, PAD_GUN, PAD_SKILL, PAD_TORPEDO } from '../config/hud-dial-config';
-import { HIT, padAt, skillSpots, type PadId, type PadSpot, type SkillKind } from '../config/hud-pad-config';
+import { HIT, belowOf, fanCellAt, padAt, skillSpots, type PadId, type PadSpot, type SkillKind } from '../config/hud-pad-config';
 import { GAME_WIDTH } from '../config/game-config';
 import { TORPEDO_BUTTON_ARM_MS } from '../config/ui-config';
 import { createAimView, REGISTRY_KEY_AIM, type AimView } from '../core/aim-view';
@@ -14,9 +15,10 @@ import { salvoCountForHold, salvoSpreadDeg, type SpreadConfig } from '../core/sa
 import { PadButton } from '../systems/pad-button';
 import type { FanChoice } from '../systems/fan-choice';
 import { PadCues } from './pad-cues';
+import { createPadHints } from './pad-hints';
 
-/** 滑らせて取り消す距離 px・線を出し始める秒・見張りの出しっぱなしの境の秒・煙幕の先押しを待つ秒 */
-const PAD_FEEL = { cancelPx: 120, aimS: 0.12, latchS: 0.25, smokeBufferS: 0.6 } as const;
+/** 滑らせて取り消す距離 px（魚雷・扇の板の外へ）・線を出し始める秒・見張りの出しっぱなしの境の秒・煙幕の先押しを待つ秒 */
+const PAD_FEEL = { cancelPx: 120, fanSlidePx: 34, aimS: 0.12, latchS: 0.25, smokeBufferS: 0.6 } as const;
 
 export interface PadHas {
   readonly torpedo: boolean;
@@ -32,12 +34,19 @@ export class PadPanel {
   readonly fan?: PadButton;
   readonly skills: Partial<Record<SkillKind, PadButton>> = {};
   readonly aim: AimView;
-  /** 金の盤・煙幕の呼びかけ・断った時の秒 */
+  /** 金の盤・煙幕の呼びかけ・断った時の秒と、呼んでよいかの任務ごとの事情（場面が書く） */
   readonly cues = new PadCues();
+  readonly hints = createPadHints();
+  /** 撃つか機銃を押した瞬間（ui/battle-hud が、方針の舵を引き継ぐ） */
+  takeOver?: () => void;
+  /** 扇: 指が触っている 1 つ（−1 は触っていないか、外へ滑らせた） */
+  fanTouch = -1;
   /** 出しっぱなしの見張り・続けている消火 */
   lookoutLatched = false;
   private lookoutWas = false;
   private dousing = false;
+  /** 一時停止の前に続いていた（再開で戻す） */
+  private readonly kept = { look: false, douse: false };
   private smokeWaitS = 0;
   /** この押しは撃てる押しか（0 本・撃てない間の押しは、離しても撃たない） */
   private aimed = false;
@@ -63,11 +72,20 @@ export class PadPanel {
         move: (x, y) => { this.aim.cancelled = Math.hypot(x - tx, y - ty) > PAD_FEEL.cancelPx; },
         up: (s, cancelled) => this.torpedoUp(s, cancelled),
       }, arm);
-      if (has.fan) this.fan = make('fan', W - PAD_FAN.dx, PAD_FAN.y + 10, HIT.fanX, 48, { up: (_s, c) => { if (!c) has.fan!.next(); } }, arm);
+      const fan = has.fan;
+      let cell = 0;
+      const onPlate = (x: number, y: number): boolean => Math.abs(x - (W - PAD_FAN.dx)) < HIT.fanX + PAD_FEEL.fanSlidePx && y > HIT.fanTop - PAD_FEEL.fanSlidePx;
+      if (fan) {
+        this.fan = make('fan', W - PAD_FAN.dx, PAD_FAN.y + 10, HIT.fanX, 48, {
+          down: (x) => { this.fanTouch = cell = fanCellAt(W, x); },
+          move: (x, y) => { this.fanTouch = onPlate(x, y) ? cell : -1; },
+          up: (_s, c) => { if (!c && this.fanTouch >= 0) fan.select(this.fanTouch); this.fanTouch = -1; },
+        }, arm);
+      }
     }
-    if (has.gun) this.gun = make('gun', W - PAD_GUN.dx, PAD_GUN.y, HIT.gun, HIT.gun, { down: () => { input.gunHeld = true; }, up: () => { input.gunHeld = false; } }, { ...arm, adopt: true });
-    this.spots.forEach((s, i) => {
-      const more = i === 0 ? HIT.below / 2 : 0;
+    if (has.gun) this.gun = make('gun', W - PAD_GUN.dx, PAD_GUN.y, HIT.gun, HIT.gun, { down: () => { this.takeOver?.(); input.gunHeld = true; }, up: () => { input.gunHeld = false; } }, { ...arm, adopt: true });
+    this.spots.forEach((s) => {
+      const more = belowOf(s.y) / 2;
       this.skills[s.kind] = make(s.kind, W - HIT.columnX / 2, s.y + more, HIT.columnX / 2, PAD_SKILL.pitch / 2 + more, this.skillHandlers(s.kind));
     });
   }
@@ -105,6 +123,7 @@ export class PadPanel {
     this.aim.cancelled = false;
     if (cancelled || slid || !this.aimed) return;
     const n = salvoCountForHold(holdS, this.spread, this.view.aboard);
+    if (n >= 1) this.takeOver?.();
     if (n >= 2) {
       this.input.fireSalvoCount = n;
       this.input.fireSalvoSpreadDeg = salvoSpreadDeg(n, this.spread);
@@ -130,7 +149,7 @@ export class PadPanel {
       aim.count = torpedo.pressed && this.aimed ? salvoCountForHold(torpedo.heldS, this.spread, view.aboard) : 0;
       aim.spacingDeg = this.spread.spacingDeg;
     }
-    this.cues.step(dtS, view, aim);
+    this.cues.step(dtS, view, aim, this.hints);
     if (this.dousing && !view.fire) {
       this.dousing = false;
       if (!this.skills.douse?.pressed) input.extinguishHeld = false;
@@ -158,13 +177,23 @@ export class PadPanel {
     return this.input.gunHeld;
   }
 
-  /** 押しかけを取り消す（一時停止）。見張りの出しっぱなしと消火の続きも切る */
+  /** 押しかけを取り消す（一時停止）。1 回押しの見張りと消火の続きは覚えて切る（restore が戻す） */
   cancel(): void {
+    this.kept.look ||= this.lookoutLatched;
+    this.kept.douse ||= this.dousing;
     for (const b of this.buttons) b.cancel();
     this.aim.on = false;
     this.lookoutLatched = false;
     this.dousing = false;
     this.smokeWaitS = 0;
+  }
+
+  /** 再開の後の待ちが明けた: 指を乗せていなくても続いていた物を戻す（消火はまだ燃えていれば） */
+  restore(): void {
+    const { input, kept } = this;
+    if (kept.look) this.lookoutLatched = input.lookout = true;
+    if (kept.douse && this.view.fire) this.dousing = input.extinguishHeld = true;
+    kept.look = kept.douse = false;
   }
 
   destroy(): void {
