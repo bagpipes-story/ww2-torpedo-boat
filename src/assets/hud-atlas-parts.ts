@@ -1,7 +1,7 @@
 // HUD の部品の絵（v0.13.20）: 舵輪の文字盤・縁の輪・つまみ・ボタンの面・板・魚雷・輪の帯。「夜の計器」＝黒に近いガラス・細い暗い金属の縁・淡い光の目盛り。光はどれも左上から。
 import type { HudPart } from './hud-atlas-build';
 import { disc, line, poly, ring, round, turned, type Pen2D } from './hud-icons';
-import { arrow, badge, band, glow, lubber, pip, plate, pointer } from './hud-atlas-marks';
+import { arrow, badge, band, glow, lubber, plate, pointer } from './hud-atlas-marks';
 import { BEZEL_R, DIAL_FACE_R } from '../config/hud-dial-config';
 
 const rgb = (hex: number, a = 1): string => `rgba(${(hex >> 16) & 255},${(hex >> 8) & 255},${hex & 255},${a})`;
@@ -118,72 +118,11 @@ const knob = (mark: boolean) => (c: Pen2D): void => {
   c.fillStyle = 'rgba(228,240,232,0.7)';
   disc(c, 0, 0, 2.2);
 };
-/** 円いボタンの面（半径 r）: ガラス・金属の縁・目盛り n 本 */
-function pad(r: number, n: number): (c: Pen2D) => void {
-  return (c) => {
-    c.save();
-    c.shadowColor = 'rgba(0,3,10,0.75)';
-    c.shadowBlur = 5;
-    c.shadowOffsetY = 2;
-    c.fillStyle = 'rgba(4,9,18,0.5)';
-    disc(c, 0, 0, r);
-    c.restore();
-    glassDisc(c, r - 1.5, 0.84);
-    metalRim(c, r - 1.8, r > 50 ? 2 : 1.6);
-    gleam(c, r - 7, r > 50 ? 0.2 : 0.16);
-    if (n > 0) ticks(c, r - 9.5, r - 5, 1.2, 'rgba(220,239,220,0.34)', every(360 / n));
-  };
-}
-/** 灯った面（色を掛ける。R44 の盤の内側いっぱい・真ん中ほど明るい） */
-function lamp(c: Pen2D): void {
-  const g = c.createRadialGradient(0, -6, 4, 0, 0, 42);
-  g.addColorStop(0, 'rgba(255,255,255,1)');
-  g.addColorStop(0.7, 'rgba(255,255,255,0.86)');
-  g.addColorStop(1, 'rgba(255,255,255,0.7)');
-  c.fillStyle = g;
-  disc(c, 0, 0, 42);
-}
-/** 魚雷（上が前）。金の胴・頭の境・尾の羽根と二重のスクリュー。丸みは左からの光 */
-function torpedo(c: Pen2D): void {
-  const body = (x0: number, x1: number, col: readonly string[]): CanvasGradient => {
-    const g = c.createLinearGradient(x0, 0, x1, 0);
-    [0, 0.3, 0.62, 1].forEach((s, i) => g.addColorStop(s, col[i]!));
-    return g;
-  };
-  c.save();
-  c.shadowColor = 'rgba(0,3,10,0.9)';
-  c.shadowBlur = 4;
-  c.shadowOffsetX = 1.6;
-  c.shadowOffsetY = 2;
-  c.fillStyle = body(-13, 13, ['#c99a45', '#ffe9b0', '#c08a35', '#5c3d12']);
-  poly(c, -13, 34, -3, 20, 3, 20, 13, 34, 3, 32, -3, 32);
-  c.fillStyle = body(-8.6, 8.6, ['#c78f35', '#fff0c2', '#dfa347', '#6d4915']);
-  c.beginPath();
-  c.moveTo(-8.6, -20);
-  c.bezierCurveTo(-8.6, -33, -4.6, -39, 0, -39);
-  c.bezierCurveTo(4.6, -39, 8.6, -33, 8.6, -20);
-  c.lineTo(8.6, 11);
-  c.bezierCurveTo(8.6, 21, 4, 29, 2.4, 34);
-  c.lineTo(-2.4, 34);
-  c.bezierCurveTo(-4, 29, -8.6, 21, -8.6, 11);
-  c.closePath();
-  c.fill();
-  c.restore();
-  c.strokeStyle = 'rgba(60,36,8,0.7)';
-  c.lineWidth = 1.4;
-  for (const y of [-17.5, -14.6, 9]) { c.beginPath(); c.moveTo(-8.5, y); c.quadraticCurveTo(0, y + 2.2, 8.5, y); c.stroke(); }
-  c.fillStyle = body(-9, 9, ['#8a9aa6', '#e6eef2', '#8797a3', '#2f3d49']);
-  round(c, -9, 35, 18, 3.2, 1.6);
-  round(c, -6.4, 39.4, 12.8, 2.6, 1.3);
-}
 /** 部品の一覧（枠は論理 px） */
 export function hudParts(): HudPart[] {
   const sq = (name: string, s: number, draw: (c: Pen2D) => void): HudPart => ({ name, w: s, h: s, draw });
   return [
     sq('face', DIAL_FACE_R * 2 + 6, face), sq('bezel', BEZEL_R.out * 2 + 18, bezel), sq('knob', 88, knob(true)), sq('knobBare', 88, knob(false)),
-    sq('pad64', 144, pad(64, 60)), sq('pad56', 128, pad(56, 48)), sq('pad44', 102, pad(44, 0)), sq('pad32', 78, pad(32, 0)), sq('pad28', 70, pad(28, 0)),
-    sq('lamp44', 96, lamp),
-    { name: 'torpedo', w: 40, h: 92, draw: torpedo }, { name: 'pip', w: 14, h: 24, draw: pip },
     sq('plate', 44, plate(0)), sq('solid', 44, plate(1)), sq('edge', 44, plate(2)),
     sq('badge', 46, badge), sq('arrow', 30, arrow), sq('lubber', 32, lubber), sq('pointer', 26, pointer), sq('glow', 84, glow),
     { name: 'band', w: 8, h: 16, draw: band([[0, 0], [0.14, 1], [0.86, 1], [1, 0]]) },

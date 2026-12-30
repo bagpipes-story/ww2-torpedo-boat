@@ -3,7 +3,7 @@
 // 見張り＝短く押せば出しっぱなし・長く押せば押している間だけ。消火＝1 回押せば乗員が消し切るまで続ける（長押しでも同じ）。機銃＝押している間（出だしの待ちの間から押していれば引き継ぐ）。
 // 指を取り上げられた時（touchcancel）は撃たない。§7: update は値を比べるだけ・確保しない。
 import type Phaser from 'phaser';
-import { HOLD_RING, PAD_FAN, PAD_GUN, PAD_SKILL, PAD_TORPEDO } from '../config/hud-dial-config';
+import { PAD_FAN, PAD_GUN, PAD_SKILL, PAD_TORPEDO } from '../config/hud-dial-config';
 import { HIT, padAt, skillSpots, type PadId, type PadSpot, type SkillKind } from '../config/hud-pad-config';
 import { GAME_WIDTH } from '../config/game-config';
 import { TORPEDO_BUTTON_ARM_MS } from '../config/ui-config';
@@ -13,6 +13,7 @@ import type { InputState } from '../core/input-state';
 import { salvoCountForHold, salvoSpreadDeg, type SpreadConfig } from '../core/salvo';
 import { PadButton } from '../systems/pad-button';
 import type { FanChoice } from '../systems/fan-choice';
+import { PadCues } from './pad-cues';
 
 /** 滑らせて取り消す距離 px・線を出し始める秒・見張りの出しっぱなしの境の秒・煙幕の先押しを待つ秒 */
 export const PAD_FEEL = { cancelPx: 120, aimS: 0.12, latchS: 0.25, smokeBufferS: 0.6 } as const;
@@ -31,6 +32,8 @@ export class PadPanel {
   readonly fan?: PadButton;
   readonly skills: Partial<Record<SkillKind, PadButton>> = {};
   readonly aim: AimView;
+  /** 金の盤・煙幕の呼びかけ・断った時の秒 */
+  readonly cues = new PadCues();
   /** 出しっぱなしの見張り・続けている消火 */
   lookoutLatched = false;
   private lookoutWas = false;
@@ -63,7 +66,10 @@ export class PadPanel {
       if (has.fan) this.fan = make('fan', W - PAD_FAN.dx, PAD_FAN.y + 10, HIT.fanX, 48, { up: (_s, c) => { if (!c) has.fan!.next(); } }, arm);
     }
     if (has.gun) this.gun = make('gun', W - PAD_GUN.dx, PAD_GUN.y, HIT.gun, HIT.gun, { down: () => { input.gunHeld = true; }, up: () => { input.gunHeld = false; } }, { ...arm, adopt: true });
-    for (const s of this.spots) this.skills[s.kind] = make(s.kind, W - HIT.columnX / 2, s.y, HIT.columnX / 2, PAD_SKILL.pitch / 2, this.skillHandlers(s.kind));
+    this.spots.forEach((s, i) => {
+      const more = i === 0 ? HIT.below / 2 : 0;
+      this.skills[s.kind] = make(s.kind, W - HIT.columnX / 2, s.y + more, HIT.columnX / 2, PAD_SKILL.pitch / 2 + more, this.skillHandlers(s.kind));
+    });
   }
 
   private skillHandlers(k: SkillKind): ConstructorParameters<typeof PadButton>[3] {
@@ -109,7 +115,10 @@ export class PadPanel {
     const { view } = this;
     if (view.smokeLeftS <= 0 && view.smokeCoolS <= 0) this.input.smokeTap = true;
     else if (view.smokeLeftS <= 0 && view.smokeCoolS <= PAD_FEEL.smokeBufferS) this.smokeWaitS = PAD_FEEL.smokeBufferS + 0.1;
-    else this.skills.smoke?.deny();
+    else {
+      this.skills.smoke?.deny();
+      this.cues.deny();
+    }
   }
 
   /** 毎フレーム（view を書いた後） */
@@ -121,6 +130,7 @@ export class PadPanel {
       aim.count = torpedo.pressed && this.aimed ? salvoCountForHold(torpedo.heldS, this.spread, view.aboard) : 0;
       aim.spacingDeg = this.spread.spacingDeg;
     }
+    this.cues.step(dtS, view, aim);
     if (this.dousing && !view.fire) {
       this.dousing = false;
       if (!this.skills.douse?.pressed) input.extinguishHeld = false;
@@ -134,12 +144,18 @@ export class PadPanel {
     }
   }
 
-  /** 長押しの輪の半径（道具と当たりの試験が読む） */
-  static readonly ring = HOLD_RING;
-
   /** 一時停止の後: もう機銃に乗っている指を引き継ぐ */
   adopt(p: Phaser.Input.Pointer): boolean {
     return this.gun?.tryAdopt(p) ?? false;
+  }
+
+  /** 撃てる押しで魚雷を押している */
+  get aiming(): boolean {
+    return this.aimed && this.torpedo !== undefined && this.torpedo.pressed;
+  }
+  /** いま指が乗っているか（機銃は PC のキーと道具からの射撃も入る） */
+  get gunDown(): boolean {
+    return this.input.gunHeld;
   }
 
   /** 押しかけを取り消す（一時停止）。見張りの出しっぱなしと消火の続きも切る */
@@ -152,7 +168,7 @@ export class PadPanel {
   }
 
   destroy(): void {
-    this.aim.on = false;
+    this.aim.on = this.aim.lock = false;
     for (const b of this.buttons) b.destroy();
   }
 }

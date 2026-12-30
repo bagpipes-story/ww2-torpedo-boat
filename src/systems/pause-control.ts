@@ -35,8 +35,6 @@ export class PauseControl {
   private guard?: Phaser.Time.TimerEvent;
   /** 再開の後の待ちが明けた（もう乗っている指を舵輪と機銃が引き継ぐ。ui/battle-hud が入れる） */
   onReady?: () => void;
-  /** 再開した（短い語をもう一度出す） */
-  onResumed?: () => void;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -73,7 +71,6 @@ export class PauseControl {
   /** 一時停止の画面の「再開」で Hud が動き直した。止めている間の入力は捨てる */
   private onResume(): void {
     this.paused = false;
-    this.onResumed?.();
     resetInput(this.input);
     this.scene.input.enabled = false;
     this.guard?.remove(false);

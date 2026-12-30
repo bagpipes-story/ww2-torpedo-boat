@@ -12,8 +12,8 @@ export function skillSpots(W: number, has: Readonly<Partial<Record<SkillKind, bo
   return SKILL_ORDER.filter((k) => has[k]).map((kind, i) => ({ kind, x: W - PAD_SKILL.dx, y: PAD_SKILL.y0 - PAD_SKILL.pitch * i }));
 }
 
-/** 当たりの半径（魚雷・機銃）と、扇の上端・列の左端 */
-export const HIT = { torpedo: 82, gun: 70, fanTop: 637, fanX: 74, columnX: 138 } as const;
+/** 当たりの半径（魚雷・機銃）と、扇の上端・列の左端・一番下の技能が魚雷の上の隙間まで受ける分 */
+export const HIT = { torpedo: 82, gun: 70, fanTop: 637, fanX: 74, columnX: 138, below: 26 } as const;
 
 /** 点 (x, y) を受ける盤（無ければ null）。fan は扇の盤があるか */
 export function padAt(W: number, spots: readonly PadSpot[], fan: boolean, x: number, y: number): PadId | null {
@@ -28,6 +28,23 @@ export function padAt(W: number, spots: readonly PadSpot[], fan: boolean, x: num
   if (dg <= HIT.gun) return 'gun';
   if (x < W - HIT.columnX) return null;
   const half = PAD_SKILL.pitch / 2;
-  for (const s of spots) if (y > s.y - half && y <= s.y + half) return s.kind;
+  for (let i = 0; i < spots.length; i++) {
+    const s = spots[i]!;
+    if (y > s.y - half && y <= s.y + half + (i === 0 ? HIT.below : 0)) return s.kind;
+  }
   return null;
 }
+
+/** 発射管の弧（魚雷の円の外・左上。親指の外）: 半径・太さ・1 本の角の半分・隣との角・並びの真ん中（度。0＝上・時計回り）・押している間に外へふくらむ px */
+export const TUBE = { r: 77.5, w: 8.4, half: 10.4, stepDeg: 24.4, midDeg: -38, bloom: 3 } as const;
+/** 弾倉の輪（機銃の円の外） */
+export const MAG_RING = { r: 58.2, w: 4 } as const;
+/** 撃てる時の金（メニューの「出撃準備」と同じ系統）と、その上の字と影絵の色 */
+export const PAD_GOLD = { hi: 0xffdf9a, mid: 0xf4b752, lo: 0xc98528, edge: 0xffeab8, ink: '#1b1206' } as const;
+/** 印の大きさ（論理 px。使う大きさで焼く） */
+export const ICON_PX: Readonly<Record<string, number>> = { gun: 61, smoke: 43, lookout: 42, douse: 42, identify: 42, swap: 47, auto: 21, zoom: 25, silent: 24, fast: 23, pano: 24, pause: 31, lock: 15 };
+/** 盤の中の置き場（真ん中からの y）: 印と語。大きい順に 魚雷・機銃・技能・左の丸 */
+export const PAD_COMPOSE = { torpedo: { icon: -11, word: 37 }, gun: { icon: -9, word: 31 }, skill: { icon: -9.5, word: 21.5 }, ring: { icon: -8.5, word: 13 } } as const;
+/** 親指の外の知らせ: 機銃の交換の秒（右端の W からの幅・y）・煙幕を断った時の秒（同） */
+export const CALL_RELOAD = { dx: 288, y: 520 } as const;
+export const CALL_SMOKE_DX = 128;

@@ -1,8 +1,10 @@
 // HUD の 1 枚の絵を焼く所（v0.13.20。Phaser に依らない＝見本の頁でも同じ絵を大きく見られる）: 部品（assets/hud-atlas-parts）・印（hud-icons・hud-icons-signs）・数字と短い語（hud-glyphs）を棚に詰める。
 // 1 枚にまとめる訳: iPhone の描き方は絵が替わるたびに描画が 1 回増える（autoMobilePipeline）。1 枚なら HUD の面・印・数字が何個あっても 1 回で済む。
 import { HUD_ATLAS_GAP, HUD_ATLAS_W } from '../config/hud-atlas-config';
-import { PAD_ICONS, type IconDraw, type Pen2D } from './hud-icons';
+import type { IconDraw, Pen2D } from './hud-icons';
+import { smoke } from './hud-icons-pads';
 import { SIGN_ICONS } from './hud-icons-signs';
+import { hudPadParts } from './hud-pad-parts';
 import { hudParts } from './hud-atlas-parts';
 import { hudGlyphs } from './hud-glyphs';
 import { silhouetteParts } from './hud-silhouettes';
@@ -42,7 +44,7 @@ function shaded(c: Pen2D, draw: IconDraw, k: number): void {
 
 function iconParts(k: number): HudPart[] {
   const out: HudPart[] = [];
-  for (const [name, draw] of [...Object.entries(PAD_ICONS), ...Object.entries(SIGN_ICONS)]) out.push({ name, w: ICON_BOX, h: ICON_BOX, draw: (c) => shaded(c, draw, k) });
+  for (const [name, draw] of [['smoke', smoke] as const, ...Object.entries(SIGN_ICONS)]) out.push({ name, w: ICON_BOX, h: ICON_BOX, draw: (c) => shaded(c, draw, k) });
   return out;
 }
 
@@ -51,7 +53,7 @@ const STEP_PARTS = 6;
 
 /** 焼く（1 回の next で部品を STEP_PARTS 個）。k は論理 1 px あたりの絵の px（game-config の RENDER_SCALE）、en は英語の語 */
 export function* hudAtlasWork(k: number, en: boolean): Generator<void, HudAtlas> {
-  const parts = [...hudParts(), ...silhouetteParts(), ...iconParts(k), ...hudGlyphs(en)].sort((a, b) => b.h - a.h);
+  const parts = [...hudParts(), ...silhouetteParts(), ...hudPadParts(en), ...iconParts(k), ...hudGlyphs(en)].sort((a, b) => b.h - a.h);
   const spots: { p: HudPart; x: number; y: number; w: number; h: number }[] = [];
   let x = HUD_ATLAS_GAP;
   let y = HUD_ATLAS_GAP;

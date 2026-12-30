@@ -2,6 +2,7 @@
 // 左の親指＝舵輪、右の親指＝魚雷・機銃・技能、下の真ん中＝いま大事な 1 つの知らせ、左上＝艇の札（見つかり方・速さ・時計・HP・燃料）、画面の縁＝方向の印。絵は 1 枚の層（systems/hud-layer）、字は知らせと命中の印だけが Text。
 import type Phaser from 'phaser';
 import { DIAL_OUT_R, DIAL_X, DIAL_Y, LAMP, PAD_CALL, PAD_FAN, PAD_GUN, PAD_SKILL, PAD_TORPEDO } from '../config/hud-dial-config';
+import { CALL_RELOAD } from '../config/hud-pad-config';
 import { CONTROL_TOGGLE_PAUSE_X, CONTROL_TOGGLE_PAUSE_Y } from '../config/control-toggle-config';
 import { DEPTH, GAME_WIDTH } from '../config/game-config';
 import { REGISTRY_KEY_AIM } from '../core/aim-view';
@@ -24,9 +25,6 @@ import { WeaponFaces } from './pad-faces';
 import { RingFaces } from './ring-faces';
 import { SkillFaces } from './skill-faces';
 import { Stamp } from './stamp';
-
-/** 印の短い語を出しておく秒（始まり・一時停止の後）と、消える秒 */
-const LABELS = { startS: 10, resumeS: 4, fadeS: 0.8 } as const;
 
 export interface BattleHudOptions {
   readonly has: PadHas;
@@ -55,7 +53,6 @@ export class BattleHud {
   private readonly weapons: WeaponFaces;
   private readonly skills: SkillFaces;
   private readonly rings: RingFaces;
-  private labelsS: number = LABELS.startS;
   private hot = false;
   /** ［任務］の行の真ん中と半分の幅（端の印が避ける。無ければ 0） */
   taskX = 0;
@@ -80,7 +77,6 @@ export class BattleHud {
     this.pause = new PauseControl(scene, input, () => [this.stick, this.pads, this.toggles, ...o.extra()], o.worldKey, o.quit ?? null);
     this.rings.pause = this.pause.button;
     this.pause.onReady = () => this.adoptFingers();
-    this.pause.onResumed = () => { this.labelsS = Math.max(this.labelsS, LABELS.resumeS); };
   }
 
   /** 再開の後の待ちが明けた: もう画面に乗っている指を、舵輪と機銃だけが引き継ぐ */
@@ -101,7 +97,8 @@ export class BattleHud {
     if (spots.length > 0) f.keep(W - 122, spots[spots.length - 1]!.y - 50, W, 460);
     f.keep(W - PAD_TORPEDO.dx - 84, PAD_TORPEDO.y - 84, W, 720);
     f.keep(W - PAD_GUN.dx - 62, PAD_GUN.y - 62, W, 720);
-    if (this.view.running > 0 || this.pads.torpedo?.pressed) f.keep(W - PAD_CALL.dx - 130, PAD_CALL.y - 30, W - PAD_CALL.dx, PAD_CALL.y + 30);
+    if (this.pads.torpedo?.pressed) f.keep(W - PAD_CALL.dx - 130, PAD_CALL.y - 30, W - PAD_CALL.dx, PAD_CALL.y + 30);
+    if (this.pads.gunDown && !Number.isNaN(this.view.reload01)) f.keep(W - CALL_RELOAD.dx - 90, CALL_RELOAD.y - 30, W - CALL_RELOAD.dx, CALL_RELOAD.y + 30);
     if (this.lamp.shown) f.keep(this.lamp.left, this.lamp.top - 2, this.lamp.right, LAMP.bottom + 2);
     if (this.taskHalfW > 0) f.keep(this.taskX - this.taskHalfW, 8, this.taskX + this.taskHalfW, 46);
     if (this.stamp.shown) f.keep(W / 2 - 170, 150, W / 2 + 170, 260);
@@ -135,9 +132,6 @@ export class BattleHud {
       this.helm.flash01 = 1;
     }
     this.helm.flash01 = Math.max(0, this.helm.flash01 - dt * 1.6);
-    this.labelsS = Math.max(-1, this.labelsS - dt);
-    const a = this.labelsS >= LABELS.fadeS ? 1 : Math.max(0, this.labelsS / LABELS.fadeS);
-    this.skills.labels01 = this.rings.labels01 = a;
   }
 
   /** 道具（scripts/headless と画面写し）が読む: 操作の場所 */

@@ -1,22 +1,8 @@
-// HUD の 1 枚の絵の小さい部品（v0.13.20。assets/hud-atlas-parts から分けた）: 発射管の印・9 切りの板・端の印の台と三角・帯の断面・光・縁の輪の針。原点は枠の真ん中・1 単位＝論理 1 px。白で描き、色は掛ける。
+// HUD の 1 枚の絵の小さい部品（v0.13.20。assets/hud-atlas-parts から分けた）: 9 切りの板・端の印の台と三角・帯の断面・光・縁の輪の針。原点は枠の真ん中・1 単位＝論理 1 px。白で描き、色は掛ける。
 import { disc, line, poly, ring, round, type Pen2D } from './hud-icons';
 
 const rgb = (hex: number, a = 1): string => `rgba(${(hex >> 16) & 255},${(hex >> 8) & 255},${hex & 255},${a})`;
 
-/** 発射管の印（小さい魚雷の形） */
-export function pip(c: Pen2D): void {
-  c.fillStyle = '#fff';
-  c.beginPath();
-  c.moveTo(-3.1, -4);
-  c.quadraticCurveTo(-3.1, -9.5, 0, -9.5);
-  c.quadraticCurveTo(3.1, -9.5, 3.1, -4);
-  c.lineTo(3.1, 6);
-  c.lineTo(4.6, 9.5);
-  c.lineTo(-4.6, 9.5);
-  c.lineTo(-3.1, 6);
-  c.closePath();
-  c.fill();
-}
 /** 9 切りの板（角 12）: ガラス・白い無地（色を掛ける）・枠の線だけ */
 export function plate(kind: number): (c: Pen2D) => void {
   return (c) => {
