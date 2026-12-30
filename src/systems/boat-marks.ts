@@ -58,6 +58,7 @@ export class BoatMarks {
   private spotS = 0;
   private spotGapS = 0;
   private home01 = 0;
+  private homeA = 1;
   private shownR = 0;
   /** 見つかった瞬間の通し番号（HUD が「発見された！」を出す合図） */
   spotSeq = 0;
@@ -100,6 +101,9 @@ export class BoatMarks {
     }
     this.wasHot = hot;
     this.home01 = v === null ? 0 : this.home.step(v.goHome, v.headingDeg, v.homeDeg, dt);
+    // 命令の板が家の側に出ている間は、山形を引っ込める（板の裏を流れない）
+    const under = v !== null && v.plateV !== 0 && -Math.cos(v.homeDeg * D2R) * v.plateV > 0.3;
+    this.homeA += ((under ? 0 : 1) - this.homeA) * Math.min(1, dt * 7);
     // 速力の段が替わると、輪がなめらかに広がる・縮む
     if (v !== null) this.shownR = this.shownR <= 0 || v.detectM <= 0 ? v.detectM : this.shownR + (v.detectM - this.shownR) * Math.min(1, dt * 5);
   }
@@ -175,7 +179,7 @@ export class BoatMarks {
     for (let i = 0; i < 3; i++) {
       const w = (i + q) / 3;
       const r = (52 + w * 96) * px;
-      p.img(this.chev, x + Math.sin(d) * r, y - Math.cos(d) * r, INK_BLUE, Math.sin(w * Math.PI) * this.home01, (0.82 + 0.34 * w) * px, v.homeDeg);
+      p.img(this.chev, x + Math.sin(d) * r, y - Math.cos(d) * r, INK_BLUE, Math.sin(w * Math.PI) * this.home01 * this.homeA, (0.82 + 0.34 * w) * px, v.homeDeg);
     }
   }
 

@@ -118,6 +118,17 @@ const knob = (mark: boolean) => (c: Pen2D): void => {
   c.fillStyle = 'rgba(228,240,232,0.7)';
   disc(c, 0, 0, 2.2);
 };
+/** 字のうしろの柔らかい暗がり（色は掛ける）: 真ん中が平らな横長の楕円 */
+function veil(c: Pen2D): void {
+  c.scale(2, 1);
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, 29);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.42, 'rgba(255,255,255,0.86)');
+  g.addColorStop(0.72, 'rgba(255,255,255,0.36)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = g;
+  disc(c, 0, 0, 29);
+}
 /** 部品の一覧（枠は論理 px） */
 export function hudParts(): HudPart[] {
   const sq = (name: string, s: number, draw: (c: Pen2D) => void): HudPart => ({ name, w: s, h: s, draw });
@@ -125,6 +136,7 @@ export function hudParts(): HudPart[] {
     sq('face', DIAL_FACE_R * 2 + 6, face), sq('bezel', BEZEL_R.out * 2 + 18, bezel), sq('knob', 88, knob(true)), sq('knobBare', 88, knob(false)),
     sq('plate', 44, plate(0)), sq('solid', 44, plate(1)), sq('edge', 44, plate(2)),
     sq('badge', 46, badge), sq('arrow', 30, arrow), sq('lubber', 32, lubber), sq('pointer', 26, pointer), sq('glow', 84, glow),
+    { name: 'veil', w: 120, h: 60, draw: veil },
     { name: 'band', w: 8, h: 16, draw: band([[0, 0], [0.14, 1], [0.86, 1], [1, 0]]) },
     { name: 'soft', w: 8, h: 16, draw: band([[0, 0], [0.3, 0.35], [0.5, 1], [0.7, 0.35], [1, 0]]) },
     { name: 'fade', w: 8, h: 16, draw: band([[0, 0], [1, 1]]) },

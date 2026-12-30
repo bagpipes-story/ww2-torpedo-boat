@@ -78,6 +78,7 @@ export class SeaSide {
       if (stamp.shown) pushSeaBox(sea, SEA_FRIEND, stamp.x, stamp.y + 20, stamp.halfW, 56);
     }
     plate.update(d.act, d.why, d.red, sea, this.cardRight, Math.max(line.bottom, this.bannerBottom), arrowDeg(view), view.turn === TURN_ANY ? TURN_SPREAD : 0, dt);
+    view.plateV = plate.shown && sea && !sea.pano ? (plate.midY < sea.boatY ? -1 : 1) : 0;
     if (sea) sea.n = n;
   }
 

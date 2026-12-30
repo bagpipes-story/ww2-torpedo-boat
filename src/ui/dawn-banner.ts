@@ -32,6 +32,7 @@ export class DawnBanner implements HudDrawable {
   /** 見出しと説明 2 行 */
   private readonly texts: Phaser.GameObjects.Text[] = [];
   private readonly glow: HudFrame;
+  private readonly veil: HudFrame;
   private readonly sun: HudFrame;
   private readonly plane: HudFrame;
   /** 出した（夜明けに 1 回だけ。HUD を作った時点で夜明けの後なら出さない） */
@@ -42,6 +43,8 @@ export class DawnBanner implements HudDrawable {
   private a = 0;
   private open = 0;
   private warn = false;
+  /** 出している行の数 */
+  private rows = 1;
   /** 見た空襲下の退避の予告の通し番号（v0.6.11 S5。HUD を作った時点の予告は出さない） */
   private seenAnn: number;
 
@@ -49,6 +52,7 @@ export class DawnBanner implements HudDrawable {
     this.shown = alreadyReached;
     this.seenAnn = annSeq;
     this.glow = pen.frameOf('glow');
+    this.veil = pen.frameOf('veil');
     this.sun = pen.frameOf('sun');
     this.plane = pen.frameOf('plane');
     for (let i = 0; i < 3; i++) {
@@ -59,7 +63,7 @@ export class DawnBanner implements HudDrawable {
 
   /** 帯の下端（出ていなければ 0）と半分の幅（縁の印と命令の板が避ける） */
   get bottom(): number {
-    return this.untilMs === 0 ? 0 : LINE_Y[2]! + 16;
+    return this.untilMs === 0 ? 0 : LINE_Y[Math.max(1, this.rows - 1)]! + 16;
   }
   get halfW(): number {
     return Math.max(200, this.texts[0]!.displayWidth / 2, this.texts[1]!.displayWidth / 2, this.texts[2]!.displayWidth / 2) + 14;
@@ -86,6 +90,7 @@ export class DawnBanner implements HudDrawable {
       if (i === 0) tx.setColor(warn ? TXT_RED : TXT_AMBER);
     }
     this.warn = warn;
+    this.rows = Math.min(this.texts.length, lines.length);
     this.fromMs = nowMs;
     this.untilMs = nowMs + ms;
     this.a = -1;
@@ -112,7 +117,9 @@ export class DawnBanner implements HudDrawable {
     const ink = this.warn ? INK_RED : INK_AMBER;
     const x = GAME_WIDTH / 2;
     const wide = this.halfW - 14;
-    p.imgXY(this.glow, x, 222, (wide * 3.1) / this.glow.w, 3.4, 0x02060d, 0.66 * this.a);
+    const y0 = ICON_Y - 40;
+    const y1 = LINE_Y[this.rows - 1]! + 42;
+    p.imgXY(this.veil, x, (y0 + y1) / 2, (wide * 2.6 + 80) / this.veil.w, (y1 - y0) / this.veil.h, 0x02060d, 0.5 * this.a);
     p.img(this.glow, x, ICON_Y, ink, 0.34 * this.a, 1.1);
     p.img(this.warn ? this.plane : this.sun, x, ICON_Y, ink, this.a, 0.92);
     for (let s = -1; s <= 1; s += 2) {

@@ -22,7 +22,7 @@ const ONE_ROW = 0.84;
 
 export class InfoLine implements HudDrawable {
   private readonly text: Phaser.GameObjects.Text;
-  private readonly glow: HudFrame;
+  private readonly veil: HudFrame;
   private kind = LINE_NONE;
   private tone = TONE_PLAIN;
   private want = '';
@@ -41,7 +41,7 @@ export class InfoLine implements HudDrawable {
 
   constructor(scene: Phaser.Scene, pen: HudPen) {
     this.text = scene.add.text(GAME_WIDTH / 2, 0, '', { ...hudTextStyle(TOP_LINE.px, TXT_IVORY), align: 'center', stroke: TXT_RIM, strokeThickness: 5, lineSpacing: -2, padding: { x: 2, y: 1 } }).setOrigin(0.5, 0).setDepth(DEPTH.hud + 1).setVisible(false);
-    this.glow = pen.frameOf('glow');
+    this.veil = pen.frameOf('veil');
   }
 
   /** 毎フレーム: 出したい文（'' は無し）・段・調子。dt は実秒 */
@@ -108,7 +108,7 @@ export class InfoLine implements HudDrawable {
   draw(p: HudPen): void {
     if (this.a <= 0) return;
     const w = this.text.width * this.text.scaleX;
-    p.imgXY(this.glow, this.text.x, this.text.y + this.h / 2, (w * 1.35 + 90) / this.glow.w, (this.rows * 58) / this.glow.h, 0x02060d, 0.5 * this.a);
+    p.imgXY(this.veil, this.text.x, this.text.y + this.h / 2, (w * 1.2 + 60) / this.veil.w, (this.rows * 30 + 26) / this.veil.h, 0x02060d, 0.42 * this.a);
   }
 
   hide(): void {

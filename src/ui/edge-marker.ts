@@ -58,6 +58,8 @@ export class EdgeMarker implements HudDrawable {
   private drawnT = 0;
   /** 全景の間、物の所に立っている */
   private pinned = false;
+  /** 矢印が下を向く＝距離は印の上に（矢印の先に字が掛からない）。行きと帰りで違う境 */
+  private over = false;
   private readonly slot = createMarkerSlot();
   /** 場所を大きく移る間は薄く（跳んで見えない） */
   private moveA = 1;
@@ -113,6 +115,7 @@ export class EdgeMarker implements HudDrawable {
       this.my = cy + sy - VIEW_PIN.gapPx - 24;
       this.moveA = 1;
       this.deg = 180;
+      this.over = true;
       return;
     }
     const hide = this.opts.hideMargin ?? HIDE_MARGIN;
@@ -128,7 +131,10 @@ export class EdgeMarker implements HudDrawable {
       const bx = host.field.boatX;
       const by = host.field.boatY;
       this.deg = radToDeg(Math.atan2(cx + sx - bx, by - (cy + sy)));
-      if (!host.field.place(cx + sx, cy + sy, half, PIN.up * k, (this.showM ? PIN.down : PIN.downBare) * k, this.slot)) {
+      const fall = -Math.cos((this.deg * Math.PI) / 180);
+      this.over = fall > (this.over ? 0.3 : 0.5);
+      const text = this.showM ? PIN.down : PIN.downBare;
+      if (!host.field.place(cx + sx, cy + sy, half, (this.over ? Math.max(PIN.up, text) : PIN.up) * k, (this.over ? PIN.downBare + 6 : text) * k, this.slot)) {
         this.visible = false; // 空いた所が無い: 向きは舵輪の縁に出ている
         return;
       }
@@ -176,7 +182,7 @@ export class EdgeMarker implements HudDrawable {
     const soft = ink === INK_RED ? 0xffa398 : ink;
     if (this.num >= 0) p.num(NUM_M, this.num, x - (p.numWidth(NUM_M, this.num) * k) / 2, y, soft, 1, k);
     else p.img(f.sign, x, y, soft, 1, 0.5 * k);
-    const ty = y + (this.pinned ? -33 : 30) * k; // 全景では物が真下にある＝数は上に
+    const ty = y + (this.over ? -33 : 30) * k; // 物が下にある（全景と下の縁）＝数は上に
     if (!Number.isNaN(this.runS)) {
       const s = Math.max(1, Math.ceil(this.runS));
       p.num(NUM_M, s, x - p.numWidth(NUM_M, s) / 2, ty, INK_GOLD);

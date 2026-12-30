@@ -89,6 +89,8 @@ export interface HudView {
   douse01: number; identifyOn: boolean; identifyLeftS: number; identifyTotalS: number; nextSquad: number;
   /** 帰る段（呼びかけが立った） */
   goHome: boolean; homeM: number;
+  /** 自艇のそばに出ている命令の板の側: −1 上・1 下・0 無し（家への山形が板の裏を流れない） */
+  plateV: number;
   // 殴り込みだけ（任務は 0・−1）
   /** 乗っている艇が替わった印（切替・交代で値が変わる。HP・乗員の減りを前の艇と比べない） */
   seat: number;
@@ -102,7 +104,7 @@ export function createHudView(): HudView {
     clockKind: CLOCK_DAWN, clockS: 0, clockPast: false, clock01: 0, clockHot: false, hp: 0, hpMax: 1, crew: 0, fire: false, engine: false, fuel01: 1, fuelNeed01: 0, fuelWarn: false, hasFuel: true,
     heat01: NaN, heatStage: 0, land: LAND_NONE, land01: 0, landS: 0, limpS: 0, tally: TALLY_NONE, tallyOf: 0, tallySunk: 0, tallyTransport: 0, tallyGone: false, hasSquadHp: false, squadHp: new Float64Array(3), tubes: 0, aboard: 0, torpOk: false, salvoOut: 0, running: 0, runLeftS: NaN, gunOk: true, magLeft: 0, magMax: 0, reload01: NaN, reloadN: 0, firing: false,
     smokeLeftS: 0, smokeTotalS: 1, smokeCoolS: 0, smokeCoolTotalS: 1, douse01: 0, identifyOn: false, identifyLeftS: 0, identifyTotalS: 5, nextSquad: SWITCH_NONE,
-    goHome: false, homeM: 0, seat: 0, squadBoats: 0, squadMax: 0, squadNo: -1, flagHits: 0, flagOf: 0,
+    goHome: false, homeM: 0, plateV: 0, seat: 0, squadBoats: 0, squadMax: 0, squadNo: -1, flagHits: 0, flagOf: 0,
   };
 }
 

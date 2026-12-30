@@ -1,13 +1,13 @@
 // 殴り込みの出来事の記録（core/raid-events）→ 命令の板・上の 1 行・命中の印（v0.13.20）。前の版は 1 行を最新が上書きし、1 秒も出ない知らせが半分以上あった（乗っている隊への警告 2 つも消えた）。
 // 決め: 乗っている隊への「照明弾！」「爆撃進路！ 転舵でかわせ」（ユーザーの決め U-A13）は命令の板だけが持つ専用の場所で、危険が過ぎるまで（core/raid-air の段。最短 1.5 秒）何も上書きしない。
-// ほかは上の 1 行に 1 つ 1.6 秒は出し、待つのは 1 つだけ（新しくて大事な方）。旗艦と乗っている隊の命中・撃沈は印（ui/stamp）。画面の外で沈んだ護衛は行で知らせる。始まりの 4 秒は面の名と全体方針。
+// ほかは上の 1 行に 1 つ 1.6 秒は出し、待つのは 1 つだけ（新しくて大事な方）。旗艦と乗っている隊の命中・撃沈は印（ui/stamp）。画面の外で沈んだ護衛は行で知らせる。始まりの 4 秒は面の名と全体方針。悪い知らせも琥珀＝赤は乗っている隊への警告（板）と札と舵輪だけ。
 // §7: 新しい出来事の時だけ文を組む。
 import {
   RAID_EV_AIR_FLARE_ME, RAID_EV_AIR_RUN_ME, RAID_EV_BOARD, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_HIT, RAID_EV_ESCORT_SUNK, RAID_EV_FLAG_CALL, RAID_EV_FLAG_HIT, RAID_EV_FLAG_SUNK, RAID_EV_LAUNCH, RAID_EV_MANUAL,
   RAID_EV_SHOT_DOWN, raidEventIndex, type RaidEventLog,
 } from '../core/raid-events';
 import { isEn } from '../i18n/lang';
-import { LINE_EVENT, LINE_NONE, TONE_BAD, TONE_GOOD, TONE_PLAIN } from './line-level';
+import { LINE_EVENT, LINE_NONE, TONE_GOOD, TONE_PLAIN, TONE_SLOW } from './line-level';
 import { actRank, linePieces, joinPieces } from './line-split';
 import { RAID_TONE_BAD, RAID_TONE_GOOD, raidEventJa, raidEventTone } from './raid-lines';
 import { raidEventEn } from './raid-lines-en';
@@ -97,6 +97,6 @@ export class RaidDesk {
     this.nextW = w;
     this.nextText = textOf(kind, a, b);
     const tone = raidEventTone(kind);
-    this.nextTone = tone === RAID_TONE_GOOD ? TONE_GOOD : tone === RAID_TONE_BAD ? TONE_BAD : TONE_PLAIN;
+    this.nextTone = tone === RAID_TONE_GOOD ? TONE_GOOD : tone === RAID_TONE_BAD ? TONE_SLOW : TONE_PLAIN;
   }
 }
