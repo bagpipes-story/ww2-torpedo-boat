@@ -17,14 +17,12 @@ import {
 } from '../config/game-config';
 import { effectiveFuelAllotmentGal, getBoatRecord, getBoatSmokeParams, getFriendlyParams, getGameData, getPrototypeMission } from '../config/game-data';
 import { panelLayout } from '../config/hud-layout-config';
-import { BADGE, PAD_CALL } from '../config/hud-dial-config';
+import { PAD_CALL } from '../config/hud-dial-config';
 import { getLoadout } from '../config/loadout-data';
 import type { InputState } from '../core/input-state';
 import type { SpreadConfig } from '../core/salvo';
 import { isSortie, type Sortie } from '../core/sortie';
 import { sortieGameData } from '../config/custom-loadout';
-import { HUD_CUSTOM_BADGE_JA, HUD_HIST_CUSTOM_BADGE_JA } from '../config/store-layout-config';
-import { HOME_COLOR_TEXT, HUD_COLOR_KPI, HUD_HIST_BADGE_JA, hudMarkStyle } from '../config/ui-config';
 import { TARGET_BARGE } from '../core/hud-telemetry';
 import { EV_TORP_EMPTY } from '../core/arms-cue';
 import { FanChoice } from '../systems/fan-choice';
@@ -33,9 +31,8 @@ import type { PauseControl } from '../systems/pause-control';
 import { PinchZoom } from '../systems/pinch-zoom';
 import { MissionSfx } from '../systems/sfx-mission';
 import { BattleHud } from '../ui/battle-hud';
+import { CARD_BADGE_BOTH, CARD_BADGE_CUSTOM, CARD_BADGE_HIST, CARD_BADGE_NONE } from '../ui/boat-card';
 import { DebugHud } from '../ui/debug-hud';
-import { evacStatusKey, evacStatusLine } from '../ui/evac-lines';
-import { evacStatusLineEn } from '../ui/evac-lines-en';
 import { HudMarkers } from '../ui/hud-markers';
 import { writeMissionView, type MissionViewSetup } from '../ui/hud-view-mission';
 import { DawnBanner } from '../ui/dawn-banner';
@@ -49,8 +46,8 @@ import { WeaponCue } from '../ui/weapon-cue';
 import type { BoatTelemetry } from '../core/boat-motion';
 import { TrackLog } from '../core/track-log';
 import { TRACK_JUMP_M, TRACK_POINTS, TRACK_STEP_M } from '../config/pause-config';
-import { HUD_BADGE_EN, debugSummaryEn } from '../i18n/en/hud';
-import { isEn, pick } from '../i18n/lang';
+import { debugSummaryEn } from '../i18n/en/hud';
+import { isEn } from '../i18n/lang';
 
 export class HudScene extends Phaser.Scene {
   private debugHud?: DebugHud;
@@ -61,9 +58,6 @@ export class HudScene extends Phaser.Scene {
   private lamp?: MissionLamp;
   /** 上の任務の行（v0.8.5 IP7。成否の数のある任務だけ。出来事に替えられない） */
   private objectiveLine?: ObjectiveLine;
-  /** 空襲下の退避（jp_03）だけ: 任務の行の下に隊の HP と次の波 */
-  private evacText?: Phaser.GameObjects.Text;
-  private lastEvac = -1;
   /** 画面端の印（敵・帰投・敵機・岸 …。ui/hud-markers） */
   private markers?: HudMarkers;
   private dawnBanner?: DawnBanner; // 夜明けの帯（v0.6.1。夜明けに 1 回だけ。ui/dawn-banner）
@@ -129,7 +123,7 @@ export class HudScene extends Phaser.Scene {
     const t = this.telemetry;
     this.viewSetup = {
       durationS: dawnS, tubes: loadout.torpedoes, smokeTotalS: smoke?.durationS ?? 1, smokeCoolTotalS: smoke?.cooldownS ?? 1,
-      identifyTotalS: t.friendlyEnabled ? (getFriendlyParams(data, mission, data.hitRateModel.world.time_scale)?.windowS ?? 5) : 5,
+      identifyTotalS: t.friendlyEnabled ? (getFriendlyParams(data, mission, data.hitRateModel.world.time_scale)?.windowS ?? 5) : 5, tally: false,
     };
     const L = panelLayout(GAME_WIDTH, { smoke: false, identify: false });
     this.cue = new WeaponCue(this, { ...L, cue: { ...L.cue, left: GAME_WIDTH - 620, right: GAME_WIDTH - PAD_CALL.dx, bottom: PAD_CALL.y - 30 } }, t.arms.evSeq);
@@ -142,16 +136,14 @@ export class HudScene extends Phaser.Scene {
       onEmpty: () => this.cue?.local(EV_TORP_EMPTY, this.time.now),
       extra: () => [this.pinch],
     });
-    this.hud.window.hideRange = t.evac.enabled;
     const buffer = new LineBuffer();
     this.line = new MissionLine(this, buffer);
     this.lamp = new MissionLamp(this.hud.lamp, buffer);
     const objective = objectiveSpecOf(t, mission.convoy?.arrive_quota ?? 0); // 成否の数のある任務だけ（v0.8.5 IP7。沈めて帰る・生きて帰る任務は null）
     if (objective) this.objectiveLine = new ObjectiveLine(this, objective);
-    if (t.evac.enabled) this.evacText = this.add.text(GAME_WIDTH / 2, objective ? 50 : 22, '', hudMarkStyle(20, '#c4d2d6')).setOrigin(0.5, 0).setDepth(DEPTH.hud);
-    // 史実モードとカスタムの印（v0.5.2・v0.9.0）: 左上の帯のすぐ下に小さく。固定文字列なので 1 回だけ描く（§7）
-    const badge = this.historical ? (this.sortie?.custom ? pick(HUD_HIST_CUSTOM_BADGE_JA, HUD_BADGE_EN.histCustom) : pick(HUD_HIST_BADGE_JA, HUD_BADGE_EN.hist)) : this.sortie?.custom ? pick(HUD_CUSTOM_BADGE_JA, HUD_BADGE_EN.custom) : '';
-    if (badge !== '') this.hud.badgeW = this.add.text(BADGE.x, BADGE.y, badge, hudMarkStyle(BADGE.px, this.historical ? HUD_COLOR_KPI : HOME_COLOR_TEXT)).setOrigin(0, 0.5).setAlpha(0.85).setDepth(DEPTH.hud).width;
+    // 史実モードとカスタムの印（v0.5.2・v0.9.0）: 左上の札の下の縁の小さい札
+    this.hud.card.badge = this.historical ? (this.sortie?.custom ? CARD_BADGE_BOTH : CARD_BADGE_HIST) : this.sortie?.custom ? CARD_BADGE_CUSTOM : CARD_BADGE_NONE;
+    this.viewSetup = { ...this.viewSetup, tally: objective === null && (t.shipsTotal > 0 || t.transportEnabled) };
     this.markers = new HudMarkers(this, mission, t); // 画面外の印（計器の後に作る＝層と置き場を借りる）
     this.dawnBanner = this.hud.layer.add(new DawnBanner(this, this.hud.layer.pen, t.dawn.reached, t.evac.annSeq));
     this.keyboard = new KeyboardInput(this, input, t.evac.enabled); // Tab の［切替］は空襲下の退避の任務だけ（v0.6.11 S8）
@@ -159,7 +151,6 @@ export class HudScene extends Phaser.Scene {
     this.pinch = new PinchZoom(this, input, t, data.hitRateModel.world.camera_zoom_min, data.hitRateModel.world.camera_zoom_max);
     this.hitSeq = t.hud?.hitSeq ?? 0;
     this.sinkSeq = t.hud?.sinkSeq ?? 0;
-    this.lastEvac = -1;
     this.sfx = new MissionSfx(this.events, getBoatRecord(data, mission.playerBoatId).speed_max_kt);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -172,7 +163,7 @@ export class HudScene extends Phaser.Scene {
       this.pinch?.destroy();
       this.hud?.destroy();
       this.markers = this.dawnBanner = this.objectiveLine = this.cue = this.line = this.lamp = this.debugHud = this.pinch = this.hud = undefined;
-      this.keyboard = this.sfx = this.evacText = undefined;
+      this.keyboard = this.sfx = undefined;
     });
   }
 
@@ -197,12 +188,11 @@ export class HudScene extends Phaser.Scene {
     this.stamps();
     hud.update(dt);
     if (this.objectiveLine) {
-      this.objectiveLine.leftLimit = hud.strip.right + 18;
+      this.objectiveLine.leftLimit = hud.card.right + 18;
       this.objectiveLine.refresh(t);
       hud.taskX = this.objectiveLine.centerX;
       hud.taskHalfW = this.objectiveLine.halfW;
     }
-    if (this.evacText) this.evacStatus();
     hud.beginMarkers(t);
     if (this.dawnBanner?.on) hud.host.field.keep(GAME_WIDTH / 2 - 260, 138, GAME_WIDTH / 2 + 260, 292);
     this.markers?.refresh(t);
@@ -224,14 +214,5 @@ export class HudScene extends Phaser.Scene {
       this.sinkSeq = h.sinkSeq;
       this.hud!.stamp.fire(h.sinkKind === TARGET_BARGE ? STAMP_KILL : STAMP_SUNK, h.sinkKind);
     }
-  }
-
-  private evacStatus(): void {
-    const e = this.telemetry.evac;
-    const all = evacStatusKey(e);
-    const k = all - Math.min(1021, all % 1024); // 次の波の秒は窓が出す（ui/stealth-window）＝HP と「確定・波なし」だけを見る
-    if (k === this.lastEvac) return;
-    this.lastEvac = k;
-    this.evacText!.setText((isEn() ? evacStatusLineEn(e) : evacStatusLine(e)).replace(/ [・·] (次|[Nn]ext).*$/, ''));
   }
 }

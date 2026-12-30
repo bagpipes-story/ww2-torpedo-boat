@@ -2,7 +2,7 @@
 // 見つかる距離（一番近い敵の艦が隊長艇を見つける距離＝世界と同じ式）、旗艦の命中。敵の艦はどれも見えている戦い（殴り込みの決め）なので、近さは一番近い艦で決める。読むだけ・確保しない。
 import { bearingDeg } from '../core/hud-telemetry';
 import {
-  CLOCK_DAWN, STEALTH_CLEAR, STEALTH_FLARE, STEALTH_LIT, STEALTH_NEAR, STEALTH_NEAR_RATIO, STEALTH_SAFE, STEALTH_SEEN, STEALTH_SMOKE, SWITCH_AUTO, SWITCH_NONE, type HudView,
+  CLOCK_DAWN, STEALTH_CLEAR, STEALTH_FLARE, STEALTH_LIT, STEALTH_NEAR, STEALTH_NEAR_RATIO, STEALTH_SAFE, STEALTH_SEEN, STEALTH_SMOKE, SWITCH_AUTO, SWITCH_NONE, TALLY_ESCORTS, TALLY_NONE, type HudView,
 } from '../core/hud-view';
 import { raidLeaderOf, raidNextSquad } from '../core/raid-manual';
 import { RAID_END_NONE, RAID_FLAGSHIP, type RaidBoat, type RaidWorld } from '../core/raid-types';
@@ -39,6 +39,12 @@ export function writeRaidView(v: HudView, b: RaidBattle, gunHeld: boolean): void
   v.flagHits = f.hitsTaken;
   v.flagOf = f.kit.hitsToSink;
   v.nextSquad = nextOf(w, b);
+  v.autoHelm = usable && !sq.manual;
+  let down = 0;
+  for (let k = 1; k < w.ships.length; k++) if (w.ships[k]!.sinking) down++;
+  v.tally = w.ships.length > 1 ? TALLY_ESCORTS : TALLY_NONE;
+  v.tallyOf = w.ships.length - 1;
+  v.tallySunk = down;
   v.gunOk = usable;
   v.firing = usable && gunHeld && sq.manual;
   v.magMax = 0;

@@ -47,6 +47,10 @@ export class VirtualStick {
   get orderDeg(): number {
     return this.input.speed01 > 0 ? this.input.headingDeg : NaN;
   }
+  /** 命じている速さ（0〜1。キーボードの命令も含む） */
+  get order01(): number {
+    return this.input.speed01;
+  }
 
   /** ポインタの canvas 座標を HUD の論理座標へ（このシーンのカメラ基準） */
   private toLogical(p: Phaser.Input.Pointer): Phaser.Math.Vector2 {

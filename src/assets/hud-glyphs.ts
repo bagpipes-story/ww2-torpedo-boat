@@ -1,5 +1,8 @@
 // HUD の数字と短い語（v0.13.20）: メニューと同じ字（HUD_FONT の太字）を、暗い縁付きの白で 1 字ずつ焼く。色は掛ける＝縁は暗いまま。毎フレーム変わる数を Phaser の Text にしない（字の描き直しと送りが iPhone で重い）。
 import { HUD_WORDS, NUM_CHARS, NUM_PX, UNIT_WORDS, type HudWord } from '../config/hud-atlas-config';
+import { CARD_WORDS, CARD_WORDS_JA, CARD_WORD_STYLE, type CardWord } from '../config/hud-card-config';
+import { CARD_WORDS_EN } from '../i18n/en/hud-card';
+import { pick } from '../i18n/lang';
 import type { HudPart } from './hud-atlas-build';
 import type { Pen2D } from './hud-icons';
 
@@ -10,6 +13,8 @@ export const NUM_ADVANCE = 0.602;
 export const numKey = (size: number, ch: string): string => `n${size}${ch}`;
 export const unitKey = (size: number, unit: string): string => `u${size}${unit}`;
 export const wordKey = (k: string): string => `w-${k}`;
+/** 左上の艇の札の語（config/hud-card-config の CARD_WORDS） */
+export const cardKey = (k: CardWord): string => `c-${k}`;
 
 function rim(c: Pen2D, text: string, px: number, bold: boolean, rimPx: number): void {
   c.font = `${bold ? 'bold ' : ''}${px}px ${FONT}`;
@@ -42,6 +47,11 @@ export function hudGlyphs(en: boolean): HudPart[] {
     const text = en ? w[1] : w[0];
     if (text === '') continue;
     out.push({ name: wordKey(key), w: Math.ceil(widthOf(text, w[2], w[3])) + 8, h: Math.ceil(w[2] * 1.3) + 5, draw: (c) => rim(c, text, w[2], w[3], 2.4) });
+  }
+  const card = pick(CARD_WORDS_JA, CARD_WORDS_EN);
+  for (const key of Object.keys(CARD_WORDS) as CardWord[]) {
+    const [px, bold] = CARD_WORD_STYLE[CARD_WORDS[key]];
+    out.push({ name: cardKey(key), w: Math.ceil(widthOf(card[key], px, bold)) + 8, h: Math.ceil(px * 1.3) + 5, draw: (c) => rim(c, card[key], px, bold, px < 18 ? 2 : 2.4) });
   }
   return out;
 }

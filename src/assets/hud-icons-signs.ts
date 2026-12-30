@@ -113,6 +113,10 @@ const sun: IconDraw = (c) => {
   line(c, 3, -20, 11.5, 20, 11.5);
   for (const a of [-160, -125, -90, -55, -20]) turned(c, a, () => line(c, 3, 14, 0, 19, 0), 0, 8);
 };
+/** 雨（見る線が暴風にかかる＝見つかる距離が縮んでいる）: 斜めの雨脚 */
+const rain: IconDraw = (c) => {
+  for (const [x, y, l] of [[-11, -14, 13], [3, -20, 16], [16, -12, 13], [-6, 5, 12], [10, 6, 12]] as const) line(c, 5, x, y, x - l * 0.38, y + l);
+};
 /** 帰投: 家 */
 const home: IconDraw = (c) => {
   poly(c, 0, -17, 20, 1, 15, 3.4, 0, -10, -15, 3.4, -20, 1);
@@ -245,5 +249,5 @@ const wake: IconDraw = (c) => {
 };
 
 export const SIGN_ICONS: Readonly<Record<string, IconDraw>> = {
-  eyeShut, eyeHalf, eyeOpen, beam, flare, flame, engine, moon, sun, home, ship, boat, plane, battery, radar, buoy, star, cave, relay, fuel, coast, turn, wake,
+  eyeShut, eyeHalf, eyeOpen, beam, flare, flame, engine, moon, sun, home, ship, boat, plane, battery, radar, buoy, star, cave, relay, fuel, coast, turn, wake, rain,
 };

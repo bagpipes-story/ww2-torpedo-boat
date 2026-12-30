@@ -1,8 +1,8 @@
-// HUD の部品の絵（v0.13.20）: 舵輪の文字盤・縁の輪・つまみ・窓・ボタンの面・板・魚雷・輪の帯。「夜の計器」＝黒に近いガラス・細い暗い金属の縁・淡い光の目盛り。光はどれも左上から。
+// HUD の部品の絵（v0.13.20）: 舵輪の文字盤・縁の輪・つまみ・ボタンの面・板・魚雷・輪の帯。「夜の計器」＝黒に近いガラス・細い暗い金属の縁・淡い光の目盛り。光はどれも左上から。
 import type { HudPart } from './hud-atlas-build';
 import { disc, line, poly, ring, round, turned, type Pen2D } from './hud-icons';
 import { arrow, badge, band, glow, lubber, pip, plate, pointer } from './hud-atlas-marks';
-import { BEZEL_R, DIAL_FACE_R, STEALTH_WINDOW } from '../config/hud-dial-config';
+import { BEZEL_R, DIAL_FACE_R } from '../config/hud-dial-config';
 
 const rgb = (hex: number, a = 1): string => `rgba(${(hex >> 16) & 255},${(hex >> 8) & 255},${hex & 255},${a})`;
 
@@ -50,104 +50,74 @@ function ticks(c: Pen2D, r0: number, r1: number, w: number, color: string, degs:
 }
 const every = (step: number, skip = 0): number[] => Array.from({ length: 360 / step }, (_, i) => i * step).filter((d) => !skip || d % skip !== 0);
 
-/** 舵輪の面（つまみの動く範囲） */
+/** 舵輪の面（つまみの動く範囲）: 静かなガラス。真ん中に小さい十字だけ */
 function face(c: Pen2D): void {
-  glassDisc(c, DIAL_FACE_R, 0.7);
-  gleam(c, DIAL_FACE_R - 6, 0.16);
+  glassDisc(c, DIAL_FACE_R, 0.66);
+  gleam(c, DIAL_FACE_R - 6, 0.13);
+  c.fillStyle = 'rgba(220,239,220,0.34)';
+  for (let i = 0; i < 4; i++) turned(c, i * 90, () => round(c, -0.7, -8, 1.4, 4.6, 0.7));
 }
-/** 縁の輪: 羅針の目盛り（10 度・30 度・90 度）と北 */
+/** 縁の輪: 羅針の目盛り（30 度・90 度。間の 10 度は淡く）と北の三角 */
 function bezel(c: Pen2D): void {
   const [r0, r1] = [BEZEL_R.in, BEZEL_R.out];
   const mid = (r0 + r1) / 2;
   c.save();
   c.shadowColor = 'rgba(0,3,10,0.7)';
-  c.shadowBlur = 7;
+  c.shadowBlur = 6;
   c.strokeStyle = rgb(0x060d18, 0.9);
   ring(c, 0, 0, mid, r1 - r0);
   c.restore();
-  const g = c.createLinearGradient(-90, -90, 90, 90);
-  g.addColorStop(0, rgb(0x1f3448, 0.9));
-  g.addColorStop(0.5, rgb(0x0a1624, 0.9));
-  g.addColorStop(1, rgb(0x050b15, 0.95));
+  const g = c.createLinearGradient(-86, -86, 86, 86);
+  g.addColorStop(0, rgb(0x223a50, 0.94));
+  g.addColorStop(0.5, rgb(0x0b1827, 0.94));
+  g.addColorStop(1, rgb(0x050b15, 0.96));
   c.strokeStyle = g;
   ring(c, 0, 0, mid, r1 - r0 - 1);
-  metalRim(c, r1, 1.7);
-  c.strokeStyle = rgb(0x5d7890, 0.7);
-  ring(c, 0, 0, r0, 1.1);
-  ticks(c, r1 - 8, r1 - 3.4, 1.3, 'rgba(220,239,220,0.5)', every(10, 30));
-  ticks(c, r1 - 12, r1 - 3.4, 2, 'rgba(220,239,220,0.88)', every(30, 90));
-  ticks(c, r1 - 13, r1 - 3.4, 3, 'rgba(236,246,232,0.98)', [90, 180, 270]);
-  c.fillStyle = 'rgba(246,243,228,1)';
-  turned(c, 0, () => poly(c, 0, -8, 5.6, 4, -5.6, 4), 0, -(mid + 1.4));
+  metalRim(c, r1 - 0.4, 1.5);
+  c.strokeStyle = rgb(0x4c6680, 0.75);
+  ring(c, 0, 0, r0, 1);
+  ticks(c, r1 - 6.4, r1 - 3.2, 1.1, 'rgba(220,239,220,0.38)', every(10, 30));
+  ticks(c, r1 - 9, r1 - 3.2, 1.7, 'rgba(220,239,220,0.74)', every(30, 90));
+  ticks(c, r1 - 11, r1 - 3.2, 2.6, 'rgba(236,246,232,0.95)', [90, 180, 270]);
+  c.fillStyle = 'rgba(246,243,228,0.95)';
+  turned(c, 0, () => poly(c, 0, -6.4, 4.8, 3.4, -4.8, 3.4), 0, -(mid + 1.2));
 }
-/** つまみ: 低い金属の頭（自艇の白より暗い）と十字の溝 */
-function knob(c: Pen2D): void {
+/** つまみ: 低い金属の頭（自艇の白より暗い）。縁の刻み・くぼんだ面・4 つの向きの小さい山形。mark が偽なら面だけ（「自動」の字を載せる） */
+const knob = (mark: boolean) => (c: Pen2D): void => {
   c.save();
-  c.shadowColor = 'rgba(0,2,8,0.8)';
-  c.shadowBlur = 7;
-  c.shadowOffsetY = 3;
+  c.shadowColor = 'rgba(0,2,8,0.85)';
+  c.shadowBlur = 8;
+  c.shadowOffsetY = 3.4;
   c.fillStyle = '#0b1826';
   disc(c, 0, 0, 33);
   c.restore();
   const g = c.createLinearGradient(-22, -26, 22, 28);
-  g.addColorStop(0, '#5b7488');
-  g.addColorStop(0.45, '#2a3f54');
-  g.addColorStop(1, '#101e2e');
+  g.addColorStop(0, '#7a93a8');
+  g.addColorStop(0.4, '#34495e');
+  g.addColorStop(1, '#111f2f');
   c.fillStyle = g;
   disc(c, 0, 0, 32);
-  c.strokeStyle = 'rgba(190,212,226,0.75)';
-  ring(c, 0, 0, 31.2, 1.3, Math.PI * 0.95, Math.PI * 1.62);
-  const h = c.createLinearGradient(16, 18, -16, -20);
-  h.addColorStop(0, '#4a6276');
-  h.addColorStop(1, '#16283a');
+  c.strokeStyle = 'rgba(4,10,19,0.42)'; // 縁の刻み
+  c.lineWidth = 1.1;
+  for (let i = 0; i < 48; i++) turned(c, i * 7.5, () => { c.beginPath(); c.moveTo(0, -31); c.lineTo(0, -27.4); c.stroke(); });
+  c.strokeStyle = 'rgba(206,224,236,0.8)';
+  ring(c, 0, 0, 31.3, 1.2, Math.PI * 0.95, Math.PI * 1.62);
+  const h = c.createLinearGradient(17, 20, -17, -22);
+  h.addColorStop(0, '#4d667b');
+  h.addColorStop(1, '#14253700');
+  c.fillStyle = '#142537';
+  disc(c, 0, 0, 25.6);
   c.fillStyle = h;
-  disc(c, 0, 0, 22);
-  c.strokeStyle = 'rgba(3,8,16,0.6)';
-  ring(c, 0, 0, 22, 1.4);
-  c.fillStyle = 'rgba(220,239,220,0.92)';
-  for (let i = 0; i < 4; i++) turned(c, i * 90, () => round(c, -1.4, -18.5, 2.8, 6.4, 1.4));
-  disc(c, 0, 0, 3);
-}
-/** 縁の輪に付いた窓（左の辺は輪に沿ってへこむ） */
-function windowPlate(c: Pen2D, half = false): void {
-  const { w, h, r, dx, dy } = STEALTH_WINDOW;
-  const path = (inset: number): void => {
-    const x1 = w / 2 - inset;
-    const y0 = -h / 2 + inset;
-    const y1 = half ? 2 : h / 2 - inset;
-    const R = r + inset;
-    const k = 7;
-    c.beginPath();
-    c.moveTo(dx + Math.sqrt(R * R - (y0 - dy) ** 2), y0);
-    c.lineTo(x1 - k, y0);
-    c.quadraticCurveTo(x1, y0, x1, y0 + k);
-    c.lineTo(x1, y1 - k);
-    c.quadraticCurveTo(x1, y1, x1 - k, y1);
-    c.lineTo(dx + Math.sqrt(R * R - (y1 - dy) ** 2), y1);
-    c.arc(dx, dy, R, Math.asin((y1 - dy) / R), Math.asin((y0 - dy) / R), true);
-    c.closePath();
-  };
-  if (half) {
-    c.fillStyle = '#fff'; // 見つかった時に上の段へ重ねる色（色は掛ける）
-    path(4.6);
-    c.fill();
-    return;
-  }
-  c.save();
-  c.shadowColor = 'rgba(0,3,10,0.6)';
-  c.shadowBlur = 6;
-  const g = c.createLinearGradient(0, -h / 2, 0, h / 2);
-  g.addColorStop(0, rgb(0x10233a, 0.86));
-  g.addColorStop(1, rgb(0x060f1d, 0.86));
-  c.fillStyle = g;
-  path(3);
-  c.fill();
-  c.restore();
-  c.strokeStyle = rgb(0x5d7f9e, 0.8);
-  c.lineWidth = 1.2;
-  path(3.6);
-  c.stroke();
-}
+  disc(c, 0, 0, 25.6);
+  c.strokeStyle = 'rgba(3,8,16,0.65)';
+  ring(c, 0, 0, 25.6, 1.4);
+  if (!mark) return;
+  c.strokeStyle = 'rgba(228,240,232,0.86)';
+  c.lineJoin = 'round';
+  for (let i = 0; i < 4; i++) turned(c, i * 90, () => line(c, 2, -4, -13.4, 0, -17.4, 4, -13.4));
+  c.fillStyle = 'rgba(228,240,232,0.7)';
+  disc(c, 0, 0, 2.2);
+};
 /** 円いボタンの面（半径 r）: ガラス・金属の縁・目盛り n 本 */
 function pad(r: number, n: number): (c: Pen2D) => void {
   return (c) => {
@@ -210,9 +180,7 @@ function torpedo(c: Pen2D): void {
 export function hudParts(): HudPart[] {
   const sq = (name: string, s: number, draw: (c: Pen2D) => void): HudPart => ({ name, w: s, h: s, draw });
   return [
-    sq('face', DIAL_FACE_R * 2 + 6, face), sq('bezel', BEZEL_R.out * 2 + 22, bezel), sq('knob', 86, knob),
-    { name: 'window', w: STEALTH_WINDOW.w + 10, h: STEALTH_WINDOW.h + 10, draw: (c) => windowPlate(c) },
-    { name: 'windowTop', w: STEALTH_WINDOW.w + 10, h: STEALTH_WINDOW.h + 10, draw: (c) => windowPlate(c, true) },
+    sq('face', DIAL_FACE_R * 2 + 6, face), sq('bezel', BEZEL_R.out * 2 + 18, bezel), sq('knob', 88, knob(true)), sq('knobBare', 88, knob(false)),
     sq('pad64', 144, pad(64, 60)), sq('pad56', 128, pad(56, 48)), sq('pad44', 102, pad(44, 0)), sq('pad32', 78, pad(32, 0)), sq('pad28', 70, pad(28, 0)),
     sq('lamp44', 96, lamp),
     { name: 'torpedo', w: 40, h: 92, draw: torpedo }, { name: 'pip', w: 14, h: 24, draw: pip },

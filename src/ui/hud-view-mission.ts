@@ -7,7 +7,8 @@ import { GUN_FIRING } from '../core/gun-battery';
 import { bearingDeg } from '../core/hud-telemetry';
 import { LD_DONE, LD_SUNK } from '../core/landing';
 import {
-  CLOCK_DAWN, CLOCK_RAID, CLOCK_RESCUE, LAND_DONE, LAND_GOING, LAND_LOST, LAND_NONE, STEALTH_AIR, STEALTH_CLEAR, STEALTH_FLARE, STEALTH_LIT, STEALTH_NEAR, STEALTH_NEAR_RATIO, STEALTH_SAFE, STEALTH_SEEN, STEALTH_SMOKE, SWITCH_NONE,
+  AIR_HIDDEN, AIR_HULL, AIR_NONE, AIR_RADAR, AIR_SORTIE, AIR_WAKE, CLOCK_DAWN, CLOCK_RAID, CLOCK_RESCUE, LAND_DONE, LAND_GOING, LAND_LOST, LAND_NONE, STEALTH_AIR, STEALTH_CLEAR, STEALTH_FLARE, STEALTH_LIT, STEALTH_NEAR, STEALTH_NEAR_RATIO, STEALTH_SAFE, STEALTH_SEEN, STEALTH_SMOKE, SWITCH_NONE,
+  TALLY_NONE, TALLY_SHIPS, WAVE_DONE, WAVE_NEXT, WAVE_NONE, WAVE_OFF,
   type HudView,
 } from '../core/hud-view';
 import type { BoatTelemetry } from '../core/boat-telemetry';
@@ -17,7 +18,7 @@ import { STORM_INSIDE, STORM_NEAR } from '../core/storm';
 import { mpsToKt } from '../core/units';
 import { planeApproaching } from './hud-lines';
 import { landingLeftS } from './landing-lines';
-import { patrolStatusOf } from './patrol-lines';
+import { PATROL_STATUS_DAWN, PATROL_STATUS_HIDDEN, PATROL_STATUS_HULL, PATROL_STATUS_RADAR, PATROL_STATUS_SORTIE, patrolStatusOf } from './patrol-lines';
 import { gunButtonReloadN } from './pt-gun-lines';
 
 const BAND: Readonly<Record<SpeedStep, number>> = { stop: 0, silent: 1, cruise: 2, full: 3 };
@@ -29,7 +30,11 @@ export interface MissionViewSetup {
   readonly smokeTotalS: number;
   readonly smokeCoolTotalS: number;
   readonly identifyTotalS: number;
+  /** ［任務］の行が無く、艦を沈めるのが目的の任務（us_02・us_04・us_06・jp_06）: 左上の札に相手の艦影を出す */
+  readonly tally: boolean;
 }
+/** 空からの見え方の段（ui/patrol-lines の PATROL_STATUS_*）→ 札の段 */
+const airOf = (st: number): number => (st === PATROL_STATUS_SORTIE || st === PATROL_STATUS_DAWN ? AIR_SORTIE : st === PATROL_STATUS_RADAR ? AIR_RADAR : st === PATROL_STATUS_HULL ? AIR_HULL : st === PATROL_STATUS_HIDDEN ? AIR_HIDDEN : AIR_WAKE);
 
 export function writeMissionView(v: HudView, t: BoatTelemetry, s: MissionViewSetup): void {
   const h = t.hud!;
@@ -58,10 +63,24 @@ export function writeMissionView(v: HudView, t: BoatTelemetry, s: MissionViewSet
   v.engine = t.engineDamaged;
   v.fuel01 = t.fuel01;
   v.fuelNeed01 = t.evac.enabled ? 0 : t.fuelNeed01;
-  v.waveS = t.evac.enabled && !t.evac.settled ? t.evac.nextWaveS : NaN;
+  const ev = t.evac;
+  v.waveState = !ev.enabled ? WAVE_OFF : ev.settled ? WAVE_DONE : Number.isNaN(ev.nextWaveS) ? WAVE_NONE : WAVE_NEXT;
+  v.waveS = v.waveState === WAVE_NEXT ? ev.nextWaveS : NaN;
+  v.hasSquadHp = ev.enabled;
+  if (ev.enabled) {
+    v.squadNo = ev.control;
+    for (let i = 0; i < 3; i++) v.squadHp[i] = ev.hp[i]!;
+  }
+  // 沈める相手（HUD が前から言っている数だけ: 「撃沈 n/N」「輸送船 健在」。ハードの駆潜艇は数えない）
+  v.tally = s.tally ? TALLY_SHIPS : TALLY_NONE;
+  v.tallyOf = t.shipsTotal;
+  v.tallySunk = t.shipsSunk;
+  v.tallyTransport = !t.transportEnabled ? 0 : t.transportSunk ? 2 : 1;
+  v.tallyGone = t.dawn.shipsGone;
   v.fuelWarn = (t.callFlags & CALL_FUEL) !== 0 || t.fuelEmpty;
   v.heat01 = t.engine.on ? t.engine.heat : NaN;
   v.heatStage = t.engine.stage;
+  v.limpS = t.engine.limpLeftS;
   v.land = !t.landing.enabled ? LAND_NONE : t.landing.phase === LD_DONE ? LAND_DONE : t.landing.phase === LD_SUNK ? LAND_LOST : LAND_GOING;
   v.land01 = t.landing.pct;
   v.landS = landingLeftS(t.landing);
@@ -103,6 +122,7 @@ function limitOf(t: BoatTelemetry): number {
 function writeStealth(v: HudView, t: BoatTelemetry): void {
   v.detectM = t.detectRangeM;
   const pst = patrolStatusOf(t.patrol, t.targetStep, t.dawn.reached && t.dawn.strikeEnabled);
+  v.air = pst >= 0 ? airOf(pst) : AIR_NONE;
   if (t.evac.enabled) {
     v.stealth = STEALTH_CLEAR;
     v.detectM = 0;

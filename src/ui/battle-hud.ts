@@ -1,7 +1,7 @@
 // 戦闘の画面の組み立て（v0.13.20。「夜の計器」）: 任務（scenes/hud-scene）と殴り込み（scenes/raid-hud-scene）が同じ計器を使う。中身の値は core/hud-view に場面が書き、ここは作る・並べる・時計を進めるだけ。
-// 左の親指＝舵輪と窓、右の親指＝魚雷・機銃・技能、下の真ん中＝いま大事な 1 つの知らせ、左上＝艇の帯、画面の縁＝方向の印。絵は 1 枚の層（systems/hud-layer）、字は知らせと命中の印だけが Text。
+// 左の親指＝舵輪、右の親指＝魚雷・機銃・技能、下の真ん中＝いま大事な 1 つの知らせ、左上＝艇の札（見つかり方・速さ・時計・HP・燃料）、画面の縁＝方向の印。絵は 1 枚の層（systems/hud-layer）、字は知らせと命中の印だけが Text。
 import type Phaser from 'phaser';
-import { BADGE, DIAL_X, DIAL_Y, LAMP, PAD_CALL, PAD_FAN, PAD_GUN, PAD_SKILL, PAD_TORPEDO, STATE_TAB, STRIP } from '../config/hud-dial-config';
+import { DIAL_OUT_R, DIAL_X, DIAL_Y, LAMP, PAD_CALL, PAD_FAN, PAD_GUN, PAD_SKILL, PAD_TORPEDO } from '../config/hud-dial-config';
 import { CONTROL_TOGGLE_PAUSE_X, CONTROL_TOGGLE_PAUSE_Y } from '../config/control-toggle-config';
 import { DEPTH, GAME_WIDTH } from '../config/game-config';
 import { REGISTRY_KEY_AIM } from '../core/aim-view';
@@ -13,7 +13,7 @@ import { ControlToggleButtons } from '../systems/control-toggle-buttons';
 import { HudLayer } from '../systems/hud-layer';
 import { PauseControl, type Cancelable } from '../systems/pause-control';
 import { VirtualStick } from '../systems/virtual-stick';
-import { BoatStrip } from './boat-strip';
+import { BoatCard } from './boat-card';
 import { HelmFace } from './helm-face';
 import { Lamp } from './lamp';
 import { MarkerField } from './marker-field';
@@ -24,7 +24,6 @@ import { WeaponFaces } from './pad-faces';
 import { RingFaces } from './ring-faces';
 import { SkillFaces } from './skill-faces';
 import { Stamp } from './stamp';
-import { StealthWindow } from './stealth-window';
 
 /** 印の短い語を出しておく秒（始まり・一時停止の後）と、消える秒 */
 const LABELS = { startS: 10, resumeS: 4, fadeS: 0.8 } as const;
@@ -51,8 +50,8 @@ export class BattleHud {
   readonly lamp: Lamp;
   readonly stamp: Stamp;
   readonly helm: HelmFace;
-  readonly window: StealthWindow;
-  readonly strip: BoatStrip;
+  /** 左上の艇の札（right・bottom を［任務］の行・端の印・板が避ける） */
+  readonly card: BoatCard;
   private readonly weapons: WeaponFaces;
   private readonly skills: SkillFaces;
   private readonly rings: RingFaces;
@@ -61,8 +60,6 @@ export class BattleHud {
   /** ［任務］の行の真ん中と半分の幅（端の印が避ける。無ければ 0） */
   taskX = 0;
   taskHalfW = 0;
-  /** 帯の下の小さい札（史実・カスタム）の幅。無ければ 0 */
-  badgeW = 0;
 
   constructor(private readonly scene: Phaser.Scene, private readonly input: InputState, o: BattleHudOptions) {
     const layer = (this.layer = new HudLayer(scene, DEPTH.hud - 1));
@@ -72,9 +69,8 @@ export class BattleHud {
     scene.registry.set(REGISTRY_KEY_HUD_VIEW, this.view);
     this.stick = new VirtualStick(scene, input);
     this.rings = layer.add(new RingFaces(pen));
-    this.window = layer.add(new StealthWindow(pen, this.view));
     this.helm = layer.add(new HelmFace(pen, this.view, this.stick));
-    this.strip = layer.add(new BoatStrip(pen, this.view));
+    this.card = layer.add(new BoatCard(pen, this.view));
     this.pads = new PadPanel(scene, input, o.has, o.spread, this.view, o.onEmpty);
     this.weapons = layer.add(new WeaponFaces(pen, this.view, this.pads, o.spread));
     this.skills = layer.add(new SkillFaces(pen, this.view, this.pads, input));
@@ -98,12 +94,9 @@ export class BattleHud {
     const W = GAME_WIDTH;
     this.host.goHome = this.view.goHome;
     f.begin();
-    f.keep(0, 0, this.strip.signsRight + 6, STRIP.y + STRIP.h + 4);
-    if (this.badgeW > 0) f.keep(0, BADGE.y - 12, BADGE.x + this.badgeW, BADGE.y + 12);
+    f.keep(0, 0, this.card.right + 6, this.card.bottom + 4);
     f.keep(0, CONTROL_TOGGLE_PAUSE_Y - 106, CONTROL_TOGGLE_PAUSE_X + 100, CONTROL_TOGGLE_PAUSE_Y + 106);
-    f.keep(0, DIAL_Y - 146, DIAL_X + 146, 720);
-    f.keep(DIAL_X, 556, 508, 720);
-    if (this.window.tab01 > 0) f.keep(STATE_TAB.x0, STATE_TAB.y - 24, STATE_TAB.x1 + 4, STATE_TAB.y + 40);
+    f.keep(0, DIAL_Y - DIAL_OUT_R - 6, DIAL_X + DIAL_OUT_R + 6, 720);
     const spots = this.pads.spots;
     if (spots.length > 0) f.keep(W - 122, spots[spots.length - 1]!.y - 50, W, 460);
     f.keep(W - PAD_TORPEDO.dx - 84, PAD_TORPEDO.y - 84, W, 720);
@@ -124,16 +117,17 @@ export class BattleHud {
   update(dt: number): void {
     const { view } = this;
     view.silentOn = this.input.silentOn;
+    view.order01 = this.stick.order01;
     this.host.t += dt;
     const t = this.host.t;
-    this.weapons.t = this.skills.t = this.helm.t = this.window.t = this.strip.t = this.lamp.t = t;
+    this.weapons.t = this.skills.t = this.helm.t = this.card.t = this.lamp.t = t;
     this.stick.update();
     this.toggles.refresh(dt);
     this.pause.button.tick(dt * 1000);
     if (this.input.switchTap) this.stick.dropHold(); // 乗り換えで舵を持ち越さない（新しい隊がいきなり人の操縦になる）
     this.pads.update(dt);
-    this.window.tick(dt);
-    this.strip.tick(dt);
+    this.helm.tick(dt);
+    this.card.tick(dt);
     this.stamp.tick(dt);
     const hot = view.stealth >= 4;
     if (hot !== this.hot) {

@@ -5,11 +5,8 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, REGISTRY_KEY_DATA, REGISTRY_KEY_INPUT, RENDER_SCALE, SCENE_KEYS } from '../config/game-config';
 import { getGameData } from '../config/game-data';
-import { BADGE } from '../config/hud-dial-config';
 import { RAID_ZOOM_MIN } from '../config/raid-art-config';
 import { RAID_END_PANEL_DELAY_MS, RAID_PAUSE_NOTE_JA, RAID_PAUSE_QUIT_JA, RAID_PAUSE_QUIT_SUB_JA, REGISTRY_KEY_RAID, REGISTRY_KEY_RAID_CAM } from '../config/raid-hud-config';
-import { HUD_CUSTOM_BADGE_JA } from '../config/store-layout-config';
-import { HOME_COLOR_TEXT, hudMarkStyle } from '../config/ui-config';
 import type { InputState } from '../core/input-state';
 import { raidStageNameJa } from '../core/raid-data';
 import { RAID_END_NONE } from '../core/raid-types';
@@ -20,6 +17,7 @@ import { PinchZoom } from '../systems/pinch-zoom';
 import { RAID_REQ_MENU, RAID_REQ_NEXT, RAID_REQ_RETRY, type RaidBattle } from '../systems/raid-battle';
 import { isRaidStart } from '../systems/raid-start';
 import { BattleHud } from '../ui/battle-hud';
+import { CARD_BADGE_CUSTOM } from '../ui/boat-card';
 import { DebugHud } from '../ui/debug-hud';
 import { writeRaidView } from '../ui/hud-view-raid';
 import { RaidEndPanel } from '../ui/raid-end-panel';
@@ -29,7 +27,6 @@ import { raidStageNameEn, raidTopLineEn } from '../ui/raid-lines-en';
 import { RaidMarkers, type RaidMarkerCam } from '../ui/raid-markers';
 import { isEn, pick } from '../i18n/lang';
 import { PAUSE_EN } from '../i18n/en/pause';
-import { HUD_BADGE_EN } from '../i18n/en/hud';
 import { RAID_HUD_EN } from '../i18n/en/raid';
 import { TurnCue } from '../ui/turn-cue';
 
@@ -57,7 +54,6 @@ export class RaidHudScene extends Phaser.Scene {
   /** start は scenes/raid-scene が launch に渡す出撃の値（v0.10.3: 艇の装備が効く夜は左上に「［カスタム］」＝任務の HUD と同じ所と色） */
   create(start?: unknown): void {
     this.cameras.main.setZoom(RENDER_SCALE).centerOn(GAME_WIDTH / 2, GAME_HEIGHT / 2);
-    const badgeW = isRaidStart(start) && start.gear.length > 0 ? this.add.text(BADGE.x, BADGE.y, pick(HUD_CUSTOM_BADGE_JA, HUD_BADGE_EN.custom), hudMarkStyle(BADGE.px, HOME_COLOR_TEXT)).setOrigin(0, 0.5).setAlpha(0.85).setDepth(DEPTH.hud).width : 0;
     const data = getGameData(this.registry, REGISTRY_KEY_DATA);
     const input = this.registry.get(REGISTRY_KEY_INPUT) as InputState;
     const b = (this.battle = this.registry.get(REGISTRY_KEY_RAID) as RaidBattle);
@@ -80,7 +76,7 @@ export class RaidHudScene extends Phaser.Scene {
       worldKey: SCENE_KEYS.raid,
       quit: { ja: pick(RAID_PAUSE_QUIT_JA, PAUSE_EN.raidQuit), subJa: pick(RAID_PAUSE_QUIT_SUB_JA, PAUSE_EN.raidQuitSub), noteJa: pick(RAID_PAUSE_NOTE_JA, PAUSE_EN.raidNote), scene: SCENE_KEYS.raidMenu },
     });
-    this.hud.badgeW = badgeW;
+    if (isRaidStart(start) && start.gear.length > 0) this.hud.card.badge = CARD_BADGE_CUSTOM;
     const intro = isEn() ? raidTopLineEn(sg.n, raidStageNameEn(b.w.setup.rules, sg.n), b.w.doctrine, b.w.autoPick, sg.durationS) : `${raidStageJa(sg.n, this.stageNameJa)} ・ 方針 ${raidDoctrineLineJa(b.w.doctrine, b.w.autoPick)}`;
     this.lines = new RaidLamp(b.events, this.hud.stamp, intro);
     this.markers = new RaidMarkers(this, b, cam);
