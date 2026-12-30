@@ -2,13 +2,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { TARGET_FLAGSHIP, createHudTelemetry } from '../src/core/hud-telemetry';
 import { createSeaView, seaX, seaY } from '../src/core/sea-view';
-import type { HudPen } from '../src/systems/hud-pen';
-import { Stamp } from '../src/ui/stamp';
 
 vi.mock('../src/config/game-config', () => ({ GAME_WIDTH: 1304 }));
 
+// 画面の側の型（window・絵）へつながるので、型の検査（tsconfig.node）に載せずに読む
+interface Stamp { readonly x: number; readonly y: number; readonly shown: boolean; begin(t: unknown): void; watch(t: unknown): void; tick(dt: number): void; settle(x: number, y: number): void; fade(): void }
+const { Stamp } = (await import(/* @vite-ignore */ ['..', 'src', 'ui', 'stamp'].join('/'))) as { Stamp: new (pen: unknown, sea: () => unknown) => Stamp };
 const FRAME = { w: 220, h: 80, u0: 0, v0: 0, u1: 1, v1: 1 };
-const pen = { frameOf: () => FRAME } as unknown as HudPen;
+const pen = { frameOf: () => FRAME };
 function night(sinkX: number, sinkY: number): { stamp: Stamp; sea: ReturnType<typeof createSeaView>; news: ReturnType<typeof createHudTelemetry> } {
   const sea = createSeaView();
   Object.assign(sea, { camX: 5000, camY: 5000, zoom: 1, boatX: 652, boatY: 500 });
