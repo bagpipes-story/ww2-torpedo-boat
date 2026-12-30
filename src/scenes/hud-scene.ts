@@ -15,12 +15,12 @@ import {
   SCENE_KEYS,
 } from '../config/game-config';
 import { effectiveFuelAllotmentGal, getBoatRecord, getBoatSmokeParams, getFriendlyParams, getGameData, getPrototypeMission } from '../config/game-data';
-import { getDawnAir } from '../config/dawn-data';
 import { getLoadout } from '../config/loadout-data';
 import type { InputState } from '../core/input-state';
 import type { SpreadConfig } from '../core/salvo';
 import { isSortie, type Sortie } from '../core/sortie';
 import { sortieGameData } from '../config/custom-loadout';
+import { getDawnAir } from '../config/dawn-data';
 import { EV_TORP_EMPTY } from '../core/arms-cue';
 import { FanChoice } from '../systems/fan-choice';
 import { KeyboardInput } from '../systems/keyboard-input';

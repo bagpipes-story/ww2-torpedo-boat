@@ -36,6 +36,7 @@ export class HudTelemetryFeed {
 
   refresh(b: BoatTelemetry): void {
     const { w, t } = this;
+    this.reefs(b);
     const m = this.magazine();
     const mp = this.magP;
     t.magMax = m && mp ? Math.max(mp.rounds, m.magLeft, t.magMax) : 0;
@@ -44,17 +45,6 @@ export class HudTelemetryFeed {
     t.douse01 = b.onFire && b.extinguishHoldS > 0 ? Math.min(1, w.extinguishHeldS / b.extinguishHoldS) : 0;
     this.strikes.refresh(b);
     this.lookers(b);
-    this.reefs(b);
-  }
-
-  /** 一度警告の出た浅瀬の上限を、抜けるか離れるまで覚える（core/reef-watch） */
-  private reefs(b: BoatTelemetry): void {
-    const { w, t, reef } = this;
-    const dt = Math.max(0, w.stepTimeS - this.stepS);
-    this.stepS = w.stepTimeS;
-    const s = w.boat.state;
-    const ahead = b.shallowState === SHALLOW_NONE && reef.on ? distanceToShallowsM(w.setup.mission.shallows, s.x, s.y, s.headingDeg) : 0;
-    t.reef = reef.step(b.shallowState, ahead, this.reefKeepM, dt);
   }
 
   /** 照らしている艦の方位と、見失うまでの残り */
@@ -72,5 +62,15 @@ export class HudTelemetryFeed {
       if (b.illuminated && g.lightOnPlayer(i)) t.litDeg = bearingDeg(d.state.x - w.boat.state.x, d.state.y - w.boat.state.y);
     }
     if (b.playerDetected && w.vis.detectHoldS > 0) t.hold01 = Math.min(1, hold / w.vis.detectHoldS);
+  }
+
+  /** 一度警告の出た浅瀬の上限を、抜けるか離れるまで覚える（core/reef-watch） */
+  private reefs(b: BoatTelemetry): void {
+    const { w, t, reef } = this;
+    const dt = Math.max(0, w.stepTimeS - this.stepS);
+    this.stepS = w.stepTimeS;
+    const s = w.boat.state;
+    const ahead = b.shallowState === SHALLOW_NONE && reef.on ? distanceToShallowsM(w.setup.mission.shallows, s.x, s.y, s.headingDeg) : 0;
+    t.reef = reef.step(b.shallowState, ahead, this.reefKeepM, dt);
   }
 }
