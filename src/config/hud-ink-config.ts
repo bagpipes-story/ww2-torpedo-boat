@@ -4,15 +4,11 @@
 export const INK_LUME = 0xdcefdc;
 export const INK_IVORY = 0xf6f3e4;
 export const INK_DIM = 0x8fa59f;
-/** 面の青黒いガラスと細い枠（メニューの板と同じ系統） */
-export const INK_GLASS = '#071120';
-export const INK_FRAME = 0x47688a;
 export const INK_AMBER = 0xffc66b;
 export const INK_GOLD = 0xffd76a;
 export const INK_RED = 0xff6f60;
 export const INK_RED_DEEP = 0xb3261e;
 export const INK_BLUE = 0x8fc8ff;
-export const INK_GREEN = 0x7fd38a;
 export const INK_RADAR = 0x6ff08c;
 export const INK_SMOKE = 0xb9c6d2;
 export const INK_SAND = 0xd9c48c;

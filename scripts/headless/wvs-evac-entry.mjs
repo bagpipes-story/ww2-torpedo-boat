@@ -4,7 +4,7 @@
 // after で両方の状態（18 隻の記録と隊・座席・編隊の段と終わり方と凍結の空襲の状態・もう一度来る編隊・§2 の 4 機・対空・燃料・乱数 +19・+24・+29・+30・+31・+32〜+43・
 // 帰投・ラッチ・沈没・消火の長押し）を同じ歩き方で平らにして比べる（数は |差| ≤ 1e-6、真偽と文字は同じ）。違ったステップを数え、最初の違いの欄を返す。
 // 模擬の値（data）は束ねた時の repo の data/*.json（比べる site は同じ木のビルドにする）。smokeRun は台本なしの 1 夜（S4 の煙の門: 240 秒 ＋ 落ち着くまでページのエラー 0）。
-// S5: ［切替］は HUD の右端の識別の段のボタン（ui/weapon-panel の switchButton。HoldButton の押下）を押して入れる（ボタンの道＝InputState.switchTap を直に書かない）。
+// S5: ［切替］は HUD の右端の識別の段のボタン（ui/pad-panel の switch。PadButton の押下）を押して入れる（ボタンの道＝InputState.switchTap を直に書かない）。
 import { gameData } from '../../src/config/game-data';
 import { runEvacTrial } from '../../src/core/evac-sim';
 import { evacSimSetup } from '../../src/systems/evac-sim-setup';

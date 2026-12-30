@@ -9,7 +9,6 @@
  * 左端は左上の燃料の注意「全速では届かない・減速」（x 144〜342・y 126〜149）の右、右端は右の技能の列（x ≥ W − 112）の左。収まらない文は組み直した時だけ縮める
  */
 export const OBJECTIVE_LINE_PX = 20;
-export const OBJECTIVE_LINE_DY = 34;
 export const OBJECTIVE_LINE_SIDE_KEEP_PX = 362;
 /** 字の色: 常（IP5 の生存者の橙の字＝rescue-art-config の SURVIVOR_LABEL_COLOR と同じ値。tests が確かめる）。達成は味方の青（HOME_COLOR_TEXT）・未達は警告の色（HUD_COLOR_WARN） */
 export const OBJECTIVE_LINE_COLOR = '#ffd9b0';

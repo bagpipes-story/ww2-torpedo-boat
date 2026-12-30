@@ -1,18 +1,18 @@
 // 空襲下の退避（jp_03）の HUD の文の英語（v0.11.0 S4b）: 2 行目（evacLine）・予告の行（evacAnnounceJa）・予告の帯（evacBannerLines）・3 行目（evacStatusLine）・
 // 決着の帯（evacSettleBannerLines）。日本語の ui/evac-lines・ui/evac-announce と同じ分かれ・同じ色・同じキー（モードとキーは日本語の関数のまま）で、句は i18n/en/evac。
-// 呼ぶ側（ui/special-line・ui/boat-hud・ui/dawn-banner・ui/dawn-lines-en）が isEn() ? 英語 : 日本語。長い行は日本語と同じく隠れ場所の名を短くし、それでも 840 px を超える行は
+// 呼ぶ側（ui/special-line・ui/dawn-banner・ui/dawn-lines-en）が isEn() ? 英語 : 日本語。長い行は日本語と同じく隠れ場所の名を短くし、それでも 840 px を超える行は
 // 2 行目の縮め（lineFitScale）が受ける。Phaser も DOM を読む config も使わない。
 import { EVAC_DIST_STEP_M } from '../config/evac-config';
 import { HUD_COLOR_STRONG, HUD_COLOR_WARN } from '../config/hud-text-config';
 import { G_HIDDEN, G_UNDERWAY, SW_WAIT_NEUTRAL } from '../core/evac-data';
 import { EVA_REPASS, EVE_FOUND, EVE_SINK, EVS_GONE, EVS_LEADER, EVS_SEAT, EVS_SEAT_END, type EvacTelemetry } from '../core/evac-telemetry';
-import { EVAC_ANNOUNCE_EN, EVAC_BANNER_EN, EVAC_LINE_EN, EVAC_STATUS_EN, evacFromEn, evacGroupNameEn, evacGroupShortEn, evacShelterNameEn, evacShelterShortEn } from '../i18n/en/evac';
+import { EVAC_ANNOUNCE_EN, EVAC_BANNER_EN, EVAC_LINE_EN, evacFromEn, evacGroupNameEn, evacGroupShortEn, evacShelterNameEn, evacShelterShortEn } from '../i18n/en/evac';
 import {
   EVL_ANNOUNCE, EVL_DOWN, EVL_ENTERING, EVL_FALL, EVL_FIRE, EVL_FOUND, EVL_FULL, EVL_GUN, EVL_HAULING, EVL_HIDDEN, EVL_LOST, EVL_NO_ENTRY, EVL_NO_SHELTER, EVL_OUTSIDE, EVL_SETTLE, EVL_SINK,
   EVL_TAKEN, EVL_WAIT, evacLineMode,
 } from './evac-lines';
 import { evacAnnounceForm } from './evac-announce';
-import { EVAC_LINE_MAX_PX, EVAC_LINE_PX, jaWidthPx, mssJa } from './evac-text';
+import { EVAC_LINE_MAX_PX, EVAC_LINE_PX, jaWidthPx } from './evac-text';
 import type { HudLine } from './hud-lines';
 
 const groupEn = (e: EvacTelemetry, gi: number): string => evacGroupNameEn(e.groupLabels[gi] ?? '');
@@ -141,14 +141,6 @@ export function evacLineEn(e: EvacTelemetry): HudLine {
     default:
       return strong(fit((p) => EVAC_LINE_EN.normal(g, p, e.nearFree, distM(e.nearEdgeM)), placeJaOf(e, e.near)));
   }
-}
-
-/** 3 行目（evacStatusLine の英語。キーは日本語の evacStatusKey のまま） */
-export function evacStatusLineEn(e: EvacTelemetry): string {
-  let hp = '';
-  for (let i = 0; i < 3; i++) hp += `${i > 0 ? EVAC_STATUS_EN.join : ''}${e.hp[i]! < 0 ? EVAC_STATUS_EN.sunk : Math.ceil(e.hp[i]!)}`;
-  const next = e.settled ? EVAC_STATUS_EN.settled : Number.isNaN(e.nextWaveS) ? EVAC_STATUS_EN.noWave : EVAC_STATUS_EN.next(mssJa(e.nextWaveS));
-  return EVAC_STATUS_EN.line(groupEn(e, e.control), hp, next);
 }
 
 /** 決着（240 秒）の中央の帯（evacSettleBannerLines の英語）。strike は英語の空襲の説明（来ない夜は ''） */

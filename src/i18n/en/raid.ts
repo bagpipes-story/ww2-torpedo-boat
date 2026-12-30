@@ -16,10 +16,6 @@ export const RAID_DOCTRINE_DESC_EN: readonly string[] = [
   'Picks for you: Waves with 6+ squads, a long night and a fast, smaller fleet; else Envelop against a heavy escort, or Decoy + Stealth (to Envelop if spotted for long)',
 ];
 
-/** 隊の役と段の語（ui/raid-lines の ROLE_JA・raidSquadDoingJa） */
-export const RAID_ROLE_EN = { assault: 'Assault', stealth: 'Stealth', decoy: 'Decoy', flank: 'Flank', wave: 'Waves' } as const;
-export const RAID_PHASE_EN = { lost: 'Wiped out', gone: 'Withdrawn', withdraw: 'Withdrawing', attack: 'Attacking' } as const;
-
 /** 護衛の艦種の名詞（core/raid-events の RAID_SHIP_CLASS_IDS の番号＝ESCORT_NOUN_JA と同じ並び） */
 export const RAID_ESCORT_NOUN_EN: readonly string[] = ['destroyer', 'light cruiser', 'heavy cruiser', 'battleship', 'seaplane tender'];
 
@@ -68,7 +64,7 @@ const dd = (n: number): string => `friendly destroyer ${n}`;
 const ALLY_CLASS_EN = ['destroyer', 'light cruiser', 'heavy cruiser', 'battleship', 'seaplane tender'] as const;
 const allyShip = (tier: number, n: number): string => `friendly ${ALLY_CLASS_EN[tier] ?? 'destroyer'} ${n}`;
 
-/** 戦闘の HUD（ui/raid-hud・ui/raid-lines-en）: 上中央の 2 行目・4 行目・右下の速さ */
+/** 戦闘の HUD（ui/raid-desk・ui/raid-lines-en）: 上中央の 2 行目・4 行目・右下の速さ */
 export const RAID_HUD_EN = {
   stage: (n: number, name: string): string => (name === '' ? `Stage ${n}` : `Stage ${n} ${name}`),
   top: (stage: string, doctrine: string, clock: string): string => `${stage}${SEP}Doctrine ${doctrine}${SEP}Dawn in ${clock}`,
@@ -171,7 +167,7 @@ export const RAID_END_EN = {
   next: 'Next stage',
 } as const;
 
-/** 画面の端の印と旗艦の札（ui/raid-markers・systems/raid-flag-label）と右のボタン（ui/raid-panel） */
+/** 画面の端の印と旗艦の札（ui/raid-markers・systems/raid-flag-label）と右のボタン（ui/pad-faces） */
 export const RAID_MARK_EN = {
   flagship: 'Flagship',
   squad: (n: number): string => `Sq ${n}`,

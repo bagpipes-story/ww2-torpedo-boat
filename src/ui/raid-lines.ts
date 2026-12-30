@@ -1,6 +1,6 @@
-// 殴り込みモード（v0.10.1 S1a）の戦闘の HUD の文（純粋な関数。Phaser 非依存・tests/raid-lines が node で読む）: 上中央 2 行目（面・方針・夜明けまで）・3 行目の出来事・4 行目の乗っている隊・
-// 右下の速さ・夜の終わりの板の題と行。文は値が変わった時だけ組む（呼ぶ側の ui/raid-hud が鍵を比べる）。実在の人物は出さない（CLAUDE.md §11）。
-import { RAID_DOCTRINE_AUTO, RAID_ROLE_ASSAULT, RAID_ROLE_DECOY, RAID_ROLE_FLANK, RAID_ROLE_STEALTH, RAID_ROLE_WAVE } from '../core/raid-data';
+// 殴り込みモード（v0.10.1 S1a）の戦闘の HUD の文（純粋な関数。Phaser 非依存・tests/raid-lines が node で読む）: 面と方針の行・出来事・
+// 夜の終わりの板の題と行。文は値が変わった時だけ組む（呼ぶ側の ui/raid-desk が鍵を比べる）。実在の人物は出さない（CLAUDE.md §11）。
+import { RAID_DOCTRINE_AUTO } from '../core/raid-data';
 import {
   RAID_EV_AIR_BOMB_HIT, RAID_EV_AIR_DOWN, RAID_EV_AIR_FLARE, RAID_EV_AIR_FLARE_ME, RAID_EV_AIR_GROUNDED, RAID_EV_AIR_LAUNCH, RAID_EV_AIR_RUN_ME, RAID_EV_ALLY_SUNK, RAID_EV_ALLY_TORPEDOED, RAID_EV_AUTO, RAID_EV_CAT_ARRIVE, RAID_EV_CAT_RECALL, RAID_EV_TENDER_ATTACK, RAID_EV_BOARD, RAID_EV_BOAT_SUNK, RAID_EV_DAWN_RUSH, RAID_EV_DOCTRINE, RAID_EV_DOCTRINE_SET, RAID_EV_ENEMY_TORPEDO, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_HIT, RAID_EV_ESCORT_SUNK,
   RAID_EV_FLAG_CALL, RAID_EV_FLAG_DUD, RAID_EV_FLAG_HIT, RAID_EV_FLAG_SUNK, RAID_EV_LAUNCH, RAID_EV_MANUAL, RAID_EV_SHOT_DOWN, RAID_EV_SONAR, RAID_EV_STAR,
@@ -10,14 +10,12 @@ import type { RaidStoreNote } from '../core/raid-allies';
 import { formatPoints } from './store-texts';
 import { DOCK_CLASS_JA } from '../config/store-dock-config';
 import { RAID_TIER_IDS } from '../core/raid-refit';
-import { RAID_END_DAWN, RAID_END_SPENT, RAID_END_WIN, RAID_END_WIPED, RAID_FLAGSHIP, RAID_PH_ATTACK, RAID_PH_GONE, RAID_PH_LOST, RAID_PH_WITHDRAW, type RaidWorld } from '../core/raid-types';
+import { RAID_END_DAWN, RAID_END_SPENT, RAID_END_WIN, RAID_END_WIPED, RAID_FLAGSHIP, type RaidWorld } from '../core/raid-types';
 
 /** 全体方針の名（RAID_DOCTRINE_* の順＝data の doctrines.enabled） */
 export const RAID_DOCTRINE_JA: readonly string[] = ['強襲', '陽動＋奇襲', '包囲連携', '波状攻撃', '自動'];
-/** 隊の役の名（RAID_ROLE_*） */
-const ROLE_JA: Readonly<Record<number, string>> = { [RAID_ROLE_ASSAULT]: '強襲', [RAID_ROLE_STEALTH]: '奇襲', [RAID_ROLE_DECOY]: '陽動', [RAID_ROLE_FLANK]: '側面', [RAID_ROLE_WAVE]: '波状' };
 
-/** 出来事の調子（色は ui/raid-hud）: ふつう・よい知らせ・悪い知らせ */
+/** 出来事の調子（色は ui/raid-desk）: ふつう・よい知らせ・悪い知らせ */
 export const RAID_TONE_INFO = 0;
 export const RAID_TONE_GOOD = 1;
 export const RAID_TONE_BAD = 2;
@@ -37,32 +35,6 @@ export function raidDoctrineLineJa(doctrine: number, autoPick: number): string {
 /** 面の呼び名: 「1 面 前衛の艦隊」（6 面からの伸びは data に名が無い＝「7 面」だけ） */
 export function raidStageJa(stage: number, stageNameJa: string): string {
   return stageNameJa === '' ? `${stage} 面` : `${stage} 面 ${stageNameJa}`;
-}
-
-/** 2 行目: 「1 面 前衛の艦隊 ・ 方針 自動（陽動＋奇襲） ・ 夜明けまで 6:12」 */
-export function raidTopLineJa(stage: number, stageNameJa: string, doctrine: number, autoPick: number, leftS: number): string {
-  return `${raidStageJa(stage, stageNameJa)} ・ 方針 ${raidDoctrineLineJa(doctrine, autoPick)} ・ 夜明けまで ${raidClockJa(leftS)}`;
-}
-
-/** 隊が方針で動いている時の様子（役か段） */
-export function raidSquadDoingJa(role: number, phase: number): string {
-  if (phase === RAID_PH_LOST) return '全滅';
-  if (phase === RAID_PH_GONE) return '離脱した';
-  if (phase === RAID_PH_WITHDRAW) return '離脱中';
-  if (phase === RAID_PH_ATTACK) return '雷撃';
-  return ROLE_JA[role] ?? '';
-}
-
-/** 4 行目: 「第 1 隊 自動（奇襲） ・ 艇 3/3 ・ 魚雷 12 本」／人の操縦は「第 1 隊 操縦中 ・ …」。squad が -1（乗れる隊が無い）は「乗れる隊なし」 */
-export function raidSquadLineJa(squad: number, manual: boolean, role: number, phase: number, active: number, perSquad: number, torpedoes: number): string {
-  if (squad < 0) return '乗れる隊なし';
-  return `第 ${squad + 1} 隊 ${manual ? '操縦中' : `自動（${raidSquadDoingJa(role, phase)}）`} ・ 艇 ${active}/${perSquad} ・ 魚雷 ${torpedoes} 本`;
-}
-
-/** 右下: 「24 kt ・ 針路 045°」 */
-export function raidSpeedLineJa(kt: number, headingDeg: number): string {
-  const h = ((Math.round(headingDeg) % 360) + 360) % 360;
-  return `${Math.round(kt)} kt ・ 針路 ${String(h).padStart(3, '0')}°`;
 }
 
 /** v0.10.4 S0: 護衛の艦種の名詞（core/raid-events の RAID_SHIP_CLASS_IDS の番号。知らない番号は駆逐艦） */

@@ -25,7 +25,6 @@ export const BOW_ON_NOUN_BY_CLASS_JA: Readonly<Record<string, string>> = { destr
 /** 緑の縁の印（brief L27）: 名・距離の刻み m（切り上げ）・色（輝点の RADAR_BLIP_COLOR 0x6dff8c と同じ字の色） */
 export const RADAR_MARKER_LABEL_JA = 'レーダー';
 export const RADAR_MARKER_STEP_M = 100;
-export const RADAR_MARKER_TEXT_COLOR = '#6dff8c';
 /**
  * 赤い「敵 N m」の艦（目で見えている最寄りの艦）の近くの輝点は緑の印にしない m（brief L27「印を 2 つ出さない」）: 輝点は掃引の時の位置なので、目の内へ入ったばかりの艦の
  * 輝点はまだ目の外に残る（列は掃引の間に最大 30 kt × 5 × 3 秒 ≈ 231 m ＋ 丸めの半分 25 m 進む）。その艦の今の位置からこの内の輝点を除く（tests/radar-marker が data から確かめる）

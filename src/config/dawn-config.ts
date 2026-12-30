@@ -14,12 +14,6 @@ export const SEA_LIGHT_POST_S = 6;
 /** 夜明けの帯（HUD 中央）を出す ms、終わりの何 ms で薄くするか、見出しの中央からの高さ px（論理座標。上へ負）、行の間 px */
 export const DAWN_BANNER_MS = 4000;
 export const DAWN_BANNER_FADE_MS = 800;
-/**
- * -50: 見出し y 310〜362・説明 364〜423。上の縁の印（目標・帰投・敵機の矢印と距離。下端 y 約 297）の帯より下、スティック（上端約 436）より上。
- * -170 だと帯が上の縁の印と重なり、帰投の矢印と「敵機 N m」が夜明けの 4 秒読めなかった（v0.6.1 レビュー）。-60 より上へ戻さない
- */
-export const DAWN_BANNER_OFFSET_Y = -50;
-export const DAWN_BANNER_LINE_GAP = 10;
 /** 着弾点の輪（爆弾の狙点。半径は自艇の命中の半径＝半幅 + 爆風）の色と濃さ。色は HUD の警告（HUD_COLOR_WARN）と同じ */
 export const AIR_STRIKE_RING_TINT = 0xff8a7a;
 export const AIR_STRIKE_RING_ALPHA = 0.9;

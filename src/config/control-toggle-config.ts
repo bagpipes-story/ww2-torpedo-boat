@@ -17,11 +17,8 @@ export const CONTROL_TOGGLE_PAUSE_X = 56;
 export const CONTROL_TOGGLE_PAUSE_Y = 297;
 export const CONTROL_TOGGLE_PAUSE_R = 32;
 export const PAUSE_HIT_R = 37.8;
-/** 衛星の丸の倍率（丸ボタン R48 の 0.58）・丸の半径・丸の中心から外へ当たりが届く px（直径 81＝hud-layout の MIN_HIT の半分）・文字 px（「倍速\n2×」の 2 行が丸に収まる 16） */
-export const CONTROL_TOGGLE_SCALE = 0.58;
 export const CONTROL_TOGGLE_R = 27.84;
 export const CONTROL_TOGGLE_HIT_R = 40.5;
-export const CONTROL_TOGGLE_FONT_PX = 16;
 /** 円の半径（60° おきなら隣の中心までも同じ 72）と、1 つの円に入る数・隣との角度 */
 export const CONTROL_TOGGLE_RING0 = 72;
 export const CONTROL_TOGGLE_RING_CAP = 4;
@@ -36,9 +33,6 @@ export const CONTROL_TOGGLE_LABELS: Readonly<Record<ControlToggleKind, { off: st
 /** 入れている間の丸の色と濃さ（切っているときは無色・丸ボタンの濃さ 0.55）。静音は青緑（帰投の輪の色に寄せない）、倍速は琥珀（3 倍は橙）、拡大と全景は明るい青（拡大の 3 倍は濃い青） */
 export const CONTROL_TOGGLE_TINT: Readonly<Record<ControlToggleKind, number>> = { zoom: 0x7cc0ff, silent: 0x7fe0d0, fast: 0xffc060, pano: 0x7cc0ff };
 export const CONTROL_TOGGLE_LONG_TINT = { zoom: 0x4a94ff, fast: 0xff8a50 } as const;
-export const CONTROL_TOGGLE_ON_ALPHA = 0.9;
-/** 静音を入れている間のスティックの台座の色（台座の輪＝静音の上限が外側の限界になる印。テクスチャは同じ） */
-export const STICK_SILENT_TINT = 0x7fe0d0;
 
 /** ボタンの並び（上から。1 つ足すなら 1 行）: 鍵・文字・入れている間の色・入り切りを持つ InputState の鍵・長押し（3 倍）を持つ鍵と色・追加パックで開くか */
 export interface ControlToggleDef {

@@ -2,8 +2,9 @@
 import type Phaser from 'phaser';
 import { SPREAD_BUTTON_LABELS } from '../config/ui-config';
 import { nextSpacing, spacingChoices, type SpreadConfig } from '../core/salvo';
-import { REGISTRY_KEY_SPREAD_DEG } from './spread-button';
 
+/** 覚える場所（Registry の鍵と localStorage の鍵。前の版と同じ） */
+export const REGISTRY_KEY_SPREAD_DEG = 'salvoSpacingDeg';
 const STORAGE_KEY = 'night-hunters.salvo-spacing-deg';
 function loadStored(): number {
   try {

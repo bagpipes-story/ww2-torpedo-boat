@@ -1,5 +1,5 @@
 // 殴り込みモード（v0.10.1 S1a）の戦闘の出来事の記録: 上中央 3 行目の知らせ（「旗艦に命中 3/7」「護衛の駆逐艦を撃沈」「第 2 隊の艇が沈没」「魚雷が敵の銃撃で爆発」「自動: 包囲連携へ切り替え」…）の元。
-// 世界の見た目と音の口（core/raid-types の RaidFx。systems/raid-fx-bridge）と乗り換え（systems/raid-battle）が書き、HUD（ui/raid-hud）が通し番号の変わりを読む＝世界の状態には書かない。
+// 世界の見た目と音の口（core/raid-types の RaidFx。systems/raid-fx-bridge）と乗り換え（systems/raid-battle）が書き、HUD（ui/raid-desk）が通し番号の変わりを読む＝世界の状態には書かない。
 // 固定長の輪（作る時だけ確保）。文は ui/raid-lines。Phaser 非依存。
 export const RAID_EV_FLAG_HIT = 1; // a＝旗艦への命中の数・b＝沈む本数
 export const RAID_EV_FLAG_DUD = 2;

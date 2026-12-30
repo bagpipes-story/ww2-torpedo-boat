@@ -1,4 +1,4 @@
-// 押す盤 1 つの指の受け口（v0.13.20。systems/hold-button の後の形）: 絵は持たない（ui/pad-faces が HUD の 1 枚の絵で描く）。見えない四角（Zone）で受け、当たりは呼ぶ側の式。
+// 押す盤 1 つの指の受け口（v0.13.20。前の hold-button・torpedo-button の後の形）: 絵は持たない（ui/pad-faces が HUD の 1 枚の絵で描く）。見えない四角（Zone）で受け、当たりは呼ぶ側の式。
 // 押下は盤の上で、離しは同じ指ならどこでも拾う。iOS が指を取り上げた時（touchcancel。ホームの払い・通知の引き下ろし）は「離した」と数えない＝撃たない・煙を張らない（押している旗だけは戻す）。
 // 出だしの armMs は受けない（前の画面の「出撃」の 2 度押し）。adopt が真の盤は、その間から押したままの指を armMs の終わりで引き継ぐ（機銃だけ。魚雷と扇は引き継がない）。§7: 確保は作る時だけ。
 import Phaser from 'phaser';
@@ -24,7 +24,6 @@ export class PadButton {
   /** 断られた押しの揺れの残り ms */
   shakeMs = 0;
   private readonly zone: Phaser.GameObjects.Zone;
-  private pointer: Phaser.Input.Pointer | null = null;
   private pointerId = -1;
   private pressedAt = -1;
   private armed: boolean;
@@ -35,7 +34,7 @@ export class PadButton {
   constructor(
     private readonly scene: Phaser.Scene,
     /** 当たりの外接の四角（論理 px） */
-    private readonly box: { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number },
+    box: { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number },
     /** 点が当たりか（論理座標） */
     private readonly hit: (x: number, y: number) => boolean,
     private readonly on: PadHandlers,
@@ -82,7 +81,6 @@ export class PadButton {
   }
 
   private take(p: Phaser.Input.Pointer): void {
-    this.pointer = p;
     this.pointerId = p.id;
     this.pressedAt = this.scene.time.now;
     const v = this.at(p);
@@ -113,7 +111,6 @@ export class PadButton {
   private release(cancelled: boolean): void {
     const holdS = this.heldS;
     this.pointerId = -1;
-    this.pointer = null;
     this.pressedAt = -1;
     this.on.up?.(holdS, cancelled);
   }

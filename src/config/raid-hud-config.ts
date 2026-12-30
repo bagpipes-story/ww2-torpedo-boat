@@ -4,13 +4,6 @@
 /** Registry に置く殴り込みの戦闘（systems/raid-battle の RaidBattle）とカメラの見え方（scenes/raid-scene の RaidCamView）の鍵: Raid が置き、RaidHud が読む。Raid の SHUTDOWN で消す */
 export const REGISTRY_KEY_RAID = 'raidBattle';
 export const REGISTRY_KEY_RAID_CAM = 'raidCam';
-/** 上中央の 2〜4 行目の上端 y（論理 px）と文字 px: 面・方針・夜明け／出来事（2 行目の知らせ）／乗っている隊 */
-export const RAID_TOP_Y = 50;
-export const RAID_EVENT_Y = 80;
-export const RAID_SQUAD_Y = 110;
-export const RAID_LINE_PX = 22;
-/** 出来事の行を出す ms（任務の 2 行目の知らせと同じくらい）。同じ隊の「雷撃」の知らせは RAID_LAUNCH_EVENT_GAP_S の内に重ねない（扇の 4 本・隊の 3 隻で 12 回呼ばれる） */
-export const RAID_EVENT_SHOW_MS = 4000;
 export const RAID_LAUNCH_EVENT_GAP_S = 4;
 /** v0.13.9: 同じ駆逐艦の「魚雷を聞きつけて転舵」の知らせはこの秒の内に重ねない（扇の 4 本を続けてかわす） */
 export const RAID_SONAR_EVENT_GAP_S = 10;
@@ -21,29 +14,8 @@ export const RAID_SONAR_EVENT_GAP_S = 10;
 export const RAID_STAR_EVENT_AFTER_S = 2;
 /** 出来事の記録の輪の長さ（HUD が読むのは最新だけ。ヘッドレスの道具が少し前まで読む） */
 export const RAID_EVENT_RING = 32;
-/** 右下の速さの行（乗っている隊の隊長艇）の文字 px と、いちばん長い行（「39 kt ・ 針路 359°」）の幅（その px の字の何個ぶん。端の印が避ける右下の角の左端＝ui/raid-markers） */
-export const RAID_SPEED_PX = 30;
-export const RAID_SPEED_LINE_EM = 10.5;
 /** 夜の終わりの板を出すまで（旗艦の沈む絵・最後の爆発を見せる ms）と、板の大きさ・題と行の文字 px・行の間 */
 export const RAID_END_PANEL_DELAY_MS = 2500;
-export const RAID_END_PANEL_W = 760;
-export const RAID_END_PANEL_TOP_Y = 150;
-export const RAID_END_TITLE_PX = 40;
-export const RAID_END_LINE_PX = 24;
-export const RAID_END_LINE_GAP = 12;
-/**
- * v0.13.9: 板の行がこの数を超える夜（友軍艦の追加装備の行「装備: …」が加わった 9 行）は行の間をこの px に詰める＝板の高さは 8 行の時と同じ（9 × (24 + 8) ＝ 8 × (24 + 12)。
- * 右下の速さの字に届かない）。8 行までの夜は今までどおり
- */
-export const RAID_END_LINES_WIDE_MAX = 8;
-export const RAID_END_LINE_GAP_TIGHT = 8;
-export function raidEndLineGap(lines: number): number {
-  return lines > RAID_END_LINES_WIDE_MAX ? RAID_END_LINE_GAP_TIGHT : RAID_END_LINE_GAP;
-}
-export const RAID_END_PANEL_ALPHA = 0.78;
-/** 題の色（勝ち・負け） */
-export const RAID_END_WIN_COLOR = '#8fc8ff';
-export const RAID_END_LOSE_COLOR = '#ff8a7a';
 /** 一時停止の画面の左下と題の下の一言（殴り込みだけ。任務は「任務をやめる」と任務の一言） */
 export const RAID_PAUSE_QUIT_JA = '出撃をやめる';
 export const RAID_PAUSE_QUIT_SUB_JA = '1 秒長押しで編成へ'; // v0.10.1 S1b: 行き先を Title から編成の画面へ

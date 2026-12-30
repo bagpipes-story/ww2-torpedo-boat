@@ -92,11 +92,3 @@ export function* hudAtlasWork(k: number, en: boolean): Generator<void, HudAtlas>
   return { canvas, frames };
 }
 
-/** 一度に焼く */
-export function buildHudAtlas(k: number, en: boolean): HudAtlas {
-  const g = hudAtlasWork(k, en);
-  for (;;) {
-    const r = g.next();
-    if (r.done) return r.value;
-  }
-}

@@ -1,9 +1,9 @@
 // 殴り込みモード（v0.10.1 S1a）の戦闘の HUD のシーン（scenes/raid-scene の上に重ねる。カメラは RENDER_SCALE 倍で論理座標 GAME_WIDTH × 720）: ビルド番号と FPS（ui/debug-hud。上中央の 1 行目）・
-// 上中央の 2〜4 行目と右下の速さ（ui/raid-hud）・画面の端の印（ui/raid-markers）・左下のスティック・右下の魚雷と機銃・右端の煙幕・見張り・［切替］（ui/raid-panel）・一時停止と静音・倍速の衛星（任務と同じ物。
+// HUD の組（ui/battle-hud。値は ui/hud-view-raid・知らせは ui/raid-desk）・画面の端の印（ui/raid-markers）・左下のスティック・右下の魚雷と機銃・右端の煙幕・見張り・［切替］（ui/pad-panel）・一時停止と静音・倍速の衛星（任務と同じ物。
 // 一時停止は Raid を止める＝systems/pause-control）・キーボード（PC の試し。Tab で［切替］）・ピンチ。夜の終わりは決着から少し後に板（ui/raid-end-panel。v0.10.1 S1b から結果の画面）。
 // 入力は共有の InputState に書くだけ（世界へ渡すのは systems/raid-battle）。§7: 物は create で作り、update は値が変わった時だけ書く。
 import Phaser from 'phaser';
-import { DEPTH, GAME_HEIGHT, GAME_WIDTH, REGISTRY_KEY_DATA, REGISTRY_KEY_INPUT, RENDER_SCALE, SCENE_KEYS } from '../config/game-config';
+import { GAME_HEIGHT, GAME_WIDTH, REGISTRY_KEY_DATA, REGISTRY_KEY_INPUT, RENDER_SCALE, SCENE_KEYS } from '../config/game-config';
 import { getGameData } from '../config/game-data';
 import { RAID_ZOOM_MIN } from '../config/raid-art-config';
 import { RAID_END_PANEL_DELAY_MS, RAID_PAUSE_NOTE_JA, RAID_PAUSE_QUIT_JA, RAID_PAUSE_QUIT_SUB_JA, REGISTRY_KEY_RAID, REGISTRY_KEY_RAID_CAM } from '../config/raid-hud-config';
@@ -44,7 +44,6 @@ export class RaidHudScene extends Phaser.Scene {
   private readonly turnCue = new TurnCue();
   private raidInput!: InputState;
   private markers?: RaidMarkers;
-  private cam!: RaidMarkerCam;
   private keyboard?: KeyboardInput;
   private pinch?: PinchZoom;
   private endPanel?: RaidEndPanel;
@@ -61,7 +60,7 @@ export class RaidHudScene extends Phaser.Scene {
     const data = getGameData(this.registry, REGISTRY_KEY_DATA);
     const input = this.registry.get(REGISTRY_KEY_INPUT) as InputState;
     const b = (this.battle = this.registry.get(REGISTRY_KEY_RAID) as RaidBattle);
-    const cam = (this.cam = this.registry.get(REGISTRY_KEY_RAID_CAM) as RaidMarkerCam);
+    const cam = this.registry.get(REGISTRY_KEY_RAID_CAM) as RaidMarkerCam;
     this.raidInput = input;
     const sg = b.w.setup.stage;
     this.stageNameJa = raidStageNameJa(b.w.setup.rules, sg.n); // v0.10.4 S3: 11 面からは endless.steps の名（「扶桑の合流」・「大艦隊 +1」）

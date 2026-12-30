@@ -1,6 +1,6 @@
 // 「拡大」と「全景」（v0.13.18。ユーザーの要望 2026-12-30）の見せ方の定数。カメラと印だけ＝ゲームの強さの値ではない（見える距離・見つかる距離・敵の動きは同じ）。
 // 全景は海域の全部を、親指とボタンに隠れない真ん中の所に収める（左下はスティック・右下は兵装・上は HUD の行）。
-import { panelLeftX } from './hud-layout-config';
+import { padsLeftX } from './hud-dial-config';
 
 /** 見方: ふだん・カメラの本当の真ん中で見る（拡大と、戻る間）・全景。systems/battle-view が書き、画面外マーカー（ui/marker-view）が読む */
 export const VIEW_NORMAL = 0;
@@ -20,7 +20,7 @@ export const VIEW_ZOOM_LONG = 2.25;
 export const VIEW_PANO_LEFT = 325;
 export const VIEW_PANO_TOP = 150;
 export const VIEW_PANO_BOTTOM = 708;
-/** 横に長い海域は、右下の速さの表示にも掛からないこの高さの中の真ん中に */
+/** 横に長い海域は、舵輪と盤の間のこの高さの中の真ん中に */
 export const VIEW_PANO_CLEAR_H = 391;
 /** 全景・拡大から戻る間、カメラがふだんの点へこの距離 m まで近づいたら、端の印をふだんの見方に戻す */
 export const VIEW_SETTLED_M = 30;
@@ -33,7 +33,7 @@ export interface PanoFrame {
 }
 /** 海域 bw × bh m の全部が収まるズームとカメラの中心（W × H は論理の画面） */
 export function panoFrame(bw: number, bh: number, W: number, H: number): PanoFrame {
-  const right = panelLeftX(W) - 8;
+  const right = padsLeftX(W) - 8;
   const w = right - VIEW_PANO_LEFT;
   const h = VIEW_PANO_BOTTOM - VIEW_PANO_TOP;
   const zoom = Math.min(w / bw, h / bh);

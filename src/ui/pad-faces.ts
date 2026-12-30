@@ -4,7 +4,7 @@
 import { HALO_OUT, PAD_CALL, PAD_FAN, PAD_GUN, PAD_TORPEDO } from '../config/hud-dial-config';
 import { CALL_RELOAD, MAG_RING, PAD_COMPOSE, TUBE } from '../config/hud-pad-config';
 import { NUM_L, NUM_XL } from '../config/hud-atlas-config';
-import { INK_AMBER, INK_DIM, INK_GOLD, INK_IVORY, INK_LUME, INK_ORANGE, INK_WHITE } from '../config/hud-ink-config';
+import { INK_AMBER, INK_GOLD, INK_IVORY, INK_LUME, INK_ORANGE, INK_WHITE } from '../config/hud-ink-config';
 import { GAME_WIDTH } from '../config/game-config';
 import { wordKey } from '../assets/hud-glyphs';
 import type { HudFrame } from '../assets/hud-atlas-build';

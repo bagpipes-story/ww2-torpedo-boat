@@ -47,21 +47,6 @@ export function clockKey(t: BoatTelemetry): number {
   return t.dawn.reached ? -1 - Math.floor(t.dawn.daylightS) : Math.max(0, Math.ceil(t.timeLeftS));
 }
 
-/** 左上の時計（v0.6.2 実機 1 回目。ui/dawn-clock）の色: 夜明けの後で敵の空襲がある任務（敵の制空下・strikeEnabled）は警告色、ほかは強調色。夜明けで clockKey の符号が変わるので色もキーの変化で組み直せる */
-export function clockColor(t: BoatTelemetry): string {
-  return t.dawn.reached && t.dawn.air === DAWN_AIR_ENEMY && t.dawn.strikeEnabled ? HUD_COLOR_WARN : HUD_COLOR_STRONG;
-}
-
-/**
- * 上中央の 2 行目（中央寄せ）の倍率（v0.6.2 実機 1 回目）: 左上の時計（左端から reservePx）と左右対称に避ける幅 gameW − 2×reservePx に収める。収まれば 1。
- * 論理幅 1280 で僚艇・浅瀬の付いた空襲の行（約 1,020 px）などが時計にかかるときだけ縮む（空襲の行は幅 1,560（Safari の iPhone 15）では縮まない。
- * us_03 の砲の行は「遠い・上陸まで・沿岸砲の射界・浅瀬」が揃うと約 1,140 px で、1,560 でも約 0.98 倍・1,280 では約 16 px 相当）。文が変わったときだけ呼ぶ
- */
-export function lineFitScale(textW: number, gameW: number, reservePx: number): number {
-  const maxW = gameW - 2 * reservePx;
-  return textW > maxW && textW > 0 ? Math.max(0, maxW) / textW : 1;
-}
-
 /**
  * 夜明けに岸へ隠れる大発（v0.6.2 実機 1 回目「逃げたように見えない」）の、空襲の行の後ろ: 逃げている間は「 ・ 大発 岸へ N 隻」、
  * 逃げている大発がいなくなった直後（landedShow: 上陸の表示 BARGE_EVENT_SHOW_MS の間）は「 ・ 大発 上陸 N 隻」（N は夜明けの後に上陸した数）、ほかは ''
@@ -220,14 +205,6 @@ export function dawnResultLine(d: DawnResult, returned: boolean, cleared = false
   const dodge = shown.length > 0 ? ` ・ 転舵 ${shown.map((x) => (Number.isNaN(x) ? '—' : x.toFixed(1))).join('/')} 秒` : '';
   if (k.vip) return `夜明け後 ${s} 秒 ・ 空襲 ${k.waves} 波 ・ 爆弾 ${k.bombs} 発（自艇 ${k.bombs - k.bombsAtEscort}・僚艇 ${k.bombsAtEscort}） ・ 命中 自艇 ${k.hitsPlayer}・僚艇 ${k.hitsEscort}${dodge}${w}`;
   return `夜明け後 ${s} 秒 ・ 空襲 ${k.waves} 波 ・ 爆弾 ${k.bombs} 発 ・ 命中 ${k.hitsPlayer}${dodge}${w}`;
-}
-
-/**
- * 夜明けに退いて狙う艦がいなくなった後の HUD の 3 行目（v0.6.2 レビュー。d.shipsGone のときだけ。退いた艦があるのは retire の任務だけなので呼び名と方角は入っている）。
- * 魚雷ボタンが 0 になった理由（撃沈のときの「駆逐艦を撃沈」と同じ役目）。値が変わったときだけ ui/boat-hud が setText する
- */
-export function shipsGoneStatusJa(d: DawnTelemetry): string {
-  return `${d.forceJa}は${d.retireJa}へ去った ・ 狙う艦なし`;
 }
 
 /** 方位 deg（北 0・時計回り）の 8 方位（core/briefing の bearingJa。空襲の「東から」） */

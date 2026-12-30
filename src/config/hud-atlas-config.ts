@@ -36,4 +36,3 @@ export const HUD_WORDS = {
   flag: ['旗艦', 'Flagship', 17, true],
   squad: ['隊', 'Sq', 16, false],
 } as const satisfies Readonly<Record<string, HudWord>>;
-export type HudWordKey = keyof typeof HUD_WORDS;

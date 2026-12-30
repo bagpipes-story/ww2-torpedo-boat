@@ -1,6 +1,6 @@
 // 夜の哨戒機（jp_02）と機関の不調（jp_05）の英語（v0.11.0 S4a）: ui/patrol-lines の patrolLine・patrolStatusLine、ui/patrol-result-lines の 2 行、
 // ui/engine-lines の engineLine・engineTagJa・engineGaugeLabel・engineResultLine と同じキー・同じ分かれ・同じ色で、句は i18n/en/patrol・i18n/en/pt。
-// 呼ぶ側（ui/mission-line・ui/boat-hud・ui/engine-hud・ui/result-body-en）が isEn() ? 英語 : 日本語 で選ぶ。Phaser・DOM を読まない（tests から型検査ごと読める）。
+// 呼ぶ側（ui/mission-line・ui/result-body-en）が isEn() ? 英語 : 日本語 で選ぶ。Phaser・DOM を読まない（tests から型検査ごと読める）。
 import { HOME_COLOR_TEXT, HUD_COLOR_STRONG, HUD_COLOR_WARN, PLANE_DISTANCE_STEP_M } from '../config/hud-text-config';
 import { AS_T_FALLING, AS_T_ORBIT, AS_T_RUN } from '../core/air-strike';
 import type { BoatTelemetry } from '../core/boat-motion';
@@ -18,7 +18,7 @@ import type { HudLine } from './hud-lines';
 import { MISSION_ENGINE_EVENT, MISSION_ENGINE_FINAL, MISSION_PATROL_ATTACK, MISSION_PATROL_PASS, MISSION_PATROL_RESULT } from './mission-mode';
 import {
   PATROL_NORMAL_OFF, PATROL_NORMAL_RADAR, PATROL_NORMAL_WAKE, PATROL_PASS_HOLD, PATROL_PASS_NOW_HULL, PATROL_PASS_NOW_WAKE, PATROL_PASS_RADAR, PATROL_PASS_SWEEP, PATROL_PASS_WAKE,
-  PATROL_STATUS_DAWN, PATROL_STATUS_RADAR, PATROL_STATUS_SORTIE, PATROL_STATUS_WAKE, PATROL_STATUS_HULL, distHm, patrolNormalSub, patrolPassSub, secs,
+  distHm, patrolNormalSub, patrolPassSub, secs,
 } from './patrol-lines';
 import { PATROL_RESULT_DODGE_SHOWN } from './patrol-result-lines';
 import type { EngineResult, PatrolResult } from './result-types';
@@ -59,16 +59,6 @@ export function patrolLineEn(t: BoatTelemetry, mode: number): HudLine {
   return { text: PATROL_EN.hunt(secs(p.nextPassS), p.quietKt), color: HUD_COLOR_STRONG };
 }
 
-/** 3 行目の文と警告色か（patrolStatusLine の英語） */
-export function patrolStatusLineEn(p: PatrolTelemetry, status: number): { text: string; warn: boolean } {
-  if (status === PATROL_STATUS_SORTIE) return { text: PATROL_EN.statusSortie, warn: true };
-  if (status === PATROL_STATUS_RADAR) return { text: PATROL_EN.statusRadar, warn: true };
-  if (status === PATROL_STATUS_WAKE) return { text: PATROL_EN.statusWake(p.wakeDetectM), warn: true };
-  if (status === PATROL_STATUS_HULL) return { text: PATROL_EN.statusHull(p.nearM), warn: false };
-  if (status === PATROL_STATUS_DAWN) return { text: PATROL_EN.statusDawn, warn: true };
-  return { text: PATROL_EN.statusHidden, warn: false };
-}
-
 /** Result の 1 行目（patrolSearchResultJa の英語） */
 export function patrolSearchResultEn(r: PatrolResult): string {
   const found = r.findsVisual > 0 ? PATROL_EN.foundAfterRadar(r.findsVisual) : PATROL_EN.notFoundAfterRadar;
@@ -101,12 +91,6 @@ export function engineLineEn(t: BoatTelemetry, mode: number, key: number): Reado
 /** 米PT の行の末尾の札（engineTagJa の英語） */
 export function engineTagEn(tagKey: number): string {
   return ENGINE_EN.tags[tagKey] ?? '';
-}
-
-/** 右下の字（engineGaugeLabel の英語。key は engineStageKey） */
-export function engineGaugeLabelEn(key: number): string {
-  const st = key & STAGE_MASK;
-  return st === ENGINE_LIMP ? ENGINE_EN.gaugeLimp(key >> K_LEFT) : ENGINE_EN.gauge[st]!;
 }
 
 /** Result の 1 行（engineResultLine の英語） */

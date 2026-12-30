@@ -5,7 +5,6 @@ import { RENDER_SCALE } from '../config/game-config';
 
 export const VIEW_SHIP_TEX = 'tex-view-ship';
 export const VIEW_PLANE_TEX = 'tex-view-plane';
-export const LOCK_TEX = 'tex-lock';
 /** 印の絵の長さ（形そのもの。まわりの縁は含まない）px と、絵の枠の 1 辺 px（論理） */
 export const VIEW_TEX_LEN = 32;
 const BOX = 40;
@@ -32,14 +31,3 @@ export function ensureViewTextures(scene: Phaser.Scene): void {
   shape(scene, VIEW_PLANE_TEX, PLANE);
 }
 
-/** 錠の印（暗い丸に白い錠） */
-export function ensureLockTexture(scene: Phaser.Scene): void {
-  if (scene.textures.exists(LOCK_TEX)) return;
-  const k = RENDER_SCALE;
-  const g = scene.make.graphics({ x: 0, y: 0 }, false);
-  g.fillStyle(0x0a1220, 0.92).fillCircle(12 * k, 12 * k, 11.5 * k);
-  g.lineStyle(2 * k, 0xffe2a0, 1).beginPath().arc(12 * k, 10.4 * k, 3.2 * k, Math.PI, 0).strokePath();
-  g.fillStyle(0xffe2a0, 1).fillRoundedRect(7 * k, 10.4 * k, 10 * k, 7.6 * k, 1.5 * k);
-  g.generateTexture(LOCK_TEX, Math.ceil(24 * k), Math.ceil(24 * k));
-  g.destroy();
-}

@@ -5,7 +5,6 @@ import {
   DEBUG_DAWN_S,
   DEBUG_FUEL_ALLOTMENT_GAL,
   DEBUG_SHIP_HIT_SCALE,
-  DEPTH,
   GAME_HEIGHT,
   GAME_WIDTH,
   PROTOTYPE_MISSION_ID,
@@ -16,8 +15,6 @@ import {
   SCENE_KEYS,
 } from '../config/game-config';
 import { effectiveFuelAllotmentGal, getBoatRecord, getBoatSmokeParams, getFriendlyParams, getGameData, getPrototypeMission } from '../config/game-data';
-import { panelLayout } from '../config/hud-layout-config';
-import { PAD_CALL } from '../config/hud-dial-config';
 import { getLoadout } from '../config/loadout-data';
 import type { InputState } from '../core/input-state';
 import type { SpreadConfig } from '../core/salvo';
@@ -121,8 +118,7 @@ export class HudScene extends Phaser.Scene {
       durationS: dawnS, tubes: loadout.torpedoes, smokeTotalS: smoke?.durationS ?? 1, smokeCoolTotalS: smoke?.cooldownS ?? 1,
       identifyTotalS: t.friendlyEnabled ? (getFriendlyParams(data, mission, data.hitRateModel.world.time_scale)?.windowS ?? 5) : 5, tally: false,
     };
-    const L = panelLayout(GAME_WIDTH, { smoke: false, identify: false });
-    this.cue = new WeaponCue(this, { ...L, cue: { ...L.cue, left: GAME_WIDTH - 620, right: GAME_WIDTH - PAD_CALL.dx, bottom: PAD_CALL.y - 30 } }, t.arms.evSeq);
+    this.cue = new WeaponCue(this, t.arms.evSeq);
     this.hud = new BattleHud(this, input, {
       has: {
         torpedo: loadout.torpedoes > 0, gun: loadout.gun !== null, fan: loadout.torpedoes > 0 ? new FanChoice(this, spread, launch.salvo_spacing_deg, launch.salvo_spacing_choices_deg) : null,
