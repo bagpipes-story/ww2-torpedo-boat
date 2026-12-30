@@ -9,8 +9,8 @@ export const DIAL_X = 174;
 export const DIAL_Y = 546;
 /** 見つかり方と速さの窓: 真ん中 (x, y)・大きさ・左の辺がなぞる円（舵輪の中心から窓の真ん中へのずれの逆） */
 export const STEALTH_WINDOW = { x: 376, y: 612, w: 248, h: 104, r: 143, dx: 174 - 376, dy: 546 - 612 } as const;
-/** 見つかった時だけ窓の上に立つ札 */
-export const STATE_TAB = { x0: 330, x1: 500, y: 534, h: 40 } as const;
+/** 見つかった時だけ舵輪の右肩に立つ札（窓の上には置かない＝北東へ全速の時の自艇がそこに来る） */
+export const STATE_TAB = { x0: 162, x1: 338, y: 376, h: 38 } as const;
 /** 下の知らせの窓（任務の今する事・出来事・知らせ）: 下端・左の限り・右の余白・大きい字と小さい字 */
 export const LAMP = { bottom: 690, left: 512, right: 306, h: 60, headPx: 30, restPx: 20, padX: 22 } as const;
 /** 左上の帯 */

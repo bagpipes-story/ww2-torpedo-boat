@@ -20,6 +20,7 @@ import type { HudDrawable } from '../systems/hud-layer';
 import type { HudPen } from '../systems/hud-pen';
 import { radToDeg } from '../core/units';
 import { markerOnScreen } from './edge-marker-screen';
+import { createMarkerSlot } from './marker-field';
 import { markerHostOf, type MarkerHost } from './marker-host';
 import { viewIsPano, viewOffX, viewOffY, type MarkerCam } from './marker-view';
 import { edgeLabelBox, type MutableRect } from './pause-cluster';
@@ -66,6 +67,9 @@ export class EdgeMarker implements HudDrawable {
   private visible = false;
   /** 全景の間、物の所に立っている */
   private pinned = false;
+  private readonly slot = createMarkerSlot();
+  /** 場所を移っている間は薄く（盤の上を横切って見えない） */
+  private moveA = 1;
   private mx = 0;
   private my = 0;
   private deg = 0;
@@ -120,18 +124,24 @@ export class EdgeMarker implements HudDrawable {
     const k = this.isHome && this.host?.goHome ? 1.3 : 1;
     const digits = this.meters >= 1000 ? 4 : 3;
     const halfW = Math.max(HALF_W, this.showM ? (digits * 10.3 + 16) / 2 : 0) * k;
-    const at = this.host ? this.host.field.place(sx, sy, halfW, UP * k, (this.showM ? DOWN : UP) * k) : null;
+    const at = this.host ? this.host.field.place(sx, sy, halfW, UP * k, (this.showM ? DOWN : UP) * k, this.slot) : null;
     const nx = at ? at.x : cx + sx;
     const ny = at ? at.y : cy + sy;
     // 置き場が替わった時に跳ばない（出たばかりの印はすぐその場所に）
-    const ease = this.visible && Math.abs(nx - this.mx) + Math.abs(ny - this.my) < 260 ? 0.3 : 1;
+    const gap = Math.abs(nx - this.mx) + Math.abs(ny - this.my);
+    const ease = this.visible && gap < 260 ? 0.3 : 1;
+    this.moveA = ease === 1 ? 1 : 1 - 0.7 * Math.min(1, Math.max(0, gap - 14) / 40);
     this.mx += (nx - this.mx) * ease;
     this.my += (ny - this.my) * ease;
     this.visible = true;
   }
 
   draw(p: HudPen): void {
-    if (!this.visible || !this.f || !this.host) return;
+    if (!this.visible || !this.f || !this.host) {
+      this.slot.on = false;
+      return;
+    }
+    p.alpha = this.pinned ? 1 : this.moveA;
     const { f } = this;
     const x = this.mx;
     const y = this.my;

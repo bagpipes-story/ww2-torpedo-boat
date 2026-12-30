@@ -228,9 +228,10 @@ export class HudScene extends Phaser.Scene {
 
   private evacStatus(): void {
     const e = this.telemetry.evac;
-    const k = evacStatusKey(e);
+    const all = evacStatusKey(e);
+    const k = all - Math.min(1021, all % 1024); // 次の波の秒は窓が出す（ui/stealth-window）＝HP と「確定・波なし」だけを見る
     if (k === this.lastEvac) return;
     this.lastEvac = k;
-    this.evacText!.setText(isEn() ? evacStatusLineEn(e) : evacStatusLine(e));
+    this.evacText!.setText((isEn() ? evacStatusLineEn(e) : evacStatusLine(e)).replace(/ [・·] (次|[Nn]ext).*$/, ''));
   }
 }

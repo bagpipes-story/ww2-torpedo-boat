@@ -5,7 +5,7 @@ import { BEZEL_MID, BEZEL_R, DIAL_FACE_R, DIAL_X, DIAL_Y } from '../config/hud-d
 import { STICK_DEAD_ZONE, STICK_RADIUS } from '../config/ui-config';
 import { INK_AMBER, INK_BLUE, INK_GOLD, INK_IVORY, INK_LUME, INK_ORANGE, INK_RADAR, INK_RED, INK_SMOKE, INK_WHITE } from '../config/hud-ink-config';
 import type { HudFrame } from '../assets/hud-atlas-build';
-import { STEALTH_CLEAR, STEALTH_LIT, STEALTH_NEAR, STEALTH_SMOKE, TURN_ANY, TURN_LEFT, TURN_NONE, TURN_RIGHT, TURN_TO, ktToRing01, stealthHot, type HudView } from '../core/hud-view';
+import { STEALTH_CLEAR, STEALTH_LIT, STEALTH_NEAR, STEALTH_SMOKE, TURN_LEFT, TURN_NONE, TURN_RIGHT, TURN_TO, ktToRing01, stealthHot, type HudView } from '../core/hud-view';
 import { wrapDeg180 } from '../core/units';
 import type { HudDrawable } from '../systems/hud-layer';
 import type { HudPen } from '../systems/hud-pen';
@@ -13,17 +13,19 @@ import type { VirtualStick } from '../systems/virtual-stick';
 
 /** 途切れた輪の線の数と、線の割合 */
 const DASHES = 36;
+/** 「どちらへでも曲がれ」の弧の長さ（度） */
+const SWEEP = 62;
 const D2R = Math.PI / 180;
 
 export class HelmFace implements HudDrawable {
-  private readonly f: Record<'face' | 'bezel' | 'knob' | 'lubber' | 'pointer' | 'glow' | 'arrow' | 'home' | 'ship' | 'plane' | 'radar' | 'turn', HudFrame>;
+  private readonly f: Record<'face' | 'bezel' | 'knob' | 'lubber' | 'pointer' | 'glow' | 'arrow' | 'home' | 'ship' | 'plane' | 'radar', HudFrame>;
   t = 0;
   /** 見つかった・外れた変わり目の光（1 から 0 へ。ui/battle-hud が進める） */
   flash01 = 0;
 
   constructor(pen: HudPen, private readonly v: HudView, private readonly stick: VirtualStick) {
     const f = (n: string): HudFrame => pen.frameOf(n);
-    this.f = { face: f('face'), bezel: f('bezel'), knob: f('knob'), lubber: f('lubber'), pointer: f('pointer'), glow: f('glow'), arrow: f('arrow'), home: f('home'), ship: f('ship'), plane: f('plane'), radar: f('radar'), turn: f('turn') };
+    this.f = { face: f('face'), bezel: f('bezel'), knob: f('knob'), lubber: f('lubber'), pointer: f('pointer'), glow: f('glow'), arrow: f('arrow'), home: f('home'), ship: f('ship'), plane: f('plane'), radar: f('radar') };
   }
 
   private r(kt: number): number {
@@ -148,23 +150,31 @@ export class HelmFace implements HudDrawable {
     p.img(f, x, y, ink, 1, k);
   }
 
-  /** 曲がれ: 艇首の両脇（どちらへでも）・片側・その方位 */
+  /** 曲がれ: 縁の輪の上を、艇首から曲がる先へ流れる太い弧と矢じり（どちらへでも・片側・その方位へ）。縁の外には出さない＝画面の端で切れない */
   private turnMarks(p: HudPen): void {
     const { v } = this;
     if (v.turn === TURN_NONE) return;
-    const beat = 0.5 + 0.5 * Math.sin(this.t * 9);
-    const R = BEZEL_R.out + 24 + 4 * beat;
+    const h = v.headingDeg;
     if (v.turn === TURN_TO) {
-      const a = v.turnDeg * D2R;
-      p.arc(DIAL_X, DIAL_Y, BEZEL_R.out + 5, 9, v.turnDeg - 22, v.turnDeg + 22, INK_AMBER, 1);
-      p.img(this.f.arrow, DIAL_X + Math.sin(a) * R, DIAL_Y - Math.cos(a) * R, INK_AMBER, 1, 2, v.turnDeg);
+      const d = wrapDeg180(v.turnDeg - h);
+      this.sweep(p, h, Math.abs(d) < 14 ? Math.sign(d || 1) * 14 : d);
       return;
     }
-    for (let s = -1; s <= 1; s += 2) {
-      if (v.turn !== TURN_ANY && v.turn !== (s < 0 ? TURN_LEFT : TURN_RIGHT)) continue;
-      const d = v.headingDeg + s * (34 + 6 * beat);
-      const a = d * D2R;
-      p.imgXY(this.f.turn, DIAL_X + Math.sin(a) * R, DIAL_Y - Math.cos(a) * R, s * 1.02, 1.02, INK_AMBER, 1, d);
-    }
+    if (v.turn !== TURN_RIGHT) this.sweep(p, h, -SWEEP);
+    if (v.turn !== TURN_LEFT) this.sweep(p, h, SWEEP);
+  }
+
+  /** 艇首 h から span 度の弧。中を明るい帯が先へ流れ、先に矢じり */
+  private sweep(p: HudPen, h: number, span: number): void {
+    const s = Math.sign(span);
+    const from = h + s * 9;
+    const to = h + span;
+    p.arc(DIAL_X, DIAL_Y, BEZEL_MID, 20, from, to, 0x1a1003, 0.75);
+    p.arc(DIAL_X, DIAL_Y, BEZEL_MID, 11, from, to, INK_AMBER, 0.45, 1);
+    const k = (this.t * 1.5) % 1;
+    const at = from + (to - from) * k;
+    p.arc(DIAL_X, DIAL_Y, BEZEL_MID, 13, at, Math.abs(to - at) < 12 ? to : at + s * 12, INK_WHITE, 0, 0.75);
+    const a = (to + s * 5) * D2R;
+    p.img(this.f.arrow, DIAL_X + Math.sin(a) * BEZEL_MID, DIAL_Y - Math.cos(a) * BEZEL_MID, INK_AMBER, 1, 1.75, to + s * 95);
   }
 }

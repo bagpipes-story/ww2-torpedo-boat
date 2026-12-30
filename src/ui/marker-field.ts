@@ -14,6 +14,13 @@ const SHALLOW = 60;
 const SLIDE_RAD = (5 * Math.PI) / 180;
 const SLIDES = 7;
 
+/** 印 1 つの今の置き場（印が 1 つずつ持つ）。場所が大きく替わる時は HOLD コマ待つ＝近い 2 つの場所を行き来してちらつかない */
+export interface MarkerSlot { on: boolean; x: number; y: number; wait: number }
+export const createMarkerSlot = (): MarkerSlot => ({ on: false, x: 0, y: 0, wait: 0 });
+const JUMP = 40;
+const HOLD = 20;
+const NEAR_COS = Math.cos((38 * Math.PI) / 180);
+
 export class MarkerField {
   /** 置いた点（place の戻り。書き換えて使い回す） */
   readonly out = { x: 0, y: 0 };
@@ -47,12 +54,32 @@ export class MarkerField {
    * 画面の中心から (sx, sy) の方へ、箱（左右 halfW・上 up・下 down）の置き場を決めて覚える:
    * ① その方向の縁から少しだけ内へ ② 縁に沿って少し横へずらす（矢印は本当の方向を指したまま）③ その方向を中心の近くまでたどる。どこも空いていなければ縁
    */
-  place(sx: number, sy: number, halfW: number, up: number, down: number): { x: number; y: number } {
+  place(sx: number, sy: number, halfW: number, up: number, down: number, slot?: MarkerSlot): { x: number; y: number } {
     const base = Math.atan2(sy, sx);
     if (!this.seek(base, halfW, up, down, SHALLOW, SLIDES) && !this.seek(base, halfW, up, down, Infinity, SLIDES * 2)) this.edge(base, halfW, up, down);
     const { out } = this;
+    if (slot) {
+      const far = slot.on && Math.abs(out.x - slot.x) + Math.abs(out.y - slot.y) > JUMP;
+      if (far && slot.wait < HOLD && this.near(base, slot) && this.free(slot.x - halfW, slot.y - up, slot.x + halfW, slot.y + down)) {
+        slot.wait++;
+        out.x = slot.x;
+        out.y = slot.y;
+      } else {
+        slot.on = true;
+        slot.wait = 0;
+        slot.x = out.x;
+        slot.y = out.y;
+      }
+    }
     this.keep(out.x - halfW - 4, out.y - up - 3, out.x + halfW + 4, out.y + down + 3);
     return out;
+  }
+
+  /** 前の場所が、まだ本当の方向の側（NEAR_COS の角の内）にあるか */
+  private near(base: number, slot: MarkerSlot): boolean {
+    const dx = slot.x - this.W / 2;
+    const dy = slot.y - SCREEN_H / 2;
+    return dx * Math.cos(base) + dy * Math.sin(base) > NEAR_COS * Math.hypot(dx, dy);
   }
 
   /** その方向、だめなら左右へ少しずつ回した方向で、縁から depth px まで */

@@ -12,6 +12,8 @@ import { gunNews, quietNews } from './line-split';
 import { MISSION_BARGE_RUN, MISSION_CALL, MISSION_GUN, MISSION_NORMAL } from './mission-mode';
 import { TurnCue } from './turn-cue';
 
+/** ［任務］の行がいつも出している事（僚艇の HP） */
+const SHOWN = / [・·] (僚艇 HP|VIP boat HP) \d+/;
 const URGENT = /減速|沿岸砲！|kt 以下|[Ss]low|guns!/;
 
 export class MissionLamp {
@@ -31,7 +33,7 @@ export class MissionLamp {
     this.color = line.color;
     this.mode = mode;
     const warn = line.color === HUD_COLOR_WARN || (mode === MISSION_GUN && URGENT.test(line.text)); // 交換の間も浅瀬と沿岸砲は大きく
-    this.text = mode === MISSION_NORMAL ? quietNews(line.text) : mode === MISSION_GUN || mode === MISSION_BARGE_RUN ? gunNews(line.text) : line.text;
+    this.text = mode === MISSION_NORMAL ? quietNews(line.text) : mode === MISSION_GUN || mode === MISSION_BARGE_RUN ? gunNews(line.text) : line.text.replace(SHOWN, '');
     this.kind = lampKindOf(mode, warn, this.text);
     this.tone = mode === MISSION_CALL ? TONE_HOME : warn ? TONE_BAD : line.color === HUD_COLOR_KPI ? TONE_GOOD : TONE_PLAIN;
   }

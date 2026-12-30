@@ -1,5 +1,5 @@
 // 見つかり方と速さの窓（v0.13.20）: 舵輪の縁に付いた 1 枚の窓。上の段＝目の印と「見つかる距離」、下の段＝速力帯と kt。速さが距離を買う、を 1 目で。
-// 見つかると形・色・場所が変わる: 目が見開き、上の段が赤くなり、窓の上に赤い札が立つ（照らされていれば探照灯・照明弾の印）。煙幕の中は灰の札。値は core/hud-view から。
+// 見つかると形・色・場所が変わる: 目が見開き、上の段が赤くなり、舵輪の右肩に赤い札が立つ（照らされていれば探照灯・照明弾の印）。煙幕の中は灰の札。値は core/hud-view から。
 import { STATE_TAB, STEALTH_WINDOW } from '../config/hud-dial-config';
 import { NUM_L } from '../config/hud-atlas-config';
 import { INK_AMBER, INK_DIM, INK_IVORY, INK_LUME, INK_ORANGE, INK_RED, INK_RED_DEEP, INK_SMOKE, INK_WHITE } from '../config/hud-ink-config';
@@ -108,7 +108,7 @@ export class StealthWindow implements HudDrawable {
     const word = s === STEALTH_LIT ? this.words.lit : s === STEALTH_FLARE ? this.words.flare : smoke ? this.words.hidden : this.words.seen;
     const icon = s === STEALTH_LIT ? this.eyes.beam : s === STEALTH_FLARE ? this.eyes.flare : null;
     const w = STATE_TAB.x1 - STATE_TAB.x0;
-    const y = STATE_TAB.y + (1 - k) * 18;
+    const y = STATE_TAB.y + (1 - k) * 16;
     p.plate(this.solid, STATE_TAB.x0, y - STATE_TAB.h / 2, w, STATE_TAB.h, smoke ? 0x3a4a58 : INK_RED_DEEP, 0.96 * k);
     const iw = icon ? 38 : 0;
     const x = STATE_TAB.x0 + (w - iw - word.w) / 2;

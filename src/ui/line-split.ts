@@ -37,6 +37,15 @@ function cutNote(s: string): string[] {
   return s.length > HEAD_MAX && i > 0 && ACT_JA.test(s.slice(0, i)) ? [s.slice(0, i), s.slice(i)] : [s];
 }
 
+/** HEAD_MAX の内で、合う一番短い切れ端（無ければ -1） */
+function shortest(p: readonly string[], ok: (s: string) => boolean): number {
+  let k = -1;
+  p.forEach((s, i) => {
+    if (s.length <= HEAD_MAX && ok(s) && (k < 0 || s.length < p[k]!.length)) k = i;
+  });
+  return k;
+}
+
 /** order が真なら「する事」を大きく、偽なら先頭を大きく */
 export function splitLine(text: string, order: boolean): SplitLine {
   let p = linePieces(text);
@@ -44,13 +53,9 @@ export function splitLine(text: string, order: boolean): SplitLine {
   if (p.length <= 1) return { head: text, rest: '' };
   let k = 0;
   if (order) {
-    let best = Infinity;
-    p.forEach((s, i) => {
-      if (s.length <= HEAD_MAX && s.length < best && (ACT_JA.test(s) || ACT_EN.test(s))) {
-        best = s.length;
-        k = i;
-      }
-    });
+    k = shortest(p, (s) => ACT_JA.test(s) || ACT_EN.test(s));
+    if (k < 0) k = shortest(p, (s) => /[！!]$/.test(s)); // する事が無ければ「！」の付いた知らせ（沿岸砲！）
+    if (k < 0) k = 0;
   }
   return { head: p[k]!, rest: p.filter((_, i) => i !== k).join(' ・ ') };
 }

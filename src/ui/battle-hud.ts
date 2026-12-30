@@ -1,7 +1,7 @@
 // 戦闘の画面の組み立て（v0.13.20。「夜の計器」）: 任務（scenes/hud-scene）と殴り込み（scenes/raid-hud-scene）が同じ計器を使う。中身の値は core/hud-view に場面が書き、ここは作る・並べる・時計を進めるだけ。
 // 左の親指＝舵輪と窓、右の親指＝魚雷・機銃・技能、下の真ん中＝いま大事な 1 つの知らせ、左上＝艇の帯、画面の縁＝方向の印。絵は 1 枚の層（systems/hud-layer）、字は知らせと命中の印だけが Text。
 import type Phaser from 'phaser';
-import { DIAL_X, DIAL_Y, LAMP, PAD_CALL, PAD_FAN, PAD_GUN, PAD_SKILL, PAD_TORPEDO, STRIP } from '../config/hud-dial-config';
+import { DIAL_X, DIAL_Y, LAMP, PAD_CALL, PAD_FAN, PAD_GUN, PAD_SKILL, PAD_TORPEDO, STATE_TAB, STRIP } from '../config/hud-dial-config';
 import { CONTROL_TOGGLE_PAUSE_X, CONTROL_TOGGLE_PAUSE_Y } from '../config/control-toggle-config';
 import { DEPTH, GAME_WIDTH } from '../config/game-config';
 import { REGISTRY_KEY_AIM } from '../core/aim-view';
@@ -99,7 +99,8 @@ export class BattleHud {
     f.keep(0, 0, this.strip.signsRight + 6, STRIP.y + STRIP.h + 4);
     f.keep(0, CONTROL_TOGGLE_PAUSE_Y - 106, CONTROL_TOGGLE_PAUSE_X + 100, CONTROL_TOGGLE_PAUSE_Y + 106);
     f.keep(0, DIAL_Y - 146, DIAL_X + 146, 720);
-    f.keep(DIAL_X, this.window.tab01 > 0 ? 508 : 556, 508, 720);
+    f.keep(DIAL_X, 556, 508, 720);
+    if (this.window.tab01 > 0) f.keep(STATE_TAB.x0, STATE_TAB.y - 24, STATE_TAB.x1 + 4, STATE_TAB.y + 40);
     const spots = this.pads.spots;
     if (spots.length > 0) f.keep(W - 122, spots[spots.length - 1]!.y - 50, W, 460);
     f.keep(W - PAD_TORPEDO.dx - 84, PAD_TORPEDO.y - 84, W, 720);
