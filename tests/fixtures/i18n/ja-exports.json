@@ -43,7 +43,7 @@
    "HUD_WORDS_JA": "1e087a8599485c5b"
   },
   "config/hud-card-config.ts": {
-   "CARD_WORDS_JA": "d6683c8527dc52de"
+   "CARD_WORDS_JA": "cdd2a71b0d61f758"
   },
   "config/hunt-config.ts": {
    "BARGE_MARKER_LABEL": "ae2b908444673716",
@@ -296,6 +296,9 @@
    "RAID_CALM_JA": "2a272114ba392f02"
   },
   "entities/return-point.ts": {},
+  "pwa/load-failure.ts": {
+   "LOAD_FAILED_JA": "d1c9c3c2be1b34b5"
+  },
   "scenes/hud-scene.ts": "unimportable",
   "scenes/raid-hud-scene.ts": "unimportable",
   "scenes/result-scene.ts": "unimportable",
@@ -361,11 +364,16 @@
    "LANDING_WAIT_JA": "8024372fabb1c661"
   },
   "ui/landing-result.ts": {},
-  "ui/line-desk.ts": {},
+  "ui/line-desk.ts": {
+   "MINE_ACT_JA": "a81fbabf3afabd96"
+  },
+  "ui/line-runs.ts": {},
   "ui/line-split.ts": {
    "SEP_JA": "8e4fb115575c2a98"
   },
-  "ui/mission-desk.ts": {},
+  "ui/mission-desk.ts": {
+   "SUNK_JA": "701b806e2edc647d"
+  },
   "ui/mission-line.ts": {},
   "ui/objective-specs.ts": {},
   "ui/patrol-lines.ts": {},
@@ -378,8 +386,10 @@
   "ui/radar-lines.ts": {},
   "ui/radar-result.ts": {},
   "ui/raid-end-doc.ts": {},
+  "ui/raid-end-layout.ts": {},
   "ui/raid-lines.ts": {
-   "RAID_DOCTRINE_JA": "3870f59eaae94669"
+   "RAID_DOCTRINE_JA": "3870f59eaae94669",
+   "RAID_NO_SQUAD_JA": "c0d87c0528fe4d73"
   },
   "ui/raid-markers.ts": {},
   "ui/raid-menu-info.ts": "unimportable",
@@ -408,9 +418,7 @@
    "RESULT_POINTS_SEP_JA": "2afcd6bb0dd0b5f1"
   },
   "ui/result-wrap.ts": {},
-  "ui/sea-side.ts": {
-   "SPOTTED_JA": "3e5f45d5e7824792"
-  },
+  "ui/sea-side.ts": "unimportable",
   "ui/store-entries.ts": {},
   "ui/store-info-layout.ts": {},
   "ui/store-raid-info.ts": {},
