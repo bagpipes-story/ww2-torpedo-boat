@@ -12,6 +12,7 @@ import { pick } from '../i18n/lang';
 import type { HudLayer } from '../systems/hud-layer';
 import { seaViewOf } from '../systems/sea-watch';
 import { InfoLine } from './info-line';
+import { LINE_NONE } from './line-level';
 import { MarkerField } from './marker-field';
 import type { MarkerHost } from './marker-host';
 import { OrderPlate } from './order-plate';
@@ -67,7 +68,9 @@ export class SeaSide {
     if (sea) sea.n = n;
     line.hasTask = this.taskHalfW > 0;
     line.cardRight = this.cardRight;
-    line.update(d.line, d.kind, d.tone, dt);
+    // 夜明けの帯と空襲の予告の帯の間は、同じ事を言う上の 1 行を引っ込める（文が 4 段に積まない）
+    if (this.bannerBottom > 0) line.update('', LINE_NONE, d.tone, dt);
+    else line.update(d.line, d.kind, d.tone, dt);
     if (sea) {
       if (this.spotSeq >= 0 && sea.spotSeq !== this.spotSeq && d.act === '') plate.flash(pick(SPOTTED_JA, STAMP_EN.seen), SPOTTED_S);
       this.spotSeq = sea.spotSeq;

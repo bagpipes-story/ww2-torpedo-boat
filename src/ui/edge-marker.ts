@@ -41,9 +41,9 @@ export interface EdgeMarkerOptions {
 
 /** 「画面の内なら隠す」の余白（ui/radar-marker も同じ値で輝点を選ぶ） */
 export const HIDE_MARGIN = 40;
-/** 出る・消える・場所を替える速さ（1 フレームの寄り） */
-const FADE = 0.2;
-const EASE = 0.3;
+/** 出る・消える速さと、場所へ寄る速さ（1 秒あたり） */
+const FADE = 13;
+const EASE = 20;
 /** 帰る段の家の印の倍 */
 const LOUD_K = 1.28;
 
@@ -54,6 +54,8 @@ export class EdgeMarker implements HudDrawable {
   private readonly isHome: boolean;
   private visible = false;
   private a = 0;
+  /** 前に描いた時計 */
+  private drawnT = 0;
   /** 全景の間、物の所に立っている */
   private pinned = false;
   private readonly slot = createMarkerSlot();
@@ -61,6 +63,7 @@ export class EdgeMarker implements HudDrawable {
   private moveA = 1;
   /** 形の代わりの番号（−1 は形） */
   private num: number;
+  private movedT = 0;
   private mx = 0;
   private my = 0;
   private deg = 0;
@@ -133,8 +136,10 @@ export class EdgeMarker implements HudDrawable {
       const jump = !this.visible || this.a < 0.05 || gap > 200;
       if (jump) this.a = Math.min(this.a, 0.05); // 遠くへは滑らず、消えて出る
       this.moveA = jump ? 1 : 1 - 0.6 * Math.min(1, Math.max(0, gap - 16) / 50);
-      this.mx = jump ? nx : this.mx + (nx - this.mx) * EASE;
-      this.my = jump ? ny : this.my + (ny - this.my) * EASE;
+      const e = jump ? 1 : Math.min(1, Math.max(0, host.t - this.movedT) * EASE);
+      this.mx += (nx - this.mx) * e;
+      this.my += (ny - this.my) * e;
+      this.movedT = host.t;
     }
     this.visible = true;
   }
@@ -145,7 +150,8 @@ export class EdgeMarker implements HudDrawable {
 
   draw(p: HudPen): void {
     if (!this.f || !this.host) return;
-    this.a += ((this.visible ? 1 : 0) - this.a) * FADE;
+    this.a += ((this.visible ? 1 : 0) - this.a) * Math.min(1, Math.max(0, this.host.t - this.drawnT) * FADE);
+    this.drawnT = this.host.t;
     if (!this.visible) {
       this.slot.on = false;
       if (this.a < 0.04) {

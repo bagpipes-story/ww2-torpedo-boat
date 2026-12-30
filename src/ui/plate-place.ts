@@ -16,7 +16,7 @@ export interface PlateIn {
 /** 場所の候補: 上下（−1 上・1 下）× 左右へのずらし（0・−1・1） */
 const SIDES = [[-1, 0], [1, 0], [-1, -1], [-1, 1], [1, -1], [1, 1]] as const;
 /** 敵の船に掛かる・見越し点に掛かる・守る船に掛かる・好きな側でない・横へずらした・今の場所のひいき */
-const COST = { enemy: 1000, lead: 700, friend: 420, side: 110, shift: 90, off: 0.5, keep: 130, blocked: 5000 } as const;
+const COST = { enemy: 1000, lead: 700, friend: 420, side: 110, shift: 90, off: 0.5, keep: 60, blocked: 5000 } as const;
 
 export class PlatePlacer {
   /** 板の真ん中（論理 px）と、今の場所の番号 */
@@ -59,7 +59,7 @@ export class PlatePlacer {
     }
     if (free && k !== this.spot) {
       this.moved = true;
-      this.sinceS = this.spot < 0 ? this.sinceS : 0;
+      this.sinceS = 0;
       this.spot = k;
     }
     this.cost(v, i, this.spot);

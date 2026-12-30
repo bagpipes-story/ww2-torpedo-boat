@@ -39,7 +39,7 @@ export class TorpedoMarks {
   draw(p: HudPen, v: HudView, aim: AimView | null, px: number, t: number): void {
     if (aim?.on) this.tracks(p, aim, px);
     const { lead } = this.src;
-    if (lead?.on) this.reticle(p, lead.x, lead.y, v, px);
+    if (lead?.on && v.aboard > 0) this.reticle(p, lead.x, lead.y, v, px);
     else if (aim) aim.locked = false;
     if (lead?.on && aim) aim.locked = v.aboard > 0 && v.torpOk && leadLocked(this.src.own, lead.x, lead.y);
     this.countdown(p, this.src.news, px, t);

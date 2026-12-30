@@ -3,6 +3,7 @@
 // 眩しい白は使わない（光は金の柔らかい円と細い線だけ）。確保は作る時だけ（§7）。
 import { GAME_WIDTH } from '../config/game-config';
 import { NUM_M } from '../config/hud-atlas-config';
+import { STAMP } from '../config/hud-sea-config';
 import { INK_GOLD, INK_IVORY, INK_RED } from '../config/hud-ink-config';
 import { TARGET_BARGE, TARGET_PT, type HudTelemetry } from '../core/hud-telemetry';
 import { seaX, seaY, type SeaView } from '../core/sea-view';
@@ -136,9 +137,12 @@ export class Stamp implements HudDrawable {
     p.imgXY(this.glow, x, y, (w.w * (1.15 + 0.5 * burst) * k) / this.glow.w, (w.h * 1.4 * k) / this.glow.h, INK_GOLD, (0.14 + 0.3 * burst) * a);
     if (k === 1 && kind !== STAMP_KILL) {
       const open = Math.min(1, t / 0.24);
-      const len = (sunk ? 150 : 96) * open;
-      for (let s = -1; s <= 1; s += 2) {
-        const x0 = x + s * (w.w / 2 - 8);
+      const half = w.w / 2 - 8;
+      // 押す物の下へは伸ばさない（狭い側に両脇をそろえる。短すぎれば線は出さない）
+      const room = Math.min(x - half - STAMP.left + 24, GAME_WIDTH - STAMP.right + 24 - x - half);
+      const len = Math.min(sunk ? 150 : 96, room) * open;
+      for (let s = -1; s <= 1 && room > 40; s += 2) {
+        const x0 = x + s * half;
         p.line(x0, y + 3, x0 + s * len, y + 3, 3.2, INK_GOLD, 0.9 * a, 0);
         p.line(x0 + s * 6, y + 11, x0 + s * len * 0.6, y + 11, 2, INK_GOLD, 0.55 * a, 0);
       }

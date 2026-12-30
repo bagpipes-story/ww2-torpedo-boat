@@ -14,6 +14,18 @@ export interface Rim { readonly n: number; readonly x: Float32Array; readonly y:
 /** 舵輪・丸の角をよける余白 */
 const PAD = 8;
 
+/** 舵輪の中心から向き d（度。上が 0）へ、印の箱（数字の字まで）が舵輪に掛からない一番近い点 */
+function clearOfDial(d: number): [number, number] {
+  const { dial } = KEEP;
+  const s = Math.sin((d * Math.PI) / 180);
+  const c = -Math.cos((d * Math.PI) / 180);
+  for (let r: number = dial.r; ; r += 2) {
+    const dx = Math.max(0, r * s - PIN.half - 4);
+    const dy = Math.max(0, -(r * c + PIN.down));
+    if (Math.hypot(dx, dy) >= dial.r + 4) return [dial.x + r * s, dial.y + r * c];
+  }
+}
+
 /** 道の角の点（時計回り。左上の札の右から） */
 export function rimCorners(s: RimShape): readonly (readonly [number, number])[] {
   const { W } = s;
@@ -22,16 +34,15 @@ export function rimCorners(s: RimShape): readonly (readonly [number, number])[] 
   const out: [number, number][] = [[cx, RIM.top]];
   const colX = W - column.dx - PIN.half - PAD;
   const colTop = s.columnTop - column.half - PIN.down - 2;
-  if (colTop > RIM.top + 20) out.push([W - RIM.side, RIM.top], [W - RIM.side, colTop], [colX, colTop + 26]);
+  if (colTop > RIM.top + 20) out.push([W - RIM.side, RIM.top], [W - RIM.side, colTop], [colX, colTop]);
   else out.push([colX, RIM.top]);
   // 列の左 → 魚雷の弧の左上 → 機銃の上と左 → 下の縁
   out.push([colX, 436], [W - 204, 468], [W - gun.dx - 56, gun.y - gun.r - PIN.down], [W - gun.dx - gun.r - PIN.half - PAD, gun.y - 62], [W - gun.dx - gun.r - PIN.half - PAD, RIM.bottom]);
   const left = Math.max(dial.x + dial.r, build.x1 - 24) + PIN.half + PAD;
   out.push([left + 14, RIM.bottom], [dial.x + dial.r + PIN.half + PAD, dial.y + 30]);
   // 舵輪の右肩を回って、一時停止の塊の右 → 札の下
-  const r = dial.r + PIN.half + PAD;
-  for (let d = 80; d >= 12; d -= 17) out.push([dial.x + r * Math.sin((d * Math.PI) / 180), dial.y - r * Math.cos((d * Math.PI) / 180)]);
-  const px = pause.x + pause.r + PIN.half - 14;
+  for (let d = 80; d >= 12; d -= 17) out.push(clearOfDial(d));
+  const px = pause.x + pause.r + PIN.half;
   out.push([px, 372], [px, card.y1 + PIN.up + PAD + 26], [px + 34, card.y1 + PIN.up + PAD], [cx, card.y1 + PIN.up + PAD]);
   return out;
 }

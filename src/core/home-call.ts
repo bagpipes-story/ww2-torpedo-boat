@@ -26,7 +26,7 @@ export class HomeCall {
     }
     const to = this.leftS > 0 ? 1 : 0;
     const step = dt / HOME_CALL.fadeS;
-    this.a = to > this.a ? Math.min(1, this.a + step) : Math.max(0, this.a - step);
+    this.a = to === 1 ? Math.min(1, this.a + step) : Math.max(0, this.a - step);
     return this.a;
   }
 }

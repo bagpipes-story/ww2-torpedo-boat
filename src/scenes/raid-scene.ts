@@ -157,7 +157,7 @@ export class RaidScene extends Phaser.Scene {
     this.registry.set(REGISTRY_KEY_RAID, this.battle);
     this.registry.set(REGISTRY_KEY_RAID_CAM, this.cam);
     this.marks = new BoatMarks(this, { own: this.battle.anchor, shooters: raidSquadShooters(this.battle), ring: true, news: this.battle.strikes.t, raid: true });
-    this.watch = new SeaWatch(this, { own: this.battle.anchor, view: this.view.view, boats: false });
+    this.watch = new SeaWatch(this, { own: this.battle.anchor, view: this.view.view, boats: false, mates: raidSquadShooters(this.battle, false) });
     this.scene.launch(SCENE_KEYS.raidHud, s);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {

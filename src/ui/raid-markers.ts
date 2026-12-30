@@ -12,6 +12,7 @@ import { raidLeaderOf, raidNextSquad } from '../core/raid-manual';
 import { RAID_FLAGSHIP } from '../core/raid-types';
 import type { RaidBattle } from '../systems/raid-battle';
 import { EdgeMarker } from './edge-marker';
+import { HULL_OUT } from './hud-markers';
 import { viewOffX, viewOffY } from './marker-view';
 import { isEn } from '../i18n/lang';
 import { RAID_MARK_EN } from '../i18n/en/raid';
@@ -34,7 +35,7 @@ export class RaidMarkers {
   private callUntilS = -Infinity;
 
   constructor(scene: Phaser.Scene, private readonly b: RaidBattle, private readonly cam: RaidMarkerCam) {
-    this.flag = new EdgeMarker(scene, { sign: 'star', textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: isEn() ? RAID_MARK_EN.flagship : '旗艦', stepM: TARGET_MARKER_DISTANCE_STEP_M, roundUp: true });
+    this.flag = new EdgeMarker(scene, { sign: 'star', textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: isEn() ? RAID_MARK_EN.flagship : '旗艦', stepM: TARGET_MARKER_DISTANCE_STEP_M, roundUp: true, hideMargin: HULL_OUT });
     for (let i = 0; i < b.w.squads.length; i++) {
       const m = new EdgeMarker(scene, { sign: 'boat', num: i + 1, textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: isEn() ? RAID_MARK_EN.squad(i + 1) : `第${i + 1}隊`, stepM: HOME_MARKER_DISTANCE_STEP_M, roundUp: true, hideInPano: true }); // 全景では隊の番号（systems/raid-boats-view）で足りる
       m.showM = false;

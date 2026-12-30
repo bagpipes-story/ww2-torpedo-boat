@@ -9,13 +9,14 @@ import type { HudFrame } from '../assets/hud-atlas-build';
 import type { HudDrawable } from '../systems/hud-layer';
 import type { HudPen } from '../systems/hud-pen';
 import { LINE_EVENT, LINE_GUIDE, LINE_INFO, LINE_NONE, TONE_BAD, TONE_GOOD, TONE_HOME, TONE_PLAIN, TONE_SLOW } from './line-level';
-import { lineShape, textEm, twoRows } from './line-split';
+import { isWarning, lineShape, textEm, twoRows } from './line-split';
 
 const QUIET_S = 6;
 const EVENT_MIN_S = 1.5;
 const REDRAW_S = 0.5;
-/** 案内が沈んだ後の濃さ */
+/** 案内が沈んだ後の濃さと、［任務］の行がある任務で案内も消える秒（危ない切れ端を含む物は消さない） */
 const GUIDE_A = 0.55;
+const GUIDE_S = 16;
 
 export class InfoLine implements HudDrawable {
   private readonly text: Phaser.GameObjects.Text;
@@ -24,6 +25,9 @@ export class InfoLine implements HudDrawable {
   private tone = TONE_PLAIN;
   private want = '';
   private shape = '';
+  private ink: string = TXT_IVORY;
+  /** 危ない切れ端を含む */
+  private warns = false;
   private shownS = 0;
   private redrawS = 0;
   private a = 0;
@@ -46,7 +50,8 @@ export class InfoLine implements HudDrawable {
     const keep = this.kind === LINE_EVENT && this.shownS < EVENT_MIN_S && (k < LINE_EVENT || lineShape(want) !== this.shape) && !(k === LINE_EVENT && tone === TONE_BAD && this.tone !== TONE_BAD);
     if (!keep && (k !== this.kind || want !== this.want || tone !== this.tone)) this.change(want, k, tone);
     const old = this.shownS > QUIET_S && this.tone !== TONE_BAD;
-    const to = this.kind === LINE_NONE || (old && this.kind === LINE_INFO) ? 0 : old && this.kind === LINE_GUIDE ? GUIDE_A : 1;
+    const gone = this.kind === LINE_NONE || (old && this.kind === LINE_INFO) || (this.kind === LINE_GUIDE && this.shownS > GUIDE_S && this.hasTask && !this.warns && this.tone === TONE_PLAIN);
+    const to = gone ? 0 : old && this.kind === LINE_GUIDE ? GUIDE_A : 1;
     this.a += (to - this.a) * Math.min(1, dt * (to > this.a ? 14 : 5));
     if (Math.abs(to - this.a) < 0.02) this.a = to;
     const vis = this.a > 0;
@@ -72,7 +77,9 @@ export class InfoLine implements HudDrawable {
     this.redrawS = 0;
     this.kind = k;
     this.want = want;
-    if (tone !== this.tone || this.text.text === '') this.text.setColor(tone === TONE_BAD ? TXT_RED : tone === TONE_GOOD ? TXT_GOLD : tone === TONE_HOME ? TXT_BLUE : tone === TONE_SLOW ? TXT_AMBER : k === LINE_EVENT ? TXT_IVORY : TXT_SOFT);
+    this.warns = isWarning(want);
+    const ink = tone === TONE_BAD ? TXT_RED : tone === TONE_GOOD ? TXT_GOLD : tone === TONE_HOME ? TXT_BLUE : tone === TONE_SLOW ? TXT_AMBER : k === LINE_EVENT ? TXT_IVORY : TXT_SOFT;
+    if (ink !== this.ink) this.text.setColor((this.ink = ink));
     this.tone = tone;
     const room = GAME_WIDTH - TOP_LINE.right - (this.cardRight + TOP_LINE.left);
     const long = textEm(want) * TOP_LINE.px > room;

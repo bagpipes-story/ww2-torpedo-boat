@@ -20,7 +20,8 @@ export function stampSpot(v: SeaView, W: number, x: number, y: number, hw: numbe
     let c = k * 24 + Math.hypot(px - x - dx, py - y - dy) * 1.2;
     if (prev !== null) c += Math.hypot(px - x - prev.dx, py - y - prev.dy) * 0.6;
     if (Math.abs(v.boatX - px) < hw + 34 && Math.abs(v.boatY - py) < hh + 34) c += OWN;
-    for (let i = 0; i < v.n; i++) if (v.kind[i] !== SEA_LABEL && (v.x[i]! - x) ** 2 + (v.y[i]! - y) ** 2 > 60 * 60) c += COVER * seaCover(v, i, px, py, hw, hh);
+    // 当たった艦そのもの（爆発の点を箱の内に持つ）はよけない
+    for (let i = 0; i < v.n; i++) if (v.kind[i] !== SEA_LABEL && (Math.abs(v.x[i]! - x) > v.hw[i]! + 26 || Math.abs(v.y[i]! - y) > v.hh[i]! + 26)) c += COVER * seaCover(v, i, px, py, hw, hh);
     if (c >= best) continue;
     best = c;
     bx = px - x;

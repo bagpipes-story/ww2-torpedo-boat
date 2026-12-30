@@ -1,34 +1,119 @@
-// 端の印の置き場（ui/marker-field。v0.13.20）: 縁に居る・避ける箱と先の印に掛からない・方向が大きくずれない
+// 縁の印の通り道と置き場（ui/marker-rim・marker-field。v0.13.20）: 押す物・札・舵輪・字の行・先の印に掛からない・自艇の反対側へ回らない・縁から深く入らない・同じ向きなら動かない
 import { describe, expect, it } from 'vitest';
-import { MarkerField } from '../src/ui/marker-field';
+import { KEEP, PIN, RIM } from '../src/config/hud-sea-config';
+import { SEA_LABEL, createSeaView, pushSeaBox } from '../src/core/sea-view';
+import { MarkerField, createMarkerSlot } from '../src/ui/marker-field';
+import { buildRim } from '../src/ui/marker-rim';
 
-const W = 1344;
-const box = (x: number, y: number): [number, number, number, number] => [x - 27, y - 26, x + 27, y + 44];
-const hit = (a: readonly number[], b: readonly number[]): boolean => a[0]! < b[2]! && a[2]! > b[0]! && a[1]! < b[3]! && a[3]! > b[1]!;
+const WIDTHS = [1280, 1304, 1344, 1560];
+const HALF = 34;
+type Box = [number, number, number, number];
+const box = (x: number, y: number): Box => [x - HALF, y - PIN.up, x + HALF, y + PIN.down];
+const over = (a: Box, b: Box): boolean => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+const circleHit = (b: Box, cx: number, cy: number, r: number): boolean => Math.hypot(Math.max(b[0] - cx, 0, cx - b[2]), Math.max(b[1] - cy, 0, cy - b[3])) < r;
+/** 押す物と札（絵の大きさ）に掛かるか */
+function blocked(W: number, b: Box, cardRight: number, top: number): string {
+  if (over(b, [0, 0, cardRight, KEEP.card.y1 - 50])) return '札';
+  if (circleHit(b, 174, 546, 134)) return '舵輪';
+  if (circleHit(b, 56, 297, 32) || circleHit(b, 56, 217, 30) || circleHit(b, 56, 377, 30) || circleHit(b, 118, 257, 30) || circleHit(b, 118, 337, 30)) return '丸';
+  if (circleHit(b, W - 88, 560, 64) || circleHit(b, W - 232, 589, 56)) return '魚雷・機銃';
+  if (over(b, [W - 112, top - 44, W, 448])) return '技能';
+  return '';
+}
+/** 自艇の点（前を見越すので、針路の逆の側へ寄る） */
+const BOATS: readonly (readonly [number, number])[] = [[0, 360], [0, 545], [0, 175], [-185, 360], [185, 360], [-130, 490]];
 
-describe('MarkerField', () => {
-  it('空いていれば本当の縁に置く', () => {
-    const f = new MarkerField(W);
-    f.begin();
-    const p = f.place(0, -1000, 27, 26, 44);
-    expect(p.y).toBeCloseTo(32, 0);
-    expect(p.x).toBeCloseTo(W / 2, 0);
-  });
-  it('どの向きの 6 つの印も、固定の箱と互いに掛からない', () => {
-    const keeps = [[0, 0, 360, 94], [0, 191, 156, 403], [0, 400, 320, 720], [320, 508, 508, 720], [W - 122, 54, W, 460], [W - 172, 476, W, 720], [W - 294, 527, W, 720], [W / 2 - 56, 304, W / 2 + 56, 416]];
-    for (let a = 0; a < 360; a += 5) {
-      const f = new MarkerField(W);
-      f.begin();
-      for (const k of keeps) f.keep(k[0]!, k[1]!, k[2]!, k[3]!);
-      const done: number[][] = [];
-      for (let i = 0; i < 6; i++) {
-        const d = ((a + i * 9) * Math.PI) / 180;
-        const p = f.place(Math.cos(d) * 900, Math.sin(d) * 900, 27, 26, 44);
-        const b = box(p.x, p.y);
-        for (const k of keeps) expect(hit(b, k), `${a} ${i}`).toBe(false);
-        for (const o of done) expect(hit(b, o), `${a} ${i}`).toBe(false);
-        done.push(b);
+describe('通り道', () => {
+  it('どの幅・札の幅・技能の数でも、印の箱は押す物に掛からず画面の内', () => {
+    for (const W of WIDTHS) for (const card of [354, 440]) for (const top of [404, 304, 204, 104]) {
+      const r = buildRim({ W, cardRight: card, columnTop: top });
+      for (let i = 0; i < r.n; i++) {
+        const b = box(r.x[i]!, r.y[i]!);
+        expect(b[0] >= -2 && b[2] <= W + 2 && b[1] >= 0 && b[3] <= 720, `${W} ${card} ${top} ${r.x[i]},${r.y[i]}`).toBe(true);
+        expect(blocked(W, b, card, top), `${W} ${card} ${top} ${r.x[i]},${r.y[i]}`).toBe('');
       }
     }
+  });
+});
+
+describe('置き場', () => {
+  const field = (W: number, bx: number, by: number, text = false): MarkerField => {
+    const f = new MarkerField(W, 354, 104);
+    const sea = createSeaView();
+    sea.boatX = W / 2 + bx;
+    sea.boatY = by;
+    f.begin(sea);
+    if (text) f.keep(380, 0, W - 330, 80);
+    f.keep(f.boatX - 57, by - 57, f.boatX + 57, by + 57);
+    return f;
+  };
+  it('印は自艇から見て物のある側に出る（差は 68 度まで）・道から 84 px より内へ入らない', () => {
+    for (const W of WIDTHS) for (const [bx, by] of BOATS) for (const text of [false, true]) for (let a = 0; a < 360; a += 5) {
+      const f = field(W, bx, by, text);
+      const d = (a * Math.PI) / 180;
+      const [ux, uy] = [Math.sin(d), -Math.cos(d)];
+      const ok = f.place(f.boatX + ux * 1500, by + uy * 1500, HALF, PIN.up, PIN.down, createMarkerSlot());
+      if (!ok) continue;
+      const [px, py] = [f.out.x - f.boatX, f.out.y - by];
+      const cos = (px * ux + py * uy) / Math.hypot(px, py);
+      expect(cos, `${W} (${bx},${by}) ${a}`).toBeGreaterThanOrEqual(Math.cos((RIM.maxDeg * Math.PI) / 180) - 1e-6);
+      expect(blocked(W, box(f.out.x, f.out.y), 354, 104), `${W} (${bx},${by}) ${a}`).toBe('');
+    }
+  });
+  it('1 つ目の印（家）は字の 2 行があっても、ほぼどの向きでも出る', () => {
+    let lost = 0;
+    let all = 0;
+    for (const W of WIDTHS) for (const [bx, by] of BOATS) for (let a = 0; a < 360; a += 3) {
+      const f = field(W, bx, by, true);
+      const d = (a * Math.PI) / 180;
+      all++;
+      if (!f.place(f.boatX + Math.sin(d) * 1500, by - Math.cos(d) * 1500, HALF, PIN.up, PIN.down, createMarkerSlot())) lost++;
+    }
+    expect(lost / all).toBeLessThan(0.02);
+  });
+  it('同じ向きに 6 つ重なっても互いに掛からず、入らない物は出さない', () => {
+    for (const W of WIDTHS) for (let a = 0; a < 360; a += 10) {
+      const f = field(W, 0, 360);
+      const done: Box[] = [];
+      for (let i = 0; i < 6; i++) {
+        const d = ((a + i * 3) * Math.PI) / 180;
+        if (!f.place(W / 2 + Math.sin(d) * 1500, 360 - Math.cos(d) * 1500, HALF, PIN.up, PIN.down, createMarkerSlot())) continue;
+        const b = box(f.out.x, f.out.y);
+        for (const o of done) expect(over(b, o), `${W} ${a} ${i}`).toBe(false);
+        done.push(b);
+      }
+      expect(done.length).toBeGreaterThanOrEqual(3);
+    }
+  });
+  it('物がゆっくり動く間、印は跳ばない（前と同じずらし方をひいき）', () => {
+    const f = new MarkerField(1304, 354, 204);
+    const sea = createSeaView();
+    sea.boatX = 652;
+    sea.boatY = 500;
+    const slot = createMarkerSlot();
+    let last: [number, number] | null = null;
+    let jumps = 0;
+    for (let i = 0; i < 720; i++) {
+      f.begin(sea);
+      f.keep(400, 0, 900, 80);
+      const d = (i * 0.5 * Math.PI) / 180;
+      if (!f.place(652 + Math.sin(d) * 2000, 500 - Math.cos(d) * 2000, HALF, PIN.up, PIN.down, slot)) {
+        last = null;
+        continue;
+      }
+      if (last && Math.hypot(f.out.x - last[0], f.out.y - last[1]) > 60) jumps++;
+      last = [f.out.x, f.out.y];
+    }
+    expect(jumps).toBeLessThanOrEqual(8); // 1 周で字の行をくぐる所だけ
+  });
+  it('海の上の名札（隠れ場所の名など）をよける', () => {
+    const f = new MarkerField(1304, 354, 204);
+    const sea = createSeaView();
+    sea.boatX = 652;
+    sea.boatY = 360;
+    pushSeaBox(sea, SEA_LABEL, 652, 34, 60, 14);
+    f.begin(sea);
+    expect(f.place(652, -900, HALF, PIN.up, PIN.down, createMarkerSlot())).toBe(true);
+    expect(over(box(f.out.x, f.out.y), [592, 20, 712, 48])).toBe(false);
   });
 });

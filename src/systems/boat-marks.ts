@@ -150,7 +150,7 @@ export class BoatMarks {
       p.arc(x, y, r, (5 - 2.5 * k) * px, 0, 360, INK_RED, 0.9 * (1 - k * k));
     }
     if (this.litS > 0) this.wedge(p, x, y, px, v.litDeg, 0xffe3a8, Math.min(1, this.litS / 0.6) * 0.8, 84);
-    if (this.hurtS > 0) this.wedge(p, x, y, px, this.src.news.hurtDeg, INK_RED, Math.min(1, this.hurtS / 0.6), 62);
+    if (this.hurtS > 0) this.wedge(p, x, y, px, this.src.news.hurtDeg, INK_RED, Math.min(1, this.hurtS / 0.6), v.turn === TURN_NONE ? 62 : 92);
     if (v.turn !== TURN_NONE) this.turnMarks(p, v, x, y, px);
     else if (this.home01 > 0) this.homeWay(p, v, x, y, px);
   }

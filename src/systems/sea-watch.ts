@@ -10,6 +10,8 @@ const SCAN_S = 0.5;
 /** 生存者の群（assets/rescue-art）＝目的の物 */
 const GROUP_KEY = 'tex-survivors';
 const BOAT_KEY = 'tex-boat-';
+/** 隊の艇の箱の半分 m */
+const MATE_M = 16;
 type Img = Phaser.GameObjects.Image;
 type Txt = Phaser.GameObjects.Text;
 
@@ -20,6 +22,8 @@ export interface SeaWatchSource {
   readonly lead?: { readonly on: boolean; readonly x: number; readonly y: number } | undefined;
   /** 味方の艇も「重ねない物」に入れる（僚艇・拾いに来る艇のいる任務）。後ろに続く自分の隊の艇（jp_03・殴り込み）は入れない */
   readonly boats: boolean;
+  /** 後ろに続く自分の隊の艇（殴り込み）: 縁の印だけがよける */
+  readonly mates?: () => readonly { readonly x: number; readonly y: number }[];
 }
 
 export class SeaWatch {
@@ -78,6 +82,8 @@ export class SeaWatch {
       if (Math.abs(s.x - own.x) + Math.abs(s.y - own.y) < 6) continue; // 自艇
       this.push(this.kinds[i]!, s.x, s.y, hullHalfW(s.displayHeight * z, s.displayWidth * z * 0.6, s.angle), hullHalfH(s.displayHeight * z, s.displayWidth * z * 0.6, s.angle));
     }
+    const mates = this.src.mates?.();
+    for (let i = 0; mates && i < mates.length; i++) this.push(SEA_LABEL, mates[i]!.x, mates[i]!.y, MATE_M * z, MATE_M * z);
     for (let i = 0; i < this.labels.length; i++) {
       const s = this.labels[i]!;
       if (!s.active || !s.visible || s.alpha < 0.15 || s.width === 0) continue;

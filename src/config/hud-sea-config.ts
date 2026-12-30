@@ -4,7 +4,7 @@ export const SEA_H = 720;
 export const KEEP = {
   card: { x1: 440, y1: 145 },
   pause: { x: 56, y: 297, r: 108 },
-  dial: { x: 174, y: 546, r: 134 },
+  dial: { x: 174, y: 546, r: 138 },
   tubes: { dx: 88, y: 560, r: 84 },
   gun: { dx: 232, y: 589, r: 72 },
   column: { dx: 122, half: 50 },
@@ -13,7 +13,7 @@ export const KEEP = {
 } as const;
 
 /** 命令の板: 自艇から板の近い辺まで・板の余白・高さ（1 段・2 段）・大きい字と小さい字・小さい 1 段の行の y */
-export const PLATE = { gap: 64, gapTurn: 116, padX: 20, h1: 52, h2: 76, actPx: 31, whyPx: 20, actY: 25, whyY: 57, maxW: 500 } as const;
+export const PLATE = { gap: 64, gapTurn: 116, padX: 20, h1: 52, h2: 76, actPx: 31, whyPx: 20, actY: 25, whyY: 57, maxW: 540 } as const;
 /** 自艇がこれより上にいる時は板を下に（戻る時は少し余分に下がってから） */
 export const PLATE_FLIP_Y = { down: 235, up: 290 } as const;
 /** 板が場所を替える間は最低この秒 */
@@ -24,8 +24,8 @@ export const TOP_LINE = { y: 22, y2: 51, px: 22, rowPx: 27, left: 18, right: 146
 
 /** 端の印: 真ん中から上・下（数字つき）・下（数字なし）・左右 */
 export const PIN = { up: 28, down: 40, downBare: 27, half: 27 } as const;
-/** 印の通り道（真ん中の点）: 画面の縁から・印を縁に沿ってずらす限り px・本当の向きからの限り（度）・内へ下げる段 */
-export const RIM = { top: 34, side: 34, bottom: 660, step: 8, slidePx: 176, maxDeg: 68, dips: [0, 22, 40] } as const;
+/** 印の通り道（真ん中の点）: 画面の縁から・印を縁に沿ってずらす限り px・本当の向きからの限り（度）・内へ下げる段・上の縁だけの深い段（［任務］と知らせの 2 行の下をくぐる） */
+export const RIM = { top: 34, side: 34, bottom: 660, step: 8, slidePx: 176, maxDeg: 68, dips: [0, 22, 40], textDip: 84 } as const;
 
 /** 命中の印: 爆発の点から字の真ん中まで・押す物から離す */
 export const STAMP = { up: 104, left: 330, right: 170, top: 168, bottom: 560 } as const;

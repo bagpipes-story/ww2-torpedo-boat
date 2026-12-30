@@ -56,7 +56,12 @@ export function textEm(s: string): number {
 export const SEP_JA = ' ・ ';
 export const SEP_EN = ' · ';
 /** 切れ端をつなぐ（日本語の字があれば「 ・ 」） */
-export const joinPieces = (p: readonly string[]): string => p.join(p.some((s) => /[\u3040-\u9fff]/.test(s)) ? SEP_JA : SEP_EN);
+export function joinPieces(p: readonly string[]): string {
+  const sep = p.some((s) => /[\u3040-\u9fff]/.test(s)) ? SEP_JA : SEP_EN;
+  let out = p[0] ?? '';
+  for (let n = 1; n < p.length; n++) out += (/[！!]$/.test(p[n - 1]!) ? ' ' : sep) + p[n]!;
+  return out;
+}
 
 /** 長い 1 行を、切れ目で幅の近い 2 段に（切れ目が無ければそのまま） */
 export function twoRows(text: string): string {

@@ -16,6 +16,7 @@ import { PlatePlacer } from './plate-place';
 const REDRAW_S = 0.5;
 /** 自艇を追う柔らかさ（1 秒あたり）と、出る・消える・場所を替える速さ */
 const FOLLOW = 13;
+const TRAIL = 22;
 const IN = 16;
 const OUT = 9;
 const RED_BACK = 0x34100e;
@@ -83,9 +84,12 @@ export class OrderPlate implements HudDrawable {
         this.x = place.x;
         this.y = place.y;
       } else {
-        const k = Math.min(1, dt * FOLLOW);
-        this.x += (place.x - this.x) * k;
-        this.y += (place.y - this.y) * k;
+        // 遅れは TRAIL まで（カメラが大きく動いても自艇の上を通らない）
+        const dx = place.x - this.x;
+        const dy = place.y - this.y;
+        const k = Math.max(Math.min(1, dt * FOLLOW), 1 - TRAIL / Math.max(TRAIL, Math.hypot(dx, dy)));
+        this.x += dx * k;
+        this.y += dy * k;
       }
     } else if (this.a === 0) this.place.reset();
     this.show();
