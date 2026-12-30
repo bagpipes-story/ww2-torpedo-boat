@@ -15,6 +15,7 @@ import {
   SCENE_KEYS,
 } from '../config/game-config';
 import { effectiveFuelAllotmentGal, getBoatRecord, getBoatSmokeParams, getFriendlyParams, getGameData, getPrototypeMission } from '../config/game-data';
+import { getDawnAir } from '../config/dawn-data';
 import { getLoadout } from '../config/loadout-data';
 import type { InputState } from '../core/input-state';
 import type { SpreadConfig } from '../core/salvo';
@@ -116,7 +117,7 @@ export class HudScene extends Phaser.Scene {
     const t = this.telemetry;
     this.viewSetup = {
       durationS: dawnS, tubes: loadout.torpedoes, smokeTotalS: smoke?.durationS ?? 1, smokeCoolTotalS: smoke?.cooldownS ?? 1,
-      identifyTotalS: t.friendlyEnabled ? (getFriendlyParams(data, mission, data.hitRateModel.world.time_scale)?.windowS ?? 5) : 5, tally: false,
+      identifyTotalS: t.friendlyEnabled ? (getFriendlyParams(data, mission, data.hitRateModel.world.time_scale)?.windowS ?? 5) : 5, tally: false, fleetClears: getDawnAir(data, this.missionId).fleetGoneClears,
     };
     this.cue = new WeaponCue(this, t.arms.evSeq);
     this.hud = new BattleHud(this, input, {

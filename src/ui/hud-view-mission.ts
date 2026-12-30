@@ -33,6 +33,8 @@ export interface MissionViewSetup {
   readonly identifyTotalS: number;
   /** ［任務］の行が無く、艦を沈めるのが目的の任務（us_02・us_04・us_06・jp_06）: 左上の札に相手の艦影を出す */
   readonly tally: boolean;
+  /** 敵艦隊がいなくなれば帰投しなくても終わる任務（us_02。data の fleet_gone_clears） */
+  readonly fleetClears: boolean;
 }
 /** 空からの見え方の段（ui/patrol-lines の PATROL_STATUS_*）→ 札の段 */
 const airOf = (st: number): number => (st === PATROL_STATUS_SORTIE || st === PATROL_STATUS_DAWN ? AIR_SORTIE : st === PATROL_STATUS_RADAR ? AIR_RADAR : st === PATROL_STATUS_HULL ? AIR_HULL : st === PATROL_STATUS_HIDDEN ? AIR_HIDDEN : AIR_WAKE);
@@ -105,8 +107,12 @@ export function writeMissionView(v: HudView, t: BoatTelemetry, s: MissionViewSet
   v.identifyLeftS = t.friendlyPhase === FF_CHALLENGE ? t.friendlyLeftS : 0;
   v.identifyTotalS = s.identifyTotalS;
   v.nextSquad = t.evac.enabled ? t.evac.nextSwitch : SWITCH_NONE;
-  v.goHome = t.callFlags !== 0 && !t.fuelEmpty && !t.atHome && !t.evac.enabled; // 燃料切れの漂流では急かさない（帰れない）
+  // 燃料切れの漂流（帰れない）と、敵艦隊がいなくなって終わる 2 秒の間（帰らなくてよい）は急かさない
+  v.goHome = t.callFlags !== 0 && !t.fuelEmpty && !t.atHome && !t.evac.enabled && !(s.fleetClears && fleetOut(t));
 }
+
+/** 敵の駆逐艦と輸送船がみな沈んだか去った */
+const fleetOut = (t: BoatTelemetry): boolean => t.dawn.shipsGone || (t.destroyerSunk && (!t.transportEnabled || t.transportSunk));
 
 /** 機の「減速」を舵輪に出す近さ m。遠い機や、艦に見つかっている間（逃げる方が先）は、上の 1 行の琥珀だけ */
 export const PLANE_SLOW_M = 3000;

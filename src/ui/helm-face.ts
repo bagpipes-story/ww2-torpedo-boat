@@ -2,7 +2,7 @@
 // いちばん外の輪（見つかり方）は ui/helm-ring、縁のすぐ内の物の方位は ui/helm-marks、下に入った船と見越し点は ui/dial-sea（入っている間は面と縁を透かす）。今の速さの輪は、命令と違う間だけ出る。
 // 守る速さの上限（暴風・浅瀬・機の目）が立てば、その琥珀の輪だけ（超えていれば赤と内向きの矢印）。乗れる隊が無い夜（殴り込み）は、艇首も輪も出さない。
 // つまみは縁の輪の上に描く（切れない）。方針が舵を取っている間（殴り込み）はつまみに「自動」。曲がれの合図は縁の輪の上の流れる弧。§7: 毎フレームは 1 枚の絵の四角を積むだけ。
-import { BEZEL_MID, DIAL_FACE_R, DIAL_UNDER, DIAL_X, DIAL_Y } from '../config/hud-dial-config';
+import { BEZEL_MID, DIAL_FACE_R, DIAL_UNDER, DIAL_X, DIAL_Y, GOLD_DIM } from '../config/hud-dial-config';
 import { STICK_DEAD_ZONE, STICK_RADIUS } from '../config/ui-config';
 import { INK_AMBER, INK_BLUE, INK_GOLD, INK_IVORY, INK_LUME, INK_RED, INK_WHITE } from '../config/hud-ink-config';
 import { cardKey } from '../assets/hud-glyphs';
@@ -119,7 +119,7 @@ export class HelmFace implements HudDrawable {
     const R = this.r(v.limitKt);
     const beat = 0.5 + 0.5 * Math.sin(this.t * 9);
     if (over) p.arc(DIAL_X, DIAL_Y, R, 15, 0, 360, INK_RED, 0.18 + 0.22 * beat, undefined, true);
-    p.arc(DIAL_X, DIAL_Y, R, over ? 3.8 : 2.8, 0, 360, over ? INK_RED : INK_AMBER, over ? 1 : 0.95);
+    p.arc(DIAL_X, DIAL_Y, R, over ? 3.8 : 2.8, 0, 360, over ? INK_RED : INK_AMBER, over ? 1 : 0.95 * (1 - GOLD_DIM * v.gold01)); // 守っている間は、魚雷の盤が金の間だけ沈む
     if (!over) return;
     for (let i = 0; i < 4; i++) {
       const d = 45 + i * 90;

@@ -19,6 +19,8 @@ const REPAINT_S = 6;
 const RANGE_STEP_M = 50;
 /** 速力帯 → 札の色（帯の語と kt と、見つかっていない間の目と距離）: 全速だけ橙 */
 const BAND_INK = [INK_IVORY, INK_IVORY, INK_IVORY, INK_ORANGE] as const;
+/** 橙の数のいちばん薄い濃さ（ふだんの 0.8 では紺の上で茶色に濁る） */
+const ORANGE_A = 0.95;
 
 export class CardHero {
   private readonly eyes: { shut: HudFrame; half: HudFrame; open: HudFrame; smoke: HudFrame; plane: HudFrame; radar: HudFrame; beam: HudFrame; flare: HudFrame; rain: HudFrame };
@@ -88,7 +90,7 @@ export class CardHero {
     const calm = BAND_INK[band]!;
     const ink = hot ? (red > 0.5 ? INK_WHITE : INK_RED) : near ? INK_AMBER : smoke ? INK_SMOKE : calm;
     const beat = hot && red <= 0.5 ? 0.86 + 0.14 * Math.sin(t * 5) : 1;
-    p.img(icon, HERO.eyeX, HERO.eyeY, ink, clear ? 0.45 : hot ? beat : near || smoke ? 1 : this.rangeB.a, hot ? 1 : 0.92);
+    p.img(icon, HERO.eyeX, HERO.eyeY, ink, clear ? 0.45 : hot ? beat : near || smoke ? 1 : band === 3 ? ORANGE_A : this.rangeB.a, hot ? 1 : 0.92);
     // 敵の艦隊がみな去った（夜明け）: 題を「狙う艦なし」に（追っていた人に、もう相手がいないと分かる）
     const gone = s === STEALTH_CLEAR && v.tallyGone && !v.noBoat;
     const word = !hot ? (gone ? w.noShips : smoke ? w.hidden : flying ? w.air : w.range) : s === STEALTH_LIT ? w.lit : s === STEALTH_FLARE ? w.flare : s === STEALTH_AIR && radar ? w.air : w.seen;
@@ -103,7 +105,7 @@ export class CardHero {
     }
     const n = Math.round(v.detectM / RANGE_STEP_M) * RANGE_STEP_M;
     const inkN = hot || near ? ink : calm;
-    const a = hot || near ? 1 : this.rangeB.a;
+    const a = hot || near ? 1 : band === 3 ? ORANGE_A : this.rangeB.a;
     const r = p.num(NUM_H, n, HERO.x, HERO.numY, inkN, a);
     p.img(this.m, r + this.m.w / 2 - 1, HERO.numY + 5, inkN, 0.72 * a);
     if (v.rain) p.img(eyes.rain, Math.min(HERO.rainX, r + this.m.w + 14), HERO.numY + 1, red > 0.5 ? INK_WHITE : 0x9cc4e6, 0.95, 0.42);
@@ -123,13 +125,13 @@ export class CardHero {
     else cardDash(p, HERO.x, HERO.numY);
   }
 
-  /** 速力帯と kt（いつも同じ色）。守る上限を超えている間は琥珀（赤は見つかった時と敵だけ。超えた輪は舵輪の面が赤くなる） */
+  /** 速力帯と kt（いつも同じ色）。守る上限を超えていれば明るく、全速でなければ琥珀に（全速はもう橙＝隣に似た色を 2 つ置かない。赤は見つかった時と敵だけ。超えた輪は舵輪の面が赤くなる） */
   private speed(p: HudPen): void {
     const { v } = this;
     if (v.noBoat) return cardDash(p, HERO.speedX, HERO.numY);
-    const ink = v.over ? INK_AMBER : BAND_INK[v.band]!;
+    const ink = v.over && v.band < 3 ? INK_AMBER : BAND_INK[v.band]!;
     cardCap(p, this.bands[v.band]!, HERO.speedX, HERO.capY, ink, 1);
-    const a = v.over ? 1 : this.bandB.a;
+    const a = v.over ? 1 : v.band === 3 ? ORANGE_A : this.bandB.a;
     const r = p.num(NUM_H, Math.max(0, Math.round(v.speedKt)), HERO.speedX, HERO.numY, ink, a);
     p.img(this.kt, r + this.kt.w / 2, HERO.numY + 5, ink, 0.66 * a);
   }

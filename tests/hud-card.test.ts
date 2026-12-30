@@ -225,13 +225,13 @@ describe('艇の札の動き', () => {
       for (const b of row) if (b.name === 'flame') expect((b.x0 + b.x1) / 2 - 6, `${tag} 火`).toBeGreaterThanOrEqual(num.x1 - 1);
     }
   });
-  it('目と距離の色は速さの帯に従う（全速だけ橙）。煙・空から・相手なしでは付けない。上限を超えた速さは琥珀', () => {
+  it('目と距離の色は速さの帯に従う（全速だけ橙）。煙・空から・相手なしでは付けない。上限を超えた速さは琥珀（全速は橙のまま＝似た色を隣に置かない）', () => {
     const ink = (o: Partial<HudView>, name: string): number | undefined => drawn(o).pen.boxes.find((b) => b.name === name)?.tint;
     expect([ink({ band: 3 }, 'eyeOpen'), ink({ band: 3 }, 'num 3200'), ink({ band: 3 }, 'c-full')]).toEqual([INK_ORANGE, INK_ORANGE, INK_ORANGE]);
     expect([ink({ band: 2 }, 'eyeHalf'), ink({ band: 1 }, 'eyeShut'), ink({ band: 0 }, 'eyeShut')]).toEqual([INK_IVORY, INK_IVORY, INK_IVORY]);
     expect(ink({ band: 3, stealth: STEALTH_SMOKE }, 'num 3200')).toBe(INK_IVORY);
-    expect(ink({ band: 3, over: true }, 'c-full')).toBe(INK_AMBER);
-    expect(ink({ band: 3, over: true }, 'num 39')).toBe(INK_AMBER);
+    expect([ink({ band: 2, over: true }, 'c-cruise'), ink({ band: 2, over: true }, 'num 39')]).toEqual([INK_AMBER, INK_AMBER]);
+    expect([ink({ band: 3, over: true }, 'c-full'), ink({ band: 3, over: true }, 'num 39')]).toEqual([INK_ORANGE, INK_ORANGE]);
   });
   it('沈める相手の影は、目で見つけるまで赤くない。見つけた後は見失っても赤いまま', () => {
     const { pen, card, v } = drawn({ tally: TALLY_SHIPS, tallyOf: 2, enemyDeg: NaN }, false, 60);

@@ -27,13 +27,13 @@ import { MissionDesk } from '../src/ui/mission-desk';
 import { MISSION_NORMAL, MISSION_PT_PASS, MISSION_SHALLOWS, MISSION_STORM_WARN, MISSION_STRIKE } from '../src/ui/mission-mode';
 import { tele } from './pt-ui-kit';
 
-interface Setup { durationS: number; tubes: number; smokeTotalS: number; smokeCoolTotalS: number; identifyTotalS: number; tally: boolean }
+interface Setup { durationS: number; tubes: number; smokeTotalS: number; smokeCoolTotalS: number; identifyTotalS: number; tally: boolean; fleetClears: boolean }
 const load = async (d: string, m: string): Promise<Record<string, unknown>> => (await import(/* @vite-ignore */ ['..', 'src', d, m].join('/'))) as Record<string, unknown>;
 const { writeMissionView, PLANE_SLOW_M } = (await load('ui', 'hud-view-mission')) as unknown as { writeMissionView(v: HudView, t: BoatTelemetry, s: Setup): void; PLANE_SLOW_M: number };
 const { writeRaidView } = (await load('ui', 'hud-view-raid')) as unknown as { writeRaidView(v: HudView, b: unknown, gun: boolean): void };
 const { StrikeFeed } = (await load('systems', 'strike-feed')) as unknown as { StrikeFeed: new (w: unknown, t: HudTelemetry) => { refresh(b: BoatTelemetry): void; struck(x: number, y: number): void } };
 
-const SETUP: Setup = { durationS: 200, tubes: 4, smokeTotalS: 12, smokeCoolTotalS: 30, identifyTotalS: 5, tally: true };
+const SETUP: Setup = { durationS: 200, tubes: 4, smokeTotalS: 12, smokeCoolTotalS: 30, identifyTotalS: 5, tally: true, fleetClears: false };
 function mission(over: Partial<BoatTelemetry> = {}, h: Partial<HudTelemetry> = {}): BoatTelemetry {
   return tele({}, {
     hud: { ...createHudTelemetry(), silentKt: 10, cruiseKt: 25, maxKt: 39, ...h }, arms: createArmsTelemetry(), radar: { enabled: false, contacts: 0, blips: [] } as unknown as BoatTelemetry['radar'],
@@ -41,9 +41,8 @@ function mission(over: Partial<BoatTelemetry> = {}, h: Partial<HudTelemetry> = {
     smokeLeftS: 0, smokeCooldownS: 0, shipsTotal: 2, shipsSunk: 1, transportEnabled: true, transportSunk: false, planeWake: false, planeWakeKt: 14, atHome: false, ...over,
   });
 }
-const view = (t: BoatTelemetry): HudView => {
-  const v = createHudView();
-  writeMissionView(v, t, SETUP);
+const view = (t: BoatTelemetry, s = SETUP, v = createHudView()): HudView => {
+  writeMissionView(v, t, s);
   return v;
 };
 
@@ -90,6 +89,9 @@ describe('任務の計器の値', () => {
   });
   it('燃料切れの漂流では「帰れ」と急かさない。沈めば機銃の盤も眠る', () => {
     expect(view(mission({ callFlags: CALL_FUEL, fuelEmpty: true })).goHome).toBe(false);
+    // 敵艦隊がいなくなれば終わる任務（us_02）: みな沈んだか去った後の 2 秒も急かさない。輸送船が残っていれば急かす
+    const home = (o: Partial<BoatTelemetry>, fleetClears = true): boolean => view(mission({ callFlags: CALL_FUEL, transportEnabled: true, ...o }), { ...SETUP, fleetClears }).goHome;
+    expect([home({}), home({ destroyerSunk: true }), home({ destroyerSunk: true, transportSunk: true }), home({ destroyerSunk: true, transportSunk: true }, false)]).toEqual([true, true, false, true]);
     expect([view(mission()).gunOk, view(mission({ hp: 0 })).gunOk]).toEqual([true, false]);
   });
   it('守る速さの上限はいちばん低い物。機関の限界は巡航まで', () => {
