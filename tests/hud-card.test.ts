@@ -155,7 +155,12 @@ describe('艇の札の動き', () => {
     expect(red(0.1)).toBe(0);
     expect(red(4)).toBe(0);
     v.stealth = STEALTH_NEAR;
-    red(1);
+    red(3);
+    v.stealth = STEALTH_SEEN;
+    expect(red(0.5)).toBeGreaterThan(0.9);
+    v.stealth = STEALTH_NEAR; // 赤い間に見失われたら、すぐ消す（赤い板の上に閉じた目を残さない）
+    expect(red(0.2)).toBe(0);
+    red(7);
     v.stealth = STEALTH_SEEN;
     expect(red(0.1)).toBeGreaterThan(0.9);
   });
