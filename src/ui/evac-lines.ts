@@ -82,6 +82,9 @@ export function evacLineMode(e: EvacTelemetry): number {
   return EVL_NORMAL;
 }
 
+/** 出来事の行（沈んだ・見失った・撃墜・隠れた・決着）か: 上の 1 行は、出たばかりの 1.5 秒は譲らない（次の爆弾の板や予告の帯が重なっても、誰が沈んだかを読める） */
+export const evacIsNews = (e: EvacTelemetry): boolean => { const m = evacLineMode(e); return m === EVL_SINK || m === EVL_LOST || m === EVL_DOWN || m === EVL_HIDDEN || m === EVL_SETTLE; };
+
 /** 2 行目のキー（文が変わる値だけ。出来事の行は通し番号＝中身は出来事ごとに固定）。2^53 未満の整数 */
 export function evacLineKey(e: EvacTelemetry): number {
   const m = evacLineMode(e);

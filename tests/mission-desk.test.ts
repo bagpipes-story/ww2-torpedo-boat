@@ -7,14 +7,14 @@ import { AS_T_FALLING, AS_T_RUN } from '../src/core/air-strike';
 import type { BoatTelemetry } from '../src/core/boat-telemetry';
 import { createDawnTelemetry } from '../src/core/dawn-air';
 import { G_ENTERING, G_HAULING, G_HIDDEN, G_UNDERWAY } from '../src/core/evac-data';
-import { createEvacTelemetry } from '../src/core/evac-telemetry';
+import { EVE_DOWN, EVE_SINK, createEvacTelemetry } from '../src/core/evac-telemetry';
 import { createHudTelemetry } from '../src/core/hud-telemetry';
 import { TURN_LEFT, TURN_NONE, TURN_READY, createHudView, type HudView } from '../src/core/hud-view';
 import { SHALLOW_NONE } from '../src/core/shallows';
 import { setLang } from '../src/i18n/lang';
 import { objectiveSpecOf } from '../src/ui/objective-specs';
 import { LineBuffer } from '../src/ui/line-buffer';
-import { LINE_GUIDE, LINE_INFO, LINE_NONE } from '../src/ui/line-level';
+import { LINE_EVENT, LINE_GUIDE, LINE_INFO, LINE_NONE } from '../src/ui/line-level';
 import { MissionDesk, openingOf } from '../src/ui/mission-desk';
 import { MISSION_CALL, MISSION_EVAC, MISSION_NORMAL, MISSION_PLANE, MISSION_PT_PASS, MISSION_RESCUE_EVENT, MISSION_SHALLOWS, MISSION_STRIKE } from '../src/ui/mission-mode';
 import { tele } from './pt-ui-kit';
@@ -88,6 +88,19 @@ describe('空襲下の退避（jp_03）', () => {
         else expect([d.act, v.turn, d.line], text).toEqual(['', TURN_NONE, said]);
       }
     }
+  });
+});
+
+describe('空襲下の退避の出来事の行', () => {
+  it('沈んだ・撃墜は出来事（1.5 秒は譲らない）・引き継いだと操作中は案内', () => {
+    const at = (o: object): BoatTelemetry => mission({ evac: { ...createEvacTelemetry(6), enabled: true, phase: G_UNDERWAY, near: 0, ...o } });
+    const kindOf = (o: object): number => {
+      const { d, b, run } = mount();
+      b.setText('隊長艇 沈没！ 僚艇に乗り移った（残存 17）').setColor(HUD_COLOR_WARN);
+      run(MISSION_EVAC, 0.1, at(o));
+      return d.kind;
+    };
+    expect([kindOf({ event: EVE_SINK }), kindOf({ event: EVE_DOWN }), kindOf({})]).toEqual([LINE_EVENT, LINE_EVENT, LINE_GUIDE]);
   });
 });
 

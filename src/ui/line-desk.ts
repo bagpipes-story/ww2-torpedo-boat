@@ -38,6 +38,8 @@ interface DeskIn {
   readonly badge?: boolean;
   /** 消さずに残す案内（us_03 の狩り場の手引き。最初の大発が見えるまで） */
   readonly stay?: boolean;
+  /** 起きた事を言う行（省けばモードで決める）: 出たばかりの間は譲らない */
+  readonly news?: boolean;
 }
 export interface DeskOut {
   /** 板: する事（'' は出さない）・小さい 1 段・赤い板か・出しておく秒 */
@@ -105,7 +107,7 @@ export function deskOf(i: DeskIn, o: DeskOut): void {
   o.line = joinPieces(rest);
   const bad = warn && (!order || rest.some(isWarning)); // 板へ全部を渡した行の残りだけは、危ない切れ端が無ければふつうの色
   o.tone = mode === MISSION_CALL ? TONE_HOME : bad ? TONE_BAD : i.ink === INK_LINE_GOOD ? TONE_GOOD : i.ink === INK_LINE_OWN ? TONE_HOME : TONE_PLAIN; // 「沿岸砲！」などの切れ端は、行の中で琥珀になる（ui/line-runs）
-  o.kind = o.line === '' ? LINE_NONE : o.stay ? LINE_GUIDE : INFO.has(mode) && !warn ? LINE_INFO : GUIDE.has(mode) ? LINE_GUIDE : LINE_EVENT;
+  o.kind = o.line === '' ? LINE_NONE : i.news === true ? LINE_EVENT : o.stay ? LINE_GUIDE : INFO.has(mode) && !warn ? LINE_INFO : GUIDE.has(mode) ? LINE_GUIDE : LINE_EVENT;
 }
 
 /** 切れ端 → 板（する事・小さい 1 段）。戻りは板に入らなかった切れ端（危ない事が先） */

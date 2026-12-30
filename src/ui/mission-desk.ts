@@ -9,7 +9,7 @@ import { TURN_NONE, type HudView } from '../core/hud-view';
 import { SP_RUN } from '../core/seaplane';
 import { SUNK_EN } from '../i18n/en/hud-orders';
 import { pick } from '../i18n/lang';
-import { evacInShelterPhase } from './evac-lines';
+import { evacInShelterPhase, evacIsNews } from './evac-lines';
 import { planeOrders } from './hud-view-mission';
 import { INK_LINE_GOOD, INK_LINE_OWN, INK_LINE_PLAIN, INK_LINE_WARN, createDeskOut, deskOf, type DeskOut } from './line-desk';
 import { LINE_GUIDE, LINE_INFO, LINE_NONE, LINE_ORDER, TONE_BAD, TONE_PLAIN, TONE_SLOW } from './line-level';
@@ -103,7 +103,7 @@ export class MissionDesk {
     this.danger = danger;
     const ink = b.color === HUD_COLOR_WARN ? INK_LINE_WARN : b.color === HUD_COLOR_KPI ? INK_LINE_GOOD : b.color === HOME_COLOR_TEXT ? INK_LINE_OWN : INK_LINE_PLAIN;
     const text = mode === MISSION_EVAC && !danger && BOMB.test(b.text) ? b.text.replace(TURN_TAIL, '$1') : b.text;
-    deskOf({ mode, ink, danger, text, badge: this.badge, stay: this.stay }, out);
+    deskOf({ mode, ink, danger, text, badge: this.badge, stay: this.stay, news: mode === MISSION_EVAC && evacIsNews(t.evac) }, out);
     this.steer = wantsTurn(out.act);
     want.act = out.act;
     want.why = out.why;
