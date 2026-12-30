@@ -98,7 +98,8 @@ export class OrderPlate implements HudDrawable {
     this.on = want !== '' && sea !== null && !this.left;
     if (this.on && (want !== this.wantAct || small !== this.wantWhy || hot !== this.red || soft !== this.calm)) this.compose(want, small, hot, soft);
     this.calm01 += ((this.calm ? 1 : 0) - this.calm01) * Math.min(1, dt * CALM);
-    this.a += ((this.on ? 1 : 0) - this.a) * Math.min(1, dt * (this.on ? IN : OUT));
+    const out = this.y - this.at.h / 2 < textBottom ? OUT * 3 : OUT; // 上の行に掛かる所で去る時は、すぐ（字と字が重なって見えない）
+    this.a += ((this.on ? 1 : 0) - this.a) * Math.min(1, dt * (this.on ? IN : out));
     if (this.a < 0.03 && !this.on) this.a = 0;
     if (this.on && sea) {
       this.at.cardRight = cardRight;
