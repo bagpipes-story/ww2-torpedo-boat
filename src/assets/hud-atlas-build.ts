@@ -45,8 +45,11 @@ function iconParts(k: number): HudPart[] {
   return out;
 }
 
-/** 焼く。k は論理 1 px あたりの絵の px（game-config の RENDER_SCALE）、en は英語の語 */
-export function buildHudAtlas(k: number, en: boolean): HudAtlas {
+/** 続けて焼く部品の数（1 回の仕事が数 ms に収まるように） */
+const STEP_PARTS = 6;
+
+/** 焼く（1 回の next で部品を STEP_PARTS 個）。k は論理 1 px あたりの絵の px（game-config の RENDER_SCALE）、en は英語の語 */
+export function* hudAtlasWork(k: number, en: boolean): Generator<void, HudAtlas> {
   const parts = [...hudParts(), ...iconParts(k), ...hudGlyphs(en)].sort((a, b) => b.h - a.h);
   const spots: { p: HudPart; x: number; y: number; w: number; h: number }[] = [];
   let x = HUD_ATLAS_GAP;
@@ -69,7 +72,9 @@ export function buildHudAtlas(k: number, en: boolean): HudAtlas {
   canvas.height = Math.ceil((y + row + HUD_ATLAS_GAP) / 4) * 4;
   const c = canvas.getContext('2d')!;
   const frames = new Map<string, HudFrame>();
+  let n = 0;
   for (const s of spots) {
+    if (++n % STEP_PARTS === 0) yield;
     c.save();
     c.beginPath();
     c.rect(s.x, s.y, s.w, s.h);
@@ -81,4 +86,13 @@ export function buildHudAtlas(k: number, en: boolean): HudAtlas {
     frames.set(s.p.name, { w: s.w / k, h: s.h / k, u0: s.x / canvas.width, v0: s.y / canvas.height, u1: (s.x + s.w) / canvas.width, v1: (s.y + s.h) / canvas.height });
   }
   return { canvas, frames };
+}
+
+/** 一度に焼く */
+export function buildHudAtlas(k: number, en: boolean): HudAtlas {
+  const g = hudAtlasWork(k, en);
+  for (;;) {
+    const r = g.next();
+    if (r.done) return r.value;
+  }
 }

@@ -5,6 +5,7 @@ import type Phaser from 'phaser';
 import { artBudgetMs } from '../config/fx-queue-config';
 import { DEBUG_ENABLED } from '../config/game-config';
 import { fireArtWork, hasFireArt } from './fire-atlas';
+import { hasHudArt, hudArtWork } from './hud-atlas';
 import { ensureMenuSeaArt } from './raid-menu-sea-art';
 import { finishRelief, stepRelief } from './relief-queue';
 import { hasShipDamageArt, shipDamageWork } from './ship-damage-art';
@@ -19,6 +20,7 @@ interface ArtPart {
   work(game: Phaser.Game): Generator<void>;
 }
 const PARTS: readonly ArtPart[] = [
+  { has: hasHudArt, work: hudArtWork }, // 戦闘の計器の 1 枚（v0.13.20）
   { has: hasWaterArt, work: waterArtWork },
   { has: hasFireArt, work: fireArtWork },
   { has: hasShipDamageArt, work: shipDamageWork },
