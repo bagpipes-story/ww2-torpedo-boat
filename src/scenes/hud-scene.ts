@@ -70,8 +70,9 @@ export class HudScene extends Phaser.Scene {
   /** 自艇の航跡（v0.13.12。一時停止の海図だけが読む）と、帰投地点（自艇の位置を出す） */
   track = new TrackLog(TRACK_POINTS, TRACK_STEP_M, TRACK_JUMP_M);
   private home = { x: 0, y: 0 };
-  /** 見た命中の回（縁の印を光らせる） */
+  /** 見た命中の回（縁の印を光らせる）と、自艇が沈んだ */
   private hitSeen = 0;
+  private sunk = false;
   /** Mission が launch で渡す Sortie の任務（v0.4.0） */
   private missionId: string = PROTOTYPE_MISSION_ID;
   /** 難易度ハード（v0.4.5。出撃から） */
@@ -90,6 +91,7 @@ export class HudScene extends Phaser.Scene {
     this.hard = isSortie(data) ? data.hard : false;
     this.historical = isSortie(data) ? data.historical : false;
     this.sortie = isSortie(data) ? data : null;
+    this.sunk = false;
   }
 
   create(): void {
@@ -189,6 +191,12 @@ export class HudScene extends Phaser.Scene {
     this.desk!.homeShown = this.markers?.homeShown ?? true;
     this.desk!.update(this.line!.mode, t, hud.view, dt);
     writeMissionHints(hud.pads.hints, t);
+    if (t.hp <= 0 && !t.evac.enabled && !this.sunk) {
+      // 沈んだ瞬間: 押しかけの魚雷・機銃と舵を放す（沈む艇から撃つ線と本数が伸び続けない）
+      this.sunk = true;
+      hud.pads.cancel();
+      hud.stick.cancel();
+    }
     hud.update(dt);
     const { sea } = hud;
     if (this.objectiveLine) {

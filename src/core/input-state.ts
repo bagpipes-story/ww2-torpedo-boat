@@ -66,7 +66,7 @@ export function resetInput(s: InputState): void {
   s.switchTap = false;
 }
 
-/** 乗っている隊が沈んで次の隊へ移る時（殴り込み）: 前の隊に命じていた物を持って行かない＝次の隊は方針のまま走る。舵輪に指が乗っていれば、その指が次の隊も操る（機銃も続ける） */
+/** 乗っている隊が沈んだか［切替］で次の隊へ移る時・方針へ返す時（殴り込み）: 前の隊に命じていた物を持って行かない＝次の隊は方針のまま走る。舵輪に指が乗っていれば、その指が次の隊も操る（機銃も続ける） */
 export function releaseLostSquad(s: InputState): void {
   releaseHeldHelm(s);
   if (!s.stickActive) s.gunHeld = false;

@@ -33,6 +33,7 @@ export class PadCues {
   private owed = false;
   private quietS: number = CUES.callGapS;
   private swapWaitS = 0;
+  private swapSquad = -2;
   private squad = -2;
 
   /** 煙幕・［切替］の拍 0〜1 */
@@ -79,8 +80,12 @@ export class PadCues {
     this.wasLit = lit;
   }
 
-  /** 乗っている隊が隠れて、外にまだ隊がある: ［切替］を 3 拍、8 秒おきに */
+  /** 乗っている隊が隠れて、外にまだ隊がある: ［切替］を 3 拍、8 秒おきに（乗り換えたら数え直す） */
   private swap(dt: number, v: HudView, want: boolean): void {
+    if (v.squadNo !== this.swapSquad) { // 乗り換えた先がもう隠れた隊なら、待たずにまた呼ぶ
+      this.swapSquad = v.squadNo;
+      this.swapS = this.swapWaitS = 0;
+    }
     if (!want || v.nextSquad === SWITCH_NONE) {
       this.swapS = this.swapWaitS = 0;
       return;

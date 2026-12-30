@@ -149,15 +149,13 @@ export class BattleHud {
     this.toggles.refresh(dt);
     this.pause.button.tick(dt * 1000);
     if (view.squadNo !== this.squadSeen) {
-      // 乗っている隊が替わった（沈んで次の隊へ移った時も）: 前の隊で押し始めた魚雷は捨てる。機銃は、世界の側が放した時（systems/raid-battle）だけ盤も戻す
-      if (this.squadSeen !== -2) {
-        this.pads.torpedo?.cancel();
-        if (!this.input.gunHeld) this.pads.gun?.cancel();
-      }
+      // 乗っている隊が替わった（沈んで次の隊へ移った時も）: 前の隊で押し始めた魚雷は捨てる
+      if (this.squadSeen !== -2) this.pads.torpedo?.cancel();
       this.squadSeen = view.squadNo;
       this.stick.dropHold();
     }
     if (this.input.switchTap) this.stick.dropHold(); // 乗り換えで舵を持ち越さない（新しい隊がいきなり人の操縦になる）
+    if (!this.input.gunHeld && this.pads.gun?.pressed) this.pads.gun.cancel(); // 世界の側が機銃を放した（乗り換え・沈没。systems/raid-battle）: 盤も戻す
     this.pads.update(dt);
     view.gold01 = this.pads.cues.gold01; // 金の間はほかの琥珀の輪を沈める（ui/helm-ring・systems/boat-marks）
     this.helm.tick(dt);

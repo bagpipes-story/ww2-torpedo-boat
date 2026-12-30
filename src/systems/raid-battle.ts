@@ -121,6 +121,7 @@ export class RaidBattle {
   /** ［切替］: 次の乗れる隊へ。ほかに無ければ乗っている隊を方針に戻すだけ */
   private switchSquad(): void {
     const w = this.w;
+    releaseLostSquad(this.input); // 機銃を押したままの乗り換え: 命じる針路の無い次の隊を方針から引き抜かない（その場で止まる）
     const next = raidNextSquad(w, this.boarded);
     if (next >= 0 && next !== this.boarded) this.board(next);
     else if (next >= 0 && w.squads[next]!.manual) {

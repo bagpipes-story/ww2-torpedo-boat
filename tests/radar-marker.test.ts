@@ -46,7 +46,7 @@ describe('選び方（pickRadarEdgeBlip）', () => {
   });
   it('画面の内の判定は ui/edge-marker と同じ写し（カメラの本当の真ん中・ズーム・markerOnScreen）・毎フレームの本体に確保なし・平方根なし', () => {
     const src = code('src/ui/radar-marker-pick.ts');
-    expect(src).toContain('if (markerOnScreen((dx - ox) * zoom, (dy + oy) * zoom, v.cx, v.cy, v.topMargin, v.sideMargin)) continue;');
+    expect(src).toContain('if (markerOnScreen((dx - ox) * zoom, (dy + oy) * zoom, v.cx + sideSeenPx((dy + oy) * zoom), v.cy, v.topMargin, v.sideMargin)) continue;');
     const em = code('src/ui/edge-marker.ts');
     expect(em).toContain('const sx = (dx - viewOffX(t)) * t.cameraZoom;');
     expect(em).toContain('const sy = (dy - viewOffY(t)) * t.cameraZoom;');

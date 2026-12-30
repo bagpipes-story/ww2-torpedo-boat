@@ -2,7 +2,8 @@
 // 論理 1560 × 720（iPhone 15 の横）の中心 (780, 360)、輸送隊と隼艇の矢印の上端の余白 293 px（ui/hud-markers の CONVOY_MARKER_TOP_MARGIN）。配線（隼艇だけ hideMargin 0 と drawn）はソースで見る。
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { markerOnScreen } from '../src/ui/edge-marker-screen';
+import { SCREEN_BLEED } from '../src/config/screen-bleed';
+import { markerOnScreen, sideSeenPx } from '../src/ui/edge-marker-screen';
 
 const CX = 780;
 const CY = 360;
@@ -40,12 +41,23 @@ describe('markerOnScreen（ui/edge-marker-screen）', () => {
       }
     }
   });
+  it('左右の余りの海に見えている物には出さない。角の丸みと、真ん中の切り欠きの下は「見えている」に数えない（余りの無い画面は 0）', () => {
+    expect([sideSeenPx(0), sideSeenPx(300)]).toEqual([0, 0]);
+    try {
+      SCREEN_BLEED.x = 129; // iPhone 15 のホーム画面のアプリ
+      expect([sideSeenPx(0), sideSeenPx(-159), sideSeenPx(161), sideSeenPx(-300)]).toEqual([37, 37, 99, 99]);
+      SCREEN_BLEED.x = 80;
+      expect([sideSeenPx(0), sideSeenPx(300)]).toEqual([0, 50]);
+    } finally {
+      SCREEN_BLEED.x = 0;
+    }
+  });
   it('配線: edge-marker は drawn のときだけ画面の内で隠す（既定 true）。余白は印ごと（v0.13.20: 敵も味方も、艦は船体の真ん中が外へ 40 px 出てから・小さい艇と機は 6 px 出てから・隼艇は縁・輪の付いた物と岸は 40 px 内）', () => {
     const strip = (code: string): string => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
     const em = strip(readFileSync('src/ui/edge-marker.ts', 'utf8'));
     expect(em).toContain('refresh(dx: number, dy: number, show: boolean, t: MarkerCam, distM?: number, drawn = true): void {'); // 写しはカメラの本当の真ん中から＝ui/marker-view
     expect(em).toContain('const hide = (this.opts.hideMargin ?? HIDE_MARGIN) + (this.visible ? HIDE_KEEP : 0);');
-    expect(em).toContain('if (drawn && markerOnScreen(sx, sy, cx, cy, hide, hide, hide)) {');
+    expect(em).toContain('if (drawn && markerOnScreen(sx, sy, cx + sideSeenPx(sy), cy, hide, hide, hide)) {');
     const hud = strip(readFileSync('src/ui/hud-markers.ts', 'utf8'));
     expect(hud.match(/hideMargin: [^}]*/g)?.map((s) => s.trim())).toEqual([ // 敵・機・大発・隼艇・輸送船へ向かう PT・輸送船（帰投・岸・中継は既定）
       'hideMargin: mission.ptBoats || guns ? SMALL_OUT : HULL_OUT', 'hideMargin: SMALL_OUT', 'hideMargin: SMALL_OUT', 'hideMargin: 0', 'hideMargin: SMALL_OUT', 'hideMargin: HULL_OUT']);

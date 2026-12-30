@@ -1,6 +1,15 @@
 // 画面の端の矢印（ui/edge-marker）の「目標が画面の内なら隠す」の判定（v0.6.6 レビュー ux:ux-1 で edge-marker から出した。Phaser 非依存・確保なし）。
 // 今の矢印は上を topMargin（HUD と左上のバーの分）・左右と下を TARGET_MARKER_MARGIN の内だけ「画面の内」とみる。隼艇の矢印の topMargin は輸送隊の矢印と同じ 293 px で、
 // 画面の上 4 割に見えている隼艇まで「画面の外」になり、矢印が画面の中ほど（自艇の下）に出た。hideMargin を渡す矢印（隼艇の 0）はその余白を全辺に使う（クランプの縁は変えない）。
+// v0.13.20: 海は左右の余り（config/screen-bleed）にも描いているので、そこに見えている物にも印を重ねない（sideSeenPx）。
+import { SCREEN_BLEED } from '../config/screen-bleed';
+
+/** 余りのうち見えない所 px（本当の画面の縁から）: 角の丸み・真ん中の切り欠き（カメラの島）と、その高さの半分 */
+const HIDDEN = { round: 30, notch: 92, notchHalfH: 160 } as const;
+/** 真ん中からの高さ sy の所で、論理画面の縁の外へさらに見えている px（余りの無い画面は 0） */
+export function sideSeenPx(sy: number): number {
+  return Math.max(0, SCREEN_BLEED.x - (Math.abs(sy) < HIDDEN.notchHalfH ? HIDDEN.notch : HIDDEN.round));
+}
 
 /**
  * 目標の論理画面の点（画面の中心 cx, cy からの sx, sy px）が画面の内か。hideMargin を省くと今の縁（上 topMargin・左右と下 sideMargin）、渡すと全辺その余白（0 なら本当の画面の矩形）

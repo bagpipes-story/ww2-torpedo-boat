@@ -1,6 +1,6 @@
 // 画面の縁の印（docs/02 §6.5・§6.7）: 画面の外の物の向きと距離。v0.13.20 から絵は HUD の 1 枚の絵（丸い台・形＝種類ごと・数字）で描き、置き場は ui/marker-field
 // （自艇から物の方へ伸ばした線が、押す物のすぐ外の通り道に当たる所。空いた所が無ければ出さない）。字（Text）は作らない＝名の代わりに形、数字は印の色（敵の赤・家と味方の青・レーダーの緑）。
-// 目標の点の写しはカメラの本当の真ん中から（ui/marker-view）＝画面に写っている物には出さない。境で出たり消えたりしないよう、出ている間は少し内へ入るまで残す（HIDE_KEEP）。全景の間は縁でなく物の所に立てる。
+// 目標の点の写しはカメラの本当の真ん中から（ui/marker-view）＝画面に写っている物（左右の余りの海も）には出さない。境で出たり消えたりしないよう、出ている間は少し内へ入るまで残す（HIDE_KEEP）。全景の間は縁でなく物の所に立てる。
 // 魚雷が走っている間、狙った艦が画面の外なら距離の代わりに着くまでの秒を金で（runS）。その艦に当たった瞬間は印が金に光る（flash）。砲台は撃った時に矢印が膨らむ（setArrowScale。ui/rescue-markers）。
 import type Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, TEXTURE_KEYS } from '../config/game-config';
@@ -12,7 +12,7 @@ import type { HudFrame } from '../assets/hud-atlas-build';
 import type { HudDrawable } from '../systems/hud-layer';
 import type { HudPen } from '../systems/hud-pen';
 import { radToDeg } from '../core/units';
-import { markerOnScreen } from './edge-marker-screen';
+import { markerOnScreen, sideSeenPx } from './edge-marker-screen';
 import { createMarkerSlot } from './marker-field';
 import { markerHostOf, type MarkerHost } from './marker-host';
 import { viewIsPano, viewOffX, viewOffY, type MarkerCam } from './marker-view';
@@ -133,7 +133,7 @@ export class EdgeMarker implements HudDrawable {
       return;
     }
     const hide = (this.opts.hideMargin ?? HIDE_MARGIN) + (this.visible ? HIDE_KEEP : 0);
-    if (drawn && markerOnScreen(sx, sy, cx, cy, hide, hide, hide)) {
+    if (drawn && markerOnScreen(sx, sy, cx + sideSeenPx(sy), cy, hide, hide, hide)) {
       this.visible = false;
       return;
     }

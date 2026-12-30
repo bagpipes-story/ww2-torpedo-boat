@@ -5,7 +5,7 @@
 import type { CameraView } from '../config/view-config';
 import type { RadarTelemetry } from '../core/boat-telemetry';
 import { degToRad } from '../core/units';
-import { markerOnScreen } from './edge-marker-screen';
+import { markerOnScreen, sideSeenPx } from './edge-marker-screen';
 
 /** 画面の写し（ui/edge-marker の refresh と同じ値: 論理画面の中心・上の余白・左右と下の余白・カメラの見越し m） */
 export interface RadarPickScreen {
@@ -45,7 +45,7 @@ export function pickRadarEdgeBlip(
     const d2 = dx * dx + dy * dy;
     if (!(d2 > eyeRange2) || !(d2 < out.d2)) continue;
     if ((dx - seenDx) * (dx - seenDx) + (dy - seenDy) * (dy - seenDy) <= same2) continue; // 赤い印の艦の古い輝点（見えていなければ NaN で比べは偽）
-    if (markerOnScreen((dx - ox) * zoom, (dy + oy) * zoom, v.cx, v.cy, v.topMargin, v.sideMargin)) continue;
+    if (markerOnScreen((dx - ox) * zoom, (dy + oy) * zoom, v.cx + sideSeenPx((dy + oy) * zoom), v.cy, v.topMargin, v.sideMargin)) continue;
     out.dx = dx;
     out.dy = dy;
     out.d2 = d2;

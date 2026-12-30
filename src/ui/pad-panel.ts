@@ -145,8 +145,9 @@ export class PadPanel {
     const { view, input, torpedo, aim } = this;
     for (let i = 0; i < this.buttons.length; i++) this.buttons[i]!.tick(dtS * 1000);
     if (torpedo) {
-      aim.on = torpedo.pressed && this.aimed && torpedo.heldS >= PAD_FEEL.aimS;
-      aim.count = torpedo.pressed && this.aimed ? salvoCountForHold(torpedo.heldS, this.spread, view.aboard) : 0;
+      const live = torpedo.pressed && this.aimed && view.torpOk; // 押している間に撃てなくなれば（沈んだ・帰投した）線も本数も引く
+      aim.on = live && torpedo.heldS >= PAD_FEEL.aimS;
+      aim.count = live ? salvoCountForHold(torpedo.heldS, this.spread, view.aboard) : 0;
       aim.spacingDeg = this.spread.spacingDeg;
     }
     this.cues.step(dtS, view, aim, this.hints);

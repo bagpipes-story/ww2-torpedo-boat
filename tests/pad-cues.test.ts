@@ -181,6 +181,12 @@ describe('［切替］の呼びかけと任務の事情（ui/pad-hints）', () =
       up = c.swap01 > 0.5;
     }
     expect(n).toBe(CUES.beats * 2);
+    // 乗り換えた先ももう隠れていた: 8 秒を待たずに、すぐまた呼ぶ
+    for (let t = 0; t < 3; t += DT) c.step(DT, v, aim, h);
+    expect(c.swapS).toBe(0);
+    const next = ready({ squadNo: 5, nextSquad: 2 });
+    c.step(DT, next, aim, h);
+    expect(c.swapS).toBeGreaterThan(CUES.callS - 0.1);
     h.swap = false;
     c.step(DT, v, aim, h);
     expect(c.swap01).toBe(0);

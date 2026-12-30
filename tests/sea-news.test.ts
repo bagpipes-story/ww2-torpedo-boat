@@ -12,7 +12,7 @@ import { createRaidWorld } from '../src/core/raid-world';
 import { setLang } from '../src/i18n/lang';
 import { buildRaidSetup, raidForceOf } from '../src/systems/raid-setup';
 import { RaidStrikeFeed } from '../src/systems/raid-strike-feed';
-import { LINE_GUIDE, LINE_NONE, TONE_BAD } from '../src/ui/line-level';
+import { LINE_GUIDE, LINE_NONE, LINE_URGENT, TONE_BAD } from '../src/ui/line-level';
 import { RaidDesk } from '../src/ui/raid-desk';
 
 /** systems/strike-feed は世界の型（DOM の型を辿る）を import するので動的に読む（tests/raid-night-fittings と同じ） */
@@ -135,11 +135,13 @@ describe('殴り込みの知らせ（ui/raid-desk）', () => {
       run(5);
       pushRaidEvent(log, RAID_EV_BOAT_SUNK, 0, 1, 5);
       run(2);
+      const was = d.line;
       pushRaidEvent(log, RAID_EV_BOAT_SUNK, 0, 0, 7);
       run(DT * 2);
+      expect(d.line).toBe(was); // 沈没だけの行は、次の隊の画面で読ませない
       pushRaidEvent(log, RAID_EV_BOARD, 1, 0, 7); // 乗り換えは次のフレームに来る
       run(DT);
-      expect([d.line, d.tone]).toEqual([want, TONE_BAD]); // 悪い知らせ＝頭の切れ端が琥珀（ui/line-runs）
+      expect([d.line, d.kind, d.tone]).toEqual([want, LINE_URGENT, TONE_BAD]); // 悪い知らせ＝頭の切れ端が琥珀（ui/line-runs）
       run(3);
       expect(d.line).toBe(want);
       run(4);
@@ -148,6 +150,25 @@ describe('殴り込みの知らせ（ui/raid-desk）', () => {
       expect(d.line).toContain(lang === 'ja' ? '第 3 隊に乗った' : '3');
       expect(d.line).not.toContain(lang === 'ja' ? '全滅' : 'lost');
     }
+  });
+  it('行が空いていても、沈没だけの行を先に出さない。乗り換えが無ければ 0.1 秒で出す。乗っていない隊の全滅は、乗り換えとつながない', () => {
+    const { log, d, run } = mount();
+    pushRaidEvent(log, RAID_EV_BOARD, 0, 0, 0);
+    run(9);
+    expect(d.line).toBe('');
+    pushRaidEvent(log, RAID_EV_BOAT_SUNK, 0, 0, 9);
+    run(DT);
+    expect(d.line).toBe('');
+    run(0.15);
+    expect(d.line).toContain('残り 0 隻');
+    run(9);
+    pushRaidEvent(log, RAID_EV_BOAT_SUNK, 2, 0, 19);
+    run(DT);
+    expect(d.line).toContain('第 3 隊');
+    pushRaidEvent(log, RAID_EV_BOARD, 1, 0, 19);
+    run(2);
+    expect(d.line).toContain('第 2 隊に乗った');
+    expect(d.line).not.toContain('全滅');
   });
   it('乗れる隊がもう無い間は、その事をいつも出しておく。知らせが来ればそちらを、済めば戻る', () => {
     for (const [lang, want] of [['ja', '乗れる隊なし ・ 味方の艦が戦闘中'], ['en', 'No squad to board · Friendly ships fighting on']] as const) {

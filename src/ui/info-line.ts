@@ -1,5 +1,5 @@
 // 上の 1 行（v0.13.20）: 出来事と案内を、［任務］の行の下（その行の無い任務では、その場所）に 20 px で。板は無し＝字のうしろの柔らかい暗がりだけ。危ない切れ端は先頭に琥珀・ほかは柔らかい白・区切りは細い線（ui/line-runs）。
-// 決め: 出たばかりの出来事は 1.5 秒は譲らない・知らせは 6 秒で消える・いつもの案内は 6 秒で薄くなって残る・危ない切れ端のある行と、帰投の印が出ていない間の呼びかけ（bright）は薄くしない。長い文は 2 段に、それでも長ければ縮める（字は捨てない）。
+// 決め: 出たばかりの出来事は 1.5 秒は譲らない（画面が別の隊へ動いた訳だけは待たない）・知らせは 6 秒で消える・いつもの案内は 6 秒で薄くなって残る・危ない切れ端のある行と、帰投の印が出ていない間の呼びかけ（bright）は薄くしない。長い文は 2 段に、それでも長ければ縮める（字は捨てない）。
 import type Phaser from 'phaser';
 import { DEPTH, GAME_WIDTH } from '../config/game-config';
 import { TOP_LINE } from '../config/hud-sea-config';
@@ -7,7 +7,7 @@ import { TXT_SOFT } from '../config/hud-ink-config';
 import type { HudFrame } from '../assets/hud-atlas-build';
 import type { HudDrawable } from '../systems/hud-layer';
 import type { HudPen } from '../systems/hud-pen';
-import { LINE_EVENT, LINE_GUIDE, LINE_INFO, LINE_NONE, TONE_BAD, TONE_PLAIN } from './line-level';
+import { LINE_EVENT, LINE_GUIDE, LINE_INFO, LINE_NONE, LINE_URGENT, TONE_BAD, TONE_PLAIN } from './line-level';
 import { infoRuns, layoutRuns, runsText } from './line-runs';
 import { SEP_JA, SEP_EN, isAlarm, isWarning, lineShape } from './line-split';
 import { RichText } from './rich-text';
@@ -45,8 +45,8 @@ export class InfoLine implements HudDrawable {
   update(want: string, kind: number, tone: number, dt: number, stay = false, bright = false): void {
     this.shownS += dt;
     this.redrawS += dt;
-    const k = want === '' ? LINE_NONE : kind;
-    const keep = this.kind === LINE_EVENT && this.shownS < EVENT_MIN_S && (k < LINE_EVENT || lineShape(want) !== this.shape) && !(k === LINE_EVENT && tone === TONE_BAD && this.tone !== TONE_BAD);
+    const k = want === '' ? LINE_NONE : Math.min(kind, LINE_EVENT);
+    const keep = kind !== LINE_URGENT && this.kind === LINE_EVENT && this.shownS < EVENT_MIN_S && (k < LINE_EVENT || lineShape(want) !== this.shape) && !(k === LINE_EVENT && tone === TONE_BAD && this.tone !== TONE_BAD);
     if (!keep && (k !== this.kind || want !== this.want || tone !== this.tone)) this.change(want, k, tone);
     const old = this.shownS > QUIET_S && this.tone !== TONE_BAD;
     const gone = this.kind === LINE_NONE || (old && this.kind === LINE_INFO) || (this.kind === LINE_GUIDE && this.shownS > GUIDE_S && this.hasTask && !this.warns && !stay && this.tone === TONE_PLAIN);

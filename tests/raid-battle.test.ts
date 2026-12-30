@@ -177,6 +177,29 @@ describe('乗り換えの規則（設計の既定）', () => {
     }
   });
 
+  it('機銃を押したまま［切替］: 舵輪に指が無ければ機銃を放し、次の隊は方針のまま走り続ける。最後の 1 隊を方針へ返す時も同じ。舵輪に指があれば撃ち続ける', () => {
+    for (const steer of [false, true]) {
+      const input = createInputState();
+      const b = new RaidBattle(RAID_SETUP, raidForceOf(3, 0, 'auto'), 2, input);
+      run(b, 600);
+      input.gunHeld = true;
+      input.stickActive = steer;
+      if (steer) Object.assign(input, { headingDeg: 90, speed01: 1 });
+      run(b, 10);
+      input.switchTap = true;
+      run(b, 120);
+      expect([b.boarded, b.w.squads[1]!.manual, input.gunHeld]).toEqual([1, steer, steer]);
+    }
+    const input = createInputState();
+    const b = new RaidBattle(RAID_SETUP, raidForceOf(1, 0, 'auto'), 2, input);
+    input.gunHeld = true;
+    run(b, 10);
+    expect(b.w.squads[0]!.manual).toBe(true);
+    input.switchTap = true;
+    run(b, 10);
+    expect([b.w.squads[0]!.manual, input.gunHeld]).toEqual([false, false]);
+  });
+
   it('倍速: 1 フレームに世界の 1 回分を 2 回（固定ステップの幅は同じ）', () => {
     const input = createInputState();
     const a = new RaidBattle(RAID_SETUP, raidForceOf(4, 2, 'auto'), 5, input);
