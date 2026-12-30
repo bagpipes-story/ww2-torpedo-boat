@@ -13,6 +13,8 @@ import { HUD_COVER, HUD_ROOM_FULL, REGISTRY_KEY_HUD_ROOM, hudCover, slideClear, 
 
 /** 掛かりを見直す間（コマ）・薄れる秒・滑る速さ（1 秒あたり）・下の縁の余白 px（行きと帰り） */
 const COVER_EVERY = 5;
+/** 始まりの間は毎コマ見る（出だしの 1 コマ目から、盤の下と画面の外の字を出さない） */
+const COVER_FIRST = 20;
 const FADE_S = 0.15;
 const EASE = 14;
 const FOOT = { out: 6, back: 26 } as const;
@@ -55,7 +57,7 @@ export class ViewLabels {
 
   /** 毎フレーム: カメラの論理のズーム・実秒 */
   update(zoom: number, dt: number): void {
-    this.cover(++this.tick % COVER_EVERY === 0, dt);
+    this.cover(++this.tick % COVER_EVERY === 0 || this.tick <= COVER_FIRST, dt);
     const k = viewLabelScale(zoom);
     if (k === this.k) return;
     if (this.k === 1) for (const c of this.scene.children.list) if (c.type === 'Text' && c.name !== VIEW_FIXED_NAME && c.name !== VIEW_SLIDE_NAME) this.texts.push(c as Txt);
@@ -81,7 +83,7 @@ export class ViewLabels {
       const first = s === undefined;
       if (s === undefined) STATES.set(c, (s = { f: 1, hid: false, px: 0, to: 0, up: false, on: false, a: 1, x: 0, y: 0 }));
       if (all || s.to !== 0) this.judge(c, s, room, cam);
-      if (s.f <= 0) s.px = s.to;
+      if (s.f <= 0) s.px = s.hid ? (s.to = 0) : s.to;
       const jump = Math.abs(s.to - s.px) > JUMP_PX;
       if (jump && !s.hid && !first) s.f = 0;
       s.px = jump || first ? s.to : s.px + (s.to - s.px) * Math.min(1, dt * EASE);
@@ -109,7 +111,7 @@ export class ViewLabels {
     let dx = 0;
     if (c.name === VIEW_SLIDE_NAME) {
       dx = slideClear(x, y, x + w, y + h, W, room, s.to);
-      s.to = Number.isNaN(dx) ? 0 : dx;
+      if (!Number.isNaN(dx)) s.to = dx; // よける所が無い時は、今の所のまま薄れて消える
     }
     const mid = x + w / 2 + s.to;
     s.hid = Number.isNaN(dx) || mid < 0 || mid > W || (dx === 0 && hudCover(x, y, x + w, y + h, W, room) > (s.hid ? HUD_COVER.show : HUD_COVER.hide));

@@ -98,6 +98,11 @@ describe('systems/view-labels', () => {
     expect(cave.text.cameraFilter).toBe(0);
     expect(cave.drawn().x).toBeGreaterThan(345);
     expect(cave.text.x).toBe(330);
+    const at = cave.drawn().x - 330; // よける所が無くなったら、滑った所のまま薄れる（元の所へ跳んで切れ端を見せない）
+    cave.text.x = 174;
+    cave.run(6);
+    const going = cave.drawn();
+    expect([going.a > 0 && going.a < 1, Math.round(going.x - 174)]).toEqual([true, Math.round(at)]);
     const boat = await make({ name: 'view-flip', x: 700, y: 712, displayWidth: 40 }, 0);
     boat.run(10);
     expect(boat.drawn().y).toBe(712 - 36 - 24);
