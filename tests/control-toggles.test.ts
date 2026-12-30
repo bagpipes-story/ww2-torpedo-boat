@@ -209,7 +209,7 @@ describe('倍速（boostedFrames）', () => {
 
   it('mission-world の updateFrame は boostedFrames に 1 回分（入力の消費 → 固定ステップ → 命中スローの時計 → 浅瀬）を渡し、見た目は実秒・戻りはゲームの秒。Mission はそれで時計と帰投の待ちを数える', () => {
     const src = readFileSync(join(ROOT, 'src/systems/mission-world.ts'), 'utf8');
-    expect(src).toContain('const n = boostedFrames(this.input.fastOn, TIME_BOOST_FACTOR, this, this.subFrame, realDt);\n    updateWorldVisuals(this, realDt);');
+    expect(src).toContain('const n = boostedFrames(this.input.fastOn, boostFactorOf(this.input), this, this.subFrame, realDt);\n    updateWorldVisuals(this, realDt);');
     expect(src).toContain('return n * realDt;');
     expect(src).toMatch(/private readonly subFrame = \(realDt: number\): void => \{\n {4}consumeFrameInput\(this, realDt\);\n {4}this\.stepper\.advance\(realDt, this\.stepFn\);\n {4}if \(this\.slowMoLeftS > 0\) this\.slowMoLeftS -= realDt;\n {4}refreshShallowStatus\(this\);\n {2}\};/);
     expect(src.match(/this\.stepper\.advance\(/g)?.length).toBe(1);

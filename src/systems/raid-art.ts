@@ -19,7 +19,7 @@ import {
 import { HIT_SHAKE_INTENSITY, HIT_SHAKE_MS, SPLASH_SCALE_MISS } from '../config/ui-config';
 import { BOAT_BLAST_SIZE } from '../config/fire-art-config';
 import { SINK_REF_BEAM_M } from '../config/sink-art-config';
-import { TIME_BOOST_FACTOR } from '../config/control-toggle-config';
+import { TIME_BOOST_LONG_FACTOR } from '../config/control-toggle-config';
 import { SPOUT_ART } from '../config/water-art-config';
 import { raidCatBombsWithin } from '../core/raid-blackcat';
 import type { RaidWorld } from '../core/raid-types';
@@ -106,7 +106,7 @@ export class RaidArt implements RaidFxOut {
     this.mainColumns = new TorpedoColumnFx(scene, RAID_MAIN_COLUMN_SLOTS, 'column');
     // 柱と水面の泡が見えている実秒に着きうる爆弾の数（倍速は世界の秒が 2 倍）＝見えている柱を使い直さない。上限 RAID_BOMB_COLUMN_SLOTS_MAX
     const cats = w.cats;
-    this.bombColumns = cats !== null ? new TorpedoColumnFx(scene, Math.max(1, Math.min(RAID_BOMB_COLUMN_SLOTS_MAX, raidCatBombsWithin(cats.cats.length, w.setup.blackCat, SPOUT_ART.column.foamS * TIME_BOOST_FACTOR))), 'column') : null;
+    this.bombColumns = cats !== null ? new TorpedoColumnFx(scene, Math.max(1, Math.min(RAID_BOMB_COLUMN_SLOTS_MAX, raidCatBombsWithin(cats.cats.length, w.setup.blackCat, SPOUT_ART.column.foamS * TIME_BOOST_LONG_FACTOR))), 'column') : null;
     this.sonar = RaidSonarView.of(scene, w);
     this.stars = RaidStarView.of(scene, w);
     registerSfxListener(this.listener); // 音の聞き手はカメラが追う点（乗っている隊の隊長艇。読むだけ）

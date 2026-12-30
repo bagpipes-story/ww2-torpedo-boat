@@ -85,7 +85,7 @@ describe('密度の通り道（v0.7.0 IP2b・IP3。tests/art-inventory から移
         if (/TEXTURE_KEYS\.(?:destroyer|destroyerUs|destroyerFriendly|transport|transportFriendly)\b(?!Pool)/.test(src) || /'tex-(?:destroyer|transport)/.test(src)) users.push(`${dir}/${f}`);
       }
     }
-    expect(users.sort()).toEqual(['entities/ally-destroyer.ts', 'entities/ally-ship.ts', 'entities/destroyer.ts', 'systems/destroyer-group.ts']); // destroyer-group は鍵を Destroyer へ渡すだけ
+    expect(users.sort()).toEqual(['entities/ally-destroyer.ts', 'entities/ally-ship.ts', 'entities/destroyer.ts', 'systems/destroyer-group.ts', 'systems/view-marks.ts']); // destroyer-group は鍵を Destroyer へ渡すだけ・view-marks（v0.13.18）は絵の鍵を見て印の色を選ぶだけ
     // IP3: 艇・米PT・大発の鍵の Image を作る所は上の表だけ（textureKey を受け取る 3 つ＝自艇・僚艇・jp_03 の 18 隻と、鍵を直に書く 4 つ）
     const boatUsers: string[] = [];
     for (const dir of ['entities', 'systems', 'ui', 'scenes']) {

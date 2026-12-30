@@ -9,8 +9,7 @@ import { getBoatTorpedoCount, type GameData } from '../config/game-data';
 import { getKpiMinTargetSpeedMps } from '../config/kpi-data';
 import { SMALL_HIT_DAMAGE_RATIO, SMOKE_POOL_SIZE, SPLASH_POOL_SIZE, SPLASH_SCALE_MISS } from '../config/ui-config';
 import { nextSpeedBand, setPerformance, type BoatParams, type SpeedStep } from '../core/boat-motion';
-import { TIME_BOOST_FACTOR } from '../config/control-toggle-config';
-import { SilentThrottle, boostedFrames } from '../core/control-toggles';
+import { SilentThrottle, boostFactorOf, boostedFrames } from '../core/control-toggles';
 import { FixedStepper } from '../core/fixed-stepper';
 import { crewAccelFactor, crewExtinguishFactor, crewLost, crewTurnFactor } from '../core/crew';
 import { createFuelState, type FuelCurve, type FuelState } from '../core/fuel';
@@ -241,7 +240,7 @@ export class MissionWorld {
 
   /** 毎フレーム: 世界の 1 回分を回し（倍速 v0.8.3 は 2 回。命中スローの間は 1 回。core/control-toggles）、見た目を同期する（見た目の時計は実秒のまま）。戻りは進めたゲームの秒 */
   updateFrame(realDt: number): number {
-    const n = boostedFrames(this.input.fastOn, TIME_BOOST_FACTOR, this, this.subFrame, realDt);
+    const n = boostedFrames(this.input.fastOn, boostFactorOf(this.input), this, this.subFrame, realDt);
     updateWorldVisuals(this, realDt); // 見た目の同期（world-visuals.ts。v0.6.9 S0 で切り出し。順は同じ）
     return n * realDt;
   }

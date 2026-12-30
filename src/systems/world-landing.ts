@@ -29,6 +29,7 @@ import { AllyShip } from '../entities/ally-ship';
 import { LandingCaret } from '../entities/landing-caret';
 import { HUD_TOP_BAND_BOTTOM, SPEED_HUD_KEEP_TOP, SPEED_HUD_TOP } from '../ui/hud-markers';
 import { landingCaretRects, landingCaretShown, landingHudRects, type HudRectInputs, type ScreenRect } from '../ui/landing-markers';
+import { PAUSE_CLUSTER } from '../ui/pause-cluster';
 import { TorpedoPool } from './torpedo-pool';
 import { buildAlly, type AllyPts, type WorldAlly } from './world-ally';
 import type { ExplosionLook, WorldEvents } from './world-events';
@@ -166,6 +167,6 @@ export function buildLanding(scene: Phaser.Scene, s: WorldSetup, pts: (AllyPts &
     pause: { x: PAUSE_BUTTON_X, y: PAUSE_BUTTON_Y, r: ROUND_BUTTON_RADIUS * PAUSE_BUTTON_SIZE_SCALE }, stick: { x: STICK_FIXED_CENTER_X, y: STICK_FIXED_CENTER_Y, r: STICK_RADIUS },
     speedLeft: SPEED_HUD_RIGHT_X - 2 * RUDDER_BAR_HALF_WIDTH - HUD_TEXT_GAP, speedTop: s.engine ? SPEED_HUD_KEEP_TOP : SPEED_HUD_TOP - HUD_TEXT_GAP,
   };
-  const hud = landingHudRects(k);
+  const hud = [...landingHudRects(k), ...PAUSE_CLUSTER.rects]; // 一時停止のまわりの丸も（v0.13.18）
   return new WorldLanding(scene, ld.params, ld.torpedo, count, pool, rng, s.mission.bounds, s.timeScale, events, onSunk, hud, landingCaretRects(k), buildAlly(scene, s, pts, seed, hud));
 }

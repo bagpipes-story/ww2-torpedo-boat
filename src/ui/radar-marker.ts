@@ -11,6 +11,7 @@ import {
 import { CAMERA_LOOK_AHEAD_M, TARGET_MARKER_MARGIN, TARGET_MARKER_RIGHT_MARGIN, TARGET_MARKER_TOP_MARGIN } from '../config/ui-config';
 import type { BoatTelemetry } from '../core/boat-telemetry';
 import { EdgeMarker } from './edge-marker';
+import { PAUSE_CLUSTER, clearOfPauseCluster } from './pause-cluster';
 import { avoidCorner, separateMarker, type MarkerRect, type MarkerShift } from './marker-separation';
 import { pickRadarEdgeBlip, radarRightEdgeShift, type RadarPick, type RadarPickScreen } from './radar-marker-pick';
 import { pick } from '../i18n/lang';
@@ -38,7 +39,7 @@ export class RadarEdgeMarker {
    */
   refresh(t: BoatTelemetry, others: readonly (EdgeMarker | undefined)[], keepLeft: number, keepTop: number): void {
     const seen = t.enemySighted; // 赤い「敵 N m」の艦（目で見えている最寄りの艦）の古い輝点は緑にしない
-    const p = pickRadarEdgeBlip(t.radar, t.strait.eyeRange2, seen ? t.enemyDx : NaN, seen ? t.enemyDy : NaN, RADAR_MARKER_SAME_SHIP_M, t.headingDeg, t.cameraZoom, SCREEN, this.pick);
+    const p = pickRadarEdgeBlip(t.radar, t.strait.eyeRange2, seen ? t.enemyDx : NaN, seen ? t.enemyDy : NaN, RADAR_MARKER_SAME_SHIP_M, t.headingDeg, t.cameraZoom, SCREEN, this.pick, t.view);
     const show = !Number.isNaN(p.dx);
     const m = this.m;
     m.refresh(p.dx, p.dy, show, t, show ? Math.sqrt(p.d2) : undefined);
@@ -50,6 +51,7 @@ export class RadarEdgeMarker {
     }
     m.nudge(avoidCorner(m.shownX, m.shownY, RADAR_MARKER_RECT, keepLeft - RADAR_MARKER_RIGHT_EXTRA_PX, keepTop, sh).dx, sh.dy); // 下の縁でもラベルの広い分だけ左で止める
     m.nudge(radarRightEdgeShift(m.shownX, RADAR_MARKER_RECT, RADAR_MARKER_RIGHT_EXTRA_PX, sh).dx, 0);
+    clearOfPauseCluster(m, PAUSE_CLUSTER);
   }
 
   destroy(): void {

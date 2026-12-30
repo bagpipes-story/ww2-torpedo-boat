@@ -15,8 +15,9 @@
    "CHART_START_JA": "fe5bba382150cd0d"
   },
   "config/control-toggle-config.ts": {
-   "CONTROL_TOGGLES": "a46a89dbc3f169d5",
-   "CONTROL_TOGGLE_LABELS": "360e6d9ca009dfc7"
+   "CONTROL_LOCK_NOTE_JA": "629bd344d3cadbb9",
+   "CONTROL_TOGGLES": "3581f7eb575e061b",
+   "CONTROL_TOGGLE_LABELS": "05ce238e3405610e"
   },
   "config/convoy-config.ts": {
    "CONVOY_BEACHED_LABEL": "51690438a213e228",

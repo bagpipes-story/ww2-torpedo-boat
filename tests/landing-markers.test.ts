@@ -154,7 +154,7 @@ describe('出す・出さないの決まり（ui/landing-markers）', () => {
     expect(landingCaretShown(-1, v2 * 4, v2)).toBe(false);
   });
   it('▼ を立てる点（landingCaretFits）: 画面の内で、▼ と字の箱（左右 18・上 49〜上 6）が矩形に重ならない。上の帯・右端の技能のボタン・兵装に重なる所と画面の外は端の印が縁から指す', () => {
-    const rs = landingCaretRects({ W: 1560, H: 720, topBandBottom: 170, has: { smoke: false, identify: false }, pause: { x: 60, y: 270, r: 36 }, stick: { x: 174, y: 546, r: 110 }, speedLeft: 1000, speedTop: 580 });
+    const rs = landingCaretRects({ W: 1560, H: 720, topBandBottom: 170, has: { smoke: false, identify: false }, pause: { x: 56, y: 297, r: 32 }, stick: { x: 174, y: 546, r: 110 }, speedLeft: 1000, speedTop: 580 });
     const fits = (sx: number, sy: number): boolean => landingCaretFits(sx, sy, 1560, 720, 18, 49, 6, rs);
     expect(fits(600, 400)).toBe(true);
     expect(fits(600, 219)).toBe(true); // 字の上端 170（帯の下端に触れるだけ）
@@ -250,7 +250,7 @@ describe('配線（ソース）', () => {
     const h = code('ui/hud-markers.ts');
     expectOrder(h, [
       'this.targetMarker = new EdgeMarker(', 'this.homeMarker = new EdgeMarker(', 'this.coastMarker = new EdgeMarker(', 'this.convoyMarker = new EdgeMarker(', 'this.gunboatMarker = new EdgeMarker(', 'this.planeMarker = new EdgeMarker(',
-      'if (!telemetry.landing.enabled) return;', 'this.runnerMarker = new EdgeMarker(', 'this.shipMarker = new EdgeMarker(',
+      'if (telemetry.landing.enabled) this.makeLanding(scene, enInset);', 'this.runnerMarker = new EdgeMarker(', 'this.shipMarker = new EdgeMarker(',
     ]);
     // v0.11.0 S4b: 英語は「Attack」「Transport」と枠の内へ寄せたラベル（日本語は前のまま）
     expect(h).toContain("labelPrefix: pick(LANDING_RUNNER_MARKER_LABEL, LANDING_MARKER_EN.runner), stepM: LANDING_DIST_STEP_M, labelAbove: false, roundUp: true, topMargin: TARGET_MARKER_TOP_MARGIN, color: HUD_COLOR_WARN, hideMargin: TARGET_MARKER_MARGIN, ...enInset })");
@@ -272,7 +272,7 @@ describe('配線（ソース）', () => {
   it('systems/world-landing: ▼ は輸送船の後に 1 回だけ作り、毎フレームは輸送船の行の後に報告（テレメトリと同じ landingReport）→ 視程の外か → 位置。world-visuals は世界を渡す', () => {
     const s = code('systems/world-landing.ts');
     expectOrder(s, ['this.ship = new AllyShip(scene, p, bounds, hud);', 'this.caret = new LandingCaret(scene, caretRects);']);
-    expectOrder(s, ['export function buildLanding(', 'const k: HudRectInputs = {', 'has: { smoke: s.smokeParams !== null, identify: s.friendly !== null }', 'const hud = landingHudRects(k);', 'return new WorldLanding(scene, ld.params, ld.torpedo, count, pool, rng, s.mission.bounds, s.timeScale, events, onSunk, hud, landingCaretRects(k), buildAlly(scene, s, pts, seed, hud));']); // v0.6.10 S5a: 卯月のラベルも輸送船の字と同じ HUD の矩形
+    expectOrder(s, ['export function buildLanding(', 'const k: HudRectInputs = {', 'has: { smoke: s.smokeParams !== null, identify: s.friendly !== null }', 'const hud = [...landingHudRects(k), ...PAUSE_CLUSTER.rects];', 'return new WorldLanding(scene, ld.params, ld.torpedo, count, pool, rng, s.mission.bounds, s.timeScale, events, onSunk, hud, landingCaretRects(k), buildAlly(scene, s, pts, seed, hud));']); // v0.6.10 S5a: 卯月のラベルも輸送船の字と同じ HUD の矩形
     expect(code('ui/weapon-panel.ts')).toContain('panelLayout(GAME_WIDTH, { smoke: hasSmoke, identify: telemetry.friendlyEnabled, switch: telemetry.evac.enabled })'); // 同じ決まり（煙幕発生器・今夜の味方機。［切替］は jp_03 だけ＝jp_04 は偽）
     expect(s.split('new LandingCaret(').length - 1).toBe(1);
     expect(s.split('landingHudRects(').length - 1).toBe(1);

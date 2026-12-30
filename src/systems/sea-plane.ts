@@ -2,7 +2,7 @@
 // 世界の縁の外は、縁の線のすぐ外から暗くかすんで無地の海の色へ溶ける海（外が無地の 1 枚板に見えない。動ける広さと縁の線は同じ）。§7: 描く間に確保しない。
 import { SEA_BEYOND } from '../config/sea-art-config';
 import { packTint } from './quad-pen';
-import { beyondShare, GRID_MAX, openGridLines } from './sea-grid';
+import { beyondShare, GRID_MAX, openGridLines, seaStepM } from './sea-grid';
 import { seaPhase } from './sea-phase';
 import type { SeaPen } from './sea-pen';
 
@@ -37,8 +37,9 @@ export class SeaPlane {
   draw(pen: SeaPen, pools: Touching | null, tint: number, alpha: number): void {
     const { xs, ys, v, W, H } = this;
     pen.seenInto(v);
-    const nx = openGridLines(xs, v[0]!, v[2]!, W, SEA_BEYOND.fadeM);
-    const ny = openGridLines(ys, v[1]!, v[3]!, H, SEA_BEYOND.fadeM);
+    const step = seaStepM(pen.scale);
+    const nx = openGridLines(xs, v[0]!, v[2]!, W, SEA_BEYOND.fadeM, step);
+    const ny = openGridLines(ys, v[1]!, v[3]!, H, SEA_BEYOND.fadeM, step);
     this.tint = tint;
     this.alpha = alpha;
     const sea = packTint(tint, alpha);

@@ -102,25 +102,6 @@ export function landingCaretRects(k: HudRectInputs): ScreenRect[] {
 }
 
 /**
- * 「帰投 N m」の矢印を左の縁の一時停止のボタンから縁に沿ってずらす（S8 のレビュー game-4: jp_04 は帰投の輪が出発点の真西で、矢印と字がボタンの高さに来て「一時停止」と重なった）。
- * (x, y) が左の縁の点で、矢印（半分 arrowHalfPx）とその上の字（矢印から labelAbovePx 上まで）がボタンの縦の幅（pauseY ± pauseR）に重なれば、近い方（ボタンの上か下。
- * 縁の矩形 r に収まる方）へ y をずらす。out に書いて返す（重ならなければ 0）
- */
-export function avoidPauseButton(x: number, y: number, r: MarkerRect, pauseY: number, pauseR: number, arrowHalfPx: number, labelAbovePx: number, out: MarkerShift): MarkerShift {
-  out.dx = 0;
-  out.dy = 0;
-  if (Math.abs(x - r.left) >= EDGE_EPS_PX) return out;
-  const above = pauseY - pauseR - arrowHalfPx; // 矢印をここより上に置けば矢印の下端がボタンの上
-  const below = pauseY + pauseR + labelAbovePx; // ここより下に置けば字の上端がボタンの下
-  if (y <= above || y >= below) return out;
-  const upFits = above >= r.top;
-  const downFits = below <= r.bottom;
-  const ny = upFits && (!downFits || y - above <= below - y) ? above : below;
-  out.dy = Math.min(r.bottom, Math.max(r.top, ny)) - y;
-  return out;
-}
-
-/**
  * 2 本の印の b を a からずらす（out に書いて返す。遠ければ 0）: separateMarker に、b が左右の縁なら LANDING_MARKER_SEP_SIDE_PX・上下の縁なら LANDING_MARKER_SEP_EDGE_PX を渡す。
  * ずらした点が右下の速力と兵装の HUD の角（keepLeft より右・keepTop より下。ui/marker-separation の avoidCorner と同じ矩形）に入るなら、a を挟んだ逆の側へ（縁の矩形に収める）
  */

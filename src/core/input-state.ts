@@ -33,13 +33,20 @@ export interface InputState {
   silentOn: boolean;
   /** 「倍速」（v0.8.3）: 入れている間は 1 フレームに世界を 2 回進める（命中スローの間は 1 回。systems/mission-world の updateFrame）。切れ方は静音と同じ */
   fastOn: boolean;
+  /** 倍速を長押しした（v0.13.18。fastOn の間だけ意味がある）: 1 フレームに世界を 3 回 */
+  fastLong: boolean;
+  /** 「拡大」と「全景」（v0.13.18）: カメラだけ（systems/battle-view）。同時には入らない（ボタンが片方を切る）。切れ方は静音と同じ */
+  zoomOn: boolean;
+  /** 拡大を長押しした（v0.13.18 IP1。zoomOn の間だけ意味がある）: 2 倍でなく 3 倍に寄る */
+  zoomLong: boolean;
+  panoOn: boolean;
 }
 
 export function createInputState(): InputState {
-  return { headingDeg: NaN, speed01: 0, stickActive: false, fireTap: false, fireSalvoSpreadDeg: NaN, fireSalvoCount: 0, smokeTap: false, extinguishHeld: false, lookout: false, zoomRequest: NaN, identifyTap: false, gunHeld: false, switchTap: false, silentOn: false, fastOn: false };
+  return { headingDeg: NaN, speed01: 0, stickActive: false, fireTap: false, fireSalvoSpreadDeg: NaN, fireSalvoCount: 0, smokeTap: false, extinguishHeld: false, lookout: false, zoomRequest: NaN, identifyTap: false, gunHeld: false, switchTap: false, silentOn: false, fastOn: false, fastLong: false, zoomOn: false, zoomLong: false, panoOn: false };
 }
 
-/** 押しかけの操作を戻す（一時停止・再開。v0.5.1）。静音と倍速（v0.8.3）は切り替えなので残す */
+/** 押しかけの操作を戻す（一時停止・再開。v0.5.1）。静音・倍速（v0.8.3）・拡大・全景（v0.13.18）は切り替えなので残す */
 export function resetInput(s: InputState): void {
   s.headingDeg = NaN;
   s.speed01 = 0;
@@ -56,11 +63,15 @@ export function resetInput(s: InputState): void {
   s.switchTap = false;
 }
 
-/** 任務の始まり（Mission の create。v0.8.3）: 入力を戻し、静音と倍速も切る（どの出撃も切れた状態で始まる） */
+/** 任務の始まり（Mission の create。v0.8.3）: 入力を戻し、一時停止のまわりの切り替えも全部切る（どの出撃も切れた状態で始まる） */
 export function startMissionInput(s: InputState): void {
   resetInput(s);
   s.silentOn = false;
   s.fastOn = false;
+  s.fastLong = false;
+  s.zoomOn = false;
+  s.zoomLong = false;
+  s.panoOn = false;
 }
 
 /** 発射要求を捨てる（駆逐艦がすべて沈み始めたか退いた後・帰投地点の輪の中・終わり際の窓の間。v0.6.2 実機 1 回目で systems/world-input から移した） */

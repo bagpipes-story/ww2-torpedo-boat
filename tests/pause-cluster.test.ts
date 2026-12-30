@@ -1,6 +1,6 @@
 // v0.8.5 S5: 救助の任務（us_07）の画面端の印（S ボート・帰投・生存者・フィッチ）が一時停止と静音・倍速の衛星の塊を避ける（ui/pause-cluster・ui/edge-marker の writeBoxes・
 // ui/hud-markers・ui/rescue-markers）。S4 の画面写しで左の縁の「Sボート 2700 m」が一時停止の上に出た。
-// 縁の矩形の全周の点（W 1280・1560）で、ずらした後の矢印とラベルの箱が塊の当たりの円の外接矩形に重ならないこと、ずらしは右へだけ・画面の内、配線（救助の任務だけ）をソースで見る。
+// 縁の矩形の全周の点（W 1280・1560）で、ずらした後の矢印とラベルの箱が塊の当たりの円の外接矩形に重ならないこと、ずらしは右へだけ・画面の内、配線をソースで見る。
 // ui-config・game-config は DOM を読むので使わない（端の印の縁の値は ui-config の式を写した: 上端 179／帰投の段 217・左と下 56・右は markerRightMargin(W)）。
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -53,7 +53,7 @@ const LABELS: Array<{ text: string; above: boolean; top: number }> = [
 describe('一時停止の塊（v0.8.5 S5）', () => {
   it('塊は一時停止と今の衛星の当たりの円の外接矩形（右端は衛星の外）', () => {
     expect(C.rects.length).toBe(1 + CONTROL_TOGGLES.length);
-    expect(C.rects[0]).toEqual({ x0: 60 - PAUSE_HIT_R, y0: 270 - PAUSE_HIT_R, x1: 60 + PAUSE_HIT_R, y1: 270 + PAUSE_HIT_R });
+    expect(C.rects[0]).toEqual({ x0: 56 - PAUSE_HIT_R, y0: 297 - PAUSE_HIT_R, x1: 56 + PAUSE_HIT_R, y1: 297 + PAUSE_HIT_R });
     const ring = controlToggleRing(CONTROL_TOGGLES.length);
     for (let i = 0; i < ring.length; i++) expect(C.rects[i + 1]!.x1).toBeCloseTo(ring[i]!.x + CONTROL_TOGGLE_HIT_R, 9);
     expect(C.right).toBeCloseTo(Math.max(...ring.map((s) => s.x)) + CONTROL_TOGGLE_HIT_R, 9);
@@ -103,11 +103,13 @@ describe('一時停止の塊（v0.8.5 S5）', () => {
     });
   }
 
-  it('配線: 救助の任務だけ（hud-markers は telemetry.rescue の枝で塊を作り、S ボート・帰投・生存者・フィッチの印に掛ける）', () => {
+  it('配線: どの任務の端の印も（hud-markers・rescue-markers・radar-marker・evac-markers）', () => {
     const hm = code('ui/hud-markers.ts');
-    expect(hm).toMatch(/if \(telemetry\.rescue\) \{\s*this\.pauseKeep = pauseCluster\(\);/);
-    expect(hm.match(/pauseCluster\(\)/g)!.length).toBe(1);
-    expect(hm).toMatch(/if \(pk\) \{\s*if \(this\.targetMarker\) clearOfPauseCluster\(this\.targetMarker, pk\);\s*if \(this\.homeMarker\) clearOfPauseCluster\(this\.homeMarker, pk\);/);
+    // v0.13.18 から全部の任務: 敵と帰投は救助の印を並べる前に・ほかの 7 本は最後にまとめて（丸が一時停止の上と下にも並んだ）
+    expect(hm).toMatch(/if \(this\.targetMarker\) clearOfPauseCluster\(this\.targetMarker, PAUSE_CLUSTER\);\s*if \(this\.homeMarker\) clearOfPauseCluster\(this\.homeMarker, PAUSE_CLUSTER\);/);
+    expect(hm).toContain('for (const m of [this.planeMarker, this.coastMarker, this.convoyMarker, this.gunboatMarker, this.relayMarker, this.runnerMarker, this.shipMarker]) if (m) this.keepClear.push(m);');
+    expect(hm).toMatch(/this\.place\(telemetry\);\s*for \(let i = 0; i < this\.keepClear\.length; i\+\+\) clearOfPauseCluster\(this\.keepClear\[i\]!, PAUSE_CLUSTER\);/);
+    for (const f of ['ui/radar-marker.ts', 'ui/evac-markers.ts']) expect(code(f), f).toContain('clearOfPauseCluster(m, PAUSE_CLUSTER);');
     const rm = code('ui/rescue-markers.ts');
     expect(rm).toMatch(/if \(other\) this\.apart\(other, m\);\s*clearOfPauseCluster\(m, this\.pauseKeep\);/);
     const pc = code('ui/pause-cluster.ts');

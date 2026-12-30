@@ -2,7 +2,7 @@
 // ＝前は「海 → 月の照り返し → 照らされた海 → 霞 → 光の玉」を画面いっぱいに重ねて塗っていた（v0.13.14 の 2 倍の塗り）。iPhone では塗りの回数が一番効く。
 // 起伏の絵: r＝いつもの海の明るさ（α を掛け終えた白）・g＝その α・b＝照らされた波頭の白・a＝照らされた水の体。模様の曲がりと明るさのむらは頂点で（引いた画面で 1,024 m の繰り返しが並んで見えない）。
 // 灯りの形（扇・円・火の楕円）と明るさの断面は画素ごとに式で出す＝格子を細かく割らずに済み、縁に帯や段が出ない。GLSL の文字列の中の注は ASCII だけ。
-import { SEA_MOOD, SEA_TILE_PERIOD_M } from '../config/sea-art-config';
+import { SEA_BEYOND, SEA_MOOD, SEA_TILE_PERIOD_M } from '../config/sea-art-config';
 import { BEAM_DAY_FLAT, BEAM_DAY_RGB, BEAM_EDGE, FIRE_CREST_SPAN, HUD_VEIL_ALPHA, HUD_VEIL_TINT, LIT_BODY_RGB, LIT_CREST_RGB, POOL_EDGE, SEA_SHORE_FADE_M } from '../config/water-art-config';
 import { LAND_LIGHT_FS, LAND_LIGHT_VS } from './land-light-shader';
 
@@ -35,7 +35,7 @@ varying vec2 vKind;
 varying vec2 vOut;
 varying vec4 vTint;
 varying vec4 vGlow;
-varying vec3 vSea;  /* place on the screen 0..1 from the top left, strength of the sea */
+varying vec4 vSea;  /* place on the screen 0..1 from the top left, strength of the sea, 1 inside the world and down to 0 where the open sea outside has melted away */
 void main () {
   gl_Position = uProjectionMatrix * vec4(inPosition, 1.0, 1.0);
   vec2 w = inWorld;
@@ -48,8 +48,8 @@ void main () {
   vGlow = vec4(inGlow.bgr, inGlow.a);
   vLocal = inLocal;
   vKind = inKind;
-  vSea = vec3(0.5 + 0.5 * gl_Position.x, 0.5 - 0.5 * gl_Position.y, 1.0 + ${f(SEA_MOOD)} * mood);
   vOut = abs(w - uWorld.xy) - uWorld.xy;
+  vSea = vec4(0.5 + 0.5 * gl_Position.x, 0.5 - 0.5 * gl_Position.y, 1.0 + ${f(SEA_MOOD)} * mood, max(0.0, 1.0 - length(max(vOut, 0.0)) * ${f(1 / SEA_BEYOND.fadeM)}));
 }
 `;
 
@@ -66,7 +66,7 @@ varying vec2 vKind;
 varying vec2 vOut;
 varying vec4 vTint;
 varying vec4 vGlow;
-varying vec3 vSea;
+varying vec4 vSea;
 `;
 
 const FALL = `
@@ -80,9 +80,9 @@ uniform vec4 uDay;   /* colour, strength of the morning light */
 vec4 seaOf (vec4 t, vec4 tint) {
   float q = vSea.x - 0.16 * (vSea.y - 0.5) - 0.32;
   float g = 1.0 / (1.0 + q * q * (q < 0.0 ? 16.0 : 6.5));
-  float moon = uMoon.a * (0.05 + 0.95 * g * g) * (1.0 - 0.55 * vSea.y);
+  float moon = vSea.w * uMoon.a * (0.05 + 0.95 * g * g) * (1.0 - 0.55 * vSea.y);
   q -= 0.38;
-  float day = uDay.a * (0.5 + 0.5 / (1.0 + q * q * 11.0)) * (1.0 - 0.25 * vSea.y);
+  float day = vSea.w * uDay.a * (0.5 + 0.5 / (1.0 + q * q * 11.0)) * (1.0 - 0.25 * vSea.y);
   vec3 lc = (${v3(LIT_CREST_RGB)} * t.b + ${v3(LIT_BODY_RGB)} * t.a) * (uMoon.rgb * moon + uDay.rgb * day);
   float la = (t.b + t.a) * (moon + day);
   float a = tint.a * vSea.z;

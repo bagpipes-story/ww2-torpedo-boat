@@ -16,8 +16,10 @@ export interface HoldButtonOptions {
   armMs?: number;
   /** 文字 px（無ければ HUD_FONT_BUTTON_PX。v0.6.8: 機銃と技能は小さく） */
   fontPx?: number;
-  /** 当たりの円の半径（論理 px。v0.8.3 IP1: 一時停止と静音・倍速は丸より大きい円にできる。無ければテクスチャの枠の四角＝今まで） */
+  /** 当たりの円の半径（論理 px。v0.8.3 IP1: 一時停止は丸より大きい円にできる。無ければテクスチャの枠の四角＝今まで） */
   hitR?: number;
+  /** 当たりを式で決める（v0.13.18 IP1: 一時停止のまわりの丸の扇）: 丸の中心から dx・dy（論理 px）を押したら受けるか。押すたびと指が動くたびに呼ばれる＝確保しない */
+  hit?: (dx: number, dy: number) => boolean;
   /** 丸と字の名前（v0.8.3 IP1。ヘッドレスの道具が静音・倍速の物を見分ける。無ければ付けない） */
   name?: string;
 }
@@ -50,7 +52,12 @@ export class HoldButton {
     opts: HoldButtonOptions = {},
   ) {
     this.button = scene.add.image(cx, cy, textureKey).setScale(sizeScale / RENDER_SCALE).setAlpha(ROUND_BUTTON_ALPHA).setDepth(DEPTH.hud);
-    if (opts.hitR === undefined) this.button.setInteractive();
+    const hit = opts.hit;
+    if (hit) {
+      const f = this.button.frame;
+      const k = sizeScale / RENDER_SCALE;
+      this.button.setInteractive(new Phaser.Geom.Rectangle(0, 0, f.width, f.height), (_area: unknown, x: number, y: number) => hit((x - f.width / 2) * k, (y - f.height / 2) * k));
+    } else if (opts.hitR === undefined) this.button.setInteractive();
     else {
       // 当たりは絵の局所の座標（枠の左上が原点・1 単位＝テクスチャの px）の円。押した時の縮みも絵といっしょ
       const f = this.button.frame;
@@ -71,6 +78,11 @@ export class HoldButton {
 
   get pressed(): boolean {
     return this.pointerId !== -1;
+  }
+
+  /** 押し続けている ms（押していなければ 0。v0.13.18: 倍速の長押し） */
+  get heldMs(): number {
+    return this.pointerId === -1 ? 0 : this.scene.time.now - this.pressedAt;
   }
 
   /** 文字が変わったときだけ setText */

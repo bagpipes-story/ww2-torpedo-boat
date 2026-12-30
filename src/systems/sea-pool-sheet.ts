@@ -3,7 +3,7 @@
 // 海と同じ格子の升ごとに積む: 溜まりの中の升は、明るさがゆっくり変わる＝升の角で足しておく（画素ごとの仕事は海の絵 1 回だけ）。縁の通る升と小さい溜まりの升だけ、その溜まりを画素ごとの式で（縁は照明半径でちょうど 0・ぎざぎざにならない）。
 // 重ね方は 1 つずつ塗った時と同じになるように、足した明るさを「同じ強さが何枚か」の割合（heap）で画素ごとに抑える。真下の照り返しと、縁の無い溜まりは sea-light-draw。§7: 描く間に確保しない。
 import { POOL_BY_PIXEL_M, POOL_EDGE, POOL_FAR, POOL_WATER_ALPHA, SEA_SHORE_FADE_M } from '../config/water-art-config';
-import { GRID_MAX, gridLines } from './sea-grid';
+import { GRID_MAX, gridLines, seaStepM } from './sea-grid';
 import type { SeaPen } from './sea-pen';
 import { seaPhase } from './sea-phase';
 import { KIND_BARE } from './sea-shader';
@@ -62,8 +62,8 @@ export class PoolSheet {
     pen.seenInto(v);
     const W = 2 * seaPhase.halfW;
     const H = 2 * seaPhase.halfH;
-    const nx = this.n === 0 ? 0 : gridLines(this.gx, v[0]!, v[2]!, W, SEA_SHORE_FADE_M);
-    const ny = gridLines(this.gy, v[1]!, v[3]!, H, SEA_SHORE_FADE_M);
+    const nx = this.n === 0 ? 0 : gridLines(this.gx, v[0]!, v[2]!, W, SEA_SHORE_FADE_M, seaStepM(pen.scale));
+    const ny = gridLines(this.gy, v[1]!, v[3]!, H, SEA_SHORE_FADE_M, seaStepM(pen.scale));
     for (let i = 0; i + 1 < nx; i++) {
       const x0 = this.gx[i]!;
       const x1 = this.gx[i + 1]!;

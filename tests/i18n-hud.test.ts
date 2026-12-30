@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
 import { HUD_CLOCK_MAX_W_PX, HUD_FONT_CLOCK_PX, HUD_FONT_STATUS_PX } from '../src/config/hud-text-config';
 import { R_SKILL, SKILL_FONT_PX } from '../src/config/hud-layout-config';
-import { CONTROL_TOGGLE_FONT_PX, CONTROL_TOGGLE_SCALE } from '../src/config/control-toggle-config';
+import { CONTROL_TOGGLE_FONT_PX, CONTROL_TOGGLE_PAUSE_R, CONTROL_TOGGLE_SCALE } from '../src/config/control-toggle-config';
 import { GUN_BUTTON_FONT_PX, GUN_BUTTON_SCALE } from '../src/config/arms-config';
 import { AS_T_FALLING, AS_T_INBOUND, AS_T_ORBIT, AS_T_REST, AS_T_RUN } from '../src/core/air-strike';
 import { EV_DOWN_EVAC, EV_DOWN_SEAPLANE, EV_DOWN_SORTIE, EV_DOWN_STRIKE, EV_TORP_EMPTY, EV_TORP_NOSHIP, ST_ARC, ST_NONE, ST_RELOAD, ST_SMOKE } from '../src/core/arms-cue';
@@ -335,8 +335,8 @@ describe('英語の置き場（v0.11.0 S3a）', () => {
     const ROUND_R = numConst(UI, 'ROUND_BUTTON_RADIUS');
     const BUTTON_PX = numConst(UI, 'HUD_FONT_BUTTON_PX');
     for (const l of [...Object.values(HUD.SKILL_LABELS_EN), HUD.SMOKE_ACTIVE_EN, HUD.smokeCooldownEn(12), HUD.douseEn('1.0'), HUD.identifyEn(5)]) fits(l, SKILL_FONT_PX, R_SKILL);
-    for (const k of Object.values(HUD.CONTROL_TOGGLE_LABELS_EN)) for (const l of [k.off, k.on]) fits(l, CONTROL_TOGGLE_FONT_PX, ROUND_R * CONTROL_TOGGLE_SCALE);
-    fits(HUD.PAUSE_BUTTON_EN, BUTTON_PX, ROUND_R * numConst(UI, 'PAUSE_BUTTON_SIZE_SCALE'));
+    for (const k of Object.values(HUD.CONTROL_TOGGLE_LABELS_EN)) for (const l of [k.off, k.on, ...('long' in k && k.long ? [k.long] : [])]) fits(l, CONTROL_TOGGLE_FONT_PX, ROUND_R * CONTROL_TOGGLE_SCALE);
+    fits(HUD.PAUSE_BUTTON_EN, numConst(UI, 'PAUSE_BUTTON_FONT_PX'), CONTROL_TOGGLE_PAUSE_R); // v0.13.18: 丸 R32・字 19 px
     fits(HUD.torpedoLabelEn(6), BUTTON_PX, numConst(UI, 'TORPEDO_BUTTON_RADIUS'));
     for (const l of [HUD.GUN_BUTTON_EN, HUD.gunReloadLabelEn(3)]) fits(l, GUN_BUTTON_FONT_PX, numConst(UI, 'TORPEDO_BUTTON_RADIUS') * GUN_BUTTON_SCALE);
     // 扇のボタン（幅は魚雷の直径・左右に 8 px）

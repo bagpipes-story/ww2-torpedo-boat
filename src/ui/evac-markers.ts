@@ -18,10 +18,10 @@ import {
   EVAC_SHELTER_RING_ALPHA, EVAC_SHELTER_TINT, EVAC_TARGET_ALPHA_MAX, EVAC_TARGET_ALPHA_MIN, EVAC_TARGET_PULSE_HZ, EVAC_TARGET_TINT,
 } from '../config/evac-config';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, HUD_MARGIN, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
+import { VIEW_FIXED_NAME, viewRingFade } from '../config/view-config';
 import {
-  CAMERA_LOOK_AHEAD_M, HOME_COLOR_TEXT, HOME_MARKER_DISTANCE_STEP_M, HOME_MARKER_TOP_MARGIN, HUD_COLOR_WARN, HUD_FONT_MARKER_PX, PLANE_DISTANCE_STEP_M, TARGET_MARKER_MARGIN, TARGET_MARKER_RIGHT_MARGIN, TARGET_MARKER_TOP_MARGIN, hudMarkStyle, hudTextStyle,
+  HOME_COLOR_TEXT, HOME_MARKER_DISTANCE_STEP_M, HOME_MARKER_TOP_MARGIN, HUD_COLOR_WARN, HUD_FONT_MARKER_PX, PLANE_DISTANCE_STEP_M, TARGET_MARKER_MARGIN, TARGET_MARKER_RIGHT_MARGIN, TARGET_MARKER_TOP_MARGIN, hudMarkStyle, hudTextStyle,
 } from '../config/ui-config';
-import { degToRad } from '../core/units';
 import type { BoatTelemetry } from '../core/boat-motion';
 import { G_FOUND, G_GONE, G_HAULING, SHELTER_CAVE, SHELTER_COVER } from '../core/evac-data';
 import { evacHaulPct } from '../core/evac-shelter';
@@ -30,6 +30,8 @@ import { EdgeMarker } from './edge-marker';
 import { EVAC_NUMBER_COLORS, evacNumberLook } from './evac-lines';
 import { EVAC_MARKER_EN, evacGroupNameEn, evacShelterNameEn } from '../i18n/en/evac';
 import { isEn } from '../i18n/lang';
+import { viewOffX, viewOffY } from './marker-view';
+import { PAUSE_CLUSTER, clearOfPauseCluster } from './pause-cluster';
 import { EDGE_EPS_PX, avoidCorner, separateMarker, type MarkerRect, type MarkerShift } from './marker-separation';
 
 /** 輪の Image の倍率（半径 m へ） */
@@ -69,18 +71,18 @@ export class EvacMarks {
       // 札は海の側（南の岸の壕は輪の上、北の岸の陰は輪の下）
       const above = sh.y > midY;
       this.shelterLabels.push(
-        scene.add.text(sh.x, above ? sh.y - p.shelterRingM - LABEL_GAP_M : sh.y + p.shelterRingM + LABEL_GAP_M, '', hudTextStyle(EVAC_LABEL_PX, HOME_COLOR_TEXT)).setOrigin(0.5, above ? 1 : 0).setDepth(DEPTH.impactRing),
+        scene.add.text(sh.x, above ? sh.y - p.shelterRingM - LABEL_GAP_M : sh.y + p.shelterRingM + LABEL_GAP_M, '', hudTextStyle(EVAC_LABEL_PX, HOME_COLOR_TEXT)).setOrigin(0.5, above ? 1 : 0).setDepth(DEPTH.impactRing).setName(VIEW_FIXED_NAME),
       );
       this.haulLabels.push(
         sh.kind === SHELTER_CAVE
-          ? scene.add.text(sh.x, evacCaveMouthY(sq.cfg.bounds.height) + EVAC_CAVE_ROCK_H_M / 2 + EVAC_HAUL_LABEL_GAP_M, '', hudMarkStyle(EVAC_HAUL_LABEL_PX, EVAC_HAUL_LABEL_COLOR)).setOrigin(0.5, 0).setDepth(DEPTH.impactRing).setVisible(false)
+          ? scene.add.text(sh.x, evacCaveMouthY(sq.cfg.bounds.height) + EVAC_CAVE_ROCK_H_M / 2 + EVAC_HAUL_LABEL_GAP_M, '', hudMarkStyle(EVAC_HAUL_LABEL_PX, EVAC_HAUL_LABEL_COLOR)).setOrigin(0.5, 0).setDepth(DEPTH.impactRing).setVisible(false).setName(VIEW_FIXED_NAME)
           : null,
       );
       this.foundRings.push(sh.kind === SHELTER_COVER ? scene.add.image(sh.x, sh.y, TEXTURE_KEYS.evacRing).setScale(ringScale(p.shelterRingM * FOUND_RING_K)).setTint(EVAC_FOUND_TINT).setDepth(DEPTH.returnRing).setVisible(false) : null);
     }
     for (let gi = 0; gi < sq.groups.length; gi++) {
       this.targetRings.push(scene.add.image(0, 0, TEXTURE_KEYS.evacRing).setScale(ringScale(EVAC_GROUP_RING_M * TARGET_RING_K)).setTint(EVAC_TARGET_TINT).setDepth(DEPTH.returnRing).setVisible(false));
-      this.numbers.push(scene.add.text(0, 0, '', hudTextStyle(EVAC_NUMBER_PX)).setOrigin(0.5, 1).setDepth(DEPTH.impactRing));
+      this.numbers.push(scene.add.text(0, 0, '', hudTextStyle(EVAC_NUMBER_PX)).setOrigin(0.5, 1).setDepth(DEPTH.impactRing).setName(VIEW_FIXED_NAME));
     }
     this.controlRing = scene.add.image(0, 0, TEXTURE_KEYS.evacRing).setScale(ringScale(EVAC_GROUP_RING_M)).setTint(EVAC_CONTROL_TINT).setDepth(DEPTH.returnRing);
     this.lastFree = new Int32Array(p.shelters.length).fill(-1);
@@ -100,6 +102,7 @@ export class EvacMarks {
       for (const tx of this.numbers) tx.setScale(1 / zoom);
       for (const tx of this.shelterLabels) tx.setScale(1 / zoom);
       for (const tx of this.haulLabels) tx?.setScale(1 / zoom);
+      this.controlRing.setAlpha(viewRingFade(zoom));
     }
     this.updateHaul();
     // 隠れ場所の札と輪（空き＝枠 − 取られた枠。操作中の隊が入れない＝空きが隊の隻数より少なければ薄く）
@@ -202,16 +205,15 @@ export class EvacEdgeMarkers {
     for (let i = 0; i < EVAC_EDGE_TARGETS; i++) {
       this.targets.push(new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: '', stepM: PLANE_DISTANCE_STEP_M, labelAbove: false, roundUp: true, topMargin: TARGET_MARKER_TOP_MARGIN, color: HUD_COLOR_WARN, hideMargin: 0, labelInset: HUD_MARGIN }));
     }
-    this.shelter = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: '', stepM: HOME_MARKER_DISTANCE_STEP_M, labelAbove: true, roundUp: true, topMargin: HOME_MARKER_TOP_MARGIN, color: HOME_COLOR_TEXT, hideMargin: 0, labelInset: HUD_MARGIN });
+    this.shelter = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: '', stepM: HOME_MARKER_DISTANCE_STEP_M, labelAbove: true, roundUp: true, topMargin: HOME_MARKER_TOP_MARGIN, color: HOME_COLOR_TEXT, hideMargin: 0, labelInset: HUD_MARGIN, hideInPano: true });
   }
 
   /** 毎フレーム（ui/hud-markers の refresh から）。狙われた隊は隊の番号の順に（操作中の隊を除く） */
   refresh(t: BoatTelemetry): void {
     const e = t.evac;
     // EdgeMarker は「自艇＋見越し」を画面の中心とみなす（sx = (dx − sin(h) × 見越し) × zoom）。カメラの本当の中心へ置き直すずれ（無ければ 0＝今までの見方）
-    const h = degToRad(t.headingDeg);
-    const ox = Number.isNaN(e.camDx) ? 0 : e.camDx - Math.sin(h) * CAMERA_LOOK_AHEAD_M;
-    const oy = Number.isNaN(e.camDy) ? 0 : e.camDy + Math.cos(h) * CAMERA_LOOK_AHEAD_M;
+    const ox = Number.isNaN(e.camDx) ? 0 : e.camDx - viewOffX(t);
+    const oy = Number.isNaN(e.camDy) ? 0 : e.camDy - viewOffY(t);
     let k = 0;
     for (let gi = 0; gi < e.groupDx.length && k < this.targets.length; gi++) {
       if ((e.targetedMask & (1 << gi)) === 0 || gi === e.control || Number.isNaN(e.groupDx[gi]!)) continue;
@@ -241,6 +243,7 @@ export class EvacEdgeMarkers {
       const sep = side ? SEP_PX : Math.max(SEP_PX, (a.labelWidth + m.labelWidth) / 2 + LABEL_SEP_GAP_PX);
       m.nudge(separateMarker(a.shownX, a.shownY, m.shownX, m.shownY, r, sep, shift).dx, shift.dy);
     }
+    clearOfPauseCluster(m, PAUSE_CLUSTER);
   }
 
   destroy(): void {
