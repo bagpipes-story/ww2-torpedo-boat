@@ -11,8 +11,8 @@ export const NUM_PX: readonly number[] = [46, 30, 21, 17];
 export const NUM_CHARS = '0123456789:+-×/.%';
 /** 単位（数字の後に付く小さい字）。大きさは中・小の 2 つ */
 export const UNIT_WORDS: readonly string[] = ['m', 'kt', 's'];
-/** 焼いておく短い語（日本語・英語）: 鍵 → [日本語, 英語, px, 太字]。出来事や任務の文は焼かない（Phaser の Text） */
-export type HudWord = readonly [string, string, number, boolean];
+/** 焼いておく短い語（日本語・英語）: 鍵 → [日本語, 英語, px, 太字, 幅の限り（円い盤の語だけ。越えれば横を縮める）]。出来事や任務の文は焼かない（Phaser の Text） */
+export type HudWord = readonly [string, string, number, boolean, number?];
 export const HUD_WORDS = {
   stop: ['停止', 'Stop', 24, true],
   silent: ['静音', 'Quiet', 24, true],
@@ -38,16 +38,18 @@ export const HUD_WORDS = {
   landLost: ['沈没', 'Lost', 22, true],
   flagHp: ['旗艦', 'Flagship', 16, false],
   fire: ['火災！', 'Fire!', 23, true],
-  bSmoke: ['煙幕', 'Smoke', 18, true],
-  bDouse: ['消火', 'Douse', 18, true],
-  bLook: ['見張り', 'Lookout', 18, true],
-  bId: ['識別', 'ID', 18, true],
-  bSwitch: ['切替', 'Switch', 18, true],
-  bAuto: ['自動へ', 'Auto', 18, true],
-  bZoom: ['拡大', 'Zoom', 16, false],
-  bSilent: ['静音', 'Quiet', 16, false],
-  bFast: ['倍速', 'Fast', 16, false],
-  bPano: ['全景', 'Map', 16, false],
+  bTorp: ['魚雷', 'Torpedo', 20, true, 74],
+  bGun: ['機銃', 'Gun', 19, true, 64],
+  bSmoke: ['煙幕', 'Smoke', 18, true, 58],
+  bDouse: ['消火', 'Douse', 18, true, 58],
+  bLook: ['見張り', 'Lookout', 18, true, 58],
+  bId: ['識別', 'ID', 18, true, 58],
+  bSwitch: ['切替', 'Switch', 18, true, 58],
+  bAuto: ['自動へ', 'To auto', 18, true, 58],
+  bZoom: ['拡大', 'Zoom', 16, true, 40],
+  bSilent: ['静音', 'Quiet', 16, true, 40],
+  bFast: ['倍速', 'Fast', 16, true, 40],
+  bPano: ['全景', 'Map', 16, true, 40],
   noShot: ['発射やめ', 'No shot', 24, true],
   shots: ['本', '', 22, true],
   flag: ['旗艦', 'Flagship', 17, true],

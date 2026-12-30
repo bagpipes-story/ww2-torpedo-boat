@@ -21,12 +21,11 @@ export const TASK_LINE_Y = 22;
 export const STAMP_Y = 196;
 /** 右の盤: 魚雷・機銃・扇・技能の列（下から詰める）・親指の左上の数字 */
 export const PAD_TORPEDO = { dx: 88, y: 560, r: 64 } as const;
-export const PAD_GUN = { dx: 232, y: 589, r: 56 } as const;
+export const PAD_GUN = { dx: 232, y: 589, r: 54 } as const;
 export const PAD_FAN = { dx: 88, y: 662, w: 128, h: 40 } as const;
 export const PAD_SKILL = { dx: 68, y0: 404, pitch: 100, r: 44 } as const;
 export const PAD_CALL = { dx: 176, y: 484 } as const;
-/** 長押しの輪（魚雷の円の外）と、押した時の光の輪 */
-export const HOLD_RING = { r: 74, w: 7 } as const;
+/** 押した時の光の輪（円の外へ） */
 export const HALO_OUT = 13;
 /** 史実・カスタムの小さい札（左上の帯のすぐ下） */
 export const BADGE = { x: 24, y: 106, px: 17 } as const;
