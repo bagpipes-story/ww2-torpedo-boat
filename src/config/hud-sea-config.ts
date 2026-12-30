@@ -27,7 +27,7 @@ export const TOP_LINE = { y: 22, y2: 51, px: 20, rowPx: 27, left: 18, right: 146
 /** 端の印: 真ん中から上・下（数字つき）・下（数字なし）・左右 */
 export const PIN = { up: 28, down: 40, downBare: 27, half: 27 } as const;
 /** 印の通り道（真ん中の点）: 画面の縁から・印を縁に沿ってずらす限り px・本当の向きからの限り（度）・内へ下げる段・上の縁だけの深い段（［任務］の行の下で知らせの横・その 1 行の下・2 段の下をくぐる。帰る段に 1.28 倍になる帰投の印も入る深さ） */
-export const RIM = { top: 34, side: 34, bottom: 652, step: 8, slidePx: 176, maxDeg: 68, dips: [0, 22, 40], textDips: [52, 94, 122] } as const;
+export const RIM = { top: 34, side: 34, bottom: 652, step: 8, slidePx: 176, maxDeg: 68, dips: [0, 22, 40], textDips: [56, 96, 124] } as const;
 
 /** 命中の印: 爆発の点から字の真ん中まで（命中・撃沈＝名の行まで含めて沈んでいく船体の上に出す。長い船は upMax まで）・押す物から離す（gunTop より下がる時は右の限りを機銃の左 rightLow に） */
 export const STAMP = { up: 104, upSunk: 150, upMax: 230, left: 330, right: 170, top: 168, bottom: 560, gunTop: 470, rightLow: 314 } as const;

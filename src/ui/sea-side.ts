@@ -19,6 +19,8 @@ import type { MarkerHost } from './marker-host';
 import { OrderPlate } from './order-plate';
 import { Stamp } from './stamp';
 
+/** 上の行の両端から印までの間 px（印の距離が、文の続きに読めない） */
+const LINE_AIR = 20;
 /** 見つかった瞬間（命令の板が出ていない時だけ、同じ場所に） */
 export const SPOTTED_JA = '発見された！';
 const SPOTTED_S = 1.2;
@@ -102,7 +104,7 @@ export class SeaSide {
     const sea = seaViewOf(this.scene);
     f.begin(sea);
     const { line, plate, stamp } = this;
-    if (line.shown) f.keep(line.left - 8, 0, line.right + 8, line.bottom + 4);
+    if (line.shown) f.keep(line.left - LINE_AIR, 0, line.right + LINE_AIR, line.bottom + 4);
     if (this.taskHalfW > 0) f.keep(this.taskX - this.taskHalfW, 0, this.taskX + this.taskHalfW, 46);
     if (this.bannerBottom > 0) f.keep(W / 2 - this.bannerHalfW, 130, W / 2 + this.bannerHalfW, this.bannerBottom);
     if (plate.shown) f.keep(plate.midX - plate.halfW - 4, plate.midY - plate.halfH - 4, plate.midX + plate.halfW + 4, plate.midY + plate.halfH + 4);

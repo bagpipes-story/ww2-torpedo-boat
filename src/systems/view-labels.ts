@@ -1,7 +1,7 @@
 // 海の上の名札（僚艇・帰投地点・礁の名など）を、「拡大」の間はふだんの大きさのまま、「全景」の間は隠す（v0.13.18）。名札は世界の大きさで描いてあるので、そのままだと拡大で 3 倍に、全景では粒になる
 // （全景では端の印が物の所に立つ＝ui/edge-marker）。ふだんの引き・見張り・ピンチの範囲では何もしない（大きさは 1 のまま）。
 // 自分で画面の大きさに合わせている字（VIEW_FIXED_NAME・VIEW_SLIDE_NAME を付けた物）の大きさは触らない。確保は拡大か全景に入った時と、初めて見た字だけ（§7）。
-// v0.13.20: 盤・舵輪・札の下に入った字は、その間だけ薄れて消える（透けた所から切れ端が見える。ui/hud-cover）。画面の横の余白（切り欠きの帯）に真ん中が出た字も出さない。
+// v0.13.20: 盤・舵輪・札の下に入った字は、その間だけ薄れて消える（透けた所から切れ端が見える。ui/hud-cover）。画面の横の余白（切り欠きの帯）に真ん中が出た字と、上か下の縁で切れた字も出さない。
 //   隠れ場所の名（VIEW_SLIDE_NAME）は、消える前に自分の幅まで横へ滑ってよける。艇の下に付く名（VIEW_FLIP_NAME）は、画面の下に切れるか盤の下に入るなら艇の上へ回る。
 //   場所と濃さの持ち主は字を作った側＝ここは描く直前にだけ足して、描いた直後に戻す（持ち主の書き込みとぶつからない）。
 import type Phaser from 'phaser';
@@ -18,6 +18,8 @@ const COVER_FIRST = 20;
 const FADE_S = 0.15;
 const EASE = 14;
 const FOOT = { out: 6, back: 26 } as const;
+/** 字の高さのこの割合まで画面の上か下へ切れたら隠す・戻す（切れ端だけの字を縁に残さない） */
+const CUT = { hide: 0.22, show: 0.05 } as const;
 /** これより速く場所を替える時は、滑らずに消えて出る px */
 const JUMP_PX = 70;
 
@@ -114,7 +116,8 @@ export class ViewLabels {
       if (!Number.isNaN(dx)) s.to = dx; // よける所が無い時は、今の所のまま薄れて消える
     }
     const mid = x + w / 2 + s.to;
-    s.hid = Number.isNaN(dx) || mid < 0 || mid > W || (dx === 0 && hudCover(x, y, x + w, y + h, W, room) > (s.hid ? HUD_COVER.show : HUD_COVER.hide));
+    const cut = h * (s.hid ? CUT.show : CUT.hide);
+    s.hid = Number.isNaN(dx) || mid < 0 || mid > W || y < -cut || y + h > GAME_HEIGHT + cut || (dx === 0 && hudCover(x, y, x + w, y + h, W, room) > (s.hid ? HUD_COVER.show : HUD_COVER.hide));
   }
 
   /** 描く直前: 薄れ・滑り・上へ回る分を足す */

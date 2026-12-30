@@ -92,6 +92,23 @@ describe('systems/view-labels', () => {
     k.run(10);
     expect(k.text.cameraFilter).toBe(1);
   });
+  it('上か下の縁で切れた字は出さない（切れ端を残さない）。すっかり戻れば出る', async () => {
+    const k = await make({ x: 652, y: -4 }, 0);
+    k.run(10);
+    expect(k.text.cameraFilter).toBe(0); // 余白が少し出ただけ
+    k.text.y = -9;
+    k.run(20);
+    expect(k.text.cameraFilter).toBe(1);
+    k.text.y = -4;
+    k.run(20);
+    expect(k.text.cameraFilter).toBe(1);
+    k.text.y = 2;
+    k.run(20);
+    expect(k.text.cameraFilter).toBe(0);
+    k.text.y = 704;
+    k.run(20);
+    expect(k.text.cameraFilter).toBe(1);
+  });
   it('隠れ場所の名は消える前に横へ滑る・僚艇の名は下に切れるなら艇の上へ', async () => {
     const cave = await make({ name: 'view-slide', x: 330, y: 540 }, 0);
     cave.run(60);
