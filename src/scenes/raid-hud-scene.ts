@@ -1,4 +1,4 @@
-// 殴り込みモード（v0.10.1 S1a）の戦闘の HUD のシーン（scenes/raid-scene の上に重ねる。カメラは RENDER_SCALE 倍で論理座標 GAME_WIDTH × 720）: ビルド番号と FPS（ui/debug-hud。上中央の 1 行目）・
+// 殴り込みモード（v0.10.1 S1a）の戦闘の HUD のシーン（scenes/raid-scene の上に重ねる。カメラは RENDER_SCALE 倍で論理座標 GAME_WIDTH × 720）: ビルド番号（ui/debug-hud。左下の角に淡く）・
 // HUD の組（ui/battle-hud。値は ui/hud-view-raid・知らせは ui/raid-desk）・画面の端の印（ui/raid-markers）・左下のスティック・右下の魚雷と機銃・右端の煙幕・見張り・［切替］（ui/pad-panel）・一時停止と静音・倍速の衛星（任務と同じ物。
 // 一時停止は Raid を止める＝systems/pause-control）・キーボード（PC の試し。Tab で［切替］）・ピンチ。夜の終わりは計器が引っ込み、カメラが旗艦へ寄り（ui/raid-end-camera）、少し後に結果の画面（ui/raid-end-panel）。
 // 入力は共有の InputState に書くだけ（世界へ渡すのは systems/raid-battle）。§7: 物は create で作り、update は値が変わった時だけ書く。

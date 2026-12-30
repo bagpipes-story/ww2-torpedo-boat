@@ -1,5 +1,5 @@
 // HUD シーン: Mission の上に重ねて動く。カメラは RENDER_SCALE 倍ズームで論理座標 GAME_WIDTH×720（幅は画面の縦横比で 1280〜1584。v0.5.1） を保つ。
-// デバッグHUD（FPS・ビルド番号）、速力・舵、バーチャルスティック、PC デバッグキーをここに置く。
+// ビルド番号（左下の角）と ?debug の行、速力・舵、バーチャルスティック、PC デバッグキーをここに置く。
 import Phaser from 'phaser';
 import {
   DEBUG_DAWN_S,
@@ -98,7 +98,7 @@ export class HudScene extends Phaser.Scene {
     const data = this.sortie ? sortieGameData(base, this.sortie) : base; // Mission と同じ出撃の data（v0.9.0。デフォルトは base そのもの・カスタムは Mission が作った写しを覚えた物）
     const input = this.registry.get(REGISTRY_KEY_INPUT) as InputState;
     this.telemetry = this.registry.get(REGISTRY_KEY_TELEMETRY) as BoatTelemetry;
-    // 1 行目に割当と夜明けを出す（?debug&fuel=…&dawn=… の上書きが効いているかを実機で確かめられる）
+    // ?debug の行に燃料の割当と夜明けの秒を出す（?debug&fuel=…&dawn=… の上書きが効いているかを確かめられる）
     const mission = getPrototypeMission(data, this.missionId, this.hard);
     this.home = mission.returnPoint;
     this.track = new TrackLog(TRACK_POINTS, TRACK_STEP_M, TRACK_JUMP_M);
@@ -107,7 +107,6 @@ export class HudScene extends Phaser.Scene {
 
     this.debugHud = new DebugHud(this, {
       buildLabel: import.meta.env.VITE_BUILD_LABEL,
-      // 短く保つ（長いブランチ名でも右端の縦一列の技能（いちばん上は煙幕）に掛からないよう、1 行目は約 80 文字以内）
       // ?debug&shiphit=N（v0.4.8）のときだけ「当たり xN」を足す（実機でどちらの当たり判定か分かるように）
       dataSummary: isEn()
         ? debugSummaryEn(data.hitRateModel.version, data.hitRateModel.world.time_scale, fuelGal, dawnS, DEBUG_SHIP_HIT_SCALE)
