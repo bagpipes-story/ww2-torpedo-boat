@@ -73,7 +73,8 @@ export class HelmFace implements HudDrawable {
   private beam(p: HudPen, deg: number, beat: number): void {
     const s = Math.sin(deg * D2R);
     const c = -Math.cos(deg * D2R);
-    const [r0, r1] = [BEZEL_R.out - 6, BEZEL_R.out + 46];
+    const r0 = BEZEL_R.out - 6;
+    const r1 = BEZEL_R.out + 46;
     p.line(DIAL_X + s * r1, DIAL_Y + c * r1, DIAL_X + s * r0, DIAL_Y + c * r0, 40, 0xffe9b8, 0.05, 0.42 + 0.2 * beat, true);
     p.line(DIAL_X + s * r1, DIAL_Y + c * r1, DIAL_X + s * r0, DIAL_Y + c * r0, 12, 0xfff3d4, 0.1, 0.9, true);
   }

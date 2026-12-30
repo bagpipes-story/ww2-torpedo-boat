@@ -1,6 +1,7 @@
 // HUD の部品の絵（v0.13.20）: 舵輪の文字盤・縁の輪・つまみ・窓・ボタンの面・板・魚雷・輪の帯。「夜の計器」＝黒に近いガラス・細い暗い金属の縁・淡い光の目盛り。光はどれも左上から。
 import type { HudPart } from './hud-atlas-build';
 import { disc, line, poly, ring, round, turned, type Pen2D } from './hud-icons';
+import { arrow, badge, band, glow, lubber, pip, plate, pointer } from './hud-atlas-marks';
 import { BEZEL_R, DIAL_FACE_R, STEALTH_WINDOW } from '../config/hud-dial-config';
 
 const rgb = (hex: number, a = 1): string => `rgba(${(hex >> 16) & 255},${(hex >> 8) & 255},${hex & 255},${a})`;
@@ -205,102 +206,6 @@ function torpedo(c: Pen2D): void {
   round(c, -9, 35, 18, 3.2, 1.6);
   round(c, -6.4, 39.4, 12.8, 2.6, 1.3);
 }
-/** 発射管の印（小さい魚雷の形） */
-function pip(c: Pen2D): void {
-  c.fillStyle = '#fff';
-  c.beginPath();
-  c.moveTo(-3.1, -4);
-  c.quadraticCurveTo(-3.1, -9.5, 0, -9.5);
-  c.quadraticCurveTo(3.1, -9.5, 3.1, -4);
-  c.lineTo(3.1, 6);
-  c.lineTo(4.6, 9.5);
-  c.lineTo(-4.6, 9.5);
-  c.lineTo(-3.1, 6);
-  c.closePath();
-  c.fill();
-}
-/** 9 切りの板（角 12）: ガラス・白い無地（色を掛ける）・枠の線だけ */
-function plate(kind: number): (c: Pen2D) => void {
-  return (c) => {
-    if (kind === 0) {
-      const g = c.createLinearGradient(0, -22, 0, 22);
-      g.addColorStop(0, rgb(0x0f2136, 0.84));
-      g.addColorStop(1, rgb(0x060f1d, 0.84));
-      c.fillStyle = g;
-      round(c, -22, -22, 44, 44, 5);
-    } else if (kind === 1) {
-      c.fillStyle = '#fff';
-      round(c, -22, -22, 44, 44, 5);
-    }
-    if (kind !== 1) {
-      c.strokeStyle = kind === 0 ? rgb(0x5d7f9e, 0.72) : '#fff';
-      c.lineWidth = kind === 0 ? 1.2 : 1.8;
-      c.beginPath();
-      c.roundRect(-21.4, -21.4, 42.8, 42.8, 4.6);
-      c.stroke();
-    }
-  };
-}
-/** 端の印の台（暗い円と、外へ向く三角） */
-function badge(c: Pen2D): void {
-  c.save();
-  c.shadowColor = 'rgba(0,3,10,0.85)';
-  c.shadowBlur = 4;
-  c.fillStyle = 'rgba(5,11,21,0.86)';
-  disc(c, 0, 0, 17);
-  c.restore();
-  c.strokeStyle = '#fff';
-  ring(c, 0, 0, 17, 2);
-}
-function arrow(c: Pen2D): void {
-  c.save();
-  c.shadowColor = 'rgba(0,3,10,0.9)';
-  c.shadowBlur = 3;
-  c.fillStyle = '#fff';
-  poly(c, 0, -8, 11, 7, 0, 3.4, -11, 7);
-  c.restore();
-}
-/** 帯の断面（縦に透ける）: 細い線・柔らかい光・無地 */
-function band(stops: readonly (readonly [number, number])[]): (c: Pen2D) => void {
-  return (c) => {
-    const g = c.createLinearGradient(0, -8, 0, 8);
-    for (const [s, a] of stops) g.addColorStop(s, `rgba(255,255,255,${a})`);
-    c.fillStyle = g;
-    c.fillRect(-4, -8, 8, 16);
-  };
-}
-function glow(c: Pen2D): void {
-  const g = c.createRadialGradient(0, 0, 0, 0, 0, 40);
-  g.addColorStop(0, 'rgba(255,255,255,0.9)');
-  g.addColorStop(0.35, 'rgba(255,255,255,0.42)');
-  g.addColorStop(1, 'rgba(255,255,255,0)');
-  c.fillStyle = g;
-  disc(c, 0, 0, 40);
-}
-/** 縁の輪の上の針: 自艇の艇首（白い艇の形）・命じた針路（細い三角） */
-function lubber(c: Pen2D): void {
-  c.save();
-  c.shadowColor = 'rgba(0,3,10,0.95)';
-  c.shadowBlur = 3;
-  c.fillStyle = '#fff';
-  c.beginPath();
-  c.moveTo(0, -12);
-  c.bezierCurveTo(5.4, -5, 6, 1, 5.4, 9);
-  c.lineTo(-5.4, 9);
-  c.bezierCurveTo(-6, 1, -5.4, -5, 0, -12);
-  c.fill();
-  c.restore();
-  line(c, 0.01, 0, 0, 0, 0);
-}
-function pointer(c: Pen2D): void {
-  c.save();
-  c.shadowColor = 'rgba(0,3,10,0.95)';
-  c.shadowBlur = 3;
-  c.fillStyle = '#fff';
-  poly(c, 0, 9, 7.4, -7, 0, -3.6, -7.4, -7);
-  c.restore();
-}
-
 /** 部品の一覧（枠は論理 px） */
 export function hudParts(): HudPart[] {
   const sq = (name: string, s: number, draw: (c: Pen2D) => void): HudPart => ({ name, w: s, h: s, draw });

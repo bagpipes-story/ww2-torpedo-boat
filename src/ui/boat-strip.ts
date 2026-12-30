@@ -104,7 +104,7 @@ export class BoatStrip implements HudDrawable {
     p.arc(47, MID_Y, 19, 3, 0, 360 * (v.clockPast ? 1 : 1 - v.clock01), v.clockHot ? INK_RED : v.clock01 > 0.8 ? INK_AMBER : INK_LUME, 0.9);
     p.img(icon, 47, MID_Y, v.clockHot ? INK_RED : v.clock01 > 0.8 ? INK_AMBER : INK_LUME, 1, 0.44);
     p.img(cap, X_CLOCK + cap.w / 2 - 4, CAP_Y, INK_LUME, 0.72);
-    const x = v.clockPast ? p.sign(NUM_L, '+', X_CLOCK - 3, NUM_Y, ink) - 3 : X_CLOCK;
+    const x = v.clockPast ? p.sign(NUM_M, '+', X_CLOCK - 9, NUM_Y, ink) - 1 : X_CLOCK;
     p.clock(NUM_L, v.clockS, x, NUM_Y, ink);
   }
 
