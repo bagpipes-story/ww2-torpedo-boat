@@ -64,6 +64,7 @@ import { TorpedoCallClock } from './torpedo-call';
 export type { WorldEvents } from './world-events';
 
 export class MissionWorld {
+  lastHit: MissionEndReason | null = null; // 今知らせている自艇への命中の出どころ（知らせの間だけ。v0.13.20。HUD の「撃たれた向き」＝systems/strike-feed だけが読む）
   readonly boat: PlayerBoat;
   readonly destroyers: DestroyerGroup | null; // 駆逐艦の隊とその反撃（us_02・us_01。v0.4.5 から複数隻）。大発の任務では null。敵の有無を問わない読み口は enemy
   readonly hunt: BargeHunt | null; // 大発の隊と艇の砲（docs/02 §6.4、v0.4.2）。任務に barges が無ければ null
@@ -210,7 +211,7 @@ export class MissionWorld {
     this.torpedoes = new TorpedoPool(scene, s.torpedoParams, getBoatTorpedoCount(data, mission.playerBoatId), mission.bounds); // 艇が積む本数（v0.6.8。setup.torpedoCapacity は主兵装の本数のまま）
     this.torpedoUnder = new TorpedoUnder(this.torpedoes.capacity, s.torpedoParams.armingM);
     this.torpedoCall = new TorpedoCallClock(this.torpedoes.capacity);
-    const hit = (spec: HitSpec, rng: SeededRng, x: number, y: number, reason: MissionEndReason): void => this.hitBoat(spec, rng, x, y, reason);
+    const hit = (spec: HitSpec, rng: SeededRng, x: number, y: number, reason: MissionEndReason): void => { this.lastHit = reason; this.hitBoat(spec, rng, x, y, reason); this.lastHit = null; };
     const onSunk = (x: number, y: number, look: ExplosionLook = 'craft'): void => { if (!s.evac) this.slowMoLeftS = s.slowMoSeconds; this.events.onTargetDestroyed(x, y, look); }; // 撃破（大発・僚艇の沈没）は命中スロー＋Scene の爆発。jp_03（撃墜だけが届く）は爆発だけ（r2 M1）。look は見た目だけ（IP4: 魚雷で沈んだ輸送船は 'torpedo'）
     this.convoy = s.convoy && s.ptBoats ? new Convoy(scene, s.convoy, s.ptBoats.baseDetectM, s.vis, onSunk) : null; // 味方の大発の輸送隊（v0.6.4。乱数なし）は敵の側の前に（米PT の標的スロットの的。沈没は撃破と同じ演出）
     this.rescue = buildRescue(scene, s, seed, this.splashes, hit); // 救助と機雷原（v0.8.5 S2。us_07 だけ。seed+47 の組み立て＝S3 の模擬と同じ関数）は敵の側の前（沿岸砲の着弾が群を奪う）

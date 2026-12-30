@@ -91,7 +91,7 @@ export class MissionScene extends Phaser.Scene {
     },
     onShellHit: (x, y, small, destroyed) => {
       playExplosion(this, x, y, small);
-      this.hudFeed?.strikes.shellHit(x, y, this.telemetry);
+      this.hudFeed?.strikes.shellHit(this.telemetry);
       // 弱い揺れ。撃沈なら onBoatSinking の強い揺れだけにする（Phaser は揺れている間の新しい揺れを無視するため）
       if (!destroyed) {
         const z = this.cameras.main.zoom;
