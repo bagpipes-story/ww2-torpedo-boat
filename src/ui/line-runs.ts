@@ -38,7 +38,7 @@ export function taskRuns(text: string, px: number, tagPx: number, base: string, 
   if (tag !== '') out.push({ text: tag.trim(), px: tagPx, bold: false, color: base, a: 0.6, gap: 0, rule: false });
   let prev = '';
   text.slice(tag.length).split(SPLIT).forEach((piece, n) => {
-    const at = n === 0 ? { gap: tag === '' ? 0 : 6, rule: false } : lead(n, prev);
+    const at = n === 0 ? { gap: tag === '' ? 0 : tag.startsWith('[') ? 12 : 6, rule: false } /* 半角の括弧は字の余白が無い */ : lead(n, prev);
     prev = piece;
     // 数と注（括弧の中は語のまま控えめに）
     piece.split(NUMS).filter((s) => s !== '').forEach((s, k) => {

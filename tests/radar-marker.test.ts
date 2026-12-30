@@ -44,17 +44,17 @@ describe('選び方（pickRadarEdgeBlip）', () => {
     const s = kitWorld().setup;
     expect(RADAR_MARKER_SAME_SHIP_M).toBeGreaterThanOrEqual(s.transit!.speedMps * s.timeScale * s.radar!.sweepS + s.radar!.positionStepM / 2);
   });
-  it('画面の内の判定は ui/edge-marker と同じ写し（見越し・ズーム・markerOnScreen）・毎フレームの本体に確保なし・平方根なし', () => {
+  it('画面の内の判定は ui/edge-marker と同じ写し（カメラの本当の真ん中・ズーム・markerOnScreen）・毎フレームの本体に確保なし・平方根なし', () => {
     const src = code('src/ui/radar-marker-pick.ts');
     expect(src).toContain('if (markerOnScreen((dx - ox) * zoom, (dy + oy) * zoom, v.cx, v.cy, v.topMargin, v.sideMargin)) continue;');
     const em = code('src/ui/edge-marker.ts');
     expect(em).toContain('const sx = (dx - viewOffX(t)) * t.cameraZoom;');
     expect(em).toContain('const sy = (dy - viewOffY(t)) * t.cameraZoom;');
-    const mv = code('src/ui/marker-view.ts'); // ふだんは見越しの先・拡大と全景はカメラの本当の真ん中（v0.13.18）
-    expect(mv).toContain('Math.sin(degToRad(t.headingDeg)) * CAMERA_LOOK_AHEAD_M');
-    expect(mv).toContain('-(Math.cos(degToRad(t.headingDeg)) * CAMERA_LOOK_AHEAD_M)');
-    expect(src).toContain('const ox = free ? view.dx : Math.sin(h) * v.lookAheadM;');
-    expect(src).toContain('const oy = free ? -view.dy : Math.cos(h) * v.lookAheadM;');
+    const mv = code('src/ui/marker-view.ts'); // いつもカメラの本当の真ん中（v0.13.20。view の無い呼び手だけ見越しの先）
+    expect(mv).toContain('t.view !== undefined ? t.view.dx : Math.sin(degToRad(t.headingDeg)) * CAMERA_LOOK_AHEAD_M');
+    expect(mv).toContain('t.view !== undefined ? t.view.dy : -(Math.cos(degToRad(t.headingDeg)) * CAMERA_LOOK_AHEAD_M)');
+    expect(src).toContain('const ox = view !== undefined ? view.dx : Math.sin(h) * v.lookAheadM;');
+    expect(src).toContain('const oy = view !== undefined ? -view.dy : Math.cos(h) * v.lookAheadM;');
     const body = src.slice(src.indexOf('export function pickRadarEdgeBlip'));
     expect(body).not.toMatch(/\bnew\s|\.(map|filter|slice)\(|=>|Math\.(sqrt|hypot|atan2)/);
     const mk = code('src/ui/radar-marker.ts');

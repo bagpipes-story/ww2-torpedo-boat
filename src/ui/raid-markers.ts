@@ -13,20 +13,16 @@ import { RAID_FLAGSHIP } from '../core/raid-types';
 import type { RaidBattle } from '../systems/raid-battle';
 import { EdgeMarker } from './edge-marker';
 import { HULL_OUT } from './hud-markers';
-import { viewOffX, viewOffY } from './marker-view';
 import { isEn } from '../i18n/lang';
 import { RAID_MARK_EN } from '../i18n/en/raid';
 
 /** ［切替］で移る先でない隊の印の倍（7 つ並んでも静かに） */
 const OTHER_K = 0.8;
 
-/** 端の印の見方（scenes/raid-scene の RaidCamView）: 見越しの向き・論理ズーム・カメラの本当の中心 */
+/** 端の印の見方（scenes/raid-scene の RaidCamView）: 艇首・論理ズーム・カメラの本当の真ん中（view。乗り換えの直後の追いかけの間も画面の点が合う） */
 export interface RaidMarkerCam {
   readonly headingDeg: number;
   readonly cameraZoom: number;
-  readonly centerX: number;
-  readonly centerY: number;
-  /** 拡大・全景の見方（v0.13.18） */
   readonly view?: CameraView;
 }
 
@@ -47,14 +43,11 @@ export class RaidMarkers {
   }
 
   /**
-   * 毎フレーム（避ける箱を並べた後）。EdgeMarker は「追う点＋見越し」を画面の中心とみなすので、追う点の代わりに「カメラの本当の中心 − 見越し」を原点に渡す（乗り換えの直後の追いかけの間も
-   * 画面の点が合う＝jp_03 の印と同じ考え）。距離は乗っている隊の隊長艇から（distOx・distOy）。runS は旗艦に魚雷が着くまでの秒（NaN は無し）
+   * 毎フレーム（避ける箱を並べた後）。渡すのは乗っている隊の隊長艇（systems/raid-battle の anchor）からの位置。runS は旗艦に魚雷が着くまでの秒（NaN は無し）
    */
   refresh(runS = NaN): void {
     const { b, cam: c } = this;
     const { w, anchor: a } = b;
-    const ox = c.centerX - viewOffX(c);
-    const oy = c.centerY - viewOffY(c);
     const f = w.ships[RAID_FLAGSHIP]!;
     if (w.cats !== null && w.cats.flagCalls !== this.calls) {
       this.calls = w.cats.flagCalls;
@@ -62,19 +55,19 @@ export class RaidMarkers {
     }
     this.flag.setHighlight(this.callUntilS > w.nowS ? RAID_CALL_MARK : null);
     this.flag.runS = runS;
-    this.flag.refresh(f.state.x - ox, f.state.y - oy, !f.sinking, c, undefined, true, ox - a.x, oy - a.y);
+    this.flag.refresh(f.state.x - a.x, f.state.y - a.y, !f.sinking, c);
     const next = raidNextSquad(w, b.boarded);
     for (let i = 0; i < this.squads.length; i++) this.squads[i]!.size = i === next ? 1 : OTHER_K;
-    if (next >= 0) this.squad(next, ox, oy);
-    for (let i = 0; i < this.squads.length; i++) if (i !== next) this.squad(i, ox, oy);
+    if (next >= 0) this.squad(next);
+    for (let i = 0; i < this.squads.length; i++) if (i !== next) this.squad(i);
   }
 
-  private squad(i: number, ox: number, oy: number): void {
+  private squad(i: number): void {
     const { b, cam: c } = this;
     const m = this.squads[i]!;
     const lead = i === b.boarded ? null : raidLeaderOf(b.w.squads[i]!);
     if (lead === null) m.refresh(NaN, NaN, false, c);
-    else m.refresh(lead.state.x - ox, lead.state.y - oy, true, c, undefined, true, ox - b.anchor.x, oy - b.anchor.y);
+    else m.refresh(lead.state.x - b.anchor.x, lead.state.y - b.anchor.y, true, c);
   }
 
   /** 旗艦に魚雷が当たった: 印が縁に出ていれば金に光る */

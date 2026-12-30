@@ -2,9 +2,8 @@
 // 全景は海域の全部を、親指とボタンに隠れない真ん中の所に収める（左下はスティック・右下は兵装・上は HUD の行）。
 import { padsLeftX } from './hud-dial-config';
 
-/** 見方: ふだん・カメラの本当の真ん中で見る（拡大と、戻る間）・全景。systems/battle-view が書き、画面外マーカー（ui/marker-view）が読む */
+/** 見方: ふだん（拡大も）・全景。systems/battle-view が書き、端の印（ui/marker-view）と海の見取り（systems/sea-watch）が読む */
 export const VIEW_NORMAL = 0;
-export const VIEW_FREE = 1;
 export const VIEW_PANO = 2;
 export interface CameraView {
   mode: number;
@@ -22,8 +21,6 @@ export const VIEW_PANO_TOP = 150;
 export const VIEW_PANO_BOTTOM = 708;
 /** 横に長い海域は、舵輪と盤の間のこの高さの中の真ん中に */
 export const VIEW_PANO_CLEAR_H = 391;
-/** 全景・拡大から戻る間、カメラがふだんの点へこの距離 m まで近づいたら、端の印をふだんの見方に戻す */
-export const VIEW_SETTLED_M = 30;
 
 export interface PanoFrame {
   /** 論理のズームと、カメラの中心 m */

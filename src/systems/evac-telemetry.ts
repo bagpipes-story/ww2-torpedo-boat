@@ -217,6 +217,4 @@ export function refreshEvacTelemetry(t: EvacTelemetry, w: EvacTelemetryWorld): v
     t.groupDy[gi] = lead ? lead.state.y - seat.y : NaN;
   }
   t.targetedMask = mask;
-  t.camDx = ev.camX - seat.x;
-  t.camDy = ev.camY - seat.y;
 }

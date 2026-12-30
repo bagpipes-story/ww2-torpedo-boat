@@ -6,7 +6,7 @@
 //   v0.6.11 IP1 の U9: 壕で上げている隊がある間だけ、その壕の口の下（陸）に「2隻目 45%」（レールの上の艇の番目と進み＝core/evac-shelter の evacHaulPct。整数の % が変わったときだけ setText）。
 // - EvacEdgeMarkers（ui/hud-markers が evac の任務だけ作る。帰投の印は出さない＝r2 L8）: 画面の外の狙われた隊（操作中の隊を除く）へ赤い番号の印を EVAC_EDGE_TARGETS 本まで（狙っている間だけ）と、
 //   近い空いた隠れ場所への青い壕の印 1 本（距離つき。入っている・上げている・隠れている間は出さない）。
-//   画面の点はカメラの本当の中心から（t.evac.camDx/Dy。jp_03 の海は 3,200 × 1,250 m と小さく、カメラが海の縁で止まって自艇が画面の中心から離れる）。「画面の内なら隠す」は本当の画面の矩形。
+//   画面の点はカメラの本当の真ん中から（ui/marker-view。jp_03 の海は 3,200 × 1,250 m と小さく、カメラが海の縁で止まって自艇が画面の中心から離れる）。「画面の内なら隠す」は本当の画面の矩形。
 // §7: 物は constructor だけで作る（Image 4 ＋ 1 ＋ 6 ＋ 陰の数・Text 10・端の矢印 4）。毎フレームは位置と濃さ、字は変わったときだけ。
 import Phaser from 'phaser';
 import {
@@ -25,7 +25,6 @@ import { EdgeMarker } from './edge-marker';
 import { EVAC_NUMBER_COLORS, evacNumberLook } from './evac-lines';
 import { EVAC_MARKER_EN, evacGroupNameEn, evacShelterNameEn } from '../i18n/en/evac';
 import { isEn } from '../i18n/lang';
-import { viewOffX, viewOffY } from './marker-view';
 
 /** 輪の Image の倍率（半径 m へ） */
 const ringScale = (radiusM: number): number => radiusM / EVAC_RING_TEX_RADIUS_UNITS / RENDER_SCALE;
@@ -198,18 +197,15 @@ export class EvacEdgeMarkers {
   /** 毎フレーム（ui/hud-markers の refresh から） */
   refresh(t: BoatTelemetry): void {
     const e = t.evac;
-    // EdgeMarker は「自艇＋見越し」を画面の中心とみなす（sx = (dx − sin(h) × 見越し) × zoom）。カメラの本当の中心へ置き直すずれ（無ければ 0＝今までの見方）
-    const ox = Number.isNaN(e.camDx) ? 0 : e.camDx - viewOffX(t);
-    const oy = Number.isNaN(e.camDy) ? 0 : e.camDy - viewOffY(t);
     if (e.near >= 0) this.shelter.setPrefix(isEn() ? evacShelterNameEn(e.shelterLabels[e.near] ?? '') : (e.shelterLabels[e.near] ?? ''));
-    this.shelter.refresh(e.nearDx - ox, e.nearDy - oy, e.near >= 0 && !Number.isNaN(e.nearDx), t, e.nearEdgeM);
+    this.shelter.refresh(e.nearDx, e.nearDy, e.near >= 0 && !Number.isNaN(e.nearDx), t, e.nearEdgeM);
     let k = 0;
     for (let gi = 0; gi < e.groupDx.length && k < this.targets.length; gi++) {
       if ((e.targetedMask & (1 << gi)) === 0 || gi === e.control || Number.isNaN(e.groupDx[gi]!)) continue;
       const m = this.targets[k++]!;
       m.setPrefix(isEn() ? evacGroupNameEn(e.groupLabels[gi] ?? '') : (e.groupLabels[gi] ?? ''));
       m.setNum(gi + 1);
-      m.refresh(e.groupDx[gi]! - ox, e.groupDy[gi]! - oy, true, t, undefined, true, ox, oy);
+      m.refresh(e.groupDx[gi]!, e.groupDy[gi]!, true, t);
     }
     for (; k < this.targets.length; k++) this.targets[k]!.refresh(NaN, NaN, false, t);
   }

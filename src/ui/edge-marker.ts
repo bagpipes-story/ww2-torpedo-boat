@@ -1,6 +1,6 @@
 // 画面の縁の印（docs/02 §6.5・§6.7）: 画面の外の物の向きと距離。v0.13.20 から絵は HUD の 1 枚の絵（丸い台・形＝種類ごと・数字）で描き、置き場は ui/marker-field
 // （自艇から物の方へ伸ばした線が、押す物のすぐ外の通り道に当たる所。空いた所が無ければ出さない）。字（Text）は作らない＝名の代わりに形、数字は印の色（敵の赤・家と味方の青・レーダーの緑）。
-// 目標の点の写しは「自艇＋見越し」を画面の真ん中とみなす（拡大・全景はカメラの本当の真ん中＝ui/marker-view）。全景の間は縁でなく物の所に立てる。
+// 目標の点の写しはカメラの本当の真ん中から（ui/marker-view）＝画面に写っている物には出さない。境で出たり消えたりしないよう、出ている間は少し内へ入るまで残す（HIDE_KEEP）。全景の間は縁でなく物の所に立てる。
 // 魚雷が走っている間、狙った艦が画面の外なら距離の代わりに着くまでの秒を金で（runS）。その艦に当たった瞬間は印が金に光る（flash）。砲台は撃った時に矢印が膨らむ（setArrowScale。ui/rescue-markers）。
 import type Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, TEXTURE_KEYS } from '../config/game-config';
@@ -41,6 +41,8 @@ export interface EdgeMarkerOptions {
 
 /** 「画面の内なら隠す」の余白（ui/radar-marker も同じ値で輝点を選ぶ） */
 export const HIDE_MARGIN = 40;
+/** 出ている印は、物が境からこれだけ内へ入るまで残す（論理 px） */
+const HIDE_KEEP = 14;
 /** 出る・消える速さと、場所へ寄る速さ（1 秒あたり） */
 const FADE = 13;
 const EASE = 20;
@@ -100,9 +102,9 @@ export class EdgeMarker implements HudDrawable {
 
   /**
    * 毎フレーム。目標の相対位置（m）を論理画面座標に写し、画面内なら隠し、画面外なら縁に置く。show=false（視程外・沈没後）なら隠す。distM を渡せば距離にそれを使う（帰投地点は輪の縁まで）。
-   * drawn=false（目標の絵が出ていない）なら画面の内でも縁に置く（v0.6.6）。distOx/distOy は distM を渡さない時の距離の原点のずれ（v0.6.11 S8）
+   * drawn=false（目標の絵が出ていない）なら画面の内でも縁に置く（v0.6.6）
    */
-  refresh(dx: number, dy: number, show: boolean, t: MarkerCam, distM?: number, drawn = true, distOx = 0, distOy = 0): void {
+  refresh(dx: number, dy: number, show: boolean, t: MarkerCam, distM?: number, drawn = true): void {
     if (!show || Number.isNaN(dx)) {
       this.visible = false;
       return;
@@ -112,7 +114,7 @@ export class EdgeMarker implements HudDrawable {
     const sx = (dx - viewOffX(t)) * t.cameraZoom;
     const sy = (dy - viewOffY(t)) * t.cameraZoom;
     this.pinned = viewIsPano(t);
-    const dist = distM ?? Math.hypot(dx + distOx, dy + distOy);
+    const dist = distM ?? Math.hypot(dx, dy);
     this.meters = (this.opts.roundUp ? Math.ceil(dist / this.opts.stepM) : Math.round(dist / this.opts.stepM)) * this.opts.stepM;
     if (this.pinned) {
       this.visible = !this.opts.hideInPano;
@@ -123,7 +125,7 @@ export class EdgeMarker implements HudDrawable {
       this.over = true;
       return;
     }
-    const hide = this.opts.hideMargin ?? HIDE_MARGIN;
+    const hide = (this.opts.hideMargin ?? HIDE_MARGIN) + (this.visible ? HIDE_KEEP : 0);
     if (drawn && markerOnScreen(sx, sy, cx, cy, hide, hide, hide)) {
       this.visible = false;
       return;

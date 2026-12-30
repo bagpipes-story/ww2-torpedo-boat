@@ -55,6 +55,8 @@ export function hudAudit(K) {
     if (p) bad.push(`印「${m.name}」が${p}に掛かる`);
     if (box && cut(m, box, 2)) bad.push(`印「${m.name}」が板に掛かる`);
     if (say && cut(m, say, 2)) bad.push(`印「${m.name}」が上の 1 行に掛かる`);
+    // 海の上の字（壕の名・4 名 …。core/sea-view の SEA_LABEL = 3）。全景の間と、画面いっぱいの広い字は除く（ui/marker-field と同じ）
+    if (sea && !sea.pano) for (let n = 0; n < sea.n; n++) if (sea.kind[n] === 3 && sea.hw[n] < 180 && cut(m, { x0: sea.x[n] - sea.hw[n], x1: sea.x[n] + sea.hw[n], y0: sea.y[n] - sea.hh[n], y1: sea.y[n] + sea.hh[n] }, 4)) bad.push(`印「${m.name}」が海の上の字に掛かる`);
     for (let j = 0; j < i; j++) if (cut(m, marks[j], 1)) bad.push(`印「${marks[j].name}」と「${m.name}」が重なる`);
   });
   return { W, texts, plate: box, line: say, marks, bad };

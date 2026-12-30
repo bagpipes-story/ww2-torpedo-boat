@@ -173,12 +173,10 @@ export interface EvacTelemetry {
   /** 操作中の隊を狙う爆弾が落下中（隠れていない時だけ）・操作していない隊長艇が燃えている隊（いちばん小さい番号。−1） */
   falling: boolean;
   fireGroup: number;
-  /** 狙われている隊のビット（sq.targeted）・隊長艇の座席からの相対位置 m（全滅は NaN。端の矢印）・カメラの本当の中心の座席からの相対位置 m（無ければ NaN＝端の矢印は今までの見方） */
+  /** 狙われている隊のビット（sq.targeted）・隊長艇の座席からの相対位置 m（全滅は NaN。端の印） */
   targetedMask: number;
   readonly groupDx: Float64Array;
   readonly groupDy: Float64Array;
-  camDx: number;
-  camDy: number;
   /** 2 行目の出来事（EVE_*。出す秒を過ぎたら EVE_NONE）・通し番号・隊・数（残存・残りの機・撃てる隻数）・沈没の種類（EVS_*）か引き返す機の数・隠れ場所・そのとき狙われていた */
   event: number;
   eventSeq: number;
@@ -197,7 +195,7 @@ export function createEvacTelemetry(groups = 0): EvacTelemetry {
     survivors: 0, hiddenBoats: 0, hp: new Float64Array(3), nextWaveS: NaN, leftS: 0, nextSwitch: -1, seatSeq: 0, takeHold: false,
     near: -1, nearFree: 0, nearEdgeM: NaN, nearDx: NaN, nearDy: NaN,
     annKind: EVA_NONE, annSeq: 0, annWave: -1, annPlanes: 0, annFlights: 0, annTargets: new Int32Array(EVAC_ANN_MAX), annTargetPlanes: new Int32Array(EVAC_ANN_MAX), annCount: 0, annNoTarget: 0, annLost: 0,
-    falling: false, fireGroup: -1, targetedMask: 0, groupDx: new Float64Array(groups), groupDy: new Float64Array(groups), camDx: NaN, camDy: NaN,
+    falling: false, fireGroup: -1, targetedMask: 0, groupDx: new Float64Array(groups), groupDy: new Float64Array(groups),
     event: EVE_NONE, eventSeq: 0, eventGroup: -1, eventN: 0, eventSub: 0, eventShelter: -1, eventTargeted: false,
   };
 }

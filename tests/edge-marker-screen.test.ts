@@ -43,8 +43,8 @@ describe('markerOnScreen（ui/edge-marker-screen）', () => {
   it('配線: edge-marker は drawn のときだけ画面の内で隠す（既定 true）。余白は印ごと（v0.13.20: 艦は船体の真ん中が外へ 16 px 出てから・小さい艇と隼艇と輸送船は 0〜6 px・ほかは 40 px）', () => {
     const strip = (code: string): string => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
     const em = strip(readFileSync('src/ui/edge-marker.ts', 'utf8'));
-    expect(em).toContain('refresh(dx: number, dy: number, show: boolean, t: MarkerCam, distM?: number, drawn = true, distOx = 0, distOy = 0): void {'); // v0.6.11 S8: 距離の原点のずれ（既定 0）。v0.13.18 から見方 view も＝ui/marker-view
-    expect(em).toContain('const hide = this.opts.hideMargin ?? HIDE_MARGIN;');
+    expect(em).toContain('refresh(dx: number, dy: number, show: boolean, t: MarkerCam, distM?: number, drawn = true): void {'); // 写しはカメラの本当の真ん中から＝ui/marker-view
+    expect(em).toContain('const hide = (this.opts.hideMargin ?? HIDE_MARGIN) + (this.visible ? HIDE_KEEP : 0);');
     expect(em).toContain('if (drawn && markerOnScreen(sx, sy, cx, cy, hide, hide, hide)) {');
     const hud = strip(readFileSync('src/ui/hud-markers.ts', 'utf8'));
     expect(hud.match(/hideMargin/g)?.length).toBe(3); // 敵・隼艇・輸送船（ほかの印は既定）
@@ -52,5 +52,25 @@ describe('markerOnScreen（ui/edge-marker-screen）', () => {
     expect(hud).toContain('export const HULL_OUT = -16;');
     const gb = strip(readFileSync('src/systems/gunboat.ts', 'utf8'));
     expect(gb).toContain('t.inSight = this.shown;');
+  });
+});
+
+describe('写しはカメラの本当の真ん中から（v0.13.20）', () => {
+  interface Marker { visible: boolean; refresh(dx: number, dy: number, show: boolean, t: unknown): void }
+  it('艇首を振ってもカメラがまだ動いていなければ、写っている艦に印を出さない・写っていない艦の印を消さない。境では少し内へ入るまで残る', async () => {
+    const { EdgeMarker } = (await import(/* @vite-ignore */ ['..', 'src', 'ui', 'edge-marker'].join('/'))) as { EdgeMarker: new (scene: unknown, o: unknown) => Marker };
+    const m = new EdgeMarker({}, { textureKey: '', labelPrefix: '', stepM: 100, hideMargin: 0 }); // 描く層の無い場面: 見せるかだけを決める
+    const cam = { headingDeg: 180, cameraZoom: 0.75, view: { mode: 0, dx: 0, dy: -320 } }; // 艇首は南へ振ったが、カメラはまだ北を見ている
+    m.refresh(0, -700, true, cam);
+    expect(m.visible).toBe(false); // 北 700 m: 画面の内（真ん中から 380 m × 0.75 = 285 px）
+    m.refresh(0, 300, true, cam);
+    expect(m.visible).toBe(true); // 南 300 m: 画面の下の外（465 px）
+    const edge = (px: number): number => -320 + px / 0.75; // 画面の真ん中から下へ px の所
+    m.refresh(0, edge(355), true, cam);
+    expect(m.visible).toBe(true); // 境（360）の 5 px 内: まだ残る
+    m.refresh(0, edge(340), true, cam);
+    expect(m.visible).toBe(false);
+    m.refresh(0, edge(355), true, cam);
+    expect(m.visible).toBe(false); // 内から戻る時は境まで出さない
   });
 });
