@@ -57,8 +57,6 @@ export const UNUSED_OWNERS = ['core/briefing.ts:PT_GUN_BRIEFING_JA'];
  * tests/i18n-literals が「どの鍵もまだ運ぶ日本語の字を持つ」を見る（古い鍵を残さない）
  */
 export const CARRIED_OWNERS = {
-  'config/control-toggle-config.ts:CONTROL_TOGGLE_LABELS': '丸の字を CONTROL_TOGGLES に入れて運ぶ（英語は systems/control-toggle-buttons が種類で CONTROL_TOGGLE_LABELS_EN を選ぶ）',
-  'config/hud-layout-config.ts:SKILL_LABELS': '技能のボタンの字を置き方の表に入れて運ぶ（英語は ui/weapon-panel が種類で SKILL_LABELS_EN を選ぶ）',
   'config/pt-config.ts:PT_NAME_DEFAULT_JA': 'PT の隊の名の既定をテレメトリと Result の材料に入れて運ぶ（英語は id か値で i18n/en の表が選ぶ）',
   'config/pt-config.ts:PT_SUNK_DEFAULT_JA': '沈め方の言葉をテレメトリの ptNames.sunkJa に入れて運ぶ（英語は i18n/en/pt の ptSunkWordEn が値で選ぶ）',
   'config/pt-look-data.ts:PT_SUNK_BY_FUEL_JA': '同上（燃料ごとの言葉）',
@@ -80,8 +78,6 @@ export const CARRIED_OWNERS = {
   'systems/telemetry-create.ts:createTelemetry': '大発の狩り場の手引き（英語は i18n/en/barge の bargeHintEn が読む）',
   'ui/anchor-result.ts:anchorShipNameJa': '記録の名から艦の名を取り出す（英語の表の鍵になる）',
   'ui/briefing-typeset.ts:GRAMMAR': '出撃準備の 6 行の文を計器と識別表に分ける時の形（日本語と英語の両方を読むだけの正規表現。画面に出さない。v0.13.5）',
-  'ui/hud-lines.ts:STATUS_LIT': 'import の時に作る 3 行目の表（日本語の側の statusLineJa だけが読む）',
-  'ui/hud-lines.ts:STATUS_LABEL': '同上',
   'config/custom-loadout.ts:withHeavyGun': 'ストアの重い砲を足した砲の組の名（data の label_ja。英語は i18n/en/briefing の gunLabelEn が区切りと語を英語にする＝tests/i18n-us-s5）',
   'ui/result-doc.ts:WHEN': '見出しの「（夜明け後 N 秒）」を切り出す形（文字の操作。英語の形も同じ式に。v0.13.6）',
   'ui/result-doc.ts:bare': '札と注の括弧を外す文字の操作（v0.13.6）',
@@ -97,6 +93,11 @@ export const CARRIED_OWNERS = {
   'ui/result-layout.ts:reasonLines': '終わりの理由を括弧の前で折る文字の操作（v0.13.6）',
   'ui/evac-announce.ts:planesJa': '予告の行の機数の日本語（形の決めに使う。下と同じ）',
   'ui/evac-announce.ts:evacAnnounceJa': '予告の行の形を日本語の幅で決める（英語は ui/evac-announce の evacAnnounceForm が形だけを読む＝v0.11.0 S4b）',
+  'ui/raid-end-doc.ts:SEP': '殴り込みの夜の終わりの行を切る形（日本語と英語の両方を読むだけ。画面に出さない。v0.13.20）',
+  'ui/raid-end-doc.ts:sepOf': '同上（つなぎ直す時の区切り）',
+  'ui/raid-end-doc.ts:raidEndTile': '同上（括弧の始まり）',
+  'ui/raid-end-doc.ts:raidEndNoteRows': '同上（注を 2 段に折る所）',
+  'ui/raid-end-doc.ts:raidEndDoc': '同上（ストアの行の頭の区切り）',
   'ui/line-desk.ts:saidPiece': '行の文から板と 1 行へ分ける形（日本語と英語の両方を読むだけ。画面に出さない。v0.13.20）',
   'ui/line-desk.ts:HOME_M': '同上（帰投の行の距離。印が言う）',
   'ui/line-desk.ts:deskOf': '同上（止まれ・減速・暴風の切れ端）',

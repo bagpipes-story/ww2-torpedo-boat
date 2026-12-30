@@ -295,6 +295,6 @@ describe('口（sfx-bus）と任務の音（MissionSfx。HudScene が任務ご�
     const hud = readFileSync('src/scenes/hud-scene.ts', 'utf8');
     expect(hud).toContain('    this.sfx = new MissionSfx(this.events, getBoatRecord(data, mission.playerBoatId).speed_max_kt);\n');
     expect(hud).toContain('  override update(_time: number, delta: number): void {\n');
-    expect(hud).toContain('    this.panel?.update(this.telemetry, this.time.now);\n    this.sfx?.update(this.telemetry, delta); //');
+    expect(hud).toContain('    this.sfx?.update(t, delta); // 音は最後（HUD の描き換えの後');
   });
 });

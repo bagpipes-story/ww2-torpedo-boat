@@ -340,7 +340,6 @@ describe('揚陸の任務の行・Result・名の表（英語）', () => {
     expect(src('ui/special-line.ts')).toMatch(/isEn\(\) \? landingLineEn\(t, mode, clock\.landingEv\) : landingLine\(t, mode, clock\.landingEv\)/);
     expect(src('ui/dawn-banner.ts')).toMatch(/isEn\(\) \? evacBannerLinesEn\(t\.evac\) : evacBannerLines\(t\.evac\)/);
     expect(src('ui/mission-line.ts')).toMatch(/isEn\(\) \? landingPassTailEn\(t, mode\) : landingPassTailJa\(t, mode\)/);
-    expect(src('ui/weapon-panel.ts')).toMatch(/evacSwitchLabelEn\(/);
     expect(src('ui/evac-markers.ts')).toMatch(/isEn\(\) \? EVAC_MARKER_EN\.shelter\(/);
     expect(src('systems/evac-terrain.ts')).toMatch(/isEn\(\) \? evacIslandEn\(ev\.raid\.northShoreLabelJa\) : ev\.raid\.northShoreLabelJa/);
     expect(src('entities/ally-ship.ts')).toMatch(/isEn\(\) \? allyShipStatusTextEn\(key\) : allyShipStatusText\(key\)/);

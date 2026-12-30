@@ -159,9 +159,6 @@ describe('任務の行の置き場所（W 1280・1560）', () => {
     BARGE_OBJECTIVE.text(barge({ bargesSunk: 3, bargesTotal: 12 })),
     ESCORT_OBJECTIVE.text(escort({ escortHp: 100 })),
   ];
-  it('字は 3 行目の下端より下・上の縁の端の印より上', () => {
-    expect(code('src/config/ui-config.ts')).toContain('export const HUD_STATUS_OFFSET_Y = HUD_DEBUG_LINE_HEIGHT + HUD_FONT_MISSION_PX + 8;');
-  });
   it('どの文も縮めた後に燃料の注意の右・技能の列の左。W 1560 は等倍、W 1280 は 0.8 倍まで', () => {
     for (const w of [1280, 1560]) {
       for (const s of longest) {

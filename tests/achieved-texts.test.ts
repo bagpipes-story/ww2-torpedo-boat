@@ -21,6 +21,7 @@ import { achievedMarkJa, titleMark } from '../src/ui/achieved-texts';
 import { REASON_LABEL, RESULT_HISTORICAL_TAG_JA, resultConditionJa, resultHeadingJa } from '../src/ui/result-heading';
 import { resultCustomTagJa } from '../src/ui/store-texts';
 import { textWidthPx } from './pt-ui-kit';
+import { CARD_WORDS_JA } from '../src/config/hud-card-config';
 
 const src = (f: string): string => readFileSync(join(__dirname, '..', 'src', f), 'utf8');
 const bit = (hard: boolean, historical: boolean, custom: boolean): number => achievedVariantBit({ hard, historical, custom });
@@ -147,12 +148,10 @@ describe('配線（ソース）', () => {
     expect(ms).toContain('if (w.destroyers && !this.sortie.historical && !this.sortie.custom && recordsHitKpi(base, this.sortie.missionId)) result.kpi = recordKpi(base, result.shots);'); // KPI は史実・カスタムを数えないまま
     expect(ms.split('\n').length).toBeLessThanOrEqual(301);
   });
-  it('HUD の印: 史実モードのカスタムは 1 つの文「［史実・カスタム］」。史実だけ・カスタムだけは今の文', () => {
-    expect(src('config/ui-config.ts')).toContain("export const HUD_HIST_BADGE_JA = '［史実］';");
-    const hs = src('scenes/hud-scene.ts');
-    // v0.11.0 S3a: 英語は pick で i18n/en/hud の HUD_BADGE_EN（日本語の側は同じ定数）
-    expect(hs).toContain('if (this.historical) this.add.text(HUD_HIST_BADGE_X, HUD_MARGIN, this.sortie?.custom ? pick(HUD_HIST_CUSTOM_BADGE_JA, HUD_BADGE_EN.histCustom) : pick(HUD_HIST_BADGE_JA, HUD_BADGE_EN.hist), hudTextStyle(HUD_FONT_DEBUG_PX, HUD_COLOR_KPI))');
-    expect(hs).toContain('else if (this.sortie?.custom) this.add.text(HUD_HIST_BADGE_X, HUD_MARGIN, pick(HUD_CUSTOM_BADGE_JA, HUD_BADGE_EN.custom), hudTextStyle(HUD_FONT_DEBUG_PX, HOME_COLOR_TEXT))');
+  it('HUD の印: 史実モードのカスタムは 1 つの札「史実・カスタム」。史実だけ・カスタムだけ・どちらも無い（札の下の小さな札。ui/boat-card の badge）', () => {
+    expect(CARD_WORDS_JA.histCustom).toBe('史実・カスタム');
+    expect([CARD_WORDS_JA.hist, CARD_WORDS_JA.custom]).toEqual(['史実', 'カスタム']);
+    expect(src('scenes/hud-scene.ts')).toContain('this.hud.card.badge = this.historical ? (this.sortie?.custom ? CARD_BADGE_BOTH : CARD_BADGE_HIST) : this.sortie?.custom ? CARD_BADGE_CUSTOM : CARD_BADGE_NONE;');
   });
   it('史実モードはデフォルトに固定、の規則は無い（IP1）', () => {
     const cl = src('config/custom-loadout.ts');

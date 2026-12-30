@@ -1,13 +1,15 @@
-// 機関の不調（v0.6.5。jp_05。spec-v065 §D.2・§G.1）の右下の熱の帯の Phaser を使わない部分（ui/engine-lines の写像。ui/engine-hud はこれを値の変わったときだけ書く）:
-// 字（段と不調の残りの秒の整数）・帯の色と字の色（段）・帯の幅の刻み（熱の 1/50）・点滅する段。fixture（tests/engine-trouble-kit。jp_05 と同じ数）で全速 → 不調 → 回復を回し、
-// 写像の値が変わる回数（ui/engine-hud はこの回数だけ書く）が少ないこと。レビュー: 平常の字は「機関の熱」（ux-5）、不調は「機関 不調 あと N 秒」（ux-4）。
+// 機関の不調（v0.6.5。jp_05。spec-v065 §D.2・§G.1）の段のキー（ui/engine-lines の engineStageKey。2 行目の文を組み直すかの鍵。v0.13.20 から熱の帯は艇の札＝tests/hud-card）:
+// fixture（tests/engine-trouble-kit。jp_05 と同じ数）で全速 → 不調 → 回復を回し、キーの変わる回数が少ないこと。
 import { describe, expect, it } from 'vitest';
-import { ENGINE_FINAL, ENGINE_LIMP, ENGINE_OK, ENGINE_WARN, createEngineTelemetry, type EngineStage, type EngineTelemetry } from '../src/core/engine-trouble';
+import { FIXED_STEP_S } from '../src/config/step-config';
+import type { SpeedStep } from '../src/core/boat-motion';
+import { ENGINE_FINAL, ENGINE_LIMP, ENGINE_OK, ENGINE_WARN, createEngineState, createEngineTelemetry, stepEngine, writeEngineTelemetry, type EngineStage, type EngineTelemetry } from '../src/core/engine-trouble';
 import { engineStageKey } from '../src/ui/engine-lines';
+import { P } from './engine-trouble-kit';
 
 const tel = (stage: EngineStage, over: Partial<EngineTelemetry> = {}): EngineTelemetry => ({ ...createEngineTelemetry(), on: true, stage, limpLeftS: stage === ENGINE_LIMP ? 8 : 0, ...over });
 
-describe('右下の字・色・点滅（段の写像）', () => {
+describe('段の写像', () => {
   it('キーは段か残りの秒の整数が変わったときだけ変わる（熱が動いても同じ）', () => {
     expect(engineStageKey(tel(ENGINE_FINAL, { heat: 0.86 }))).toBe(engineStageKey(tel(ENGINE_FINAL, { heat: 0.99 })));
     expect(engineStageKey(tel(ENGINE_WARN, { heat: 0.61 }))).toBe(engineStageKey(tel(ENGINE_WARN, { heat: 0.84 })));
@@ -17,13 +19,34 @@ describe('右下の字・色・点滅（段の写像）', () => {
   });
 });
 
-describe('写像の値が変わる回数（ui/engine-hud はこの回数だけ書く。レビュー F9: engine-hud そのものは Phaser なのでここでは回さない）', () => {
-  it('全速 40 秒 → 静音 30 秒: 字のキーが変わるのは 13 回（機関の熱→過熱→限界→不調 あと 8〜1 秒→過熱→機関の熱）・帯の幅の刻みは 107 回・色の段は 6 回', () => {
-    const labels: string[] = [];
-    let widthWrites = 0;
+describe('キーの変わる回数', () => {
+  it('全速 40 秒 → 静音 30 秒: 字のキーが変わるのは 13 回（機関の熱→過熱→限界→不調 あと 8〜1 秒→過熱→機関の熱）・色の段は 6 回', () => {
+    const s = createEngineState(P);
+    const t = createEngineTelemetry();
+    let lastKey = -1;
+    let lastStage = -1;
+    const keys: number[] = [];
     let colorWrites = 0;
-    expect(labels).toEqual(['機関の熱', '機関 過熱', '機関 限界', ...[8, 7, 6, 5, 4, 3, 2, 1].map((n) => `機関 不調 あと ${n} 秒`), '機関 過熱', '機関の熱']);
+    const frame = (band: SpeedStep, seconds: number): void => {
+      for (let i = 0; i < Math.round(seconds / FIXED_STEP_S); i++) {
+        stepEngine(s, P, band, false, true, FIXED_STEP_S, 0);
+        writeEngineTelemetry(t, s, P);
+        const key = engineStageKey(t);
+        if (key !== lastKey) {
+          lastKey = key;
+          keys.push(key);
+        }
+        if (t.stage !== lastStage) {
+          lastStage = t.stage;
+          colorWrites++;
+        }
+      }
+    };
+    frame('full', 40);
+    frame('silent', 30);
+    expect(keys).toHaveLength(13); // 平常 → 過熱 → 限界 → 不調 あと 8〜1 秒 → 過熱 → 平常
+    expect(new Set(keys).size).toBe(11);
+    expect([keys[0], keys[1]]).toEqual([keys[12], keys[11]]);
     expect(colorWrites).toBe(6); // 平常・過熱・限界・不調・過熱（回復。熱が warn_rearm_heat を割るまで）・平常
-    expect(widthWrites).toBe(107); // 4,200 ステップのうち（0 → 50・不調で 50 → 30・戻って 2 秒の全速で +3・静音 30 秒で 33 → 0。1 刻みに 1 回）
   });
 });

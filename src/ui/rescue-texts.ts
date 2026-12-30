@@ -131,8 +131,6 @@ export function rescueCallHeadJa(t: BoatTelemetry): string {
   return c === CALL_SUNK ? `${t.rescue!.objective} 名を渡した ・ ` : '';
 }
 
-/** 左上の時計（ui/dawn-lines の clockJa）: 「救助 残り 4:12」「救助の後 0:20」（m:ss の文は呼ぶ側から） */
-export const rescueClockJa = (reached: boolean, mss: string): string => (reached ? `救助の後 ${mss}` : `救助 残り ${mss}`);
 
 /** 救助の時間の終わりの中央の帯（ui/dawn-lines の dawnBannerLines）: 見出し・他艦が拾う（S ボートが残っていれば去る句）・乗せている人の行方と帰投 */
 export function rescueBannerLines(t: BoatTelemetry): readonly string[] {

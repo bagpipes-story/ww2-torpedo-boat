@@ -23,7 +23,7 @@ import { GUN_FIRING } from '../src/core/gun-battery';
 import { SHALLOW_APPROACHING, SHALLOW_INSIDE, SHALLOW_NONE } from '../src/core/shallows';
 import { STORM_NONE } from '../src/core/storm';
 import { buildWorldSetup } from '../src/systems/world-setup';
-import { bargeHideTagJa, bargeHideTagKey, clockJa, clockKey, strikeLine } from '../src/ui/dawn-lines';
+import { bargeHideTagJa, bargeHideTagKey, clockKey, strikeLine } from '../src/ui/dawn-lines';
 import { GUN_DISTANCE_STEP_M, gunLine } from '../src/ui/hud-lines';
 import { MISSION_BARGE_RUN, MISSION_STRIKE, missionMode } from '../src/ui/mission-mode';
 import { topLinePx } from './top-line-kit';
@@ -93,9 +93,6 @@ const US03: Partial<DawnTelemetry> = { reached: true, caughtOutside: true, air: 
 
 describe('左上 2 段目の夜明けの時計（ui/dawn-clock。v0.6.2 実機 1 回目）', () => {
   it('出発時は「夜明けまで N 秒」（us_01 180・us_03 160）、夜明けの後は「夜明け後 N 秒」。キーは表示の秒が変わるときだけ変わる', () => {
-    expect(clockJa(tele({}, { timeLeftS: S01.durationS }))).toBe('夜明けまで 180 秒');
-    expect(clockJa(tele({}, { timeLeftS: S03.durationS }))).toBe('夜明けまで 160 秒');
-    expect(clockJa(tele({ ...US03, daylightS: 12.7 }, { timeLeftS: 0 }))).toBe('夜明け後 12 秒');
     // 1 秒ずつ進めると 1 秒に 1 回だけキーが変わる（＝setText は 1 秒に 1 回）
     let changes = 0;
     let last = NaN;
@@ -109,10 +106,6 @@ describe('左上 2 段目の夜明けの時計（ui/dawn-clock。v0.6.2 実機 1
     expect(changes).toBe(10 + 11); // 夜明けまで 10〜1、夜明け後 0〜10
   });
   it('大きさと位置: FPS（18 px）と同じか少し大きい。いちばん長い文は HUD_CLOCK_MAX_W_PX に収まり、FPS の行（［史実］）と HP の行（y 82）にかからない', () => {
-    const longest = ['夜明けまで 999 秒', '夜明け後 9999 秒', ...PLAYABLE_IDS.map((id) => clockJa(tele({}, { timeLeftS: buildWorldSetup(gameData, id).durationS })))];
-    // 昼から始まる任務（v0.6.11 S5。day_start＝jp_03。r2 M9）: 「空襲 残り 4:00」「空襲後 20:24」（燃料が尽きる 1,224 秒）と 2 桁の分の最長
-    for (const [reached, s] of [[false, 240], [true, 1224.9], [true, 5999]] as const) longest.push(clockJa(tele({ dayStart: true, reached, daylightS: s }, { timeLeftS: reached ? 0 : s })));
-    expect(longest.slice(-3)).toEqual(['空襲 残り 4:00', '空襲後 20:24', '空襲後 99:59']);
     // 縦: FPS の行（y 24、18 px、行の高さは文字の約 1.2 倍）の下端 < 時計の上端 < 時計の下端 < HP の行（HUD_MARGIN + HP_BAR_OFFSET_Y 58）
     expect(HUD_MARGIN + 18 * 1.2).toBeLessThan(ROW2_Y);
     // ?debug の描画サイズの行（ui/debug-hud の SIZE_TEXT_Y = 燃料計の下端 166 + 8 = 174、18 px）は一時停止ボタンの上端 234 より上

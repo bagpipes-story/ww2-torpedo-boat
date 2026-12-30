@@ -37,6 +37,11 @@ export function raidStageJa(stage: number, stageNameJa: string): string {
   return stageNameJa === '' ? `${stage} 面` : `${stage} 面 ${stageNameJa}`;
 }
 
+/** 始まりの行（夜明けまでの秒は艇の札が出す）: 「1 面 前衛の艦隊 ・ 方針 自動（陽動＋奇襲）」 */
+export function raidIntroJa(stage: number, stageNameJa: string, doctrine: number, autoPick: number): string {
+  return `${raidStageJa(stage, stageNameJa)} ・ 方針 ${raidDoctrineLineJa(doctrine, autoPick)}`;
+}
+
 /** v0.10.4 S0: 護衛の艦種の名詞（core/raid-events の RAID_SHIP_CLASS_IDS の番号。知らない番号は駆逐艦） */
 const ESCORT_NOUN_JA: readonly string[] = ['駆逐艦', '軽巡', '重巡', '戦艦', '水上機母艦']; // 水上機母艦は v0.10.4 S2c（日進）
 export const raidEscortNounJa = (code: number): string => ESCORT_NOUN_JA[code] ?? ESCORT_NOUN_JA[0]!;

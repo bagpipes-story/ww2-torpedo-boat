@@ -10,6 +10,7 @@ import { getLoadout } from '../src/config/loadout-data';
 import { FIXED_STEP_S } from '../src/config/step-config';
 import { AA_BUSY, AA_FIRING, AA_RELOAD } from '../src/core/aa-fire';
 import { AS_ORBIT, createAirStrike, startAirStrike, stepAirStrike, type AirStrikeCheck } from '../src/core/air-strike';
+import { ST_RELOAD, ST_SHIP, createArmsTelemetry } from '../src/core/arms-cue';
 import type { BoatState, BoatTelemetry } from '../src/core/boat-motion';
 import { GUN_FIRING, GUN_NO_TARGET, GUN_SAFE } from '../src/core/gun-battery';
 import { createInputState } from '../src/core/input-state';
@@ -18,7 +19,9 @@ import { PT_GUN_RELOAD } from '../src/core/pt-gun';
 import { SHALLOW_INSIDE } from '../src/core/shallows';
 import { SeededRng } from '../src/core/rng';
 import { ArmsStep, type ArmsWorld } from '../src/systems/arms-step';
+import { refreshArmsTelemetry } from '../src/systems/arms-telemetry';
 import { buildWorldSetup } from '../src/systems/world-setup';
+import { armsCueJa } from '../src/ui/arms-lines';
 import { GUN_DISTANCE_STEP_M, gunLine, gunReloadStep } from '../src/ui/hud-lines';
 import { MISSION_GUN, missionMode } from '../src/ui/mission-mode';
 import { gunButtonReloadN } from '../src/ui/pt-gun-lines';
@@ -72,11 +75,18 @@ function rig(id: string, o: { ship?: boolean; strike?: boolean; hunt?: boolean }
     },
   };
 }
+type Rig = ReturnType<typeof rig>;
 
+/** 武器の HUD のテレメトリ（arms だけ。兵装の上の 1 行とボタンが読む） */
+function armsTele(r: Rig): BoatTelemetry {
+  const t = { aaFiring: false, gunReloadLeftS: 0, pt: { gunEnabled: false, reloadLeftS: 0 }, arms: createArmsTelemetry() } as unknown as BoatTelemetry;
+  refreshArmsTelemetry(t, { arms: r.arms, torpedoes: { remaining: 4 }, atHome: false, boat: { sinking: false } });
+  return t;
+}
 
 describe('us_02・us_01: 艦への機銃は自分の弾倉（ArmsStep が交換を進める）', () => {
   for (const [id, rounds, startStep] of [['us_02', 120, 675], ['us_01', 50, 441]] as const) {
-    it(`${id}: 東 400 m の駆逐艦へ押し続けると ${rounds} 発で交換（${(startStep / 60).toFixed(2)} 秒）、3.2 秒は撃たず reloadN 4→3→2→1・兵装の上の 1 行は「弾倉交換 ・ あと N 秒」・ボタンは「弾倉交換\\nN」、済めばまた撃つ`, () => {
+    it(`${id}: 東 400 m の駆逐艦へ押し続けると ${rounds} 発で交換（${(startStep / 60).toFixed(2)} 秒）、3.2 秒は撃たず reloadN 4→3→2→1・兵装の上の 1 行は「弾倉交換 ・ あと N 秒」、済めばまた撃つ`, () => {
       const r = rig(id, { ship: true });
       expect(r.arms.mag).not.toBeNull();
       r.w.input.gunHeld = true;
@@ -85,13 +95,26 @@ describe('us_02・us_01: 艦への機銃は自分の弾倉（ArmsStep が交換�
       expect([k - 1, r.arms.shipRounds, r.arms.mag!.magLeft, r.arms.mag!.reloadLeftS]).toEqual([startStep, rounds, 0, 3.2]);
       const ns: number[] = [];
       const cues: string[] = [];
-      const labels = new Set<string>();
       let steps = 0;
       let refillShots = -1;
+      while (r.arms.mag!.reloadLeftS > 0) {
+        const before = r.arms.shipRounds;
+        r.step();
+        steps++;
+        if (r.arms.mag!.reloadLeftS === 0) {
+          refillShots = r.arms.shipRounds - before;
+          break;
+        }
+        expect(r.arms.shipRounds).toBe(before); // 交換中は撃たない
+        expect(r.arms.shipGun!.battery.status).toBe(PT_GUN_RELOAD);
+        if (ns.at(-1) !== r.arms.reloadN) ns.push(r.arms.reloadN);
+        const t = armsTele(r);
+        if (t.arms.stCode === ST_RELOAD) cues.push(armsCueJa(t.arms.stCode, t.arms.stN).text);
+        else expect(t.arms.stCode).toBe(ST_SHIP); // 撃ち終わりの 0.6 秒は艦を撃っている（v0.9.1 IP2 から文なし）のまま
+      }
       expect(steps).toBe(193);
       expect(ns).toEqual([4, 3, 2, 1]);
       expect([...new Set(cues)]).toEqual(['弾倉交換 ・ あと 3 秒', '弾倉交換 ・ あと 2 秒', '弾倉交換 ・ あと 1 秒']);
-      expect([...labels]).toEqual(['弾倉交換\n4', '弾倉交換\n3', '弾倉交換\n2', '弾倉交換\n1']);
       // 満ちた同じステップから撃つ（組ごとに 1 発: Elco 80 は 2 組、Elco 77 は 1 組）
       expect([refillShots, r.arms.mag!.magLeft, r.arms.shipGun!.battery.status, r.arms.reloadN]).toEqual([r.arms.shipGun!.g.groups.length, rounds - refillShots, GUN_FIRING, 0]);
       const after = r.arms.shipRounds;

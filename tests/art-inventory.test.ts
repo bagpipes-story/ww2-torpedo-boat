@@ -1,5 +1,5 @@
 // v0.7.0 S0（アートと音①：コードで描く絵。spec-v0700 §7.2・D1）: テクスチャの棚卸しを固定する。S1〜S3c は絵を描き直すだけで、遊びに効く物（鍵・寸法・原点）を変えない。
-// - TEXTURE_KEYS の v0.6.11 の 36 の値は消さない・変えない。鍵は足すだけ（足した鍵は PLANNED_NEW の分類に入っている）・値は重ならない。
+// - TEXTURE_KEYS の v0.6.11 の 36 の値のうち、v0.13.20 で使わなくなった HUD の 9 枚（盤・バー・台座。今は 1 枚の絵 assets/hud-atlas）を除いた 27は消さない・変えない。鍵は足すだけ（足した鍵は PLANNED_NEW の分類に入っている）・値は重ならない。
 // - 各鍵を「描き直す世界の絵」「変えない（spec §2.2 の変えない物＝R27）」に分ける（新しい鍵は「描き直す（新しい物）」か「演出」）。
 // - assets/art-dims の式は v0.6.11 の placeholder の式と k ∈ {1, iPhone SE, iPhone 15, 2} で同じ。iPhone 15 の k で data から作る寸法は f5563ab のヘッドレスの実物と同じ px。
 // - 世界の絵の原点（setOrigin）は鍵ごとに今のまま（探照灯は光源 (0.5, 1)・爆撃進路の線は (0, 0.5)・ほかは中央）。
@@ -47,22 +47,22 @@ const SEARCHLIGHT_TEX_LENGTH_UNITS = uiNum('SEARCHLIGHT_TEX_LENGTH_UNITS');
 const STARSHELL_TEX_RADIUS_UNITS = uiNum('STARSHELL_TEX_RADIUS_UNITS');
 const SMOKE_PUFF_TEX_RADIUS_UNITS = uiNum('SMOKE_PUFF_TEX_RADIUS_UNITS');
 
-/** v0.6.11（main f5563ab）の TEXTURE_KEYS の 36 の値 */
+/** v0.6.11（main f5563ab）の TEXTURE_KEYS の 36 の値のうち、v0.13.20 で使わなくなった HUD の 9 枚（盤・バー・台座。今は 1 枚の絵 assets/hud-atlas）を除いた 27 */
 const V0611_KEYS: Readonly<Record<string, string>> = {
   destroyer: 'tex-destroyer', transport: 'tex-transport', transportFriendly: 'tex-transport-friendly', destroyerFriendly: 'tex-destroyer-friendly', allyFan: 'tex-ally-fan',
-  torpedo: 'tex-torpedo', wakeDot: 'tex-wake-dot', torpedoButton: 'tex-torpedo-button', gunButton: 'tex-gun-button', explosionRing: 'tex-explosion-ring',
+  torpedo: 'tex-torpedo', wakeDot: 'tex-wake-dot', explosionRing: 'tex-explosion-ring',
   targetMarker: 'tex-target-marker', homeMarker: 'tex-home-marker', returnRing: 'tex-return-ring', impactRing: 'tex-impact-ring', evacRing: 'tex-evac-ring',
   debugRing: 'tex-debug-ring', shell: 'tex-shell', tracer: 'tex-tracer', searchlight: 'tex-searchlight', starshell: 'tex-starshell',
-  hpBarBg: 'tex-hp-bar-bg', hpBarFill: 'tex-hp-bar-fill', roundButton: 'tex-round-button', smokePuff: 'tex-smoke-puff', aircraft: 'tex-aircraft',
-  enemyAircraft: 'tex-aircraft-enemy', rainStreak: 'tex-rain-streak', stickBase: 'tex-stick-base', stickKnob: 'tex-stick-knob', rudderBar: 'tex-rudder-bar',
-  rudderMarker: 'tex-rudder-marker', barge: 'tex-barge', bargeFriendly: 'tex-barge-friendly', gunTracer: 'tex-gun-tracer', coastMarker: 'tex-coast-marker', ptBoat: 'tex-pt-boat',
+  smokePuff: 'tex-smoke-puff', aircraft: 'tex-aircraft',
+  enemyAircraft: 'tex-aircraft-enemy', rainStreak: 'tex-rain-streak',
+  barge: 'tex-barge', bargeFriendly: 'tex-barge-friendly', gunTracer: 'tex-gun-tracer', coastMarker: 'tex-coast-marker', ptBoat: 'tex-pt-boat',
 };
 /** 描き直す世界の絵（S1 艇は boatTextureKey・S2a 艦と大発と米PT と魚雷・S2b 機・S3c 探照灯と星弾と煙幕。鍵・寸法・原点はそのまま） */
 const REDRAW = ['destroyer', 'transport', 'transportFriendly', 'destroyerFriendly', 'torpedo', 'barge', 'bargeFriendly', 'ptBoat', 'aircraft', 'enemyAircraft', 'searchlight', 'starshell', 'smokePuff'];
-/** 変えない（spec §2.2 の「変えない物」＝R27）: HUD・輪・扇・印・砲弾と曳光弾（爆撃進路の線にも伸ばす）・雨筋・HP バー（暴風の帯にも伸ばす）・雷跡の点（R8）・爆発の輪（見越し点・目標の輪・爆弾にも使う＝D2） */
+/** 変えない（spec §2.2 の「変えない物」＝R27）: 輪・扇・印・砲弾と曳光弾（爆撃進路の線にも伸ばす）・雨筋・雷跡の点（R8）・爆発の輪（見越し点・目標の輪・爆弾にも使う＝D2） */
 const KEEP = [
-  'allyFan', 'wakeDot', 'torpedoButton', 'gunButton', 'explosionRing', 'targetMarker', 'homeMarker', 'returnRing', 'impactRing', 'evacRing', 'debugRing',
-  'shell', 'tracer', 'hpBarBg', 'hpBarFill', 'roundButton', 'rainStreak', 'stickBase', 'stickKnob', 'rudderBar', 'rudderMarker', 'gunTracer', 'coastMarker',
+  'allyFan', 'wakeDot', 'explosionRing', 'targetMarker', 'homeMarker', 'returnRing', 'impactRing', 'evacRing', 'debugRing',
+  'shell', 'tracer', 'rainStreak', 'gunTracer', 'coastMarker',
 ];
 /** v0.7.0 で足す予定の鍵（spec D2）と分類。TEXTURE_KEYS に足した鍵はここに無ければならない（無い鍵を足すならここにも足す） */
 const PLANNED_NEW: Readonly<Record<string, 'redraw-new' | 'fx'>> = {
@@ -83,13 +83,13 @@ const BOAT_IDS = ['jp_h38_hayabusa', 'jp_t14', 'jp_t38', 'us_elco77', 'us_elco80
 const KEY_VALUES = Object.values(TEXTURE_KEYS) as string[];
 
 describe('TEXTURE_KEYS の棚卸し（v0.7.0 S0）', () => {
-  it('v0.6.11 の 36 の鍵は消えず、値も同じ', () => {
-    expect(Object.keys(V0611_KEYS).length).toBe(36);
+  it('v0.6.11 の鍵（v0.13.20 で外した HUD の 9 枚を除く 27）は消えず、値も同じ', () => {
+    expect(Object.keys(V0611_KEYS).length).toBe(27);
     for (const [name, value] of Object.entries(V0611_KEYS)) expect(TEXTURE_KEYS[name], name).toBe(value);
   });
-  it('v0.6.11 の 36 は「描き直す」か「変えない」のどちらか 1 つ', () => {
+  it('v0.6.11 の 27 は「描き直す」か「変えない」のどちらか 1 つ', () => {
     expect([...REDRAW, ...KEEP].sort()).toEqual(Object.keys(V0611_KEYS).sort());
-    expect(new Set([...REDRAW, ...KEEP]).size).toBe(36);
+    expect(new Set([...REDRAW, ...KEEP]).size).toBe(27);
   });
   it('足した鍵は v0.7.0 の予定の分類（PLANNED_NEW）にあり、値は重ならず、艇・陰・壕の絵の鍵とも重ならない', () => {
     for (const [name, value] of Object.entries(TEXTURE_KEYS)) if (!(name in V0611_KEYS)) expect(PLANNED_NEW[value], `${name}: ${value}`).toBeDefined();

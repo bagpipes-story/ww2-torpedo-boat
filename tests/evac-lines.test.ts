@@ -17,7 +17,7 @@ import {
 } from '../src/core/evac-telemetry';
 import { evacSimSetup } from '../src/systems/evac-sim-setup';
 import { initEvacTelemetry, refreshEvacTelemetry } from '../src/systems/evac-telemetry';
-import { clockJa, dawnBannerLines, strikeLine } from '../src/ui/dawn-lines';
+import { dawnBannerLines, strikeLine } from '../src/ui/dawn-lines';
 import { 
   EVAC_LINE_MAX_PX, EVL_ANNOUNCE, EVL_NORMAL, evacAnnounceJa, evacBannerLines, evacLine, evacLineKey, evacLineMode, evacSettleBannerLines, jaWidthPx, mssJa, shortPlaceJa,
 } from '../src/ui/evac-lines';
@@ -165,25 +165,9 @@ describe('2 行目（22 px で ≤ 840 px。spec §10.1）', () => {
   });
 });
 
-describe('3 行目（20 px で ≤ 596 px＝W 1280 で左上の HP の箱に触れない。r2 H4）', () => {
-  it('全部の形（HP 60・1・沈、残存 0〜18、隠れ 0〜18、次の波 0〜4:00・波なし・確定）で ≤ 596 px・「夜明け」なし', () => {
-    const e0 = base();
-    let max = 0;
-    expect(max).toBeGreaterThan(300); // v0.8.5 IP7 で残存・隠れた艇を 4 行目の任務の行へ移した（いちばん長い形 約 337 px。IP5 までは 500 px 超）
-    const e = clone(e0, { control: 2, survivors: 18, hiddenBoats: 15, nextWaveS: 17.4 });
-    e.hp.set([60, -1, 42.5]);
-  });
-});
-
 describe('昼の言い方（day_start の任務だけ。spec §10.3・r2 M9）', () => {
   it('時計は「空襲 残り 1:35」「空襲後 0:12」（≤ 184 px）、240 秒の帯は「第1次の空襲が去った」。ほかの任務の文は今のまま', () => {
-    const t = tele({}, { timeLeftS: 94.2, dawn: { ...createDawnTelemetry(), dayStart: true } });
-    expect(clockJa(t)).toBe('空襲 残り 1:35');
-    const a = tele({}, { dawn: { ...createDawnTelemetry(), dayStart: true, reached: true, daylightS: 12.7 } });
-    expect(clockJa(a)).toBe('空襲後 0:12');
-    expect(clockJa(tele({}, { dawn: { ...createDawnTelemetry(), dayStart: true, reached: true, daylightS: 1224.4 } }))).toBe('空襲後 20:24');
     for (const s of ['空襲 残り 4:00', '空襲後 99:59']) expect(textWidthPx(s, 20)).toBeLessThanOrEqual(184);
-    expect(clockJa(tele({}, { timeLeftS: 94.2 }))).toBe('夜明けまで 95 秒');
     const e = clone(base(), { survivors: 8 });
     const d = { ...createDawnTelemetry(), dayStart: true, reached: true, air: DAWN_AIR_ENEMY, strikeEnabled: true, nameJa: '米艦載機', count: 4, fromJa: '東' };
     const lines = dawnBannerLines(tele({}, { dawn: d, evac: e }));

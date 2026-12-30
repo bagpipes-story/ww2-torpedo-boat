@@ -11,23 +11,10 @@ const m = (n: number): string => `${n}${NBSP}m`;
 const kt = (n: number): string => `${n}${NBSP}kt`;
 const sec = (n: number): string => `${n}${NBSP}s`;
 
-// ---------- 速力段・3 行目（ui/hud-lines の STEP_LABEL・STATUS_LABEL） ----------
+// ---------- 速力段（ui/hud-lines の STEP_LABEL） ----------
 
 /** 速力段（静音は Briefing の quiet と同じ語） */
 export const STEP_LABEL_EN: Readonly<Record<SpeedStep, string>> = { stop: 'Stop', silent: 'Quiet', cruise: 'Cruise', full: 'Full' };
-
-/** 敵影×発見の 4 つ（日本語の STATUS_BASE と同じ並び: bit0 敵影・bit1 発見） */
-const STATUS_BASE_EN = ['No contact · Unseen', 'Contact · Unseen', 'No contact · Seen!', 'Contact · Seen!'] as const;
-const STATUS_LIT_EN: readonly string[] = [
-  ...STATUS_BASE_EN,
-  ...STATUS_BASE_EN.map((s) => `${s} · Searchlight!`),
-  ...STATUS_BASE_EN.map((s) => `${s} · Flare!`),
-  ...STATUS_BASE_EN.map((s) => `${s} · Flare!`),
-];
-/** 3 行目の 32 状態（日本語の STATUS_LABEL と同じ番号: bit2 探照灯・bit3 照明弾・bit4 煙幕に隠れている） */
-export const STATUS_LABEL_EN: readonly string[] = [...STATUS_LIT_EN, ...STATUS_LIT_EN.map((_, i) => `${STATUS_BASE_EN[i & 3]!} · In smoke`)];
-/** 3 行目の文（日本語の statusLineJa）: 状態・見つかる距離（Briefing の「Spotted at N m」と同じ語）・雨 */
-export const statusLineEn = (status: number, detectM: number, rain: boolean): string => `${STATUS_LABEL_EN[status] ?? ''}${SEP}Spotted at ${m(detectM)}${rain ? ' (rain)' : ''}`;
 
 // ---------- 2 行目の呼びかけ（ui/hud-lines の CALL_LABEL・callLabel、ui/dawn-lines の dawnCallLabel・callLineText） ----------
 

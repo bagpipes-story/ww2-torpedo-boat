@@ -1,4 +1,4 @@
-// HUD の 1 枚の絵（v0.13.20。assets/hud-atlas）の鍵・詰め方・数字の大きさ・焼いておく短い語。鍵は TEXTURE_KEYS に入れない（44 個の固定の表＝assets/view-art と同じ作法）。何も import しない。
+// HUD の 1 枚の絵（v0.13.20。assets/hud-atlas）の鍵・詰め方・数字の大きさ・焼いておく短い語。鍵は TEXTURE_KEYS に入れない（決まった数の固定の表＝assets/view-art と同じ作法）。何も import しない。
 export const HUD_ATLAS_KEY = 'tex-hud-instruments';
 export const HUD_ATLAS_W = 2048;
 export const HUD_ATLAS_GAP = 3;

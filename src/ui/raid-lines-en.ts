@@ -38,9 +38,9 @@ export function raidDoctrineLineEn(doctrine: number, autoPick: number): string {
   return doctrine === RAID_DOCTRINE_AUTO ? RAID_HUD_EN.autoDoctrine(name, RAID_DOCTRINE_EN[autoPick] ?? '') : name;
 }
 
-/** 2 行目: 「Stage 1 Vanguard fleet · Doctrine Auto (Decoy + Stealth) · Dawn in 6:12」 */
-export function raidTopLineEn(stage: number, nameEn: string, doctrine: number, autoPick: number, leftS: number): string {
-  return RAID_HUD_EN.top(raidStageEn(stage, nameEn), raidDoctrineLineEn(doctrine, autoPick), raidClockJa(leftS));
+/** 始まりの行（夜明けまでの秒は艇の札が出す）: 「Stage 1 Vanguard fleet · Doctrine Auto (Decoy + Stealth)」 */
+export function raidIntroEn(stage: number, nameEn: string, doctrine: number, autoPick: number): string {
+  return RAID_HUD_EN.top(raidStageEn(stage, nameEn), raidDoctrineLineEn(doctrine, autoPick));
 }
 
 const escortNounEn = (code: number): string => RAID_ESCORT_NOUN_EN[code] ?? RAID_ESCORT_NOUN_EN[0]!;

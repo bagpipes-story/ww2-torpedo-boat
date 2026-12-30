@@ -67,14 +67,8 @@ const allyShip = (tier: number, n: number): string => `friendly ${ALLY_CLASS_EN[
 /** 戦闘の HUD（ui/raid-desk・ui/raid-lines-en）: 上中央の 2 行目・4 行目・右下の速さ */
 export const RAID_HUD_EN = {
   stage: (n: number, name: string): string => (name === '' ? `Stage ${n}` : `Stage ${n} ${name}`),
-  top: (stage: string, doctrine: string, clock: string): string => `${stage}${SEP}Doctrine ${doctrine}${SEP}Dawn in ${clock}`,
+  top: (stage: string, doctrine: string): string => `${stage}${SEP}Doctrine ${doctrine}`,
   autoDoctrine: (name: string, pickName: string): string => `${name} (${pickName})`,
-  noSquad: 'No squad to board',
-  squad: (n: number, doing: string, active: number, per: number, torpedoes: number): string =>
-    `${sq(n)} ${doing}${SEP}Boats ${active}/${per}${SEP}${torpedoes}${NBSP}${plural(torpedoes, 'torpedo', 'torpedoes')}`,
-  manual: 'Manual',
-  auto: (doing: string): string => `Auto (${doing})`,
-  speed: (k: number, deg3: string): string => `${kt(k)}${SEP}HDG ${deg3}°`,
   /** ?debug の上中央の 1 行目の後ろ（scenes/raid-hud-scene） */
   debug: (version: string | number, timeScale: number, stage: number, durationS: number): string => `data v${version}${SEP}x${timeScale}${SEP}Raid stage ${stage}${SEP}${durationS}${NBSP}s`,
 } as const;
@@ -171,8 +165,6 @@ export const RAID_END_EN = {
 export const RAID_MARK_EN = {
   flagship: 'Flagship',
   squad: (n: number): string => `Sq ${n}`,
-  switchTo: (n: number): string => `Switch\nSq ${n}`,
-  switchAuto: 'Switch\nAuto',
 } as const;
 
 /** 編成の画面（scenes/raid-menu-scene・ui/raid-menu-texts-en） */

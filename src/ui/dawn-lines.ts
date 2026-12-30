@@ -15,12 +15,12 @@ import { CALL_DAWN } from '../core/mission-flow';
 import { allyRingWaitJa } from './ally-lines';
 import { convoyCallJa, convoyLeftStep, convoyWaitShoreJa, convoyWaiting } from './convoy-lines';
 import { callLabel, withWarnings, type HudLine } from './hud-lines';
-import { evacSettleBannerLines, mssJa } from './evac-lines';
+import { evacSettleBannerLines } from './evac-lines';
 import { landingCallJa, landingCallWaits, landingLeftS, landingWaitCallJa, landingWaitTailJa } from './landing-lines';
 import { stormWarning } from './mission-mode';
 import { anchorWithdrawJa } from './anchor-lines';
 import { reconCallJa } from './recon-texts';
-import { rescueBannerLines, rescueCallHeadJa, rescueClockJa } from './rescue-texts';
+import { rescueBannerLines, rescueCallHeadJa } from './rescue-texts';
 
 /** Result の「転舵 … 秒」に出す自艇を狙った爆弾の数（最初の N 発） */
 export const RESULT_DODGE_SHOWN = 8;
@@ -35,14 +35,7 @@ export const strikeOrbitJa = (plane: number, left: number): string => `敵機 �
 export const strikeRunJa = (plane: number): string => `爆撃進路 ・ ${plane + 1} 番機 ・ ${STRIKE_DODGE_RULE_JA}`;
 export const strikeFallJa = (arc: boolean): string => (arc ? '爆弾投下！ 旋回と逆へ転舵！' : '爆弾投下！ 転舵！');
 
-/** 左上の時計（ui/dawn-clock）の文: 夜明け前は「夜明けまで N 秒」（切り上げ）、夜明けの後は「夜明け後 N 秒」（切り捨て。1 秒ごとに進む）。v0.6.2 実機 1 回目までは 2 行目にも出していた */
-export function clockJa(t: BoatTelemetry): string {
-  if (t.rescue) return rescueClockJa(t.dawn.reached, t.dawn.reached ? mssJa(Math.floor(t.dawn.daylightS)) : mssJa(Math.max(0, Math.ceil(t.timeLeftS)))); // 救助の任務（v0.8.5 S4。us_07。昼でも「空襲」と言わない）
-  if (t.dawn.dayStart) return t.dawn.reached ? `空襲後 ${mssJa(Math.floor(t.dawn.daylightS))}` : `空襲 残り ${mssJa(Math.max(0, Math.ceil(t.timeLeftS)))}`; // 昼の任務（v0.6.11 S5。キーは同じ秒）
-  return t.dawn.reached ? `夜明け後 ${Math.floor(t.dawn.daylightS)} 秒` : `夜明けまで ${Math.max(0, Math.ceil(t.timeLeftS))} 秒`;
-}
-
-/** 時計のキャッシュのキー（夜明け前は 1 以上、夜明けの後は -1 以下。表示の秒が変わったときだけ変わる） */
+/** 夜明けまで（夜明けの後）の秒のキー（ui/mission-line が使う。時計そのものは艇の札＝ui/boat-card-tiles。夜明け前は 1 以上、夜明けの後は -1 以下。表示の秒が変わったときだけ変わる） */
 export function clockKey(t: BoatTelemetry): number {
   return t.dawn.reached ? -1 - Math.floor(t.dawn.daylightS) : Math.max(0, Math.ceil(t.timeLeftS));
 }

@@ -24,8 +24,8 @@ import { DebugHud } from '../ui/debug-hud';
 import { writeRaidView } from '../ui/hud-view-raid';
 import { RaidEndPanel } from '../ui/raid-end-panel';
 import { RaidDesk } from '../ui/raid-desk';
-import { raidDoctrineLineJa, raidStageJa } from '../ui/raid-lines';
-import { raidStageNameEn, raidTopLineEn } from '../ui/raid-lines-en';
+import { raidIntroJa } from '../ui/raid-lines';
+import { raidStageNameEn, raidIntroEn } from '../ui/raid-lines-en';
 import { RaidMarkers, type RaidMarkerCam } from '../ui/raid-markers';
 import { isEn, pick } from '../i18n/lang';
 import { PAUSE_EN } from '../i18n/en/pause';
@@ -80,7 +80,7 @@ export class RaidHudScene extends Phaser.Scene {
       quit: { ja: pick(RAID_PAUSE_QUIT_JA, PAUSE_EN.raidQuit), subJa: pick(RAID_PAUSE_QUIT_SUB_JA, PAUSE_EN.raidQuitSub), noteJa: pick(RAID_PAUSE_NOTE_JA, PAUSE_EN.raidNote), scene: SCENE_KEYS.raidMenu },
     });
     if (isRaidStart(start) && start.gear.length > 0) this.hud.card.badge = CARD_BADGE_CUSTOM;
-    const intro = isEn() ? raidTopLineEn(sg.n, raidStageNameEn(b.w.setup.rules, sg.n), b.w.doctrine, b.w.autoPick, sg.durationS) : `${raidStageJa(sg.n, this.stageNameJa)} ・ 方針 ${raidDoctrineLineJa(b.w.doctrine, b.w.autoPick)}`;
+    const intro = isEn() ? raidIntroEn(sg.n, raidStageNameEn(b.w.setup.rules, sg.n), b.w.doctrine, b.w.autoPick) : raidIntroJa(sg.n, this.stageNameJa, b.w.doctrine, b.w.autoPick);
     this.desk = new RaidDesk(b.events, (i) => this.onScreen(i), intro);
     this.hud.sea.stamp.begin(b.strikes.t);
     this.hud.sea.plate.ring = 16; // 隊長艇の輪と番号（systems/raid-boats-view）の外へ

@@ -17,9 +17,8 @@ describe('一時停止のまわりの丸（controlToggleRing）', () => {
     expect(controlToggleRing(4).map((p) => [r1(p.x), r1(p.y), p.deg])).toEqual([[56, 225, -90], [118.4, 261, -30], [118.4, 333, 30], [56, 369, 90]]);
     expect(controlToggleRing(1).map((p) => [p.x, p.y])).toEqual([[128, 297]]);
     expect(() => controlToggleRing(5)).toThrow(); // 5 個目は 1 つの円に入らない（左は画面の縁）
-    expect(CONTROL_TOGGLES.map((d) => [d.kind, d.labels.off, d.labels.on, d.labels.long, d.flag, d.long?.flag, d.pack])).toEqual([
-      ['zoom', '拡大', '拡大\n2×', '拡大\n3×', 'zoomOn', 'zoomLong', undefined], ['silent', '静音', '静音', undefined, 'silentOn', undefined, undefined],
-      ['fast', '倍速', '倍速\n2×', '倍速\n3×', 'fastOn', 'fastLong', 'long'], ['pano', '全景', '全景', undefined, 'panoOn', undefined, 'tap'],
+    expect(CONTROL_TOGGLES.map((d) => [d.kind, d.flag, d.long?.flag, d.pack])).toEqual([
+      ['zoom', 'zoomOn', 'zoomLong', undefined], ['silent', 'silentOn', undefined, undefined], ['fast', 'fastOn', 'fastLong', 'long'], ['pano', 'panoOn', undefined, 'tap'],
     ]);
     expect([TIME_BOOST_FACTOR, TIME_BOOST_LONG_FACTOR, CONTROL_TOGGLE_LONG_MS]).toEqual([2, 3, 500]); // 0.5 秒はユーザーの指定（2026-12-30）
   });

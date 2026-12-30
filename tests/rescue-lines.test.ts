@@ -9,7 +9,7 @@ import { RESCUE_EVENT_SHOW_MS } from '../src/config/rescue-hud-config';
 import type { BoatTelemetry } from '../src/core/boat-telemetry';
 import { CALL_DAWN, CALL_EXPENDED, CALL_FUEL, CALL_SUNK, topCall } from '../src/core/mission-flow';
 import type { RescueTelemetry } from '../src/core/rescue-telemetry';
-import { callLineText, clockJa, dawnBannerLines } from '../src/ui/dawn-lines';
+import { callLineText, dawnBannerLines } from '../src/ui/dawn-lines';
 import { composeLineKeys, createLineKeys } from '../src/ui/mission-line-keys';
 import {
   MISSION_BATTERY, MISSION_CALL, MISSION_NORMAL, MISSION_PT, MISSION_PT_CONTACT, MISSION_PT_PASS, MISSION_RESCUE, MISSION_RESCUE_EVENT, MODE_FLAG_RESCUE_EVENT, MODE_FLAG_RESCUE_URGENT, missionMode,
@@ -99,11 +99,6 @@ describe('文と幅（22 px・840 px の内。数と名は data と setup から
   });
   it('3 行目は今の文のまま（新しい尾なし）: us_07 で出る状態・見つかる距離（昼の倍率込み 4 桁）で 20 px で 596 px の内', () => {
     expect(statusFitScale(500, LINE3_MAX_PX)).toBe(1);
-  });
-  it('左上の時計は「救助 残り 4:12」「救助の後 0:20」（昼でも「空襲」「夜明け」と言わない）・ほかの任務は今のまま', () => {
-    expect(clockJa(T(res(), { timeLeftS: 251.2 }))).toBe('救助 残り 4:12');
-    expect(clockJa(T(res(), { dawn: { reached: true, daylightS: 20.7 } as BoatTelemetry['dawn'] }))).toBe('救助の後 0:20');
-    expect(clockJa(T(undefined, { timeLeftS: 251.2 }))).toBe('夜明けまで 252 秒');
   });
   it('救助の時間の終わりの帯: 見出し・他艦（ホブソンとバトラー）・残っている S ボートは去る・乗せている人の行方', () => {
     expect(rescueBannerLines(T(res({ aboard: 12 }), {}, { enabled: true, alive: 2, leaveDirJa: '西' }))).toEqual(['救助の時間が終わった', '残りはホブソンとバトラーの内火艇が拾う ・ Sボートは西へ去る', '乗せている 12 名はフィッチへ移すか、沖の集合点へ帰投して渡す']);

@@ -1,4 +1,4 @@
-// 夜明けの HUD の英語（v0.11.0 S3a）: ui/dawn-lines の clockJa・dawnCallLabel・callLineText・strikeLine・dawnBannerLines・shipsGoneStatusJa と同じ分かれ・同じ色で、
+// 夜明けの HUD の英語（v0.11.0 S3a）: ui/dawn-lines の dawnCallLabel・callLineText・strikeLine・dawnBannerLines・shipsGoneStatusJa と同じ分かれ・同じ色で、
 // 句は i18n/en/hud。呼ぶ側（ui/mission-line・ui/mission-line-air・ui/dawn-banner）が isEn() ? 英語 : 日本語 で選ぶ。キーは日本語と同じ（clockKey・strikeKey）。
 // 任務の固有の枝（輸送隊 jp_01・揚陸 jp_04・昼の退避 jp_03 の帯は S4、救助 us_07・報告 us_05・止まった艦 us_06 の帯は S5）も英語（日本語の関数へは渡さない）。
 // Result の夜明けの行（dawnResultLine の英語）は v0.11.0 S3b。Phaser・DOM を読まない。

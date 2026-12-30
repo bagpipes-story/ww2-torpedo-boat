@@ -7,10 +7,13 @@ import {
   RAID_EV_DAWN_RUSH, RAID_EV_LAUNCH, RAID_EV_MANUAL, RAID_EV_SHOT_DOWN,
 } from '../src/core/raid-events';
 import { RAID_END_DAWN, RAID_END_SPENT, RAID_END_WIN, RAID_END_WIPED } from '../src/core/raid-types';
+import { RAID_END_UI } from '../src/config/raid-end-config';
 import { raidStartChecked } from '../src/systems/raid-start';
-import { 
-  RAID_DOCTRINE_JA, RAID_TONE_BAD, RAID_TONE_GOOD, RAID_TONE_INFO, raidClockJa, raidEndLinesJa, raidEndTitleJa, raidEventJa, raidEventTone
+import {
+  RAID_DOCTRINE_JA, RAID_TONE_BAD, RAID_TONE_GOOD, RAID_TONE_INFO, raidClockJa, raidEndLinesJa, raidEndTitleJa, raidEventJa, raidEventTone,
 } from '../src/ui/raid-lines';
+import { textWidthPx } from './pt-ui-kit';
+import { topLinePx } from './top-line-kit';
 import { RAID_RULES } from './raid-kit';
 
 
@@ -19,7 +22,6 @@ describe('上中央の行の文', () => {
     expect(raidClockJa(0)).toBe('0:00');
     expect(RAID_DOCTRINE_JA).toEqual(['強襲', '陽動＋奇襲', '包囲連携', '波状攻撃', '自動']);
   });
-
 
   it('3 行目の出来事: 文と調子（よい・悪い・ふつう）', () => {
     const rows: [number, number, number, string, number][] = [
@@ -48,13 +50,11 @@ describe('上中央の行の文', () => {
     for (const [k, a, b, text, tone] of rows) {
       expect(raidEventJa(k, a, b)).toBe(text);
       expect(raidEventTone(k)).toBe(tone);
+      expect(topLinePx(text), text).toBeGreaterThanOrEqual(16);
     }
     expect(raidEventJa(99, 0, 0)).toBe('');
   });
 
-});
-
-describe('夜の終わりの板の文', () => {
   it('題（勝ち・夜明け・撃ち尽くし・全滅）と数の行。いちばん長い行も板の中', () => {
     expect([RAID_END_WIN, RAID_END_DAWN, RAID_END_SPENT, RAID_END_WIPED].map((e) => raidEndTitleJa(e, false))).toEqual(['勝利 — 旗艦撃沈', '夜明け — 旗艦を逃した', '魚雷を撃ち尽くした — 旗艦は健在', '全滅']);
     expect(raidEndTitleJa(RAID_END_WIN, true)).toBe('勝利 — 旗艦撃沈（弾薬庫の誘爆）');
@@ -66,6 +66,7 @@ describe('夜の終わりの板の文', () => {
       '沈んだ艇 12/12 隻 ・ 味方の駆逐艦 2/2 隻',
       '5 面 決戦の本隊 ・ 方針 自動（陽動＋奇襲） ・ 7:00',
     ]);
+    for (const e of [RAID_END_WIN, RAID_END_DAWN, RAID_END_SPENT, RAID_END_WIPED]) expect(textWidthPx(raidEndTitleJa(e, true).split(' — ')[0]!, RAID_END_UI.WORD_PX)).toBeLessThanOrEqual(RAID_END_UI.WORD_MAX_W * 1.15); // 大きい語は幅に収まるまで少し縮む
     // 味方の駆逐艦の無い夜は行に出さない
     expect(raidEndLinesJa({ stage: 1, stageNameJa: '前衛の艦隊', doctrine: 0, autoPick: 0, endS: 49, flagHits: 0, flagHitsToSink: 7, fired: 0, hits: 0, shotDown: 0, escortsSunk: 0, escorts: 4, boatsSunk: 3, boats: 3, alliesSunk: 0, allies: 0 })[3]).toBe('沈んだ艇 3/3 隻');
   });
@@ -111,7 +112,7 @@ describe('戦闘の絵と HUD のファイルの作法（CLAUDE.md §7・tests/a
   const FILES = [
     'src/systems/raid-art.ts', 'src/systems/raid-ships-view.ts', 'src/systems/raid-boats-view.ts', 'src/systems/raid-torpedo-view.ts', 'src/systems/raid-mg-view.ts', 'src/systems/raid-battle.ts',
     'src/systems/raid-star-view.ts', 'src/systems/raid-sonar-view.ts', 'src/systems/raid-vt-puffs.ts', // v0.13.9: 友軍艦の追加装備の絵
-    'src/scenes/raid-scene.ts', 'src/scenes/raid-hud-scene.ts', 'src/ui/raid-hud.ts', 'src/ui/raid-panel.ts', 'src/ui/raid-markers.ts',
+    'src/scenes/raid-scene.ts', 'src/scenes/raid-hud-scene.ts', 'src/ui/raid-desk.ts', 'src/ui/raid-markers.ts',
   ];
   it.each(FILES)('%s: 毎フレームの口の本体で new・.map(・.filter(・オブジェクトのリテラル・tween を作らない。Math.random を使わない。300 行以下', (f) => {
     const s = code(f);

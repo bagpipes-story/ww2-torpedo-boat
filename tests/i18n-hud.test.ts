@@ -4,9 +4,8 @@
 // ui-config・menu-config は DOM を読むので値は numConst で読む（tsconfig.node の型検査に入れない）。
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
-import { HUD_FONT_STATUS_PX } from '../src/config/hud-text-config';
 import { AS_T_FALLING, AS_T_INBOUND, AS_T_ORBIT, AS_T_REST, AS_T_RUN } from '../src/core/air-strike';
-import { EV_DOWN_SEAPLANE, EV_DOWN_SORTIE, EV_DOWN_STRIKE, EV_TORP_EMPTY, EV_TORP_NOSHIP, ST_ARC, ST_NONE, ST_RELOAD, ST_SMOKE } from '../src/core/arms-cue';
+import { EV_DOWN_EVAC, EV_DOWN_SEAPLANE, EV_DOWN_SORTIE, EV_DOWN_STRIKE, EV_TORP_EMPTY, EV_TORP_NOSHIP, ST_ARC, ST_NONE, ST_RELOAD, ST_SMOKE } from '../src/core/arms-cue';
 import type { BoatTelemetry } from '../src/core/boat-motion';
 import { createAllyTelemetry } from '../src/core/ally-telemetry';
 import { createConvoyTelemetry } from '../src/core/convoy';
@@ -23,7 +22,7 @@ import { SP_APPROACH, SP_FLARE_PASS, SP_IDLE, SP_LEAVING, SP_ORBIT, SP_OUT_BOMBE
 import { SHALLOW_APPROACHING, SHALLOW_GROUNDED, SHALLOW_INSIDE, SHALLOW_NONE } from '../src/core/shallows';
 import { STORM_AHEAD, STORM_INSIDE, STORM_NEAR, STORM_NONE } from '../src/core/storm';
 import * as HUD from '../src/i18n/en/hud';
-import { armsCueEn } from '../src/ui/arms-lines';
+import { armsCueEn, armsCueJa } from '../src/ui/arms-lines';
 import { dawnBannerLinesEn, dawnCallLabelEn, strikeLineEn, callLineTextEn } from '../src/ui/dawn-lines-en';
 import { callLineText, dawnBannerLines, dawnCallLabel, strikeLine } from '../src/ui/dawn-lines';
 import { ADRIFT_LINE, WAITING_LINE, friendlyLine, friendlyResultLine, normalLineJa, seaplaneLine, shallowsLine, stormLine } from '../src/ui/hud-lines';
@@ -35,6 +34,10 @@ import { bearingJa } from '../src/core/briefing';
 import { retireDirJa } from '../src/core/dawn-withdraw';
 import { dirEn } from '../src/i18n/en/briefing';
 import { textWidthPx } from './pt-ui-kit';
+import { topLinePx } from './top-line-kit';
+import { HUD_WORDS, HUD_WORDS_JA, type HudWordKey, type HudWordStyle } from '../src/config/hud-atlas-config';
+import { WEAPON_CUE } from '../src/config/hud-dial-config';
+import { HUD_WORDS_EN } from '../src/i18n/en/hud-words';
 
 /** 英語の字（ASCII と · × — → ← − ✓ ° NBSP） */
 const ALLOWED = /^[\x20-\x7e·×—→←−✓° \n]*$/;
@@ -201,9 +204,6 @@ describe('2 行目の英語は日本語と同じ分かれ・同じ色・同じ�
       expect(en.length).toBe(ja.length);
       en.forEach((l, i) => sameText(ja[i]!, l, `banner ${i}`));
     }
-    const gone = createDawnTelemetry();
-    gone.forceJa = '東京急行';
-    gone.retireJa = '北';
   });
   it('輸送船を砲で沈める出来事（us_02 の既定の Elco 80 の 40mm で出る）', () => {
     for (const k of [TG_FIRE, TG_BLAST, TG_BURNT]) samePair(gunfireLine(k), gunfireLineEn(k), `gunfire ${k}`);
@@ -217,6 +217,9 @@ describe('2 行目の英語は日本語と同じ分かれ・同じ色・同じ�
     for (let d = 0; d < 360; d++) words.add(bearingJa(d));
     for (const e of ['north', 'south', 'east', 'west'] as const) for (const m of [false, true]) words.add(retireDirJa(e, m));
     for (const w of words) expect(dirEn(w), w).toMatch(/^[a-z]+$/);
+  });
+  it('兵装の上の合図（番号ごと・同じ色）', () => {
+    for (const code of [EV_TORP_NOSHIP, EV_DOWN_STRIKE, EV_DOWN_EVAC, EV_DOWN_SEAPLANE, EV_DOWN_SORTIE, EV_TORP_EMPTY, ST_ARC, ST_NONE, ST_SMOKE, ST_RELOAD, 999]) samePair(armsCueJa(code, 3), armsCueEn(code, 3), `cue ${code}`);
   });
 });
 
@@ -274,18 +277,38 @@ describe('英語の表と data（v0.11.0 S3a）', () => {
 });
 
 describe('英語の置き場（v0.11.0 S3a）', () => {
-  it('兵装の上の合図は 22 px で帯の幅 264 px の内', () => {
+  it('兵装の上の合図は 22 px で兵装の上の帯の内', () => {
     for (const code of [EV_TORP_NOSHIP, EV_DOWN_STRIKE, EV_DOWN_SEAPLANE, EV_DOWN_SORTIE, EV_TORP_EMPTY, ST_ARC, ST_NONE, ST_SMOKE, ST_RELOAD]) {
       const t = armsCueEn(code, 12).text;
-      expect(textWidthPx(t, 22), t).toBeLessThanOrEqual(264);
+      expect(textWidthPx(t, 22), t).toBeLessThanOrEqual(WEAPON_CUE.leftDx - WEAPON_CUE.rightDx);
     }
   });
-  it('丸ボタンの文字は丸の中（各行の幅が字の高さの所の弦の内）', () => {
-    // 扇のボタン（幅は魚雷の直径・左右に 8 px）
+  it('右の盤と左の丸の語（1 枚の絵に焼く。config/hud-atlas-config）: 日本語と同じ鍵・英語の字・幅の限りへ縮めても元の 7 割より細くならない', () => {
+    expect(Object.keys(HUD_WORDS_EN).sort()).toEqual(Object.keys(HUD_WORDS_JA).sort());
+    for (const [k, [px, , max]] of Object.entries(HUD_WORDS) as [HudWordKey, HudWordStyle][]) {
+      const en = HUD_WORDS_EN[k];
+      if (en !== '') expect(en, k).toMatch(ALLOWED);
+      if (max === undefined) continue;
+      expect(textWidthPx(HUD_WORDS_JA[k], px), k).toBeLessThanOrEqual(max); // 日本語は縮めない
+      expect(max / textWidthPx(en, px), en).toBeGreaterThanOrEqual(0.7);
+    }
   });
-  it('3 行目は日本語の一番長い文より短く、照らされていない時は 596 px の内', () => {
-    for (let s = 0; s < HUD.STATUS_LABEL_EN.length; s++) {
-      if ((s & 28) === 0) expect(textWidthPx(HUD.statusLineEn(s, 1200, false), HUD_FONT_STATUS_PX)).toBeLessThanOrEqual(596);
+  it('上の 1 行（22 px）は W 1280 で 2 段までで 16 px 以上（任務で重なりうる一番長い行）', () => {
+    const shoal = { shallowState: SHALLOW_APPROACHING };
+    // 僚艇は us_01 だけ（砲台なし）・沿岸砲は us_03 と us_07（僚艇なし・us_03 の夜明けは大発が岸へ逃げる）・夜の水上機と味方機は us_02・us_04・us_06（砲台なし）
+    const us01 = { escortEnabled: true, escortHp: 100, ...shoal };
+    const us03 = { batteryInArc: true, batteryAlerted: false, ...shoal };
+    const worst = [
+      ...[AS_T_FALLING, AS_T_RUN, AS_T_INBOUND, AS_T_ORBIT, AS_T_REST].flatMap((threat) =>
+        [false, true].map((toEscort) => strikeLineEn(tele({ ...ENEMY, threat, toEscort, plane: 3, bombsLeft: 8, inboundDistM: 2400, restS: 59, fallingArc: true }, us01), 9, true, true).text),
+      ),
+      ...[AS_T_INBOUND, AS_T_ORBIT, AS_T_REST].flatMap((threat) => [0, 3].map((b) => strikeLineEn(tele({ ...ENEMY, threat, plane: 3, bombsLeft: 8, inboundDistM: 2400, restS: 59, bargesRunning: b }, us03), 9, true, false).text)),
+      ...[SP_APPROACH, SP_FLARE_PASS, SP_ORBIT, SP_RUN].flatMap((phase) => [false, true].map((locked) => seaplaneLineEn(tele({}, { planePhase: phase, planeLocked: locked, planeWake: true, planeFlareOn: true, planeBombsDropped: 2, ...shoal }), 99, 9, true).text)),
+      ...[FF_CHALLENGE, FF_STRAFE].map((phase) => friendlyLineEn(tele({}, { friendlyPhase: phase, friendlyPasses: 1, ...shoal }), 5, 9, true).text),
+      normalLineEn(tele(ENEMY, { hits: 12, shipsSunk: 2, shipsTotal: 3, transportEnabled: true, stormState: STORM_AHEAD }), 2400),
+    ];
+    for (const s of worst) {
+      expect(topLinePx(s), s).toBeGreaterThanOrEqual(16);
     }
   });
 });

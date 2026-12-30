@@ -44,8 +44,8 @@ import {
   rescueBannerLinesEn, rescueCallHeadEn, rescueFriendlyLineEn, rescueHeadEn, rescueMissionLineEn, rescueResultLinesEn, rescueStandingEn, rescueTimeLineEn,
 } from '../src/ui/rescue-lines-en';
 import { rescueFriendlyLineJa, rescueHeadJa, rescueResultLines, rescueTimeLineJa } from '../src/ui/rescue-result';
-import {
-  rescueBannerLines, rescueBlowJa, rescueCallHeadJa, rescueClockJa, rescueMineJa, rescueMissionLineJa, rescueObjectiveFriendlyJa, rescueObjectiveJa, rescuePickedJa, rescueRetreatJa, rescueSboatJa,
+import { 
+  rescueBannerLines, rescueBlowJa, rescueCallHeadJa, rescueMineJa, rescueMissionLineJa, rescueObjectiveFriendlyJa, rescueObjectiveJa, rescuePickedJa, rescueRetreatJa, rescueSboatJa,
   rescueSeaShellJa, rescueShellJa, rescueStandingJa, rescueTransferJa, rescueWave2Ja,
 } from '../src/ui/rescue-texts';
 import type { BargeResult, PtResult } from '../src/ui/result-types';
@@ -382,11 +382,6 @@ describe('救助（us_07）', () => {
       const [g, h] = both(() => rescueBannerLines(t), () => rescueBannerLinesEn(t));
       expect(h.length).toBe(g.length);
       g.forEach((l, k) => sameNums(l, h[k]!, 'banner'));
-      const mss = `${int(r, 7)}:${String(int(r, 60)).padStart(2, '0')}`;
-      const reached = r.next() < 0.5;
-      const [p, q] = both(() => rescueClockJa(reached, mss), () => RESCUE.rescueClockEn(reached, mss));
-      sameNums(p, q, 'clock');
-      expect(textWidthPx(q, 20), q).toBeLessThanOrEqual(184);
     }
   });
   it('Result の本文・味方の艇・状況の頭・救助の時間の行は同じ数・1,232 px に縮んで 16 px 以上', () => {

@@ -26,7 +26,7 @@ export interface PauseCell {
   readonly bar?: PauseBar;
 }
 
-/** 左上の時計（ui/dawn-lines の clockJa と同じ分かれ） */
+/** 左上の時計（艇の札 ui/boat-card-tiles と同じ分かれ） */
 function clockCell(t: BoatTelemetry): PauseCell {
   const w = pick(PAUSE_CELL_JA, PAUSE_EN.cell);
   const after = t.dawn.reached;

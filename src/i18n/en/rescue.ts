@@ -56,8 +56,6 @@ export const objectiveRescueEn = (aboard: number, cap: number, delivered: number
 
 /** 呼びかけの頭（ui/rescue-texts の rescueCallHeadJa。後ろは returnHomeEn） */
 export const RESCUE_CALL_EN = { fuel: `Low fuel${SEP}`, over: `Rescue time over${SEP}`, delivered: (n: number): string => `${n} delivered${SEP}` } as const;
-/** 左上の時計（ui/rescue-texts の rescueClockJa。20 px で 184 px の内） */
-export const rescueClockEn = (reached: boolean, mss: string): string => (reached ? `Rescue +${mss}` : `Rescue ${mss}`);
 /** 救助の時間の終わりの帯（ui/rescue-texts の rescueBannerLines） */
 export const RESCUE_BANNER_EN = {
   title: 'Rescue time is over',

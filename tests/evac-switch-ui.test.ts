@@ -30,16 +30,9 @@ describe('置き方（config/hud-layout-config）', () => {
 });
 
 describe('ボタン・キー・HUD の配線（ソース）', () => {
-  it('ui/weapon-panel: 識別の段の種類 switch だけ［切替］を作り、押下で switchTap。字は移る先が変わったときだけ「切替」「第N隊」／灰色の「切替」。一時停止の取り消しと破棄にも入る', () => {
-    const p = src('src/ui/weapon-panel.ts');
-    expect(p).toContain("else if (s.kind === 'switch') this.switchButton = new HoldButton(scene, s.x, s.y, label, { onDown: () => (input.switchTap = true) }"); // v0.11.0 S3a: label は英語なら SKILL_LABELS_EN・日本語は s.label
-    expect(p).toContain('const label = isEn() ? SKILL_LABELS_EN[s.kind] : s.label;');
-    expect(p).toContain('if (this.switchButton && t.evac.nextSwitch !== this.lastSwitch) {');
-    // v0.11.0 S4b: 英語は「Switch」と短い隊の名（i18n/en/evac の evacSwitchLabelEn）。日本語は前の字のまま
-    expect(p).toContain("this.switchButton.setLabel(isEn() ? (t.evac.nextSwitch >= 0 ? evacSwitchLabelEn(t.evac.groupLabels[t.evac.nextSwitch] ?? '') : SKILL_LABELS_EN.switch) : t.evac.nextSwitch >= 0 ? `切替\\n${t.evac.groupLabels[t.evac.nextSwitch]}` : '切替');");
-    expect(p).toContain('this.switchButton.setEnabled(t.evac.nextSwitch >= 0);');
-    expect(p).toContain('this.identifyButton, this.switchButton];');
-    expect(p).toContain('this.switchButton?.destroy();');
+  it('ui/pad-panel: ［切替］は押下で switchTap（移る先が無ければ断る）。番号は ui/skill-faces が移る先から描く', () => {
+    expect(src('src/ui/pad-panel.ts')).toContain('if (this.view.nextSquad === SWITCH_NONE) this.skills.switch?.deny(); else input.switchTap = true;');
+    expect(src('src/ui/hud-view-mission.ts')).toContain('v.nextSquad = t.evac.enabled ? t.evac.nextSwitch : SWITCH_NONE;');
   });
   it('systems/keyboard-input: Tab で switchTap（押した瞬間だけ）。Tab は空襲下の退避の任務だけ登録する（v0.6.11 S8: ほかの任務はブラウザの Tab を捕まえない）', () => {
     const k = src('src/systems/keyboard-input.ts');
