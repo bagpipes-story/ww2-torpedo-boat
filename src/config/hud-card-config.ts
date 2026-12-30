@@ -3,7 +3,7 @@
 /** 札: 左上・幅・高さ。rowB は下の段の上端、colW は右の列の幅（ある任務だけ） */
 export const CARD = { x: 20, y: 14, w: 330, h: 130, rowB: 76, colW: 88 } as const;
 /** 上の段: 目の真ん中・字の左端・見つかり方と速さの境・速さの字の左端・題と数の真ん中の高さ・見失われる帯 */
-export const HERO = { eyeX: 49, eyeY: 45, x: 81, split: 218, speedX: 232, capY: 26.5, numY: 55, barY: 71.5, barW: 126, barH: 4, rainX: 206 } as const;
+export const HERO = { eyeX: 49, eyeY: 45, x: 81, split: 218, speedX: 232, capY: 26.5, numY: 55, barY: 70.8, barW: 126, barH: 3.6, rainX: 206 } as const;
 /** 下の段の升: 字の左端 3 つ・題と数の真ん中の高さ・帯（上端・幅・高さ）・火災と機関の印（左端から） */
 export const TILE = { x: [32, 142, 252], capY: 87.5, numY: 111.5, barY: 126.5, barW: 88, barH: 5, signX: 79, sign2X: 55 } as const;
 /** 右の列: 字の左端と真ん中・艦影の真ん中の高さ（数の時） */
@@ -26,7 +26,7 @@ export type CardWordStyle = keyof typeof CARD_WORD_STYLE;
 /** 語の鍵 → 作り（語そのものは下の CARD_WORDS_JA と i18n/en/hud-card の CARD_WORDS_EN） */
 export const CARD_WORDS = {
   stop: 'state', silent: 'state', cruise: 'state', full: 'state', seen: 'state', lit: 'state', flare: 'state', hidden: 'state',
-  range: 'cap', wave: 'cap', waveNone: 'state', waveDone: 'state', air: 'cap', airRadar: 'state',
+  range: 'cap', wave: 'cap', waveNone: 'state', waveDone: 'state', air: 'cap', airRadar: 'big',
   hp: 'cap', hpShort: 'cap', crew: 'tag', fuel: 'cap', fuelTight: 'tag', fuelSlow: 'tag', fuelOut: 'tag', dawn: 'cap', raid: 'cap', rescue: 'cap',
   heat: 'cap', heatWarn: 'big', heatFinal: 'big', limp: 'cap', land: 'cap', landDone: 'big', landLost: 'big', flagHp: 'cap', escorts: 'cap',
   hist: 'tag', custom: 'tag', histCustom: 'tag', auto: 'knob',

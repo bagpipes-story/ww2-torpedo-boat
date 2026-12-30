@@ -74,10 +74,14 @@ export class CardHero {
     const ink = hot ? (red > 0.5 ? INK_WHITE : INK_RED) : near ? INK_AMBER : smoke ? INK_SMOKE : INK_LUME;
     const beat = hot && red <= 0.5 ? 0.86 + 0.14 * Math.sin(t * 5) : 1;
     p.img(icon, HERO.eyeX, HERO.eyeY, ink, clear ? 0.45 : hot ? beat : near || smoke ? 1 : this.rangeB.a, hot ? 1 : 0.92);
-    const word = !hot ? (smoke ? w.hidden : v.air !== AIR_NONE ? w.air : w.range) : s === STEALTH_LIT ? w.lit : s === STEALTH_FLARE ? w.flare : s === STEALTH_AIR && radar ? w.airRadar : w.seen;
+    const word = !hot ? (smoke ? w.hidden : v.air !== AIR_NONE ? w.air : w.range) : s === STEALTH_LIT ? w.lit : s === STEALTH_FLARE ? w.flare : s === STEALTH_AIR && radar ? w.air : w.seen;
     cardCap(p, word, HERO.x, HERO.capY, hot || smoke ? ink : near ? INK_AMBER : INK_LUME, hot || smoke ? 1 : clear ? 0.42 : near ? 0.95 : 0.7);
     if (clear || v.detectM <= 0) {
       if (!hot) p.bar(HERO.x + 1, HERO.numY - 1, 22, 3, INK_DIM, 0.55); // 狙う艦がいない・止まっていて見えない
+      return;
+    }
+    if (radar) { // レーダーに距離は無い（止まっていても映る）
+      cardCap(p, w.airRadar, HERO.x, HERO.numY, ink, 1);
       return;
     }
     const n = Math.round(v.detectM / RANGE_STEP_M) * RANGE_STEP_M;

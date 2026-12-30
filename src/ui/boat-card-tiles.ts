@@ -106,12 +106,11 @@ export class CardTiles {
     }
     if (v.engine) p.img(f.engine, v.fire ? XH + TILE.sign2X : x0, y, INK_AMBER, 1, 0.5 * k);
   }
-  /** 題の所に 2.5 秒: 失った乗員「乗員 -1」。出していれば真 */
-  private crew(p: HudPen): boolean {
-    if (this.crewLeftS <= 0) return false;
-    const a = Math.min(1, this.crewLeftS / 0.6);
-    const r = cardCap(p, this.w.crew, XH, CY, INK_RED, a);
-    p.num(NUM_S, this.crewLost, p.sign(NUM_S, '-', r + 2, CY, INK_RED, a), CY, INK_RED, a);
+  /** 題の所に 2.5 秒: 失った乗員「乗員 -1」。出していれば真（終わりは題と入れ替わる） */
+  private crew(p: HudPen, x: number): boolean {
+    const a = Math.min(1, (this.crewLeftS - 0.25) / 0.25);
+    if (a <= 0) return false;
+    p.num(NUM_S, this.crewLost, p.sign(NUM_S, '-', cardCap(p, this.w.crew, x, CY, INK_RED, a) + 1, CY, INK_RED, a), CY, INK_RED, a);
     return true;
   }
 
@@ -124,7 +123,7 @@ export class CardTiles {
       // 殴り込み: 隊の番号と、浮いている艇
       this.squadBadge(p, XH + 9, CY);
       for (let i = 0; i < v.squadMax; i++) p.img(f.boat, XH + 31 + i * 15, CY, i < v.squadBoats ? INK_BLUE : INK_DIM, i < v.squadBoats ? 0.95 : 0.32, 0.44);
-    } else if (!this.crew(p)) cardCap(p, w.hp, XH, CY, low ? INK_RED : INK_LUME, low ? 0.95 : 0.72);
+    } else if (!this.crew(p, XH)) cardCap(p, w.hp, XH, CY, low ? INK_RED : INK_LUME, low ? 0.95 : 0.72);
     p.num(NUM_L, Math.ceil(v.hp), XH, NY, low ? INK_RED : this.hpB.on01 > 0 ? INK_WHITE : INK_IVORY, a);
     this.signs(p, t, NY, 1);
     cardBar(p, XH, BY, BW, BH, r, low ? PAUSE_COLOR.warn : PAUSE_COLOR.ok, a, this.hpGhost / v.hpMax);
@@ -139,7 +138,7 @@ export class CardTiles {
   private squadHull(p: HudPen, t: number): void {
     const { v } = this;
     this.squadBadge(p, XH + 9, CY);
-    if (!this.crew2(p)) cardCap(p, this.w.hpShort, XH + 24, CY, INK_LUME, 0.72);
+    if (!this.crew(p, XH + 22)) cardCap(p, this.w.hpShort, XH + 24, CY, INK_LUME, 0.72);
     this.signs(p, t, CY, 0.76);
     for (let i = 0; i < 3; i++) {
       const hp = v.squadHp[i]!;
@@ -150,13 +149,6 @@ export class CardTiles {
       else p.num(NUM_M, Math.ceil(hp), x, NY, low ? INK_RED : INK_IVORY, low ? 1 : this.hpB.a);
       cardBar(p, x, BY, 25, BH, k, low ? PAUSE_COLOR.warn : PAUSE_COLOR.ok, hp < 0 ? 0 : 0.95);
     }
-  }
-  private crew2(p: HudPen): boolean {
-    if (this.crewLeftS <= 0) return false;
-    const a = Math.min(1, this.crewLeftS / 0.6);
-    const r = cardCap(p, this.w.crew, XH + 22, CY, INK_RED, a, 0.94);
-    p.num(NUM_S, this.crewLost, p.sign(NUM_S, '-', r, CY, INK_RED, a), CY, INK_RED, a);
-    return true;
   }
 
   private fuel(p: HudPen, t: number): void {

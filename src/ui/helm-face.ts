@@ -7,7 +7,7 @@ import { STICK_DEAD_ZONE, STICK_RADIUS } from '../config/ui-config';
 import { INK_AMBER, INK_BLUE, INK_GOLD, INK_IVORY, INK_LUME, INK_RADAR, INK_RED, INK_SMOKE, INK_WHITE } from '../config/hud-ink-config';
 import { cardKey } from '../assets/hud-glyphs';
 import type { HudFrame } from '../assets/hud-atlas-build';
-import { STEALTH_LIT, STEALTH_NEAR, STEALTH_SMOKE, TURN_LEFT, TURN_NONE, TURN_RIGHT, TURN_TO, ktToRing01, stealthHot, type HudView } from '../core/hud-view';
+import { STEALTH_AIR, STEALTH_LIT, STEALTH_NEAR, STEALTH_SMOKE, TURN_LEFT, TURN_NONE, TURN_RIGHT, TURN_TO, ktToRing01, stealthHot, type HudView } from '../core/hud-view';
 import { wrapDeg180 } from '../core/units';
 import type { HudDrawable } from '../systems/hud-layer';
 import type { HudPen } from '../systems/hud-pen';
@@ -86,7 +86,7 @@ export class HelmFace implements HudDrawable {
     const s = v.stealth;
     if (stealthHot(s)) {
       const beat = 0.5 + 0.5 * Math.sin(this.t * 6);
-      const span = 360 * Math.max(0.06, v.hold01);
+      const span = s === STEALTH_AIR ? 360 : 360 * Math.max(0.06, v.hold01); // 空からの目に「見失う秒」は無い
       p.arc(DIAL_X, DIAL_Y, R, 20 + 16 * this.flash01, 0, 360, INK_RED, 0.2 + 0.1 * beat + 0.4 * this.flash01, undefined, true);
       if (span < 359) p.arc(DIAL_X, DIAL_Y, R, 2, span, 360, INK_RED, 0.3);
       p.arc(DIAL_X, DIAL_Y, R, 4.8, 0, span, INK_RED, 1);
