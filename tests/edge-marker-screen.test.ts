@@ -40,16 +40,19 @@ describe('markerOnScreen（ui/edge-marker-screen）', () => {
       }
     }
   });
-  it('配線: edge-marker は drawn のときだけ画面の内で隠す（既定 true）。余白は印ごと（v0.13.20: 艦は船体の真ん中が外へ 40 px 出てから・小さい艇と機は 6 px 出てから・隼艇と輸送船は縁・ほかは 40 px 内）', () => {
+  it('配線: edge-marker は drawn のときだけ画面の内で隠す（既定 true）。余白は印ごと（v0.13.20: 敵も味方も、艦は船体の真ん中が外へ 40 px 出てから・小さい艇と機は 6 px 出てから・隼艇は縁・輪の付いた物と岸は 40 px 内）', () => {
     const strip = (code: string): string => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
     const em = strip(readFileSync('src/ui/edge-marker.ts', 'utf8'));
     expect(em).toContain('refresh(dx: number, dy: number, show: boolean, t: MarkerCam, distM?: number, drawn = true): void {'); // 写しはカメラの本当の真ん中から＝ui/marker-view
     expect(em).toContain('const hide = (this.opts.hideMargin ?? HIDE_MARGIN) + (this.visible ? HIDE_KEEP : 0);');
     expect(em).toContain('if (drawn && markerOnScreen(sx, sy, cx, cy, hide, hide, hide)) {');
     const hud = strip(readFileSync('src/ui/hud-markers.ts', 'utf8'));
-    expect(hud.match(/hideMargin/g)?.length).toBe(4); // 敵・機・隼艇・輸送船（ほかの印は既定）
-    expect(hud).toContain('hideMargin: mission.ptBoats || guns ? SMALL_OUT : HULL_OUT');
-    expect(hud).toContain('export const HULL_OUT = -40;');
+    expect(hud.match(/hideMargin: [^}]*/g)?.map((s) => s.trim())).toEqual([ // 敵・機・大発・隼艇・輸送船へ向かう PT・輸送船（帰投・岸・中継は既定）
+      'hideMargin: mission.ptBoats || guns ? SMALL_OUT : HULL_OUT', 'hideMargin: SMALL_OUT', 'hideMargin: SMALL_OUT', 'hideMargin: 0', 'hideMargin: SMALL_OUT', 'hideMargin: HULL_OUT']);
+    expect(em).toContain('export const HULL_OUT = -40;');
+    expect(em).toContain('export const SMALL_OUT = -6;');
+    expect(strip(readFileSync('src/ui/rescue-markers.ts', 'utf8')).match(/hideMargin: \w+/g)).toEqual(['hideMargin: SMALL_OUT', 'hideMargin: HULL_OUT', 'hideMargin: 0']); // 生存者・フィッチ・砲台
+    expect(strip(readFileSync('src/ui/raid-markers.ts', 'utf8')).match(/hideMargin: \w+/g)).toEqual(['hideMargin: HULL_OUT', 'hideMargin: SMALL_OUT']); // 旗艦・隊
     const gb = strip(readFileSync('src/systems/gunboat.ts', 'utf8'));
     expect(gb).toContain('t.inSight = this.shown;');
   });

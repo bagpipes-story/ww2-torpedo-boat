@@ -62,11 +62,12 @@ const AMBER: ReadonlySet<number> = new Set([MISSION_FRIENDLY, MISSION_STORM_WARN
 const INFO: ReadonlySet<number> = new Set([MISSION_NORMAL, MISSION_PT]);
 const GUIDE: ReadonlySet<number> = new Set([MISSION_STORM, MISSION_STRIKE_REST, MISSION_PATROL, MISSION_RESCUE, MISSION_RECON, MISSION_WAITING, MISSION_ENGINE_STATUS, MISSION_BARGE_SIGHTED, MISSION_SHALLOWS, MISSION_PATROL_PASS, MISSION_CALL, MISSION_EVAC, MISSION_PT_CONTACT, MISSION_LANDING_THREAT, MISSION_GUN, MISSION_PT_GUN, MISSION_BARGE_RUN, MISSION_ADRIFT, MISSION_BATTERY, MISSION_PATROL_ATTACK]);
 
-/** ほかの計器と印がもう出している切れ端: 命中と撃沈の数（印・左上の札）・僚艇の HP（［任務］の行）・弾倉（機銃の輪）・帰投の距離（家の印） */
+/** ほかの計器と印がもう出している切れ端: 命中と撃沈の数（印・左上の札）・僚艇の HP と報告の段（［任務］の行）・弾倉（機銃の輪）・帰投の距離（家の印） */
 export function saidPiece(mode: number, s: string): boolean {
   if (/^(僚艇 |VIP boat )?HP \d+(?: \/ \d+)?$/.test(s)) return true;
   if (mode === MISSION_NORMAL) return /^(命中 \d|撃沈 \d|輸送船 (健在|撃沈)|大発 撃破 \d|Hits \d|Sunk \d|Transport (sunk|afloat)|Barges \d)/.test(s);
-  if (mode === MISSION_CALL) return /^(撃沈！|撃破！|Sunk!|Quota met!)$/.test(s);
+  if (mode === MISSION_CALL) return /^(撃沈！|撃破！|報告済み|Sunk!|Quota met!|Reported)$/.test(s);
+  if (mode === MISSION_RECON) return /^(報告: 追尾中|報告済み|無線故障|Report: tracking|Reported|Radio down|No radio)$/.test(s);
   if (mode === MISSION_RESCUE || mode === MISSION_RESCUE_EVENT) return /^(乗せている|Aboard|aboard) \d+\/\d+$/.test(s);
   if (mode === MISSION_BARGE_EVENT) return /^(大発 撃破！|Barge destroyed!|\d+\/\d+)$/.test(s);
   if (mode === MISSION_GUN || mode === MISSION_BARGE_RUN || mode === MISSION_PT_GUN) return /^(射撃中|弾倉交換|あと \d+ 秒|撃破 \d+\/\d+|命中 計 \d+|Reloading|\d+\s?s left|Kills \d+\/\d+|Hits \d+ total)$/.test(s);
@@ -75,12 +76,16 @@ export function saidPiece(mode: number, s: string): boolean {
 /** 帰投の呼びかけの「 2900 m」（家の印が出している間だけ外す） */
 const HOME_M = /(帰投せよ|[Rr]eturn home|[Gg]o home)\s+[\d,]+\s?m$/;
 
+/** 報告の任務の「報告: 戦艦を目で確かめよ（わけ）」: する事は［任務］の行が言っているので、わけだけを言う */
+const RECON_LOOK = /^(?:報告: .+（|Report: .+ \()([^（()）]+)[）)]$/;
+export const reconNote = (mode: number, s: string): string => (mode === MISSION_RECON ? s.replace(RECON_LOOK, (_, n: string) => n[0]!.toUpperCase() + n.slice(1)) : s);
+
 export function deskOf(i: DeskIn, o: DeskOut): void {
   o.act = o.why = '';
   o.red = false;
   o.holdS = Infinity;
   const { mode } = i;
-  const said = linePieces(i.text).filter((s) => !saidPiece(mode, s));
+  const said = linePieces(i.text).filter((s) => !saidPiece(mode, s)).map((s) => reconNote(mode, s));
   o.bright = i.badge === false && said.some((s) => HOME_M.test(s));
   const pieces = o.bright ? said.map((s) => s.replace(/\s{2,}/g, ' ')) : said.map((s) => s.replace(HOME_M, '$1'));
   o.full = joinPieces(pieces);

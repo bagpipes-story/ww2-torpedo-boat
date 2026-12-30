@@ -20,7 +20,7 @@ import { LANDING_MARKER_EN } from '../i18n/en/landing';
 import { CONVOY_LABEL_EN, gunboatNameEn } from '../i18n/en/pt';
 import { RELAY_MARKER_EN } from '../i18n/en/recon';
 import { isEn, pick } from '../i18n/lang';
-import { EdgeMarker } from './edge-marker';
+import { EdgeMarker, HULL_OUT, SMALL_OUT } from './edge-marker';
 import { snappedDistM } from './edge-marker-screen';
 import { EvacEdgeMarkers } from './evac-markers';
 import { landingRunnerMarkerShown, landingShipMarkerShown } from './landing-markers';
@@ -42,10 +42,6 @@ function targetName(m: PrototypeMission, t: BoatTelemetry, guns: boolean): strin
   if (m.ptBoats) return t.ptNames ? (isEn() ? ptMarkerNameEn(m.enemyId) : t.ptNames.nameJa) : PT_MARKER_LABEL;
   return guns ? pick(BARGE_MARKER_LABEL, MARKER_EN.barge) : pick(ENEMY_JA, MARKER_EN.enemy);
 }
-
-/** 艦の印は、船体の真ん中が画面の外へこれだけ出てから（まだ半分見えている艦の上に印を重ねない）・小さい艇と機は端に来たら */
-export const HULL_OUT = -40;
-const SMALL_OUT = -6;
 
 export class HudMarkers {
   private readonly target: EdgeMarker;
@@ -77,12 +73,12 @@ export class HudMarkers {
     else this.home = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: pick(HOME_JA, MARKER_EN.home), stepM: HOME_MARKER_DISTANCE_STEP_M, roundUp: true });
     if (t.seaplaneEnabled || t.dawn.strikeEnabled || t.patrol.enabled) this.plane = new EdgeMarker(scene, { sign: 'plane', textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: pick(PLANE_JA, MARKER_EN.plane), stepM: PLANE_DISTANCE_STEP_M, roundUp: true, hideMargin: SMALL_OUT });
     if (mission.coast && mission.barges) this.coast = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.coastMarker, labelPrefix: pick(COAST_MARKER_LABEL, MARKER_EN.coast), stepM: HOME_MARKER_DISTANCE_STEP_M, roundUp: true, hideInPano: true });
-    if (mission.convoy) this.convoy = new EdgeMarker(scene, { sign: 'barge', textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: pick(CONVOY_MARKER_LABEL, CONVOY_LABEL_EN.barge), stepM: CONVOY_MARKER_STEP_M, roundUp: true });
+    if (mission.convoy) this.convoy = new EdgeMarker(scene, { sign: 'barge', textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: pick(CONVOY_MARKER_LABEL, CONVOY_LABEL_EN.barge), stepM: CONVOY_MARKER_STEP_M, roundUp: true, hideMargin: SMALL_OUT });
     if (t.gunboat.enabled) this.gunboat = new EdgeMarker(scene, { sign: 'boat', textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: isEn() ? gunboatNameEn(t.gunboat.labelJa) : t.gunboat.labelJa, stepM: CONVOY_MARKER_STEP_M, roundUp: true, hideMargin: 0 });
     if (this.gunboat) this.gunboat.size = ESCORT_K; // 守る相手（大発）より静かに
     if (t.landing.enabled) {
-      this.runner = new EdgeMarker(scene, { sign: 'boat', ink: INK_RUNNER, textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: pick(LANDING_RUNNER_MARKER_LABEL, LANDING_MARKER_EN.runner), stepM: LANDING_DIST_STEP_M, roundUp: true });
-      this.ship = new EdgeMarker(scene, { sign: 'ship', textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: pick(LANDING_SHIP_MARKER_LABEL, LANDING_MARKER_EN.ship), stepM: LANDING_DIST_STEP_M, roundUp: true, hideMargin: 0 });
+      this.runner = new EdgeMarker(scene, { sign: 'boat', ink: INK_RUNNER, textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: pick(LANDING_RUNNER_MARKER_LABEL, LANDING_MARKER_EN.runner), stepM: LANDING_DIST_STEP_M, roundUp: true, hideMargin: SMALL_OUT });
+      this.ship = new EdgeMarker(scene, { sign: 'ship', textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: pick(LANDING_SHIP_MARKER_LABEL, LANDING_MARKER_EN.ship), stepM: LANDING_DIST_STEP_M, roundUp: true, hideMargin: HULL_OUT });
     }
     if (t.recon) this.relay = new EdgeMarker(scene, { sign: 'relay', ink: INK_RELAY, textureKey: TEXTURE_KEYS.coastMarker, labelPrefix: pick(RELAY_MARKER_LABEL_JA, RELAY_MARKER_EN), stepM: RELAY_MARKER_STEP_M, roundUp: true });
     if (t.rescue) this.rescue = new RescueEdgeMarkers(scene, t.rescue.fitchJa, t.rescue.batteryDx.length);

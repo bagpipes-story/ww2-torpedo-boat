@@ -39,8 +39,11 @@ export interface EdgeMarkerOptions {
   num?: number;
 }
 
-/** 「画面の内なら隠す」の余白（ui/radar-marker も同じ値で輝点を選ぶ） */
+/** 「画面の内なら隠す」の余白（輪の付いた物＝帰投・中継と、岸。ui/radar-marker も同じ値で輝点を選ぶ） */
 export const HIDE_MARGIN = 40;
+/** 艦の印は、船体の真ん中が画面の外へこれだけ出てから（敵も味方も、まだ半分見えている艦の上に印を重ねない）・小さい艇と機は端に来たら */
+export const HULL_OUT = -40;
+export const SMALL_OUT = -6;
 /** 出ている印は、物が境からこれだけ内へ入るまで残す（論理 px） */
 const HIDE_KEEP = 24;
 /** 出し始め（任務の頭はカメラがまだ動いている）と、空いた所が無くて譲った後に待つ秒（印どうしが 1 つの所を取り合って点滅しない） */

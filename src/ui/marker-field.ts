@@ -22,6 +22,8 @@ const TRIES = (() => {
   all.sort((a, b) => costOf(a[0], a[1]) - costOf(b[0], b[1]));
   return { k: Int16Array.from(all, (t) => t[0]), j: Uint8Array.from(all, (t) => t[1]), cost: Float32Array.from(all, (t) => costOf(t[0], t[1])) };
 })();
+/** 海の上の隊の番号（1 字の名札）: 横に空ける幅（番号の付いた印と並んで 2 桁の数に読めない）と、番号の下にいる艇まで px */
+const DIGIT = { halfW: 14, side: 12, below: 46 } as const;
 const COS_MAX = Math.cos((RIM.maxDeg * Math.PI) / 180);
 
 export class MarkerField {
@@ -60,7 +62,13 @@ export class MarkerField {
     this.boatY = sea.boatY;
     if (sea.pano) return;
     // 字と、守る小さい物（僚艇・生存者の群）。敵と大きい船は、縁に来た時に印が横へ跳ねないように入れない
-    for (let i = 0; i < sea.n; i++) if (sea.kind[i] === SEA_LABEL ? sea.hw[i]! < 180 : sea.kind[i] === SEA_FRIEND && sea.hw[i]! < 34) this.keep(sea.x[i]! - sea.hw[i]!, sea.y[i]! - sea.hh[i]!, sea.x[i]! + sea.hw[i]!, sea.y[i]! + sea.hh[i]!);
+    for (let i = 0; i < sea.n; i++) {
+      const label = sea.kind[i] === SEA_LABEL;
+      if (label ? sea.hw[i]! >= 180 : sea.kind[i] !== SEA_FRIEND || sea.hw[i]! >= 34) continue;
+      const digit = label && sea.hw[i]! < DIGIT.halfW && sea.hh[i]! > sea.hw[i]!; // 字は縦に長い（隊の艇の箱は正方形）
+      const w = sea.hw[i]! + (digit ? DIGIT.side : 0);
+      this.keep(sea.x[i]! - w, sea.y[i]! - sea.hh[i]!, sea.x[i]! + w, sea.y[i]! + sea.hh[i]! + (digit ? DIGIT.below : 0));
+    }
   }
   /** 避ける箱 */
   keep(x0: number, y0: number, x1: number, y1: number): void {

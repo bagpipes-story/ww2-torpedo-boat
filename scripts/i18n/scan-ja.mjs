@@ -100,6 +100,7 @@ export const CARRIED_OWNERS = {
   'ui/raid-end-layout.ts:unwrapNote': '同上（全部を包む括弧だけを外す）',
   'ui/line-desk.ts:saidPiece': '行の文から板と 1 行へ分ける形（日本語と英語の両方を読むだけ。画面に出さない。v0.13.20）',
   'ui/line-desk.ts:HOME_M': '同上（帰投の行の距離。印が言う）',
+  'ui/line-desk.ts:RECON_LOOK': '同上（報告の任務のわけ。する事は［任務］の行が言う）',
   'ui/line-desk.ts:deskOf': '同上（止まれ・減速・暴風の切れ端）',
   'ui/line-desk.ts:orderOf': '同上（「！」の付いた知らせ）',
   'ui/line-desk.ts:need': '同上（落とす順）',

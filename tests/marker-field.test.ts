@@ -116,6 +116,26 @@ describe('置き場', () => {
       expect(Math.sign(f.out.x - f.boatX), `${by} ${a}`).toBe(Math.sign(a));
     }
   });
+  it('海の上の隊の番号の横に並ばず（番号の印と並んで 2 桁に読める）、その下の艇にも乗らない。1 字でない名札は今までどおり', () => {
+    for (const W of WIDTHS) for (let a = 0; a < 360; a += 4) {
+      const f = new MarkerField(W, 440, 204);
+      const d = (a * Math.PI) / 180;
+      const [bx, by] = [W / 2, 400];
+      expect(f.place(bx + Math.sin(d) * 1500, by - Math.cos(d) * 1500, 20, 24, 24, createMarkerSlot())).toBe(true); // 名札の無い時に置く所
+      const at = [f.out.x, f.out.y] as const;
+      for (const [ox, oy] of [[0, 0], [-30, 0], [30, 0], [0, -40]] as const) {
+        const sea = createSeaView();
+        sea.boatX = bx;
+        sea.boatY = by;
+        const [nx, ny] = [at[0] + ox, at[1] + oy];
+        pushSeaBox(sea, SEA_LABEL, nx, ny, 10, 17); // 隊の番号（艇は 40 px 下）
+        f.begin(sea);
+        if (!f.place(bx + Math.sin(d) * 1500, by - Math.cos(d) * 1500, 20, 24, 24, createMarkerSlot())) continue;
+        const [dx, dy] = [Math.abs(f.out.x - nx), f.out.y - ny];
+        expect(dx >= 20 + 10 + 12 || dy <= -(24 + 17) || dy >= 24 + 17 + 46, `${W} ${a} ${ox},${oy} → ${dx.toFixed(0)},${dy.toFixed(0)}`).toBe(true);
+      }
+    }
+  });
   it('同じ向きに 6 つ重なっても互いに掛からず、入らない物は出さない', () => {
     for (const W of WIDTHS) for (let a = 0; a < 360; a += 10) {
       const f = field(W, 0, 360);

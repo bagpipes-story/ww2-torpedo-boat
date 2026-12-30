@@ -4,11 +4,15 @@ import { HOME_COLOR_TEXT, HUD_COLOR_WARN } from '../src/config/hud-text-config';
 import { HUD_COLOR_KPI } from '../src/config/result-text-config';
 import { TXT_AMBER } from '../src/config/hud-ink-config';
 import { PLATE, TOP_LINE } from '../src/config/hud-sea-config';
+import type { ReconTelemetry } from '../src/core/boat-telemetry';
+import { RECON_PENDING, RECON_SENT, RECON_TRACKING } from '../src/core/recon-report';
 import { MINE_ACT_EN } from '../src/i18n/en/hud-orders';
 import { setLang, type Lang } from '../src/i18n/lang';
-import { MINE_ACT_JA, createDeskOut, deskOf, saidPiece, type DeskOut } from '../src/ui/line-desk';
+import { MINE_ACT_JA, createDeskOut, deskOf, reconNote, saidPiece, type DeskOut } from '../src/ui/line-desk';
 import { LINE_NONE, TONE_BAD } from '../src/ui/line-level';
 import { infoRuns, layoutRuns } from '../src/ui/line-runs';
+import { reconStandingEn } from '../src/ui/recon-lines-en';
+import { reconStandingJa } from '../src/ui/recon-texts';
 import { actRank, isAlarm, isWarning, linePieces, textEm } from '../src/ui/line-split';
 import * as M from '../src/ui/mission-mode';
 import { missionCorpus, type CorpusLine } from './line-corpus-kit';
@@ -43,7 +47,7 @@ describe.each(['ja', 'en'] as const)('本物の 2 行目の文（%s）', (lang) 
   it('どの切れ端も消えない（ほかの計器がもう出している物だけ外す）', async () => {
     for (const l of (await got).lines) {
       const o = desk(l);
-      const want = linePieces(l.text).filter((s) => !saidPiece(l.mode, s)).join('').replace(HOME_M, '$1');
+      const want = linePieces(l.text).filter((s) => !saidPiece(l.mode, s)).map((s) => reconNote(l.mode, s)).join('').replace(HOME_M, '$1');
       // 機雷の板だけは、知らせの頭（機雷！）の代わりにする事を言う
       const act = o.act === (lang === 'ja' ? MINE_ACT_JA : MINE_ACT_EN) ? linePieces(l.text)[0]! : o.act;
       if (act !== o.act) expect(act).toBe(lang === 'ja' ? '機雷！' : 'Mine!');
@@ -104,5 +108,26 @@ describe.each(['ja', 'en'] as const)('本物の 2 行目の文（%s）', (lang) 
       expect(alarms.lastIndexOf(true), o.line).toBe(alarms.filter(Boolean).length - 1);
       if (o.tone === TONE_BAD) expect(runs.some((r) => r.color === TXT_AMBER), o.line).toBe(true); // 悪い知らせは、どれか 1 つは琥珀
     }
+  });
+});
+
+describe('報告の任務（us_05）の上の 1 行は、［任務］の行が言っている事を言わない', () => {
+  const r = (over: Partial<ReconTelemetry>): ReconTelemetry => ({ stage: 0, radioBroken: false, identifyJa: '戦艦', relayJa: '隣の分隊', ...over }) as ReconTelemetry;
+  const line = (lang: Lang, over: Partial<ReconTelemetry>): string => {
+    setLang(lang);
+    const o = createDeskOut();
+    const x = r(over);
+    deskOf({ mode: M.MISSION_RECON, ink: x.stage === RECON_PENDING ? 2 : 0, danger: false, text: lang === 'ja' ? reconStandingJa(x) : reconStandingEn(x) }, o);
+    setLang('ja');
+    expect(o.act).toBe('');
+    return o.line;
+  };
+  it('目で確かめる段はわけだけ・追う段と中継はどうするかだけ・報告が済めば帰投だけ', () => {
+    expect(line('ja', {})).toBe('レーダーでは艦種が分からない');
+    expect(line('en', {})).toBe("Radar can't tell types");
+    expect(line('ja', { radioBroken: true })).toBe('レーダーでは艦種が分からない');
+    expect([line('ja', { stage: RECON_TRACKING }), line('en', { stage: RECON_TRACKING, radioBroken: true })]).toEqual(['レーダーで追い続けよ', 'Keep it on radar']);
+    expect(line('ja', { stage: RECON_PENDING, radioBroken: true })).toBe('隣の分隊（黄色い輪）で中継');
+    expect([line('ja', { stage: RECON_SENT }), line('en', { stage: RECON_SENT })]).toEqual(['帰投せよ', 'Return home']);
   });
 });
