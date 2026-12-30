@@ -15,6 +15,8 @@ export const CARD_QUIET = 0.8;
 export const CARD_BRIGHT_S = 2.5;
 export const CARD_RED_S = 2.4;
 export const CARD_RED_FADE_S = 0.6;
+/** 見失われた時に赤い板が消えるまでの秒 */
+export const CARD_RED_OFF_S = 0.15;
 /** 艦影を並べる限り（多ければ艦影 1 つと n/N） */
 export const CARD_TALLY_MAX = 4;
 

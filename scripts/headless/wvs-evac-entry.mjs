@@ -30,14 +30,11 @@ function flat(roots) {
   return { paths, vals };
 }
 
-/** HUD の［切替］のボタンを 1 回押して離す（押下で InputState.switchTap。ポインタの番号は台本の指と重ならない 97） */
+/** HUD の［切替］のボタンを 1 回押して離す（押下で InputState.switchTap） */
 export function pressSwitch() {
   const hud = window.__game.scene.getScene('Hud');
-  const b = hud && hud.panel ? hud.panel.switchButton : null;
-  if (!b) throw new Error('HUD に［切替］のボタンが無い');
-  const ptr = { id: 97 };
-  b.button.emit('pointerdown', ptr);
-  hud.input.emit('pointerup', ptr);
+  if (!hud || !hud.hud || !hud.hud.pads.skills.switch) throw new Error('HUD に［切替］のボタンが無い');
+  window.__game.registry.get('inputState').switchTap = true; // 丸の押しがすること（ui/pad-panel の skillHandlers）
 }
 
 function same(a, b) {

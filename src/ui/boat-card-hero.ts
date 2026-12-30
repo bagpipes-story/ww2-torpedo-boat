@@ -1,7 +1,7 @@
 // 艇の札の上の段（v0.13.20）: 見つかり方（目の印・題・見つかる距離）と速さ（速力帯・kt）。速さが距離を買う、を 1 目で。
 // 見つかった瞬間は升ごと赤く塗って 2.4 秒、その後は紺に戻して目・語・数だけ赤い（撃たれ続ける間に画面を赤く塗りつぶさない）。題は「発見された！」「照射中！」「照明弾！」「煙幕の中」に替わり、見失われる間は細い帯が縮む。
 // jp_02 は空からの見え方（機の印）、jp_03 は次の波まで（見つかる距離の無い任務）。
-import { CARD, CARD_BRIGHT_S, CARD_RED_FADE_S, CARD_RED_S, HERO, type CardWord } from '../config/hud-card-config';
+import { CARD, CARD_BRIGHT_S, CARD_RED_FADE_S, CARD_RED_OFF_S, CARD_RED_S, HERO, type CardWord } from '../config/hud-card-config';
 import { NUM_H, NUM_L } from '../config/hud-atlas-config';
 import { INK_AMBER, INK_DIM, INK_IVORY, INK_LUME, INK_ORANGE, INK_RED, INK_RED_DEEP, INK_SMOKE, INK_WHITE } from '../config/hud-ink-config';
 import { cardKey } from '../assets/hud-glyphs';
@@ -46,7 +46,7 @@ export class CardHero {
       this.redS = CARD_RED_S + CARD_RED_FADE_S;
       this.sinceRedS = 0;
     }
-    if (!hot) this.redS = Math.min(this.redS, CARD_RED_FADE_S);
+    if (!hot) this.redS = Math.min(this.redS, CARD_RED_OFF_S); // 見失われたらすぐ消す（赤い板の上に閉じた目を残さない）
     this.wasHot = hot;
     this.redS = Math.max(0, this.redS - dt);
     this.rangeB.step(v.stealth * 100 + Math.round(v.detectM / RANGE_STEP_M), dt, CARD_BRIGHT_S);

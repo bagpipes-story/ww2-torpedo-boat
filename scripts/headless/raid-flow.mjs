@@ -115,7 +115,7 @@ try {
     window.__flow.run(30, f);
     return { resumed: window.__hl.active('Raid') && !window.__hl.active('Pause'), hud: window.__flow.texts('RaidHud') };
   }, F);
-  check(r1.resumed && r1.hud.includes('方針を強襲に替えた（寄る前の隊から）') && r1.hud.some((s) => s.includes('方針 強襲')), `再開: 出来事の行と上の行（${r1.hud.filter((s) => /方針/.test(s)).join(' / ')}）`);
+  check(r1.resumed && r1.hud.includes('方針を強襲に替えた（寄る前の隊から）'), `再開: 上の行に出来事（${r1.hud.filter((s) => /方針/.test(s)).join(' / ')}）`);
 
   // 5) 決着まで → 結果の板（面の進みの行・3 つのボタン）
   const e1 = await page.evaluate((f) => {

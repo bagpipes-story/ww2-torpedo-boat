@@ -29,7 +29,7 @@ const newView = () => ({ t: 0, leftS: 0, x: 0, y: 0, h: 0, hp: 0, fuel01: 0, tor
   bn: 0, sweepS: NaN, bx: f64(), by: f64(), bAt: f64(), en: 0, eid: new Int8Array(CAP), ekind: new Int8Array(CAP), ex: f64(), ey: f64(), evx: f64(), evy: f64(), line2: '' });
 /** HUD の 2 行目（上中央）の文そのもの（IP2。人が読む物。Hud の物を 1 回見つけて持つ） */
 let l2 = null;
-const line2Of = () => { if (!l2) { const h = window.__game.scene.getScene('Hud'); l2 = h && h.boatHud ? h.boatHud.missionLine.missionText : null; } return l2 ? l2.text : ''; };
+const line2Of = () => { if (!l2) { const h = window.__game.scene.getScene('Hud'); l2 = h && h.desk ? h.desk.buffer : null; } return l2 ? l2.text : ''; };
 /** 地図と艇の知れる値（Briefing・画面）。停泊地と魚雷の速さと扇の間隔は node が data から渡す（np） */
 function planOf(w, np) {
   const s = w.setup, m = s.mission, b = s.boatParams;
