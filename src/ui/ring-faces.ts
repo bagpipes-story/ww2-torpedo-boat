@@ -1,4 +1,4 @@
-// 一時停止と、まわりの丸（拡大・静音・倍速・全景）の顔（v0.13.20。置き場は config/control-toggle-config のまま）: 印と短い語（語は出撃の間ずっと出す。ユーザーが決めた 4 つの名）。入れている間は琥珀の面、長押しの 3 倍は金の面と「3×」。錠は小さい印。
+// 一時停止と、まわりの丸（拡大・静音・倍速・全景）の顔（v0.13.20。置き場は config/control-toggle-config のまま）: 印と短い語。入れている間は琥珀の面、長押しの 3 倍は金の面と「3×」。錠は小さい印。
 import { CONTROL_TOGGLES, CONTROL_TOGGLE_PAUSE_X, CONTROL_TOGGLE_PAUSE_Y, controlToggleRing } from '../config/control-toggle-config';
 import { NUM_M } from '../config/hud-atlas-config';
 import { INK_AMBER, INK_DIM, INK_GOLD, INK_IVORY, INK_LUME, INK_WHITE } from '../config/hud-ink-config';
@@ -28,6 +28,7 @@ export class RingFaces implements HudDrawable {
   readonly locked: boolean[] = CONTROL_TOGGLES.map(() => false);
   buttons: readonly PadButton[] = [];
   pause?: PadButton;
+  labels01 = 1;
 
   constructor(pen: HudPen) {
     this.pad = pen.frameOf('pad28');
@@ -60,6 +61,7 @@ export class RingFaces implements HudDrawable {
       p.img(this.lamp, s.x, s.y, ink, step === RING_LONG ? 0.62 : 0.42, 0.62 * k);
       p.arc(s.x, s.y, 25.6, 2.6, 0, 360, ink, 1);
     }
+    const w = this.labels01;
     const tint = lk ? INK_DIM : on ? 0xffe4b0 : INK_IVORY;
     const multi = on && (CONTROL_TOGGLES[i]!.kind === 'zoom' || CONTROL_TOGGLES[i]!.kind === 'fast');
     if (multi) {
@@ -68,8 +70,8 @@ export class RingFaces implements HudDrawable {
       const x = p.num(NUM_M, n, s.x - 13, s.y + 12, tint, 1, 0.86);
       p.sign(NUM_M, '×', x - 1, s.y + 12, tint, 1);
     } else {
-      p.img(this.icons[i]!, s.x, s.y - 6.5, tint, lk ? 0.55 : 1, 0.54 * k);
-      p.img(this.words[i]!, s.x, s.y + 14, tint, lk ? 0.6 : 0.94);
+      p.img(this.icons[i]!, s.x, s.y - 6 * w, tint, lk ? 0.55 : 1, (0.7 - 0.18 * w) * k);
+      if (w > 0.02) p.img(this.words[i]!, s.x, s.y + 14, tint, (lk ? 0.55 : 1) * w, 0.94);
     }
     if (lk) p.img(this.lock, s.x + 17, s.y - 17, INK_LUME, 0.95, 0.4);
     if (press > 0.01) p.arc(s.x, s.y, 37, 6, 0, 360, INK_LUME, 0.85 * press, 0.85 * press, true);

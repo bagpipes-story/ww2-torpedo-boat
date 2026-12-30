@@ -137,7 +137,7 @@ export class BattleHud {
     this.helm.flash01 = Math.max(0, this.helm.flash01 - dt * 1.6);
     this.labelsS = Math.max(-1, this.labelsS - dt);
     const a = this.labelsS >= LABELS.fadeS ? 1 : Math.max(0, this.labelsS / LABELS.fadeS);
-    this.skills.labels01 = a;
+    this.skills.labels01 = this.rings.labels01 = a;
   }
 
   /** 道具（scripts/headless と画面写し）が読む: 操作の場所 */
