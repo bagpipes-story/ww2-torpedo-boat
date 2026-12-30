@@ -9,7 +9,7 @@ import { RAID_ZOOM_MIN } from '../config/raid-art-config';
 import { RAID_END_PANEL_DELAY_MS, RAID_PAUSE_NOTE_JA, RAID_PAUSE_QUIT_JA, RAID_PAUSE_QUIT_SUB_JA, REGISTRY_KEY_RAID, REGISTRY_KEY_RAID_CAM } from '../config/raid-hud-config';
 import type { InputState } from '../core/input-state';
 import { raidStageNameJa } from '../core/raid-data';
-import { RAID_END_NONE, RAID_FLAGSHIP } from '../core/raid-types';
+import { RAID_END_NONE, RAID_END_WIPED, RAID_FLAGSHIP } from '../core/raid-types';
 import { seaX, seaY } from '../core/sea-view';
 import type { SpreadConfig } from '../core/salvo';
 import { KeyboardInput } from '../systems/keyboard-input';
@@ -22,7 +22,9 @@ import { BattleHud } from '../ui/battle-hud';
 import { CARD_BADGE_CUSTOM } from '../ui/boat-card';
 import { DebugHud } from '../ui/debug-hud';
 import { writeRaidView } from '../ui/hud-view-raid';
+import { RaidEndCamera } from '../ui/raid-end-camera';
 import { RaidEndPanel } from '../ui/raid-end-panel';
+import { raidEndShown } from '../ui/raid-end-doc';
 import { RaidDesk } from '../ui/raid-desk';
 import { raidIntroJa } from '../ui/raid-lines';
 import { raidStageNameEn, raidIntroEn } from '../ui/raid-lines-en';
@@ -47,6 +49,8 @@ export class RaidHudScene extends Phaser.Scene {
   private keyboard?: KeyboardInput;
   private pinch?: PinchZoom;
   private endPanel?: RaidEndPanel;
+  /** 決着の後、旗艦（全滅の夜は自分の艇）を画面へ寄せる */
+  private endCamera?: RaidEndCamera;
   /** 決着を見た時の scene.time.now（NaN はまだ） */
   private endSeenMs = NaN;
 
@@ -90,11 +94,12 @@ export class RaidHudScene extends Phaser.Scene {
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.endPanel?.destroy();
+      this.endCamera?.destroy();
       this.pinch?.destroy();
       this.markers?.destroy();
       this.debugHud?.destroy();
       this.hud?.destroy();
-      this.endPanel = this.pinch = this.markers = this.debugHud = this.hud = this.keyboard = this.desk = undefined;
+      this.endPanel = this.pinch = this.markers = this.debugHud = this.hud = this.keyboard = this.desk = this.endCamera = undefined;
     });
   }
 
@@ -126,8 +131,13 @@ export class RaidHudScene extends Phaser.Scene {
     if (Number.isNaN(this.endSeenMs)) {
       this.endSeenMs = now;
       this.markers?.hide();
+      hud.leave(); // 計器はすっと引っ込み、終わった戦闘だけが残る
+      const flag = b.w.ships[RAID_FLAGSHIP]!;
+      const lost = raidEndShown(b.w) === RAID_END_WIPED;
+      this.endCamera = new RaidEndCamera(this.scene.get(SCENE_KEYS.raid), this.raidInput, b.anchor, lost ? b.anchor : flag.state, lost ? 0 : flag.kit.lengthM * flag.kit.hitScale);
     }
-    if (!this.endPanel && now >= this.endSeenMs + RAID_END_PANEL_DELAY_MS) this.openEndPanel();
+    if (this.endPanel) this.endPanel.update(delta);
+    else if (now >= this.endSeenMs + RAID_END_PANEL_DELAY_MS) this.openEndPanel();
   }
 
   /** 護衛 i が画面に写っている（写っていれば撃沈は命中の印が言う） */
@@ -143,7 +153,8 @@ export class RaidHudScene extends Phaser.Scene {
   /** 夜の終わりの板（決着から RAID_END_PANEL_DELAY_MS 後に 1 回だけ作る。v0.10.1 S1b から結果の画面＝面の進みの行と「編成へ」「もう一度」「次の面へ」）。端の印は隠す */
   private openEndPanel(): void {
     const b = this.battle;
-    this.hud!.close(); // 計器は引っ込める（結果の画面と終わった戦闘だけを見せる）
+    this.hud!.close();
+    this.debugHud?.hide(); // ビルド番号は結果の画面が上中央に出す
     this.endPanel = new RaidEndPanel(this, b.w, this.stageNameJa, b.endNote, b.storeNote, {
       menu: () => (b.request = RAID_REQ_MENU),
       retry: () => (b.request = RAID_REQ_RETRY),

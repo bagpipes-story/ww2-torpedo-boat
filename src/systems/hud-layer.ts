@@ -17,6 +17,9 @@ export class HudLayer {
   private readonly under: HudDrawable[] = [];
   private readonly parts: HudDrawable[] = [];
   private readonly image: Phaser.GameObjects.Image;
+  /** 層の濃さ（殴り込みの夜の終わりに引っ込める）と、その間も濃いままの部品（命中の印） */
+  a = 1;
+  keep: HudDrawable | null = null;
 
   constructor(scene: Phaser.Scene, depth: number) {
     const atlas = ensureHudAtlas(scene);
@@ -28,7 +31,12 @@ export class HudLayer {
         pen.alpha = 1;
       }
       for (let i = 0; i < this.parts.length; i++) {
-        this.parts[i]!.draw(pen);
+        const q = this.parts[i]!;
+        if (this.a < 1 && q !== this.keep) {
+          if (this.a <= 0) continue;
+          pen.alpha = this.a;
+        }
+        q.draw(pen);
         pen.alpha = 1;
       }
     };

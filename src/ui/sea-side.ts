@@ -104,10 +104,15 @@ export class SeaSide {
     f.keep(f.boatX - own, f.boatY - own, f.boatX + own, f.boatY + own);
   }
 
-  /** 字（Text）を隠す（絵は層ごと隠れる） */
+  /** 戦いが終わった: 板と上の 1 行を消す（命中と撃沈の印は afterglow で最後まで） */
   hide(): void {
     this.line.hide();
     this.plate.hide();
+  }
+  /** 終わった後の毎フレーム: 命中と撃沈の印だけを進める */
+  afterglow(news: HudTelemetry | null, dt: number): void {
+    if (news) this.stamp.watch(news);
+    this.stamp.tick(dt);
   }
 
   destroy(): void {

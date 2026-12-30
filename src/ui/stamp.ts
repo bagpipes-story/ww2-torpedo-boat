@@ -107,6 +107,12 @@ export class Stamp implements HudDrawable {
     stampSpot(v, GAME_WIDTH, seaX(v, GAME_WIDTH, wx), seaY(v, wy), (w.w / 2) * this.k, (w.h / 2) * this.k + 34, this.spot, again ? this.spot : null);
   }
 
+  /** 今出ている印をすぐ薄れさせる（上に別の画面が出る） */
+  fade(): void {
+    this.next.on = false;
+    if (this.kind >= 0) this.lifeS = Math.min(this.lifeS, this.ageS + FADE_S);
+  }
+
   get shown(): boolean { return this.kind >= 0; }
   get halfW(): number { return this.kind < 0 ? 0 : (this.words[this.kind]!.w / 2) * this.k + 20; }
 

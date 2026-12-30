@@ -3,6 +3,7 @@
 import type Phaser from 'phaser';
 import { DIAL_X, DIAL_Y, PAD_FAN, PAD_GUN, PAD_SKILL, PAD_TORPEDO } from '../config/hud-dial-config';
 import { DEPTH, GAME_WIDTH } from '../config/game-config';
+import { RAID_END_HUD_FADE_S } from '../config/raid-end-config';
 import { REGISTRY_KEY_AIM } from '../core/aim-view';
 import { createHudView, type HudView } from '../core/hud-view';
 import type { HudTelemetry } from '../core/hud-telemetry';
@@ -52,8 +53,10 @@ export class BattleHud {
   private readonly rings: RingFaces;
   private hot = false;
   private readonly calm = new StealthCalm();
-  /** 引っ込めた（夜の終わりの画面が上に出ている） */
+  /** 引っ込んでいる秒（決着から。NaN はまだ戦っている）と、すっかり引っ込めた印 */
+  private leaveS = NaN;
   private closed = false;
+  private fading = false;
 
   constructor(private readonly scene: Phaser.Scene, private readonly input: InputState, o: BattleHudOptions) {
     const layer = (this.layer = new HudLayer(scene, DEPTH.hud - 1));
@@ -82,8 +85,16 @@ export class BattleHud {
 
   /** 知らせと印（毎フレーム。update の後・場面の縁の印の refresh の前）: 机の答えを板と行へ、縁の印の避ける箱を並べる */
   tellSea(d: DeskAnswer, news: HudTelemetry | null, dt: number): void {
-    if (this.closed) return;
     const { sea } = this;
+    if (!Number.isNaN(this.leaveS)) {
+      if (this.closed) return;
+      sea.afterglow(news, dt);
+      if (!sea.stamp.shown && this.fading) {
+        this.closed = true;
+        this.layer.show(false);
+      }
+      return;
+    }
     const { spots } = this.pads;
     sea.cardRight = this.card.right;
     sea.columnTop = spots.length > 0 ? spots[spots.length - 1]!.y : 720;
@@ -94,7 +105,11 @@ export class BattleHud {
 
   /** 毎フレームの終わり（view を書いた後）: 時計と動き。dt は実秒 */
   update(dt: number): void {
-    if (this.closed) return;
+    if (!Number.isNaN(this.leaveS)) {
+      this.leaveS += dt;
+      if (!this.closed) this.layer.a = Math.max(0, 1 - this.leaveS / RAID_END_HUD_FADE_S);
+      return;
+    }
     const { view } = this;
     this.calm.step(view, dt);
     view.silentOn = this.input.silentOn;
@@ -117,13 +132,21 @@ export class BattleHud {
     this.helm.flash01 = Math.max(0, this.helm.flash01 - dt * 1.6);
   }
 
-  /** 計器と盤と海の側を引っ込める（殴り込みの夜の終わり。押しかけは取り消す。海の上の印も view が無くなれば出ない） */
-  close(): void {
+  /** 戦いが終わった（殴り込みの決着）: 押しかけを取り消し、計器と盤はすっと薄れる。海の上の印も view が無くなれば出ない。命中と撃沈の印だけは最後まで見せる */
+  leave(): void {
+    if (!Number.isNaN(this.leaveS)) return;
+    this.leaveS = 0;
+    this.layer.keep = this.sea.stamp;
     for (const c of [this.stick, this.pads, this.toggles]) c.cancel();
-    this.closed = true;
-    this.layer.show(false);
     this.sea.hide();
     this.scene.registry.remove(REGISTRY_KEY_HUD_VIEW);
+  }
+
+  /** 夜の終わりの画面が上に出る: 残りの印も薄れて消え、層を隠す */
+  close(): void {
+    this.leave();
+    this.fading = true;
+    this.sea.stamp.fade();
   }
 
   /** 道具（scripts/headless と画面写し）が読む: 操作の場所 */

@@ -51,6 +51,11 @@ export class DebugHud {
     this.sizeText?.setText(text);
   }
 
+  /** 隠す（殴り込みの夜の終わりの画面は、ほかの画面と同じく上中央に自分のビルド番号を持つ） */
+  hide(): void {
+    for (const t of [this.label, this.fpsText, this.sizeText]) t?.setVisible(false);
+  }
+
   destroy(): void {
     this.scene.scale.off(Phaser.Scale.Events.RESIZE, this.refreshSize, this);
     this.timer?.remove(false);
