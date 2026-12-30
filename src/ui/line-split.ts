@@ -1,19 +1,20 @@
-// 2 行目の文（ui/hud-lines・pt-lines・evac-lines … が作る。言葉は変えない）を、下の知らせの窓の「大きい一言」と「残り」に置き直す（v0.13.20）。純粋な関数（tests/line-split）。
-// 文は「 ・ 」と「！」で切れている。大きくするのは「いま指がする事」の一言（転舵・減速・止まれ・離れろ …）＝文の順では後ろに来る事が多い。無ければ先頭の一言。
-// どの字も捨てない・新しい言葉は足さない（大きい一言 ＋ 残りで、元の文の全部）。
+// 2 行目の文（ui/hud-lines・pt-lines・evac-lines … が作る。言葉は変えない）を切れ端に分け、自艇のそばの板（大きい「する事」＋ 小さい 1 段）と上の 1 行に置き直す材料（v0.13.20）。純粋な関数（tests/line-split・line-corpus）。
+// 文は「 ・ 」「 — 」と「！」で切れている。大きくするのは「いま指がする事」の切れ端（転舵・減速・止まれ …）＝文の順では後ろに来る事が多い。
+// どの切れ端も捨てない（ほかの計器がもう出している物だけ、呼ぶ側が saidPiece で外す）・新しい言葉は足さない・切ってひとりになった括弧は外す。
 
-/** する事の語（日本語・英語）。先に見つけた物でなく、これを含む一番短い切れ端 */
-const ACT_JA = /転舵|減速|止まれ|待て|離れろ|逃げ|急げ|落とせ|撃ち返せ|識別せよ|寄れ|向けよ|かわせ|外へ|隠れ|保て|進め|帰投せよ|通れ|下で|kt 以下|以内/;
-const ACT_EN = /\b(turn|slow|stop|hold|leave|go home|show id|drop|smoke|return home|keep|stay|fight)\b/i;
-/** 大きい一言の長さの限り（字。これより長い切れ端は大きくしない。英語は字が半分の幅） */
-const HEAD_MAX = 15;
-const HEAD_MAX_EN = 24;
-const fits = (s: string): boolean => s.length <= (/[\u3040-\u9fff]/.test(s) ? HEAD_MAX : HEAD_MAX_EN);
-
-export interface SplitLine {
-  head: string;
-  rest: string;
+/** する事の段（小さいほど先）。日本語と英語 */
+const ACTS: readonly RegExp[] = [
+  /転舵|かわせ|止まれ|光の外へ|離れろ|\b[Tt]urn\b|[Ss]top (?:now|within)|[Ll]eave the light|full speed away/,
+  /減速|識別せよ|落とせ|射界の外へ|Slow to|Shoal .*slow|Show ID|Ease off|Drop to|[Ll]eave the arc|cruise or less/i,
+  /撃ち返せ|針路そのまま|離れて戦え|kt 以下|北へ|水路を通れ|fire back|hold course|\bmax \d|or less|[Uu]se the channel|Go N/i,
+];
+/** する事の段（無ければ 9） */
+export function actRank(piece: string): number {
+  const i = ACTS.findIndex((r) => r.test(piece));
+  return i < 0 ? 9 : i;
 }
+/** 危ない事を言う切れ端（上の 1 行に回る時も先に出す） */
+export const isWarning = (piece: string): boolean => /浅瀬|暴風|沿岸砲|狙われる|機関(?:限界|不調)|kt 以下|Shoal|Storm|[Ss]hore.?guns?|targeted|[Ee]ngine/.test(piece);
 
 /** 文 → 切れ端（「！」は付けたまま） */
 export function linePieces(text: string): string[] {
@@ -33,44 +34,45 @@ export function linePieces(text: string): string[] {
   return out;
 }
 
-/** 長い「する事（わけ）」は、わけを切り離して「する事」を大きくできるように */
-function cutNote(s: string): string[] {
-  const i = s.indexOf('（');
-  return s.length > HEAD_MAX && i > 0 && ACT_JA.test(s.slice(0, i)) ? [s.slice(0, i), s.slice(i)] : [s];
+/** 「する事（わけ）」→ する事と、括弧を外したわけ */
+export function cutNote(s: string): string[] {
+  const m = /^(.+?)\s?[（(]([^（(]+)[）)]$/.exec(s);
+  return m && actRank(m[1]!) < 9 ? [m[1]!, m[2]!] : [s];
+}
+/** 切ってひとりになった括弧だけを外す（「（このままだと不調）」→「このままだと不調」。対になった括弧の中の注はそのまま） */
+export function bare(s: string): string {
+  const t = s.replace(/^[（(]([^（()）]*)[）)]$/, '$1').trim();
+  const open = (t.match(/[（(]/g) ?? []).length;
+  const close = (t.match(/[）)]/g) ?? []).length;
+  return open === close ? t : t.replace(/[（(）)]/g, '').trim();
 }
 
-/** HEAD_MAX の内で、合う一番短い切れ端（無ければ -1） */
-function shortest(p: readonly string[], ok: (s: string) => boolean): number {
-  let k = -1;
-  p.forEach((s, i) => {
-    if (fits(s) && ok(s) && (k < 0 || s.length < p[k]!.length)) k = i;
-  });
-  return k;
+/** 字の幅（em。全角 1・半角 0.602）。Text を作らずに置き場を決めるための見積もり */
+export function textEm(s: string): number {
+  let w = 0;
+  for (let i = 0; i < s.length; i++) w += s.charCodeAt(i) > 0x2000 ? 1 : 0.602;
+  return w;
+}
+export const SEP_JA = ' ・ ';
+export const SEP_EN = ' · ';
+/** 切れ端をつなぐ（日本語の字があれば「 ・ 」） */
+export function joinPieces(p: readonly string[]): string {
+  const sep = p.some((s) => /[\u3040-\u9fff]/.test(s)) ? SEP_JA : SEP_EN;
+  let out = p[0] ?? '';
+  for (let n = 1; n < p.length; n++) out += (/[！!]$/.test(p[n - 1]!) ? ' ' : sep) + p[n]!;
+  return out;
 }
 
-/** order が真なら「する事」を大きく、偽なら先頭を大きく */
-export function splitLine(text: string, order: boolean): SplitLine {
-  let p = linePieces(text);
-  if (order) p = p.flatMap(cutNote);
-  if (p.length <= 1) return { head: text, rest: '' };
-  let k = 0;
-  if (order) {
-    k = shortest(p, (s) => ACT_JA.test(s) || ACT_EN.test(s));
-    if (k < 0) k = shortest(p, (s) => /[！!]$/.test(s)); // する事が無ければ「！」の付いた知らせ（沿岸砲！）
-    if (k < 0) k = 0;
-  }
-  return { head: p[k]!, rest: p.filter((_, i) => i !== k).join(' ・ ') };
-}
-
-/** 長い残りを、切れ目で長さの近い 2 行に */
-export function twoRows(rest: string): string {
-  const p = rest.split(' ・ ');
-  let best = rest;
+/** 長い 1 行を、切れ目で幅の近い 2 段に（切れ目が無ければそのまま） */
+export function twoRows(text: string): string {
+  const sep = text.includes(SEP_JA) ? SEP_JA : SEP_EN;
+  const p = text.split(sep);
+  let best = text;
   let gap = Infinity;
   for (let i = 1; i < p.length; i++) {
-    const a = p.slice(0, i).join(' ・ ');
-    const b = p.slice(i).join(' ・ ');
-    const d = Math.abs(a.length - b.length);
+    const a = p.slice(0, i).join(sep);
+    const b = p.slice(i).join(sep);
+    const d = Math.max(textEm(a), textEm(b));
     if (d < gap) {
       gap = d;
       best = `${a}\n${b}`;
@@ -79,14 +81,6 @@ export function twoRows(rest: string): string {
   return best;
 }
 
-/** 平常の行から、いつも変わらない集計（命中・撃沈・輸送船の無事＝一時停止の画面にある）を落とした残り（無ければ ''） */
-export function quietNews(text: string): string {
-  return text.split(/ [・·] /).filter((s) => !/^(命中|撃沈|輸送船|Hits|Sunk|Transport)/.test(s)).join(' ・ ');
-}
-/** 大発の射撃の行から、盤と上の行がもう出している切れ端（射撃中・弾倉の交換と秒・撃破の数）を落とす */
-export function gunNews(text: string): string {
-  return text.split(/ [・·] /).filter((s) => !/^(射撃中|弾倉交換|あと \d+ 秒|撃破 |Firing|Reloading|\d+\s?s left|Kills )/.test(s)).join(' ・ ');
-}
 /** 数字だけが変わった同じ知らせかを見分ける鍵 */
 export const lineShape = (text: string): string => text.replace(/[\d.]+/g, '#');
 

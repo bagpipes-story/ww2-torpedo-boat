@@ -1,40 +1,66 @@
-// 画面の端の印の置き場（v0.13.20。純粋な式。tests/marker-field）: 画面の本当の縁に、盤・舵輪・帯・自艇・先に置いた印に掛からないように置く（縁から少し内 → 縁に沿って横 → 方向を保って内へ、の順に探す）。
-// 前の版は「上は 179〜293 px・右は 352 px」と決めた四角の縁に止めていた＝印が画面の真ん中寄りに浮き、右下の角や一時停止の塊を別々の規則で避けていた。ここは 1 つの規則で全部を避ける。
-// 先に置いた物が勝つ（呼ぶ順＝大事な順: 敵 → 帰投 → 機 …）。§7: 箱は決まった数の表に書くだけ・確保しない。
-import { SCREEN_H } from '../config/hud-dial-config';
+// 端の印の置き場（v0.13.20。純粋。tests/marker-field）: 自艇から物の方へ伸ばした線が通り道（ui/marker-rim）に当たる所。先に置いた印・字の行・板・海の上の名札に掛かるなら、道に沿って少し横へ、または 40 px まで内へ（上の字の行の下だけは 84 px）。
+// 自艇の反対側へは決して回さない（本当の向きから 68 度まで）。空いた所が無ければ出さない＝後から置く（大事でない）方が消える（舵輪の縁に向きは出ている）。前の版は空いた所を探して海の真ん中まで入り、自艇の反対側で逆を指した。
+// ちらつかない決め: 前のフレームの「ずらし方」をひいきする。箱は決まった数の表に書くだけ・確保しない（§7）。
+import { RIM } from '../config/hud-sea-config';
+import { SEA_FRIEND, SEA_LABEL, type SeaView } from '../core/sea-view';
+import { buildRim, rimHit, type Rim, type RimShape } from './marker-rim';
 
-/** 避ける箱の数の上限（決まった物 12 ＋ 印 16） */
-const MAX = 28;
-/** 画面の縁から離す px・1 回にたどる px・中心から最小の距離 */
-const INSET = 6;
-const STEP = 5;
-const MIN_R = 110;
-/** 縁からこの px の内なら「縁に居る」・横へずらす 1 段の角と段の数 */
-const SHALLOW = 60;
-const SLIDE_RAD = (5 * Math.PI) / 180;
-const SLIDES = 7;
-
-/** 印 1 つの今の置き場（印が 1 つずつ持つ）。場所が大きく替わる時は HOLD コマ待つ＝近い 2 つの場所を行き来してちらつかない */
-export interface MarkerSlot { on: boolean; x: number; y: number; wait: number }
-export const createMarkerSlot = (): MarkerSlot => ({ on: false, x: 0, y: 0, wait: 0 });
-const JUMP = 40;
-const HOLD = 20;
-const NEAR_COS = Math.cos((38 * Math.PI) / 180);
+/** 避ける箱の数の上限（字の行・板・名札 ＋ 印） */
+const MAX = 56;
+/** 1 つの印の今のずらし方（印が 1 つずつ持つ） */
+export interface MarkerSlot { on: boolean; k: number; dip: number }
+export const createMarkerSlot = (): MarkerSlot => ({ on: false, k: 0, dip: 0 });
+/** ずらしの重さ: 道に沿って 1 px・内へ 1 px・前と同じずらしのひいき */
+const COST = { slide: 1, dip: 1.5, keep: 34 } as const;
+const DIPS: readonly number[] = [...RIM.dips, RIM.textDip];
+const costOf = (k: number, j: number): number => Math.abs(k) * RIM.step * COST.slide + DIPS[j]! * COST.dip;
+/** ずらし方の全部を軽い順に 1 回だけ並べる（空いた最初の所が答え＝ふだんは 1〜3 か所しか見ない） */
+const TRIES = (() => {
+  const steps = Math.round(RIM.slidePx / RIM.step);
+  const all: [number, number][] = [];
+  for (let j = 0; j < DIPS.length; j++) for (let k = -steps; k <= steps; k++) all.push([k, j]);
+  all.sort((a, b) => costOf(a[0], a[1]) - costOf(b[0], b[1]));
+  return { k: Int16Array.from(all, (t) => t[0]), j: Uint8Array.from(all, (t) => t[1]), cost: Float32Array.from(all, (t) => costOf(t[0], t[1])) };
+})();
+const COS_MAX = Math.cos((RIM.maxDeg * Math.PI) / 180);
 
 export class MarkerField {
-  /** 置いた点（place の戻り。書き換えて使い回す） */
+  /** 置いた点（place の戻りが真の時） */
   readonly out = { x: 0, y: 0 };
+  /** 自艇の画面の点（場面が毎フレーム書く） */
+  boatX: number;
+  boatY = 360;
+  private rim: Rim;
+  private shape: RimShape;
   private readonly x0 = new Float32Array(MAX);
   private readonly y0 = new Float32Array(MAX);
   private readonly x1 = new Float32Array(MAX);
   private readonly y1 = new Float32Array(MAX);
   private n = 0;
 
-  constructor(private readonly W: number) {}
+  constructor(W: number, cardRight = 350, columnTop = 204) {
+    this.boatX = W / 2;
+    this.shape = { W, cardRight, columnTop };
+    this.rim = buildRim(this.shape);
+  }
 
-  /** 毎フレームの始め: 箱を空にする */
-  begin(): void {
+  /** 道の形（札の右端・技能の列のいちばん上）。替わった時だけ作り直す */
+  reshape(cardRight: number, columnTop: number): void {
+    const s = this.shape;
+    if (Math.abs(s.cardRight - cardRight) < 1 && s.columnTop === columnTop) return;
+    this.shape = { W: s.W, cardRight, columnTop };
+    this.rim = buildRim(this.shape);
+  }
+
+  /** 毎フレームの始め: 箱を空にして、自艇の点と、海の上の名札・守る小さい物を入れる */
+  begin(sea: SeaView | null): void {
     this.n = 0;
+    if (!sea) return;
+    this.boatX = sea.boatX;
+    this.boatY = sea.boatY;
+    if (sea.pano) return;
+    // 字と、守る小さい物（僚艇・生存者の群）。敵と大きい船は、縁に来た時に印が横へ跳ねないように入れない
+    for (let i = 0; i < sea.n; i++) if (sea.kind[i] === SEA_LABEL ? sea.hw[i]! < 180 : sea.kind[i] === SEA_FRIEND && sea.hw[i]! < 34) this.keep(sea.x[i]! - sea.hw[i]!, sea.y[i]! - sea.hh[i]!, sea.x[i]! + sea.hw[i]!, sea.y[i]! + sea.hh[i]!);
   }
   /** 避ける箱 */
   keep(x0: number, y0: number, x1: number, y1: number): void {
@@ -45,79 +71,51 @@ export class MarkerField {
     this.x1[i] = x1;
     this.y1[i] = y1;
   }
-  private free(x0: number, y0: number, x1: number, y1: number): boolean {
-    for (let i = 0; i < this.n; i++) if (x0 < this.x1[i]! && x1 > this.x0[i]! && y0 < this.y1[i]! && y1 > this.y0[i]!) return false;
+  /** 道の点 at ＋ k を j の段だけ内へ下げた所が、向きの限りの内で、箱（左右 half・上 up・下 down）がどれにも掛からないか。答えは out へ */
+  private fits(at: number, k: number, j: number, ux: number, uy: number, half: number, up: number, down: number): boolean {
+    const { rim, out, boatX, boatY } = this;
+    const i = (at + k + rim.n * 2) % rim.n;
+    // 上の縁だけは、［任務］と知らせの 2 行の下をくぐる深い段も試す（家の印が字の行に負けて消えない）
+    if (j === RIM.dips.length && !(rim.iy[i]! > 0.95 && rim.y[i]! < 60)) return false;
+    const x = rim.x[i]! + rim.ix[i]! * DIPS[j]!;
+    const y = rim.y[i]! + rim.iy[i]! * DIPS[j]!;
+    const dx = x - boatX;
+    const dy = y - boatY;
+    const q = Math.sqrt(dx * dx + dy * dy);
+    if (q < 1 || dx * ux + dy * uy < COS_MAX * q) return false;
+    for (let n = 0; n < this.n; n++) if (x - half < this.x1[n]! && x + half > this.x0[n]! && y - up < this.y1[n]! && y + down > this.y0[n]!) return false;
+    out.x = x;
+    out.y = y;
     return true;
   }
 
-  /**
-   * 画面の中心から (sx, sy) の方へ、箱（左右 halfW・上 up・下 down）の置き場を決めて覚える:
-   * ① その方向の縁から少しだけ内へ ② 縁に沿って少し横へずらす（矢印は本当の方向を指したまま）③ その方向を中心の近くまでたどる。どこも空いていなければ縁
-   */
-  place(sx: number, sy: number, halfW: number, up: number, down: number, slot?: MarkerSlot): { x: number; y: number } {
-    const base = Math.atan2(sy, sx);
-    if (!this.seek(base, halfW, up, down, SHALLOW, SLIDES) && !this.seek(base, halfW, up, down, Infinity, SLIDES * 2)) this.edge(base, halfW, up, down);
-    const { out } = this;
-    if (slot) {
-      const far = slot.on && Math.abs(out.x - slot.x) + Math.abs(out.y - slot.y) > JUMP;
-      if (far && slot.wait < HOLD && this.near(base, slot) && this.free(slot.x - halfW, slot.y - up, slot.x + halfW, slot.y + down)) {
-        slot.wait++;
-        out.x = slot.x;
-        out.y = slot.y;
-      } else {
-        slot.on = true;
-        slot.wait = 0;
-        slot.x = out.x;
-        slot.y = out.y;
+  /** 物の画面の点 (tx, ty) を指す印の箱（左右 half・上 up・下 down）を置いて覚える。空いた所が無ければ偽（出さない） */
+  place(tx: number, ty: number, half: number, up: number, down: number, slot: MarkerSlot): boolean {
+    const { boatX: bx, boatY: by, out } = this;
+    const d = Math.sqrt((tx - bx) * (tx - bx) + (ty - by) * (ty - by));
+    if (d < 1) return false;
+    const ux = (tx - bx) / d;
+    const uy = (ty - by) / d;
+    const at = rimHit(this.rim, bx, by, ux, uy);
+    // 前のフレームのずらし方は、その重さ − ひいき の番で試す
+    let mine = slot.on ? costOf(slot.k, slot.dip) - COST.keep : Infinity;
+    slot.on = false;
+    for (let n = 0; n < TRIES.cost.length; n++) {
+      if (TRIES.cost[n]! >= mine) {
+        mine = Infinity;
+        if (this.fits(at, slot.k, slot.dip, ux, uy, half, up, down)) {
+          slot.on = true;
+          break;
+        }
       }
+      if (!this.fits(at, TRIES.k[n]!, TRIES.j[n]!, ux, uy, half, up, down)) continue;
+      slot.on = true;
+      slot.k = TRIES.k[n]!;
+      slot.dip = TRIES.j[n]!;
+      break;
     }
-    this.keep(out.x - halfW - 4, out.y - up - 3, out.x + halfW + 4, out.y + down + 3);
-    return out;
-  }
-
-  /** 前の場所が、まだ本当の方向の側（NEAR_COS の角の内）にあるか */
-  private near(base: number, slot: MarkerSlot): boolean {
-    const dx = slot.x - this.W / 2;
-    const dy = slot.y - SCREEN_H / 2;
-    return dx * Math.cos(base) + dy * Math.sin(base) > NEAR_COS * Math.hypot(dx, dy);
-  }
-
-  /** その方向、だめなら左右へ少しずつ回した方向で、縁から depth px まで */
-  private seek(base: number, halfW: number, up: number, down: number, depth: number, slides: number): boolean {
-    if (this.march(base, halfW, up, down, depth)) return true;
-    for (let k = 1; k <= slides; k++) if (this.march(base + k * SLIDE_RAD, halfW, up, down, depth) || this.march(base - k * SLIDE_RAD, halfW, up, down, depth)) return true;
-    return false;
-  }
-
-  /** 向き a の縁の点を out へ。戻りは中心からの距離 */
-  private edge(a: number, halfW: number, up: number, down: number): number {
-    const cx = this.W / 2;
-    const cy = SCREEN_H / 2;
-    const dx = Math.cos(a);
-    const dy = Math.sin(a);
-    const rx = dx > 0 ? (cx - INSET - halfW) / dx : dx < 0 ? (INSET + halfW - cx) / dx : Infinity;
-    const ry = dy > 0 ? (cy - INSET - down) / dy : dy < 0 ? (INSET + up - cy) / dy : Infinity;
-    const r = Math.min(rx, ry);
-    this.out.x = cx + dx * r;
-    this.out.y = cy + dy * r;
-    return r;
-  }
-
-  /** 縁から depth px まで内へたどり、空いた最初の所を out に。無ければ false */
-  private march(a: number, halfW: number, up: number, down: number, depth: number): boolean {
-    const edge = this.edge(a, halfW, up, down);
-    const x0 = this.out.x;
-    const y0 = this.out.y;
-    const dx = Math.cos(a);
-    const dy = Math.sin(a);
-    for (let d = 0; d <= depth && edge - d >= MIN_R; d += STEP) {
-      const x = x0 - dx * d;
-      const y = y0 - dy * d;
-      if (!this.free(x - halfW, y - up, x + halfW, y + down)) continue;
-      this.out.x = x;
-      this.out.y = y;
-      return true;
-    }
-    return false;
+    if (!slot.on) return false;
+    this.keep(out.x - half - 3, out.y - up - 2, out.x + half + 3, out.y + down + 2);
+    return true;
   }
 }

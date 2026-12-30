@@ -3,7 +3,8 @@
 import { NUM_CHARS, NUM_PX } from '../config/hud-atlas-config';
 import type { HudFrame } from '../assets/hud-atlas-build';
 import { NUM_ADVANCE, numKey, unitKey } from '../assets/hud-glyphs';
-import { packTint, type QuadPen } from './quad-pen';
+import type { QuadSink } from './canvas-pen';
+import { packTint } from './quad-pen';
 
 const D2R = Math.PI / 180;
 const NO_FRAME: HudFrame = { w: 0, h: 0, u0: 0, v0: 0, u1: 0, v1: 0 };
@@ -12,7 +13,7 @@ const COLON = NUM_CHARS.indexOf(':');
 const CUT = 12;
 
 export class HudPen {
-  private pen!: QuadPen;
+  private pen!: QuadSink;
   /** 全体の濃さ（掛ける） */
   alpha = 1;
   private readonly nums: HudFrame[][] = [];
@@ -35,7 +36,7 @@ export class HudPen {
     return this.frameOf(unitKey(size, unit));
   }
 
-  begin(pen: QuadPen): void {
+  begin(pen: QuadSink): void {
     this.pen = pen;
     this.alpha = 1;
     pen.use(this.tex);

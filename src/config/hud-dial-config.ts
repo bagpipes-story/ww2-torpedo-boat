@@ -10,12 +10,9 @@ export const BEZEL_MID = 114.5;
 export const DIAL_STATE_R = 127.6;
 export const DIAL_TRACK_R = 90;
 export const DIAL_OUT_R = 130;
-/** 下の知らせの窓（任務の今する事・出来事・知らせ）: 下端・左の限り・右の余白・大きい字と小さい字 */
-export const LAMP = { bottom: 690, left: 512, right: 306, h: 60, headPx: 30, restPx: 20, padX: 22 } as const;
 export const BUILD_LABEL = { x: 24, y: 706, px: 16 } as const;
-/** 上の［任務］の行・命中の印 */
+/** 上の［任務］の行（海の側の寸法は config/hud-sea-config） */
 export const TASK_LINE_Y = 22;
-export const STAMP_Y = 196;
 /** 右の盤: 魚雷・機銃・扇・技能の列（下から詰める）・親指の左上の数字 */
 export const PAD_TORPEDO = { dx: 88, y: 560, r: 64 } as const;
 export const PAD_GUN = { dx: 232, y: 589, r: 54 } as const;

@@ -39,6 +39,7 @@ import { recordKpi } from '../systems/kpi-storage';
 import { leadMarkerEnabled, recordClear, recordSortie, sortiesDone } from '../systems/progress-storage';
 import { buildMissionResult, createTelemetry, refreshTelemetry } from '../systems/mission-telemetry';
 import { BoatMarks } from '../systems/boat-marks';
+import { SeaWatch } from '../systems/sea-watch';
 import { HudTelemetryFeed } from '../systems/hud-telemetry';
 import { MissionEnd } from '../systems/mission-end';
 import { MissionWorld, type WorldEvents } from '../systems/mission-world';
@@ -53,13 +54,14 @@ export class MissionScene extends Phaser.Scene {
   private startFireS = NaN; // 出撃時の火災（港内空襲の至近弾）が消えた実秒（Result の「出撃前」の行）。燃えている間 -1、火災なしで出撃なら NaN
   private inputState!: InputState;
   private telemetry!: BoatTelemetry;
-  private hudFeed!: HudTelemetryFeed; // 画面だけが読む値（v0.13.20）
+  private hudFeed?: HudTelemetryFeed; // 画面だけが読む値（v0.13.20）
   private returnView?: ReturnPointView;
   private shallowsView?: ShallowsView;
   /** カメラ（見張り・ピンチ・拡大・全景。systems/battle-view）と、全景の間の船と機の印 */
   private view!: BattleView;
   private viewMarks?: ViewMarks;
   private viewLabels!: ViewLabels;
+  private sea?: SeaWatch; // 海の上の物の画面の場所（v0.13.20。HUD の板と印がよける）
   private marks?: BoatMarks; // 自艇のまわりの海の上の印（v0.13.20。見つかる距離の輪・撃つ線・撃たれた向き）
   private timeScale = 1;
   private leadMarker?: LeadMarker; // デバッグ時（?debug）だけの見越し点マーカーと距離の円
@@ -76,16 +78,20 @@ export class MissionScene extends Phaser.Scene {
   private readonly worldEvents: WorldEvents = {
     onTorpedoHit: (x, y, dud) => {
       playExplosion(this, x, y, dud, 'torpedo');
-      if (!dud) this.shakeCamera();
+      if (dud) return;
+      this.shakeCamera();
+      this.hudFeed?.strikes.struck(x, y);
     },
     // 撃沈では終わらない（帰投が目標。制空権下で敵艦隊がいなくなれば cleared）。終了判定は update の MissionEnd（systems/mission-end）
     onDestroyerSunk: () => {},
     onTargetDestroyed: (x, y, look) => {
       playExplosion(this, x, y, false, look);
       this.shakeCamera();
+      this.hudFeed?.strikes.struck(x, y);
     },
     onShellHit: (x, y, small, destroyed) => {
       playExplosion(this, x, y, small);
+      this.hudFeed?.strikes.shellHit(x, y, this.telemetry);
       // 弱い揺れ。撃沈なら onBoatSinking の強い揺れだけにする（Phaser は揺れている間の新しい揺れを無視するため）
       if (!destroyed) {
         const z = this.cameras.main.zoom;
@@ -159,8 +165,8 @@ export class MissionScene extends Phaser.Scene {
 
     this.telemetry = createTelemetry(w, this.view.zoom, this.timeLeftS);
     this.telemetry.view = this.view.view;
-    this.hudFeed = new HudTelemetryFeed(w);
-    this.telemetry.hud = this.hudFeed.t;
+    const feed = (this.hudFeed = new HudTelemetryFeed(w));
+    this.telemetry.hud = feed.t;
     this.registry.set(REGISTRY_KEY_TELEMETRY, this.telemetry);
     this.refreshReturnState(0);
     this.refreshTelemetry();
@@ -172,7 +178,8 @@ export class MissionScene extends Phaser.Scene {
     if (DEBUG_ENABLED) this.debugRanges = new DebugRanges(this);
 
     const shooters = [w.boat.state];
-    this.marks = new BoatMarks(this, { own: w.boat.state, shooters: () => shooters, ring: w.evac === null, lead: this.leadMarker });
+    this.marks = new BoatMarks(this, { own: w.boat.state, shooters: () => shooters, ring: w.evac === null, lead: this.leadMarker, news: feed.t, raid: false });
+    this.sea = new SeaWatch(this, { own: w.boat.state, view: this.view.view, lead: this.leadMarker, boats: w.evac === null });
     this.scene.launch(SCENE_KEYS.hud, this.sortie);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -180,7 +187,8 @@ export class MissionScene extends Phaser.Scene {
       this.viewMarks?.destroy();
       this.viewMarks = undefined;
       this.marks?.destroy();
-      this.marks = undefined;
+      this.sea?.destroy();
+      this.marks = this.sea = undefined;
       this.world.destroy();
       this.returnView?.destroy();
       this.returnView = undefined;
@@ -218,6 +226,7 @@ export class MissionScene extends Phaser.Scene {
     this.refreshReturnState(gameDt);
     this.refreshTelemetry();
     this.marks?.update(delta / 1000);
+    this.sea?.update(delta / 1000, this.marks?.spotSeq ?? 0);
 
     const reason = this.end.step(w, this.waitS, this.timeLeftS);
     if (reason) this.endMission(reason);
@@ -253,7 +262,7 @@ export class MissionScene extends Phaser.Scene {
   /** テレメトリを毎フレーム更新（中身は systems/mission-telemetry） */
   private refreshTelemetry(): void {
     refreshTelemetry(this.telemetry, this.world, this.inputState, this.view.zoom, this.timeLeftS, this.callFlags);
-    this.hudFeed.refresh(this.telemetry);
+    this.hudFeed?.refresh(this.telemetry);
   }
 
   /** カメラと全景の印（世界を進めた後）。空襲下の退避（jp_03）で操作中の隊が隠れ場所の中なら隊長艇を中心に（v0.6.11 S8b） */

@@ -18,6 +18,7 @@ import type { RaidAirFx } from '../core/raid-air';
 import { RAID_FLAGSHIP, type RaidFx, type RaidWorld } from '../core/raid-types';
 import { raidSquadActive } from '../core/raid-units';
 import { RAID_GROUP_BATTERY, type RaidAirOut, type RaidCatOut, type RaidFxOut, type RaidMuzzleAim, type RaidMuzzlePoint } from './raid-fx-ports';
+import type { RaidStrikeFeed } from './raid-strike-feed';
 
 export type { RaidAirOut, RaidCatOut, RaidFxOut, RaidMuzzleAim } from './raid-fx-ports';
 
@@ -31,6 +32,8 @@ export class RaidFxBridge implements RaidFx, RaidAirFx {
   airOut: RaidAirOut | null = null;
   /** v0.13.1 S2: ブラックキャットの絵（水上機母艦のいる夜だけ raid-scene が置く） */
   catOut: RaidCatOut | null = null;
+  /** v0.13.20: 印と「撃たれた向き」の写し（systems/raid-strike-feed。raid-battle が置く） */
+  strikes: RaidStrikeFeed | null = null;
   /** v0.10.4 S2b: 乗っている隊（systems/raid-battle が乗るたびに書く。-1 は無い）＝水上機の警告「照明弾！」「爆撃進路！ 転舵でかわせ」はこの隊だけ */
   boarded = -1;
   private readonly pt: RaidMuzzlePoint = { x: 0, y: 0, flash: 1 };
@@ -61,6 +64,7 @@ export class RaidFxBridge implements RaidFx, RaidAirFx {
 
   /** 着弾の絵（v0.13.16: 船体に当たれば火の玉と火花・外れは水柱） */
   private impact(x: number, y: number, hit: boolean, calMm: number): void {
+    if (hit) this.strikes?.shellHit(x, y, false);
     if (hit && this.out?.hullHit) this.out.hullHit(x, y, calMm);
     else this.out?.splash(x, y, hit);
   }
@@ -71,6 +75,7 @@ export class RaidFxBridge implements RaidFx, RaidAirFx {
     const w = this.w;
     if (w === null) return;
     const s = w.ships[shipIndex]!;
+    this.strikes?.torpedoHit(shipIndex, x, y, dud, Math.min(s.hitsTaken + hits, s.kit.hitsToSink), s.kit.hitsToSink);
     if (shipIndex === RAID_FLAGSHIP) pushRaidEvent(this.events, dud ? RAID_EV_FLAG_DUD : RAID_EV_FLAG_HIT, Math.min(s.hitsTaken + hits, s.kit.hitsToSink), s.kit.hitsToSink, w.nowS);
     else pushRaidEvent(this.events, dud ? RAID_EV_ESCORT_DUD : RAID_EV_ESCORT_HIT, shipIndex, s.kit.classCode, w.nowS);
   }
@@ -79,6 +84,7 @@ export class RaidFxBridge implements RaidFx, RaidAirFx {
     const w = this.w;
     if (w === null) return;
     const mag = magazine ? 1 : 0;
+    this.strikes?.shipSinking(shipIndex);
     // v0.10.4 S0: 護衛は艦種を a に重ねる（駆逐艦は 0＝今までと同じ値）
     pushRaidEvent(this.events, shipIndex === RAID_FLAGSHIP ? RAID_EV_FLAG_SUNK : RAID_EV_ESCORT_SUNK, shipIndex === RAID_FLAGSHIP ? mag : mag + 2 * w.ships[shipIndex]!.kit.classCode, shipIndex, w.nowS);
   }
@@ -121,6 +127,7 @@ export class RaidFxBridge implements RaidFx, RaidAirFx {
       this.impact(x, y, hit, 127);
       return;
     }
+    if (hit) this.strikes?.shellHit(x, y, false);
     const gun = this.w?.ships[ship]?.main?.params.guns[gunIndex];
     this.out?.bigSplash(x, y, hit, gun ? gun.id : '');
   }
@@ -259,6 +266,7 @@ export class RaidFxBridge implements RaidFx, RaidAirFx {
 
   onBombImpact(sortie: number, x: number, y: number, hits: number): void {
     this.airOut?.bombImpact(x, y, hits);
+    if (hits > 0) this.strikes?.shellHit(x, y, true);
     const w = this.w;
     if (hits > 0 && w?.air) pushRaidEvent(this.events, RAID_EV_AIR_BOMB_HIT, w.air.sorties[sortie]!.squad, hits, w.nowS);
   }

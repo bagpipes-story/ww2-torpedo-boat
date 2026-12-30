@@ -289,9 +289,7 @@ describe('殴り込みの編成の画面（英語。置き方と字の収まり�
 // ---------- 端の印・ボタン・旗艦の札 ----------
 
 describe('殴り込みの端の印・右のボタン（英語）', () => {
-  it('端の印のラベル（いちばん長い「Flagship 9900 m」）は並べ直しの間の下限の内・［切替］の丸の文字は丸の中', () => {
-    const sep = numConst('config/raid-hud-config.ts', 'RAID_MARKER_SEP_PX');
-    for (const l of [`${RAID.RAID_MARK_EN.flagship} 9900 m`, `${RAID.RAID_MARK_EN.squad(8)} 9900 m`]) expect(textWidthPx(l, HUD_FONT_MARKER_PX), l).toBeLessThanOrEqual(sep + 30);
+  it('隊の名は日本語より長くない・［切替］の丸の文字は丸の中', () => {
     expect(textWidthPx(`${RAID.RAID_MARK_EN.squad(8)} 9900 m`, HUD_FONT_MARKER_PX)).toBeLessThanOrEqual(textWidthPx('第8隊 9900 m', HUD_FONT_MARKER_PX));
     const chord = (r: number, dy: number): number => 2 * Math.sqrt(Math.max(0, r * r - dy * dy));
     const fits = (label: string, px: number, r: number): void => {

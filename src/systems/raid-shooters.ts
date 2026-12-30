@@ -3,12 +3,12 @@ import { raidBoatActive } from '../core/raid-units';
 import type { MarkBoat } from './boat-marks';
 import type { RaidBattle } from './raid-battle';
 
-export function raidSquadShooters(b: RaidBattle): () => readonly MarkBoat[] {
+export function raidSquadShooters(b: RaidBattle, armed = true): () => readonly MarkBoat[] {
   const out: MarkBoat[] = [];
   return () => {
     out.length = 0;
     const sq = b.boarded >= 0 ? b.w.squads[b.boarded] : undefined;
-    if (sq) for (const bt of sq.boats) if (raidBoatActive(bt) && bt.torpedoesLeft > 0) out.push(bt.state);
+    if (sq) for (const bt of sq.boats) if (raidBoatActive(bt) && (!armed || bt.torpedoesLeft > 0)) out.push(bt.state);
     return out;
   };
 }

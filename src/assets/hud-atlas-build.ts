@@ -8,6 +8,7 @@ import { hudPadParts } from './hud-pad-parts';
 import { hudParts } from './hud-atlas-parts';
 import { hudGlyphs } from './hud-glyphs';
 import { silhouetteParts } from './hud-silhouettes';
+import { hudStampParts } from './hud-atlas-stamps';
 
 /** 1 つの絵の枠: 論理 px の大きさと、絵の上の 0〜1 の座標 */
 export interface HudFrame { readonly w: number; readonly h: number; readonly u0: number; readonly v0: number; readonly u1: number; readonly v1: number }
@@ -53,7 +54,7 @@ const STEP_PARTS = 6;
 
 /** 焼く（1 回の next で部品を STEP_PARTS 個）。k は論理 1 px あたりの絵の px（game-config の RENDER_SCALE）、en は英語の語 */
 export function* hudAtlasWork(k: number, en: boolean): Generator<void, HudAtlas> {
-  const parts = [...hudParts(), ...silhouetteParts(), ...hudPadParts(en), ...iconParts(k), ...hudGlyphs(en)].sort((a, b) => b.h - a.h);
+  const parts = [...hudParts(), ...silhouetteParts(), ...hudPadParts(en), ...iconParts(k), ...hudGlyphs(en), ...hudStampParts()].sort((a, b) => b.h - a.h);
   const spots: { p: HudPart; x: number; y: number; w: number; h: number }[] = [];
   let x = HUD_ATLAS_GAP;
   let y = HUD_ATLAS_GAP;

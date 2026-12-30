@@ -1,97 +1,188 @@
-// 命中と撃沈の印（v0.13.20）: 画面の中ほどの上に大きく「命中！」「撃沈！」（金）と相手の名。跳ねて出て、2 秒ほどで上へ薄れる。字は出る時だけ描く（動きは倍率と濃さだけ）。
-import type Phaser from 'phaser';
-import { STAMP_Y } from '../config/hud-dial-config';
-import { DEPTH, GAME_WIDTH } from '../config/game-config';
-import { hudTextStyle } from '../config/ui-config';
-import { INK_GOLD, TXT_GOLD, TXT_IVORY, TXT_RIM } from '../config/hud-ink-config';
+// 命中と撃沈の印（v0.13.20）: 当たった所のすぐ上に、斜めの金の字「命中！」→ 沈めば「撃沈！」（1 本で沈んでも 2 拍）。下に相手の名、撃沈は艦の影に斜めの線。大発は小さい「撃破！」、殴り込みでほかの隊が沈めた護衛は小さい「撃沈！」。
+// 絵はみな HUD の 1 枚の絵（assets/hud-atlas-stamps）＝印のたびに字を描き直さない。場所は ui/stamp-place（海の点に付いて流れる・押す物と自艇とほかの船をよける）。
+// 眩しい白は使わない（光は金の柔らかい円と細い線だけ）。確保は作る時だけ（§7）。
+import { GAME_WIDTH } from '../config/game-config';
+import { NUM_M } from '../config/hud-atlas-config';
+import { STAMP } from '../config/hud-sea-config';
+import { INK_GOLD, INK_IVORY, INK_RED } from '../config/hud-ink-config';
+import { TARGET_BARGE, TARGET_PT, type HudTelemetry } from '../core/hud-telemetry';
+import { seaX, seaY, type SeaView } from '../core/sea-view';
+import { SILHOUETTE } from '../assets/hud-atlas-stamps';
 import type { HudFrame } from '../assets/hud-atlas-build';
 import type { HudDrawable } from '../systems/hud-layer';
 import type { HudPen } from '../systems/hud-pen';
-import { isEn, pick } from '../i18n/lang';
-import { STAMP_EN } from '../i18n/en/stamp';
+import { clampX, clampY, stampSpot, type StampSpot } from './stamp-place';
 
-export const STAMP_HIT_JA = '命中！';
-export const STAMP_SUNK_JA = '撃沈！';
-export const STAMP_KILL_JA = '撃破！';
-/** 相手の名（core/hud-telemetry の TARGET_* の順） */
-export const STAMP_TARGET_JA: readonly string[] = ['駆逐艦', '輸送船', '戦艦', '重巡', '軽巡', '水上機母艦', '大発', '旗艦'];
 export const STAMP_HIT = 0;
 export const STAMP_SUNK = 1;
 export const STAMP_KILL = 2;
-
-const LIFE_S = [2.1, 3, 2.1] as const;
-const BIG_PX = 58;
+/** 命中の拍から撃沈の拍まで・それぞれの長さ・消える秒 */
+const BEAT_S = 0.62;
+const LIFE_S = [1.5, 2.7, 1.5] as const;
+const FADE_S = 0.32;
+/** 同じ艦への続けた命中は、この間は跳ね直さず数だけ替える */
+const REPOP_S = 0.9;
 
 export class Stamp implements HudDrawable {
-  private readonly big: Phaser.GameObjects.Text;
-  private readonly sub: Phaser.GameObjects.Text;
+  private readonly words: readonly HudFrame[];
+  private readonly names: readonly HudFrame[];
+  private readonly ships: readonly HudFrame[];
   private readonly glow: HudFrame;
-  private kind = STAMP_HIT;
-  private leftS = 0;
+  private kind = -1;
+  private target = 0;
+  private n = 0;
+  private of = 0;
+  private k = 1;
   private ageS = 0;
-  private half = 0;
+  private lifeS = 0;
+  /** 海の点（世界の m）と、そこからのずれ */
+  private wx = 0;
+  private wy = 0;
+  private readonly spot: StampSpot = { dx: 0, dy: 0, fixed: false };
+  /** 命中の拍を待っている撃沈 */
+  private readonly next = { on: false, target: 0, big: 1, wx: 0, wy: 0 };
+  private hitSeq = 0;
+  private sinkSeq = 0;
+  /** 画面の点（描く時の真ん中） */
+  x = 0;
+  y = 0;
 
-  constructor(scene: Phaser.Scene, pen: HudPen) {
-    const x = GAME_WIDTH / 2;
-    const st = (px: number, color: string, w: number): Phaser.Types.GameObjects.Text.TextStyle => ({ ...hudTextStyle(px, color), fontStyle: 'bold', stroke: TXT_RIM, strokeThickness: w, padding: { x: 2, y: 2 } });
-    this.big = scene.add.text(x, STAMP_Y, '', st(BIG_PX, TXT_GOLD, 9)).setOrigin(0.5).setDepth(DEPTH.hud + 2).setVisible(false);
-    this.sub = scene.add.text(x, STAMP_Y + 46, '', st(24, TXT_IVORY, 6)).setOrigin(0.5).setDepth(DEPTH.hud + 2).setVisible(false);
+  constructor(pen: HudPen, private readonly sea: () => SeaView | null) {
+    this.words = [pen.frameOf('st-hit'), pen.frameOf('st-sunk'), pen.frameOf('st-kill')];
+    this.names = SILHOUETTE.slice(0, TARGET_PT).map((_, i) => pen.frameOf(`st-name${i}`)); // 小さい PT は名なし
+    this.ships = SILHOUETTE.map((s) => pen.frameOf(s));
     this.glow = pen.frameOf('glow');
   }
 
-  get shown(): boolean {
-    return this.leftS > 0;
+  /** 始まりの通し番号（それより前の命中は出さない） */
+  begin(h: HudTelemetry | undefined): void {
+    this.hitSeq = h?.hitSeq ?? 0;
+    this.sinkSeq = h?.sinkSeq ?? 0;
   }
 
-  /** 出す: 種類・相手（TARGET_*）・何本目／沈む本数（出さなければ 0） */
-  fire(kind: number, target: number, n = 0, of = 0): void {
-    if (kind === STAMP_HIT && this.leftS > 0 && this.kind !== STAMP_HIT && this.ageS < 1.4) return; // 撃沈の印を同じ斉射の命中で消さない
-    this.kind = kind;
-    this.leftS = LIFE_S[kind]!;
-    this.ageS = 0;
-    this.big.setText(kind === STAMP_SUNK ? pick(STAMP_SUNK_JA, STAMP_EN.sunk) : kind === STAMP_KILL ? pick(STAMP_KILL_JA, STAMP_EN.kill) : pick(STAMP_HIT_JA, STAMP_EN.hit));
-    const name = (isEn() ? STAMP_EN.target : STAMP_TARGET_JA)[target] ?? '';
-    this.sub.setText(of > 1 && kind === STAMP_HIT ? `${name}  ${n}/${of}` : name);
-    this.half = Math.max(this.big.width, this.sub.width) / 2;
-    this.big.setVisible(true);
-    this.sub.setVisible(true);
-  }
-
-  tick(dtS: number): void {
-    if (this.leftS <= 0) return;
-    this.leftS -= dtS;
-    this.ageS += dtS;
-    if (this.leftS <= 0) {
-      this.big.setVisible(false);
-      this.sub.setVisible(false);
+  /** 毎フレーム: 命中と撃沈の写し（任務の systems/strike-feed・殴り込みの raid-strike-feed）を見て印を出す */
+  watch(h: HudTelemetry): void {
+    if (h.hitSeq !== this.hitSeq) {
+      this.hitSeq = h.hitSeq;
+      this.hit(h);
+    }
+    if (h.sinkSeq === this.sinkSeq) return;
+    this.sinkSeq = h.sinkSeq;
+    const small = h.sinkKind === TARGET_BARGE || h.sinkKind === TARGET_PT || h.sinkBig === 0;
+    // 大きい印の間は、小さい印（ほかの隊の撃沈・大発）で消さない
+    if (small && this.kind >= 0 && this.k === 1 && this.ageS < this.lifeS - 0.4) return;
+    if (!small && this.kind === STAMP_HIT && this.ageS < BEAT_S) {
+      Object.assign(this.next, { on: true, target: h.sinkKind, big: h.sinkBig, wx: h.sinkX, wy: h.sinkY });
       return;
     }
-    const a = Math.min(1, this.leftS / 0.5);
-    const pop = this.ageS < 0.16 ? 1.5 - 0.62 * (this.ageS / 0.16) : this.ageS < 0.28 ? 0.88 + 0.12 * ((this.ageS - 0.16) / 0.12) : 1;
-    const y = STAMP_Y - (1 - a) * 16;
-    this.big.setScale(pop).setAlpha(a * Math.min(1, this.ageS / 0.06)).setY(y);
-    this.sub.setAlpha(a * Math.min(1, Math.max(0, (this.ageS - 0.12) / 0.12))).setY(y + 46);
+    this.play(h.sinkKind === TARGET_BARGE ? STAMP_KILL : STAMP_SUNK, h.sinkKind, small ? 0.6 : 1, h.sinkX, h.sinkY);
+  }
+
+  private hit(h: HudTelemetry): void {
+    if (this.kind === STAMP_SUNK && this.k === 1 && this.ageS < 1.4) return; // 撃沈の印を同じ斉射の命中で消さない
+    this.n = h.hitN;
+    this.of = h.hitOf;
+    if (this.kind === STAMP_HIT && this.target === h.hitKind && this.ageS < REPOP_S) {
+      this.lifeS = this.ageS + LIFE_S[STAMP_HIT];
+      return;
+    }
+    this.play(STAMP_HIT, h.hitKind, 1, h.hitX, h.hitY);
+  }
+
+  private play(kind: number, target: number, k: number, wx: number, wy: number): void {
+    const again = this.kind >= 0 && Math.hypot(wx - this.wx, wy - this.wy) < 220;
+    this.kind = kind;
+    this.target = target;
+    this.k = kind === STAMP_KILL ? 1 : k;
+    this.ageS = 0;
+    this.lifeS = LIFE_S[kind]!;
+    this.wx = wx;
+    this.wy = wy;
+    this.next.on = false;
+    const v = this.sea();
+    if (!v) return;
+    const w = this.words[kind]!;
+    stampSpot(v, GAME_WIDTH, seaX(v, GAME_WIDTH, wx), seaY(v, wy), (w.w / 2) * this.k, (w.h / 2) * this.k + 34, this.spot, again ? this.spot : null);
+  }
+
+  get shown(): boolean { return this.kind >= 0; }
+  get halfW(): number { return this.kind < 0 ? 0 : (this.words[this.kind]!.w / 2) * this.k + 20; }
+
+  /** dt は実秒 */
+  tick(dt: number): void {
+    if (this.kind < 0) return;
+    this.ageS += dt;
+    const { next } = this;
+    if (next.on && this.ageS >= BEAT_S) this.play(STAMP_SUNK, next.target, next.big === 1 ? 1 : 0.6, next.wx, next.wy);
+    else if (this.ageS >= this.lifeS) this.kind = -1;
+    const v = this.sea();
+    if (this.kind < 0 || !v) return;
+    if (this.spot.fixed) {
+      this.x = this.spot.dx;
+      this.y = this.spot.dy;
+      return;
+    }
+    const hw = (this.words[this.kind]!.w / 2) * this.k;
+    this.y = clampY(seaY(v, this.wy) + this.spot.dy, 60);
+    const x = clampX(GAME_WIDTH, seaX(v, GAME_WIDTH, this.wx) + this.spot.dx, hw, this.y + 72 * this.k);
+    this.x = this.ageS <= dt * 1.5 ? x : this.x + (x - this.x) * Math.min(1, dt * 18); // 限りが変わる高さをまたいでも跳ばない
   }
 
   draw(p: HudPen): void {
-    if (this.leftS <= 0) return;
-    const x = GAME_WIDTH / 2;
-    const a = Math.min(1, this.leftS / 0.5);
-    const open = Math.min(1, this.ageS / 0.22);
-    const y = STAMP_Y - (1 - a) * 16 + 4;
-    const burst = Math.max(0, 1 - this.ageS / 0.5);
-    p.imgXY(this.glow, x, y + 10, (this.half * 3.4) / this.glow.w, 2.7, 0x02060d, 0.62 * a);
-    p.imgXY(this.glow, x, y, (this.half * (3 + burst)) / this.glow.w, 1.6, INK_GOLD, (0.16 + 0.3 * burst) * a);
-    const len = (this.kind === STAMP_SUNK ? 190 : 130) * open;
-    for (let s = -1; s <= 1; s += 2) {
-      const x0 = x + s * (this.half + 18);
-      p.line(x0, y, x0 + s * len, y, 3, INK_GOLD, 0.95 * a, 0);
-      if (this.kind === STAMP_SUNK) for (let i = -1; i <= 1; i += 2) p.line(x0, y + i * 8, x0 + s * len * 0.62, y + i * 8, 2, INK_GOLD, 0.6 * a, 0);
+    if (this.kind < 0) return;
+    const { kind, k, ageS: t, x } = this;
+    const sunk = kind === STAMP_SUNK;
+    const w = this.words[kind]!;
+    const a = Math.min(1, (this.lifeS - t) / FADE_S) * Math.min(1, t / 0.05);
+    const y = this.y - (1 - Math.min(1, (this.lifeS - t) / FADE_S)) * 14;
+    // 跳ねて出る: 大きく → 少し行き過ぎて → 止まる
+    const inn = sunk ? 0.18 : 0.13;
+    const pop = t < inn ? (sunk ? 1.95 : 1.6) - (sunk ? 1.01 : 0.66) * (t / inn) : t < inn + 0.1 ? 0.94 + 0.06 * ((t - inn) / 0.1) : 1;
+    const burst = Math.max(0, 1 - t / 0.45);
+    p.imgXY(this.glow, x, y + 12 * k, (w.w * 1.25 * k) / this.glow.w, (w.h * 2 * k) / this.glow.h, 0x02060d, 0.5 * a);
+    p.imgXY(this.glow, x, y, (w.w * (1.15 + 0.5 * burst) * k) / this.glow.w, (w.h * 1.4 * k) / this.glow.h, INK_GOLD, (0.14 + 0.3 * burst) * a);
+    if (k === 1 && kind !== STAMP_KILL) {
+      const open = Math.min(1, t / 0.24);
+      const half = w.w / 2 - 8;
+      // 押す物の下へは伸ばさない（狭い側に両脇をそろえる。短すぎれば線は出さない）
+      const room = Math.min(x - half - STAMP.left + 24, GAME_WIDTH - STAMP.right + 24 - x - half);
+      const len = Math.min(sunk ? 150 : 96, room) * open;
+      for (let s = -1; s <= 1 && room > 40; s += 2) {
+        const x0 = x + s * half;
+        p.line(x0, y + 3, x0 + s * len, y + 3, 3.2, INK_GOLD, 0.9 * a, 0);
+        p.line(x0 + s * 6, y + 11, x0 + s * len * 0.6, y + 11, 2, INK_GOLD, 0.55 * a, 0);
+      }
     }
+    p.img(w, x, y, 0xffffff, a, pop * k);
+    this.under(p, x, y, a * Math.min(1, Math.max(0, (t - 0.14) / 0.12)), t, sunk);
   }
 
-  destroy(): void {
-    this.big.destroy();
-    this.sub.destroy();
+  /** 字の下: 相手の名（命中は 何本目／沈む本数）、撃沈は艦の影に斜めの線 */
+  private under(p: HudPen, x: number, y: number, a: number, t: number, sunk: boolean): void {
+    if (a <= 0 || this.kind === STAMP_KILL) return;
+    const { k } = this;
+    const name = this.names[this.target];
+    const yy = y + (sunk ? 58 : 48) * k;
+    if (this.kind === STAMP_HIT) {
+      const num = this.of > 1;
+      const nw = num ? p.numWidth(NUM_M, this.n) + p.numWidth(NUM_M, this.of) + 24 : 0;
+      const wName = name ? name.w : 0;
+      let r = x - (wName + nw) / 2;
+      if (name) p.img(name, r + wName / 2, yy, INK_IVORY, a);
+      if (!num) return;
+      r = p.num(NUM_M, this.n, r + wName + 6, yy, INK_GOLD, a);
+      r = p.sign(NUM_M, '/', r, yy, INK_IVORY, a * 0.8);
+      p.num(NUM_M, this.of, r, yy, INK_IVORY, a * 0.8);
+      return;
+    }
+    const ship = this.ships[this.target] ?? this.ships[0]!;
+    const kk = k < 1 ? 0.8 : 1;
+    const gap = name ? 8 : 0;
+    const total = ship.w * kk + gap + (name ? name.w * kk : 0);
+    const sx = x - total / 2 + (ship.w * kk) / 2;
+    p.img(ship, sx, yy, INK_GOLD, a, kk);
+    if (name) p.img(name, x + total / 2 - (name.w * kk) / 2, yy, INK_IVORY, a, kk);
+    const q = Math.min(1, Math.max(0, (t - 0.28) / 0.18));
+    if (q > 0) p.line(sx - 34 * kk, yy + 13 * kk, sx + (-34 + 68 * q) * kk, yy + (13 - 26 * q) * kk, 5, INK_RED, a);
   }
 }

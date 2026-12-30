@@ -1,13 +1,16 @@
-// 曲がれの合図（v0.13.20）: 下の知らせの窓の「今する事」の文から、舵輪と自艇の脇の矢印の向きを決める（どちらへでも・左・右・その方位へ）。
-// 文を読むのは文が変わった時だけ（正規表現は確保する＝§7）。毎フレームは覚えた結果と、舵の向き・爆弾の段だけを見る。任務（ui/mission-lamp）と殴り込み（scenes/raid-hud-scene）が 1 つずつ持つ。
+// 曲がれの合図（v0.13.20）: 自艇のそばの板の「今する事」の文から、舵輪と自艇の脇の矢印の向きを決める（どちらへでも・左・右・その方位へ）。
+// 文を読むのは文が変わった時だけ（正規表現は確保する＝§7）。毎フレームは覚えた結果と、舵の向き・爆弾の段だけを見る。任務（scenes/hud-scene）と殴り込み（scenes/raid-hud-scene）が 1 つずつ持つ。
 import { AS_T_FALLING, AS_T_RUN } from '../core/air-strike';
 import type { BoatTelemetry } from '../core/boat-telemetry';
 import { TURN_ANY, TURN_LEFT, TURN_NONE, TURN_RIGHT, TURN_TO, type HudView } from '../core/hud-view';
-import { LAMP_ORDER } from './lamp-level';
+import { LINE_ORDER } from './line-level';
 import { turnDegOf, wantsOpposite, wantsTurn } from './line-split';
 
 /** 舵がこれより切れていれば「旋回中」（逆へ） */
 const TURNING = 0.12;
+/** 爆撃の段の文（読むだけ） */
+const BOMB_RUN = /投下|進路|Bomb/;
+const BOMB_DROP = /投下|Bomb/;
 
 export class TurnCue {
   private text = '';
@@ -21,15 +24,15 @@ export class TurnCue {
     this.text = text;
     this.turn = wantsTurn(text);
     this.deg = this.turn ? turnDegOf(text) : NaN;
-    this.bomb = /投下|進路|Bomb/.test(text);
-    this.drop = /投下|Bomb/.test(text);
+    this.bomb = BOMB_RUN.test(text);
+    this.drop = BOMB_DROP.test(text);
     this.opposite = wantsOpposite(text);
   }
 
   /** t は任務だけ（殴り込みは null）。rudder は今の舵（右が正） */
   write(v: HudView, t: BoatTelemetry | null, text: string, kind: number, rudder: number): void {
     v.turn = TURN_NONE;
-    if (kind !== LAMP_ORDER) return;
+    if (kind !== LINE_ORDER) return;
     if (text !== this.text) this.read(text);
     if (!this.turn) return;
     if (!Number.isNaN(this.deg)) {

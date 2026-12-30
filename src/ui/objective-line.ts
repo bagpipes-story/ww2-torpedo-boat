@@ -26,6 +26,7 @@ export class ObjectiveLine {
   private lastTone = -1;
   /** 左上の帯の右端（v0.13.20）: 真ん中に置くと掛かる長い行は、その右へずらす */
   leftLimit = 0;
+  private lastLeft = 0;
 
   constructor(scene: Phaser.Scene, private readonly spec: ObjectiveSpec) {
     this.text = scene.add.text(GAME_WIDTH / 2, OBJECTIVE_LINE_Y, '', hudMarkStyle(OBJECTIVE_LINE_PX, OBJECTIVE_LINE_COLOR)).setOrigin(0.5, 0).setDepth(DEPTH.hud);
@@ -34,7 +35,10 @@ export class ObjectiveLine {
   /** 毎フレーム（数が変わった時だけ組み直す） */
   refresh(t: BoatTelemetry): void {
     const key = this.spec.key(t);
-    if (key === this.lastKey) return;
+    if (key === this.lastKey) {
+      if (this.leftLimit !== this.lastLeft) this.place();
+      return;
+    }
     this.lastKey = key;
     const tx = this.text.setText(this.spec.text(t));
     const tone = this.spec.tone(t);
@@ -44,6 +48,12 @@ export class ObjectiveLine {
     }
     const k = statusFitScale(tx.width, objectiveLineMaxPx(GAME_WIDTH));
     if (k !== tx.scaleX) tx.setScale(k);
+    this.place();
+  }
+
+  private place(): void {
+    const tx = this.text;
+    this.lastLeft = this.leftLimit;
     const x = Math.round(Math.max(GAME_WIDTH / 2, this.leftLimit + tx.displayWidth / 2));
     if (x !== tx.x) tx.setX(x);
   }

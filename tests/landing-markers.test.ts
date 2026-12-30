@@ -1,5 +1,5 @@
 // v0.6.9 S6b（spec-v069 §5.4・D9・R1・R8/F12）: 揚陸の任務（jp_04）の画面の端の「輸送 N m」「雷撃 N m」と海の上の ▼「雷撃」（ui/landing-markers・ui/hud-markers・entities/landing-caret・systems/world-landing）。
-// 出す・出さないの決まり（決着の前の輸送船・報告の PT・F12 の脅威の PT・視程の外の ▼）、テレメトリの reportIsThreat（本物の隊と core の hudThreatIndex）、重なりのずらし（左右の縁 80・上下の縁 120・
+// 出す・出さないの決まり（決着の前の輸送船・報告の PT・F12 の脅威の PT・視程の外の ▼）、テレメトリの reportIsThreat（本物の隊と core の hudThreatIndex）、（左右の縁 80・上下の縁 120・
 // 右下の HUD の角へは入れない・ラベルどうしが重ならない）、ラベルの幅、▼ を立てる点（上の帯・右の縁の外は端の印）、配線（jp_04 だけ作る・ほかの矢印の作る順と refresh は今のまま）をソースで見る。
 // 輸送船の字が重なってはいけない HUD の矩形は tests/landing-hud-rects。
 // ui-config・game-config は DOM を読むので使わない（矩形は論理 1560 × 720 の jp_04 の縁に近い値）。
@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
 import {
-  LANDING_CARET_DY_PX, LANDING_CARET_LABEL, LANDING_CARET_LABEL_DY_PX, LANDING_MARKER_SEP_EDGE_PX, LANDING_MARKER_SEP_SIDE_PX, LANDING_RUNNER_MARKER_LABEL, LANDING_SHIP_MARKER_LABEL,
+  LANDING_CARET_DY_PX, LANDING_CARET_LABEL, LANDING_CARET_LABEL_DY_PX, LANDING_RUNNER_MARKER_LABEL, LANDING_SHIP_MARKER_LABEL,
 } from '../src/config/landing-config';
 import { MARKER_LABEL_HALF, MARKER_PX } from '../src/config/hud-layout-config';
 import { PT_SHELL_POOL_SIZE } from '../src/config/pt-config';
@@ -17,8 +17,7 @@ import { createPtTorpedoState } from '../src/core/pt-torpedo';
 import { degToRad } from '../src/core/units';
 import { initLandingTelemetry, refreshLandingTelemetry, type LandingTelemetryWorld } from '../src/systems/landing-telemetry';
 import { buildWorldSetup } from '../src/systems/world-setup';
-import { landingCaretFits, landingCaretRects, landingCaretShown, landingRunnerMarkerShown, landingShipMarkerShown, separateLandingMarker } from '../src/ui/landing-markers';
-import type { MarkerRect, MarkerShift } from '../src/ui/marker-separation';
+import { landingCaretFits, landingCaretRects, landingCaretShown, landingRunnerMarkerShown, landingShipMarkerShown } from '../src/ui/landing-markers';
 import { textWidthPx } from './pt-ui-kit';
 
 const S04 = buildWorldSetup(gameData, 'jp_04');
@@ -154,17 +153,18 @@ describe('出す・出さないの決まり（ui/landing-markers）', () => {
     expect(landingCaretShown(-1, v2 * 4, v2)).toBe(false);
   });
   it('▼ を立てる点（landingCaretFits）: 画面の内で、▼ と字の箱（左右 18・上 49〜上 6）が矩形に重ならない。上の帯・右端の技能のボタン・兵装に重なる所と画面の外は端の印が縁から指す', () => {
-    const rs = landingCaretRects({ W: 1560, H: 720, topBandBottom: 170, has: { smoke: false, identify: false }, pause: { x: 56, y: 297, r: 32 }, stick: { x: 174, y: 546, r: 110 }, speedLeft: 1000, speedTop: 580 });
+    const rs = landingCaretRects(1560, { smoke: false, identify: false });
     const fits = (sx: number, sy: number): boolean => landingCaretFits(sx, sy, 1560, 720, 18, 49, 6, rs);
     expect(fits(600, 400)).toBe(true);
-    expect(fits(600, 219)).toBe(true); // 字の上端 170（帯の下端に触れるだけ）
-    expect(fits(600, 218)).toBe(false); // 字が上の帯に入る
-    expect(fits(1300, 400)).toBe(true); // 端の印の縁（W − 352）の右でも、技能のボタンの間の海なら ▼
-    expect(fits(1470, 300)).toBe(false); // 見張りのボタン（292 ± 52）
-    expect(fits(1470, 404)).toBe(true); // 空いた識別の段
-    expect(fits(1300, 560)).toBe(false); // 兵装の上の文から下
-    expect(fits(174, 546)).toBe(true); // スティックの上は ▼ のまま（縁の矩形の内なので端の印に替えると矢印が外を向く）
-    expect(fits(1100, 650)).toBe(true); // 速力の表示の上も同じ
+    expect(fits(600, 131)).toBe(true); // 字の上端 82（上の 2 行の下端に触れるだけ）
+    expect(fits(600, 130)).toBe(false);
+    expect(fits(400, 160)).toBe(false); // 左上の札
+    expect(fits(1300, 400)).toBe(true); // 技能の列の左の海
+    expect(fits(1470, 300)).toBe(false); // 消火の盤
+    expect(fits(1470, 240)).toBe(true); // 空いた段（jp_04 に見張り・消火のほかは無い）
+    expect(fits(1300, 560)).toBe(false); // 機銃
+    expect(fits(174, 546)).toBe(true); // 舵輪の上は ▼ のまま
+    expect(fits(1100, 650)).toBe(true);
     expect([fits(-1, 400), fits(1561, 400), fits(600, 721)]).toEqual([false, false, false]);
   });
   it('ラベル: 「輸送 9900 m」「雷撃 9900 m」は 18 px で端の印の上限（MARKER_LABEL_HALF × 2 = 112）の内（「輸送船 9900 m」は入らない）、▼ の「雷撃」は 36 px', () => {
@@ -178,102 +178,18 @@ describe('出す・出さないの決まり（ui/landing-markers）', () => {
   });
 });
 
-describe('重なりのずらし（separateLandingMarker）', () => {
-  /** 論理 1560 × 720 の jp_04 の縁に近い矩形（左 56・右 1560 − 352・上 雷撃の印の上端の段・下 720 − 56）と右下の速力・兵装の HUD の角（左端・上端） */
-  const R: MarkerRect = { left: 56, top: 120, right: 1208, bottom: 664 };
-  const KEEP_LEFT = 900;
-  const KEEP_TOP = 560;
-  const out: MarkerShift = { dx: NaN, dy: NaN };
-  const at = (ax: number, ay: number, bx: number, by: number): [number, number] => {
-    const o = separateLandingMarker(ax, ay, bx, by, R, KEEP_LEFT, KEEP_TOP, out);
-    expect(o).toBe(out);
-    return [o.dx, o.dy];
-  };
-  /** 矢印（20 px 四方）とラベル（幅 112・高さ 18、矢印の中心から 19.6 px の下か上）の箱 */
-  const GAP = 56 * 0.35;
-  type Box = [number, number, number, number];
-  const arrow = (x: number, y: number): Box => [x - 10, y - 10, x + 10, y + 10];
-  const label = (x: number, y: number, above: boolean): Box => (above ? [x - 56, y - GAP - 18, x + 56, y - GAP] : [x - 56, y + GAP, x + 56, y + GAP + 18]);
-  const overlap = (a: Box, b: Box): boolean => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
-
-  it('遠ければ動かさない。左右の縁は縦に 80、上下の縁は横に 120（ずらしの大きさは縁で決まる）', () => {
-    expect(at(56, 300, 56, 400)).toEqual([0, 0]);
-    expect(at(56, 300, 56, 300)).toEqual([0, LANDING_MARKER_SEP_SIDE_PX]);
-    expect(at(1208, 300, 1208, 330)).toEqual([0, LANDING_MARKER_SEP_SIDE_PX - 30]);
-    expect(at(400, 120, 400, 120)).toEqual([-LANDING_MARKER_SEP_EDGE_PX, 0]);
-    expect(at(700, 120, 700, 120)).toEqual([LANDING_MARKER_SEP_EDGE_PX, 0]);
-    expect(at(400, 664, 520, 664)).toEqual([0, 0]); // 上下の縁の 120 px 以上は動かさない…
-    expect(at(400, 664, 480, 664)).toEqual([400 - LANDING_MARKER_SEP_EDGE_PX - 480, 0]); // …近ければ a から中央と逆の向きへ 120（左半分は左）
-  });
-  it('ずらした先が右下の HUD の角なら a を挟んだ逆へ: 下の縁の右寄りは左へ、右の縁の下寄りは上へ（縁の矩形の内）', () => {
-    expect(at(880, 664, 880, 664)).toEqual([-LANDING_MARKER_SEP_EDGE_PX, 0]); // 右半分は本来は右（角）→ 左
-    expect(at(1208, 520, 1208, 520)).toEqual([0, -LANDING_MARKER_SEP_SIDE_PX]); // 下へずらすと 600（角）→ 上
-    expect(at(1208, 140, 1208, 130)).toEqual([0, 140 + LANDING_MARKER_SEP_SIDE_PX - 130]); // 角の外ならそのまま下
-  });
-  it('総当たり: ずらした b は矩形の内・右下の角の外（a が角の外なら）、a から縁に沿ってずらしの大きさ以上離れ、矢印とラベルがどの組み合わせ（ラベルが上・下）でも重ならない', () => {
-    const edge: [number, number][] = [];
-    for (const y of [120, 200, 360, 520, 559]) edge.push([R.left, y], [R.right, y]);
-    for (const x of [80, 300, 632, 880, 1180]) edge.push([x, R.top], [x, R.bottom]);
-    const inCorner = (x: number, y: number): boolean => x > KEEP_LEFT && y > KEEP_TOP;
-    let moved = 0;
-    for (const [bx, by] of edge) {
-      for (const [ex, ey] of [[0, 0], [12, 0], [0, -20], [-15, 15], [40, 0], [0, 60]] as const) {
-        const ax = Math.min(R.right, Math.max(R.left, bx + ex));
-        const ay = Math.min(R.bottom, Math.max(R.top, by + ey));
-        if (inCorner(ax, ay)) continue;
-        const [dx, dy] = at(ax, ay, bx, by);
-        if (dx === 0 && dy === 0) continue;
-        moved++;
-        const nx = bx + dx;
-        const ny = by + dy;
-        expect(nx >= R.left && nx <= R.right && ny >= R.top && ny <= R.bottom, `${bx},${by}`).toBe(true);
-        expect(inCorner(nx, ny), `${bx},${by} → ${nx},${ny}`).toBe(false);
-        if (dy !== 0) expect(Math.abs(ny - ay)).toBeGreaterThanOrEqual(LANDING_MARKER_SEP_SIDE_PX - 1e-9);
-        if (dx !== 0) expect(Math.abs(nx - ax)).toBeGreaterThanOrEqual(LANDING_MARKER_SEP_EDGE_PX - 1e-9);
-        // 縁の矩形の端で詰まらない限り（端は縁の内に止める）、矢印とラベルは重ならない
-        const clipped = ny === R.top || ny === R.bottom || nx === R.left || nx === R.right;
-        if (clipped && Math.abs(ny - ay) < LANDING_MARKER_SEP_SIDE_PX - 1e-9) continue;
-        for (const aAbove of [false, true]) {
-          for (const bAbove of [false, true]) {
-            const boxes = [arrow(ax, ay), label(ax, ay, aAbove)];
-            for (const bb of [arrow(nx, ny), label(nx, ny, bAbove)]) for (const ab of boxes) expect(overlap(ab, bb), `${ax},${ay} ${nx},${ny} ${aAbove} ${bAbove}`).toBe(false);
-          }
-        }
-      }
-    }
-    expect(moved).toBeGreaterThan(30);
-  });
-});
-
 describe('配線（ソース）', () => {
-  it('ui/hud-markers: 2 本は揚陸の任務だけ、ほかの矢印をみな作った後に作る（ほかの任務は矢印の数・作る順が今のまま）。輸送は味方の青・本当の画面の矩形、雷撃は赤・縁から 56 px', () => {
+  it('ui/hud-markers: 2 つは揚陸の任務だけ。敵・家・敵機の後に置く（良い所は大事な印が先に取る）。輸送船は本当の画面の矩形、雷撃は見えていなければ画面の内でも縁から', () => {
     const h = code('ui/hud-markers.ts');
-    expectOrder(h, [
-      'this.targetMarker = new EdgeMarker(', 'this.homeMarker = new EdgeMarker(', 'this.coastMarker = new EdgeMarker(', 'this.convoyMarker = new EdgeMarker(', 'this.gunboatMarker = new EdgeMarker(', 'this.planeMarker = new EdgeMarker(',
-      'if (telemetry.landing.enabled) this.makeLanding(scene, enInset);', 'this.runnerMarker = new EdgeMarker(', 'this.shipMarker = new EdgeMarker(',
-    ]);
-    // v0.11.0 S4b: 英語は「Attack」「Transport」と枠の内へ寄せたラベル（日本語は前のまま）
-    expect(h).toContain("labelPrefix: pick(LANDING_RUNNER_MARKER_LABEL, LANDING_MARKER_EN.runner), stepM: LANDING_DIST_STEP_M, labelAbove: false, roundUp: true, topMargin: TARGET_MARKER_TOP_MARGIN, color: HUD_COLOR_WARN, hideMargin: TARGET_MARKER_MARGIN, ...enInset })");
-    expect(h).toContain('labelPrefix: pick(LANDING_SHIP_MARKER_LABEL, LANDING_MARKER_EN.ship), stepM: LANDING_DIST_STEP_M, labelAbove: false, roundUp: true, topMargin: CONVOY_MARKER_TOP_MARGIN, color: ESCORT_TEXT_COLOR, tint: ESCORT_TINT, hideMargin: 0, ...enInset })');
-    expect(h.split('new EdgeMarker(').length - 1).toBe(9); // v0.8.2 S4: 9 本目＝中継の印（報告の任務 us_05 だけ。揚陸の 2 本の前・緑の印の前に作る＝ほかの任務の矢印の数と順は今のまま）
-  });
-  it('ui/hud-markers の refresh: 揚陸の 2 本は輸送隊の後・隼艇の前に 1 回（揚陸の任務だけ）。雷撃 → 角 → 「PT」から、輸送 → 角 → 雷撃から → 帰投から', () => {
-    const h = code('ui/hud-markers.ts');
-    expectOrder(h, ['this.convoyMarker?.refresh(', 'if (this.shipMarker) this.refreshLanding(telemetry);', 'const gb = telemetry.gunboat;']);
-    expect(h.split('this.refreshLanding(').length - 1).toBe(1);
-    expectOrder(h, [
-      'private refreshLanding(t: BoatTelemetry): void {',
-      'rm.refresh(l.reportDx, l.reportDy, landingRunnerMarkerShown(l), t, undefined, l.reportSighted);', 'avoidCorner(rm.shownX, rm.shownY, RUNNER_MARKER_RECT,', 'separateLandingMarker(tm.shownX, tm.shownY, rm.shownX, rm.shownY, RUNNER_MARKER_RECT,',
-      'sm.refresh(l.shipDx, l.shipDy, landingShipMarkerShown(l), t, l.shipDistM);', 'avoidCorner(sm.shownX, sm.shownY, SHIP_MARKER_RECT,',
-      'separateLandingMarker(rm.shownX, rm.shownY, sm.shownX, sm.shownY, SHIP_MARKER_RECT,', 'separateLandingMarker(hm.shownX, hm.shownY, sm.shownX, sm.shownY, SHIP_MARKER_RECT,',
-    ]);
-    expectOrder(h, ['this.gunboatMarker?.destroy();', 'this.runnerMarker?.destroy();', 'this.shipMarker?.destroy();']);
+    expectOrder(h, ['if (t.landing.enabled) {', 'this.runner = new EdgeMarker(', 'pick(LANDING_RUNNER_MARKER_LABEL, LANDING_MARKER_EN.runner)', 'this.ship = new EdgeMarker(', 'pick(LANDING_SHIP_MARKER_LABEL, LANDING_MARKER_EN.ship)', 'hideMargin: 0']);
+    expectOrder(h, ['if (goHome) this.refreshHome(t);', 'this.target.refresh(', 'if (!goHome) this.refreshHome(t);', 'this.plane?.refresh(', 'if (this.ship) this.refreshLanding(t);', 'this.convoy?.refresh(', 'this.gunboat?.refresh(', 'this.coast?.refresh(']);
+    expect(h).toContain('this.runner!.refresh(l.reportDx, l.reportDy, landingRunnerMarkerShown(l), t, undefined, l.reportSighted);');
+    expect(h).toContain('this.ship!.refresh(l.shipDx, l.shipDy, landingShipMarkerShown(l), t, l.shipDistM);');
   });
   it('systems/world-landing: ▼ は輸送船の後に 1 回だけ作り、毎フレームは輸送船の行の後に報告（テレメトリと同じ landingReport）→ 視程の外か → 位置。world-visuals は世界を渡す', () => {
     const s = code('systems/world-landing.ts');
     expectOrder(s, ['this.ship = new AllyShip(scene, p, bounds, hud);', 'this.caret = new LandingCaret(scene, caretRects);']);
-    expectOrder(s, ['export function buildLanding(', 'const k: HudRectInputs = {', 'has: { smoke: s.smokeParams !== null, identify: s.friendly !== null }', 'const hud = [...landingHudRects(k), ...PAUSE_CLUSTER.rects];', 'return new WorldLanding(scene, ld.params, ld.torpedo, count, pool, rng, s.mission.bounds, s.timeScale, events, onSunk, hud, landingCaretRects(k), buildAlly(scene, s, pts, seed, hud));']); // v0.6.10 S5a: 卯月のラベルも輸送船の字と同じ HUD の矩形
-    expect(code('ui/weapon-panel.ts')).toContain('panelLayout(GAME_WIDTH, { smoke: hasSmoke, identify: telemetry.friendlyEnabled, switch: telemetry.evac.enabled })'); // 同じ決まり（煙幕発生器・今夜の味方機。［切替］は jp_03 だけ＝jp_04 は偽）
+    expectOrder(s, ['export function buildLanding(', 'const has: HudRectSkills = { smoke: s.smokeParams !== null, identify: s.friendly !== null };', 'const hud = [...landingHudRects(GAME_WIDTH, has), ...PAUSE_CLUSTER.rects];', 'return new WorldLanding(scene, ld.params, ld.torpedo, count, pool, rng, s.mission.bounds, s.timeScale, events, onSunk, hud, landingCaretRects(GAME_WIDTH, has), buildAlly(scene, s, pts, seed, hud));']); // v0.6.10 S5a: 卯月のラベルも輸送船の字と同じ HUD の矩形
     expect(s.split('new LandingCaret(').length - 1).toBe(1);
     expect(s.split('landingHudRects(').length - 1).toBe(1);
     expectOrder(s, ['updateVisuals(realDt: number, w: LandingVisualsView): void {', 'this.ship.update(this.state, this.wakes);', 'landingReport(this.state, this.p, q, this.tst, this.report);', 'this.caretShown = this.caret.update(b !== null && landingCaretShown(this.report.i, d2, w.visRange2), b ? b.x : 0, b ? b.y : 0);']);

@@ -44,6 +44,7 @@ import { isRaidStart, raidStartChecked, type RaidStart } from '../systems/raid-s
 import { recordRaidNight } from '../systems/raid-storage';
 import { recordStoreRaid } from '../systems/store-storage';
 import { BoatMarks } from '../systems/boat-marks';
+import { SeaWatch } from '../systems/sea-watch';
 import { raidSquadShooters } from '../systems/raid-shooters';
 import { ViewMarks } from '../systems/view-marks';
 import { RaidTorpedoView } from '../systems/raid-torpedo-view';
@@ -86,6 +87,7 @@ export class RaidScene extends Phaser.Scene {
   private view!: BattleView;
   private viewMarks?: ViewMarks;
   private leaving = false;
+  private watch?: SeaWatch; // 海の上の物の画面の場所（v0.13.20）
   private marks?: BoatMarks; // 自艇のまわりの海の上の印（v0.13.20）
 
   constructor() {
@@ -154,13 +156,15 @@ export class RaidScene extends Phaser.Scene {
     this.cam.centerY = this.battle.anchor.y;
     this.registry.set(REGISTRY_KEY_RAID, this.battle);
     this.registry.set(REGISTRY_KEY_RAID_CAM, this.cam);
-    this.marks = new BoatMarks(this, { own: this.battle.anchor, shooters: raidSquadShooters(this.battle), ring: true });
+    this.marks = new BoatMarks(this, { own: this.battle.anchor, shooters: raidSquadShooters(this.battle), ring: true, news: this.battle.strikes.t, raid: true });
+    this.watch = new SeaWatch(this, { own: this.battle.anchor, view: this.view.view, boats: false, mates: raidSquadShooters(this.battle, false) });
     this.scene.launch(SCENE_KEYS.raidHud, s);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scene.stop(SCENE_KEYS.raidHud);
       this.marks?.destroy();
-      this.marks = undefined;
+      this.watch?.destroy();
+      this.marks = this.watch = undefined;
       this.viewMarks?.destroy();
       this.air?.destroy();
       this.planes?.destroy();
@@ -218,6 +222,7 @@ export class RaidScene extends Phaser.Scene {
     const mid = this.cameras.main.midPoint;
     this.cam.centerX = mid.x;
     this.cam.centerY = mid.y;
+    this.watch?.update(realDt, this.marks?.spotSeq ?? 0);
   }
 
   /**

@@ -25,6 +25,8 @@ const ICON_Y = 160;
 const LINE_Y: readonly number[] = [206, 246, 274];
 const LINE_PX: readonly number[] = [40, 22, 22];
 const RULE = 170;
+/** 字の幅の限り（左の丸の右から技能の列の左まで。真ん中にそろえるので狭い側の 2 倍） */
+const MAX_W = 2 * (GAME_WIDTH / 2 - 184);
 
 export class DawnBanner implements HudDrawable {
   /** 見出しと説明 2 行 */
@@ -55,9 +57,12 @@ export class DawnBanner implements HudDrawable {
     }
   }
 
-  /** 帯が出ている（端の印が避ける） */
-  get on(): boolean {
-    return this.untilMs !== 0;
+  /** 帯の下端（出ていなければ 0）と半分の幅（縁の印と命令の板が避ける） */
+  get bottom(): number {
+    return this.untilMs === 0 ? 0 : LINE_Y[2]! + 16;
+  }
+  get halfW(): number {
+    return Math.max(200, this.texts[0]!.displayWidth / 2, this.texts[1]!.displayWidth / 2, this.texts[2]!.displayWidth / 2) + 14;
   }
 
   /** 毎フレーム: 夜明けに達した最初のフレームで出し、濃さを進める */
@@ -77,6 +82,7 @@ export class DawnBanner implements HudDrawable {
     for (let i = 0; i < this.texts.length; i++) {
       const tx = this.texts[i]!;
       tx.setText(lines[i] ?? '').setVisible(i < lines.length).setAlpha(0);
+      tx.setScale(Math.min(1, MAX_W / Math.max(1, tx.width))); // 英語の長い説明が左の丸に掛からない
       if (i === 0) tx.setColor(warn ? TXT_RED : TXT_AMBER);
     }
     this.warn = warn;
@@ -105,8 +111,7 @@ export class DawnBanner implements HudDrawable {
     if (this.untilMs === 0 || this.a <= 0) return;
     const ink = this.warn ? INK_RED : INK_AMBER;
     const x = GAME_WIDTH / 2;
-    const half = this.texts[0]!.width / 2;
-    const wide = Math.max(half, this.texts[1]!.width / 2, this.texts[2]!.width / 2);
+    const wide = this.halfW - 14;
     p.imgXY(this.glow, x, 222, (wide * 3.1) / this.glow.w, 3.4, 0x02060d, 0.66 * this.a);
     p.img(this.glow, x, ICON_Y, ink, 0.34 * this.a, 1.1);
     p.img(this.warn ? this.plane : this.sun, x, ICON_Y, ink, this.a, 0.92);

@@ -33,6 +33,14 @@ export interface HudTelemetry {
   hitOf: number;
   sinkSeq: number;
   sinkKind: number;
+  /** 命中・撃沈の所（世界の m。印を爆発のそばに出す） */
+  hitX: number; hitY: number; sinkX: number; sinkY: number;
+  /** 命中・撃沈の印の大きさ（1 大きい・0 小さい＝大発と、殴り込みでほかの隊が沈めた護衛） */
+  hitBig: number; sinkBig: number;
+  /** 走っている魚雷が狙った艦: 今も目で見えていて沈んでいない間だけ真、その世界の点 */
+  aimOn: boolean; aimX: number; aimY: number;
+  /** 自艇への砲弾・爆弾の命中の通し番号と、撃った側の方位（度。分からなければ NaN）。波・火・座礁は数えない */
+  hurtSeq: number; hurtDeg: number;
   /** 速力帯の境と全速（kt。舵輪の輪）・静音の上限 */
   stopKt: number;
   silentKt: number;
@@ -43,9 +51,12 @@ export interface HudTelemetry {
 export function createHudTelemetry(): HudTelemetry {
   return {
     magLeft: 0, magMax: 0, reload01: NaN, douse01: 0, running: 0, runLeftS: NaN, fired: 0, litDeg: NaN, hold01: 0,
-    hitSeq: 0, hitKind: 0, hitN: 0, hitOf: 0, sinkSeq: 0, sinkKind: 0, stopKt: 0, silentKt: 1, cruiseKt: 2, maxKt: 3,
+    hitSeq: 0, hitKind: 0, hitN: 0, hitOf: 0, sinkSeq: 0, sinkKind: 0, hitX: 0, hitY: 0, sinkX: 0, sinkY: 0, hitBig: 1, sinkBig: 1, aimOn: false, aimX: 0, aimY: 0, hurtSeq: 0, hurtDeg: NaN, stopKt: 0, silentKt: 1, cruiseKt: 2, maxKt: 3,
   };
 }
+
+/** 米PT・S ボート（名は印に出さない＝任務ごとに違う） */
+export const TARGET_PT = 8;
 
 /** 方位（度。北 0・時計回り） */
 export const bearingDeg = (dx: number, dy: number): number => ((Math.atan2(dx, -dy) * 180) / Math.PI + 360) % 360;
@@ -56,12 +67,19 @@ export class RunClock {
   private etaAtS = NaN;
   private lastFireS = -Infinity;
   leftS = NaN;
+  /** 覚えている撃った累計（これより増えたフレームが「撃った瞬間」） */
+  get count(): number { return this.fired; }
+  /** 新しい斉射で狙いを取り直した回（呼ぶ側が「狙った艦」を覚え直す） */
+  shots = 0;
 
   /** 毎フレーム: 撃った累計・走っている数・世界の秒・今撃てば着くまでの実秒（見えている艦が無ければ NaN） */
   step(fired: number, running: number, nowS: number, etaS: number): void {
     if (fired > this.fired) {
       // 前の群がまだ走っていても、新しい斉射（2 秒より後）が「今の関心」
-      if (nowS - this.lastFireS > 2 || Number.isNaN(this.etaAtS)) this.etaAtS = nowS + etaS;
+      if (nowS - this.lastFireS > 2 || Number.isNaN(this.etaAtS)) {
+        this.etaAtS = nowS + etaS;
+        this.shots++;
+      }
       this.lastFireS = nowS;
       this.fired = fired;
     }

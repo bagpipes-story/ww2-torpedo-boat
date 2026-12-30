@@ -65,13 +65,13 @@ describe('ボタン・キー・HUD の配線（ソース）', () => {
     expect(k).not.toContain('tab: Phaser.Input.Keyboard.KeyCodes.TAB,');
     expect(k).toContain('this.tab = kb && withSwitch ? kb.addKey(Phaser.Input.Keyboard.KeyCodes.TAB) : null;');
     expect(k).toContain('if (this.tab && Phaser.Input.Keyboard.JustDown(this.tab)) this.input.switchTap = true;');
-    expect(src('src/scenes/hud-scene.ts')).toContain('this.keyboard = new KeyboardInput(this, input, this.telemetry.evac.enabled);');
+    expect(src('src/scenes/hud-scene.ts')).toContain('this.keyboard = new KeyboardInput(this, input, t.evac.enabled);');
   });
   it('ui/hud-markers: evac の任務は帰投の印を作らず端の矢印（ui/evac-markers）。scenes/mission-scene: 帰投地点の輪と「帰投地点」の字も作らない（隠れ場所の輪が代わり。r2 L8）', () => {
     const h = src('src/ui/hud-markers.ts');
-    expect(h).toContain('if (telemetry.evac.enabled) this.evacMarkers = new EvacEdgeMarkers(scene, SPEED_HUD_KEEP_LEFT, SPEED_HUD_KEEP_TOP);');
-    expect(h).toContain("else this.homeMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: isEn() ? MARKER_EN.home : '帰投',"); // v0.11.0 S3a: 英語の名
-    expect(h).toContain('this.evacMarkers?.refresh(telemetry);');
+    expect(h).toContain('if (t.evac.enabled) this.evac = new EvacEdgeMarkers(scene);');
+    expect(h).toContain("else this.home = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: pick(HOME_JA, MARKER_EN.home),"); // v0.11.0 S3a: 英語の名
+    expect(h).toContain('this.evac?.refresh(t);');
     expect(src('src/scenes/mission-scene.ts')).toContain('this.returnView = w.evac ? undefined : new ReturnPointView(this, w.returnPoint);');
     const f = src('src/systems/evac-flights.ts');
     expect(f).toContain('marks.update(w.stepTimeS, cam.zoom / RENDER_SCALE);');
@@ -79,9 +79,9 @@ describe('ボタン・キー・HUD の配線（ソース）', () => {
     expect(f).toContain('evac.camX = cam.midPoint.x;');
     expect(src('src/systems/evac-telemetry.ts')).toContain('t.camDx = ev.camX - seat.x;');
     // 距離は座席から（原点のずれ ox・oy を渡し、EdgeMarker が画面の外に出す時だけ平方根。v0.6.11 S8）
-    expect(src('src/ui/evac-markers.ts')).toContain('m.refresh(dx - ox, dy - oy, true, t, undefined, true, ox, oy);');
+    expect(src('src/ui/evac-markers.ts')).toContain('m.refresh(e.groupDx[gi]! - ox, e.groupDy[gi]! - oy, true, t, undefined, true, ox, oy);');
     expect(src('src/ui/evac-markers.ts')).not.toMatch(/Math\.(sqrt|hypot)/);
-    expect(src('src/ui/edge-marker.ts')).toContain('this.writeDistance(distM ?? Math.hypot(dx + distOx, dy + distOy));');
+    expect(src('src/ui/edge-marker.ts')).toContain('const dist = distM ?? Math.hypot(dx + distOx, dy + distOy);');
   });
   it('左上の札（v0.13.20）: 座席へ入れたフレーム（切替・交代・自動の切替）は乗員と HP の前回値を忘れる＝「-N」を出さない（r2 L6）。減りの判定より先', () => {
     const h = src('src/ui/boat-card-tiles.ts');
@@ -95,7 +95,7 @@ describe('ボタン・キー・HUD の配線（ソース）', () => {
     expect(createEvacTelemetry().seatSeq).toBe(0); // evac の無い任務は 0 のまま
   });
   it('ui/mission-line は ui/special-line（差し引き 0 行）', () => {
-    expect(readFileSync('src/ui/mission-line.ts', 'utf8').split('\n').length - 1).toBe(309); // v0.11.0 S5: 大発の 5 つの行の英語の枝と import 1 行（+10）。v0.11.0 S3a: 英語の行の import 3 行と平常の行を hud-lines へ（+1）。S4a: 米PT・輸送隊・機関・哨戒機の英語の import 1 行（+1。ui/pt-lines-en が口）
+    expect(readFileSync('src/ui/mission-line.ts', 'utf8').split('\n').length - 1).toBeLessThanOrEqual(300); // v0.13.20: 字を描く分と時計のよけを外して 296 行（描くのは ui/line-desk の先）
     expect(src('src/ui/mission-line.ts')).toContain('specialLine(t, mode, this.ptClock)');
   });
 });

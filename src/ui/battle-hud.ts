@@ -1,12 +1,11 @@
 // 戦闘の画面の組み立て（v0.13.20。「夜の計器」）: 任務（scenes/hud-scene）と殴り込み（scenes/raid-hud-scene）が同じ計器を使う。中身の値は core/hud-view に場面が書き、ここは作る・並べる・時計を進めるだけ。
-// 左の親指＝舵輪、右の親指＝魚雷・機銃・技能、下の真ん中＝いま大事な 1 つの知らせ、左上＝艇の札（見つかり方・速さ・時計・HP・燃料）、画面の縁＝方向の印。絵は 1 枚の層（systems/hud-layer）、字は知らせと命中の印だけが Text。
+// 左の親指＝舵輪、右の親指＝魚雷・機銃・技能、左上＝艇の札（見つかり方・速さ・時計・HP・燃料）、海の側（命令の板・上の 1 行・命中の印・縁の印）＝ui/sea-side。絵は 1 枚の層（systems/hud-layer）、字は知らせだけが Text。
 import type Phaser from 'phaser';
-import { DIAL_OUT_R, DIAL_X, DIAL_Y, LAMP, PAD_CALL, PAD_FAN, PAD_GUN, PAD_SKILL, PAD_TORPEDO } from '../config/hud-dial-config';
-import { CALL_RELOAD } from '../config/hud-pad-config';
-import { CONTROL_TOGGLE_PAUSE_X, CONTROL_TOGGLE_PAUSE_Y } from '../config/control-toggle-config';
+import { DIAL_X, DIAL_Y, PAD_FAN, PAD_GUN, PAD_SKILL, PAD_TORPEDO } from '../config/hud-dial-config';
 import { DEPTH, GAME_WIDTH } from '../config/game-config';
 import { REGISTRY_KEY_AIM } from '../core/aim-view';
-import { TURN_NONE, createHudView, type HudView } from '../core/hud-view';
+import { createHudView, type HudView } from '../core/hud-view';
+import type { HudTelemetry } from '../core/hud-telemetry';
 import type { InputState } from '../core/input-state';
 import type { SpreadConfig } from '../core/salvo';
 import { REGISTRY_KEY_HUD_VIEW } from '../systems/boat-marks';
@@ -16,15 +15,12 @@ import { PauseControl, type Cancelable } from '../systems/pause-control';
 import { VirtualStick } from '../systems/virtual-stick';
 import { BoatCard } from './boat-card';
 import { HelmFace } from './helm-face';
-import { Lamp } from './lamp';
-import { MarkerField } from './marker-field';
 import { setMarkerHost, type MarkerHost } from './marker-host';
-import { viewOffX, viewOffY, type MarkerCam } from './marker-view';
 import { PadPanel, type PadHas } from './pad-panel';
 import { WeaponFaces } from './pad-faces';
 import { RingFaces } from './ring-faces';
 import { SkillFaces } from './skill-faces';
-import { Stamp } from './stamp';
+import { SeaSide, type DeskAnswer } from './sea-side';
 
 export interface BattleHudOptions {
   readonly has: PadHas;
@@ -45,8 +41,8 @@ export class BattleHud {
   readonly pads: PadPanel;
   readonly toggles: ControlToggleButtons;
   readonly pause: PauseControl;
-  readonly lamp: Lamp;
-  readonly stamp: Stamp;
+  /** 海の側（命令の板・上の 1 行・命中の印・縁の印の置き場） */
+  readonly sea: SeaSide;
   readonly helm: HelmFace;
   /** 左上の艇の札（right・bottom を［任務］の行・端の印・板が避ける） */
   readonly card: BoatCard;
@@ -54,15 +50,10 @@ export class BattleHud {
   private readonly skills: SkillFaces;
   private readonly rings: RingFaces;
   private hot = false;
-  /** ［任務］の行の真ん中と半分の幅（端の印が避ける。無ければ 0） */
-  taskX = 0;
-  taskHalfW = 0;
 
   constructor(private readonly scene: Phaser.Scene, private readonly input: InputState, o: BattleHudOptions) {
     const layer = (this.layer = new HudLayer(scene, DEPTH.hud - 1));
     const pen = layer.pen;
-    this.host = { layer, field: new MarkerField(GAME_WIDTH), goHome: false, t: 0 };
-    setMarkerHost(scene, this.host);
     scene.registry.set(REGISTRY_KEY_HUD_VIEW, this.view);
     this.stick = new VirtualStick(scene, input);
     this.rings = layer.add(new RingFaces(pen));
@@ -71,8 +62,9 @@ export class BattleHud {
     this.pads = new PadPanel(scene, input, o.has, o.spread, this.view, o.onEmpty);
     this.weapons = layer.add(new WeaponFaces(pen, this.view, this.pads, o.spread));
     this.skills = layer.add(new SkillFaces(pen, this.view, this.pads, input));
-    this.lamp = layer.add(new Lamp(scene, pen));
-    this.stamp = layer.add(new Stamp(scene, pen));
+    this.sea = new SeaSide(scene, layer, this.view);
+    this.host = { layer, field: this.sea.field, goHome: false, t: 0 };
+    setMarkerHost(scene, this.host);
     this.toggles = new ControlToggleButtons(scene, input, this.rings, () => this.stick.holdOrder());
     this.pause = new PauseControl(scene, input, () => [this.stick, this.pads, this.toggles, ...o.extra()], o.worldKey, o.quit ?? null);
     this.rings.pause = this.pause.button;
@@ -84,30 +76,15 @@ export class BattleHud {
     for (const p of this.scene.input.manager.pointers) if (p.isDown && !this.stick.tryAdopt(p)) this.pads.adopt(p);
   }
 
-  /** 端の印を置く前に（場面の印の refresh の前）: 避ける箱を並べる */
-  beginMarkers(cam: MarkerCam): void {
-    const f = this.host.field;
-    const W = GAME_WIDTH;
-    this.host.goHome = this.view.goHome;
-    f.begin();
-    f.keep(0, 0, this.card.right + 6, this.card.bottom + 4);
-    f.keep(0, CONTROL_TOGGLE_PAUSE_Y - 106, CONTROL_TOGGLE_PAUSE_X + 100, CONTROL_TOGGLE_PAUSE_Y + 106);
-    f.keep(0, DIAL_Y - DIAL_OUT_R - 6, DIAL_X + DIAL_OUT_R + 6, 720);
-    const spots = this.pads.spots;
-    if (spots.length > 0) f.keep(W - 122, spots[spots.length - 1]!.y - 50, W, 460);
-    f.keep(W - PAD_TORPEDO.dx - 84, PAD_TORPEDO.y - 84, W, 720);
-    f.keep(W - PAD_GUN.dx - 62, PAD_GUN.y - 62, W, 720);
-    if (this.pads.torpedo?.pressed) f.keep(W - PAD_CALL.dx - 130, PAD_CALL.y - 30, W - PAD_CALL.dx, PAD_CALL.y + 30);
-    if (this.pads.gunDown && !Number.isNaN(this.view.reload01)) f.keep(W - CALL_RELOAD.dx - 90, CALL_RELOAD.y - 30, W - CALL_RELOAD.dx, CALL_RELOAD.y + 30);
-    if (this.lamp.shown) f.keep(this.lamp.left, this.lamp.top - 2, this.lamp.right, LAMP.bottom + 2);
-    if (this.taskHalfW > 0) f.keep(this.taskX - this.taskHalfW, 8, this.taskX + this.taskHalfW, 46);
-    if (this.stamp.shown) f.keep(W / 2 - 170, 150, W / 2 + 170, 260);
-    this.skills.keepTags(f);
-    // 自艇のまわり（曲がれの矢印・撃たれた向きの弧が出ている間は広く）
-    const own = this.view.turn !== TURN_NONE ? 104 : 56;
-    const bx = W / 2 - viewOffX(cam) * cam.cameraZoom;
-    const by = 360 - viewOffY(cam) * cam.cameraZoom;
-    f.keep(bx - own, by - own, bx + own, by + own);
+  /** 知らせと印（毎フレーム。update の後・場面の縁の印の refresh の前）: 机の答えを板と行へ、縁の印の避ける箱を並べる */
+  tellSea(d: DeskAnswer, news: HudTelemetry | null, dt: number): void {
+    const { sea } = this;
+    const { spots } = this.pads;
+    sea.cardRight = this.card.right;
+    sea.columnTop = spots.length > 0 ? spots[spots.length - 1]!.y : 720;
+    sea.update(d, news, dt, this.host.t);
+    sea.begin(this.host, this.pads.torpedo?.pressed ?? false, this.pads.gunDown && !Number.isNaN(this.view.reload01));
+    this.skills.keepTags(sea.field);
   }
 
   /** 毎フレームの終わり（view を書いた後）: 時計と動き。dt は実秒 */
@@ -117,7 +94,7 @@ export class BattleHud {
     view.order01 = this.stick.order01;
     this.host.t += dt;
     const t = this.host.t;
-    this.weapons.t = this.skills.t = this.helm.t = this.card.t = this.lamp.t = t;
+    this.weapons.t = this.skills.t = this.helm.t = this.card.t = t;
     this.stick.update();
     this.toggles.refresh(dt);
     this.pause.button.tick(dt * 1000);
@@ -125,7 +102,6 @@ export class BattleHud {
     this.pads.update(dt);
     this.helm.tick(dt);
     this.card.tick(dt);
-    this.stamp.tick(dt);
     const hot = view.stealth >= 4;
     if (hot !== this.hot) {
       this.hot = hot;
@@ -152,8 +128,7 @@ export class BattleHud {
     this.toggles.destroy();
     this.pads.destroy();
     this.stick.destroy();
-    this.lamp.destroy();
-    this.stamp.destroy();
+    this.sea.destroy();
     this.layer.destroy();
   }
 }

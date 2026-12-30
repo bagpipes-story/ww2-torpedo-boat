@@ -1,0 +1,123 @@
+// 知らせの机（v0.13.20。純粋。tests/line-desk・line-corpus）: 2 行目の 1 文と、その行のモード（ui/mission-mode）から、
+//   自艇のそばの板（今する事 1 つ＋小さい 1 段）と、上の 1 行（出来事・案内）に分ける。板に入り切らない切れ端は上の 1 行へ回す（危ない事を先に）＝どの切れ端も消えない。
+// 板を出すのは「1 秒の内に手を動かす」時だけ: 爆弾・米PT の航過・衝突・浅瀬と暴風の減速・識別・機雷。ほかの赤い行（来る途中の敵機・突撃・遅れた僚艇）は上の 1 行の赤。
+import {
+  MISSION_ADRIFT, MISSION_BARGE_EVENT, MISSION_BARGE_SIGHTED, MISSION_BATTERY, MISSION_BOW_ON, MISSION_CALL, MISSION_ENGINE_FINAL, MISSION_ENGINE_STATUS, MISSION_EVAC, MISSION_FRIENDLY, MISSION_GUN, MISSION_BARGE_RUN,
+  MISSION_LANDING_THREAT, MISSION_NORMAL, MISSION_PATROL, MISSION_PATROL_ATTACK, MISSION_PATROL_PASS, MISSION_PLANE, MISSION_PLANE_ATTACK, MISSION_PT, MISSION_PT_CONTACT, MISSION_PT_GUN, MISSION_PT_PASS, MISSION_RECON, MISSION_RESCUE,
+  MISSION_RESCUE_EVENT, MISSION_SHALLOWS, MISSION_STORM, MISSION_STORM_WARN, MISSION_STRIKE, MISSION_STRIKE_REST, MISSION_WAITING,
+} from './mission-mode';
+import { LINE_EVENT, LINE_GUIDE, LINE_INFO, LINE_NONE, TONE_BAD, TONE_GOOD, TONE_HOME, TONE_PLAIN } from './line-level';
+import { actRank, bare, cutNote, isWarning, joinPieces, linePieces, textEm } from './line-split';
+
+/** 板の小さい 1 段の幅の限り（em。20 px の字で 520 px＝板の幅に入る倍へ少し縮む。16 px は下回らない） */
+export const REST_EM = 26;
+/** 琥珀の「減速」の板を出しておく秒（あとは上の 1 行と舵輪の輪に任せる）。浅瀬は座礁＝任務の終わりなので守るまで出す */
+export const SLOW_HOLD_S = 5;
+
+/** 行の色: 警告・手柄・味方の青・ふつう */
+export const INK_LINE_WARN = 2;
+export const INK_LINE_GOOD = 1;
+export const INK_LINE_OWN = 3;
+export const INK_LINE_PLAIN = 0;
+
+export interface DeskIn {
+  readonly mode: number;
+  /** 行の色（INK_LINE_*） */
+  readonly ink: number;
+  /** 今まさに落ちてくる・進路に入られた・照らされている（呼ぶ側がテレメトリの段から決める） */
+  readonly danger: boolean;
+  readonly text: string;
+}
+export interface DeskOut {
+  /** 板: する事（'' は出さない）・小さい 1 段・赤い板か・出しておく秒 */
+  act: string; why: string; red: boolean; holdS: number;
+  /** 上の 1 行と段・調子 */
+  line: string; kind: number; tone: number;
+}
+export const createDeskOut = (): DeskOut => ({ act: '', why: '', red: false, holdS: Infinity, line: '', kind: LINE_NONE, tone: TONE_PLAIN });
+
+/** 赤い行のうち、いつも板になるモードと、danger の時だけ板になるモード */
+const ORDER: ReadonlySet<number> = new Set([MISSION_BOW_ON, MISSION_PT_PASS, MISSION_FRIENDLY, MISSION_STORM_WARN, MISSION_SHALLOWS, MISSION_PLANE, MISSION_ENGINE_FINAL, MISSION_PATROL_PASS]);
+const ORDER_IN_DANGER: ReadonlySet<number> = new Set([MISSION_STRIKE, MISSION_PATROL_ATTACK, MISSION_PLANE_ATTACK, MISSION_BATTERY, MISSION_EVAC, MISSION_RESCUE_EVENT]);
+/** 板が琥珀（速さ・識別）になるモード。ほかは赤（次の数秒で痛む） */
+const AMBER: ReadonlySet<number> = new Set([MISSION_FRIENDLY, MISSION_STORM_WARN, MISSION_SHALLOWS, MISSION_PLANE, MISSION_ENGINE_FINAL, MISSION_PATROL_PASS]);
+/** 数秒で消してよい知らせと、薄く残す案内 */
+const INFO: ReadonlySet<number> = new Set([MISSION_NORMAL, MISSION_STORM, MISSION_STRIKE_REST, MISSION_PT, MISSION_PATROL]);
+const GUIDE: ReadonlySet<number> = new Set([MISSION_RESCUE, MISSION_RECON, MISSION_WAITING, MISSION_ENGINE_STATUS, MISSION_BARGE_SIGHTED, MISSION_SHALLOWS, MISSION_PATROL_PASS, MISSION_CALL, MISSION_EVAC, MISSION_PT_CONTACT, MISSION_LANDING_THREAT, MISSION_GUN, MISSION_PT_GUN, MISSION_BARGE_RUN, MISSION_ADRIFT, MISSION_BATTERY, MISSION_PATROL_ATTACK]);
+
+/** ほかの計器と印がもう出している切れ端: 命中と撃沈の数（印・左上の札）・僚艇の HP（［任務］の行）・弾倉（機銃の輪）・帰投の距離（家の印） */
+export function saidPiece(mode: number, s: string): boolean {
+  if (/^(僚艇 |VIP boat )?HP \d+$/.test(s)) return true;
+  if (mode === MISSION_NORMAL) return /^(命中 \d|撃沈 \d|輸送船 (健在|撃沈)|大発 撃破 \d|Hits \d|Sunk \d|Transport (sunk|afloat)|Barges \d)/.test(s);
+  if (mode === MISSION_CALL) return /^(撃沈！|撃破！|Sunk!|Quota met!)$/.test(s);
+  if (mode === MISSION_RESCUE || mode === MISSION_RESCUE_EVENT) return /^(乗せている|Aboard|aboard) \d+\/\d+$/.test(s);
+  if (mode === MISSION_BARGE_EVENT) return /^(大発 撃破！|Barge destroyed!|\d+\/\d+)$/.test(s);
+  if (mode === MISSION_GUN || mode === MISSION_BARGE_RUN || mode === MISSION_PT_GUN) return /^(射撃中|弾倉交換|あと \d+ 秒|撃破 \d+\/\d+|命中 計 \d+|Reloading|\d+\s?s left|Kills \d+\/\d+|Hits \d+ total)$/.test(s);
+  return false;
+}
+/** 帰投の呼びかけの「 2900 m」（家の印がいつも出している）を外す */
+const HOME_M = /(帰投せよ|[Rr]eturn home|[Gg]o home)\s+[\d,]+\s?m$/;
+
+export function deskOf(i: DeskIn, o: DeskOut): void {
+  o.act = o.why = '';
+  o.red = false;
+  o.holdS = Infinity;
+  const { mode } = i;
+  const pieces = linePieces(i.text).filter((s) => !saidPiece(mode, s)).map((s) => s.replace(HOME_M, '$1'));
+  const warn = i.ink === INK_LINE_WARN;
+  let rest = pieces;
+  // 夜の哨戒機: 「あと 4 秒で止まれ」（行の色は白）と、見つかった時の「全速で走り 投下で転舵」も手を動かす事＝琥珀の板
+  const now = (mode === MISSION_PATROL_PASS && /止まれ|[Ss]top (?:now|within|in)/.test(i.text)) || (mode === MISSION_PATROL_ATTACK && warn && !i.danger && /全速で走り|[Rr]un/.test(i.text));
+  const order = now || ORDER.has(mode) || (i.danger && ORDER_IN_DANGER.has(mode));
+  if (now) rest = orderOf(pieces, o, false);
+  else if (warn && order) rest = orderOf(pieces, o, !AMBER.has(mode));
+  else {
+    // ほかの行の後ろに付いた「浅瀬 150 m 減速」「暴風 18 kt 以下」は、それだけを琥珀の板に上げる
+    const k = pieces.findIndex((s) => /^浅瀬 \d+ m 減速$|^Shoal \d+\s?m, slow$/.test(s));
+    const st = k >= 0 ? -1 : pieces.findIndex((s) => /^暴風 \d+ kt 以下$|^Storm: max \d+/.test(s));
+    const at = k >= 0 ? k : st;
+    if (at >= 0) {
+      o.act = pieces[at]!;
+      if (st >= 0) o.holdS = SLOW_HOLD_S;
+      rest = pieces.filter((_, n) => n !== at);
+    }
+  }
+  if (mode === MISSION_STORM_WARN || mode === MISSION_ENGINE_FINAL || (now && mode === MISSION_PATROL_ATTACK)) o.holdS = SLOW_HOLD_S;
+  o.line = joinPieces(rest);
+  const bad = warn && (!order || rest.some(isWarning)); // 板へ全部を渡した行の残りだけは、危ない切れ端が無ければふつうの色
+  o.tone = mode === MISSION_CALL ? TONE_HOME : bad ? TONE_BAD : i.ink === INK_LINE_GOOD ? TONE_GOOD : i.ink === INK_LINE_OWN ? TONE_HOME : TONE_PLAIN;
+  o.kind = o.line === '' ? LINE_NONE : INFO.has(mode) && !warn ? LINE_INFO : GUIDE.has(mode) ? LINE_GUIDE : LINE_EVENT;
+}
+
+/** 切れ端 → 板（する事・小さい 1 段）。戻りは板に入らなかった切れ端（危ない事が先） */
+function orderOf(pieces: readonly string[], o: DeskOut, red: boolean): string[] {
+  const p = pieces.flatMap(cutNote).map(bare);
+  let k = 0;
+  let best = 10;
+  p.forEach((s, n) => {
+    const r = actRank(s);
+    if (r < best) {
+      best = r;
+      k = n;
+    }
+  });
+  if (best === 9) k = Math.max(0, p.findIndex((s) => /[！!]$/.test(s))); // する事の語が無ければ「！」の付いた知らせ（機雷！）
+  o.act = p[k] ?? '';
+  o.red = red;
+  const rest = p.filter((_, n) => n !== k);
+  // 小さい 1 段: わけ（先頭の切れ端）→ 危ない事 → ほか、の順に入るだけ。並びは文の順
+  const order = rest.map((_, n) => n).sort((a, b) => need(rest, a) - need(rest, b) || a - b);
+  const take = new Set<number>();
+  let em = 0;
+  for (const n of order) {
+    const w = textEm(rest[n]!) + (take.size > 0 ? 3 * 0.602 + 0.4 : 0);
+    if (em + w > REST_EM && take.size > 0) continue;
+    em += w;
+    take.add(n);
+  }
+  o.why = joinPieces(rest.filter((_, n) => take.has(n)));
+  const left = rest.filter((_, n) => !take.has(n));
+  return [...left.filter(isWarning), ...left.filter((s) => !isWarning(s))];
+}
+/** 小さい 1 段に入れる順: わけ → 危ない事 → 二つ目のする事（旋回中は逆へ） → ほか → 何番機か */
+const need = (p: readonly string[], n: number): number => (n === 0 ? 0 : isWarning(p[n]!) ? 1 : actRank(p[n]!) < 9 || /逆へ|the other way/.test(p[n]!) ? 2 : /^\d+ 番機$|^Plane \d+$/.test(p[n]!) ? 4 : 3);

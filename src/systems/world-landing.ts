@@ -21,14 +21,10 @@ import { PT_TORPEDO_SEED_OFFSET, createPtTorpedoState, stepPtTorpedoes, type PtT
 import type { PtTorpedoParams } from '../core/pt-torpedo-data';
 import { SeededRng } from '../core/rng';
 import type { TorpedoTarget } from '../core/torpedo-targets';
-import { GAME_HEIGHT, GAME_WIDTH } from '../config/game-config';
-import {
-  HUD_TEXT_GAP, PAUSE_BUTTON_SIZE_SCALE, PAUSE_BUTTON_X, PAUSE_BUTTON_Y, ROUND_BUTTON_RADIUS, RUDDER_BAR_HALF_WIDTH, SPEED_HUD_RIGHT_X, STICK_FIXED_CENTER_X, STICK_FIXED_CENTER_Y, STICK_RADIUS,
-} from '../config/ui-config';
+import { GAME_WIDTH } from '../config/game-config';
 import { AllyShip } from '../entities/ally-ship';
 import { LandingCaret } from '../entities/landing-caret';
-import { HUD_TOP_BAND_BOTTOM, SPEED_HUD_KEEP_TOP, SPEED_HUD_TOP } from '../ui/hud-markers';
-import { landingCaretRects, landingCaretShown, landingHudRects, type HudRectInputs, type ScreenRect } from '../ui/landing-markers';
+import { landingCaretRects, landingCaretShown, landingHudRects, type HudRectSkills, type ScreenRect } from '../ui/landing-markers';
 import { PAUSE_CLUSTER } from '../ui/pause-cluster';
 import { TorpedoPool } from './torpedo-pool';
 import { buildAlly, type AllyPts, type WorldAlly } from './world-ally';
@@ -160,13 +156,8 @@ export function buildLanding(scene: Phaser.Scene, s: WorldSetup, pts: (AllyPts &
   const count = pts.section.boats.length;
   const pool = new TorpedoPool(scene, ld.torpedo.torpedo, count * ld.torpedo.n, s.mission.bounds);
   const rng = new SeededRng((seed + PT_TORPEDO_SEED_OFFSET) >>> 0);
-  // 字が重なってはいけない HUD の矩形（論理 px。S6b）: 輸送船の字は landingHudRects を、▼ はその一部 landingCaretRects（上の帯・兵装・技能のボタン）を避ける。技能の段は ui/weapon-panel と同じ決まり。
-  // 速力の表示は舵の棒の左端・針路の文の上端から（機関の帯のある任務は端の印の避ける角の上端から。端の印の避ける角 W − 624・534 は字 4 つ・3 行ぶん広く、画面の下の真ん中に見える船の字まで消した）
-  const k: HudRectInputs = {
-    W: GAME_WIDTH, H: GAME_HEIGHT, topBandBottom: HUD_TOP_BAND_BOTTOM, has: { smoke: s.smokeParams !== null, identify: s.friendly !== null },
-    pause: { x: PAUSE_BUTTON_X, y: PAUSE_BUTTON_Y, r: ROUND_BUTTON_RADIUS * PAUSE_BUTTON_SIZE_SCALE }, stick: { x: STICK_FIXED_CENTER_X, y: STICK_FIXED_CENTER_Y, r: STICK_RADIUS },
-    speedLeft: SPEED_HUD_RIGHT_X - 2 * RUDDER_BAR_HALF_WIDTH - HUD_TEXT_GAP, speedTop: s.engine ? SPEED_HUD_KEEP_TOP : SPEED_HUD_TOP - HUD_TEXT_GAP,
-  };
-  const hud = [...landingHudRects(k), ...PAUSE_CLUSTER.rects]; // 一時停止のまわりの丸も（v0.13.18）
-  return new WorldLanding(scene, ld.params, ld.torpedo, count, pool, rng, s.mission.bounds, s.timeScale, events, onSunk, hud, landingCaretRects(k), buildAlly(scene, s, pts, seed, hud));
+  // 字が重なってはいけない HUD の矩形（論理 px。S6b・v0.13.20 の置き方）: 輸送船の字は landingHudRects と一時停止のまわりの丸を、▼ はその一部 landingCaretRects を避ける
+  const has: HudRectSkills = { smoke: s.smokeParams !== null, identify: s.friendly !== null };
+  const hud = [...landingHudRects(GAME_WIDTH, has), ...PAUSE_CLUSTER.rects];
+  return new WorldLanding(scene, ld.params, ld.torpedo, count, pool, rng, s.mission.bounds, s.timeScale, events, onSunk, hud, landingCaretRects(GAME_WIDTH, has), buildAlly(scene, s, pts, seed, hud));
 }
