@@ -19,7 +19,7 @@ export class StealthWindow implements HudDrawable {
   private readonly top: HudFrame;
   private readonly solid: HudFrame;
   private readonly eyes: { shut: HudFrame; half: HudFrame; open: HudFrame; beam: HudFrame; flare: HudFrame; smoke: HudFrame; plane: HudFrame };
-  private readonly words: { range: HudFrame; seen: HudFrame; lit: HudFrame; flare: HudFrame; hidden: HudFrame; rain: HudFrame };
+  private readonly words: { range: HudFrame; seen: HudFrame; lit: HudFrame; flare: HudFrame; hidden: HudFrame; rain: HudFrame; wave: HudFrame };
   private readonly bands: HudFrame[];
   private readonly m: HudFrame;
   private readonly kt: HudFrame;
@@ -37,7 +37,7 @@ export class StealthWindow implements HudDrawable {
     this.top = f('windowTop');
     this.solid = f('solid');
     this.eyes = { shut: f('eyeShut'), half: f('eyeHalf'), open: f('eyeOpen'), beam: f('beam'), flare: f('flare'), smoke: f('smoke'), plane: f('plane') };
-    this.words = { range: w('range'), seen: w('seen'), lit: w('lit'), flare: w('flare'), hidden: w('hidden'), rain: w('rain') };
+    this.words = { range: w('range'), seen: w('seen'), lit: w('lit'), flare: w('flare'), hidden: w('hidden'), rain: w('rain'), wave: w('wave') };
     this.bands = [w('stop'), w('silent'), w('cruise'), w('full')];
     this.m = pen.unitOf(NUM_L, 'm');
     this.kt = pen.unitOf(NUM_L, 'kt');
@@ -67,15 +67,27 @@ export class StealthWindow implements HudDrawable {
 
   private range(p: HudPen, s: number, hot: boolean): void {
     const { v } = this;
+    if (this.hideRange) return this.wave(p);
     const eye = s === STEALTH_AIR ? this.eyes.plane : hot ? this.eyes.open : s === STEALTH_NEAR ? this.eyes.half : s === STEALTH_SMOKE ? this.eyes.smoke : this.eyes.shut;
     const ink = hot ? INK_WHITE : s === STEALTH_NEAR ? INK_AMBER : s === STEALTH_CLEAR ? INK_DIM : INK_LUME;
     p.img(eye, 340, 588, ink, s === STEALTH_CLEAR ? 0.5 : 1, hot ? 0.92 : 0.8);
-    if (this.hideRange || v.detectM <= 0) return;
+    if (v.detectM <= 0) return;
     p.img(this.words.range, NUM_X + this.words.range.w / 2 - 4, CAP_A, hot ? INK_IVORY : INK_LUME, hot ? 0.95 : 0.72);
     const n = Math.round(v.detectM / 50) * 50;
     const r = p.num(NUM_L, n, NUM_X, ROW_A, ink);
     p.img(this.m, r + this.m.w / 2, ROW_A + 4, ink, 0.8);
     if (v.rain) p.img(this.words.rain, 482, ROW_A + 3, INK_SMOKE, 0.9);
+  }
+
+  /** 空襲下の退避（jp_03）: 見つかる距離の代わりに、次の波まで */
+  private wave(p: HudPen): void {
+    const s = this.v.waveS;
+    const near = s <= 10;
+    const ink = Number.isNaN(s) ? INK_DIM : near ? INK_RED : INK_IVORY;
+    p.img(this.eyes.plane, 340, 588, ink, Number.isNaN(s) ? 0.5 : 1, 0.72);
+    if (Number.isNaN(s)) return;
+    p.img(this.words.wave, NUM_X + this.words.wave.w / 2 - 4, CAP_A, INK_LUME, 0.72);
+    p.clock(NUM_L, Math.max(0, Math.ceil(s)), NUM_X, ROW_A, ink);
   }
 
   private speed(p: HudPen): void {

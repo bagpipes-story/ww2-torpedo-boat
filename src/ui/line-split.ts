@@ -31,9 +31,16 @@ export function linePieces(text: string): string[] {
   return out;
 }
 
+/** 長い「する事（わけ）」は、わけを切り離して「する事」を大きくできるように */
+function cutNote(s: string): string[] {
+  const i = s.indexOf('（');
+  return s.length > HEAD_MAX && i > 0 && ACT_JA.test(s.slice(0, i)) ? [s.slice(0, i), s.slice(i)] : [s];
+}
+
 /** order が真なら「する事」を大きく、偽なら先頭を大きく */
 export function splitLine(text: string, order: boolean): SplitLine {
-  const p = linePieces(text);
+  let p = linePieces(text);
+  if (order) p = p.flatMap(cutNote);
   if (p.length <= 1) return { head: text, rest: '' };
   let k = 0;
   if (order) {

@@ -144,8 +144,6 @@ export const SINK_TILT_DEG = 18;
 export const TORPEDO_SPREAD_LABEL_GAP = 8;
 export const TORPEDO_BUTTON_EMPTY_ALPHA_FACTOR = 0.4;
 /** 見越し点マーカー（docs/02 §6.3。v0.5.1 までは ?debug だけ、v0.5.2 から任務を 3 回終えると解放。?debug では常に） */
-export const LEAD_MARKER_SCALE = 0.35;
-export const LEAD_MARKER_TINT = 0xffe066;
 export const LEAD_MARKER_ALPHA = 0.8;
 /** 到達秒数（v0.5.2。aim_assist の lead_marker_time。任務を 6 回終えると解放）: マーカーの上に「N 秒」。世界座標の px（既定ズーム 0.75 で約 20 px） */
 export const LEAD_MARKER_TIME_PX = 26;

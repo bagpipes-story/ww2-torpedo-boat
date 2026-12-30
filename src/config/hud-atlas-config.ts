@@ -25,6 +25,7 @@ export const HUD_WORDS = {
   flare: ['照明弾！', 'Flare!', 25, true],
   hidden: ['煙幕の中', 'In smoke', 21, true],
   rain: ['雨', 'Rain', 16, false],
+  wave: ['次の波', 'Next wave', 16, false],
   hp: ['艇 HP', 'Boat HP', 16, false],
   fuel: ['燃料', 'Fuel', 16, false],
   dawn: ['夜明け', 'Dawn', 16, false],

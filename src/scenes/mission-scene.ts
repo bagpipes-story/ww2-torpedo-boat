@@ -172,7 +172,7 @@ export class MissionScene extends Phaser.Scene {
     if (DEBUG_ENABLED) this.debugRanges = new DebugRanges(this);
 
     const shooters = [w.boat.state];
-    this.marks = new BoatMarks(this, { own: w.boat.state, shooters: () => shooters, ring: w.evac === null });
+    this.marks = new BoatMarks(this, { own: w.boat.state, shooters: () => shooters, ring: w.evac === null, lead: this.leadMarker });
     this.scene.launch(SCENE_KEYS.hud, this.sortie);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {

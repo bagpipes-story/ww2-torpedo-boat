@@ -16,6 +16,8 @@ export const REGISTRY_KEY_HUD_VIEW = 'hudView';
 const DEPTH_SEA = 7.6;
 /** 線の長さ m・武装の前の 100 m・目盛りの間 m */
 const AIM = { armM: 100, len: 1300, tick: 200, bowM: 14 } as const;
+/** 艇首の線と見越し点の横のずれがこれより小さければ「合った」（m） */
+const LOCK_M = 34;
 /** 輪が薄れ始める・消える半径（画面の px） */
 const RING_FADE = [560, 860] as const;
 /** 見つかった瞬間の輪の光（秒） */
@@ -28,6 +30,8 @@ export interface MarksSource {
   readonly own: MarkBoat;
   /** 一緒に撃つ艇（任務は自艇だけ） */
   readonly shooters: () => readonly MarkBoat[];
+  /** 見越し点（任務だけ。前からある補助＝systems/mission-effects の LeadMarker が置く） */
+  readonly lead?: { readonly on: boolean; readonly x: number; readonly y: number } | undefined;
   /** 輪を出す（jp_03 は出さない） */
   readonly ring: boolean;
 }
@@ -43,6 +47,7 @@ export class BoatMarks {
   private hurtS = 0;
   private hurtDeg = NaN;
   private litS = 0;
+  private lock01 = 0;
   private seenS = 0;
   private wasHot = false;
   private wasLit = false;
@@ -92,6 +97,33 @@ export class BoatMarks {
     const px = RENDER_SCALE / p.scale; // 画面の論理 1 px は何 m か
     if (this.src.ring && v.stealth !== STEALTH_CLEAR && v.detectM > 0) this.ring(p, v, px);
     if (this.aim?.on) this.tracks(p, this.aim, px);
+    if (this.src.lead?.on) this.reticle(p, this.src.lead.x, this.src.lead.y, v, px);
+  }
+
+  /** 見越し点の照準の輪: 艇首の線がこの点を通る所まで来たら、開いた目盛りが閉じて明るくなる＝今撃てば当たる向き */
+  private reticle(p: HudPen, x: number, y: number, v: HudView, px: number): void {
+    const { own } = this.src;
+    const dx = x - own.x;
+    const dy = y - own.y;
+    const h = own.headingDeg * D2R;
+    const ahead = dx * Math.sin(h) - dy * Math.cos(h);
+    const side = Math.abs(dx * Math.cos(h) + dy * Math.sin(h));
+    const live = v.aboard > 0 && v.torpOk;
+    const want = live && ahead > 0 && side < LOCK_M ? 1 : 0;
+    this.lock01 += (want - this.lock01) * 0.25;
+    const k = this.lock01;
+    const a = live ? 0.8 + 0.2 * k : 0.35;
+    const ink = live ? INK_GOLD : INK_DIM;
+    if (k > 0.02) p.arc(x, y, 14 * px, 18 * px, 0, 360, ink, 0.45 * k, undefined, true);
+    p.arc(x, y, 14 * px, (1.8 + 1.2 * k) * px, 0, 360, ink, a);
+    p.arc(x, y, 1.6 * px, 3.2 * px, 0, 360, ink, a);
+    const r0 = (23 - 5 * k) * px;
+    const r1 = (33 - 9 * k) * px;
+    for (let i = 0; i < 4; i++) {
+      const s = i === 1 ? 1 : i === 3 ? -1 : 0;
+      const c = i === 0 ? -1 : i === 2 ? 1 : 0;
+      p.line(x + s * r0, y + c * r0, x + s * r1, y + c * r1, (2.4 + k) * px, ink, a);
+    }
   }
 
   private ring(p: HudPen, v: HudView, px: number): void {

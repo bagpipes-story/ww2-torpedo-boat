@@ -57,7 +57,8 @@ export function writeMissionView(v: HudView, t: BoatTelemetry, s: MissionViewSet
   v.fire = t.onFire;
   v.engine = t.engineDamaged;
   v.fuel01 = t.fuel01;
-  v.fuelNeed01 = t.fuelNeed01;
+  v.fuelNeed01 = t.evac.enabled ? 0 : t.fuelNeed01;
+  v.waveS = t.evac.enabled && !t.evac.settled ? t.evac.nextWaveS : NaN;
   v.fuelWarn = (t.callFlags & CALL_FUEL) !== 0 || t.fuelEmpty;
   v.heat01 = t.engine.on ? t.engine.heat : NaN;
   v.heatStage = t.engine.stage;

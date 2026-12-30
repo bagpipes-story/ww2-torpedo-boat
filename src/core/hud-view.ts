@@ -46,6 +46,8 @@ export interface HudView {
   homeDeg: number; enemyDeg: number; radarDeg: number; planeDeg: number; litDeg: number;
   // 見つかり方
   stealth: StealthState; detectM: number; rain: boolean; hold01: number;
+  /** 次の波まで秒（jp_03 だけ。無ければ NaN） */
+  waveS: number;
   // 左上の帯
   clockKind: number; clockS: number; clockPast: boolean; clock01: number; clockHot: boolean;
   hp: number; hpMax: number; crew: number; fire: boolean; engine: boolean; fuel01: number; fuelNeed01: number; fuelWarn: boolean; hasFuel: boolean;
@@ -67,7 +69,7 @@ export interface HudView {
 export function createHudView(): HudView {
   return {
     headingDeg: 0, speedKt: 0, stopKt: 0.5, silentKt: 18, cruiseKt: 30, maxKt: 39, band: 0, silentOn: false, limitKt: NaN, turn: TURN_NONE, turnDeg: 0,
-    homeDeg: NaN, enemyDeg: NaN, radarDeg: NaN, planeDeg: NaN, litDeg: NaN, stealth: STEALTH_SAFE, detectM: 0, rain: false, hold01: 0,
+    homeDeg: NaN, enemyDeg: NaN, radarDeg: NaN, planeDeg: NaN, litDeg: NaN, stealth: STEALTH_SAFE, detectM: 0, rain: false, hold01: 0, waveS: NaN,
     clockKind: CLOCK_DAWN, clockS: 0, clockPast: false, clock01: 0, clockHot: false, hp: 0, hpMax: 1, crew: 0, fire: false, engine: false, fuel01: 1, fuelNeed01: 0, fuelWarn: false, hasFuel: true,
     heat01: NaN, heatStage: 0, land: LAND_NONE, land01: 0, landS: 0, tubes: 0, aboard: 0, torpOk: false, salvoOut: 0, running: 0, runLeftS: NaN, gunOk: true, magLeft: 0, magMax: 0, reload01: NaN, reloadN: 0, firing: false,
     smokeLeftS: 0, smokeTotalS: 1, smokeCoolS: 0, smokeCoolTotalS: 1, douse01: 0, identifyOn: false, identifyLeftS: 0, identifyTotalS: 5, nextSquad: SWITCH_NONE,

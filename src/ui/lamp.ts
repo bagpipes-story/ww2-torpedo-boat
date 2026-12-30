@@ -16,7 +16,9 @@ const INFO_S = 6;
 const EVENT_MIN_S = 1.5;
 const REDRAW_S = 0.5;
 /** 残りが 2 行になる時に足す高さ */
-const ROW_PX = 24;
+const ROW_PX = 28;
+/** 残りの字を縮める限り（20 px → 16 px） */
+const MIN_FIT = 0.8;
 
 const style = (px: number, bold: boolean): Phaser.Types.GameObjects.Text.TextStyle => ({ ...hudTextStyle(px, TXT_IVORY), ...(bold ? { fontStyle: 'bold' } : {}), stroke: TXT_RIM, strokeThickness: 5, padding: { x: 1, y: 1 } });
 
@@ -42,7 +44,7 @@ export class Lamp implements HudDrawable {
 
   constructor(scene: Phaser.Scene, pen: HudPen) {
     this.head = scene.add.text(0, 0, '', style(LAMP.headPx, true)).setOrigin(0.5).setDepth(DEPTH.hud + 2).setVisible(false);
-    this.rest = scene.add.text(0, 0, '', style(LAMP.restPx, false)).setOrigin(0.5).setDepth(DEPTH.hud + 2).setVisible(false);
+    this.rest = scene.add.text(0, 0, '', { ...style(LAMP.restPx, false), align: 'center' }).setOrigin(0.5).setDepth(DEPTH.hud + 2).setVisible(false);
     this.plate = pen.frameOf('plate');
     this.solid = pen.frameOf('solid');
     this.edge = pen.frameOf('edge');
@@ -112,11 +114,11 @@ export class Lamp implements HudDrawable {
     if (hw > room) this.head.setScale(((px / LAMP.headPx) * room) / hw);
     // 残りが窓より長ければ 2 行に（字は捨てない）。それでも長ければ縮める
     this.h = LAMP.h;
-    if (this.rest.width * 0.9 > room) {
+    if (this.rest.width * MIN_FIT > room) {
       this.rest.setText(twoRows(s.rest));
       this.h = LAMP.h + ROW_PX;
     }
-    const rk = Math.max(0.8, Math.min(1, room / Math.max(1, this.rest.width)));
+    const rk = Math.max(MIN_FIT, Math.min(1, room / Math.max(1, this.rest.width)));
     this.rest.setScale(rk);
     const inner = Math.max(Math.min(room, hw), this.rest.width * rk);
     this.w = inner + LAMP.padX * 2;
@@ -124,7 +126,7 @@ export class Lamp implements HudDrawable {
     const one = s.rest === '';
     const top = LAMP.bottom - this.h;
     this.head.setPosition(this.cx, top + (one ? LAMP.h / 2 : 19));
-    this.rest.setPosition(this.cx, (top + 36 + LAMP.bottom - 4) / 2);
+    this.rest.setPosition(this.cx, (top + 35 + LAMP.bottom - 3) / 2);
   }
 
   draw(p: HudPen): void {

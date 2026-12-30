@@ -88,8 +88,8 @@ export class HelmFace implements HudDrawable {
       const r0 = b === 2 ? quiet : cruise;
       const r1 = b === 2 ? cruise : DIAL_FACE_R - 2;
       const ink = b === 2 ? INK_AMBER : INK_ORANGE;
-      p.arc(DIAL_X, DIAL_Y, (r0 + r1) / 2, r1 - r0, 0, 360, ink, 0.07);
-      p.arc(DIAL_X, DIAL_Y, r1 - 7, 15, 0, 360, ink, 0.26, undefined, true);
+      p.arc(DIAL_X, DIAL_Y, (r0 + r1) / 2, r1 - r0, 0, 360, ink, 0.055);
+      p.arc(DIAL_X, DIAL_Y, r1, 13, 0, 360, ink, 0.24, undefined, true);
       p.arc(DIAL_X, DIAL_Y, r1, 2.8, 0, 360, ink, 0.95);
     }
     if (!v.silentOn) {
