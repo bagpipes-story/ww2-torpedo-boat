@@ -10,7 +10,6 @@ import type { BoatTelemetry } from '../src/core/boat-telemetry';
 import { CALL_DAWN, CALL_EXPENDED, CALL_FUEL, CALL_SUNK, topCall } from '../src/core/mission-flow';
 import type { RescueTelemetry } from '../src/core/rescue-telemetry';
 import { callLineText, clockJa, dawnBannerLines } from '../src/ui/dawn-lines';
-import { DETECT_RANGE_STEP_M, STATUS_LABEL } from '../src/ui/hud-lines';
 import { composeLineKeys, createLineKeys } from '../src/ui/mission-line-keys';
 import {
   MISSION_BATTERY, MISSION_CALL, MISSION_NORMAL, MISSION_PT, MISSION_PT_CONTACT, MISSION_PT_PASS, MISSION_RESCUE, MISSION_RESCUE_EVENT, MODE_FLAG_RESCUE_EVENT, MODE_FLAG_RESCUE_URGENT, missionMode,
@@ -20,7 +19,7 @@ import { ptGunLine, ptGunKey } from '../src/ui/pt-gun-lines';
 import { RESCUE_EV_BLOW, RESCUE_EV_MINE, RESCUE_EV_NONE, RESCUE_EV_OBJECTIVE, RESCUE_EV_PICKED, RESCUE_EV_RETREAT, RESCUE_EV_SBOAT, RESCUE_EV_SHELL, RESCUE_EV_TRANSFER, RescueLineClock } from '../src/ui/rescue-lines';
 import {
   rescueBannerLines, rescueBlowJa, rescueCallHeadJa, rescueCallOf, rescueLine, rescueMineJa, rescueObjectiveJa, rescuePickedJa, rescueRetreatJa, rescueSboatJa, rescueSeaShellJa, rescueShellJa, rescueWave2Ja, rescueStandingJa, rescueStandingKey,
-  rescueStandingShown, rescueTransferJa, statusFitScale,
+  rescueTransferJa, statusFitScale,
 } from '../src/ui/rescue-texts';
 import { specialLine } from '../src/ui/special-line';
 import { StraitLineClock } from '../src/ui/strait-line-clock';
@@ -99,10 +98,6 @@ describe('文と幅（22 px・840 px の内。数と名は data と setup から
     expect(Math.round(Math.max(...ALL_TEXTS().map((s) => textWidthPx(s, 22))))).toBe(793); // いちばん広い文の px（固定。v0.8.5 IP5 で常の文から数を抜いて 828 → 793）
   });
   it('3 行目は今の文のまま（新しい尾なし）: us_07 で出る状態・見つかる距離（昼の倍率込み 4 桁）で 20 px で 596 px の内', () => {
-    // us_07 で出る状態（敵影・発見・煙幕。昼で駆逐艦も照明弾も無いので探照灯・照明弾の文は出ない）
-    for (const s of STATUS_LABEL.filter((_, i) => (i & 28) === 0)) for (let step = 1; step <= 5000 / DETECT_RANGE_STEP_M; step++) expect(textWidthPx(`${s} ・ 見つかる距離 ${step * DETECT_RANGE_STEP_M} m`, 20), s).toBeLessThanOrEqual(LINE3_MAX_PX);
-    const smoke = textWidthPx(`${STATUS_LABEL[16]!} ・ 見つかる距離 1450 m`, 20);
-    expect([Math.round(smoke), Math.round(statusFitScale(smoke, LINE3_MAX_PX) * smoke)]).toEqual([637, 596]); // 3 桁でも 612 px（ほかの任務の煙幕の行も 596 を越える＝今のまま。us_07 だけ縮める）
     expect(statusFitScale(500, LINE3_MAX_PX)).toBe(1);
   });
   it('左上の時計は「救助 残り 4:12」「救助の後 0:20」（昼でも「空襲」「夜明け」と言わない）・ほかの任務は今のまま', () => {

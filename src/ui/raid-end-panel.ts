@@ -16,7 +16,7 @@ import { RAID_END_WIN, type RaidWorld } from '../core/raid-types';
 import { RAID_END_EN } from '../i18n/en/raid';
 import { isEn, pick } from '../i18n/lang';
 import { MenuButton } from './menu-ui';
-import { raidEndDoc, type RaidEndDoc, type RaidEndTile } from './raid-end-doc';
+import { raidEndDoc, raidEndNoteRows, type RaidEndDoc, type RaidEndTile } from './raid-end-doc';
 import { raidEndPanelLines, raidEndTitleJa } from './raid-lines';
 import { raidEndPanelLinesEn, raidEndTitleEn, raidStageNameEn } from './raid-lines-en';
 import { addResultGroup, addResultShapes, addResultText, box, type ResultGroup } from './result-kit';
@@ -127,8 +127,8 @@ export class RaidEndPanel {
     if (!d.store) return;
     const s = this.group(IN.strip + 5 * IN.step);
     addResultText(s, right - U.TOTAL_W + U.PAD, y + 14, d.store.label, U.LABEL_PX, win ? K.amber : K.soft);
-    addResultText(s, right - U.PAD, y + 36, d.store.value, U.NUM_PX, win ? '#ffe2ae' : K.strong, { bold: true, right: true, maxW: U.TOTAL_W - 2 * U.PAD });
-    addResultText(s, right - U.PAD, y + 91, d.store.note, U.NOTE_PX, win ? '#ffd79a' : '#cfe0f0', { right: true, maxW: U.TOTAL_W - 2 * U.PAD });
+    addResultText(s, right - U.PAD, y + 40, d.store.value, U.NUM_PX, win ? '#ffe2ae' : K.strong, { bold: true, right: true, maxW: U.TOTAL_W - 2 * U.PAD });
+    addResultText(s, right - U.PAD, y + 96, d.store.note, U.NOTE_PX, win ? '#ffd79a' : '#cfe0f0', { right: true, maxW: U.TOTAL_W - 2 * U.PAD });
   }
 
   private tile(g: ResultGroup, q: RaidEndTile, x: number, w: number, bar: number): void {
@@ -139,7 +139,7 @@ export class RaidEndPanel {
     const nx = x + n.width - 2 * (x - n.x) + 4;
     const of = [q.of === '' ? '' : `/${q.of}`, q.unit].filter((s) => s !== '').join(' ');
     if (of !== '') addResultText(g, nx, y + 52, of, U.OF_PX, K.soft, { maxW: x + w - nx });
-    if (q.note) addResultText(g, x, y + 86, q.note, U.NOTE_PX, bar === 0 ? K.soft : K.amber, { maxW: w });
+    if (q.note) addResultText(g, x, y + 82, raidEndNoteRows(q.note, w / U.NOTE_PX), U.NOTE_PX, bar === 0 ? K.soft : K.amber, { maxW: w, lineH: U.NOTE_LH });
     if (q.of === '' || bar === 0) return;
     const k = Math.min(1, Number(q.value) / Math.max(1, Number(q.of)));
     const s = addResultShapes(g);

@@ -11,15 +11,15 @@ import { EF_ANNOUNCED } from '../src/core/evac-plan';
 import type { EvacMirror } from '../src/core/evac-replay';
 import { runEvacTrial } from '../src/core/evac-sim';
 import type { EvacPolicy } from '../src/core/evac-sim-policy';
-import { EVAC_HINT_FOUND, EVAC_HINT_FULL, EVAC_HINT_NONE } from '../src/core/evac-squadron';
+import { EVAC_HINT_FOUND, EVAC_HINT_FULL } from '../src/core/evac-squadron';
 import {
   EVA_NONE, EVA_REPASS, EVA_WAVE, EVE_DOWN, EVE_FOUND, EVE_GUN, EVE_HIDDEN, EVE_LOST, EVE_NONE, EVE_SETTLE, EVE_SINK, EVS_GONE, EVS_LEADER, EVS_SEAT, EVS_SEAT_END, EVS_WINGMAN, type EvacTelemetry,
 } from '../src/core/evac-telemetry';
 import { evacSimSetup } from '../src/systems/evac-sim-setup';
 import { initEvacTelemetry, refreshEvacTelemetry } from '../src/systems/evac-telemetry';
 import { clockJa, dawnBannerLines, strikeLine } from '../src/ui/dawn-lines';
-import {
-  EVAC_LINE_MAX_PX, EVAC_STATUS_MAX_PX, EVL_ANNOUNCE, EVL_NORMAL, evacAnnounceJa, evacBannerLines, evacLine, evacLineKey, evacLineMode, evacSettleBannerLines, evacStatusKey, evacStatusLine, jaWidthPx, mssJa, shortPlaceJa,
+import { 
+  EVAC_LINE_MAX_PX, EVL_ANNOUNCE, EVL_NORMAL, evacAnnounceJa, evacBannerLines, evacLine, evacLineKey, evacLineMode, evacSettleBannerLines, jaWidthPx, mssJa, shortPlaceJa,
 } from '../src/ui/evac-lines';
 import { composeLineKeys, createLineKeys } from '../src/ui/mission-line-keys';
 import { MISSION_ADRIFT, MISSION_EVAC, MISSION_STRIKE, MISSION_WAITING, missionMode } from '../src/ui/mission-mode';
@@ -169,29 +169,9 @@ describe('3 行目（20 px で ≤ 596 px＝W 1280 で左上の HP の箱に触�
   it('全部の形（HP 60・1・沈、残存 0〜18、隠れ 0〜18、次の波 0〜4:00・波なし・確定）で ≤ 596 px・「夜明け」なし', () => {
     const e0 = base();
     let max = 0;
-    for (const hp of [[60, 60, 60], [1, -1, 60], [-1, -1, 9]])
-      for (const n of [0, 9, 18])
-        for (const next of [0, 18.2, 240, NaN, -1]) {
-          const e = clone(e0, { control: 5, survivors: n, hiddenBoats: n, nextWaveS: next < 0 ? NaN : next, settled: next < 0 });
-          e.hp.set(hp);
-          const s = evacStatusLine(e);
-          max = Math.max(max, jaWidthPx(s, 20));
-          expect(jaWidthPx(s, 20), s).toBeLessThanOrEqual(EVAC_STATUS_MAX_PX);
-          expect(s).not.toContain('夜明け');
-        }
     expect(max).toBeGreaterThan(300); // v0.8.5 IP7 で残存・隠れた艇を 4 行目の任務の行へ移した（いちばん長い形 約 337 px。IP5 までは 500 px 超）
     const e = clone(e0, { control: 2, survivors: 18, hiddenBoats: 15, nextWaveS: 17.4 });
     e.hp.set([60, -1, 42.5]);
-    expect(evacStatusLine(e)).toBe('第3隊 HP 60・沈・43 ・ 次 0:18');
-    expect(evacStatusLine(clone(e, { nextWaveS: NaN }))).toBe('第3隊 HP 60・沈・43 ・ 波なし');
-    expect(evacStatusLine(clone(e, { settled: true }))).toBe('第3隊 HP 60・沈・43 ・ 確定');
-    // キー: 次の波の秒が変われば変わり、文に出ない値（座席の位置・IP7 から残存と隠れた艇）では変わらない
-    const k = evacStatusKey(e);
-    expect(evacStatusKey(clone(e, { survivors: 12, hiddenBoats: 3 }))).toBe(k);
-    expect(evacStatusKey(clone(e, { nextWaveS: 16.2 }))).not.toBe(k);
-    expect(evacStatusKey(clone(e, { nextWaveS: 17.1 }))).toBe(k);
-    expect(evacStatusKey(clone(e, { nearDx: 5 }))).toBe(k);
-    expect(Number.isSafeInteger(k)).toBe(true);
   });
 });
 
@@ -226,7 +206,6 @@ describe('昼の言い方（day_start の任務だけ。spec §10.3・r2 M9）',
 
 interface Seen {
   lines: Set<string>;
-  status: Set<string>;
   banners: string[];
   repassFrames: number;
   repassRingOk: boolean;
@@ -240,10 +219,9 @@ interface Seen {
 function hudRun(seed: number, hard: boolean, policy: EvacPolicy, maxS: number): Seen {
   const w: MiniWorld = miniWorld(seed, hard);
   const t = initEvacTelemetry(w);
-  const seen: Seen = { lines: new Set(), status: new Set(), banners: [], repassFrames: 0, repassRingOk: true, waveFrames: 0, events: new Set(), orderTouched: false, keySame: 0 };
+  const seen: Seen = { lines: new Set(), banners: [], repassFrames: 0, repassRingOk: true, waveFrames: 0, events: new Set(), orderTouched: false, keySame: 0 };
   let lastKey = NaN;
   let lastText = '';
-  let lastStatus = NaN;
   let lastAnn = t.annSeq;
   const m: EvacMirror = {
     begin: () => {},
@@ -270,9 +248,6 @@ function hudRun(seed: number, hard: boolean, policy: EvacPolicy, maxS: number): 
       lastKey = key;
       lastText = text;
       seen.lines.add(text);
-      const sk = evacStatusKey(t);
-      if (sk !== lastStatus) seen.status.add(evacStatusLine(t));
-      lastStatus = sk;
       if (t.annSeq !== lastAnn) {
         lastAnn = t.annSeq;
         if (t.annKind !== EVA_NONE) seen.banners.push(...evacBannerLines(t));
@@ -309,10 +284,6 @@ describe('小さな世界の夜の HUD（台本 seq・seq_shoot・stay。キー�
     for (const x of s.lines) allLines.add(x);
     for (const x of s.lines) {
       expect(jaWidthPx(x, 22), x).toBeLessThanOrEqual(EVAC_LINE_MAX_PX);
-      expect(x).not.toContain('夜明け');
-    }
-    for (const x of s.status) {
-      expect(jaWidthPx(x, 20), x).toBeLessThanOrEqual(EVAC_STATUS_MAX_PX);
       expect(x).not.toContain('夜明け');
     }
     for (const x of s.banners) expect(x).not.toContain('夜明け');

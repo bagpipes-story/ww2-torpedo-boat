@@ -5,7 +5,6 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { playableMissionIds } from '../src/config/campaign-data';
 import { gameData, getPrototypeMission } from '../src/config/game-data';
-import { SKILL_ORDER, panelLayout, skillColumnX, skillSlotY } from '../src/config/hud-layout-config';
 import { G_HIDDEN, G_UNDERWAY } from '../src/core/evac-data';
 import { evacNextSwitch, evacSettle } from '../src/core/evac-seat';
 import { createEvacTelemetry } from '../src/core/evac-telemetry';
@@ -15,26 +14,8 @@ import { miniWorld } from './evac-world-kit';
 
 const strip = (code: string): string => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
 const src = (p: string): string => strip(readFileSync(p, 'utf8'));
-const WIDTHS = [1280, 1344, 1560, 1584];
 
 describe('置き方（config/hud-layout-config）', () => {
-  it('識別の段に［切替］は has.switch かつ識別の無い時だけ。ほかの組（switch なし・false）は今の置き方と同じ（1 px も変わらない）', () => {
-    for (const W of WIDTHS)
-      for (const smoke of [false, true])
-        for (const identify of [false, true]) {
-          const before = panelLayout(W, { smoke, identify });
-          expect(panelLayout(W, { smoke, identify, switch: false })).toEqual(before);
-          const sw = panelLayout(W, { smoke, identify, switch: true });
-          if (identify) expect(sw).toEqual(before);
-          else {
-            expect(sw.skills.slice(0, -1)).toEqual(before.skills);
-            expect(sw.skills[sw.skills.length - 1]).toEqual({ kind: 'switch', label: '切替', x: skillColumnX(W), y: skillSlotY(3) });
-            expect({ ...sw, skills: before.skills }).toEqual(before);
-          }
-        }
-    expect(SKILL_ORDER).toEqual(['smoke', 'extinguish', 'lookout', 'identify']);
-    expect(skillSlotY(3)).toBe(404);
-  });
   it('evac の任務は jp_03 だけ（遊べる 8 任務と jp_03 の世界）。jp_03 の艇は煙幕なし・味方機なし＝識別の段は空き（V-E11）', () => {
     const ids = [...playableMissionIds(gameData, 'us_pt'), ...playableMissionIds(gameData, 'jp_hard'), 'jp_03'];
     for (const id of ids)

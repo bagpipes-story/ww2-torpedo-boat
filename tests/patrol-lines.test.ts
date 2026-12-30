@@ -11,8 +11,8 @@ import { strikeFallJa, strikeOrbitJa, strikeRunJa } from '../src/ui/dawn-lines';
 import {
   MISSION_ADRIFT, MISSION_CALL, MISSION_NORMAL, MISSION_PATROL, MISSION_PATROL_ATTACK, MISSION_PATROL_PASS, MISSION_PATROL_RESULT, MISSION_STRIKE, MISSION_STRIKE_REST, missionMode,
 } from '../src/ui/mission-mode';
-import {
-  PATROL_STATUS_DAWN, PATROL_STATUS_HIDDEN, PATROL_STATUS_HULL, PATROL_STATUS_RADAR, PATROL_STATUS_SORTIE, PATROL_STATUS_WAKE, patrolLine, patrolModeOf, patrolStatusLine, patrolStatusOf,
+import { 
+  patrolLine, patrolModeOf, patrolStatusOf,
 } from '../src/ui/patrol-lines';
 import { PERSON_DENYLIST, RANK_RE } from './person-denylist';
 import { DT, driveUntil, makeKit } from './patrol-world-kit';
@@ -116,51 +116,6 @@ describe('優先順（STRIKE > 31 > 32 > 33 > CALL > 34。R6: 夜の爆弾の落
   });
 });
 
-describe('3 行目（空からの見え方。spec §D.3・R4）', () => {
-  const status = (o: Partial<PatrolTelemetry>, band: SpeedStep, dawnRaid?: boolean): [number, string, boolean] => {
-    const p = { ...P0, ...o };
-    const s = patrolStatusOf(p, band, dawnRaid);
-    if (s < 0) return [s, '', false];
-    const l = patrolStatusLine(p, s);
-    return [s, l.text, l.warn];
-  };
-  it('出撃中 > レーダー（レーダーの前と、レーダーの捜索）> 帯。OFF（夜明けの後など）は今の 3 行目', () => {
-    expect(status({ phase: PA_SORTIE }, 'full')).toEqual([PATROL_STATUS_SORTIE, '発見された ・ 全速で走り 投下で転舵', true]);
-    // v0.6.7 実機 1 回目: 「（止まっても）」は 2 行目の「止まっても見つかる」と被るので消した
-    expect(status({ phase: PA_HUNT, passes: 0 }, 'stop')).toEqual([PATROL_STATUS_RADAR, '空から ・ レーダーで見えている', true]);
-    expect(status({ phase: PA_PASS, radar: true }, 'stop')).toEqual([PATROL_STATUS_RADAR, '空から ・ レーダーで見えている', true]);
-    expect(status({ phase: PA_PASS }, 'full')).toEqual([PATROL_STATUS_WAKE, '空から ・ 航跡は 4200 m で見える', true]);
-    expect(status({ phase: PA_HUNT }, 'cruise')).toEqual([PATROL_STATUS_WAKE, '空から ・ 航跡は 4200 m で見える', true]);
-    expect(status({ phase: PA_ORBIT }, 'silent')).toEqual([PATROL_STATUS_HULL, '空から ・ 動く船体は 900 m で見える', false]);
-    expect(status({ phase: PA_LEAVE }, 'stop')).toEqual([PATROL_STATUS_HIDDEN, '空から ・ 止まっていて見えない', false]);
-    expect(status({ phase: PA_OFF }, 'stop')[0]).toBe(-1);
-  });
-  it('夜明けの後（OFF）は空襲があれば「夜明けの空襲（止まっても見える）」、空襲の無い OFF（沈没・?debug&nostrike）は今の 3 行目（レビュー ai・ux:ux-3）', () => {
-    for (const band of ['stop', 'silent', 'cruise', 'full'] as SpeedStep[]) {
-      expect(status({ phase: PA_OFF }, band, true)).toEqual([PATROL_STATUS_DAWN, '空から ・ 夜明けの空襲（止まっても見える）', true]);
-      expect(status({ phase: PA_OFF }, band, false)[0]).toBe(-1);
-    }
-    // 夜明けの前の段は dawnRaid に関わらず今の状態
-    expect(status({ phase: PA_PASS }, 'full', true)[0]).toBe(PATROL_STATUS_WAKE);
-  });
-  it('出撃の機が爆弾を落とし切って去る間（脅威 REST）は帯の状態（2 行目「敵機 去る」の下で「全速で走り」と言わない。レビュー ux:ux-4）', () => {
-    expect(status({ phase: PA_SORTIE, threat: AS_T_REST }, 'full')).toEqual([PATROL_STATUS_WAKE, '空から ・ 航跡は 4200 m で見える', true]);
-    expect(status({ phase: PA_SORTIE, threat: AS_T_REST }, 'stop')).toEqual([PATROL_STATUS_HIDDEN, '空から ・ 止まっていて見えない', false]);
-    for (const th of [AS_T_NONE, AS_T_INBOUND, AS_T_ORBIT, AS_T_RUN, AS_T_FALLING]) expect(status({ phase: PA_SORTIE, threat: th }, 'stop')[0]).toBe(PATROL_STATUS_SORTIE);
-  });
-  it('レーダーの前とレーダーの捜索では、止まっていても 3 行目が「見えない」と言わない（2 行目「止まっても見つかる」と食い違わない。F7）', () => {
-    for (const o of [{ phase: PA_HUNT, passes: 0 }, { phase: PA_PASS, radar: true }] as Partial<PatrolTelemetry>[]) {
-      for (const band of ['stop', 'silent', 'cruise', 'full'] as SpeedStep[]) expect(status(o, band)[1]).not.toContain('見えない');
-    }
-  });
-  it('3 行目の文は 20 px で 2 行目の上限の内・人物名なし', () => {
-    for (const s of [PATROL_STATUS_SORTIE, PATROL_STATUS_RADAR, PATROL_STATUS_WAKE, PATROL_STATUS_HULL, PATROL_STATUS_HIDDEN, PATROL_STATUS_DAWN]) {
-      const l = patrolStatusLine(P0, s).text;
-      expect(textWidthPx(l, 20)).toBeLessThanOrEqual(LINE2_MAX_PX);
-      for (const name of PERSON_DENYLIST) expect(l).not.toContain(name);
-    }
-  });
-});
 
 describe('本物の門番と夜の出撃で回した jp_02 の夜（seed 11・HUD どおり。systems/patrol-air-step）', () => {
   it('3 秒にレーダーの捜索、約 11.8 秒に「レーダーで発見！」、6 発の「爆弾投下！」、止まると「見つけられずに去る」、目の発見 0（v0.6.7 実機 1 回目の 4,200 m・1 機 3 発）', () => {

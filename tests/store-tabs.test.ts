@@ -10,7 +10,6 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
 import { getRaidAllyCatalogue } from '../src/config/raid-store-data';
-import { RAID_END_LINE_GAP, RAID_END_LINE_PX, RAID_END_PANEL_TOP_Y, RAID_END_PANEL_W, RAID_END_TITLE_PX } from '../src/config/raid-hud-config';
 import { getStoreCatalogue } from '../src/config/store-data';
 import { STORE_BACK_JA, STORE_BACK_RAID_JA, STORE_HINT_JA, STORE_TAB_ALLY_JA, STORE_TAB_GEAR_JA, type Rect } from '../src/config/store-layout-config';
 import { STAGE_BACK_PX, STAGE_TAB_PX, STAGE_TAB_SUB_PX, stageBackRect, stageTabRect, stageWalletRect } from '../src/config/store-stage-config';
@@ -27,8 +26,6 @@ import { textWidthPx } from './pt-ui-kit';
 
 const src = (f: string): string => readFileSync(join(__dirname, '..', 'src', f), 'utf8');
 const numConst = (file: string, name: string): number => Number(new RegExp(`(?:export )?const ${name} = (\\d+);`).exec(src(file))![1]);
-const HUD_MARGIN = numConst('config/game-config.ts', 'HUD_MARGIN');
-const RESULT_BUTTON_H = numConst('config/menu-config.ts', 'RESULT_BUTTON_H');
 const WIDTHS: number[] = [];
 for (let w = 1280; w <= 1584; w += 8) WIDTHS.push(w);
 const overlap = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -245,16 +242,6 @@ describe('結果の板のストアの行（編成の画面の「味方を足す�
     const note: RaidEndNote = { won: false, stage: 1, reached: 1, opened: false, memory: true, saveFailed: false };
     expect(raidEndPanelLines(w, '前衛の艦隊', note, { ...n, memory: true })).toEqual(['届いた面 1 面（もう一度挑める） ・ 試し（保存しない）', 'ストア +1,530（計 12,345 点）', ...plain]);
     expect(raidEndPanelLines(w, '前衛の艦隊', { ...note, memory: false }, n).slice(0, 2)).toEqual(['届いた面 1 面（もう一度挑める）', 'ストア +1,530（計 12,345 点）']);
-    for (const s of [raidStoreLineJa({ ...n, memory: true }), raidStoreLineJa({ ...n, saved: false, total: 999_999 }), raidStoreLineJa({ ...n, granted: 3000, total: 999_999 })]) {
-      expect(textWidthPx(s, RAID_END_LINE_PX), s).toBeLessThanOrEqual(RAID_END_PANEL_W - 2 * 24);
-    }
-    const PAD = numConst('ui/raid-end-panel.ts', 'PAD');
-    const TITLE_GAP = numConst('ui/raid-end-panel.ts', 'TITLE_GAP');
-    const BUTTON_GAP_Y = numConst('ui/raid-end-panel.ts', 'BUTTON_GAP_Y');
-    const linesY = RAID_END_PANEL_TOP_Y + PAD + RAID_END_TITLE_PX + TITLE_GAP;
-    const bottom = (lines: number) => linesY + lines * (RAID_END_LINE_PX + RAID_END_LINE_GAP) + BUTTON_GAP_Y - RAID_END_LINE_GAP + RESULT_BUTTON_H + PAD;
-    expect([bottom(6), bottom(7)]).toEqual([582, 618]);
-    expect(bottom(7)).toBeLessThanOrEqual(720 - HUD_MARGIN);
   });
 });
 

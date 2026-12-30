@@ -3,13 +3,13 @@
 // キーが変わる ⇔ 文が変わる（landingKey・landingEventKey は文に出る値だけを持つ）。ほかの任務の文とキーは tests/landing-neutral と既存の行のテストのまま。
 import { describe, expect, it } from 'vitest';
 import { CONVOY_EVENT_SHOW_MS } from '../src/config/convoy-config';
-import { HOME_COLOR_TEXT, HUD_CLOCK_MAX_W_PX, HUD_COLOR_STRONG, HUD_COLOR_WARN } from '../src/config/hud-text-config';
+import { HOME_COLOR_TEXT, HUD_COLOR_STRONG, HUD_COLOR_WARN } from '../src/config/hud-text-config';
 import { LANDING_EVENT_SHOW_MS } from '../src/config/landing-config';
 import { DAWN_AIR_ENEMY, createDawnTelemetry } from '../src/core/dawn-air';
-import { LD_DONE, LD_SUNK, LD_UNLOADING, LE_CALM, LE_DONE, LE_DUD, LE_ENGAGED, LE_HIT, LE_HURRIED, LE_MISS, LE_SUNK, LE_SUNK_DONE, type LandingTelemetry } from '../src/core/landing';
+import { LD_DONE, LD_SUNK, LE_CALM, LE_DONE, LE_DUD, LE_ENGAGED, LE_HIT, LE_HURRIED, LE_MISS, LE_SUNK, LE_SUNK_DONE, type LandingTelemetry } from '../src/core/landing';
 import { CALL_DAWN, CALL_FUEL, CALL_SUNK } from '../src/core/mission-flow';
 import { PT_GUN_EV_CREW, PT_GUN_EV_SUPPRESS } from '../src/core/pt-damage';
-import { LANDING_PASS_TAIL_JA, LANDING_WAIT_JA, landingClockKey, landingClockLine, landingLine, landingNormalLine } from '../src/ui/landing-lines';
+import { LANDING_PASS_TAIL_JA, LANDING_WAIT_JA, landingLine, landingNormalLine } from '../src/ui/landing-lines';
 import {
   MISSION_CALL, MISSION_LANDING_EVENT, MISSION_LANDING_FIRE_LINE, MISSION_LANDING_THREAT, MISSION_PT, MISSION_PT_GUN_EVENT, MISSION_PT_PASS, MISSION_WAITING, MODE_FLAG_LANDING_EVENT, MODE_FLAG_PT_GUN_EVENT,
 } from '../src/ui/mission-mode';
@@ -131,19 +131,6 @@ describe('揚陸の 2 行目の文（spec §5.2）', () => {
     }
   });
 
-  it('右上の揚陸の時計（spec §5.3）: 揚陸中・揚陸完了・揚陸の前に沈んだ・完了の後に沈んだ（20 px・184 px の内）。キーは表示の秒と段階が変わったときだけ変わる', () => {
-    const c = (o: Partial<LandingTelemetry>) => landingClockLine({ ...L0, ...o });
-    expect(c({ leftS: 139.2 })).toEqual({ text: '揚陸 あと 140 秒', color: HUD_COLOR_STRONG });
-    expect(c({ leftS: 0.2 })).toEqual({ text: '揚陸 あと 1 秒', color: HUD_COLOR_STRONG });
-    expect(c({ phase: LD_DONE, resolved: true, leftS: 0 })).toEqual({ text: '揚陸完了', color: HOME_COLOR_TEXT });
-    expect(c({ phase: LD_SUNK, resolved: true, leftS: 0 })).toEqual({ text: '輸送船 沈没', color: HUD_COLOR_WARN });
-    expect(c({ phase: LD_DONE, resolved: true, sunkAfterDone: true, leftS: 0 })).toEqual({ text: '揚陸完了（沈没）', color: HOME_COLOR_TEXT });
-    for (const o of [{ leftS: 255 }, { phase: LD_DONE }, { phase: LD_SUNK }, { phase: LD_DONE, sunkAfterDone: true }]) expect(textWidthPx(c(o).text, 20), c(o).text).toBeLessThanOrEqual(HUD_CLOCK_MAX_W_PX);
-    const k = (o: Partial<LandingTelemetry>) => landingClockKey({ ...L0, ...o });
-    expect(k({ leftS: 139.2 })).toBe(k({ leftS: 139.9 }));
-    expect(k({ leftS: 139.2 })).not.toBe(k({ leftS: 138.9 }));
-    expect(new Set([k({ phase: LD_UNLOADING, leftS: 0 }), k({ phase: LD_DONE }), k({ phase: LD_SUNK }), k({ phase: LD_DONE, sunkAfterDone: true })]).size).toBe(4);
-  });
 });
 
 describe('R14 の行（S6a-fix）', () => {

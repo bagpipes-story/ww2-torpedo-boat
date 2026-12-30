@@ -15,7 +15,6 @@ import { getBriefingRecord, missionAchieveJa } from '../src/config/briefing-data
 import { getMenuEntries, playableMissionIds } from '../src/config/campaign-data';
 import { gameData } from '../src/config/game-data';
 import { hasHardVariant } from '../src/config/mission-data';
-import { HUD_CUSTOM_BADGE_JA, HUD_HIST_CUSTOM_BADGE_JA, RESULT_CUSTOM_TAG_JA } from '../src/config/store-layout-config';
 import { BIT_HARD_HIST_DEFAULT, MASK_HIST_DEFAULT, achievedVariantBit } from '../src/core/achieved-record';
 import { sortieAchieved } from '../src/core/store';
 import { achievedMarkJa, titleMark } from '../src/ui/achieved-texts';
@@ -149,7 +148,6 @@ describe('配線（ソース）', () => {
     expect(ms.split('\n').length).toBeLessThanOrEqual(301);
   });
   it('HUD の印: 史実モードのカスタムは 1 つの文「［史実・カスタム］」。史実だけ・カスタムだけは今の文', () => {
-    expect([HUD_HIST_CUSTOM_BADGE_JA, HUD_CUSTOM_BADGE_JA]).toEqual(['［史実・カスタム］', '［カスタム］']);
     expect(src('config/ui-config.ts')).toContain("export const HUD_HIST_BADGE_JA = '［史実］';");
     const hs = src('scenes/hud-scene.ts');
     // v0.11.0 S3a: 英語は pick で i18n/en/hud の HUD_BADGE_EN（日本語の側は同じ定数）

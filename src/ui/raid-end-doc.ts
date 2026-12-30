@@ -1,5 +1,7 @@
 // 殴り込みの夜の終わりの文書（v0.13.20。純粋・Phaser なし。tests/raid-end-doc）: 題と行（ui/raid-lines の raidEndTitle・raidEndPanelLines。日本語も英語も）を、区切りの所で「切るだけ」＝字は足さない・落とさない
 // （任務の結果の ui/result-doc と同じ考え）。題 → 大きい語と理由、最後の行 → 上の 1 行（面・方針・秒）、数の行の先頭 → 升、残り → 左の列の行。
+import { textEm } from './line-split';
+
 /** 数の升: 題・数・分母（無ければ ''）・単位・下の注（括弧の中） */
 export interface RaidEndTile { readonly label: string; readonly value: string; readonly of: string; readonly unit: string; readonly note: string }
 export interface RaidEndDoc {
@@ -28,6 +30,13 @@ export function raidEndTile(s: string): RaidEndTile {
   const rest = m[4]!;
   const cut = rest.search(/[（(]/);
   return { label: m[1]!, value: m[2]!, of: m[3] ?? '', unit: (cut < 0 ? rest : rest.slice(0, cut)).trim(), note: cut < 0 ? '' : rest.slice(cut).trim() };
+}
+
+/** 注が升の幅 maxEm（字の高さの倍）を越えれば、区切り（・ か , ）の後で 2 段に（字は同じ） */
+export function raidEndNoteRows(note: string, maxEm: number): string {
+  if (textEm(note) <= maxEm) return note;
+  const m = /^(.*?(?:・|, ?))(.+)$/.exec(note);
+  return m ? `${m[1]!.trimEnd()}\n${m[2]!}` : note;
 }
 
 /** hasNote・hasStore: 行の頭に、面の進みとストアの行があるか */

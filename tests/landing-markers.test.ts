@@ -6,19 +6,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
-import {
-  LANDING_CARET_DY_PX, LANDING_CARET_LABEL, LANDING_CARET_LABEL_DY_PX, LANDING_RUNNER_MARKER_LABEL, LANDING_SHIP_MARKER_LABEL,
-} from '../src/config/landing-config';
-import { MARKER_LABEL_HALF, MARKER_PX } from '../src/config/hud-layout-config';
 import { PT_SHELL_POOL_SIZE } from '../src/config/pt-config';
-import { createLanding, createLandingTelemetry, createLandingWakes, hitLanding, LD_DONE, type LandingTelemetry } from '../src/core/landing';
+import { createLanding, createLandingTelemetry, createLandingWakes, hitLanding, LD_DONE } from '../src/core/landing';
 import { createPtSection, hudThreatIndex, PT_ALERT, PT_PATROL } from '../src/core/pt-boats';
 import { createPtTorpedoState } from '../src/core/pt-torpedo';
 import { degToRad } from '../src/core/units';
 import { initLandingTelemetry, refreshLandingTelemetry, type LandingTelemetryWorld } from '../src/systems/landing-telemetry';
 import { buildWorldSetup } from '../src/systems/world-setup';
 import { landingCaretFits, landingCaretRects, landingCaretShown, landingRunnerMarkerShown, landingShipMarkerShown } from '../src/ui/landing-markers';
-import { textWidthPx } from './pt-ui-kit';
 
 const S04 = buildWorldSetup(gameData, 'jp_04');
 const LD = S04.landing!;
@@ -166,15 +161,6 @@ describe('出す・出さないの決まり（ui/landing-markers）', () => {
     expect(fits(174, 546)).toBe(true); // 舵輪の上は ▼ のまま
     expect(fits(1100, 650)).toBe(true);
     expect([fits(-1, 400), fits(1561, 400), fits(600, 721)]).toEqual([false, false, false]);
-  });
-  it('ラベル: 「輸送 9900 m」「雷撃 9900 m」は 18 px で端の印の上限（MARKER_LABEL_HALF × 2 = 112）の内（「輸送船 9900 m」は入らない）、▼ の「雷撃」は 36 px', () => {
-    expect(MARKER_PX).toBe(18);
-    for (const p of [LANDING_SHIP_MARKER_LABEL, LANDING_RUNNER_MARKER_LABEL]) expect(textWidthPx(`${p} 9900 m`, MARKER_PX), p).toBeLessThanOrEqual(MARKER_LABEL_HALF * 2);
-    expect(textWidthPx('輸送船 9900 m', MARKER_PX)).toBeGreaterThan(MARKER_LABEL_HALF * 2);
-    expect(textWidthPx(LANDING_CARET_LABEL, MARKER_PX)).toBe(36);
-    // ▼（18 px の三角＋縁 2）の下端は PT の中心より上、字の下端は ▼ の上端より上
-    expect(LANDING_CARET_DY_PX - (MARKER_PX + 2) / 2).toBeGreaterThan(0);
-    expect(LANDING_CARET_LABEL_DY_PX).toBeGreaterThanOrEqual(LANDING_CARET_DY_PX + (MARKER_PX + 2) / 2);
   });
 });
 

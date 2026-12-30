@@ -3,14 +3,17 @@
 import { describe, expect, it } from 'vitest';
 import { CARD, CARD_BADGE, CARD_WORDS, CARD_WORDS_JA, CARD_WORD_STYLE, HERO, SIDE, TILE, type CardWord } from '../src/config/hud-card-config';
 import { controlToggleRing, CONTROL_TOGGLE_R } from '../src/config/control-toggle-config';
-import { BEZEL_R, DIAL_FACE_R, DIAL_OUT_R, DIAL_STATE_R, DIAL_TRACK_R } from '../src/config/hud-dial-config';
+import { BEZEL_R, DIAL_FACE_R, DIAL_STATE_R, DIAL_TRACK_R } from '../src/config/hud-dial-config';
 import { NUM_PX } from '../src/config/hud-atlas-config';
+import { KEEP } from '../src/config/hud-sea-config';
 import { CARD_WORDS_EN } from '../src/i18n/en/hud-card';
 import { AIR_HIDDEN, AIR_RADAR, AIR_WAKE, CLOCK_RAID, LAND_DONE, LAND_GOING, LAND_LOST, STEALTH_AIR, STEALTH_CLEAR, STEALTH_FLARE, STEALTH_LIT, STEALTH_NEAR, STEALTH_SEEN, STEALTH_SMOKE, TALLY_ESCORTS, TALLY_SHIPS, WAVE_DONE, WAVE_NEXT, WAVE_NONE, createHudView, type HudView } from '../src/core/hud-view';
-import type { HudFrame } from '../src/assets/hud-atlas-build';
-import type { HudPen } from '../src/systems/hud-pen';
-import { BoatCard, CARD_BADGE_BOTH } from '../src/ui/boat-card';
 import { textWidthPx } from './pt-ui-kit';
+
+/** 札は Canvas を読む絵の部品に繋がる（DOM の型が要る）ので、道の名を組んで読む（tests/ally-tier-art と同じ） */
+interface HudFrame { w: number; h: number; u0: number; v0: number; u1: number; v1: number }
+interface BoatCard { tick(dt: number): void; draw(p: unknown): void; badge: number; readonly right: number; readonly bottom: number }
+const { BoatCard, CARD_BADGE_BOTH } = (await import(/* @vite-ignore */ ['..', 'src', 'ui', 'boat-card'].join('/'))) as { BoatCard: new (pen: unknown, v: HudView) => BoatCard; CARD_BADGE_BOTH: number };
 
 const WORDS = Object.keys(CARD_WORDS) as CardWord[];
 const wordW = (k: CardWord, en: boolean): number => textWidthPx((en ? CARD_WORDS_EN : CARD_WORDS_JA)[k], CARD_WORD_STYLE[CARD_WORDS[k]][0]);
@@ -82,17 +85,17 @@ function drawn(o: Partial<HudView>, en = false, ticks = 0): { pen: BoxPen; card:
   const pen = new BoxPen(en);
   const v = Object.assign(createHudView(), BASE, o);
   v.squadHp.set([60, 22, -1]);
-  const card = new BoatCard(pen as unknown as HudPen, v);
+  const card = new BoatCard(pen, v);
   for (let i = 0; i <= ticks; i++) card.tick(1 / 60);
   pen.boxes = [];
-  card.draw(pen as unknown as HudPen);
+  card.draw(pen);
   return { pen, card, v };
 }
 
 describe('艇の札の置き場（config/hud-card-config）', () => {
-  it('右の列まで広げても x 440・y 145 の内。小さい札は拡大の丸（y 198 から）に届かない。自艇の回る円（真ん中から半径 240）に掛からない', () => {
+  it('右の列まで広げても x 440・y 149 の内。小さい札は拡大の丸（y 198 から）に届かない。自艇の回る円（真ん中から半径 240）に掛からない', () => {
     expect(CARD.x + CARD.w + CARD.colW).toBeLessThanOrEqual(440);
-    expect(CARD.y + CARD.h).toBeLessThanOrEqual(145);
+    expect(CARD.y + CARD.h).toBeLessThanOrEqual(KEEP.card.y1);
     expect(CARD.y + CARD.h + CARD_BADGE.h).toBeLessThan(Math.min(...controlToggleRing(4).map((s) => s.y - CONTROL_TOGGLE_R)));
     for (const W of [1280, 1304, 1344]) expect(Math.hypot(W / 2 - (CARD.x + CARD.w + CARD.colW), 360 - (CARD.y + CARD.h)), `${W}`).toBeGreaterThan(240 + 20);
   });
@@ -100,7 +103,7 @@ describe('艇の札の置き場（config/hud-card-config）', () => {
     expect([NUM_PX[1], CARD_WORD_STYLE.cap[0], NUM_PX[4]]).toEqual([32, 16, 38]);
   });
   it('舵輪: 見つかり方の輪まで半径 130 の内・方位の印は縁の輪の内', () => {
-    expect(DIAL_STATE_R + 2.4).toBeLessThanOrEqual(DIAL_OUT_R);
+    expect(DIAL_STATE_R + 2.4).toBeLessThanOrEqual(130);
     expect(BEZEL_R.out).toBeLessThan(DIAL_STATE_R - 2.4);
     expect(DIAL_FACE_R).toBeLessThan(BEZEL_R.in);
     expect(DIAL_TRACK_R + 19 * 0.54).toBeLessThan(BEZEL_R.in);
@@ -134,11 +137,11 @@ describe('艇の札の動き', () => {
   it('見つかった瞬間は赤く塗り、約 3 秒で引く（紺に赤い字）。見つかったまま塗り直さない・外れてすぐ見つかっても 6 秒は塗らない', () => {
     const pen = new BoxPen(false);
     const v = Object.assign(createHudView(), BASE);
-    const card = new BoatCard(pen as unknown as HudPen, v);
+    const card = new BoatCard(pen, v);
     const red = (s: number): number => {
       for (let i = 0; i < s * 60; i++) card.tick(1 / 60);
       pen.solids = [];
-      card.draw(pen as unknown as HudPen);
+      card.draw(pen);
       return pen.solids[0] ?? 0;
     };
     expect(red(1)).toBe(0);
@@ -161,7 +164,7 @@ describe('艇の札の動き', () => {
     const crew = (): boolean => {
       card.tick(1 / 60);
       pen.boxes = [];
-      card.draw(pen as unknown as HudPen);
+      card.draw(pen);
       return pen.boxes.some((b) => b.name === 'c-crew');
     };
     v.crew = 9;

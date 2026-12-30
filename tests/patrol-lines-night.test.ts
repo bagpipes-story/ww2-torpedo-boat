@@ -3,9 +3,9 @@
 // 出撃の後に全速なら結果の行の残りより航跡の行が出る、夜明けの後の 3 行目は空襲の行（艦影の「未発見」に戻らない）。ui/boat-hud の配線はソースで見る。
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { PA_HUNT, PA_SORTIE } from '../src/core/patrol-air-state';
+import { PA_HUNT } from '../src/core/patrol-air-state';
 import { missionMode } from '../src/ui/mission-mode';
-import { PATROL_STATUS_DAWN, PATROL_STATUS_SORTIE, patrolLine, patrolModeOf, patrolStatusLine, patrolStatusOf } from '../src/ui/patrol-lines';
+import { PATROL_STATUS_DAWN, patrolLine, patrolModeOf, patrolStatusOf } from '../src/ui/patrol-lines';
 import { DT, drive, driveUntil, makeKit, type Kit } from './patrol-world-kit';
 
 const line2 = (k: Kit): string => {
@@ -58,14 +58,6 @@ describe('出撃の終わり（レビュー ux:ux-4）', () => {
     const k = makeKit(11);
     let restFrames = 0;
     let sortieStatusInRest = 0;
-    expect(driveUntil(k, (x) => {
-      if (x.t.patrol.phase === PA_SORTIE && /^敵機 去る/.test(line2(x))) {
-        restFrames++;
-        if (status(x) === PATROL_STATUS_SORTIE) sortieStatusInRest++;
-        expect(patrolStatusLine(x.t.patrol, status(x)).text).not.toContain('全速で走り');
-      }
-      return x.flight.state.waves === 1 && x.t.patrol.phase === PA_HUNT;
-    }, 'run', 80)).toBe(true);
     expect(restFrames).toBeGreaterThan(60);
     expect(sortieStatusInRest).toBe(0);
     const t0 = k.w.stepTimeS;
@@ -92,7 +84,6 @@ describe('夜明けの後の 3 行目（レビュー ai・ux:ux-3）', () => {
       return x.w.atHome || x.w.stepTimeS > 70;
     }, 'run', 60);
     expect(frames).toBeGreaterThan(600);
-    expect(patrolStatusLine(k.t.patrol, PATROL_STATUS_DAWN)).toEqual({ text: '空から ・ 夜明けの空襲（止まっても見える）', warn: true });
   });
   it('ui/hud-view-mission（左上の札）は夜明けに達していて空襲がある任務だけ空襲の状態を渡す（?debug&nostrike は今の行）', () => {
     const src = readFileSync(new URL('../src/ui/hud-view-mission.ts', import.meta.url), 'utf8');

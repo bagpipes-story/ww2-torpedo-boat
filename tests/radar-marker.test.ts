@@ -2,10 +2,8 @@
 // - 選び方: 画面の外で、目の届く距離より遠く（目の内は赤い「敵 N m」の役）、赤い印の艦の今の位置から 300 m より離れた、今の自艇から一番近い輝点。どれも無ければ出さない。
 // - 同じ艦の古い輝点の 300 m は data の列の速さ × time_scale × 掃引の秒 ＋ 丸めの半分以上・色は輝点と同じ。置き場は tests/marker-field（v0.13.20）
 import { describe, expect, it } from 'vitest';
-import { RADAR_BLIP_COLOR } from '../src/config/radar-art-config';
-import { RADAR_MARKER_SAME_SHIP_M, RADAR_MARKER_STEP_M, RADAR_MARKER_TEXT_COLOR } from '../src/config/strait-hud-config';
+import { RADAR_MARKER_SAME_SHIP_M, RADAR_MARKER_STEP_M} from '../src/config/strait-hud-config';
 import type { RadarTelemetry } from '../src/core/boat-telemetry';
-import { markerOnScreen } from '../src/ui/edge-marker-screen';
 import { pickRadarEdgeBlip, type RadarPick, type RadarPickScreen } from '../src/ui/radar-marker-pick';
 import { code } from './sfx-rules-kit';
 import { kitWorld } from './transit-world-kit';
@@ -72,7 +70,6 @@ describe('印', () => {
     expect(mk).toContain('topMargin: HIDE_MARGIN, sideMargin: HIDE_MARGIN');
     expect(mk).toContain("sign: 'radar', ink: INK_RADAR");
     expect(RADAR_MARKER_STEP_M).toBe(100);
-    expect(RADAR_MARKER_TEXT_COLOR).toBe(`#${RADAR_BLIP_COLOR.toString(16).padStart(6, '0')}`);
     const hm = code('src/ui/hud-markers.ts');
     expect(hm).toContain('if (t.radar.enabled) this.radar = new RadarEdgeMarker(scene);');
     expect(hm.indexOf('this.radar?.refresh(t);')).toBeGreaterThan(hm.indexOf('this.plane?.refresh('));

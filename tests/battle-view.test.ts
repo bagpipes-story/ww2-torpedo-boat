@@ -2,7 +2,7 @@
 // systems/battle-view・view-marks は game-config（DOM）を読むので、動きは scripts/headless/view-taps.mjs（本当の押し）で見る。ここは純粋な関数とソース。
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { panelLeftX } from '../src/config/hud-layout-config';
+import { padsLeftX } from '../src/config/hud-dial-config';
 import { SEA_CELL_MIN_PX, SEA_SURFACE_STEP_M } from '../src/config/sea-art-config';
 import { seaStepM } from '../src/systems/sea-grid';
 import { VIEW_LABEL_MAX_ZOOM, VIEW_LABEL_MIN_ZOOM, VIEW_PANO_BOTTOM, VIEW_PANO_LEFT, VIEW_PANO_TOP, VIEW_ZOOM, VIEW_ZOOM_LONG, panoFrame, viewLabelScale, viewRingFade } from '../src/config/view-config';
@@ -30,7 +30,7 @@ describe('全景の収め方（panoFrame）', () => {
       const f = panoFrame(bw, bh, W, H);
       const x = (m: number): number => W / 2 + (m - f.x) * f.zoom;
       const y = (m: number): number => H / 2 + (m - f.y) * f.zoom;
-      const right = panelLeftX(W) - 8;
+      const right = padsLeftX(W) - 8;
       expect(x(0)).toBeGreaterThanOrEqual(VIEW_PANO_LEFT - 1e-6);
       expect(x(bw)).toBeLessThanOrEqual(right + 1e-6);
       expect(y(0)).toBeGreaterThanOrEqual(VIEW_PANO_TOP - 1e-6);

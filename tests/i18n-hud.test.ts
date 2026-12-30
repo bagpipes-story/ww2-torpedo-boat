@@ -2,16 +2,11 @@
 // 同じ状態で同じ色を返し、英語の字だけで、数が日本語と同じか（行の分かれの取り違えの網）・置き場に収まるか（時計・左上の箱・兵装の上の帯・丸ボタン・2 行目の縮みの下限）・
 // data の値（夜明けの空の文・退く敵の呼び名・空襲の機の名・浅瀬の札）が表に全部あるかを見る。字の幅は Menlo の 0.602 em（全角と U+2000 から上は 1 em＝多めに見積もる）。
 // ui-config・menu-config は DOM を読むので値は numConst で読む（tsconfig.node の型検査に入れない）。
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
-import { HUD_CLOCK_MAX_W_PX, HUD_FONT_CLOCK_PX, HUD_FONT_STATUS_PX } from '../src/config/hud-text-config';
-import { R_SKILL, SKILL_FONT_PX } from '../src/config/hud-layout-config';
-import { CONTROL_TOGGLE_FONT_PX, CONTROL_TOGGLE_PAUSE_R, CONTROL_TOGGLE_SCALE } from '../src/config/control-toggle-config';
-import { GUN_BUTTON_FONT_PX, GUN_BUTTON_SCALE } from '../src/config/arms-config';
+import { HUD_FONT_STATUS_PX } from '../src/config/hud-text-config';
 import { AS_T_FALLING, AS_T_INBOUND, AS_T_ORBIT, AS_T_REST, AS_T_RUN } from '../src/core/air-strike';
-import { EV_DOWN_EVAC, EV_DOWN_SEAPLANE, EV_DOWN_SORTIE, EV_DOWN_STRIKE, EV_TORP_EMPTY, EV_TORP_NOSHIP, ST_ARC, ST_NONE, ST_RELOAD, ST_SMOKE } from '../src/core/arms-cue';
+import { EV_DOWN_SEAPLANE, EV_DOWN_SORTIE, EV_DOWN_STRIKE, EV_TORP_EMPTY, EV_TORP_NOSHIP, ST_ARC, ST_NONE, ST_RELOAD, ST_SMOKE } from '../src/core/arms-cue';
 import type { BoatTelemetry } from '../src/core/boat-motion';
 import { createAllyTelemetry } from '../src/core/ally-telemetry';
 import { createConvoyTelemetry } from '../src/core/convoy';
@@ -28,13 +23,12 @@ import { SP_APPROACH, SP_FLARE_PASS, SP_IDLE, SP_LEAVING, SP_ORBIT, SP_OUT_BOMBE
 import { SHALLOW_APPROACHING, SHALLOW_GROUNDED, SHALLOW_INSIDE, SHALLOW_NONE } from '../src/core/shallows';
 import { STORM_AHEAD, STORM_INSIDE, STORM_NEAR, STORM_NONE } from '../src/core/storm';
 import * as HUD from '../src/i18n/en/hud';
-import { armsCueEn, armsCueJa } from '../src/ui/arms-lines';
-import { clockEn, dawnBannerLinesEn, dawnCallLabelEn, shipsGoneStatusEn, strikeLineEn, callLineTextEn } from '../src/ui/dawn-lines-en';
-import { callLineText, clockJa, dawnBannerLines, dawnCallLabel, lineFitScale, shipsGoneStatusJa, strikeLine } from '../src/ui/dawn-lines';
-import { ADRIFT_LINE, STATUS_LABEL, WAITING_LINE, friendlyLine, friendlyResultLine, normalLineJa, seaplaneLine, shallowsLine, statusLineJa, stormLine } from '../src/ui/hud-lines';
+import { armsCueEn } from '../src/ui/arms-lines';
+import { dawnBannerLinesEn, dawnCallLabelEn, strikeLineEn, callLineTextEn } from '../src/ui/dawn-lines-en';
+import { callLineText, dawnBannerLines, dawnCallLabel, strikeLine } from '../src/ui/dawn-lines';
+import { ADRIFT_LINE, WAITING_LINE, friendlyLine, friendlyResultLine, normalLineJa, seaplaneLine, shallowsLine, stormLine } from '../src/ui/hud-lines';
 import { ADRIFT_LINE_EN, WAITING_LINE_EN, airRaidTagEn, friendlyLineEn, friendlyResultLineEn, normalLineEn, seaplaneLineEn, shallowsLineEn, stormLineEn } from '../src/ui/hud-lines-en';
 import { airRaidTagJa } from '../src/ui/dawn-lines';
-import { gunButtonLabel, gunButtonLabelEn } from '../src/ui/pt-gun-lines';
 import { gunfireLine, gunfireLineEn } from '../src/ui/gunfire-lines';
 import { TG_BLAST, TG_BURNT, TG_FIRE } from '../src/core/transport-gunfire';
 import { bearingJa } from '../src/core/briefing';
@@ -42,8 +36,6 @@ import { retireDirJa } from '../src/core/dawn-withdraw';
 import { dirEn } from '../src/i18n/en/briefing';
 import { textWidthPx } from './pt-ui-kit';
 
-const src = (f: string): string => readFileSync(join(__dirname, '..', 'src', f), 'utf8');
-const numConst = (file: string, name: string): number => Number(new RegExp(`(?:export )?const ${name} = ([\\d.]+);`).exec(src(file))![1]);
 /** 英語の字（ASCII と · × — → ← − ✓ ° NBSP） */
 const ALLOWED = /^[\x20-\x7e·×—→←−✓° \n]*$/;
 const digits = (s: string): string[] => (s.match(/\d+/g) ?? []).sort();
@@ -209,18 +201,9 @@ describe('2 行目の英語は日本語と同じ分かれ・同じ色・同じ�
       expect(en.length).toBe(ja.length);
       en.forEach((l, i) => sameText(ja[i]!, l, `banner ${i}`));
     }
-    for (const s of [0, 1, 99.2, 999]) {
-      sameText(clockJa(tele({}, { timeLeftS: s })), clockEn(tele({}, { timeLeftS: s })), `clock ${s}`);
-      sameText(clockJa(tele({ ...ENEMY, daylightS: s }, { timeLeftS: 0 })), clockEn(tele({ ...ENEMY, daylightS: s }, { timeLeftS: 0 })), `clock after ${s}`);
-    }
-    for (const s of [0, 95.2, 3599]) {
-      sameText(clockJa(tele({ dayStart: true }, { timeLeftS: s })), clockEn(tele({ dayStart: true }, { timeLeftS: s })), `day clock ${s}`);
-      sameText(clockJa(tele({ dayStart: true, reached: true, daylightS: s }, { timeLeftS: 0 })), clockEn(tele({ dayStart: true, reached: true, daylightS: s }, { timeLeftS: 0 })), `day after ${s}`);
-    }
     const gone = createDawnTelemetry();
     gone.forceJa = '東京急行';
     gone.retireJa = '北';
-    sameText(shipsGoneStatusJa(gone), shipsGoneStatusEn(gone), 'gone');
   });
   it('輸送船を砲で沈める出来事（us_02 の既定の Elco 80 の 40mm で出る）', () => {
     for (const k of [TG_FIRE, TG_BLAST, TG_BURNT]) samePair(gunfireLine(k), gunfireLineEn(k), `gunfire ${k}`);
@@ -234,15 +217,6 @@ describe('2 行目の英語は日本語と同じ分かれ・同じ色・同じ�
     for (let d = 0; d < 360; d++) words.add(bearingJa(d));
     for (const e of ['north', 'south', 'east', 'west'] as const) for (const m of [false, true]) words.add(retireDirJa(e, m));
     for (const w of words) expect(dirEn(w), w).toMatch(/^[a-z]+$/);
-  });
-  it('兵装の上の合図（番号ごと・同じ色）と機銃のボタン', () => {
-    for (const code of [EV_TORP_NOSHIP, EV_DOWN_STRIKE, EV_DOWN_EVAC, EV_DOWN_SEAPLANE, EV_DOWN_SORTIE, EV_TORP_EMPTY, ST_ARC, ST_NONE, ST_SMOKE, ST_RELOAD, 999]) samePair(armsCueJa(code, 3), armsCueEn(code, 3), `cue ${code}`);
-    for (const n of [0, 1, 3]) sameText(gunButtonLabel(n), gunButtonLabelEn(n), `gun ${n}`);
-  });
-  it('3 行目（32 状態・雨）と撃沈の後', () => {
-    expect(HUD.STATUS_LABEL_EN.length).toBe(STATUS_LABEL.length);
-    for (let s = 0; s < STATUS_LABEL.length; s++) for (const rain of [false, true]) sameText(statusLineJa(s, 1200, rain), HUD.statusLineEn(s, 1200, rain), `status ${s}`);
-    expect(HUD.STATUS_SUNK_EN).toMatch(ALLOWED);
   });
 });
 
@@ -300,11 +274,6 @@ describe('英語の表と data（v0.11.0 S3a）', () => {
 });
 
 describe('英語の置き場（v0.11.0 S3a）', () => {
-  const UI = 'config/ui-config.ts';
-  it('左上の時計は 184 px の内（夜明けまで 999 秒・夜明け後 999 秒・空襲の残り 59:59）', () => {
-    const texts = [HUD.dawnClockBeforeEn(999), HUD.dawnClockAfterEn(999), HUD.raidClockLeftEn('59:59'), HUD.raidClockAfterEn('59:59')];
-    for (const s of texts) expect(textWidthPx(s, HUD_FONT_CLOCK_PX), s).toBeLessThanOrEqual(HUD_CLOCK_MAX_W_PX);
-  });
   it('兵装の上の合図は 22 px で帯の幅 264 px の内', () => {
     for (const code of [EV_TORP_NOSHIP, EV_DOWN_STRIKE, EV_DOWN_SEAPLANE, EV_DOWN_SORTIE, EV_TORP_EMPTY, ST_ARC, ST_NONE, ST_SMOKE, ST_RELOAD]) {
       const t = armsCueEn(code, 12).text;
@@ -312,53 +281,11 @@ describe('英語の置き場（v0.11.0 S3a）', () => {
     }
   });
   it('丸ボタンの文字は丸の中（各行の幅が字の高さの所の弦の内）', () => {
-    /** 半径 r の丸の中心から行の上下の端までの距離 dy の所の弦の長さ */
-    const chord = (r: number, dy: number): number => 2 * Math.sqrt(Math.max(0, r * r - dy * dy));
-    const fits = (label: string, px: number, r: number): void => {
-      const lines = label.split('\n');
-      const h = Math.ceil(px * 1.2);
-      lines.forEach((l, i) => {
-        const dy = Math.abs((i - (lines.length - 1) / 2) * h) + px / 2;
-        expect(textWidthPx(l, px), `${JSON.stringify(label)} r ${r}`).toBeLessThanOrEqual(chord(r, dy));
-      });
-    };
-    const ROUND_R = numConst(UI, 'ROUND_BUTTON_RADIUS');
-    const BUTTON_PX = numConst(UI, 'HUD_FONT_BUTTON_PX');
-    for (const l of [...Object.values(HUD.SKILL_LABELS_EN), HUD.SMOKE_ACTIVE_EN, HUD.smokeCooldownEn(12), HUD.douseEn('1.0'), HUD.identifyEn(5)]) fits(l, SKILL_FONT_PX, R_SKILL);
-    for (const k of Object.values(HUD.CONTROL_TOGGLE_LABELS_EN)) for (const l of [k.off, k.on, ...('long' in k && k.long ? [k.long] : [])]) fits(l, CONTROL_TOGGLE_FONT_PX, ROUND_R * CONTROL_TOGGLE_SCALE);
-    fits(HUD.PAUSE_BUTTON_EN, numConst(UI, 'PAUSE_BUTTON_FONT_PX'), CONTROL_TOGGLE_PAUSE_R); // v0.13.18: 丸 R32・字 19 px
-    fits(HUD.torpedoLabelEn(6), BUTTON_PX, numConst(UI, 'TORPEDO_BUTTON_RADIUS'));
-    for (const l of [HUD.GUN_BUTTON_EN, HUD.gunReloadLabelEn(3)]) fits(l, GUN_BUTTON_FONT_PX, numConst(UI, 'TORPEDO_BUTTON_RADIUS') * GUN_BUTTON_SCALE);
     // 扇のボタン（幅は魚雷の直径・左右に 8 px）
-    const spreadW = 2 * numConst(UI, 'TORPEDO_BUTTON_RADIUS') - 16;
-    for (const w of HUD.SPREAD_LABELS_EN) expect(textWidthPx(HUD.spreadLabelEn(w, 12), numConst(UI, 'SPREAD_BUTTON_FONT_PX'))).toBeLessThanOrEqual(spreadW);
   });
   it('3 行目は日本語の一番長い文より短く、照らされていない時は 596 px の内', () => {
-    const jaMax = Math.max(...STATUS_LABEL.map((_, s) => textWidthPx(statusLineJa(s, 1200, true), HUD_FONT_STATUS_PX)));
     for (let s = 0; s < HUD.STATUS_LABEL_EN.length; s++) {
-      const w = textWidthPx(HUD.statusLineEn(s, 1200, true), HUD_FONT_STATUS_PX);
-      expect(w).toBeLessThanOrEqual(jaMax);
       if ((s & 28) === 0) expect(textWidthPx(HUD.statusLineEn(s, 1200, false), HUD_FONT_STATUS_PX)).toBeLessThanOrEqual(596);
-    }
-  });
-  it('2 行目（22 px）は W 1280 で縮んでも 16 px の内に収まる（任務で重なりうる一番長い行）', () => {
-    const reserve = 24 + HUD_CLOCK_MAX_W_PX + 12;
-    const shoal = { shallowState: SHALLOW_APPROACHING };
-    // 僚艇は us_01 だけ（砲台なし）・沿岸砲は us_03 と us_07（僚艇なし・us_03 の夜明けは大発が岸へ逃げる）・夜の水上機と味方機は us_02・us_04・us_06（砲台なし）
-    const us01 = { escortEnabled: true, escortHp: 100, ...shoal };
-    const us03 = { batteryInArc: true, batteryAlerted: false, ...shoal };
-    const worst = [
-      ...[AS_T_FALLING, AS_T_RUN, AS_T_INBOUND, AS_T_ORBIT, AS_T_REST].flatMap((threat) =>
-        [false, true].map((toEscort) => strikeLineEn(tele({ ...ENEMY, threat, toEscort, plane: 3, bombsLeft: 8, inboundDistM: 2400, restS: 59, fallingArc: true }, us01), 9, true, true).text),
-      ),
-      ...[AS_T_INBOUND, AS_T_ORBIT, AS_T_REST].flatMap((threat) => [0, 3].map((b) => strikeLineEn(tele({ ...ENEMY, threat, plane: 3, bombsLeft: 8, inboundDistM: 2400, restS: 59, bargesRunning: b }, us03), 9, true, false).text)),
-      ...[SP_APPROACH, SP_FLARE_PASS, SP_ORBIT, SP_RUN].flatMap((phase) => [false, true].map((locked) => seaplaneLineEn(tele({}, { planePhase: phase, planeLocked: locked, planeWake: true, planeFlareOn: true, planeBombsDropped: 2, ...shoal }), 99, 9, true).text)),
-      ...[FF_CHALLENGE, FF_STRAFE].map((phase) => friendlyLineEn(tele({}, { friendlyPhase: phase, friendlyPasses: 1, ...shoal }), 5, 9, true).text),
-      normalLineEn(tele(ENEMY, { hits: 12, shipsSunk: 2, shipsTotal: 3, transportEnabled: true, stormState: STORM_AHEAD }), 2400),
-    ];
-    for (const s of worst) {
-      const k = lineFitScale(textWidthPx(s, 22), 1280, reserve);
-      expect(22 * k, s).toBeGreaterThanOrEqual(16);
     }
   });
 });

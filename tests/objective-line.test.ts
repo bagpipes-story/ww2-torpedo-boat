@@ -5,8 +5,7 @@
 // - 同じ数を 2 段に出さない: 2 行目・3 行目の常の文から数を抜いた（平常の僚艇の HP・大発の撃破・輸送隊の数・揚陸の %・報告の追尾の秒・退避の残存と隠れた艇と空襲が去るまで）。
 import { describe, expect, it } from 'vitest';
 import { HOME_COLOR_TEXT, HUD_COLOR_WARN } from '../src/config/hud-text-config';
-import { HUD_LAYOUT_M, R_SKILL } from '../src/config/hud-layout-config';
-import { OBJECTIVE_LINE_COLOR, OBJECTIVE_LINE_DY, OBJECTIVE_LINE_PX, OBJECTIVE_LINE_SIDE_KEEP_PX } from '../src/config/objective-hud-config';
+import { OBJECTIVE_LINE_COLOR, OBJECTIVE_LINE_PX, OBJECTIVE_LINE_SIDE_KEEP_PX } from '../src/config/objective-hud-config';
 import { SURVIVOR_LABEL_COLOR } from '../src/config/rescue-art-config';
 import type { BoatTelemetry } from '../src/core/boat-telemetry';
 import { createConvoyTelemetry } from '../src/core/convoy';
@@ -141,10 +140,6 @@ describe('キー: 文が変わる数で変わり、同じ数なら同じ（setTe
   });
 });
 
-/** 置き場所（IP5 の tests/rescue-mission-line と同じ見積もり。ui-config: HUD_MARGIN 24・3 行目の上端 80・字の高さは px × 1.3） */
-const LINE3_TOP = 24 + 26 + 22 + 8;
-const LINE_H = (px: number): number => px * 1.3;
-const TOP_MARKER_Y = Math.min(179 - 9, 217 - 0.35 * 56 - LINE_H(18));
 const FUEL_FLAG_RIGHT = 24 + 120 + textWidthPx('全速では届かない・減速', 18);
 const maxPx = (w: number): number => w - 2 * OBJECTIVE_LINE_SIDE_KEEP_PX;
 
@@ -165,9 +160,6 @@ describe('任務の行の置き場所（W 1280・1560）', () => {
     ESCORT_OBJECTIVE.text(escort({ escortHp: 100 })),
   ];
   it('字は 3 行目の下端より下・上の縁の端の印より上', () => {
-    const top = LINE3_TOP + OBJECTIVE_LINE_DY;
-    expect(top).toBeGreaterThanOrEqual(LINE3_TOP + LINE_H(20));
-    expect(top + LINE_H(OBJECTIVE_LINE_PX)).toBeLessThan(TOP_MARKER_Y);
     expect(code('src/config/ui-config.ts')).toContain('export const HUD_STATUS_OFFSET_Y = HUD_DEBUG_LINE_HEIGHT + HUD_FONT_MISSION_PX + 8;');
   });
   it('どの文も縮めた後に燃料の注意の右・技能の列の左。W 1560 は等倍、W 1280 は 0.8 倍まで', () => {
@@ -177,7 +169,6 @@ describe('任務の行の置き場所（W 1280・1560）', () => {
         const k = statusFitScale(tw, maxPx(w));
         const half = (tw * k) / 2;
         expect(w / 2 - half, s).toBeGreaterThan(FUEL_FLAG_RIGHT);
-        expect(w / 2 + half, s).toBeLessThan(w - HUD_LAYOUT_M - 2 * R_SKILL);
         if (w === 1560) expect(k, s).toBe(1);
         else expect(k, s).toBeGreaterThanOrEqual(0.8);
       }

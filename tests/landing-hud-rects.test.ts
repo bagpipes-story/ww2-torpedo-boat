@@ -1,7 +1,8 @@
 // 海の上の輸送船・卯月の字と ▼「雷撃」が重なってはいけない HUD の矩形（ui/landing-markers の landingHudRects・landingCaretRects・boxHitsRects。v0.6.9 S6b・v0.13.20 の置き方）:
 // 上の 2 行・左上の札・魚雷と機銃・技能の列・舵輪をどれも含むこと、jp_04 にある段だけ塞ぐこと、辺と pad の扱い。tests/landing-markers.test.ts（300 行を超えた）から分けた。
 import { describe, expect, it } from 'vitest';
-import { DIAL_X, DIAL_Y, PAD_FAN, PAD_GUN, PAD_SKILL, PAD_TORPEDO, STRIP } from '../src/config/hud-dial-config';
+import { DIAL_X, DIAL_Y, PAD_FAN, PAD_GUN, PAD_SKILL, PAD_TORPEDO } from '../src/config/hud-dial-config';
+import { CARD } from '../src/config/hud-card-config';
 import { skillSpots } from '../src/config/hud-pad-config';
 import { TOP_LINE } from '../src/config/hud-sea-config';
 import { boxHitsRects, landingCaretRects, landingHudRects } from '../src/ui/landing-markers';
@@ -15,7 +16,7 @@ describe('HUD に重ねない（landingHudRects・boxHitsRects。S6a-fix の報�
     for (const W of [1280, 1304, 1560]) for (const has of [{ smoke: true, identify: true }, { smoke: false, identify: false }]) {
       const rs = landingHudRects(W, has);
       const boxes: Record<string, B> = {
-        task: { x0: 380, y0: TOP_LINE.y, x1: W - 160, y1: TOP_LINE.y + 24 }, line: { x0: 380, y0: TOP_LINE.y2, x1: W - 160, y1: TOP_LINE.y2 + TOP_LINE.rowPx }, card: { x0: STRIP.x, y0: STRIP.y, x1: STRIP.x + STRIP.w, y1: STRIP.y + STRIP.h },
+        task: { x0: 380, y0: TOP_LINE.y, x1: W - 160, y1: TOP_LINE.y + 24 }, line: { x0: 380, y0: TOP_LINE.y2, x1: W - 160, y1: TOP_LINE.y2 + TOP_LINE.rowPx }, card: { x0: CARD.x, y0: CARD.y, x1: CARD.x + CARD.w, y1: CARD.y + CARD.h },
         dial: circle(DIAL_X, DIAL_Y, 134), torpedo: circle(W - PAD_TORPEDO.dx, PAD_TORPEDO.y, 80), gun: circle(W - PAD_GUN.dx, PAD_GUN.y, 70), fan: { x0: W - PAD_FAN.dx - 64, y0: PAD_FAN.y - 20, x1: W - PAD_FAN.dx + 64, y1: PAD_FAN.y + 20 },
       };
       const spots = skillSpots(W, { ...has, lookout: true, douse: true });

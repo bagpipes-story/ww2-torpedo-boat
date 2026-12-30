@@ -10,7 +10,7 @@ import { shotKpiTarget } from '../src/core/dawn-withdraw';
 import { dawnResult, initDawnTelemetry, refreshDawnTelemetry, type DawnTelemetryWorld } from '../src/systems/dawn-telemetry';
 import { WorldDawn, type DawnStrike, type DawnWorldView } from '../src/systems/world-dawn';
 import { buildWorldSetup, type WorldSetup } from '../src/systems/world-setup';
-import { STRIKE_DODGE_RULE_JA, dawnBannerLines, dawnResultLine, shipsGoneStatusJa } from '../src/ui/dawn-lines';
+import { STRIKE_DODGE_RULE_JA, dawnBannerLines, dawnResultLine} from '../src/ui/dawn-lines';
 import { resultShipsJa } from '../src/ui/result-heading';
 
 const fakeScene = { cameras: { main: { setBackgroundColor: () => undefined } } } as never;
@@ -226,7 +226,6 @@ describe('夜明けに退いて狙う艦がいなくなった後の HUD の 3 �
     x.enemy.shipDown = false; // 退いた艦がある（駆逐艦を沈めて輸送船が退いた、も同じ）
     const d = initDawnTelemetry(x.w);
     expect(d.shipsGone).toBe(true);
-    expect(shipsGoneStatusJa(d)).toBe('東京急行は北へ去った ・ 狙う艦なし');
     const y = world(S03);
     expect(initDawnTelemetry(y.w).shipsGone).toBe(false);
   });

@@ -1,5 +1,5 @@
 // 日本の任務の固有の文の英語・後半（v0.11.0 S4b）: 空襲下の退避（jp_03）と揚陸・卯月（jp_04）の 2 行目・予告・3 行目・帯・時計・地図の札・任務の行・Result。
-// 英語の組み立てが日本語と同じモードで同じ色を返し、英語の字だけで、数が日本語と同じ順か（分かれの取り違えの網）、置き場に収まるか（2 行目は W 1280 で lineFitScale に縮んで
+// 英語の組み立てが日本語と同じモードで同じ色を返し、英語の字だけで、数が日本語と同じ順か（分かれの取り違えの網）、置き場に収まるか（2 行目は W 1280 で 2 段に分かれて
 // 16 px 以上・3 行目は日本語と同じ 596 px・任務の行は 556 px に縮んで 16 px 以上・Result は 1,232 px に縮んで 16 px 以上・右上の時計は 184 px）、data の名が表に全部あるか、
 // 呼ぶ側が言語で分けているかを見る。テレメトリは本物の init（tests/evac-world-kit・tests/landing-ui-kit）に、シード付きの乱数で欄を重ねる。
 import { readFileSync } from 'node:fs';
@@ -18,22 +18,22 @@ import { LD_DONE, LD_SUNK, LD_UNLOADING, LE_CALM, LE_DONE, LE_DUD, LE_ENGAGED, L
 import { CALL_DAWN, CALL_FUEL } from '../src/core/mission-flow';
 import { OUT_CALM, OUT_DAWN, OUT_ENGAGED, OUT_GOAL_GONE, OUT_HURRIED, OUT_LEFT, OUT_LIT_HURRIED, OUT_RETIRED, OUT_SUNK } from '../src/core/pt-torpedo';
 import { SeededRng } from '../src/core/rng';
-import { EVAC_EN_KEYS, evacSwitchLabelEn } from '../src/i18n/en/evac';
+import { EVAC_EN_KEYS} from '../src/i18n/en/evac';
 import { LANDING_EN_KEYS, LANDING_MARKER_EN, landingFromDirsEn } from '../src/i18n/en/landing';
 import { setLang } from '../src/i18n/lang';
 import { allyResultLineJa } from '../src/ui/ally-result';
 import { allyShipStatusText, allyShipStatusTextEn } from '../src/ui/ally-ship-view';
-import { callLineText, lineFitScale } from '../src/ui/dawn-lines';
+import { callLineText } from '../src/ui/dawn-lines';
 import { callLineTextEn } from '../src/ui/dawn-lines-en';
-import { EVAC_STATUS_MAX_PX, EVL_ANNOUNCE, evacBannerLines, evacLine, evacLineMode, evacSettleBannerLines, evacStatusLine } from '../src/ui/evac-lines';
-import { evacBannerLinesEn, evacLineEn, evacSettleBannerLinesEn, evacStatusLineEn } from '../src/ui/evac-lines-en';
+import { EVL_ANNOUNCE, evacBannerLines, evacLine, evacLineMode, evacSettleBannerLines} from '../src/ui/evac-lines';
+import { evacBannerLinesEn, evacLineEn, evacSettleBannerLinesEn} from '../src/ui/evac-lines-en';
 import { evacResultLines, evacScorePartJa, evacTimeLinesJa } from '../src/ui/evac-result';
 import { evacResultLinesEn, evacScorePartEn, evacTimeLinesEn } from '../src/ui/evac-result-en';
-import { landingClockLine, landingEventLine, landingLine, type LandingEventView } from '../src/ui/landing-lines';
-import { landingClockLineEn, landingEventLineEn, landingLineEn } from '../src/ui/landing-lines-en';
+import { landingEventLine, landingLine, type LandingEventView } from '../src/ui/landing-lines';
+import { landingEventLineEn, landingLineEn } from '../src/ui/landing-lines-en';
 import { landingHeadJa, landingResultLines } from '../src/ui/landing-result';
 import { allyResultLineEn, landingHeadEn, landingResultLinesEn } from '../src/ui/landing-result-en';
-import { MISSION_LANDING_EVENT, MISSION_LANDING_FIRE_LINE, MISSION_LANDING_THREAT, MISSION_PT, MISSION_PT_CONTACT, MISSION_PT_GUN, MISSION_PT_GUN_EVENT, MISSION_PT_PASS, MISSION_WAITING } from '../src/ui/mission-mode';
+import { MISSION_LANDING_FIRE_LINE, MISSION_LANDING_THREAT, MISSION_PT, MISSION_PT_CONTACT, MISSION_PT_GUN, MISSION_PT_GUN_EVENT, MISSION_PT_PASS, MISSION_WAITING } from '../src/ui/mission-mode';
 import { EVAC_OBJECTIVE, LANDING_OBJECTIVE } from '../src/ui/objective-specs';
 import { ptLine } from '../src/ui/pt-lines';
 import { ptLineEn } from '../src/ui/pt-lines-en';
@@ -42,13 +42,15 @@ import { initEvacTelemetry } from '../src/systems/evac-telemetry';
 import { miniWorld } from './evac-world-kit';
 import { L0, tl, tla } from './landing-ui-kit';
 import { VARIANTS } from './pt-line-bits-kit';
+import { topLinePx } from './top-line-kit';
 import { textWidthPx } from './pt-ui-kit';
 
 const src = (f: string): string => readFileSync(join(__dirname, '..', 'src', f), 'utf8');
 /** 英語の字（ASCII と · × — → ← − ✓ ° NBSP） */
 const ALLOWED = /^[\x20-\x7e·×—→←−✓° \n]*$/;
 const digits = (s: string): string[] => s.match(/\d+/g) ?? [];
-const line2Px = (s: string): number => 22 * lineFitScale(textWidthPx(s, 22), 1280, 220);
+/** 上の 1 行に出した時の字の px（v0.13.20。tests/top-line-kit） */
+const line2Px = topLinePx;
 const resultPx = (s: string, px: number): number => px * Math.min(1, 1232 / textWidthPx(s, px));
 const objectivePx = (s: string): number => OBJECTIVE_LINE_PX * Math.min(1, 556 / textWidthPx(s, OBJECTIVE_LINE_PX));
 
@@ -130,11 +132,6 @@ describe('退避の 2 行目・予告の帯・3 行目・決着の帯（英語�
       const [be] = evacBannerLinesEn(e);
       expect(be).toMatch(ALLOWED);
       expect(digits(be!)).toEqual(digits(bj!));
-      const sj = evacStatusLine(e);
-      const se = evacStatusLineEn(e);
-      expect(se).toMatch(ALLOWED);
-      expect(digits(se)).toEqual(digits(sj));
-      expect(textWidthPx(se, 20), se).toBeLessThanOrEqual(EVAC_STATUS_MAX_PX);
       for (const strike of [false, true]) {
         const ja = evacSettleBannerLines(e, strike ? '敵機 4 機が東から来る' : '');
         const en = evacSettleBannerLinesEn(e, strike ? 'F6F Hellcat ×4 from the east' : '');
@@ -155,7 +152,6 @@ describe('退避の 2 行目・予告の帯・3 行目・決着の帯（英語�
     expect(evacLineEn(w).text).toBe('Squad 3 waiting in Yagaji cover (E) · Push to leave');
     const s = clone(base(), { control: 2, settled: false, nextWaveS: 17.2 });
     s.hp.set([60, -1, 41.2]);
-    expect(evacStatusLineEn(s)).toBe('Squad 3 HP 60/—/42 · next 0:18');
   });
 });
 
@@ -173,13 +169,6 @@ describe('退避の任務の行・切替の丸・Result（英語）', () => {
       expect(digits(en)).toEqual(digits(ja));
       expect(objectivePx(en), en).toBeGreaterThanOrEqual(16);
       expect(en.endsWith('Failed')).toBe(ja.endsWith('未達'));
-    }
-  });
-  it('［切替］の丸: 「Switch」と短い隊の名が R 44 の丸の弦に収まる（2 段・20 px）', () => {
-    const chord = (r: number, dy: number): number => 2 * Math.sqrt(r * r - dy * dy);
-    for (const g of EVAC_EN_KEYS.groups) {
-      const [a, b] = evacSwitchLabelEn(g).split('\n');
-      for (const l of [a!, b!]) expect(textWidthPx(l, 20), l).toBeLessThanOrEqual(chord(44, 12 + 10));
     }
   });
   it('Result の頭の 4 行・時の 2 行・得点の項: 同じ数の並び・1,232 px に縮んで 16 px 以上', () => {
@@ -221,7 +210,6 @@ describe('退避の任務の行・切替の丸・Result（英語）', () => {
 
 // ---------- 揚陸と卯月（jp_04） ----------
 
-const EV0: LandingEventView = { eventKind: 0, eventDirIdx: 0, eventM: NaN, eventCount: 0, eventBoats: 0, eventHits: 0, eventPct: 0, eventArmed: 0, hitsToSink: 3 };
 
 describe('揚陸の 2 行目・出来事・時計・輸送船の札（英語）', () => {
   it('出来事（斉射・被雷・不発・外れ・沈没・揚陸完了・照らされた斉射）: 同じ色・同じ数の並び・16 px 以上', () => {
@@ -248,11 +236,6 @@ describe('揚陸の 2 行目・出来事・時計・輸送船の札（英語）'
       const ringEn = landingLineEn(t, MISSION_WAITING);
       expect(ringEn === null).toBe(ring === null);
       if (ring && ringEn) twin(ring, ringEn, 'ring');
-      const cj = landingClockLine(t.landing);
-      const ce = landingClockLineEn(t.landing);
-      expect(ce.color).toBe(cj.color);
-      expect(digits(ce.text)).toEqual(digits(cj.text));
-      expect(textWidthPx(ce.text, 20), ce.text).toBeLessThanOrEqual(184);
     }
     for (const kind of [0, 1, 2, 3, 4]) for (const v of [0, 5, 45, 100]) for (const hits of [0, 1, 2]) {
       const key = kind + 8 * v + 8 * 128 * hits;

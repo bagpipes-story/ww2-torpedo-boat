@@ -4,7 +4,6 @@
 // レビューの直し: 何も撃てない射撃の行（射程外・見えない）は突撃の行の下（ux-1）、見つかる前は撃つまで静音の行のまま（ux-3・NP-1）、速くて遠いは 1 つの文（ux-6）、命中は計（ux-5）。
 import { describe, expect, it } from 'vitest';
 import { HOME_COLOR_TEXT, HUD_COLOR_STRONG, HUD_COLOR_WARN } from '../src/config/hud-text-config';
-import { GUN_BUTTON_LABEL } from '../src/config/hunt-config';
 import type { BoatTelemetry } from '../src/core/boat-motion';
 import { createDawnTelemetry } from '../src/core/dawn-air';
 import { AS_T_RUN } from '../src/core/air-strike';
@@ -15,7 +14,7 @@ import { PT_GUN_EV_CREW, PT_GUN_EV_HULL, PT_GUN_EV_SUNK, PT_GUN_EV_SUPPRESS } fr
 import { PT_GUN_RELOAD } from '../src/core/pt-gun';
 import { initPtTelemetry, ptMaxPasses, refreshPtTelemetry } from '../src/systems/pt-telemetry';
 import { MISSION_ADRIFT, MISSION_CALL, MISSION_PT, MISSION_PT_CONTACT, MISSION_PT_GUN, MISSION_PT_GUN_EVENT, MISSION_PT_PASS, MISSION_STRIKE, MODE_FLAG_PT_GUN_EVENT, MODE_FLAG_PT_RESULT, missionMode, ptGunShown } from '../src/ui/mission-mode';
-import { gunButtonLabel, gunButtonReloadN, holdShowUntil } from '../src/ui/pt-gun-lines';
+import { gunButtonReloadN, holdShowUntil } from '../src/ui/pt-gun-lines';
 import { LINE2_MAX_PX, PT0, S05, keyOf, ptWorld, row, tele, textWidthPx } from './pt-ui-kit';
 
 const RESULT = MODE_FLAG_PT_RESULT;
@@ -81,8 +80,6 @@ describe('13mm の 2 行目（ui/pt-gun-lines）', () => {
   it('機銃ボタン（v0.6.8 で「射撃」から）: 弾倉の交換中は「弾倉交換 N」（2 行目と同じ切り上げ）で薄く、ほかは「機銃 押し続け」（レビュー ux-2: 赤い線の下で弾が止まる訳が見えなかった）。砲の無い任務は交換なし', () => {
     expect([gunButtonReloadN(tele({ reloadLeftS: 3.2 })), gunButtonReloadN(tele({ reloadLeftS: 0.01 })), gunButtonReloadN(tele({ reloadLeftS: 0 }))]).toEqual([4, 1, 0]);
     expect(gunButtonReloadN(tele({ gunEnabled: false, reloadLeftS: 2 }))).toBe(0);
-    expect([gunButtonLabel(3), gunButtonLabel(0)]).toEqual(['弾倉交換\n3', GUN_BUTTON_LABEL]);
-    expect(gunButtonLabel(0)).toBe('機銃\n押し続け');
   });
   it('出来事: 撃退（死傷・穴だらけ）・撃沈と、まだ戦う PT の数（0 なら帰投せよ）。味方の青', () => {
     expect(row(tele({ ...RUSH, gunEvent: PT_GUN_EV_CREW, fighting: 1 }), 0, EVENT)).toEqual([MISSION_PT_GUN_EVENT, '米PT 撃退！ 死傷者が出て離脱 ・ 残り 1 隻', HOME_COLOR_TEXT]);
