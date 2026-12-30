@@ -47,9 +47,9 @@ function relief(c: Pen2D, size: number, draw: IconDraw): void {
   light.addColorStop(1, 'rgba(26,44,62,0.34)');
   g.fillStyle = light;
   g.fillRect(0, 0, n, n);
-  rim(-1.1 * k, 'rgba(18,34,50,0.5)');
+  rim(-1.1 * k, 'rgba(18,34,50,0.42)');
   g.drawImage(edge, 0, 0);
-  rim(0.9 * k, 'rgba(255,255,255,0.85)');
+  rim(0.9 * k, 'rgba(255,255,255,0.7)');
   g.drawImage(edge, 0, 0);
   c.save();
   c.setTransform(1, 0, 0, 1, 0, 0);
@@ -188,7 +188,7 @@ export function hudPadParts(en: boolean): HudPart[] {
   const icons = { ...SKILL_ICONS, ...RING_ICONS };
   const out = [
     sq('pad64', 144, pad(64, 2.6, 0xffe3a6, 0xc4913f, 0x5a3d16)), sq('gold64', 128, goldFace),
-    sq('pad56', 122, pad(PAD_GUN.r, 2, 0xb4c8d8, 0x5f7a92, 0x26384c)), sq('pad44', 102, pad(44, 1.8, 0xa8bfd2, 0x58738c, 0x24364a)),
+    sq('pad56', 122, pad(PAD_GUN.r, 1.5, 0x7f96aa, 0x40566c, 0x1c2c3e)), sq('pad44', 102, pad(44, 1.8, 0xa8bfd2, 0x58738c, 0x24364a)),
     sq('sleep44', 90, sleeping), sq('lamp44', 88, lamp),
     sq('pad32', 78, pad(32, 1.7, 0xa8bfd2, 0x58738c, 0x24364a)), sq('pad28', 70, pad(28, 1.6, 0xa8bfd2, 0x58738c, 0x24364a)),
     sq('torpedo', 92, (c) => torpedoArt(c, false)), sq('torpedoDark', 92, (c) => torpedoArt(c, true)),

@@ -1,4 +1,4 @@
-// 一時停止と、まわりの丸（拡大・静音・倍速・全景）の顔（v0.13.20。置き場は config/control-toggle-config のまま）: 印と短い語はずっと出す。入れている間は琥珀の面と縁、倍率は右上の肩の小さい札（2×・3×）。錠は肩の小さい印。
+// 一時停止と、まわりの丸（拡大・静音・倍速・全景）の顔（v0.13.20。置き場は config/control-toggle-config のまま）: 印と短い語はずっと出す。入れている間は琥珀の縁と印、倍率は右上の肩の小さい札（2×・3×）。錠は肩の小さい印。
 import { CONTROL_TOGGLES, CONTROL_TOGGLE_PAUSE_X, CONTROL_TOGGLE_PAUSE_Y, controlToggleRing } from '../config/control-toggle-config';
 import { PAD_COMPOSE } from '../config/hud-pad-config';
 import { INK_AMBER, INK_DIM, INK_GOLD, INK_IVORY, INK_LUME, INK_WHITE } from '../config/hud-ink-config';
@@ -19,7 +19,7 @@ export const RING_LONG = 2;
 
 export class RingFaces implements HudDrawable {
   private readonly pad: HudFrame;
-  private readonly lamp: HudFrame;
+  private readonly glow: HudFrame;
   private readonly bigPad: HudFrame;
   private readonly pauseIcon: HudFrame;
   private readonly lock: HudFrame;
@@ -36,7 +36,7 @@ export class RingFaces implements HudDrawable {
 
   constructor(pen: HudPen) {
     this.pad = pen.frameOf('pad28');
-    this.lamp = pen.frameOf('lamp44');
+    this.glow = pen.frameOf('glow');
     this.bigPad = pen.frameOf('pad32');
     this.pauseIcon = pen.frameOf('i-pause');
     this.lock = pen.frameOf('i-lock');
@@ -66,10 +66,10 @@ export class RingFaces implements HudDrawable {
     if (press > 0.01) p.arc(s.x, s.y, 37, 8, 0, 360, INK_LUME, 0.8 * press, undefined, true);
     p.img(this.pad, s.x, s.y, INK_WHITE, 1, k);
     if (on) {
-      p.img(this.lamp, s.x, s.y, ink, step === RING_LONG ? 0.44 : 0.32, 0.63 * k);
-      p.arc(s.x, s.y, 26.4 * k, 2.8, 0, 360, ink, 1);
+      p.img(this.glow, s.x, s.y + IY, ink, 0.3, 0.72);
+      p.arc(s.x, s.y, 26.4 * k, 3, 0, 360, ink, 1);
     }
-    const tint = lk ? INK_DIM : on ? 0xffe4b0 : INK_IVORY;
+    const tint = lk ? INK_DIM : on ? 0xffd58c : INK_IVORY;
     const a = lk ? 0.6 : 1;
     p.img(this.icons[i]!, s.x, s.y + IY * k, tint, a, k);
     p.img(this.words[i]!, s.x, s.y + WY * k, tint, a, k);

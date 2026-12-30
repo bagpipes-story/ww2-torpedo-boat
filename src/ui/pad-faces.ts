@@ -24,7 +24,7 @@ const D2R = Math.PI / 180;
 const ASLEEP = 0x7f8f9b;
 
 export class WeaponFaces implements HudDrawable {
-  private readonly f: Readonly<Record<'pad64' | 'gold64' | 'pad56' | 'torpedo' | 'torpedoDark' | 'tubeOn' | 'tubeOff' | 'tubeLit' | 'gun' | 'plate' | 'glow' | 'noShot' | 'shots' | 'sec' | 'word' | 'wordDark' | 'gunWord', HudFrame>>;
+  private readonly f: Readonly<Record<'pad64' | 'gold64' | 'pad56' | 'torpedo' | 'torpedoDark' | 'tubeOn' | 'tubeOff' | 'tubeLit' | 'gun' | 'plate' | 'edge' | 'glow' | 'noShot' | 'shots' | 'sec' | 'word' | 'wordDark' | 'gunWord', HudFrame>>;
   /** 秒の時計（脈・引き金の光）。ui/battle-hud が進める */
   t = 0;
   private lastCount = 0;
@@ -35,7 +35,7 @@ export class WeaponFaces implements HudDrawable {
     const w = (n: string): HudFrame => pen.frameOf(wordKey(n));
     this.f = {
       pad64: f('pad64'), gold64: f('gold64'), pad56: f('pad56'), torpedo: f('torpedo'), torpedoDark: f('torpedoDark'), tubeOn: f('tubeOn'), tubeOff: f('tubeOff'), tubeLit: f('tubeLit'),
-      gun: f('i-gun'), plate: f('plate'), glow: f('glow'), noShot: w('noShot'), shots: w('shots'), sec: pen.unitOf(NUM_L, 's'), word: w('bTorp'), wordDark: w('bTorpDark'), gunWord: w('bGun'),
+      gun: f('i-gun'), plate: f('plate'), edge: f('edge'), glow: f('glow'), noShot: w('noShot'), shots: w('shots'), sec: pen.unitOf(NUM_L, 's'), word: w('bTorp'), wordDark: w('bTorpDark'), gunWord: w('bGun'),
     };
   }
 
@@ -155,7 +155,7 @@ export class WeaponFaces implements HudDrawable {
     else {
       const left = Math.min(1, v.magLeft / v.magMax);
       const low = left <= 0.25;
-      p.arc(x, y, R, MAG_RING.w, 0, 360 * left, low ? INK_AMBER : INK_LUME, low ? 1 : 0.8);
+      p.arc(x, y, R, MAG_RING.w, 0, 360 * left, low ? INK_AMBER : INK_LUME, low ? 1 : v.firing ? 0.95 : 0.58);
     }
     const a = !v.gunOk ? 0.5 : loading ? 0.3 : 1;
     p.img(f.gun, x, y + icon * k, v.firing ? 0xffe2b8 : INK_IVORY, a, k);
@@ -169,7 +169,7 @@ export class WeaponFaces implements HudDrawable {
   /** 扇: 3 本の線の開き方が、そのまま今の選び */
   private drawFan(p: HudPen): void {
     const b = this.panel.fan!;
-    const { plate } = this.f;
+    const { plate, edge } = this.f;
     const x = GAME_WIDTH - PAD_FAN.dx;
     const y = PAD_FAN.y;
     const x0 = x - PAD_FAN.w / 2;
@@ -181,7 +181,10 @@ export class WeaponFaces implements HudDrawable {
       const cx = x + (j - 1) * 40;
       const on = j === i;
       const open = FAN_OPEN[j]!;
-      if (on) p.plate(plate, cx - 19, y - 17, 38, 34, 0xffe2a0, 1);
+      if (on) {
+        p.bar(cx - 17, y - 15, 34, 30, INK_GOLD, 0.13);
+        p.plate(edge, cx - 19, y - 17, 38, 34, INK_GOLD, 0.85);
+      }
       for (let m = -1; m <= 1; m++) {
         const a = m * open * D2R;
         p.line(cx, y + 13, cx + Math.sin(a) * 27, y + 13 - Math.cos(a) * 27, on ? 3.6 : 2.8, on ? INK_GOLD : INK_LUME, on ? 1 : 0.6, on ? 0.95 : 0.5);

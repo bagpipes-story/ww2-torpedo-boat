@@ -35,13 +35,13 @@ export function padAt(W: number, spots: readonly PadSpot[], fan: boolean, x: num
 /** 発射管の弧（魚雷の円の外・左上。親指の外）: 半径・太さ・1 本の角の半分・隣との角・並びの真ん中（度。0＝上・時計回り）・押している間に外へふくらむ px */
 export const TUBE = { r: 77.5, w: 8.4, half: 10.4, stepDeg: 24.4, midDeg: -38, bloom: 3 } as const;
 /** 弾倉の輪（機銃の円の外） */
-export const MAG_RING = { r: 58.6, w: 4.6 } as const;
+export const MAG_RING = { r: 58.2, w: 4 } as const;
 /** 撃てる時の金（メニューの「出撃準備」と同じ系統）と、その上の字と影絵の色 */
 export const PAD_GOLD = { hi: 0xffdf9a, mid: 0xf4b752, lo: 0xc98528, edge: 0xffeab8, ink: '#1b1206' } as const;
 /** 印の大きさ（論理 px。使う大きさで焼く） */
-export const ICON_PX: Readonly<Record<string, number>> = { gun: 60, smoke: 43, lookout: 42, douse: 42, identify: 42, swap: 47, auto: 21, zoom: 27, silent: 27, fast: 25, pano: 27, pause: 31, lock: 15 };
+export const ICON_PX: Readonly<Record<string, number>> = { gun: 63, smoke: 43, lookout: 42, douse: 42, identify: 42, swap: 47, auto: 21, zoom: 25, silent: 24, fast: 23, pano: 24, pause: 31, lock: 15 };
 /** 盤の中の置き場（真ん中からの y）: 印と語。大きい順に 魚雷・機銃・技能・左の丸 */
-export const PAD_COMPOSE = { torpedo: { icon: -9, word: 37 }, gun: { icon: -8, word: 30 }, skill: { icon: -9, word: 21 }, ring: { icon: -8, word: 13 } } as const;
+export const PAD_COMPOSE = { torpedo: { icon: -11, word: 37 }, gun: { icon: -9, word: 31 }, skill: { icon: -9.5, word: 21.5 }, ring: { icon: -8.5, word: 13 } } as const;
 /** 親指の外の知らせ: 機銃の交換の秒（右端の W からの幅・y）・煙幕を断った時の秒（同） */
 export const CALL_RELOAD = { dx: 288, y: 520 } as const;
 export const CALL_SMOKE_DX = 128;

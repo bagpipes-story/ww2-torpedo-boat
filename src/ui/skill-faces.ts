@@ -93,10 +93,10 @@ export class SkillFaces implements HudDrawable {
     const on = this.input.lookout;
     p.img(this.pad, x, y, INK_WHITE, 1, k);
     if (on) {
-      p.img(this.lamp, x, y, INK_AMBER, 0.3, k);
+      p.img(this.glow, x, y + IY, INK_AMBER, 0.3, 1.1);
       p.arc(x, y, (PAD_SKILL.r - 1.8) * k, 3.4, 0, 360, INK_AMBER, 1);
     }
-    this.mark(p, 'lookout', x, y, k, on ? 0xffdc9c : INK_IVORY);
+    this.mark(p, 'lookout', x, y, k, on ? 0xffd58c : INK_IVORY);
   }
 
   private smoke(p: HudPen, x: number, y: number, k: number): void {
@@ -126,7 +126,7 @@ export class SkillFaces implements HudDrawable {
       if (c > 0) p.arc(x, y, PAD_SKILL.r + 9, 24, 0, 360, INK_AMBER, 0.6 * c, undefined, true);
       p.img(this.pad, x, y, INK_WHITE, 1, k);
       if (c > 0) {
-        p.img(this.lamp, x, y, INK_AMBER, 0.5 * c, k);
+        p.img(this.lamp, x, y, INK_AMBER, 0.62 * c, k);
         p.arc(x, y, PAD_SKILL.r - 1.8, 4, 0, 360, INK_AMBER, c);
       }
       this.mark(p, 'smoke', x, y, k, INK_IVORY);

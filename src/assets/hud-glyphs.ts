@@ -45,7 +45,7 @@ export function hudGlyphs(en: boolean): HudPart[] {
   for (const [key, w] of Object.entries(HUD_WORDS) as [string, HudWord][]) {
     const text = en ? w[1] : w[0];
     if (text === '') continue;
-    out.push({ name: wordKey(key), w: Math.ceil(Math.min(w[4] ?? Infinity, widthOf(text, w[2], w[3]))) + 8, h: Math.ceil(w[2] * 1.3) + 5, draw: (c) => rim(c, text, w[2], w[3], 2.4, w[4]) });
+    out.push({ name: wordKey(key), w: Math.ceil(Math.min(w[4] ?? Infinity, widthOf(text, w[2], w[3]))) + 8, h: Math.ceil(w[2] * 1.3) + 5, draw: (c) => rim(c, text, w[2], w[3], w[4] === undefined ? 2.4 : 1.5, w[4]) }); // 盤の語（幅の限りのある語）はガラスの上に乗るので縁を細く
   }
   return out;
 }

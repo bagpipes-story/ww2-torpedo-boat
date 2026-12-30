@@ -2,52 +2,52 @@
 // 小さい画面で見分くための決め: 1 つの印に大きい塊は 2〜3 個・抜きの線は 2.2 より細くしない・光は左上から。魚雷だけは色のある絵（assets/hud-pad-parts）。
 import { TONE, cut, disc, line, poly, ring, round, turned, type IconDraw, type Pen2D } from './hud-icons';
 
-/** 1 丁の機銃（銃口が左。原点は機関部の前の端） */
-function barrel(c: Pen2D): void {
-  round(c, -27, -1.5, 14, 3, 1.4);
-  round(c, -28.5, -2.7, 4.4, 5.4, 1.4);
-  round(c, -17, -3.4, 18, 6.8, 2.4);
-  round(c, 0, -5.2, 17, 10.4, 2);
-  round(c, 15, -3.6, 7.5, 2.6, 1.3);
-  round(c, 15, 1.2, 7.5, 2.6, 1.3);
-  cut(c, () => { for (let i = 0; i < 3; i++) round(c, -14.4 + i * 5.1, -1.3, 3, 2.6, 1.3); });
+/** 1 丁の機銃（銃口が左・軸が y）: 細い銃身・放熱の穴のある筒・機関部・握り */
+function barrel(c: Pen2D, y: number, tone: string): void {
+  c.fillStyle = tone;
+  round(c, -28, y - 1.7, 15, 3.4, 1.5);
+  round(c, -30.6, y - 3, 5, 6, 1.6);
+  round(c, -16.4, y - 3.3, 20, 6.6, 2.6);
+  round(c, 1.6, y - 4.6, 15, 9.2, 2.2);
+  round(c, 15, y - 1.8, 8, 3.6, 1.8);
+  cut(c, () => { for (let i = 0; i < 3; i++) round(c, -13.4 + i * 5, y - 1.4, 3, 2.8, 1.4); });
 }
 /** 機銃: 左上を向いた連装（奥の 1 丁は暗く）と、銃座の柱 */
 const gun: IconDraw = (c) => {
   c.fillStyle = TONE.low;
-  poly(c, 0, 5, 9, 5, 13.5, 18, -4.5, 18);
+  poly(c, 0.6, 2, 9, 2, 13, 18, -3.4, 18);
   c.fillStyle = TONE.mid;
-  round(c, -11, 17, 31, 5.4, 2.7);
-  turned(c, 27, () => {
-    c.fillStyle = TONE.low;
-    c.save();
-    c.translate(3.5, -8.6);
-    barrel(c);
-    c.restore();
-    cut(c, () => { round(c, -30, -5.2, 32, 10.4, 3); round(c, -2, -7.4, 27, 14.8, 3); });
-    c.fillStyle = TONE.hi;
-    barrel(c);
-  }, 2, 1);
+  round(c, -10.5, 17.6, 30.5, 5.2, 2.6);
+  turned(c, 24, () => {
+    cut(c, () => round(c, -4, -0.6, 32, 12.4, 3)); // 手前の 1 丁と柱の境
+    barrel(c, -6.6, TONE.low);
+    barrel(c, 5.4, TONE.hi);
+  }, 2.6, -4);
 };
 
-/** 煙の玉（手前ほど明るい）。まわりを抜いて重なりを分ける */
+/** 煙の玉: 左上が明るく右下へ沈む。奥の玉との境は柔らかい影 */
 function puff(c: Pen2D, x: number, y: number, r: number, tone: string): void {
-  cut(c, () => disc(c, x, y, r + 1.9));
-  c.fillStyle = tone;
+  const k = c.getTransform().a;
+  const g = c.createRadialGradient(x - r * 0.4, y - r * 0.45, r * 0.1, x, y, r * 1.05);
+  g.addColorStop(0, '#ffffff');
+  g.addColorStop(0.5, tone);
+  g.addColorStop(1, TONE.low);
+  c.save();
+  c.shadowColor = 'rgba(8,22,36,0.75)';
+  c.shadowBlur = 2.6 * k;
+  c.fillStyle = g;
   disc(c, x, y, r);
+  c.restore();
 }
 /** 煙幕: 海の上を右へふくらんでいく煙（左の端は艇の尾から出る細い所） */
 export const smoke: IconDraw = (c) => {
-  puff(c, 6, -10, 11.5, TONE.low);
-  puff(c, -7.5, -5, 9.5, TONE.mid);
-  puff(c, 15.5, -1.5, 8.6, TONE.mid);
-  puff(c, 3.5, 2.5, 9.6, TONE.hi);
-  puff(c, -16.5, 4.5, 6.2, TONE.hi);
-  cut(c, () => round(c, -26, 9.6, 52, 20, 0));
+  for (const [x, y, r, tone] of [
+    [8.5, -9.6, 11.6, TONE.mid], [-4.6, -7, 9.6, TONE.mid], [18, -0.6, 7.6, TONE.mid], [-13.6, 1, 8, TONE.hi], [9.4, 3.6, 9.6, TONE.hi], [-2, 5, 9, TONE.hi], [-20.4, 7.6, 4.6, TONE.hi], [19.4, 8.4, 4.6, TONE.hi],
+  ] as const) puff(c, x, y, r, tone);
+  cut(c, () => round(c, -28, 12.6, 56, 20, 0));
   c.strokeStyle = TONE.hi;
-  line(c, 3.6, -20.5, 14, 14, 14);
-  c.strokeStyle = TONE.mid;
-  line(c, 3.6, -11, 20.4, 20.5, 20.4);
+  line(c, 3.8, -20.6, 17.8, 8.6, 17.8);
+  line(c, 3.8, 16.4, 17.8, 20.6, 17.8);
 };
 
 /** 見張り: 正面の双眼鏡（大きい玉に光） */
@@ -69,36 +69,42 @@ const lookout: IconDraw = (c) => {
   for (const s of [-1, 1]) {
     cut(c, () => disc(c, s * 12, 8.6, 12.6));
     c.fillStyle = c.strokeStyle = TONE.hi;
-    ring(c, s * 12, 8.6, 9.3, 3.4);
-    ring(c, s * 12, 8.6, 4.7, 2.6, Math.PI * 1.02, Math.PI * 1.55);
+    ring(c, s * 12, 8.6, 9.2, 3.8);
+    ring(c, s * 12, 8.6, 4.2, 2.8, Math.PI * 1.05, Math.PI * 1.5);
   }
 };
 
-/** 消火: 消火器と、左へ吹く泡 */
+/** 消火: 消火器（胴に 1 本の帯）と、左下へ吹く泡 */
 const douse: IconDraw = (c) => {
   c.fillStyle = TONE.hi;
   c.beginPath();
-  c.moveTo(-5, 21.5);
-  c.lineTo(-5, -1);
-  c.quadraticCurveTo(-5, -8.5, 1.5, -9.5);
-  c.lineTo(8.5, -9.5);
-  c.quadraticCurveTo(15, -8.5, 15, -1);
-  c.lineTo(15, 21.5);
-  c.quadraticCurveTo(15, 22.8, 13.7, 22.8);
-  c.lineTo(-3.7, 22.8);
-  c.quadraticCurveTo(-5, 22.8, -5, 21.5);
+  c.moveTo(-4, 21.5);
+  c.lineTo(-4, -1.6);
+  c.quadraticCurveTo(-4, -8.6, 2.6, -9.6);
+  c.lineTo(9.4, -9.6);
+  c.quadraticCurveTo(16, -8.6, 16, -1.6);
+  c.lineTo(16, 21.5);
+  c.quadraticCurveTo(16, 23, 14.5, 23);
+  c.lineTo(-2.5, 23);
+  c.quadraticCurveTo(-4, 23, -4, 21.5);
   c.fill();
-  cut(c, () => round(c, -5.4, 2.4, 20.8, 2.6, 0));
-  cut(c, () => round(c, -5.4, 12.6, 20.8, 2.6, 0));
-  round(c, 1.6, -15, 6.8, 7.4, 1.6);
-  c.strokeStyle = TONE.hi;
-  line(c, 3.6, 1, -16.6, 17, -21.4);
-  c.strokeStyle = TONE.mid;
-  line(c, 3.2, 6.5, -13.6, 17.4, -14.2);
-  line(c, 3.4, 1.4, -13, -7.5, -13.4, -12.4, -10.6, -13.8, -5);
+  cut(c, () => round(c, -4.4, 3, 20.8, 7.4, 0));
+  c.fillStyle = TONE.low;
+  round(c, -4, 5, 20, 3.4, 0);
   c.fillStyle = TONE.hi;
-  poly(c, -17, -5.6, -10.4, -5.6, -8.6, 2.6, -18.8, 2.6);
-  for (const [x, y, r] of [[-17.6, 8.6, 2.7], [-10.8, 9.4, 2.7], [-21, 15.4, 2.7], [-13.8, 16.6, 2.7]] as const) disc(c, x, y, r);
+  round(c, 2.6, -15, 6.8, 7.2, 1.4);
+  c.strokeStyle = TONE.hi;
+  line(c, 3.8, 1.6, -17, 17.4, -21.6);
+  c.strokeStyle = TONE.mid;
+  c.lineWidth = 3.8;
+  c.beginPath();
+  c.moveTo(3, -13);
+  c.lineTo(-6, -13);
+  c.quadraticCurveTo(-13.4, -13, -13.6, -5);
+  c.stroke();
+  c.fillStyle = TONE.hi;
+  poly(c, -17.2, -5.4, -10, -5.4, -7.8, 3.6, -19.4, 3.6);
+  for (const [x, y, r] of [[-13.8, 9.6, 2.9], [-20.4, 13.6, 2.9], [-12.6, 17.6, 2.9]] as const) disc(c, x, y, r);
 };
 
 /** 識別: 発光信号の灯（よろい戸の付いた胴・前の枠・左へ 3 本の光） */

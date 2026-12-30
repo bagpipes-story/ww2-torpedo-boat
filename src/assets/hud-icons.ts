@@ -54,7 +54,7 @@ export function turned(c: Pen2D, deg: number, f: () => void, x = 0, y = 0): void
 }
 
 /** 面の明るさ 3 段（手前・中・奥）。小さくても塊が分かれて見える */
-export const TONE = { hi: '#ffffff', mid: '#d3dad6', low: '#9aa9ad' } as const;
+export const TONE = { hi: '#ffffff', mid: '#d9dfdb', low: '#a3b1b4' } as const;
 
 /** 拡大: 虫めがねに＋（丸の印は小さく出るので線を太く） */
 const zoom: IconDraw = (c) => {
@@ -64,27 +64,20 @@ const zoom: IconDraw = (c) => {
   line(c, 4.4, -4.5, -11, -4.5, 2);
 };
 
-/** 静音: 三つ羽根のスクリューと、立たない波 */
+/** 静音: 三つ羽根のスクリュー */
 const silent: IconDraw = (c) => {
   for (const a of [0, 120, 240]) {
     turned(c, a, () => {
       c.beginPath();
-      c.moveTo(-1.5, -4);
-      c.bezierCurveTo(-13, -8, -11, -21, 1.5, -20.5);
-      c.bezierCurveTo(11, -19, 9, -9, 1.5, -4);
+      c.moveTo(-1.4, -4);
+      c.bezierCurveTo(-15, -8, -13.4, -25, 1.8, -24);
+      c.bezierCurveTo(13, -22.4, 10.6, -10, 1.4, -4);
       c.closePath();
       c.fill();
-    }, 0, -4);
+    }, 0, 3);
   }
-  cut(c, () => ring(c, 0, -4, 6.2, 2));
-  disc(c, 0, -4, 4.4);
-  c.lineWidth = 4.2;
-  c.lineCap = 'round';
-  c.beginPath();
-  c.moveTo(-18, 19.5);
-  c.quadraticCurveTo(-9, 14.5, 0, 19.5);
-  c.quadraticCurveTo(9, 24.5, 18, 19.5);
-  c.stroke();
+  cut(c, () => ring(c, 0, 3, 6.7, 3.6));
+  disc(c, 0, 3, 5);
 };
 
 /** 倍速: 右向きの三角 2 つ */
@@ -105,13 +98,17 @@ const fast: IconDraw = (c) => {
 /** 全景: 3 つに折った海図（真ん中に自艇） */
 const pano: IconDraw = (c) => {
   c.fillStyle = TONE.hi;
-  poly(c, -21, -13, -8, -18, -8, 13, -21, 18);
-  poly(c, 8, -18, 21, -13, 21, 18, 8, 13);
+  poly(c, -23.5, -18.5, -8.4, -12.5, -8.4, 20, -23.5, 14);
+  poly(c, 8.4, -18.5, 23.5, -12.5, 23.5, 20, 8.4, 14);
   c.fillStyle = TONE.mid;
-  poly(c, -6, -18, 6, -18, 6, 13, -6, 13);
+  poly(c, -5.8, -12.5, 5.8, -18.5, 5.8, 14, -5.8, 20);
   cut(c, () => {
-    poly(c, 0, -9, 3.4, -1, 3, 5, -3, 5, -3.4, -1);
-    for (const [x, y] of [[-14.5, 8], [14.5, -6]] as const) disc(c, x, y, 2.3);
+    c.beginPath();
+    c.moveTo(0, -9.5);
+    c.quadraticCurveTo(3.8, -3, 3.4, 8);
+    c.lineTo(-3.4, 8);
+    c.quadraticCurveTo(-3.8, -3, 0, -9.5);
+    c.fill();
   });
 };
 
