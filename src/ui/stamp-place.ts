@@ -40,6 +40,12 @@ export function stampSpot(v: SeaView, W: number, x: number, y: number, hw: numbe
   out.dy = by;
   out.fixed = out.own = false;
 }
+/** 撃沈の印の高さ: ふだん STAMP.upSunk。縦を向いて沈む長い船なら、名の行の下の端（字の真ん中から 76 px）が船体の上の端より上へ出るまで高く（STAMP.upMax まで） */
+export function sunkUp(v: SeaView, x: number, y: number): number {
+  let up: number = STAMP.upSunk;
+  for (let i = 0; i < v.n; i++) if (v.kind[i] !== SEA_LABEL && Math.abs(v.x[i]! - x) <= v.hw[i]! + 26 && Math.abs(v.y[i]! - y) <= v.hh[i]! + 26) up = Math.max(up, y - (v.y[i]! - v.hh[i]!) + 84);
+  return Math.min(STAMP.upMax, up);
+}
 /** 画面の外の爆発か */
 export const stampAway = (W: number, x: number, y: number): boolean => x < -STAMP_OUT || x > W + STAMP_OUT || y < -STAMP_OUT || y > GAME_H + STAMP_OUT;
 /** 画面の外の爆発の知らせ: 自艇の左右と、上・中・下の 3 段 × 爆発の側・真ん中の 2 列から、自艇と船に掛からず爆発の側に近い所 */

@@ -7,7 +7,7 @@ import { SEA_ENEMY, SEA_FRIEND, SEA_LABEL, createSeaView, pushSeaBox, seaCover, 
 import { SeededRng } from '../src/core/rng';
 import { interceptHeadingDeg } from '../src/core/torpedo-solver';
 import { PlatePlacer, type PlateIn } from '../src/ui/plate-place';
-import { clampX, clampY, stampSpot } from '../src/ui/stamp-place';
+import { clampX, clampY, stampSpot, sunkUp } from '../src/ui/stamp-place';
 
 const DT = 1 / 60;
 const at = (W: number, over: Partial<PlateIn> = {}): PlateIn => ({ W, w: 360, h: PLATE.h2, cardRight: 354, textBottom: 78, arrowDeg: NaN, arrowSpan: 0, ring: 0, hold: false, ...over });
@@ -134,6 +134,13 @@ describe('命中の印', () => {
     stampSpot(sea(652, 600), 1304, 652, 420, 150, 90, STAMP.upSunk, o, null);
     expect(o.dy).toBe(-STAMP.upSunk);
     expect(STAMP.upSunk - 58 - 18).toBeGreaterThan(45); // 58＝字から名の行まで・18＝行の高さの半分（ui/stamp）
+    const v = sea(652, 600);
+    expect(sunkUp(v, 652, 420)).toBe(STAMP.upSunk);
+    pushSeaBox(v, SEA_ENEMY, 655, 400, 20, 80); // 縦を向いた長い船（上の端 320）
+    pushSeaBox(v, SEA_ENEMY, 300, 100, 40, 90); // 当たっていない船は見ない
+    expect(420 - sunkUp(v, 652, 420) + 76).toBeLessThan(320);
+    pushSeaBox(v, SEA_ENEMY, 655, 300, 20, 200);
+    expect(sunkUp(v, 652, 420)).toBe(STAMP.upMax);
   });
 });
 

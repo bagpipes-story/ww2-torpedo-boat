@@ -12,7 +12,7 @@ import { SIL_OF } from '../assets/hud-silhouettes';
 import type { HudFrame } from '../assets/hud-atlas-build';
 import type { HudDrawable } from '../systems/hud-layer';
 import type { HudPen } from '../systems/hud-pen';
-import { clampX, clampY, stampAway, stampSpot, type StampSpot } from './stamp-place';
+import { clampX, clampY, stampAway, stampSpot, sunkUp, type StampSpot } from './stamp-place';
 
 const STAMP_HIT = 0;
 const STAMP_SUNK = 1;
@@ -120,7 +120,9 @@ export class Stamp implements HudDrawable {
     if (!v) return;
     if (!Number.isNaN(this.endX)) return this.pin();
     const w = this.words[kind]!;
-    stampSpot(v, GAME_WIDTH, seaX(v, GAME_WIDTH, wx), seaY(v, wy), (w.w / 2) * this.k, (w.h / 2) * this.k + 34, kind === STAMP_SUNK && k === 1 ? STAMP.upSunk : STAMP.up, this.spot, again ? this.spot : null);
+    const x = seaX(v, GAME_WIDTH, wx);
+    const y = seaY(v, wy);
+    stampSpot(v, GAME_WIDTH, x, y, (w.w / 2) * this.k, (w.h / 2) * this.k + 34, kind === STAMP_SUNK && k === 1 ? sunkUp(v, x, y) : STAMP.up, this.spot, again ? this.spot : null);
   }
 
   /** 殴り込みの夜の終わり: 画面の外で沈んだ旗艦の知らせを、カメラが旗艦を寄せて来る所の隣に止める（画面の中の爆発に付いた印はそのまま海と一緒に） */
