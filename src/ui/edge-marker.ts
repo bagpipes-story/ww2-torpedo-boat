@@ -42,7 +42,7 @@ export interface EdgeMarkerOptions {
 /** 「画面の内なら隠す」の余白（ui/radar-marker も同じ値で輝点を選ぶ） */
 export const HIDE_MARGIN = 40;
 /** 出ている印は、物が境からこれだけ内へ入るまで残す（論理 px） */
-const HIDE_KEEP = 36;
+const HIDE_KEEP = 24;
 /** 出し始め（任務の頭はカメラがまだ動いている）と、空いた所が無くて譲った後に待つ秒（印どうしが 1 つの所を取り合って点滅しない） */
 const REST = { start: 0.5, room: 0.7 } as const;
 /** 出る・消える速さと、場所へ寄る速さ（1 秒あたり） */

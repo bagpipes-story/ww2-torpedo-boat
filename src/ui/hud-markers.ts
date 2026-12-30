@@ -43,8 +43,9 @@ function targetName(m: PrototypeMission, t: BoatTelemetry, guns: boolean): strin
   return guns ? pick(BARGE_MARKER_LABEL, MARKER_EN.barge) : pick(ENEMY_JA, MARKER_EN.enemy);
 }
 
-/** 艦の印は、船体の真ん中が画面の外へこれだけ出てから（まだ半分見えている艦の上に印を重ねない） */
-export const HULL_OUT = -16;
+/** 艦の印は、船体の真ん中が画面の外へこれだけ出てから（まだ半分見えている艦の上に印を重ねない）・小さい艇と機は端に来たら */
+export const HULL_OUT = -40;
+const SMALL_OUT = -6;
 
 export class HudMarkers {
   private readonly target: EdgeMarker;
@@ -71,10 +72,10 @@ export class HudMarkers {
   constructor(scene: Phaser.Scene, mission: PrototypeMission, t: BoatTelemetry) {
     const guns = mission.mainWeapon === 'guns';
     // 距離の刻みは今までの値（大発と PT は切り上げ＝2 行目と同じ距離。帰投は輪の縁まで・切り上げ）
-    this.target = new EdgeMarker(scene, { sign: mission.ptBoats ? 'boat' : guns ? 'barge' : 'ship', textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: targetName(mission, t, guns), stepM: TARGET_MARKER_DISTANCE_STEP_M, roundUp: guns || mission.ptBoats !== null, hideMargin: mission.ptBoats || guns ? 6 : HULL_OUT });
+    this.target = new EdgeMarker(scene, { sign: mission.ptBoats ? 'boat' : guns ? 'barge' : 'ship', textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: targetName(mission, t, guns), stepM: TARGET_MARKER_DISTANCE_STEP_M, roundUp: guns || mission.ptBoats !== null, hideMargin: mission.ptBoats || guns ? SMALL_OUT : HULL_OUT });
     if (t.evac.enabled) this.evac = new EvacEdgeMarkers(scene);
     else this.home = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: pick(HOME_JA, MARKER_EN.home), stepM: HOME_MARKER_DISTANCE_STEP_M, roundUp: true });
-    if (t.seaplaneEnabled || t.dawn.strikeEnabled || t.patrol.enabled) this.plane = new EdgeMarker(scene, { sign: 'plane', textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: pick(PLANE_JA, MARKER_EN.plane), stepM: PLANE_DISTANCE_STEP_M, roundUp: true });
+    if (t.seaplaneEnabled || t.dawn.strikeEnabled || t.patrol.enabled) this.plane = new EdgeMarker(scene, { sign: 'plane', textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: pick(PLANE_JA, MARKER_EN.plane), stepM: PLANE_DISTANCE_STEP_M, roundUp: true, hideMargin: SMALL_OUT });
     if (mission.coast && mission.barges) this.coast = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.coastMarker, labelPrefix: pick(COAST_MARKER_LABEL, MARKER_EN.coast), stepM: HOME_MARKER_DISTANCE_STEP_M, roundUp: true, hideInPano: true });
     if (mission.convoy) this.convoy = new EdgeMarker(scene, { sign: 'barge', textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: pick(CONVOY_MARKER_LABEL, CONVOY_LABEL_EN.barge), stepM: CONVOY_MARKER_STEP_M, roundUp: true });
     if (t.gunboat.enabled) this.gunboat = new EdgeMarker(scene, { sign: 'boat', textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: isEn() ? gunboatNameEn(t.gunboat.labelJa) : t.gunboat.labelJa, stepM: CONVOY_MARKER_STEP_M, roundUp: true, hideMargin: 0 });

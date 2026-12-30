@@ -40,16 +40,16 @@ describe('markerOnScreen（ui/edge-marker-screen）', () => {
       }
     }
   });
-  it('配線: edge-marker は drawn のときだけ画面の内で隠す（既定 true）。余白は印ごと（v0.13.20: 艦は船体の真ん中が外へ 16 px 出てから・小さい艇と隼艇と輸送船は 0〜6 px・ほかは 40 px）', () => {
+  it('配線: edge-marker は drawn のときだけ画面の内で隠す（既定 true）。余白は印ごと（v0.13.20: 艦は船体の真ん中が外へ 40 px 出てから・小さい艇と機は 6 px 出てから・隼艇と輸送船は縁・ほかは 40 px 内）', () => {
     const strip = (code: string): string => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
     const em = strip(readFileSync('src/ui/edge-marker.ts', 'utf8'));
     expect(em).toContain('refresh(dx: number, dy: number, show: boolean, t: MarkerCam, distM?: number, drawn = true): void {'); // 写しはカメラの本当の真ん中から＝ui/marker-view
     expect(em).toContain('const hide = (this.opts.hideMargin ?? HIDE_MARGIN) + (this.visible ? HIDE_KEEP : 0);');
     expect(em).toContain('if (drawn && markerOnScreen(sx, sy, cx, cy, hide, hide, hide)) {');
     const hud = strip(readFileSync('src/ui/hud-markers.ts', 'utf8'));
-    expect(hud.match(/hideMargin/g)?.length).toBe(3); // 敵・隼艇・輸送船（ほかの印は既定）
-    expect(hud).toContain('hideMargin: mission.ptBoats || guns ? 6 : HULL_OUT');
-    expect(hud).toContain('export const HULL_OUT = -16;');
+    expect(hud.match(/hideMargin/g)?.length).toBe(4); // 敵・機・隼艇・輸送船（ほかの印は既定）
+    expect(hud).toContain('hideMargin: mission.ptBoats || guns ? SMALL_OUT : HULL_OUT');
+    expect(hud).toContain('export const HULL_OUT = -40;');
     const gb = strip(readFileSync('src/systems/gunboat.ts', 'utf8'));
     expect(gb).toContain('t.inSight = this.shown;');
   });
