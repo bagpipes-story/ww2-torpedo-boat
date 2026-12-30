@@ -1,7 +1,7 @@
 // 画面の縁の印（docs/02 §6.5・§6.7）: 画面の外の物の向きと距離。v0.13.20 から絵は HUD の 1 枚の絵（丸い台・形＝種類ごと・数字）で描き、置き場は ui/marker-field
 // （自艇から物の方へ伸ばした線が、押す物のすぐ外の通り道に当たる所。空いた所が無ければ出さない）。字（Text）は作らない＝名の代わりに形、数字は印の色（敵の赤・家と味方の青・レーダーの緑）。
-// 目標の点の写しは「自艇＋見越し」を画面の真ん中とみなす（拡大・全景はカメラの本当の真ん中＝ui/marker-view）。全景の間は縁でなく物の所に立てる。
-// 魚雷が走っている間、狙った艦が画面の外なら距離の代わりに着くまでの秒を金で（runS）。砲台は撃った時に矢印が膨らむ（setArrowScale。ui/rescue-markers）。
+// 目標の点の写しはカメラの本当の真ん中から（ui/marker-view）＝画面に写っている物（左右の余りの海も）には出さない。境で出たり消えたりしないよう、出ている間は少し内へ入るまで残す（HIDE_KEEP）。全景の間は縁でなく物の所に立てる。
+// 魚雷が走っている間、狙った艦が画面の外なら距離の代わりに着くまでの秒を金で（runS）。その艦に当たった瞬間は印が金に光る（flash）。砲台は撃った時に矢印が膨らむ（setArrowScale。ui/rescue-markers）。
 import type Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, TEXTURE_KEYS } from '../config/game-config';
 import { VIEW_PIN } from '../config/view-config';
@@ -12,13 +12,13 @@ import type { HudFrame } from '../assets/hud-atlas-build';
 import type { HudDrawable } from '../systems/hud-layer';
 import type { HudPen } from '../systems/hud-pen';
 import { radToDeg } from '../core/units';
-import { markerOnScreen } from './edge-marker-screen';
+import { markerOnScreen, sideSeenPx } from './edge-marker-screen';
 import { createMarkerSlot } from './marker-field';
 import { markerHostOf, type MarkerHost } from './marker-host';
 import { viewIsPano, viewOffX, viewOffY, type MarkerCam } from './marker-view';
 
 /** 印の形（assets/hud-icons-signs の名）。色は形でなく ink で */
-type MarkerSign = 'ship' | 'boat' | 'plane' | 'home' | 'battery' | 'radar' | 'buoy' | 'star' | 'cave' | 'relay' | 'coast';
+type MarkerSign = 'ship' | 'boat' | 'barge' | 'plane' | 'home' | 'battery' | 'radar' | 'buoy' | 'star' | 'cave' | 'relay' | 'coast';
 
 export interface EdgeMarkerOptions {
   /** 印の種類（色と形の既定: 赤い三角＝艦・青＝家・砂＝岸） */
@@ -39,11 +39,20 @@ export interface EdgeMarkerOptions {
   num?: number;
 }
 
-/** 「画面の内なら隠す」の余白（ui/radar-marker も同じ値で輝点を選ぶ） */
+/** 「画面の内なら隠す」の余白（輪の付いた物＝帰投・中継と、岸。ui/radar-marker も同じ値で輝点を選ぶ） */
 export const HIDE_MARGIN = 40;
+/** 艦の印は、船体の真ん中が画面の外へこれだけ出てから（敵も味方も、まだ半分見えている艦の上に印を重ねない）・小さい艇と機は端に来たら */
+export const HULL_OUT = -40;
+export const SMALL_OUT = -6;
+/** 出ている印は、物が境からこれだけ内へ入るまで残す（論理 px） */
+const HIDE_KEEP = 24;
+/** 出し始め（任務の頭はカメラがまだ動いている）と、空いた所が無くて譲った後に待つ秒（印どうしが 1 つの所を取り合って点滅しない） */
+const REST = { start: 0.5, room: 0.7 } as const;
 /** 出る・消える速さと、場所へ寄る速さ（1 秒あたり） */
 const FADE = 13;
 const EASE = 20;
+/** 魚雷が当たった瞬間の金の光の秒 */
+const FLASH_S = 1.3;
 /** 帰る段の家の印の倍 */
 const LOUD_K = 1.28;
 /** その矢じりの先まで（画面の縁から印の真ん中まで） */
@@ -68,6 +77,8 @@ export class EdgeMarker implements HudDrawable {
   /** 形の代わりの番号（−1 は形） */
   private num: number;
   private movedT = 0;
+  /** この時計までは出さない（REST） */
+  private backT: number = REST.start;
   private mx = 0;
   private my = 0;
   private deg = 0;
@@ -80,6 +91,7 @@ export class EdgeMarker implements HudDrawable {
   size = 1;
   /** 走っている魚雷がこの艦に着くまでの秒（NaN は無し。画面の外の間は距離の代わりに金で） */
   runS = NaN;
+  private flashT = -Infinity;
 
   constructor(scene: Phaser.Scene, private readonly opts: EdgeMarkerOptions) {
     this.host = markerHostOf(scene);
@@ -97,9 +109,9 @@ export class EdgeMarker implements HudDrawable {
 
   /**
    * 毎フレーム。目標の相対位置（m）を論理画面座標に写し、画面内なら隠し、画面外なら縁に置く。show=false（視程外・沈没後）なら隠す。distM を渡せば距離にそれを使う（帰投地点は輪の縁まで）。
-   * drawn=false（目標の絵が出ていない）なら画面の内でも縁に置く（v0.6.6）。distOx/distOy は distM を渡さない時の距離の原点のずれ（v0.6.11 S8）
+   * drawn=false（目標の絵が出ていない）なら画面の内でも縁に置く（v0.6.6）
    */
-  refresh(dx: number, dy: number, show: boolean, t: MarkerCam, distM?: number, drawn = true, distOx = 0, distOy = 0): void {
+  refresh(dx: number, dy: number, show: boolean, t: MarkerCam, distM?: number, drawn = true): void {
     if (!show || Number.isNaN(dx)) {
       this.visible = false;
       return;
@@ -109,7 +121,7 @@ export class EdgeMarker implements HudDrawable {
     const sx = (dx - viewOffX(t)) * t.cameraZoom;
     const sy = (dy - viewOffY(t)) * t.cameraZoom;
     this.pinned = viewIsPano(t);
-    const dist = distM ?? Math.hypot(dx + distOx, dy + distOy);
+    const dist = distM ?? Math.hypot(dx, dy);
     this.meters = (this.opts.roundUp ? Math.ceil(dist / this.opts.stepM) : Math.round(dist / this.opts.stepM)) * this.opts.stepM;
     if (this.pinned) {
       this.visible = !this.opts.hideInPano;
@@ -120,8 +132,8 @@ export class EdgeMarker implements HudDrawable {
       this.over = true;
       return;
     }
-    const hide = this.opts.hideMargin ?? HIDE_MARGIN;
-    if (drawn && markerOnScreen(sx, sy, cx, cy, hide, hide, hide)) {
+    const hide = (this.opts.hideMargin ?? HIDE_MARGIN) + (this.visible ? HIDE_KEEP : 0);
+    if (drawn && markerOnScreen(sx, sy, cx + sideSeenPx(sy), cy, hide, hide, hide)) {
       this.visible = false;
       return;
     }
@@ -138,8 +150,10 @@ export class EdgeMarker implements HudDrawable {
       const text = this.showM ? PIN.down : PIN.downBare;
       if (!host.field.place(cx + sx, cy + sy, half, (this.over ? Math.max(PIN.up, text) : PIN.up) * k, (this.over ? PIN.downBare + 6 : text) * k, this.slot)) {
         this.visible = false; // 空いた所が無い: 向きは舵輪の縁に出ている
+        this.backT = host.t + REST.room;
         return;
       }
+      if (!this.visible && host.t < this.backT) return;
       const nx = host.field.out.x;
       const ny = host.field.out.y;
       const gap = Math.abs(nx - this.mx) + Math.abs(ny - this.my);
@@ -174,10 +188,15 @@ export class EdgeMarker implements HudDrawable {
     // 大きい家の印は矢じりが画面の縁で切れない所まで内へ
     const x = loud ? Math.min(GAME_WIDTH - LOUD_EDGE, Math.max(LOUD_EDGE, this.mx)) : this.mx;
     const y = loud ? Math.max(LOUD_EDGE, this.my) : this.my;
-    const ink = this.highlight ? this.highlight.tint : this.ink;
+    const hit = Math.max(0, 1 - (this.host.t - this.flashT) / FLASH_S);
+    const ink = this.highlight ? this.highlight.tint : hit > 0.35 ? INK_GOLD : this.ink;
     const k = loud ? LOUD_K : this.size;
     if (this.size < 1) p.alpha *= 0.82;
     if (loud) p.img(f.glow, x, y, ink, 0.4 + 0.3 * Math.sin(this.host.t * 4.5), 1.4);
+    if (hit > 0) {
+      p.img(f.glow, x, y, INK_GOLD, 0.95 * hit, 1.5);
+      p.arc(x, y, 20 + 30 * (1 - hit), 3 + 5 * hit, 0, 360, INK_GOLD, 0.9 * hit, undefined, true);
+    }
     const a = (this.deg * Math.PI) / 180;
     const R = 25 * k * this.arrowK;
     p.img(f.arrow, x + Math.sin(a) * R, y - Math.cos(a) * R, ink, 1, 0.78 * k * this.arrowK, this.deg);
@@ -198,6 +217,10 @@ export class EdgeMarker implements HudDrawable {
     p.img(f.m, r + f.m.w * 0.42, ty + 2, soft, 0.85, loud ? 1 : 0.84);
   }
 
+  /** この艦に魚雷が当たった: 金に光る（偽で止める） */
+  flash(on = true): void {
+    this.flashT = on && this.host ? this.host.t : -Infinity;
+  }
   /** 番号を替える（jp_03 の狙われた隊） */
   setNum(n: number): void {
     this.num = n;
@@ -206,6 +229,8 @@ export class EdgeMarker implements HudDrawable {
     this.opts.labelPrefix = prefix;
   }
   get isShown(): boolean { return this.visible && !this.pinned; }
+  /** 印と距離が画面に出ている（全景で物の所に立っている間も） */
+  get isDrawn(): boolean { return this.visible; }
   get shownX(): number { return this.mx; }
   get shownY(): number { return this.my; }
   /** 出している距離（道具が読む） */

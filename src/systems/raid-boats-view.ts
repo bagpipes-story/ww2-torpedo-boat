@@ -10,7 +10,7 @@ import {
   RAID_SQUAD_LABEL_PX,
 } from '../config/raid-art-config';
 import { SINK_SCALE_TO, SINK_TILT_DEG, hudMarkStyle } from '../config/ui-config';
-import { viewRingFade } from '../config/view-config';
+import { ringNumberPx, viewRingFade } from '../config/view-config';
 import { raidLeaderOf } from '../core/raid-manual';
 import { RAID_PH_WITHDRAW, type RaidWorld } from '../core/raid-types';
 import { SmokeScreen } from './smoke-screen';
@@ -56,6 +56,7 @@ export class RaidBoatsView {
       this.ring.setAlpha(RAID_BOARD_RING_ALPHA * viewRingFade(zoom));
     }
     const off = RAID_SQUAD_LABEL_OFFSET_PX / zoom;
+    const offRing = ringNumberPx(RAID_BOARD_RING_M * zoom, RAID_SQUAD_LABEL_OFFSET_PX, RAID_SQUAD_LABEL_PX) / zoom; // 乗っている隊の輪の線が番号に掛からない
     for (let i = 0; i < w.squads.length; i++) {
       const sq = w.squads[i]!;
       const lead = raidLeaderOf(sq);
@@ -65,7 +66,7 @@ export class RaidBoatsView {
         this.lastLook[i] = look;
         tx.setVisible(look > 0).setColor(look === 2 ? RAID_SQUAD_COLOR_BOARDED : look === 3 ? RAID_SQUAD_COLOR_OUT : RAID_SQUAD_COLOR_AUTO).setFontStyle(look === 2 ? 'bold' : '');
       }
-      if (lead !== null) tx.setPosition(lead.state.x, lead.state.y - off);
+      if (lead !== null) tx.setPosition(lead.state.x, lead.state.y - (look === 2 ? offRing : off));
       this.smokes[i]!.updateVisuals(sq.smoke, w.setup.smoke);
     }
     const bs = boarded >= 0 ? w.squads[boarded]! : null;

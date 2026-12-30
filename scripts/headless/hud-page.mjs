@@ -39,7 +39,7 @@ export function hudAudit(K) {
     if (p) bad.push(`板「${box.act}」が${p}に掛かる`);
     if (sea && !sea.pano && Math.abs(sea.boatX - plate.midX) < plate.halfW && Math.abs(sea.boatY - plate.midY) < plate.halfH + 6) bad.push(`板「${box.act}」が自艇に掛かる`);
   }
-  const say = line.shown ? { x0: r1(line.left), x1: r1(line.right), y0: line.text.y, y1: r1(line.bottom), text: line.full, px: r1(22 * line.text.scaleX) } : null;
+  const say = line.shown ? { x0: r1(line.left), x1: r1(line.right), y0: line.text.y, y1: r1(line.bottom), text: line.full, px: line.px } : null;
   if (say && (say.x0 < h.card.right || say.x1 > W - K.lineRight + 1)) bad.push(`上の 1 行「${say.text}」が左右の限りの外 ${say.x0}..${say.x1}`);
   if (say && box && cut(say, box, 1)) bad.push(`上の 1 行と板が重なる「${say.text}」「${box.act}」`);
   // 端の印（置き場から 20 px より離れて滑っている間は数えない＝薄く描いている moveA）
@@ -55,6 +55,8 @@ export function hudAudit(K) {
     if (p) bad.push(`印「${m.name}」が${p}に掛かる`);
     if (box && cut(m, box, 2)) bad.push(`印「${m.name}」が板に掛かる`);
     if (say && cut(m, say, 2)) bad.push(`印「${m.name}」が上の 1 行に掛かる`);
+    // 海の上の字（壕の名・4 名 …。core/sea-view の SEA_LABEL = 3）。全景の間と、画面いっぱいの広い字は除く（ui/marker-field と同じ）
+    if (sea && !sea.pano) for (let n = 0; n < sea.n; n++) if (sea.kind[n] === 3 && sea.hw[n] < 180 && cut(m, { x0: sea.x[n] - sea.hw[n], x1: sea.x[n] + sea.hw[n], y0: sea.y[n] - sea.hh[n], y1: sea.y[n] + sea.hh[n] }, 4)) bad.push(`印「${m.name}」が海の上の字に掛かる`);
     for (let j = 0; j < i; j++) if (cut(m, marks[j], 1)) bad.push(`印「${marks[j].name}」と「${m.name}」が重なる`);
   });
   return { W, texts, plate: box, line: say, marks, bad };

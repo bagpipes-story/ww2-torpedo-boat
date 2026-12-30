@@ -33,9 +33,19 @@ export function ring(c: Pen2D, x: number, y: number, r: number, w: number, a0 = 
   c.arc(x, y, r, a0, a1);
   c.stroke();
 }
-export function round(c: Pen2D, x: number, y: number, w: number, h: number, r: number): void {
+/** 角の丸い四角の道（Canvas の roundRect は iOS 16 から＝使わない。tests/ios-floor） */
+export function roundPath(c: Pen2D, x: number, y: number, w: number, h: number, r: number): void {
+  const q = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
   c.beginPath();
-  c.roundRect(x, y, w, h, r);
+  c.moveTo(x + q, y);
+  c.arcTo(x + w, y, x + w, y + h, q);
+  c.arcTo(x + w, y + h, x, y + h, q);
+  c.arcTo(x, y + h, x, y, q);
+  c.arcTo(x, y, x + w, y, q);
+  c.closePath();
+}
+export function round(c: Pen2D, x: number, y: number, w: number, h: number, r: number): void {
+  roundPath(c, x, y, w, h, r);
   c.fill();
 }
 /** f が描いた形を抜く */

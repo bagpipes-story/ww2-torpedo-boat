@@ -114,6 +114,9 @@ export const RAID_EVENT_EN = {
   grounded: (planes: number): string => `Floatplane ship sunk (${count(planes, 'plane')} grounded)`,
   airDown: 'Floatplane shot down!',
   bombRun: 'Bomb run! Turn to evade',
+  /** 乗っている隊が無くなって次の隊へ（ui/raid-lines の raidHandoverJa）・乗れる隊がもう無い間（RAID_NO_SQUAD_JA） */
+  handover: (lost: number, next: number): string => `Squad ${lost} lost${SEP}Now on Sq ${next}`,
+  noSquad: `No squad to board${SEP}Friendly ships fighting on`,
 } as const;
 
 /** 夜の終わりの板（ui/raid-end-panel・ui/raid-lines-en） */

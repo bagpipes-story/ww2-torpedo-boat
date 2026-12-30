@@ -156,7 +156,8 @@ describe('出す・出さないの決まり（ui/landing-markers）', () => {
     expect(fits(400, 160)).toBe(false); // 左上の札
     expect(fits(1300, 400)).toBe(true); // 技能の列の左の海
     expect(fits(1470, 300)).toBe(false); // 消火の盤
-    expect(fits(1470, 240)).toBe(true); // 空いた段（jp_04 に見張り・消火のほかは無い）
+    expect(fits(1470, 240)).toBe(false); // 消火（下から 3 つ目の段。煙幕の無い艇でも動かない）
+    expect(fits(1470, 140)).toBe(true); // 空いた段（jp_04 に識別は無い）
     expect(fits(1300, 560)).toBe(false); // 機銃
     expect(fits(174, 546)).toBe(true); // 舵輪の上は ▼ のまま
     expect(fits(1100, 650)).toBe(true);
@@ -165,9 +166,9 @@ describe('出す・出さないの決まり（ui/landing-markers）', () => {
 });
 
 describe('配線（ソース）', () => {
-  it('ui/hud-markers: 2 つは揚陸の任務だけ。敵・家・敵機の後に置く（良い所は大事な印が先に取る）。輸送船は本当の画面の矩形、雷撃は見えていなければ画面の内でも縁から', () => {
+  it('ui/hud-markers: 2 つは揚陸の任務だけ。敵・家・敵機の後に置く（良い所は大事な印が先に取る）。輸送船は船体が画面から出てから（見えている船に印を重ねない）、雷撃は見えていなければ画面の内でも縁から', () => {
     const h = code('ui/hud-markers.ts');
-    expectOrder(h, ['if (t.landing.enabled) {', 'this.runner = new EdgeMarker(', 'pick(LANDING_RUNNER_MARKER_LABEL, LANDING_MARKER_EN.runner)', 'this.ship = new EdgeMarker(', 'pick(LANDING_SHIP_MARKER_LABEL, LANDING_MARKER_EN.ship)', 'hideMargin: 0']);
+    expectOrder(h, ['if (t.landing.enabled) {', 'this.runner = new EdgeMarker(', 'pick(LANDING_RUNNER_MARKER_LABEL, LANDING_MARKER_EN.runner)', 'this.ship = new EdgeMarker(', 'pick(LANDING_SHIP_MARKER_LABEL, LANDING_MARKER_EN.ship)', 'hideMargin: HULL_OUT']);
     expectOrder(h, ['if (goHome) this.refreshHome(t);', 'this.target.refresh(', 'if (!goHome) this.refreshHome(t);', 'this.plane?.refresh(', 'if (this.ship) this.refreshLanding(t);', 'this.convoy?.refresh(', 'this.gunboat?.refresh(', 'this.coast?.refresh(']);
     expect(h).toContain('this.runner!.refresh(l.reportDx, l.reportDy, landingRunnerMarkerShown(l), t, undefined, l.reportSighted);');
     expect(h).toContain('this.ship!.refresh(l.shipDx, l.shipDy, landingShipMarkerShown(l), t, l.shipDistM);');

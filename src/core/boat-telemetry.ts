@@ -60,7 +60,7 @@ export interface BoatTelemetry {
   hiddenBySmoke: boolean;
   /** ワールドカメラの論理ズーム（見張りで下がる。画面外マーカーの計算用） */
   cameraZoom: number;
-  /** 拡大・全景の間のカメラの真ん中（v0.13.18。systems/battle-view が書く 1 個。画面外マーカーだけが読む。無ければふだんの見方） */
+  /** カメラの本当の真ん中（v0.13.18。systems/battle-view が書く 1 個。端の印だけが読む） */
   view?: { mode: number; dx: number; dy: number };
   /** 燃料（v0.3.0）: 残り ÷ 割当、全速で帰投地点の輪の縁まで戻るのに要る分 ÷ 割当（輪の中は 0。v0.3.3 で巡航基準から全速基準に。燃料計の青い目盛り）、空（漂流） */
   fuel01: number;

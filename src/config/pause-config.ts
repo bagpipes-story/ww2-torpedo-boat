@@ -76,7 +76,8 @@ export const PAUSE_SKIN: TitleSkin = { fill: 0x071220, fillA: 0.82, pressFill: 0
 export const PAUSE_SKIN_OFF: TitleSkin = { fill: 0x071220, fillA: 0.82, pressFill: 0x2a4a68, pressA: 0.92, stroke: 0x8fa9c2, strokeA: 0.36, selStroke: 0xffc66b, text: '#8fa3b8' };
 /** 「やめる」（赤みの縁。長押しの帯は赤） */
 export const PAUSE_SKIN_QUIT: TitleSkin = { fill: 0x1a0d10, fillA: 0.84, pressFill: 0x4a2024, pressA: 0.92, stroke: 0xff8a7a, strokeA: 0.55, selStroke: 0xff8a7a, text: '#ffd9d2', subText: '#d9a59c' };
-export const PAUSE_COLOR = { warn: 0xff8a7a, ok: 0x7fd6a0, fuel: 0xffc66b, need: 0x8fc8ff, flag: 0xffd76a, barBack: 0x1b2a3a } as const;
+/** fuel は足りている間の燃料の帯（戦闘の札の時計と同じ鋼の色。琥珀は「今する事」）・rescue は海図の生存者の群 */
+export const PAUSE_COLOR = { warn: 0xff8a7a, ok: 0x7fd6a0, fuel: 0xa9c3cf, rescue: 0xffc66b, need: 0x8fc8ff, flag: 0xffd76a, barBack: 0x1b2a3a } as const;
 /** 状態の升の数の色 */
 export const PAUSE_TEXT = { num: '#f4f9ff', warn: '#ff9a8a' } as const;
 

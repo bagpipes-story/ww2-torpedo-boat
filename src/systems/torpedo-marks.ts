@@ -2,15 +2,16 @@
 // 秒と相手は「撃った時に目で見えていた艦」だけで決まる（systems/strike-feed）＝不発・外れを早く言わない・見えなくなった艦には出さない。太さは画面の px でそろえる。§7: 1 枚の絵の四角を積むだけ・確保しない。
 import { NUM_L } from '../config/hud-atlas-config';
 import { INK_DIM, INK_GOLD } from '../config/hud-ink-config';
-import { LOCK_MIN_RANGE_M, reticleLock, type AimView } from '../core/aim-view';
+import { ARM_M, LOCK_MIN_RANGE_M, reticleLock, reticleNear, type AimView } from '../core/aim-view';
 import type { HudTelemetry } from '../core/hud-telemetry';
 import type { HudView } from '../core/hud-view';
 import type { HudFrame } from '../assets/hud-atlas-build';
 import type { MarksSource } from './boat-marks';
 import type { HudPen } from './hud-pen';
+import { drawReticle } from './reticle';
 
-/** 線の長さ m・武装の前の 100 m・目盛りの間 m */
-const AIM = { armM: 100, len: 1300, tick: 200, bowM: 14 } as const;
+/** 線の長さ m・武装の前の距離・目盛りの間 m */
+const AIM = { armM: ARM_M, len: 1300, tick: 200, bowM: 14 } as const;
 /** 狙った艦の弧: 半径（px。着く頃に縮む）・弧の長さ（度）・秒の字の倍 */
 const RUN = { r: 62, more: 26, arcDeg: 44, numK: 0.92 } as const;
 const D2R = Math.PI / 180;
@@ -35,8 +36,12 @@ export class TorpedoMarks {
     const dx = on ? lead.x - own.x : 0;
     const dy = on ? lead.y - own.y : 0;
     this.lined = on && reticleLock(dx, dy, own.headingDeg, this.lined);
-    const lock = this.lined && dx * dx + dy * dy > LOCK_MIN_RANGE_M * LOCK_MIN_RANGE_M;
-    if (aim) aim.lock = lock;
+    const dist = on ? Math.sqrt(dx * dx + dy * dy) : 0; // 見越し点は狙う艦と同じ距離に出る（systems/mission-effects の LeadMarker）
+    const lock = this.lined && dist > LOCK_MIN_RANGE_M;
+    if (aim) {
+      aim.lock = lock;
+      aim.near = lock && reticleNear(dist, aim.goodM, aim.near);
+    }
     if (on && v.aboard > 0) this.reticle(p, lead.x, lead.y, v, px, lock);
     this.countdown(p, this.src.news, px, t);
   }
@@ -46,19 +51,7 @@ export class TorpedoMarks {
     const live = v.aboard > 0 && v.torpOk;
     const want = live && lock ? 1 : 0;
     this.lock01 += (want - this.lock01) * 0.25;
-    const k = this.lock01;
-    const a = live ? 0.8 + 0.2 * k : 0.35;
-    const ink = live ? INK_GOLD : INK_DIM;
-    if (k > 0.02) p.arc(x, y, 14 * px, 18 * px, 0, 360, ink, 0.45 * k, undefined, true);
-    p.arc(x, y, 14 * px, (1.8 + 1.2 * k) * px, 0, 360, ink, a);
-    p.arc(x, y, 1.6 * px, 3.2 * px, 0, 360, ink, a);
-    const r0 = (23 - 5 * k) * px;
-    const r1 = (33 - 9 * k) * px;
-    for (let i = 0; i < 4; i++) {
-      const s = i === 1 ? 1 : i === 3 ? -1 : 0;
-      const c = i === 0 ? -1 : i === 2 ? 1 : 0;
-      p.line(x + s * r0, y + c * r0, x + s * r1, y + c * r1, (2.4 + k) * px, ink, a);
-    }
+    drawReticle(p, x, y, px, live, this.lock01);
   }
 
   /** 離せば出る線: 艇首から本数ぶん。武装の前の 100 m は点線、その先は薄れていく線と 200 m おきの目盛り */

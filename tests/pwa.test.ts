@@ -155,7 +155,8 @@ describe('manifest とアイコン（v0.5.1。public/）', () => {
     expect(html).toContain('<link rel="manifest" href="/manifest.webmanifest" />');
     expect(html).toContain('<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />');
     expect(html.match(/<script type="module"[^>]*>/g)).toEqual(['<script type="module" src="/src/boot.ts">']);
-    expect(readFileSync('src/boot.ts', 'utf-8')).toContain("import('./main').then(registerServiceWorker, registerServiceWorker)");
+    expect(readFileSync('src/boot.ts', 'utf-8')).toContain("import('./main').then(registerServiceWorker, failed)");
+    expect(readFileSync('src/boot.ts', 'utf-8')).toMatch(/function failed\(\): void \{\s*showLoadFailure\(\);\s*registerServiceWorker\(\);/); // 読めなくても登録する（次に直ったビルドを取れる）
     expect(html).toMatch(/#game \{[^}]*position: fixed;/);
     expect(readFileSync('src/config/screen-fit.ts', 'utf-8')).toContain('env(safe-area-inset-left,0px)');
     expect(existsSync('public/icons/apple-touch-icon.png')).toBe(true);

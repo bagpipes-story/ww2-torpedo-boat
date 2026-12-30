@@ -141,6 +141,19 @@ try {
   if (won) check(n1.tapped && n1.fresh && n1.stage === 2 && n1.doctrine === 0 && n1.squads === 3, `次の面へ: 2 面・強襲・3 隊（${JSON.stringify(n1)}）`);
   else check(!n1.fresh, '負けた夜の「次の面へ」は押せない');
 
+  // 6b) 負けた夜: 決着の後は一時停止が開かない（v0.13.20）→「もう一度」で新しい夜へ
+  if (!won) {
+    const g1 = await page.evaluate((f) => {
+      window.__game.scene.getScene('RaidHud').pause.open();
+      window.__flow.run(5, f);
+      const opened = window.__hl.active('Pause');
+      const first = window.__hl.battle();
+      const tapped = window.__flow.tap('RaidHud', 'もう一度');
+      for (let i = 0; i < 10; i++) window.__hl.frame(f);
+      return { opened, tapped, fresh: window.__hl.battle() !== first };
+    }, F);
+    check(!g1.opened && g1.tapped && g1.fresh, `決着の後は一時停止が開かない・「もう一度」で新しい夜（${JSON.stringify(g1)}）`);
+  }
   // 7) 一時停止の「出撃をやめる」→ 編成の画面（勝っていれば 1 面の札は「勝利」・▶ で 2 面へ）
   const q1 = await page.evaluate((f) => {
     window.__game.scene.getScene('RaidHud').pause.open();

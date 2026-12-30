@@ -2,27 +2,34 @@
 // 小さい画面で見分くための決め: 1 つの印に大きい塊は 2〜3 個・抜きの線は 2.2 より細くしない・光は左上から。魚雷だけは色のある絵（assets/hud-pad-parts）。
 import { TONE, cut, disc, line, poly, ring, round, turned, type IconDraw, type Pen2D } from './hud-icons';
 
-/** 1 丁の機銃（銃口が左・軸が y）: 細い銃身・放熱の穴のある筒・機関部・握り */
+/** 1 丁の機銃（銃口が左・軸が y）: 真っ直ぐな細い銃身・後ろ半分だけの短い放熱筒（縦の細い窓 4 つ）・四角い機関部・握り */
 function barrel(c: Pen2D, y: number, tone: string): void {
   c.fillStyle = tone;
-  round(c, -28, y - 1.7, 15, 3.4, 1.5);
-  round(c, -30.6, y - 3, 5, 6, 1.6);
-  round(c, -16.4, y - 3.3, 20, 6.6, 2.6);
-  round(c, 1.6, y - 4.6, 15, 9.2, 2.2);
-  round(c, 15, y - 1.8, 8, 3.6, 1.8);
-  cut(c, () => { for (let i = 0; i < 3; i++) round(c, -13.4 + i * 5, y - 1.4, 3, 2.8, 1.4); });
+  round(c, -28, y - 1.9, 24, 3.8, 0.8);
+  round(c, -13.6, y - 3.4, 17, 6.8, 1.2);
+  round(c, 2.4, y - 5.2, 14.6, 10.4, 1.1);
+  round(c, 16, y - 1.4, 4.4, 2.8, 0.6);
+  round(c, 19, y - 4.4, 2.8, 8.8, 1.1);
+  cut(c, () => { for (let i = 0; i < 4; i++) round(c, -11.2 + i * 3.6, y - 1.8, 1.8, 3.6, 0.7); });
 }
-/** 機銃: 左上を向いた連装（奥の 1 丁は暗く）と、銃座の柱 */
+/** 奥の 1 丁の色（手前の半分ほどに沈めて、形は 1 つに見せる） */
+const GUN_BACK = '#77868f';
+/** 機銃: 左上を向いた連装（奥の 1 丁は沈める）・小さい防盾・弾薬箱・細い柱 */
 const gun: IconDraw = (c) => {
   c.fillStyle = TONE.low;
-  poly(c, 0.6, 2, 9, 2, 13, 18, -3.4, 18);
+  round(c, 3.2, 6, 5.4, 12.6, 0.8);
   c.fillStyle = TONE.mid;
-  round(c, -10.5, 17.6, 30.5, 5.2, 2.6);
-  turned(c, 24, () => {
-    cut(c, () => round(c, -4, -0.6, 32, 12.4, 3)); // 手前の 1 丁と柱の境
-    barrel(c, -6.6, TONE.low);
-    barrel(c, 5.4, TONE.hi);
-  }, 2.6, -4);
+  round(c, -4.6, 17.6, 21, 4, 1.6);
+  turned(c, 25, () => {
+    cut(c, () => round(c, 1, 9, 13, 7, 0)); // 柱と弾薬箱の境
+    barrel(c, -7.6, GUN_BACK);
+    cut(c, () => round(c, -30, -2, 54, 13.6, 1)); // 手前の 1 丁との境
+    c.fillStyle = TONE.low;
+    round(c, -1.6, -3.4, 3.2, 16.4, 1); // 防盾（横から見た 1 枚。銃の奥）
+    round(c, 4.6, 10.6, 9.6, 6.4, 1); // 弾薬箱
+    cut(c, () => round(c, -30, 2, 30, 6, 0));
+    barrel(c, 5, TONE.hi);
+  }, 2.6, -3);
 };
 
 /** 煙の玉: 左上が明るく右下へ沈む。奥の玉との境は柔らかい影 */
@@ -107,26 +114,29 @@ const douse: IconDraw = (c) => {
   for (const [x, y, r] of [[-13.8, 9.6, 2.9], [-20.4, 13.6, 2.9], [-12.6, 17.6, 2.9]] as const) disc(c, x, y, r);
 };
 
-/** 識別: 発光信号の灯（よろい戸の付いた胴・前の枠・左へ 3 本の光） */
+/** 識別: 手持ちの発光信号灯を斜め前から（丸い前面によろい戸 5 枚・下の受け金・引き金の付いたピストルの握り・右へ 2 本の光） */
 const identify: IconDraw = (c) => {
+  const [x, y] = [-3.4, -8.4];
   c.fillStyle = TONE.low;
-  round(c, 6.6, 10, 5.4, 9, 1);
+  disc(c, x - 4.6, y + 0.8, 13); // 胴の奥行き
   c.fillStyle = TONE.mid;
-  round(c, -2, 17.4, 22.6, 4.8, 2.2);
-  c.beginPath();
-  c.moveTo(-1.4, -14.4);
-  c.lineTo(8, -13.4);
-  c.quadraticCurveTo(20.6, -10.4, 20.6, 0);
-  c.quadraticCurveTo(20.6, 10.4, 8, 13.4);
-  c.lineTo(-1.4, 14.4);
-  c.fill();
-  cut(c, () => { for (const x of [4.4, 10.2]) round(c, x, -7.4, 2.4, 14.8, 1.2); });
-  c.fillStyle = TONE.hi;
-  round(c, -7.4, -17, 6, 34, 2.4);
+  poly(c, x - 3.4, 8, x + 5, 8, x + 2, 23, x - 7.4, 23); // 握り
+  round(c, x + 3.4, 10.4, 5.4, 3, 1.4); // 引き金
+  c.strokeStyle = TONE.mid;
+  ring(c, x, y, 16.2, 3.4, Math.PI * 0.1, Math.PI * 0.9);
+  cut(c, () => disc(c, x, y, 14));
   c.strokeStyle = TONE.hi;
-  line(c, 3.8, -13, 0, -21.4, 0);
-  line(c, 3.8, -13, -9.6, -20.8, -13.6);
-  line(c, 3.8, -13, 9.6, -20.8, 13.6);
+  ring(c, x, y, 11.3, 3.6);
+  c.save();
+  c.beginPath();
+  c.arc(x, y, 8.6, 0, Math.PI * 2);
+  c.clip();
+  c.fillStyle = TONE.hi;
+  for (let i = -2; i <= 2; i++) round(c, x - 9, y + i * 3.7 - 1.05, 18, 2.1, 0.3);
+  c.restore();
+  c.strokeStyle = TONE.hi;
+  line(c, 3.8, 14.6, -13, 21.4, -16.8);
+  line(c, 3.8, 16.2, -5.4, 23.4, -5.4);
 };
 
 /** 切替: 回る 2 本の矢印（真ん中に次の隊の番号） */

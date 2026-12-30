@@ -48,14 +48,11 @@ describe('ボタン・キー・HUD の配線（ソース）', () => {
     expect(h).toContain('this.evac?.refresh(t);');
     expect(src('src/scenes/mission-scene.ts')).toContain('this.returnView = w.evac ? undefined : new ReturnPointView(this, w.returnPoint);');
     const f = src('src/systems/evac-flights.ts');
-    expect(f).toContain('marks.update(w.stepTimeS, cam.zoom / RENDER_SCALE);');
-    // 端の矢印はカメラの本当の中心から（jp_03 の小さな海は見張りのズームでカメラが縁に止まる。ヘッドレスの画面写しで見つけた）
-    expect(f).toContain('evac.camX = cam.midPoint.x;');
-    expect(src('src/systems/evac-telemetry.ts')).toContain('t.camDx = ev.camX - seat.x;');
-    // 距離は座席から（原点のずれ ox・oy を渡し、EdgeMarker が画面の外に出す時だけ平方根。v0.6.11 S8）
-    expect(src('src/ui/evac-markers.ts')).toContain('m.refresh(e.groupDx[gi]! - ox, e.groupDy[gi]! - oy, true, t, undefined, true, ox, oy);');
+    expect(f).toContain('marks.update(w.stepTimeS, scene.cameras.main.zoom / RENDER_SCALE);');
+    // 端の印はどれもカメラの本当の真ん中から（jp_03 の小さな海は見張りのズームでカメラが縁に止まる。v0.13.20 から写しは ui/marker-view の 1 か所）。渡すのは座席からの位置
+    expect(src('src/ui/evac-markers.ts')).toContain('m.refresh(e.groupDx[gi]!, e.groupDy[gi]!, true, t);');
     expect(src('src/ui/evac-markers.ts')).not.toMatch(/Math\.(sqrt|hypot)/);
-    expect(src('src/ui/edge-marker.ts')).toContain('const dist = distM ?? Math.hypot(dx + distOx, dy + distOy);');
+    expect(src('src/ui/edge-marker.ts')).toContain('const dist = distM ?? Math.hypot(dx, dy);');
   });
   it('左上の札（v0.13.20）: 座席へ入れたフレーム（切替・交代・自動の切替）は乗員と HP の前回値を忘れる＝「-N」を出さない（r2 L6）。減りの判定より先', () => {
     const h = src('src/ui/boat-card-tiles.ts');

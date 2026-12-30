@@ -21,7 +21,7 @@ const { RaidMarkers } = (await import(/* @vite-ignore */ ['..', 'src', 'ui', 'ra
 function mount(ups: readonly string[]): { w: RaidWorld; m: Markers } {
   const w = createRaidWorld(buildRaidSetup(applyRaidUpgrades(gameData, ups), 10), raidForceOf(2, 1, 'auto', [1], [RAID_TIER_AV]), 1);
   const lead = w.boats[0]!.state;
-  return { w, m: new RaidMarkers({}, { w, boarded: 0, anchor: lead }, { headingDeg: 0, cameraZoom: 0.75, centerX: lead.x, centerY: lead.y }) };
+  return { w, m: new RaidMarkers({}, { w, boarded: 0, anchor: lead }, { headingDeg: 0, cameraZoom: 0.75, view: { mode: 0, dx: 0, dy: 0 } }) };
 }
 
 describe('旗艦の印の金色（魚雷艇の誘導）', () => {

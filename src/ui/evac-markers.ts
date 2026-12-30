@@ -6,7 +6,7 @@
 //   v0.6.11 IP1 の U9: 壕で上げている隊がある間だけ、その壕の口の下（陸）に「2隻目 45%」（レールの上の艇の番目と進み＝core/evac-shelter の evacHaulPct。整数の % が変わったときだけ setText）。
 // - EvacEdgeMarkers（ui/hud-markers が evac の任務だけ作る。帰投の印は出さない＝r2 L8）: 画面の外の狙われた隊（操作中の隊を除く）へ赤い番号の印を EVAC_EDGE_TARGETS 本まで（狙っている間だけ）と、
 //   近い空いた隠れ場所への青い壕の印 1 本（距離つき。入っている・上げている・隠れている間は出さない）。
-//   画面の点はカメラの本当の中心から（t.evac.camDx/Dy。jp_03 の海は 3,200 × 1,250 m と小さく、カメラが海の縁で止まって自艇が画面の中心から離れる）。「画面の内なら隠す」は本当の画面の矩形。
+//   画面の点はカメラの本当の真ん中から（ui/marker-view。jp_03 の海は 3,200 × 1,250 m と小さく、カメラが海の縁で止まって自艇が画面の中心から離れる）。「画面の内なら隠す」は本当の画面の矩形。
 // §7: 物は constructor だけで作る（Image 4 ＋ 1 ＋ 6 ＋ 陰の数・Text 10・端の矢印 4）。毎フレームは位置と濃さ、字は変わったときだけ。
 import Phaser from 'phaser';
 import {
@@ -15,7 +15,7 @@ import {
   EVAC_SHELTER_RING_ALPHA, EVAC_SHELTER_TINT, EVAC_TARGET_ALPHA_MAX, EVAC_TARGET_ALPHA_MIN, EVAC_TARGET_PULSE_HZ, EVAC_TARGET_TINT,
 } from '../config/evac-config';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
-import { VIEW_FIXED_NAME, viewRingFade } from '../config/view-config';
+import { VIEW_FIXED_NAME, VIEW_SLIDE_NAME, ringNumberPx, viewRingFade } from '../config/view-config';
 import { HOME_COLOR_TEXT, HOME_MARKER_DISTANCE_STEP_M, PLANE_DISTANCE_STEP_M, hudMarkStyle, hudTextStyle } from '../config/ui-config';
 import type { BoatTelemetry } from '../core/boat-motion';
 import { G_FOUND, G_GONE, G_HAULING, SHELTER_CAVE, SHELTER_COVER } from '../core/evac-data';
@@ -25,7 +25,6 @@ import { EdgeMarker } from './edge-marker';
 import { EVAC_NUMBER_COLORS, evacNumberLook } from './evac-lines';
 import { EVAC_MARKER_EN, evacGroupNameEn, evacShelterNameEn } from '../i18n/en/evac';
 import { isEn } from '../i18n/lang';
-import { viewOffX, viewOffY } from './marker-view';
 
 /** 輪の Image の倍率（半径 m へ） */
 const ringScale = (radiusM: number): number => radiusM / EVAC_RING_TEX_RADIUS_UNITS / RENDER_SCALE;
@@ -64,7 +63,7 @@ export class EvacMarks {
       // 札は海の側（南の岸の壕は輪の上、北の岸の陰は輪の下）
       const above = sh.y > midY;
       this.shelterLabels.push(
-        scene.add.text(sh.x, above ? sh.y - p.shelterRingM - LABEL_GAP_M : sh.y + p.shelterRingM + LABEL_GAP_M, '', hudTextStyle(EVAC_LABEL_PX, HOME_COLOR_TEXT)).setOrigin(0.5, above ? 1 : 0).setDepth(DEPTH.impactRing).setName(VIEW_FIXED_NAME),
+        scene.add.text(sh.x, above ? sh.y - p.shelterRingM - LABEL_GAP_M : sh.y + p.shelterRingM + LABEL_GAP_M, '', hudTextStyle(EVAC_LABEL_PX, HOME_COLOR_TEXT)).setOrigin(0.5, above ? 1 : 0).setDepth(DEPTH.impactRing).setName(VIEW_SLIDE_NAME),
       );
       this.haulLabels.push(
         sh.kind === SHELTER_CAVE
@@ -112,7 +111,6 @@ export class EvacMarks {
     }
     // 隊の番号・狙われた隊の赤い輪・見つかった陰
     const pulse = EVAC_TARGET_ALPHA_MIN + (EVAC_TARGET_ALPHA_MAX - EVAC_TARGET_ALPHA_MIN) * (0.5 + 0.5 * Math.cos(2 * Math.PI * EVAC_TARGET_PULSE_HZ * nowS));
-    const off = EVAC_NUMBER_OFFSET_PX / zoom;
     for (let gi = 0; gi < sq.groups.length; gi++) {
       const g = sq.groups[gi]!;
       const lead = evacLeader(g);
@@ -124,7 +122,8 @@ export class EvacMarks {
         this.lastLook[gi] = look;
         tx.setText(g.phase === G_GONE ? '×' : String(gi + 1)).setColor(EVAC_NUMBER_COLORS[look & 7]!).setFontStyle(gi === sq.control ? 'bold' : '');
       }
-      tx.setPosition(at.x, at.y - off);
+      const ringM = targeted ? EVAC_GROUP_RING_M * TARGET_RING_K : gi === sq.control ? EVAC_GROUP_RING_M : 0;
+      tx.setPosition(at.x, at.y - ringNumberPx(ringM * zoom, EVAC_NUMBER_OFFSET_PX, EVAC_NUMBER_PX) / zoom); // 輪の線が番号に掛からない
       const ring = this.targetRings[gi]!;
       if ((targeted ? 1 : 0) !== this.lastTarget[gi]) {
         this.lastTarget[gi] = targeted ? 1 : 0;
@@ -198,18 +197,15 @@ export class EvacEdgeMarkers {
   /** 毎フレーム（ui/hud-markers の refresh から） */
   refresh(t: BoatTelemetry): void {
     const e = t.evac;
-    // EdgeMarker は「自艇＋見越し」を画面の中心とみなす（sx = (dx − sin(h) × 見越し) × zoom）。カメラの本当の中心へ置き直すずれ（無ければ 0＝今までの見方）
-    const ox = Number.isNaN(e.camDx) ? 0 : e.camDx - viewOffX(t);
-    const oy = Number.isNaN(e.camDy) ? 0 : e.camDy - viewOffY(t);
     if (e.near >= 0) this.shelter.setPrefix(isEn() ? evacShelterNameEn(e.shelterLabels[e.near] ?? '') : (e.shelterLabels[e.near] ?? ''));
-    this.shelter.refresh(e.nearDx - ox, e.nearDy - oy, e.near >= 0 && !Number.isNaN(e.nearDx), t, e.nearEdgeM);
+    this.shelter.refresh(e.nearDx, e.nearDy, e.near >= 0 && !Number.isNaN(e.nearDx), t, e.nearEdgeM);
     let k = 0;
     for (let gi = 0; gi < e.groupDx.length && k < this.targets.length; gi++) {
       if ((e.targetedMask & (1 << gi)) === 0 || gi === e.control || Number.isNaN(e.groupDx[gi]!)) continue;
       const m = this.targets[k++]!;
       m.setPrefix(isEn() ? evacGroupNameEn(e.groupLabels[gi] ?? '') : (e.groupLabels[gi] ?? ''));
       m.setNum(gi + 1);
-      m.refresh(e.groupDx[gi]! - ox, e.groupDy[gi]! - oy, true, t, undefined, true, ox, oy);
+      m.refresh(e.groupDx[gi]!, e.groupDy[gi]!, true, t);
     }
     for (; k < this.targets.length; k++) this.targets[k]!.refresh(NaN, NaN, false, t);
   }

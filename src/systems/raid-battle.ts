@@ -15,7 +15,7 @@ import { MAX_STEPS_PER_FRAME } from '../config/step-config';
 import { boostFactorOf, boostedFrames } from '../core/control-toggles';
 import { engineCap01 } from '../core/engine-trouble';
 import { FixedStepper } from '../core/fixed-stepper';
-import { discardFireInput, type InputState } from '../core/input-state';
+import { discardFireInput, releaseLostSquad, type InputState } from '../core/input-state';
 import { RAID_DOCTRINE_AUTO } from '../core/raid-data';
 import { raidSetDoctrine } from '../core/raid-doctrine';
 import { RAID_EV_AUTO, RAID_EV_BOARD, RAID_EV_DAWN_RUSH, RAID_EV_DOCTRINE, RAID_EV_DOCTRINE_SET, RAID_EV_MANUAL, createRaidEventLog, pushRaidEvent, type RaidEventLog } from '../core/raid-events';
@@ -121,6 +121,7 @@ export class RaidBattle {
   /** ［切替］: 次の乗れる隊へ。ほかに無ければ乗っている隊を方針に戻すだけ */
   private switchSquad(): void {
     const w = this.w;
+    releaseLostSquad(this.input); // 機銃を押したままの乗り換え: 命じる針路の無い次の隊を方針から引き抜かない（その場で止まる）
     const next = raidNextSquad(w, this.boarded);
     if (next >= 0 && next !== this.boarded) this.board(next);
     else if (next >= 0 && w.squads[next]!.manual) {
@@ -143,6 +144,7 @@ export class RaidBattle {
     if (this.boarded < 0 || !raidSquadBoardable(w.squads[this.boarded]!)) {
       const next = raidNextSquad(w, this.boarded);
       if (next !== this.boarded) this.board(next);
+      releaseLostSquad(input); // 沈んだ隊に命じ続けていた舵と機銃で、次の隊を方針から引き抜かない（止まって撃たれる）
     }
     if (input.switchTap) {
       input.switchTap = false;

@@ -4,12 +4,14 @@
 import type Phaser from 'phaser';
 import { RENDER_SCALE } from '../config/game-config';
 import { FX_DEPTH } from '../config/fx-depth-config';
+import { GOLD_DIM } from '../config/hud-dial-config';
 import { INK_AMBER, INK_BLUE, INK_LUME, INK_RED, INK_SMOKE } from '../config/hud-ink-config';
 import type { HudFrame } from '../assets/hud-atlas-build';
 import { REGISTRY_KEY_AIM, type AimView } from '../core/aim-view';
 import { HomeCall } from '../core/home-call';
 import type { HudTelemetry } from '../core/hud-telemetry';
-import { STEALTH_CLEAR, STEALTH_LIT, STEALTH_NEAR, STEALTH_SMOKE, TURN_ANY, TURN_LEFT, TURN_NONE, TURN_RIGHT, TURN_TO, stealthHot, type HudView } from '../core/hud-view';
+import { STEALTH_CLEAR, STEALTH_NEAR, STEALTH_SMOKE, TURN_ANY, TURN_LEFT, TURN_NONE, TURN_READY, TURN_RIGHT, TURN_TO, stealthHot, type HudView } from '../core/hud-view';
+import { SpotEdge } from '../core/spot-edge';
 import { HudLayer } from './hud-layer';
 import type { HudPen } from './hud-pen';
 import { TorpedoMarks } from './torpedo-marks';
@@ -53,15 +55,13 @@ export class BoatMarks {
   private hurtS = 0;
   private hurtSeq = 0;
   private litS = 0;
-  private wasLit = false;
-  private wasHot = false;
   private spotS = 0;
-  private spotGapS = 0;
+  private readonly edge = new SpotEdge();
   private home01 = 0;
   private homeA = 1;
   private shownR = 0;
   /** 見つかった瞬間の通し番号（HUD が「発見された！」を出す合図） */
-  spotSeq = 0;
+  get spotSeq(): number { return this.edge.seq; }
 
   constructor(private readonly scene: Phaser.Scene, private readonly src: MarksSource) {
     this.sea = new HudLayer(scene, DEPTH_SEA);
@@ -88,18 +88,17 @@ export class BoatMarks {
     }
     const v = this.view;
     this.litS = Math.max(0, this.litS - dt);
-    const lit = v !== null && v.stealth === STEALTH_LIT;
-    if (lit && !this.wasLit) this.litS = 1.2;
-    this.wasLit = lit;
     this.spotS = Math.max(0, this.spotS - dt);
-    this.spotGapS -= dt;
-    const hot = v !== null && stealthHot(v.stealth);
-    if (hot && !this.wasHot && this.spotGapS <= 0) {
-      this.spotS = SPOT.s;
-      this.spotGapS = this.src.raid ? SPOT.raidGapS : SPOT.gapS;
-      this.spotSeq++;
+    if (v !== null) {
+      const { edge } = this;
+      edge.step(v, this.src.raid ? SPOT.raidGapS : SPOT.gapS, dt);
+      if (edge.boarded) { // 前の艇の輪と弧を持ち越さない
+        this.spotS = this.litS = this.hurtS = 0;
+        this.shownR = v.detectM;
+      }
+      if (edge.lit) this.litS = 1.2;
+      if (edge.spotted) this.spotS = SPOT.s;
     }
-    this.wasHot = hot;
     this.home01 = v === null ? 0 : this.home.step(v.goHome, v.headingDeg, v.homeDeg, dt);
     // 命令の板が家の側に出ている間は、山形を引っ込める（板の裏を流れない）
     const under = v !== null && v.plateV !== 0 && -Math.cos(v.homeDeg * D2R) * v.plateV > 0.3;
@@ -132,12 +131,14 @@ export class BoatMarks {
     const n = Math.max(12, Math.min(72, Math.round((2 * Math.PI * Rpx) / (near ? 44 : 40))));
     const step = 360 / n;
     const ink = near ? INK_AMBER : s === STEALTH_SMOKE ? INK_SMOKE : INK_LUME;
-    const a = (near ? 0.9 : 0.42) * fade;
+    // 今撃てる（魚雷の盤が金の）間は、琥珀の輪を沈める＝目を引く金は 1 つだけ
+    const calm = near ? 1 - GOLD_DIM * v.gold01 : 1;
+    const a = (near ? 0.9 * calm : 0.42) * fade;
     for (let i = 0; i < n; i++) p.arc(x, y, R, (near ? 3 : 2) * px, i * step, i * step + step * (near ? 0.7 : 0.46), ink, a);
     if (near && !Number.isNaN(v.enemyDeg)) {
       // 見えている敵の側だけ濃く（どちらから見つかりそうか）
-      p.arc(x, y, R, 16 * px, v.enemyDeg - 26, v.enemyDeg, INK_AMBER, 0, 0.6 * fade, true);
-      p.arc(x, y, R, 16 * px, v.enemyDeg, v.enemyDeg + 26, INK_AMBER, 0.6 * fade, 0, true);
+      p.arc(x, y, R, 16 * px, v.enemyDeg - 26, v.enemyDeg, INK_AMBER, 0, 0.6 * calm * fade, true);
+      p.arc(x, y, R, 16 * px, v.enemyDeg, v.enemyDeg + 26, INK_AMBER, 0.6 * calm * fade, 0, true);
     }
   }
 
@@ -185,7 +186,8 @@ export class BoatMarks {
 
   /** 曲がれ: 艇の両脇の太い矢印（どちらへでも・片側）か、その方位の矢印 */
   private turnMarks(p: HudPen, v: HudView, x: number, y: number, px: number): void {
-    const beat = 0.5 + 0.5 * Math.sin(this.t * 9);
+    const ready = v.turn === TURN_READY; // 投下を待つ間は、両側に薄く・動かない
+    const beat = ready ? 0.5 : 0.5 + 0.5 * Math.sin(this.t * 9);
     const r = (56 + 5 * beat) * px;
     if (v.turn === TURN_TO) {
       const d = v.turnDeg * D2R;
@@ -193,10 +195,10 @@ export class BoatMarks {
       return;
     }
     for (let s = -1; s <= 1; s += 2) {
-      if (v.turn !== TURN_ANY && v.turn !== (s < 0 ? TURN_LEFT : TURN_RIGHT)) continue;
+      if (!ready && v.turn !== TURN_ANY && v.turn !== (s < 0 ? TURN_LEFT : TURN_RIGHT)) continue;
       const deg = v.headingDeg + s * (58 + 8 * beat);
       const d = deg * D2R;
-      p.imgXY(this.turn, x + Math.sin(d) * r, y - Math.cos(d) * r, s * 1.05 * px, 1.05 * px, INK_AMBER, 1, deg);
+      p.imgXY(this.turn, x + Math.sin(d) * r, y - Math.cos(d) * r, s * 1.05 * px, 1.05 * px, INK_AMBER, ready ? 0.42 : 1, deg);
     }
   }
 

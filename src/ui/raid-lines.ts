@@ -85,6 +85,11 @@ export function raidEventJa(kind: number, a: number, b: number): string {
   }
 }
 
+/** 乗っている隊が無くなって次の隊へ移った（ui/raid-desk が沈没と乗り換えの 2 つを 1 つに。番号は 0 始まり） */
+export const raidHandoverJa = (lost: number, next: number): string => `第 ${lost + 1} 隊 全滅 ・ 第 ${next + 1} 隊に乗った`;
+/** 乗れる隊がもう無く、味方の艦だけが戦っている間 */
+export const RAID_NO_SQUAD_JA = '乗れる隊なし ・ 味方の艦が戦闘中';
+
 /** 出来事の調子 */
 export function raidEventTone(kind: number): number {
   switch (kind) {

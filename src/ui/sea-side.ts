@@ -6,12 +6,13 @@ import { PAD_CALL } from '../config/hud-dial-config';
 import { CALL_RELOAD } from '../config/hud-pad-config';
 import { PIN } from '../config/hud-sea-config';
 import type { HudTelemetry } from '../core/hud-telemetry';
-import { TURN_ANY, TURN_LEFT, TURN_NONE, TURN_RIGHT, TURN_TO, type HudView } from '../core/hud-view';
+import { TURN_ANY, TURN_LEFT, TURN_NONE, TURN_READY, TURN_RIGHT, TURN_TO, stealthHot, type HudView } from '../core/hud-view';
 import { SEA_FRIEND, pushSeaBox } from '../core/sea-view';
 import { STAMP_EN } from '../i18n/en/stamp';
 import { pick } from '../i18n/lang';
 import type { HudLayer } from '../systems/hud-layer';
 import { seaViewOf } from '../systems/sea-watch';
+import type { HudRow } from './hud-cover';
 import { InfoLine } from './info-line';
 import { LINE_NONE } from './line-level';
 import { MarkerField } from './marker-field';
@@ -19,6 +20,8 @@ import type { MarkerHost } from './marker-host';
 import { OrderPlate } from './order-plate';
 import { Stamp } from './stamp';
 
+/** 上の行の両端から印までの間 px（印の距離が、文の続きに読めない） */
+const LINE_AIR = 20;
 /** 見つかった瞬間（命令の板が出ていない時だけ、同じ場所に） */
 export const SPOTTED_JA = '発見された！';
 const SPOTTED_S = 1.2;
@@ -28,6 +31,12 @@ export interface DeskAnswer {
   readonly act: string;
   readonly why: string;
   readonly red: boolean;
+  /** できた後の静かな板か（任務だけ）・上の 1 行を消さない・薄くしない */
+  readonly calm?: boolean;
+  /** 着弾まで場所を替えない板か（任務だけ） */
+  readonly steady?: boolean;
+  readonly lineStay?: boolean;
+  readonly bright?: boolean;
   readonly line: string;
   readonly kind: number;
   readonly tone: number;
@@ -44,10 +53,13 @@ export class SeaSide {
   /** ［任務］の行の真ん中と半分の幅（無ければ 0） */
   taskX = 0;
   taskHalfW = 0;
+  /** 上の 2 行の字の箱（［任務］・知らせ）。海の上の字が下に入ったら出さない（ui/hud-cover） */
+  readonly rows: [HudRow, HudRow] = [{ x0: 0, x1: 0, y: 0 }, { x0: 0, x1: 0, y: 0 }];
   /** 上の大きい見出し（夜明けの帯。ui/dawn-banner）の下端（出ていなければ 0）と半分の幅 */
   bannerBottom = 0;
   bannerHalfW = 0;
   private spotSeq = -1;
+  private wasPano = false;
 
   constructor(private readonly scene: Phaser.Scene, layer: HudLayer, private readonly view: HudView) {
     const { pen } = layer;
@@ -66,20 +78,26 @@ export class SeaSide {
     if (sea && plate.shown) pushSeaBox(sea, SEA_FRIEND, plate.midX, plate.midY, plate.halfW, plate.halfH);
     if (news) stamp.watch(news);
     stamp.tick(dt);
+    // 全景を開いた: 次の敵を探す海図の上に、もう読んだ大きい印を残さない（「撃沈！」の拍を待つ間は出し切る）
+    const pano = sea !== null && sea.pano;
+    if (pano && !this.wasPano && !stamp.pending) stamp.fade();
+    this.wasPano = pano;
     if (sea) sea.n = n;
     line.hasTask = this.taskHalfW > 0;
     line.cardRight = this.cardRight;
     // 夜明けの帯と空襲の予告の帯の間は、同じ事を言う上の 1 行を引っ込める（文が 4 段に積まない）
     if (this.bannerBottom > 0) line.update('', LINE_NONE, d.tone, dt);
-    else line.update(d.line, d.kind, d.tone, dt);
+    else line.update(d.line, d.kind, d.tone, dt, d.lineStay, d.bright);
     if (sea) {
       if (this.spotSeq >= 0 && sea.spotSeq !== this.spotSeq && d.act === '') plate.flash(pick(SPOTTED_JA, STAMP_EN.seen), SPOTTED_S);
+      else if (!stealthHot(view.stealth)) plate.endFlash();
       this.spotSeq = sea.spotSeq;
       if (stamp.shown) pushSeaBox(sea, SEA_FRIEND, stamp.x, stamp.y + 20, stamp.halfW, 56);
     }
-    plate.update(d.act, d.why, d.red, sea, this.cardRight, Math.max(line.bottom, this.bannerBottom), arrowDeg(view), view.turn === TURN_ANY ? TURN_SPREAD : 0, dt);
+    plate.steady = d.steady === true;
+    plate.update(d.act, d.why, d.red, d.calm === true, sea, this.cardRight, Math.max(line.bottom, this.bannerBottom), arrowDeg(view), view.turn === TURN_ANY || view.turn === TURN_READY ? TURN_SPREAD : 0, dt);
     view.plateV = plate.shown && sea && !sea.pano ? (plate.midY < sea.boatY ? -1 : 1) : 0;
-    view.plateRed = plate.shown && d.red;
+    view.plateRed = plate.shown && d.act !== '' && d.red && d.calm !== true;
     if (sea) sea.n = n;
   }
 
@@ -91,8 +109,14 @@ export class SeaSide {
     f.reshape(this.cardRight, this.columnTop);
     const sea = seaViewOf(this.scene);
     f.begin(sea);
-    const { line, plate, stamp } = this;
-    if (line.shown) f.keep(line.left - 8, 0, line.right + 8, line.bottom + 4);
+    const { line, plate, stamp, rows } = this;
+    rows[0].x0 = this.taskX - this.taskHalfW;
+    rows[0].x1 = this.taskX + this.taskHalfW;
+    rows[0].y = this.taskHalfW > 0 ? 46 : 0;
+    rows[1].x0 = line.left;
+    rows[1].x1 = line.right;
+    rows[1].y = line.shown ? line.bottom : 0;
+    if (line.shown) f.keep(line.left - LINE_AIR, 0, line.right + LINE_AIR, line.bottom + 4);
     if (this.taskHalfW > 0) f.keep(this.taskX - this.taskHalfW, 0, this.taskX + this.taskHalfW, 46);
     if (this.bannerBottom > 0) f.keep(W / 2 - this.bannerHalfW, 130, W / 2 + this.bannerHalfW, this.bannerBottom);
     if (plate.shown) f.keep(plate.midX - plate.halfW - 4, plate.midY - plate.halfH - 4, plate.midX + plate.halfW + 4, plate.midY + plate.halfH + 4);
@@ -126,6 +150,6 @@ const TURN_SPREAD = 62;
 /** 自艇のそばの矢印の向き（度。無ければ NaN）: 両脇の矢印は艇首の側にある */
 function arrowDeg(v: HudView): number {
   if (v.turn === TURN_TO) return v.turnDeg;
-  if (v.turn === TURN_ANY) return v.headingDeg;
+  if (v.turn === TURN_ANY || v.turn === TURN_READY) return v.headingDeg;
   return v.turn === TURN_LEFT ? v.headingDeg - TURN_SPREAD : v.turn === TURN_RIGHT ? v.headingDeg + TURN_SPREAD : NaN;
 }

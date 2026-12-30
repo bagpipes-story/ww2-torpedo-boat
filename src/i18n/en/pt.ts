@@ -215,7 +215,7 @@ export const gunboatLabelEn = (ja: string, beach: boolean, hp: number, aimed: bo
 
 export const ENGINE_EN = {
   event: `Engine overheating${SEP}Keep full speed and it limps (cruise or less to cool)`,
-  final: 'Engine at limit! Drop to cruise or less (or it limps)',
+  final: `Engine at limit! Drop to cruise or less${SEP}It is about to limp`,
   cooling: `Engine at limit${SEP}Cooling at cruise or less`,
   limp: (maxKt: number, s: number): string => `Engine limping${SEP}Max ${kt(maxKt)} (${sec(s)} left)`,
   /** 米PT の行の後ろの札（0 なし・1 限界・2 不調） */

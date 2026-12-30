@@ -49,13 +49,10 @@ import { raidSquadShooters } from '../systems/raid-shooters';
 import { ViewMarks } from '../systems/view-marks';
 import { RaidTorpedoView } from '../systems/raid-torpedo-view';
 
-/** HUD（端の印・ピンチ）が読むカメラの見え方（Registry の REGISTRY_KEY_RAID_CAM。毎フレーム書く・確保しない）: 見越しの向き・論理ズーム・カメラの本当の中心（世界の m。前のフレームの描画の値＝乗り換えの途中の追いかけも含む） */
+/** HUD（端の印・ピンチ）が読むカメラの見え方（Registry の REGISTRY_KEY_RAID_CAM。毎フレーム書く・確保しない）: 艇首・論理ズーム・カメラの本当の真ん中（view。前のフレームの描画の値＝乗り換えの途中の追いかけも含む） */
 export interface RaidCamView {
   headingDeg: number;
   cameraZoom: number;
-  centerX: number;
-  centerY: number;
-  /** 見方（v0.13.18。拡大と全景の間だけ端の印の置き方が替わる） */
   view: CameraView;
 }
 
@@ -80,7 +77,7 @@ export class RaidScene extends Phaser.Scene {
   /** 飛ぶ機の光と海の影（絵だけ） */
   private planes?: AircraftFx;
   private sea?: Phaser.GameObjects.Graphics;
-  private readonly cam: RaidCamView = { headingDeg: 0, cameraZoom: 1, centerX: 0, centerY: 0, view: { mode: VIEW_NORMAL, dx: 0, dy: 0 } };
+  private readonly cam: RaidCamView = { headingDeg: 0, cameraZoom: 1, view: { mode: VIEW_NORMAL, dx: 0, dy: 0 } };
   /** カメラが追う点（戦闘の anchor を毎フレーム写す。startFollow の的） */
   private readonly follow = new Phaser.Math.Vector2();
   /** カメラ（見張り・ピンチ・拡大・全景。任務と同じ systems/battle-view）と、全景の間の船と機の印 */
@@ -152,8 +149,6 @@ export class RaidScene extends Phaser.Scene {
     this.cam.view = this.view.view;
     cam.startFollow(this.follow, false, CAMERA_FOLLOW_LERP, CAMERA_FOLLOW_LERP);
     this.updateView(0);
-    this.cam.centerX = this.battle.anchor.x;
-    this.cam.centerY = this.battle.anchor.y;
     this.registry.set(REGISTRY_KEY_RAID, this.battle);
     this.registry.set(REGISTRY_KEY_RAID_CAM, this.cam);
     this.marks = new BoatMarks(this, { own: this.battle.anchor, shooters: raidSquadShooters(this.battle), ring: true, news: this.battle.strikes.t, raid: true });
@@ -219,9 +214,6 @@ export class RaidScene extends Phaser.Scene {
     this.planes!.update();
     this.follow.set(b.anchor.x, b.anchor.y);
     this.updateView(realDt);
-    const mid = this.cameras.main.midPoint;
-    this.cam.centerX = mid.x;
-    this.cam.centerY = mid.y;
     this.watch?.update(realDt, this.marks?.spotSeq ?? 0);
   }
 

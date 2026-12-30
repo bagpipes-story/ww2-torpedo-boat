@@ -1,10 +1,11 @@
 // 命令の板（v0.13.20）: 今 手を動かす事 1 つを、自艇のすぐ上（高い所にいる時は下）に大きく。琥珀＝減速・識別、赤＝次の数秒で痛む（爆弾・航過・衝突）。下に小さく、わけの 1 段だけ。
-// 見つかった瞬間の「発見された！」も同じ場所に 1.2 秒（命令が出ていない時だけ）。置き場は ui/plate-place（敵の船・見越し点・僚艇・押す物をよける。1 秒に 1 回までしか替わらない）。
+// 赤い板は、する事が一番明るい（象牙色の太字）・わけは柔らかい赤。出た瞬間の光は縁と、まわりのにじみだけ（字の地は光らせない）。できた後（calm。ui/plate-life）は紺の 1 段に静まってから去る。
+// 見つかった瞬間の「発見された！」も同じ場所に 1.2 秒（命令が出ていない時だけ。誰にも見えなくなれば、0.4 秒は出してから去る）。置き場は ui/plate-place（敵の船・見越し点・僚艇・押す物をよける。1 秒に 1 回までしか替わらない）。
 // 字の描き直しは文が変わった時だけ・数字だけの違いは 0.5 秒に 1 回まで（iPhone は字の描き直しと送りが重い）。動きは位置と濃さだけ。
 import type Phaser from 'phaser';
 import { GAME_WIDTH, DEPTH, RENDER_SCALE } from '../config/game-config';
 import { PLATE } from '../config/hud-sea-config';
-import { INK_AMBER, INK_RED, TXT_AMBER, TXT_IVORY, TXT_RED, TXT_RIM } from '../config/hud-ink-config';
+import { INK_AMBER, INK_IVORY, INK_RED, TXT_AMBER, TXT_IVORY, TXT_RIM } from '../config/hud-ink-config';
 import { hudTextStyle } from '../config/ui-config';
 import type { HudFrame } from '../assets/hud-atlas-build';
 import type { SeaView } from '../core/sea-view';
@@ -19,8 +20,16 @@ const FOLLOW = 13;
 const TRAIL = 22;
 const IN = 16;
 const OUT = 9;
-const RED_BACK = 0x34100e;
-const AMBER_BACK = 0x2a1c08;
+/** 地の色と濃さ（赤・琥珀・できた後）と、赤い板のわけの字 */
+const BACK = { red: 0x5a1512, redA: 0.86, amber: 0x2a1c08, amberA: 0.74, calm: 0x0d1a2b, calmA: 0.7 } as const;
+const TXT_REASON = 'rgba(255,200,190,0.92)';
+/** できた後の静かな姿へ替わる速さ（約 0.15 秒）と、その字の濃さ */
+const CALM = 22;
+const CALM_A = 0.7;
+/** 「発見された！」を出しておく最短の秒 */
+const FLASH_MIN_S = 0.4;
+/** 引っ込んでからこの秒の内にまた出る板（続けて落ちてくる爆弾）は、前の場所をひいきする */
+const PLACE_KEEP_S = 1.5;
 
 const style = (px: number, bold: boolean): Phaser.Types.GameObjects.Text.TextStyle => ({ ...hudTextStyle(px, TXT_IVORY), ...(bold ? { fontStyle: 'bold' } : {}), stroke: TXT_RIM, strokeThickness: 4, padding: { x: 1, y: 1 } });
 
@@ -32,17 +41,28 @@ export class OrderPlate implements HudDrawable {
   private readonly at = { W: GAME_WIDTH, w: 0, h: 0, cardRight: 0, textBottom: 0, arrowDeg: NaN, arrowSpan: 0, ring: 0, hold: false };
   private a = 0;
   private on = false;
-  private text = '';
+  private wantAct = '';
+  private wantWhy = '';
+  private calm = false;
   private shape = '';
   private red = false;
+  /** できた後の静かな姿 0〜1 */
+  private calm01 = 0;
+  /** 静かな板が場所を替えるしかなくなった: 跳ばずに、その場で先に去る */
+  private left = false;
+  /** 引っ込んでからの秒 */
+  private offS = 0;
   private redrawS = 0;
   private born = 0;
   private x = 0;
   private y = 0;
-  /** 「発見された！」の残り秒 */
+  /** 「発見された！」の残り秒と、出してからの秒 */
   private flashS = 0;
+  private flashedS = 0;
   private flashText = '';
   t = 0;
+  /** この板は消えるまで場所を替えない（落ちてくる爆弾。ui/sea-side が毎フレーム書く。自艇に掛かる時だけは替える） */
+  steady = false;
 
   constructor(scene: Phaser.Scene, pen: HudPen) {
     this.act = scene.add.text(0, 0, '', style(PLATE.actPx, true)).setOrigin(0.5).setDepth(DEPTH.hud + 2).setVisible(false);
@@ -57,13 +77,19 @@ export class OrderPlate implements HudDrawable {
   flash(text: string, s: number): void {
     this.flashText = text;
     this.flashS = s;
+    this.flashedS = 0;
+  }
+  /** もう誰にも見えていない（煙幕に隠れた・見ていた艦が沈んだ）: 最短の秒を過ぎれば引っ込める */
+  endFlash(): void {
+    this.flashS = Math.min(this.flashS, Math.max(0, FLASH_MIN_S - this.flashedS));
   }
 
-  /** 毎フレーム: 今する事（'' は無し）・わけ・赤い板か・海の上の物・左上の札の右端・上の行の下端・矢印の向き。dt は実秒 */
-  update(act: string, why: string, red: boolean, sea: SeaView | null, cardRight: number, textBottom: number, arrowDeg: number, arrowSpan: number, dt: number): void {
+  /** 毎フレーム: 今する事（'' は無し）・わけ・赤い板か・できた後の静かな姿か・海の上の物・左上の札の右端・上の行の下端・矢印の向き。dt は実秒 */
+  update(act: string, why: string, red: boolean, calm: boolean, sea: SeaView | null, cardRight: number, textBottom: number, arrowDeg: number, arrowSpan: number, dt: number): void {
     this.redrawS += dt;
     this.born = Math.max(0, this.born - dt * 2.4);
     this.flashS = Math.max(0, this.flashS - dt);
+    this.flashedS += dt;
     let want = act;
     let small = why;
     let hot = red;
@@ -72,20 +98,31 @@ export class OrderPlate implements HudDrawable {
       small = '';
       hot = true;
     }
-    this.on = want !== '' && sea !== null;
-    if (this.on && `${want}|${small}|${hot ? 1 : 0}` !== this.text) this.compose(want, small, hot);
-    this.a += ((this.on ? 1 : 0) - this.a) * Math.min(1, dt * (this.on ? IN : OUT));
+    const soft = calm && act !== ''; // 命令が無い時の「発見された！」は静まらない
+    if (!soft) this.left = false;
+    if (!this.on && want !== '' && !this.left) this.born = 1; // 引っ込んでいた板が（同じ文でも）また出た
+    this.on = want !== '' && sea !== null && !this.left;
+    if (this.on && (want !== this.wantAct || small !== this.wantWhy || hot !== this.red || soft !== this.calm)) this.compose(want, small, hot, soft);
+    this.calm01 += ((this.calm ? 1 : 0) - this.calm01) * Math.min(1, dt * CALM);
+    const back = this.a < 0.05;
+    this.offS = this.on ? 0 : this.offS + dt;
+    const out = this.y - this.at.h / 2 < textBottom ? OUT * 3 : OUT; // 上の行に掛かる所で去る時は、すぐ（字と字が重なって見えない）
+    this.a += ((this.on ? 1 : 0) - this.a) * Math.min(1, dt * (this.on ? IN : out));
     if (this.a < 0.03 && !this.on) this.a = 0;
     if (this.on && sea) {
       this.at.cardRight = cardRight;
       this.at.textBottom = textBottom;
       this.at.arrowDeg = arrowDeg;
       this.at.arrowSpan = arrowSpan;
-      this.at.hold = act === '';
+      this.at.hold = act === '' || soft || this.steady;
       const { place } = this;
+      if (back) place.wake();
       place.step(sea, this.at, dt);
-      if (place.moved) {
-        this.a = 0.1; // 場所を替える時は自艇の上を横切らず、消えて出る
+      if (place.moved && soft && this.a > 0.3) {
+        this.left = true;
+        place.reset(); // また出る時は、自由に選び直して出る
+      } else if (place.moved || back) {
+        this.a = 0.1; // 出る時と場所を替える時は自艇の上を横切らず、その場に薄く出る
         this.x = place.x;
         this.y = place.y;
       } else {
@@ -96,7 +133,7 @@ export class OrderPlate implements HudDrawable {
         this.x += dx * k;
         this.y += dy * k;
       }
-    } else if (this.a === 0) this.place.reset();
+    } else if (this.a === 0 && this.offS > PLACE_KEEP_S) this.place.reset();
     this.show();
   }
 
@@ -109,22 +146,26 @@ export class OrderPlate implements HudDrawable {
     if (!vis) return;
     const top = this.y - this.at.h / 2;
     const rx = Math.round(this.x * RENDER_SCALE) / RENDER_SCALE;
-    this.act.setPosition(rx, Math.round((top + (sub ? PLATE.actY : this.at.h / 2)) * RENDER_SCALE) / RENDER_SCALE).setAlpha(this.a);
-    if (sub) this.why.setPosition(rx, Math.round((top + PLATE.whyY) * RENDER_SCALE) / RENDER_SCALE).setAlpha(this.a);
+    // 静まる時も、する事の字は同じ所のまま（下の段だけが閉じる）
+    this.act.setPosition(rx, Math.round((top + (this.at.h > PLATE.h1 ? PLATE.actY : this.at.h / 2)) * RENDER_SCALE) / RENDER_SCALE).setAlpha(this.a * (1 - (1 - CALM_A) * this.calm01));
+    if (sub) this.why.setPosition(rx, Math.round((top + PLATE.whyY) * RENDER_SCALE) / RENDER_SCALE).setAlpha(this.a * Math.max(0, 1 - 1.6 * this.calm01));
   }
 
-  private compose(act: string, why: string, red: boolean): void {
+  private compose(act: string, why: string, red: boolean, calm: boolean): void {
     const shape = lineShape(act);
     const same = shape === this.shape && red === this.red;
-    if (same && this.redrawS < REDRAW_S) return;
+    if (same && calm === this.calm && this.redrawS < REDRAW_S) return;
     if (!same) this.born = 1;
     this.shape = shape;
     this.redrawS = 0;
     this.red = red;
-    this.text = `${act}|${why}|${red ? 1 : 0}`;
+    this.calm = calm;
+    this.wantAct = act;
+    this.wantWhy = why;
     if (this.act.text !== act) this.act.setText(act);
-    this.act.setColor(red ? TXT_RED : TXT_AMBER);
+    this.act.setColor(red || calm ? TXT_IVORY : TXT_AMBER);
     if (this.why.text !== why) this.why.setText(why);
+    this.why.setColor(red ? TXT_REASON : TXT_IVORY);
     const room = PLATE.maxW - PLATE.padX * 2;
     const ka = Math.min(1, room / Math.max(1, this.act.width));
     const kw = Math.min(1, room / Math.max(1, this.why.width));
@@ -145,21 +186,29 @@ export class OrderPlate implements HudDrawable {
 
   draw(p: HudPen): void {
     if (this.a <= 0) return;
-    const { f } = this;
-    const { w, h } = this.at;
+    const { f, calm01: c } = this;
+    const { w } = this.at;
+    const h = this.at.h + (PLATE.h1 - this.at.h) * c; // 静まれば 1 段に閉じる（上の縁は同じ所）
     const x = this.x - w / 2;
-    const y = this.y - h / 2;
+    const y = this.y - this.at.h / 2;
+    const cy = y + h / 2;
     const ink = this.red ? INK_RED : INK_AMBER;
     const beat = 0.5 + 0.5 * Math.sin(this.t * 7);
-    p.alpha = this.a;
-    p.imgXY(f.glow, this.x, this.y, (w * 1.3) / f.glow.w, (h * 2.1) / f.glow.h, 0x02060d, 0.5);
+    const hot = 1 - c;
+    p.alpha *= this.a;
+    p.imgXY(f.glow, this.x, cy, (w * 1.3) / f.glow.w, (h * 2.1) / f.glow.h, 0x02060d, 0.5);
+    if (this.born > 0) p.imgXY(f.glow, this.x, cy, (w * 1.45) / f.glow.w, (h * 2.7) / f.glow.h, ink, 0.6 * this.born * hot);
     p.plate(f.plate, x, y, w, h);
-    p.plate(f.solid, x + 2, y + 2, w - 4, h - 4, this.red ? RED_BACK : AMBER_BACK, 0.74);
-    if (this.born > 0) p.plate(f.solid, x + 2, y + 2, w - 4, h - 4, ink, 0.32 * this.born);
-    p.plate(f.edge, x, y, w, h, ink, 0.72 + 0.28 * beat);
+    p.plate(f.solid, x + 2, y + 2, w - 4, h - 4, this.red ? BACK.red : BACK.amber, (this.red ? BACK.redA : BACK.amberA) * hot);
+    if (c > 0) p.plate(f.solid, x + 2, y + 2, w - 4, h - 4, BACK.calm, BACK.calmA * c);
+    p.plate(f.edge, x, y, w, h, ink, Math.min(1, 0.72 + 0.28 * beat + this.born) * hot);
+    if (c > 0) p.plate(f.edge, x, y, w, h, INK_IVORY, 0.4 * c);
   }
 
+  /** 戦いが終わった: 字と一緒に板も引っ込める（空の板だけが残らない） */
   hide(): void {
+    this.a = 0;
+    this.on = false;
     this.act.setVisible(false);
     this.why.setVisible(false);
   }

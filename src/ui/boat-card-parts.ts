@@ -1,6 +1,6 @@
 // 艇の札の升の部品（v0.13.20。ui/boat-card*）: 題・細い帯・変わってから明るい時計。大きさと色の決めは一時停止の画面の升（ui/pause-parts の pauseCells・pauseBar）と同じ。
 import { CARD_QUIET } from '../config/hud-card-config';
-import { INK_WHITE } from '../config/hud-ink-config';
+import { INK_DIM, INK_WHITE } from '../config/hud-ink-config';
 import type { HudFrame } from '../assets/hud-atlas-build';
 import type { HudPen } from '../systems/hud-pen';
 
@@ -15,6 +15,11 @@ export function cardBar(p: HudPen, x: number, y: number, w: number, h: number, f
   p.bar(x, y, w, h, 0x24384c, 0.95);
   if (ghost01 > f01) p.bar(x, y, w * Math.min(1, ghost01), h, INK_WHITE, 0.9);
   p.bar(x, y, w * Math.max(0, Math.min(1, f01)), h, tint, a);
+}
+
+/** 数の代わりの横棒（今は当てはまる数が無い）。左端 x・数の真ん中 y */
+export function cardDash(p: HudPen, x: number, y: number): void {
+  p.bar(x + 1, y - 1, 22, 3, INK_DIM, 0.55);
 }
 
 /** 数が変わってから明るい秒（減っていく） */

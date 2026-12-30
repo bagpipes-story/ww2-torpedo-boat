@@ -30,3 +30,22 @@ export class HomeCall {
     return this.a;
   }
 }
+
+/** 帰る段を始めてよいか: 同じ瞬間に起きた命中の印が立つのを待ち、大きい印（命中・撃沈）が消えてから。始まった後の印では引っ込めない（山形が流れ直さない） */
+const AFTER_S = 0.2;
+export class HomeGate {
+  private on = false;
+  private waitS = 0;
+
+  /** want は「帰投せよ」が立っている・busy は大きい印が出ている */
+  step(want: boolean, busy: boolean, dt: number): boolean {
+    if (!want) {
+      this.on = false;
+      this.waitS = 0;
+    } else if (!this.on) {
+      this.waitS = busy ? 0 : this.waitS + dt;
+      this.on = this.waitS >= AFTER_S;
+    }
+    return this.on;
+  }
+}

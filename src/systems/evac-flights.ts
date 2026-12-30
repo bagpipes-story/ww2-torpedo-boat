@@ -52,10 +52,7 @@ export function buildEvac(scene: Phaser.Scene, w: MissionWorld, seed: number, hi
     update: () => {
       evacDrawPass(evac.plan, draw);
       boats.update(w.stepTimeS);
-      const cam = scene.cameras.main;
-      marks.update(w.stepTimeS, cam.zoom / RENDER_SCALE);
-      evac.camX = cam.midPoint.x; // 端の矢印（ui/evac-markers）はカメラの本当の中心から（海の縁でカメラが止まる）
-      evac.camY = cam.midPoint.y;
+      marks.update(w.stepTimeS, scene.cameras.main.zoom / RENDER_SCALE);
     },
     destroy: () => {
       for (const f of flights) f.destroy();

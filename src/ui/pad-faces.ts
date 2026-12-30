@@ -1,8 +1,8 @@
 // 右の兵装の盤の顔（v0.13.20）: 魚雷・機銃・扇。HUD の 1 枚の絵で描く（systems/hud-layer）。値は core/hud-view と押している盤（ui/pad-panel）から読むだけ・確保しない。印と語（魚雷・機銃）は出撃の間ずっと同じ所。
-// 魚雷: 円の外の左上に発射管の弧（積んでいる＝金・撃った＝暗い筒）。押すと、撃つ管が下から順に白くなり、次の管が満ちていく。親指の左上に本数。照準が合った時だけ盤が金に変わる（ui/pad-cues）。
-// 機銃: 円の外の輪＝弾倉の残り（少なければ琥珀）。交換の間は輪が満ち直し、秒は盤の中と、押している間は親指の外にも。
+// 魚雷: 円の外の左上に発射管の弧（積んでいる＝金・撃った＝暗い筒）。押すと、撃つ管が下から順に白くなり、次の管が満ちていく。親指の左上に本数。照準が合えば金の細い縁、よく当たる距離まで寄れば盤が金に変わる（ui/pad-cues）。
+// 機銃: 円の外の輪＝弾倉の残り（少なければ琥珀）。満ちていて撃っていない間は輪を沈める。交換の間は輪が満ち直し、秒は盤の中と、押している間は親指の外にも。
 import { HALO_OUT, PAD_CALL, PAD_FAN, PAD_GUN, PAD_TORPEDO } from '../config/hud-dial-config';
-import { CALL_RELOAD, MAG_RING, PAD_COMPOSE, TUBE } from '../config/hud-pad-config';
+import { CALL_RELOAD, FAN_STEP, MAG_RING, PAD_COMPOSE, TUBE } from '../config/hud-pad-config';
 import { NUM_L, NUM_XL } from '../config/hud-atlas-config';
 import { INK_AMBER, INK_GOLD, INK_IVORY, INK_LUME, INK_ORANGE, INK_WHITE } from '../config/hud-ink-config';
 import { GAME_WIDTH } from '../config/game-config';
@@ -20,6 +20,11 @@ const FAN_OPEN: readonly number[] = [6, 13, 21];
 /** 本数が増えた時に数字が弾む秒 */
 const POP_S = 0.14;
 const D2R = Math.PI / 180;
+/** 扇の選んだ 1 つの面 */
+const FAN_CELL = 0x46688a;
+/** 弾倉の輪: 満ちて撃っていない間の濃さと、満ちてから明るくしておく秒 */
+const MAG_REST = 0.26;
+const MAG_WAKE_S = 2;
 /** 使えない盤の色（真鍮も鋼も沈める） */
 const ASLEEP = 0x7f8f9b;
 
@@ -29,6 +34,12 @@ export class WeaponFaces implements HudDrawable {
   t = 0;
   private lastCount = 0;
   private popAt = -1;
+  /** 弾倉の輪を明るくしておく残り秒と、その濃さ 0〜1・前のフレームの時計 */
+  private magWakeS = 0;
+  private mag01 = 0;
+  private magT = 0;
+  /** 扇の選びの金 0〜1（魚雷を押している間だけ） */
+  private fan01 = 0;
 
   constructor(pen: HudPen, private readonly v: HudView, private readonly panel: PadPanel, private readonly spread: SpreadConfig) {
     const f = (n: string): HudFrame => pen.frameOf(n);
@@ -58,11 +69,17 @@ export class WeaponFaces implements HudDrawable {
     const k = 1 - 0.045 * press;
     const armed = live && !panel.aim.cancelled; // 滑らせて取り消した間は、撃てる見た目を引っ込める
     const gold = armed ? panel.cues.gold01 : 0;
+    const rim = armed ? panel.cues.rim01 : 0;
     const { icon, word } = PAD_COMPOSE.torpedo;
     if (press > 0.01) this.drawHalo(p, x, y, press, armed);
     if (gold > 0) p.img(f.glow, x, y, INK_GOLD, 0.62 * gold, 2.5);
     if (empty) p.img(f.pad56, x, y, INK_WHITE, 0.86, (PAD_TORPEDO.r / PAD_GUN.r) * k);
     else p.img(f.pad64, x, y, live ? INK_WHITE : ASLEEP, 1, k);
+    if (rim > 0) {
+      // 向きは合っている・まだ遠い: 縁だけ金（盤は真鍮のまま）
+      p.arc(x, y, PAD_TORPEDO.r * k + 1, 15, 0, 360, INK_GOLD, 0.34 * rim, undefined, true);
+      p.arc(x, y, (PAD_TORPEDO.r - 1.6) * k, 3.4, 0, 360, INK_GOLD, rim);
+    }
     if (gold > 0) p.img(f.gold64, x, y, INK_WHITE, gold, k);
     else if (live && press > 0.01) p.img(f.glow, x, y + icon, INK_GOLD, 0.26 * press, 1.35);
     const a = live ? 1 : empty ? 0.4 : 0.62;
@@ -160,6 +177,11 @@ export class WeaponFaces implements HudDrawable {
     const { icon, word } = PAD_COMPOSE.gun;
     if (b.press01 > 0.01) p.arc(x, y, PAD_GUN.r + HALO_OUT + 1, 9, 0, 360, v.firing ? INK_ORANGE : INK_LUME, 0.8 * b.press01, undefined, true);
     p.img(f.pad56, x, y, v.gunOk ? INK_WHITE : ASLEEP, 1, k);
+    // 弾倉の輪: 撃ち始めから、また満ちて 2 秒後までは明るく。満ちていて撃っていない間は沈める
+    const dt = Math.min(0.1, Math.max(0, this.t - this.magT));
+    this.magT = this.t;
+    this.magWakeS = v.firing || loading || v.magLeft < v.magMax ? MAG_WAKE_S : Math.max(0, this.magWakeS - dt);
+    this.mag01 += ((this.magWakeS > 0 ? 1 : 0) - this.mag01) * Math.min(1, dt * 7);
     if (v.firing) p.img(f.glow, x, y + icon, INK_ORANGE, 0.3 + 0.2 * Math.sin(this.t * 34), 1.3);
     p.arc(x, y, R, MAG_RING.w + 3, 0, 360, 0x040a14, 0.86);
     if (v.magMax <= 0) p.arc(x, y, R, 2.4, 0, 360, INK_LUME, 0.42);
@@ -167,7 +189,7 @@ export class WeaponFaces implements HudDrawable {
     else {
       const left = Math.min(1, v.magLeft / v.magMax);
       const low = left <= 0.25;
-      p.arc(x, y, R, MAG_RING.w, 0, 360 * left, low ? INK_AMBER : INK_LUME, low ? 1 : v.firing ? 0.95 : 0.58);
+      p.arc(x, y, R, MAG_RING.w, 0, 360 * left, low ? INK_AMBER : INK_LUME, low ? 1 : MAG_REST + (0.95 - MAG_REST) * this.mag01);
     }
     const a = !v.gunOk ? 0.5 : loading ? 0.3 : 1;
     p.img(f.gun, x, y + icon * k, v.firing ? 0xffe2b8 : INK_IVORY, a, k);
@@ -178,7 +200,7 @@ export class WeaponFaces implements HudDrawable {
     if (panel.gunDown) drawSecondsCall(p, f.plate, f.sec, GAME_WIDTH - CALL_RELOAD.dx, CALL_RELOAD.y, n, INK_AMBER, 1);
   }
 
-  /** 扇: 3 本の線の開き方が、そのまま今の選び */
+  /** 扇: 3 本の線の開き方が、そのまま今の選び。触っている 1 つが明るくなる */
   private drawFan(p: HudPen): void {
     const b = this.panel.fan!;
     const { plate, edge } = this.f;
@@ -186,21 +208,29 @@ export class WeaponFaces implements HudDrawable {
     const y = PAD_FAN.y;
     const x0 = x - PAD_FAN.w / 2;
     const y0 = y - PAD_FAN.h / 2;
-    if (b.press01 > 0.01) p.plate(plate, x0 - 4, y0 - 4, PAD_FAN.w + 8, PAD_FAN.h + 8, INK_LUME, 0.9 * b.press01);
     p.bar(x0 + 3, y0 + 3, PAD_FAN.w - 6, PAD_FAN.h - 6, 0x050d1a, 0.7); // 海の上の名（壕の札）が透けて重ならない
     p.plate(plate, x0, y0, PAD_FAN.w, PAD_FAN.h, INK_WHITE, 1);
     const i = this.panel.has.fan!.index;
+    const touch = this.panel.fanTouch;
+    // 選んだ 1 つは明るい青灰の枠に象牙の線。金は魚雷を押している間だけ（いま出る線の間隔だと分かる）
+    this.fan01 += ((this.panel.aiming ? 1 : 0) - this.fan01) * 0.22;
+    const g = this.fan01 < 0.02 ? 0 : this.fan01;
     for (let j = 0; j < 3; j++) {
-      const cx = x + (j - 1) * 40;
+      const cx = x + (j - 1) * FAN_STEP;
       const on = j === i;
       const open = FAN_OPEN[j]!;
       if (on) {
-        p.bar(cx - 17, y - 15, 34, 30, INK_GOLD, 0.13);
-        p.plate(edge, cx - 19, y - 17, 38, 34, INK_GOLD, 0.85);
+        p.bar(cx - 17, y - 15, 34, 30, FAN_CELL, 0.62);
+        p.plate(edge, cx - 19, y - 17, 38, 34, INK_LUME, 0.8);
+        if (g > 0) p.plate(edge, cx - 19, y - 17, 38, 34, INK_GOLD, g);
       }
+      if (j === touch) p.bar(cx - 19, y - 17, 38, 34, INK_LUME, 0.24 * b.press01);
       for (let m = -1; m <= 1; m++) {
         const a = m * open * D2R;
-        p.line(cx, y + 13, cx + Math.sin(a) * 27, y + 13 - Math.cos(a) * 27, on ? 3.6 : 2.8, on ? INK_GOLD : INK_LUME, on ? 1 : 0.6, on ? 0.95 : 0.5);
+        const x1 = cx + Math.sin(a) * 27;
+        const y1 = y + 13 - Math.cos(a) * 27;
+        p.line(cx, y + 13, x1, y1, on ? 3.6 : 2.8, on ? INK_IVORY : INK_LUME, on ? 1 : 0.6, on ? 0.95 : 0.5);
+        if (on && g > 0) p.line(cx, y + 13, x1, y1, 3.6, INK_GOLD, g, 0.95 * g);
       }
     }
   }

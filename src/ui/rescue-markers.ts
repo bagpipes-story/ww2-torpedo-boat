@@ -10,7 +10,7 @@ import {
   RESCUE_SURVIVOR_MARKER_STEP_M,
 } from '../config/rescue-hud-config';
 import type { BoatTelemetry } from '../core/boat-motion';
-import { EdgeMarker } from './edge-marker';
+import { EdgeMarker, HULL_OUT, SMALL_OUT } from './edge-marker';
 import { isEn, pick } from '../i18n/lang';
 import { RESCUE_MARKER_EN, rescueNameEn } from '../i18n/en/rescue';
 
@@ -26,8 +26,8 @@ export class RescueEdgeMarkers {
   private readonly firedAt: Float64Array;
 
   constructor(private readonly scene: Phaser.Scene, fitchJa: string, batteryCount = 0) {
-    this.survivors = new EdgeMarker(scene, { sign: 'buoy', ink: INK_VEST, textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: pick(RESCUE_SURVIVOR_MARKER_JA, RESCUE_MARKER_EN.survivors), stepM: RESCUE_SURVIVOR_MARKER_STEP_M, roundUp: true });
-    this.fitch = new EdgeMarker(scene, { sign: 'ship', textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: isEn() ? rescueNameEn(fitchJa) : fitchJa, stepM: RESCUE_FITCH_MARKER_STEP_M, roundUp: true });
+    this.survivors = new EdgeMarker(scene, { sign: 'buoy', ink: INK_VEST, textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: pick(RESCUE_SURVIVOR_MARKER_JA, RESCUE_MARKER_EN.survivors), stepM: RESCUE_SURVIVOR_MARKER_STEP_M, roundUp: true, hideMargin: SMALL_OUT });
+    this.fitch = new EdgeMarker(scene, { sign: 'ship', textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: isEn() ? rescueNameEn(fitchJa) : fitchJa, stepM: RESCUE_FITCH_MARKER_STEP_M, roundUp: true, hideMargin: HULL_OUT });
     for (let i = 0; i < batteryCount; i++) this.batteries.push(new EdgeMarker(scene, { sign: 'battery', textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: pick(RESCUE_BATTERY_MARKER_JA, RESCUE_MARKER_EN.battery), stepM: RESCUE_BATTERY_MARKER_STEP_M, hideMargin: 0 }));
     this.fired = new Uint32Array(batteryCount);
     this.firedAt = new Float64Array(batteryCount).fill(-Infinity);

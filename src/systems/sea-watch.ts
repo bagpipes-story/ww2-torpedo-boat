@@ -3,13 +3,16 @@
 import type Phaser from 'phaser';
 import { GAME_WIDTH, RENDER_SCALE } from '../config/game-config';
 import { VIEW_PANO, type CameraView } from '../config/view-config';
-import { REGISTRY_KEY_SEA_VIEW, SEA_ENEMY, SEA_FRIEND, SEA_LABEL, createSeaView, hullHalfH, hullHalfW, pushSeaBox, seaX, seaY, type SeaView } from '../core/sea-view';
+import { REGISTRY_KEY_SEA_VIEW, SEA_BATTERY, SEA_ENEMY, SEA_FRIEND, SEA_LABEL, createSeaView, hullHalfH, hullHalfW, pushSeaBox, seaX, seaY, type SeaView } from '../core/sea-view';
+import { labelShiftX, labelShiftY, labelStateOf } from './view-labels';
 import { VIEW_ENEMY_SHIP, VIEW_FRIEND_SHIP, viewKindOf } from './view-marks';
 
 const SCAN_S = 0.5;
 /** 生存者の群（assets/rescue-art）＝目的の物 */
 const GROUP_KEY = 'tex-survivors';
 const BOAT_KEY = 'tex-boat-';
+/** 沿岸砲の砲座（assets/battery-art の batteryKeys の base） */
+const BATTERY_KEY = 'tex-shore-battery-';
 /** 隊の艇の箱の半分 m */
 const MATE_M = 16;
 type Img = Phaser.GameObjects.Image;
@@ -43,7 +46,7 @@ export class SeaWatch {
       if (c.type === 'Text') this.labels.push(c as Txt);
       else if (c.type === 'Image') {
         const key = (c as Img).texture.key;
-        const k = key.startsWith(GROUP_KEY) ? SEA_FRIEND : kindOf(viewKindOf(key));
+        const k = key.startsWith(GROUP_KEY) ? SEA_FRIEND : key.startsWith(BATTERY_KEY) ? SEA_BATTERY : kindOf(viewKindOf(key));
         if (k === 0 || (!this.src.boats && key.startsWith(BOAT_KEY))) continue;
         this.ships.push(c as Img);
         this.kinds.push(k);
@@ -86,8 +89,8 @@ export class SeaWatch {
     for (let i = 0; mates && i < mates.length; i++) this.push(SEA_LABEL, mates[i]!.x, mates[i]!.y, MATE_M * z, MATE_M * z);
     for (let i = 0; i < this.labels.length; i++) {
       const s = this.labels[i]!;
-      if (!s.active || !s.visible || s.alpha < 0.15 || s.width === 0) continue;
-      this.push(SEA_LABEL, s.x + (0.5 - s.originX) * s.displayWidth, s.y + (0.5 - s.originY) * s.displayHeight, (s.displayWidth * z) / 2, (s.displayHeight * z) / 2);
+      if (!s.active || !s.visible || s.alpha < 0.15 || s.width === 0 || (labelStateOf(s)?.f ?? 1) < 0.15) continue; // 盤の下で消えている字はよけない
+      this.push(SEA_LABEL, s.x + (0.5 - s.originX) * s.displayWidth + labelShiftX(s, z), s.y + (0.5 - s.originY) * s.displayHeight + labelShiftY(s), (s.displayWidth * z) / 2, (s.displayHeight * z) / 2);
     }
   }
 

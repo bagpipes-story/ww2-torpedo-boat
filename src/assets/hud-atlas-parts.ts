@@ -31,8 +31,11 @@ function metalRim(c: Pen2D, r: number, w: number, hi = 0x9db4c8, lo = 0x24364a):
 function gleam(c: Pen2D, r: number, a: number): void {
   c.save();
   c.strokeStyle = `rgba(214,232,240,${a})`;
-  c.filter = 'blur(0.6px)';
-  ring(c, 0, 0, r, 1.7, Math.PI * 1.08, Math.PI * 1.46);
+  // 幅の違う 2 本で縁をやわらげる（Canvas の filter は iPhone では効かない）
+  c.globalAlpha = 0.45;
+  ring(c, 0, 0, r, 2.9, Math.PI * 1.08, Math.PI * 1.46);
+  c.globalAlpha = 0.6;
+  ring(c, 0, 0, r, 1.3, Math.PI * 1.08, Math.PI * 1.46);
   c.restore();
 }
 /** 目盛り（度の並び） */
@@ -50,13 +53,53 @@ function ticks(c: Pen2D, r0: number, r1: number, w: number, color: string, degs:
 }
 const every = (step: number, skip = 0): number[] => Array.from({ length: 360 / step }, (_, i) => i * step).filter((d) => !skip || d % skip !== 0);
 
-/** 舵輪の面（つまみの動く範囲）: 静かなガラス。真ん中に小さい十字だけ */
+/** 舵輪の面（つまみの動く範囲）: 静かで薄いガラス＝下の海がいつも透ける。真ん中に小さい十字だけ */
 function face(c: Pen2D): void {
-  glassDisc(c, DIAL_FACE_R, 0.66);
+  glassDisc(c, DIAL_FACE_R, 0.46);
   gleam(c, DIAL_FACE_R - 6, 0.13);
   c.fillStyle = 'rgba(220,239,220,0.34)';
   for (let i = 0; i < 4; i++) turned(c, i * 90, () => round(c, -0.7, -8, 1.4, 4.6, 0.7));
 }
+/** 方位の印（白で描き、色は掛ける。暗い縁は残る）: 点・菱形・十字。どれも 9〜11 px */
+function markDot(c: Pen2D): void {
+  c.fillStyle = MARK_RIM;
+  disc(c, 0, 0, 6.6);
+  c.fillStyle = '#fff';
+  disc(c, 0, 0, 4.5);
+}
+function markDiamond(c: Pen2D): void {
+  c.fillStyle = MARK_RIM;
+  poly(c, 0, -8.6, 8.6, 0, 0, 8.6, -8.6, 0);
+  c.fillStyle = '#fff';
+  poly(c, 0, -5.7, 5.7, 0, 0, 5.7, -5.7, 0);
+}
+function markCross(c: Pen2D): void {
+  c.strokeStyle = MARK_RIM;
+  line(c, 6.6, -4, -4, 4, 4);
+  line(c, 6.6, 4, -4, -4, 4);
+  c.strokeStyle = '#fff';
+  line(c, 2.8, -3.9, -3.9, 3.9, 3.9);
+  line(c, 2.8, 3.9, -3.9, -3.9, 3.9);
+}
+/** 失った乗員の印: 人の頭と肩（12 px） */
+function markCrew(c: Pen2D): void {
+  const body = (): void => {
+    c.beginPath();
+    c.arc(0, 6.2, 5.6, Math.PI, Math.PI * 2);
+    c.closePath();
+  };
+  c.lineJoin = 'round';
+  c.strokeStyle = c.fillStyle = MARK_RIM;
+  ring(c, 0, -3.4, 3.2, 3.6);
+  c.lineWidth = 3.6;
+  body();
+  c.stroke();
+  c.fillStyle = '#fff';
+  disc(c, 0, -3.4, 3.2);
+  body();
+  c.fill();
+}
+const MARK_RIM = 'rgba(3,8,17,0.92)';
 /** 縁の輪: 羅針の目盛り（30 度・90 度。間の 10 度は淡く）と北の三角 */
 function bezel(c: Pen2D): void {
   const [r0, r1] = [BEZEL_R.in, BEZEL_R.out];
@@ -135,6 +178,7 @@ export function hudParts(): HudPart[] {
   return [
     sq('face', DIAL_FACE_R * 2 + 6, face), sq('bezel', BEZEL_R.out * 2 + 18, bezel), sq('knob', 88, knob(true)), sq('knobBare', 88, knob(false)),
     sq('plate', 44, plate(0)), sq('solid', 44, plate(1)), sq('edge', 44, plate(2)),
+    sq('mDot', 18, markDot), sq('mDiamond', 22, markDiamond), sq('mCross', 18, markCross), sq('mCrew', 20, markCrew),
     sq('badge', 46, badge), sq('arrow', 30, arrow), sq('lubber', 32, lubber), sq('pointer', 26, pointer), sq('glow', 84, glow),
     { name: 'veil', w: 120, h: 60, draw: veil },
     { name: 'band', w: 8, h: 16, draw: band([[0, 0], [0.14, 1], [0.86, 1], [1, 0]]) },

@@ -1,8 +1,8 @@
-// 計器の値を書く所（v0.13.20。ui/hud-view-mission・hud-view-raid・mission-desk・systems/strike-feed の狙った艦）: 目で見えていない敵を漏らさない・見つかり方の段の強さの順・守る速さの上限・
-// 殴り込みの見つかる距離は世界と同じ式・「減速」の板は 5 秒で上の 1 行へ・着くまでの秒は撃った時に見えていた艦だけ。
+// 計器の値を書く所（v0.13.20。ui/hud-view-mission・mission-desk・systems/strike-feed の狙った艦）: 目で見えていない敵を漏らさない・見つかり方の段の強さの順・守る速さの上限・
+// 「減速」の板は 5 秒で上の 1 行へ・着くまでの秒は撃った時に見えていた艦だけ。殴り込みの側は tests/hud-view-raid。
 import { describe, expect, it } from 'vitest';
+import { PLANE_ORDER_M } from '../src/config/hud-sea-config';
 import { HUD_COLOR_WARN } from '../src/config/hud-text-config';
-import { gameData } from '../src/config/game-data';
 import { createArmsTelemetry } from '../src/core/arms-cue';
 import { AS_T_RUN } from '../src/core/air-strike';
 import type { BoatTelemetry } from '../src/core/boat-telemetry';
@@ -11,27 +11,24 @@ import { createEngineTelemetry, ENGINE_FINAL } from '../src/core/engine-trouble'
 import { createEvacTelemetry } from '../src/core/evac-telemetry';
 import { createHudTelemetry, TARGET_DESTROYER, type HudTelemetry } from '../src/core/hud-telemetry';
 import {
-  CLOCK_DAWN, CLOCK_RAID, CLOCK_RESCUE, STEALTH_CLEAR, STEALTH_FLARE, STEALTH_LIT, STEALTH_NEAR, STEALTH_SAFE, STEALTH_SEEN, STEALTH_SMOKE, SWITCH_AUTO, TALLY_ESCORTS, WAVE_NEXT, createHudView, type HudView,
+  CLOCK_DAWN, CLOCK_RAID, CLOCK_RESCUE, STEALTH_CLEAR, STEALTH_FLARE, STEALTH_LIT, STEALTH_NEAR, STEALTH_SAFE, STEALTH_SEEN, STEALTH_SMOKE, WAVE_NEXT, createHudView, type HudView,
 } from '../src/core/hud-view';
 import { CALL_FUEL } from '../src/core/mission-flow';
-import { RAID_FLAGSHIP } from '../src/core/raid-types';
-import { createRaidWorld, stepRaidWorld } from '../src/core/raid-world';
-import { SHALLOW_APPROACHING, SHALLOW_NONE } from '../src/core/shallows';
+import { SP_APPROACH } from '../src/core/seaplane';
+import { SHALLOW_APPROACHING, SHALLOW_INSIDE, SHALLOW_NONE } from '../src/core/shallows';
 import { STORM_NEAR } from '../src/core/storm';
-import { buildRaidSetup, raidForceOf } from '../src/systems/raid-setup';
 import { LineBuffer } from '../src/ui/line-buffer';
 import { LINE_NONE, TONE_SLOW } from '../src/ui/line-level';
 import { MissionDesk } from '../src/ui/mission-desk';
 import { MISSION_NORMAL, MISSION_PT_PASS, MISSION_SHALLOWS, MISSION_STORM_WARN, MISSION_STRIKE } from '../src/ui/mission-mode';
 import { tele } from './pt-ui-kit';
 
-interface Setup { durationS: number; tubes: number; smokeTotalS: number; smokeCoolTotalS: number; identifyTotalS: number; tally: boolean }
+interface Setup { durationS: number; tubes: number; smokeTotalS: number; smokeCoolTotalS: number; identifyTotalS: number; tally: boolean; fleetClears: boolean }
 const load = async (d: string, m: string): Promise<Record<string, unknown>> => (await import(/* @vite-ignore */ ['..', 'src', d, m].join('/'))) as Record<string, unknown>;
 const { writeMissionView } = (await load('ui', 'hud-view-mission')) as unknown as { writeMissionView(v: HudView, t: BoatTelemetry, s: Setup): void };
-const { writeRaidView } = (await load('ui', 'hud-view-raid')) as unknown as { writeRaidView(v: HudView, b: unknown, gun: boolean): void };
 const { StrikeFeed } = (await load('systems', 'strike-feed')) as unknown as { StrikeFeed: new (w: unknown, t: HudTelemetry) => { refresh(b: BoatTelemetry): void; struck(x: number, y: number): void } };
 
-const SETUP: Setup = { durationS: 200, tubes: 4, smokeTotalS: 12, smokeCoolTotalS: 30, identifyTotalS: 5, tally: true };
+const SETUP: Setup = { durationS: 200, tubes: 4, smokeTotalS: 12, smokeCoolTotalS: 30, identifyTotalS: 5, tally: true, fleetClears: false };
 function mission(over: Partial<BoatTelemetry> = {}, h: Partial<HudTelemetry> = {}): BoatTelemetry {
   return tele({}, {
     hud: { ...createHudTelemetry(), silentKt: 10, cruiseKt: 25, maxKt: 39, ...h }, arms: createArmsTelemetry(), radar: { enabled: false, contacts: 0, blips: [] } as unknown as BoatTelemetry['radar'],
@@ -39,9 +36,8 @@ function mission(over: Partial<BoatTelemetry> = {}, h: Partial<HudTelemetry> = {
     smokeLeftS: 0, smokeCooldownS: 0, shipsTotal: 2, shipsSunk: 1, transportEnabled: true, transportSunk: false, planeWake: false, planeWakeKt: 14, atHome: false, ...over,
   });
 }
-const view = (t: BoatTelemetry): HudView => {
-  const v = createHudView();
-  writeMissionView(v, t, SETUP);
+const view = (t: BoatTelemetry, s = SETUP, v = createHudView()): HudView => {
+  writeMissionView(v, t, s);
   return v;
 };
 
@@ -53,15 +49,54 @@ describe('任務の計器の値', () => {
     expect([seen.enemyDeg, seen.stealth]).toEqual([0, STEALTH_NEAR]); // 600 × 1.3 の内
     expect(view(mission({ enemySighted: true, enemyDy: -800 })).stealth).toBe(STEALTH_SAFE);
   });
-  it('見つかり方の段: 照明弾 ＞ 探照灯 ＞ 煙幕 ＞ 見つかった ＞ そば。相手がもういなければ、どれも出さない', () => {
+  it('見つかり方の段: 照明弾 ＞ 探照灯 ＞ 見つかった ＞ 煙幕 ＞ そば（殴り込みと同じ順）。相手がもういなければ、どれも出さない', () => {
     const s = (o: Partial<BoatTelemetry>): number => view(mission({ enemySighted: true, ...o })).stealth;
     expect(s({ playerDetected: true })).toBe(STEALTH_SEEN);
-    expect(s({ playerDetected: true, hiddenBySmoke: true })).toBe(STEALTH_SMOKE);
+    expect(s({ hiddenBySmoke: true })).toBe(STEALTH_SMOKE);
+    expect(s({ playerDetected: true, hiddenBySmoke: true })).toBe(STEALTH_SEEN);
     expect(s({ playerDetected: true, illuminated: true })).toBe(STEALTH_LIT);
-    expect(s({ playerDetected: true, illuminated: true, hiddenBySmoke: true })).toBe(STEALTH_SMOKE);
+    expect(s({ playerDetected: true, illuminated: true, hiddenBySmoke: true })).toBe(STEALTH_SEEN);
     expect(s({ playerDetected: true, illuminated: true, starLit: true })).toBe(STEALTH_FLARE);
     const none = view(mission({ enemySighted: true, playerDetected: true, destroyerSunk: true }));
     expect([none.stealth, none.detectM]).toEqual([STEALTH_CLEAR, 0]);
+  });
+  it('見つかったまま煙に入っても「発見された！」のまま、見失うまでの残りが縮み、煙は印だけ（smoked）。見失われてから灰の「煙幕の中」', () => {
+    const at = (det: boolean, hold01: number): HudView => view(mission({ playerDetected: det, hiddenBySmoke: true }, { hold01 }));
+    for (const h of [1, 0.6, 0.1]) expect([at(true, h).stealth, at(true, h).hold01, at(true, h).smoked]).toEqual([STEALTH_SEEN, h, true]);
+    expect([at(false, 0).stealth, at(false, 0).smoked]).toEqual([STEALTH_SMOKE, true]);
+    expect(view(mission({ playerDetected: true, hiddenBySmoke: false })).smoked).toBe(false);
+  });
+  it('機の「減速」の輪は、艦に見つかっていなくて機が 3,000 m の内の時だけ', () => {
+    const plane = (o: Partial<BoatTelemetry>): number => view(mission({ planePhase: SP_APPROACH, planeLocked: false, planeWake: true, planeWakeKt: 18, planeDistM: 2900, ...o })).limitKt;
+    expect(plane({})).toBe(18);
+    expect(plane({ planeDistM: PLANE_ORDER_M + 1 })).toBeNaN();
+    expect(plane({ playerDetected: true })).toBeNaN();
+    expect([plane({ illuminated: true }), plane({ starLit: true })]).toEqual([NaN, NaN]);
+  });
+  it('上限を超えた印: ふつうは超えてから、浅瀬の中だけは 1 kt 手前から。浅瀬の輪は、守って警告が消えた後も覚え（hud.reef）がある間は残る', () => {
+    const kt = (k: number): number => k * 0.514444;
+    const storm = (k: number): HudView => view(mission({ stormState: STORM_NEAR, stormSafeKt: 18, speedMps: kt(k) }));
+    expect([storm(17.9).over, storm(18.2).over]).toEqual([false, true]);
+    const reef = (k: number, state: number, keep = false, near = false): HudView => view(mission({ shallowState: state, shallowSafeKt: 15, speedMps: kt(k) }, { reef: keep, reefNear: near }));
+    expect([reef(13.4, SHALLOW_INSIDE).over, reef(13.6, SHALLOW_INSIDE).over]).toEqual([false, true]);
+    expect([reef(14.5, SHALLOW_NONE).limitKt, reef(14.5, SHALLOW_NONE, true).limitKt, reef(14.5, SHALLOW_NONE, true).over]).toEqual([NaN, 15, false]);
+    expect(view(mission()).over).toBe(false);
+    // 艇首がもうそれた浅瀬: 輪は琥珀のまま残り、全速でも「超えている」とは言わない（板も静まる）。まだ先にあれば赤い
+    const away = reef(39, SHALLOW_NONE, true, false);
+    expect([away.limitKt, away.over, away.overKt]).toEqual([15, false, NaN]);
+    const ahead = reef(39, SHALLOW_NONE, true, true);
+    expect([ahead.limitKt, ahead.over, ahead.overKt]).toEqual([15, true, 15]);
+    // ほかの上限（暴風 18 kt）を超えていれば、覚えだけの浅瀬があってもそちらで言う
+    const both = view(mission({ stormState: STORM_NEAR, stormSafeKt: 18, shallowState: SHALLOW_NONE, shallowSafeKt: 15, speedMps: kt(30) }, { reef: true }));
+    expect([both.limitKt, both.over, both.overKt]).toEqual([15, true, 18]);
+  });
+  it('燃料切れの漂流では「帰れ」と急かさない。沈めば機銃の盤も眠る', () => {
+    expect(view(mission({ callFlags: CALL_FUEL, fuelEmpty: true })).goHome).toBe(false);
+    // 敵艦隊がいなくなれば終わる任務（us_02）: みな沈んだか去った後の 2 秒も急かさない。輸送船が残っていれば急かす
+    const home = (o: Partial<BoatTelemetry>, fleetClears = true): boolean => view(mission({ callFlags: CALL_FUEL, transportEnabled: true, ...o }), { ...SETUP, fleetClears }).goHome;
+    expect([home({}), home({ destroyerSunk: true }), home({ destroyerSunk: true, transportSunk: true }), home({ destroyerSunk: true, transportSunk: true }, false)]).toEqual([true, true, false, true]);
+    expect([view(mission()).gunOk, view(mission({ hp: 0 })).gunOk]).toEqual([true, false]);
+    expect([home({}), home({ hp: 0 })]).toEqual([true, false]); // 沈んだ艇を家へ急かさない
   });
   it('守る速さの上限はいちばん低い物。機関の限界は巡航まで', () => {
     expect(view(mission()).limitKt).toBeNaN();
@@ -121,74 +156,6 @@ describe('命令の板と上の 1 行（ui/mission-desk）', () => {
   });
 });
 
-describe('殴り込みの計器の値', () => {
-  const night = (): { w: ReturnType<typeof createRaidWorld>; v: HudView; b: { w: ReturnType<typeof createRaidWorld>; boarded: number } } => {
-    const w = createRaidWorld(buildRaidSetup(gameData, 5), raidForceOf(3, 1, 'auto'), 1);
-    return { w, v: createHudView(), b: { w, boarded: 0 } };
-  };
-  it('乗っている隊: 方針が舵を取っていれば「自動」、手を触れれば消える。［切替］は次の隊・1 隊だけなら自動へ', () => {
-    const { w, v, b } = night();
-    stepRaidWorld(w);
-    writeRaidView(v, b, false);
-    expect([v.autoHelm, v.squadNo, v.nextSquad, v.squadBoats, v.squadMax, v.hasFuel, v.tubes, v.aboard]).toEqual([true, 0, 1, 3, 3, false, 4, 4]);
-    w.squads[0]!.manual = true;
-    writeRaidView(v, b, true);
-    expect([v.autoHelm, v.firing]).toEqual([false, true]);
-    for (const k of [1, 2]) for (const bt of w.squads[k]!.boats) bt.afloat = false;
-    writeRaidView(v, b, false);
-    expect(v.nextSquad).toBe(SWITCH_AUTO);
-  });
-  it('旗艦の命中は 0 から数え上げ、護衛は沈んだ数／全部', () => {
-    const { w, v, b } = night();
-    writeRaidView(v, b, false);
-    expect([v.flagHits, v.flagOf, v.tally, v.tallySunk, v.tallyOf]).toEqual([0, w.ships[RAID_FLAGSHIP]!.kit.hitsToSink, TALLY_ESCORTS, 0, w.ships.length - 1]);
-    w.ships[RAID_FLAGSHIP]!.hitsTaken = 5;
-    w.ships[1]!.sinking = true;
-    writeRaidView(v, b, false);
-    expect([v.flagHits, v.tallySunk]).toEqual([5, 1]);
-  });
-  it('見つかる距離は世界の見張りと同じ: 見つかる直前のコマまで、出した距離の外にいる（目だけの面・レーダーの見張り艦のいる面・機銃の閃光）', () => {
-    for (const stage of [1, 2, 5, 9]) {
-      const w = createRaidWorld(buildRaidSetup(gameData, stage), raidForceOf(3, 0, 'auto'), 3);
-      const v = createHudView();
-      const b = { w, boarded: 0 };
-      const lead = w.squads[0]!.boats[0]!;
-      let nearest = Infinity;
-      let checked = 0;
-      for (let i = 0; i < 60 * 240; i++) {
-        stepRaidWorld(w);
-        if (!lead.afloat || w.end !== 0) break;
-        writeRaidView(v, b, false);
-        const hot = w.ships.some((s) => s.seenLeftS[lead.unit]! > 0);
-        nearest = Math.min(...w.ships.filter((s) => !s.sinking).map((s) => Math.hypot(s.state.x - lead.state.x, s.state.y - lead.state.y)));
-        if (hot) {
-          // 見つかったコマの距離は、出していた距離の内（隊の次の 1 歩ぶんの余り）
-          expect(nearest, `${stage} 面 ${i}`).toBeLessThan(v.detectM * 1.02 + 5);
-          expect(v.stealth === STEALTH_SEEN || v.stealth === STEALTH_LIT).toBe(true);
-          expect(v.hold01).toBeGreaterThan(0.9);
-          checked++;
-          break;
-        }
-      }
-      expect(checked, `${stage} 面`).toBe(1);
-    }
-    // 見張り艦のレーダーは速さに依らない・沈めば目だけに戻る。閃光の間は遠くまで見える
-    const w = createRaidWorld(buildRaidSetup(gameData, 5), raidForceOf(1, 0, 'auto'), 1);
-    const sg = w.setup.stage;
-    const v = createHudView();
-    writeRaidView(v, { w, boarded: 0 }, false);
-    expect(sg.radarShip).toBeGreaterThanOrEqual(0);
-    expect(v.detectM).toBe(sg.radarRangeM);
-    w.ships[sg.radarShip]!.sinking = true;
-    writeRaidView(v, { w, boarded: 0 }, false);
-    const eyes = v.detectM;
-    expect(eyes).toBeLessThan(sg.radarRangeM);
-    w.squads[0]!.boats[0]!.flashLeftS = 1;
-    writeRaidView(v, { w, boarded: 0 }, false);
-    expect(v.detectM).toBe(Math.max(eyes, w.setup.rules.doctrines.decoy.flashRevealM));
-  });
-});
-
 describe('走っている魚雷の狙った艦と秒（systems/strike-feed）', () => {
   const ship = (x: number, y: number): Record<string, unknown> => ({ state: { x, y, headingDeg: 90, speedMps: 0 }, sinking: false, out: false, hitsTaken: 0, spec: { hitsToSink: 2 } });
   const world = (): { w: Record<string, never> & { torpedoes: { remaining: number; activeCount: number }; stepTimeS: number }; a: Record<string, unknown>; t: HudTelemetry; f: InstanceType<typeof StrikeFeed> } => {
@@ -216,6 +183,16 @@ describe('走っている魚雷の狙った艦と秒（systems/strike-feed）', 
     a['sinking'] = true;
     f.refresh(mission({ enemySighted: true }));
     expect([t.sinkSeq, t.sinkKind, t.aimOn, Number.isNaN(t.runLeftS)]).toEqual([1, TARGET_DESTROYER, false, true]);
+  });
+  it('どの見えている艦からも 45 度より外れた向きへ撃てば、狙った艦は無い（離れていく魚雷に秒を出さない）。30 度なら出す', () => {
+    for (const [deg, on] of [[180, false], [30, true]] as const) {
+      const { w, t, f } = world();
+      (w as unknown as { boat: { state: { headingDeg: number } } }).boat.state.headingDeg = deg;
+      w.torpedoes.remaining = 2;
+      w.torpedoes.activeCount = 2;
+      f.refresh(mission({ enemySighted: true }));
+      expect([t.aimOn, Number.isNaN(t.runLeftS)]).toEqual([on, !on]);
+    }
   });
   it('艦が見えていない時に撃っても、秒も艦も出さない', () => {
     const { w, t, f } = world();
