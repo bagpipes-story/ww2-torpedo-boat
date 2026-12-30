@@ -1,5 +1,5 @@
 // HUD シーン: Mission の上に重ねて動く。カメラは RENDER_SCALE 倍ズームで論理座標 GAME_WIDTH×720（幅は画面の縦横比で 1280〜1584。v0.5.1） を保つ。
-// デバッグHUD（FPS・ビルド番号）、速力・舵、バーチャルスティック、PC デバッグキーをここに置く。
+// ビルド番号（左下の角）と ?debug の行、速力・舵、バーチャルスティック、PC デバッグキーをここに置く。
 import Phaser from 'phaser';
 import {
   DEBUG_DAWN_S,
@@ -17,6 +17,7 @@ import {
 import { effectiveFuelAllotmentGal, getBoatRecord, getBoatSmokeParams, getFriendlyParams, getGameData, getPrototypeMission } from '../config/game-data';
 import { missionAchieveEn, missionAchieveJa } from '../config/briefing-data';
 import { getLoadout } from '../config/loadout-data';
+import { goodShotM } from '../core/aim-view';
 import type { InputState } from '../core/input-state';
 import type { SpreadConfig } from '../core/salvo';
 import { isSortie, type Sortie } from '../core/sortie';
@@ -32,6 +33,7 @@ import { BattleHud } from '../ui/battle-hud';
 import { CARD_BADGE_BOTH, CARD_BADGE_CUSTOM, CARD_BADGE_HIST, CARD_BADGE_NONE } from '../ui/boat-card';
 import { DebugHud } from '../ui/debug-hud';
 import { HudMarkers } from '../ui/hud-markers';
+import { writeMissionHints } from '../ui/pad-hints';
 import { writeMissionView, type MissionViewSetup } from '../ui/hud-view-mission';
 import { DawnBanner } from '../ui/dawn-banner';
 import { LineBuffer } from '../ui/line-buffer';
@@ -68,6 +70,8 @@ export class HudScene extends Phaser.Scene {
   /** 自艇の航跡（v0.13.12。一時停止の海図だけが読む）と、帰投地点（自艇の位置を出す） */
   track = new TrackLog(TRACK_POINTS, TRACK_STEP_M, TRACK_JUMP_M);
   private home = { x: 0, y: 0 };
+  /** 見た命中の回（縁の印を光らせる） */
+  private hitSeen = 0;
   /** Mission が launch で渡す Sortie の任務（v0.4.0） */
   private missionId: string = PROTOTYPE_MISSION_ID;
   /** 難易度ハード（v0.4.5。出撃から） */
@@ -96,7 +100,7 @@ export class HudScene extends Phaser.Scene {
     const data = this.sortie ? sortieGameData(base, this.sortie) : base; // Mission と同じ出撃の data（v0.9.0。デフォルトは base そのもの・カスタムは Mission が作った写しを覚えた物）
     const input = this.registry.get(REGISTRY_KEY_INPUT) as InputState;
     this.telemetry = this.registry.get(REGISTRY_KEY_TELEMETRY) as BoatTelemetry;
-    // 1 行目に割当と夜明けを出す（?debug&fuel=…&dawn=… の上書きが効いているかを実機で確かめられる）
+    // ?debug の行に燃料の割当と夜明けの秒を出す（?debug&fuel=…&dawn=… の上書きが効いているかを確かめられる）
     const mission = getPrototypeMission(data, this.missionId, this.hard);
     this.home = mission.returnPoint;
     this.track = new TrackLog(TRACK_POINTS, TRACK_STEP_M, TRACK_JUMP_M);
@@ -105,7 +109,6 @@ export class HudScene extends Phaser.Scene {
 
     this.debugHud = new DebugHud(this, {
       buildLabel: import.meta.env.VITE_BUILD_LABEL,
-      // 短く保つ（長いブランチ名でも右端の縦一列の技能（いちばん上は煙幕）に掛からないよう、1 行目は約 80 文字以内）
       // ?debug&shiphit=N（v0.4.8）のときだけ「当たり xN」を足す（実機でどちらの当たり判定か分かるように）
       dataSummary: isEn()
         ? debugSummaryEn(data.hitRateModel.version, data.hitRateModel.world.time_scale, fuelGal, dawnS, DEBUG_SHIP_HIT_SCALE)
@@ -127,6 +130,7 @@ export class HudScene extends Phaser.Scene {
         skills: { smoke: smoke !== null, switch: t.evac.enabled, lookout: true, douse: true, identify: t.friendlyEnabled },
       },
       spread,
+      goodM: goodShotM(data.hitRateModel.kpi_by_range),
       onEmpty: () => this.cue?.local(EV_TORP_EMPTY, this.time.now),
       extra: () => [this.pinch],
     });
@@ -134,6 +138,7 @@ export class HudScene extends Phaser.Scene {
     this.line = new MissionLine(buffer);
     this.desk = new MissionDesk(buffer);
     this.hud.sea.stamp.begin(t.hud);
+    this.hitSeen = t.hud?.hitSeq ?? 0;
     const objective = objectiveSpecOf(t, mission.convoy?.arrive_quota ?? 0); // 成否の数のある任務だけ（v0.8.5 IP7。沈めて帰る・生きて帰る任務は null）
     if (objective) this.objectiveLine = new ObjectiveLine(this, objective);
     else this.desk.opening = openingOf(isEn() ? missionAchieveEn(data, this.missionId, this.hard) : missionAchieveJa(data, this.missionId, this.hard), this.hard);
@@ -183,6 +188,7 @@ export class HudScene extends Phaser.Scene {
     this.line!.refresh(t, now);
     this.desk!.homeShown = this.markers?.homeShown ?? true;
     this.desk!.update(this.line!.mode, t, hud.view, dt);
+    writeMissionHints(hud.pads.hints, t);
     hud.update(dt);
     const { sea } = hud;
     if (this.objectiveLine) {
@@ -195,8 +201,13 @@ export class HudScene extends Phaser.Scene {
     sea.bannerBottom = this.dawnBanner!.bottom;
     sea.bannerHalfW = this.dawnBanner!.halfW;
     hud.tellSea(this.desk!, t.hud ?? null, dt);
-    const aim = t.hud !== undefined && t.hud.aimOn;
-    this.markers?.refresh(t, hud.view.goHome, aim ? t.hud!.runLeftS : NaN, aim ? t.hud!.aimX - this.ownX : NaN, aim ? t.hud!.aimY - this.ownY : NaN);
+    const { hud: news } = t;
+    const aim = news !== undefined && news.aimOn;
+    if (news && news.hitSeq !== this.hitSeen) {
+      this.hitSeen = news.hitSeq;
+      this.markers?.strike(t, news.hitX - this.ownX, news.hitY - this.ownY);
+    }
+    this.markers?.refresh(t, hud.view.goHome, aim ? news.runLeftS : NaN, aim ? news.aimX - this.ownX : NaN, aim ? news.aimY - this.ownY : NaN);
     this.track.push(this.ownX, this.ownY);
     this.cue?.update(t.arms, now, hud.pads.torpedo?.pressed ?? false);
     this.sfx?.update(t, delta); // 音は最後（HUD の描き換えの後。HUD には触らない）

@@ -31,8 +31,11 @@ function metalRim(c: Pen2D, r: number, w: number, hi = 0x9db4c8, lo = 0x24364a):
 function gleam(c: Pen2D, r: number, a: number): void {
   c.save();
   c.strokeStyle = `rgba(214,232,240,${a})`;
-  c.filter = 'blur(0.6px)';
-  ring(c, 0, 0, r, 1.7, Math.PI * 1.08, Math.PI * 1.46);
+  // 幅の違う 2 本で縁をやわらげる（Canvas の filter は iPhone では効かない）
+  c.globalAlpha = 0.45;
+  ring(c, 0, 0, r, 2.9, Math.PI * 1.08, Math.PI * 1.46);
+  c.globalAlpha = 0.6;
+  ring(c, 0, 0, r, 1.3, Math.PI * 1.08, Math.PI * 1.46);
   c.restore();
 }
 /** 目盛り（度の並び） */

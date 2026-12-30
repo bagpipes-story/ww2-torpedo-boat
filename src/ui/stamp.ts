@@ -1,4 +1,5 @@
 // 命中と撃沈の印（v0.13.20）: 当たった所のすぐ上に、斜めの金の字「命中！」→ 沈めば「撃沈！」（1 本で沈んでも 2 拍）。下に相手の名、撃沈は艦の影に斜めの線。大発は小さい「撃破！」、殴り込みでほかの隊が沈めた護衛は小さい「撃沈！」。
+// 撃沈は、沈んでいく船体が見えるように命中より高く。爆発が画面の外なら、印に付いた金の矢印がその方を指す。「撃沈！」の拍の回（beats）を札が読み、艦影の金の線を同じ瞬間に引く。
 // 絵はみな HUD の 1 枚の絵（assets/hud-atlas-stamps）＝印のたびに字を描き直さない。場所は ui/stamp-place（海の点に付いて流れる・押す物と自艇とほかの船をよける）。
 // 眩しい白は使わない（光は金の柔らかい円と細い線だけ）。確保は作る時だけ（§7）。
 import { GAME_WIDTH } from '../config/game-config';
@@ -11,7 +12,7 @@ import { SIL_OF } from '../assets/hud-silhouettes';
 import type { HudFrame } from '../assets/hud-atlas-build';
 import type { HudDrawable } from '../systems/hud-layer';
 import type { HudPen } from '../systems/hud-pen';
-import { clampX, clampY, stampSpot, type StampSpot } from './stamp-place';
+import { clampX, clampY, stampAway, stampSpot, sunkUp, type StampSpot } from './stamp-place';
 
 const STAMP_HIT = 0;
 const STAMP_SUNK = 1;
@@ -29,6 +30,7 @@ export class Stamp implements HudDrawable {
   private readonly ships: readonly HudFrame[];
   private readonly glow: HudFrame;
   private readonly strike: HudFrame;
+  private readonly arrow: HudFrame;
   private kind = -1;
   private target = 0;
   private n = 0;
@@ -39,7 +41,7 @@ export class Stamp implements HudDrawable {
   /** 海の点（世界の m）と、そこからのずれ */
   private wx = 0;
   private wy = 0;
-  private readonly spot: StampSpot = { dx: 0, dy: 0, fixed: false };
+  private readonly spot: StampSpot = { dx: 0, dy: 0, fixed: false, own: false };
   /** 命中の拍を待っている撃沈 */
   private readonly next = { on: false, target: 0, big: 1, wx: 0, wy: 0 };
   /** 夜の終わりの知らせの場所（NaN はまだ戦っている） */
@@ -47,6 +49,10 @@ export class Stamp implements HudDrawable {
   private endY = 0;
   private hitSeq = 0;
   private sinkSeq = 0;
+  /** 「撃沈！」「撃破！」が出た回（小さい印を大きい印に譲った時も数える） */
+  beats = 0;
+  /** 爆発が画面の外にある時の、印から見た向き（ラジアン。上が 0・時計回り）。画面の中なら NaN */
+  private away = NaN;
   /** 画面の点（描く時の真ん中） */
   x = 0;
   y = 0;
@@ -57,6 +63,7 @@ export class Stamp implements HudDrawable {
     this.ships = Array.from({ length: TARGET_PT + 1 }, (_, i) => pen.frameOf(SIL_OF[i]!));
     this.strike = pen.frameOf('strike');
     this.glow = pen.frameOf('glow');
+    this.arrow = pen.frameOf('arrow');
   }
 
   /** 始まりの通し番号（それより前の命中は出さない） */
@@ -75,7 +82,10 @@ export class Stamp implements HudDrawable {
     this.sinkSeq = h.sinkSeq;
     const small = h.sinkKind === TARGET_BARGE || h.sinkKind === TARGET_PT || h.sinkBig === 0;
     // 大きい印の間は、小さい印（ほかの隊の撃沈・大発）で消さない
-    if (small && this.kind >= 0 && this.k === 1 && this.ageS < this.lifeS - 0.4) return;
+    if (small && this.kind >= 0 && this.k === 1 && this.ageS < this.lifeS - 0.4) {
+      this.beats++;
+      return;
+    }
     if (!small && this.kind === STAMP_HIT && this.ageS < BEAT_S) {
       Object.assign(this.next, { on: true, target: h.sinkKind, big: h.sinkBig, wx: h.sinkX, wy: h.sinkY });
       return;
@@ -104,22 +114,26 @@ export class Stamp implements HudDrawable {
     this.wx = wx;
     this.wy = wy;
     this.next.on = false;
+    this.away = NaN;
+    if (kind !== STAMP_HIT) this.beats++;
     const v = this.sea();
     if (!v) return;
     if (!Number.isNaN(this.endX)) return this.pin();
     const w = this.words[kind]!;
-    stampSpot(v, GAME_WIDTH, seaX(v, GAME_WIDTH, wx), seaY(v, wy), (w.w / 2) * this.k, (w.h / 2) * this.k + 34, this.spot, again ? this.spot : null);
+    const x = seaX(v, GAME_WIDTH, wx);
+    const y = seaY(v, wy);
+    stampSpot(v, GAME_WIDTH, x, y, (w.w / 2) * this.k, (w.h / 2) * this.k + 34, kind === STAMP_SUNK && k === 1 ? sunkUp(v, x, y) : STAMP.up, this.spot, again ? this.spot : null);
   }
 
   /** 殴り込みの夜の終わり: 画面の外で沈んだ旗艦の知らせを、カメラが旗艦を寄せて来る所の隣に止める（画面の中の爆発に付いた印はそのまま海と一緒に） */
   settle(x: number, y: number): void {
-    if (this.kind >= 0 && !this.spot.fixed) return;
+    if (this.kind >= 0 && !this.spot.fixed && !this.spot.own) return;
     this.endX = x;
     this.endY = y;
     this.pin();
   }
   private pin(): void {
-    Object.assign(this.spot, { dx: this.endX, dy: this.endY, fixed: true });
+    Object.assign(this.spot, { dx: this.endX, dy: this.endY, fixed: true, own: false });
   }
 
   /** 今出ている印をすぐ薄れさせる（上に別の画面が出る） */
@@ -129,6 +143,10 @@ export class Stamp implements HudDrawable {
   }
 
   get shown(): boolean { return this.kind >= 0; }
+  /** 大きい印が出ている（帰る段の合図は、これが終わってから） */
+  get busy(): boolean { return this.kind >= 0 && this.kind !== STAMP_KILL && this.k === 1; }
+  /** 「撃沈！」の拍を待っている */
+  get pending(): boolean { return this.next.on; }
   get halfW(): number { return this.kind < 0 ? 0 : (this.words[this.kind]!.w / 2) * this.k + 20; }
 
   /** dt は実秒 */
@@ -140,15 +158,24 @@ export class Stamp implements HudDrawable {
     else if (this.ageS >= this.lifeS) this.kind = -1;
     const v = this.sea();
     if (this.kind < 0 || !v) return;
-    if (this.spot.fixed) {
+    const bx = seaX(v, GAME_WIDTH, this.wx);
+    const by = seaY(v, this.wy);
+    const far = stampAway(GAME_WIDTH, bx, by) && Number.isNaN(this.endX);
+    if (this.spot.fixed || this.spot.own) {
       this.x = this.spot.dx;
       this.y = this.spot.dy;
+      if (this.spot.own) {
+        this.y = clampY(v.boatY + this.spot.dy, 60);
+        this.x = clampX(GAME_WIDTH, v.boatX + this.spot.dx, (this.words[this.kind]!.w / 2) * this.k, this.y + 72 * this.k);
+      }
+      this.away = far ? Math.atan2(bx - this.x, this.y - by) : NaN;
       return;
     }
     const hw = (this.words[this.kind]!.w / 2) * this.k;
-    this.y = clampY(seaY(v, this.wy) + this.spot.dy, 60);
-    const x = clampX(GAME_WIDTH, seaX(v, GAME_WIDTH, this.wx) + this.spot.dx, hw, this.y + 72 * this.k);
+    this.y = clampY(by + this.spot.dy, 60);
+    const x = clampX(GAME_WIDTH, bx + this.spot.dx, hw, this.y + 72 * this.k);
     this.x = this.ageS <= dt * 1.5 ? x : this.x + (x - this.x) * Math.min(1, dt * 18); // 限りが変わる高さをまたいでも跳ばない
+    this.away = far ? Math.atan2(bx - this.x, this.y - by) : NaN; // 出ている間に爆発が画面の外へ流れた
   }
 
   draw(p: HudPen): void {
@@ -176,8 +203,24 @@ export class Stamp implements HudDrawable {
         p.line(x0 + s * 6, y + 11, x0 + s * len * 0.6, y + 11, 2, INK_GOLD, 0.55 * a, 0);
       }
     }
+    if (!Number.isNaN(this.away)) this.pointer(p, x, y, w, a * Math.min(1, t / 0.2), t);
     p.img(w, x, y, 0xffffff, a, pop * k);
     this.under(p, x, y, a * Math.min(1, Math.max(0, (t - 0.14) / 0.12)), t, sunk);
+  }
+
+  /** 画面の外の爆発の方を指す金の矢印（字と名の行の箱のすぐ外。脈打って外へ） */
+  private pointer(p: HudPen, x: number, y: number, w: HudFrame, a: number, t: number): void {
+    const { k } = this;
+    const s = Math.sin(this.away);
+    const c = -Math.cos(this.away);
+    const hx = (w.w / 2 + 30) * k;
+    const hy = (c < 0 ? w.h / 2 + 12 : 92) * k;
+    const r = Math.min(hx / Math.max(1e-3, Math.abs(s)), hy / Math.max(1e-3, Math.abs(c))) + 5 * Math.sin(t * 8);
+    const px = x + s * r;
+    const py = y + c * r;
+    const deg = (this.away * 180) / Math.PI;
+    p.img(this.glow, px, py, 0x02060d, 0.55 * a, 0.7);
+    p.img(this.arrow, px, py, INK_GOLD, a, 1.9 * (k < 1 ? 0.8 : 1), deg);
   }
 
   /** 字の下: 相手の名（命中は 何本目／沈む本数）、撃沈は艦の影に斜めの線 */

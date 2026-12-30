@@ -5,6 +5,7 @@ import { DIAL_X, DIAL_Y, PAD_FAN, PAD_GUN, PAD_SKILL, PAD_TORPEDO } from '../con
 import { DEPTH, GAME_WIDTH } from '../config/game-config';
 import { RAID_END_CAM, RAID_END_HUD_FADE_S } from '../config/raid-end-config';
 import { REGISTRY_KEY_AIM } from '../core/aim-view';
+import { HomeGate } from '../core/home-call';
 import { createHudView, type HudView } from '../core/hud-view';
 import type { HudTelemetry } from '../core/hud-telemetry';
 import type { InputState } from '../core/input-state';
@@ -18,6 +19,7 @@ import { VirtualStick } from '../systems/virtual-stick';
 import { BoatCard } from './boat-card';
 import { DialSea } from './dial-sea';
 import { HelmFace } from './helm-face';
+import { REGISTRY_KEY_HUD_ROOM, type HudRoom } from './hud-cover';
 import { setMarkerHost, type MarkerHost } from './marker-host';
 import { PadPanel, type PadHas } from './pad-panel';
 import { WeaponFaces } from './pad-faces';
@@ -29,6 +31,8 @@ interface BattleHudOptions {
   readonly has: PadHas;
   readonly spread: SpreadConfig;
   readonly onEmpty: () => void;
+  /** 魚雷がよく当たる距離 m（盤が金になる限り。見越し点の無い殴り込みは省く） */
+  readonly goodM?: number;
   /** 一時停止で取り消すほかの操作（ピンチ） */
   readonly extra: () => readonly (Cancelable | undefined)[];
   /** 一時停止で止める世界と「やめる」の文（systems/pause-control） */
@@ -52,12 +56,18 @@ export class BattleHud {
   private readonly weapons: WeaponFaces;
   private readonly skills: SkillFaces;
   private readonly rings: RingFaces;
+  /** 海の上の名札がよける物（systems/view-labels が読む） */
+  private readonly room: HudRoom;
   private hot = false;
   private readonly calm = new StealthCalm();
   /** 引っ込んでいる秒（決着から。NaN はまだ戦っている）と、すっかり引っ込めた印 */
   private leaveS = NaN;
   private closed = false;
   private fading = false;
+  /** 前のフレームの乗っている隊（替わったら、前の隊で始めた押しを捨てる） */
+  private squadSeen = -2;
+  /** 帰る段は、命中と撃沈の大きい印が消えてから */
+  private readonly homeGate = new HomeGate();
 
   constructor(private readonly scene: Phaser.Scene, private readonly input: InputState, o: BattleHudOptions) {
     const layer = (this.layer = new HudLayer(scene, DEPTH.hud - 1));
@@ -68,6 +78,10 @@ export class BattleHud {
     this.helm = layer.add(new HelmFace(pen, this.view, this.stick, new DialSea(scene, this.view)));
     this.card = layer.add(new BoatCard(pen, this.view));
     this.pads = new PadPanel(scene, input, o.has, o.spread, this.view, o.onEmpty);
+    this.pads.aim.goodM = o.goodM ?? 0;
+    this.pads.takeOver = () => this.takeHelm();
+    this.room = { cardRight: this.card.right, skills: this.pads.spots.map((s) => s.y), torpedo: o.has.torpedo, gun: o.has.gun, fan: o.has.fan !== null };
+    scene.registry.set(REGISTRY_KEY_HUD_ROOM, this.room);
     this.weapons = layer.add(new WeaponFaces(pen, this.view, this.pads, o.spread));
     this.skills = layer.add(new SkillFaces(pen, this.view, this.pads, input));
     this.sea = new SeaSide(scene, layer, this.view);
@@ -76,7 +90,17 @@ export class BattleHud {
     this.toggles = new ControlToggleButtons(scene, input, this.rings, () => this.stick.holdOrder());
     this.pause = new PauseControl(scene, input, () => [this.stick, this.pads, this.toggles, ...o.extra()], o.worldKey, o.quit ?? null);
     this.rings.pause = this.pause.button;
-    this.pause.onReady = () => this.adoptFingers();
+    this.pause.onReady = () => {
+      this.pads.restore();
+      this.stick.restore();
+      this.adoptFingers();
+    };
+  }
+
+  /** 方針が舵を取っている隊を、舵輪に触れずに撃って引き継ぐ: 今の針路と速さを、舵輪に触れるまで保つ */
+  private takeHelm(): void {
+    const { view, input } = this;
+    if (view.autoHelm) this.stick.keepOrder(view.headingDeg, view.speedKt / Math.max(1, input.silentOn ? view.silentKt : view.maxKt));
   }
 
   /** 再開の後の待ちが明けた: もう画面に乗っている指を、舵輪と機銃だけが引き継ぐ */
@@ -97,7 +121,7 @@ export class BattleHud {
       return;
     }
     const { spots } = this.pads;
-    sea.cardRight = this.card.right;
+    this.room.cardRight = sea.cardRight = this.card.right;
     sea.columnTop = spots.length > 0 ? spots[spots.length - 1]!.y : 720;
     sea.update(d, news, dt, this.host.t);
     sea.begin(this.host, this.pads.torpedo?.pressed ?? false, this.pads.gunDown && !Number.isNaN(this.view.reload01));
@@ -108,11 +132,14 @@ export class BattleHud {
   update(dt: number): void {
     if (!Number.isNaN(this.leaveS)) {
       this.leaveS += dt;
+      this.host.t += dt; // 端の印の薄れの時計（止めると、薄れかけのまま残る）
       if (!this.closed) this.layer.a = Math.max(0, 1 - this.leaveS / RAID_END_HUD_FADE_S);
       return;
     }
     const { view } = this;
     this.calm.step(view, dt);
+    view.goHome = this.homeGate.step(view.goHome, this.sea.stamp.busy, dt);
+    view.strikeBeat = this.sea.stamp.beats;
     view.silentOn = this.input.silentOn;
     view.order01 = this.stick.order01;
     this.host.t += dt;
@@ -121,6 +148,12 @@ export class BattleHud {
     this.stick.update();
     this.toggles.refresh(dt);
     this.pause.button.tick(dt * 1000);
+    if (view.squadNo !== this.squadSeen) {
+      // 乗っている隊が替わった（沈んで次の隊へ移った時も）: 前の隊で押し始めた魚雷は捨てる
+      if (this.squadSeen !== -2) this.pads.torpedo?.cancel();
+      this.squadSeen = view.squadNo;
+      this.stick.dropHold();
+    }
     if (this.input.switchTap) this.stick.dropHold(); // 乗り換えで舵を持ち越さない（新しい隊がいきなり人の操縦になる）
     this.pads.update(dt);
     view.gold01 = this.pads.cues.gold01; // 金の間はほかの琥珀の輪を沈める（ui/helm-ring・systems/boat-marks）
@@ -138,6 +171,7 @@ export class BattleHud {
   leave(): void {
     if (!Number.isNaN(this.leaveS)) return;
     this.leaveS = 0;
+    this.pause.closed = true; // 消えた計器の所を押しても、裏へ回って戻っても、終わった夜に一時停止の画面を重ねない
     this.layer.keep = this.sea.stamp;
     this.sea.stamp.settle(GAME_WIDTH * RAID_END_CAM.stampX, RAID_END_CAM.y - 6);
     for (const c of [this.stick, this.pads, this.toggles]) c.cancel();
@@ -166,6 +200,7 @@ export class BattleHud {
   destroy(): void {
     this.scene.registry.remove(REGISTRY_KEY_HUD_VIEW);
     this.scene.registry.remove(REGISTRY_KEY_AIM);
+    this.scene.registry.remove(REGISTRY_KEY_HUD_ROOM);
     this.pause.destroy();
     this.toggles.destroy();
     this.pads.destroy();

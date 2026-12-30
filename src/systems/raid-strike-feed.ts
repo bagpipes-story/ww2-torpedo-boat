@@ -1,6 +1,6 @@
 // 殴り込みの戦闘の「手柄と痛手」の写し（v0.13.20）: 任務の systems/strike-feed と同じ欄（core/hud-telemetry）を、殴り込みの世界から書く。印は乗っている隊の手柄と旗艦だけ大きく、ほかの隊が沈めた護衛は小さく。
 // 知らせは世界の見た目の口（systems/raid-fx-bridge）が呼ぶ。走っている魚雷と狙った艦は乗っている隊の物だけ。世界は読むだけ（乱数なし・確保は作る時だけ）。敵の艦はどれも見えている戦い（殴り込みの決め）。
-import { aimMissDeg, meetS } from '../core/aim-pick';
+import { AIM_AWAY_DEG, aimMissDeg, meetS } from '../core/aim-pick';
 import {
   TARGET_BATTLESHIP, TARGET_DESTROYER, TARGET_FLAGSHIP, TARGET_HEAVY_CRUISER, TARGET_LIGHT_CRUISER, TARGET_TENDER, bearingDeg, createHudTelemetry, type HudTelemetry,
 } from '../core/hud-telemetry';
@@ -121,11 +121,11 @@ export class RaidStrikeFeed {
     }
   }
 
-  /** 斉射の 1 本目: 向きが一番近い艦を「狙った艦」に */
+  /** 斉射の 1 本目: 向きが一番近い艦を「狙った艦」に（どの艦からも大きく外れていれば無し） */
   private launched(x: number, y: number, headingDeg: number): void {
     const { w } = this;
     const v = w.setup.torpedo.speedMps;
-    let best = Infinity;
+    let best = AIM_AWAY_DEG;
     this.aimed = -1;
     for (const s of w.ships) {
       if (s.sinking) continue;

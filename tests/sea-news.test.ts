@@ -16,7 +16,7 @@ import { LINE_GUIDE, LINE_NONE, TONE_BAD } from '../src/ui/line-level';
 import { RaidDesk } from '../src/ui/raid-desk';
 
 /** systems/strike-feed は世界の型（DOM の型を辿る）を import するので動的に読む（tests/raid-night-fittings と同じ） */
-type Feed = new (w: unknown, t: HudTelemetry) => { shellHit(x: number, y: number, b: BoatTelemetry): void };
+type Feed = new (w: unknown, t: HudTelemetry) => { shellHit(b: BoatTelemetry): void };
 const { StrikeFeed } = (await import(/* @vite-ignore */ ['..', 'src', 'systems', 'strike-feed'].join('/'))) as { StrikeFeed: Feed };
 
 const DT = 1 / 60;
@@ -168,22 +168,30 @@ describe('殴り込みの知らせ（ui/raid-desk）', () => {
 
 describe('自艇への命中の向き', () => {
   const ship = (x: number, y: number): unknown => ({ state: { x, y, headingDeg: 0, speedMps: 0 }, sinking: false, out: false });
-  it('任務（systems/strike-feed）: 自艇の着弾だけを数え、当てた艦の方位。暴風・火の HP の減りでは呼ばれない（世界の知らせだけ）', () => {
+  it('任務（systems/strike-feed）: 世界が言う出どころの方位。沿岸砲の弾を、見えている大発や機の方と言わない', () => {
     const g = { ships: [ship(1000, 600), ship(400, 1000)], hitBy: 1 };
-    const w = { boat: { state: { x: 1000, y: 1000, headingDeg: 0 } }, destroyers: g };
+    const shore = (x: number, y: number): { p: { x: number; y: number }; state: { hits: number } } => ({ p: { x, y }, state: { hits: 0 } });
+    const shores = [shore(1000, 1500), shore(1500, 1000)];
+    const w = { boat: { state: { x: 1000, y: 1000, headingDeg: 0 } }, destroyers: g, shoreGuns: { shores }, lastHit: null as string | null };
     const t = createHudTelemetry();
     const f = new StrikeFeed(w, t);
-    const b = { planeDx: NaN, planeDy: NaN, enemySighted: true, enemyDx: 0, enemyDy: -400 } as BoatTelemetry;
-    f.shellHit(1300, 1000, b); // 僚艇の被弾
+    const b = { planeDx: 300, planeDy: 300, enemySighted: true, enemyDx: 0, enemyDy: -400 } as BoatTelemetry;
+    const hit = (why: string | null, tel = b): [number, number] => { w.lastHit = why; f.shellHit(tel); w.lastHit = null; return [t.hurtSeq, t.hurtDeg]; };
+    hit(null); // 僚艇の被弾
     expect(t.hurtSeq).toBe(0);
-    g.hitBy = 1;
-    f.shellHit(1001, 1000, b);
-    expect([t.hurtSeq, t.hurtDeg, g.hitBy]).toEqual([1, 270, -1]);
-    f.shellHit(1000, 1000, b); // 誰の弾か分からない: 見えている敵の方
-    expect([t.hurtSeq, t.hurtDeg]).toEqual([2, 0]);
-    f.shellHit(1000, 1000, { ...b, enemySighted: false });
-    expect(t.hurtSeq).toBe(3);
-    expect(t.hurtDeg).toBeNaN();
+    expect(hit('destroyed')).toEqual([1, 270]); // 当てた艦（近くの機ではない）
+    expect(g.hitBy).toBe(-1);
+    shores[0]!.state.hits = 1;
+    expect(hit('shore_battery')).toEqual([2, 180]);
+    shores[1]!.state.hits = 1; // 今度は東の砲台
+    expect(hit('shore_battery')).toEqual([3, 90]);
+    expect(hit('barge_fire')).toEqual([4, 0]);
+    expect(hit('pt_fire')).toEqual([5, 0]);
+    expect(hit('bombed')).toEqual([6, 135]);
+    expect(hit('air_strike')).toEqual([7, 135]);
+    for (const why of ['mine', 'friendly_fire', 'destroyed']) expect(hit(why)[1], why).toBeNaN(); // 向きの無い輪だけ
+    expect(hit('barge_fire', { ...b, enemySighted: false })[1]).toBeNaN();
+    expect(t.hurtSeq).toBe(11);
   });
   it('殴り込み（systems/raid-strike-feed）: 乗っている隊の艇だけ。命中の印は自分の隊の手柄と旗艦だけ', () => {
     const w = createRaidWorld(buildRaidSetup(gameData, 1), raidForceOf(2, 0, 'auto'), 1);

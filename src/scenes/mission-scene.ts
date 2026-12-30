@@ -91,7 +91,7 @@ export class MissionScene extends Phaser.Scene {
     },
     onShellHit: (x, y, small, destroyed) => {
       playExplosion(this, x, y, small);
-      this.hudFeed?.strikes.shellHit(x, y, this.telemetry);
+      this.hudFeed?.strikes.shellHit(this.telemetry);
       // 弱い揺れ。撃沈なら onBoatSinking の強い揺れだけにする（Phaser は揺れている間の新しい揺れを無視するため）
       if (!destroyed) {
         const z = this.cameras.main.zoom;
@@ -270,7 +270,7 @@ export class MissionScene extends Phaser.Scene {
     const { boat, evac } = this.world;
     this.view.update(boat.state.x, boat.state.y, boat.state.headingDeg, evac?.camCentred);
     this.viewMarks?.update(this.inputState.panoOn, boat.sprite, this.view.zoom, dt);
-    this.viewLabels.update(this.view.zoom);
+    this.viewLabels.update(this.view.zoom, dt);
   }
 
   /** Phaser の shake はズームの 2 乗で弱まるので、見た目の揺れ幅が端末で揃うよう補正する。進行中の弱い揺れがあっても上書きする（force） */

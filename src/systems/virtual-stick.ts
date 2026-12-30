@@ -5,6 +5,7 @@
 // 台座は動かさず、指が半径を越えてもつまみは縁で止まる（v0.2.1 実機: 台座が指についてくる方式は不評だった）。
 // v0.13.20 舵の持ち越し: 離してから 0.45 秒の内に一時停止のまわりの丸（静音・全景など）を押せば、最後の命令を最大 1.5 秒続ける（丸を押しに行く間に艇が止まって曲がれなくなるのを防ぐ）。
 // スティックに触れるか、［切替］・一時停止で終わる。離したままなら今までどおり中立＝停止。結果は共有 InputState に書く（確保しない）。
+// 殴り込みの引き継ぎ（keepOrder）: 方針が舵を取る隊を、舵輪に触れずに魚雷か機銃で引き継いだ時は、今の針路と速さをそのまま命じ続ける（前は中立＝敵の前で止まった）。舵輪に触れるか［切替］まで。一時停止の後も戻る。
 import Phaser from 'phaser';
 import { GAME_WIDTH } from '../config/game-config';
 import { STICK_DEAD_ZONE, STICK_FIXED_CENTER_X, STICK_FIXED_CENTER_Y, STICK_GRAB_RATIO, STICK_RADIUS } from '../config/ui-config';
@@ -20,6 +21,8 @@ export class VirtualStick {
   knobY = STICK_FIXED_CENTER_Y;
   /** 命令を持ち越している間 */
   holding = false;
+  /** 一時停止で切った引き継ぎ（restore が戻す） */
+  private readonly kept = { on: false, speed01: 0, headingDeg: NaN };
   private pointerId = -1;
   private originX = 0;
   private originY = 0;
@@ -66,7 +69,7 @@ export class VirtualStick {
   }
 
   private take(p: Phaser.Input.Pointer, v: Phaser.Math.Vector2): void {
-    this.holding = false;
+    this.holding = this.input.helmHeld = this.kept.on = false;
     this.pointerId = p.id;
     this.input.stickActive = true;
     if (this.onBase(v)) {
@@ -135,7 +138,7 @@ export class VirtualStick {
   holdOrder(): void {
     const now = this.scene.time.now;
     if (this.pointerId !== -1 || this.holding || now - this.releasedAt > HELM_HOLD_WINDOW_MS || !(this.last.speed01 > 0)) return;
-    this.holding = true;
+    this.holding = this.input.helmHeld = true;
     this.holdUntil = now + HELM_HOLD_MAX_MS;
     this.input.stickActive = true; // 偽のままだとキーボードの受け口が毎フレーム消す（systems/keyboard-input）
     this.input.speed01 = this.last.speed01;
@@ -144,21 +147,49 @@ export class VirtualStick {
     this.knobY = this.last.y;
   }
 
-  /** 毎フレーム: 持ち越しの終わりだけ見る */
+  /** 今の針路と速さを、舵輪に触れるまで命じ続ける（指が乗っていれば何もしない。止まっているなら中立のまま） */
+  keepOrder(headingDeg: number, speed01: number): void {
+    if (this.pointerId !== -1 || !(speed01 > 0.02) || Number.isNaN(headingDeg)) return;
+    const s = Math.min(1, speed01);
+    this.holding = this.input.helmHeld = true;
+    this.holdUntil = Infinity;
+    this.input.stickActive = true;
+    this.input.speed01 = s;
+    this.input.headingDeg = headingDeg;
+    const a = (headingDeg * Math.PI) / 180;
+    const r = STICK_RADIUS * (STICK_DEAD_ZONE + (1 - STICK_DEAD_ZONE) * s);
+    this.knobX = STICK_FIXED_CENTER_X + Math.sin(a) * r;
+    this.knobY = STICK_FIXED_CENTER_Y - Math.cos(a) * r;
+  }
+  /** 再開の後の待ちが明けた: 引き継ぎの途中だったなら続ける */
+  restore(): void {
+    const { kept } = this;
+    if (kept.on) this.keepOrder(kept.headingDeg, kept.speed01);
+    kept.on = false;
+  }
+
+  /** 毎フレーム: 持ち越しの終わりだけ見る（世界の側が舵を放した時も＝乗っていた隊が沈んだ） */
   update(): void {
-    if (this.holding && this.scene.time.now >= this.holdUntil) this.cancel();
+    if (this.holding && (!this.input.helmHeld || this.scene.time.now >= this.holdUntil)) this.dropHold();
   }
 
   /** 持ち越しだけをやめる（［切替］。指が乗っていれば何もしない） */
   dropHold(): void {
     this.releasedAt = -Infinity;
     if (this.holding) this.cancel();
+    this.kept.on = false;
   }
 
   /** 離したことにする（一時停止でも。v0.5.1）。中立＝停止 */
   cancel(): void {
+    const { kept, input } = this;
+    if (this.holding && this.holdUntil === Infinity) {
+      kept.on = true;
+      kept.speed01 = input.speed01;
+      kept.headingDeg = input.headingDeg;
+    }
     this.pointerId = -1;
-    this.holding = false;
+    this.holding = input.helmHeld = false;
     this.releasedAt = -Infinity;
     this.knobX = STICK_FIXED_CENTER_X;
     this.knobY = STICK_FIXED_CENTER_Y;

@@ -1,5 +1,5 @@
 // 殴り込みモード（v0.10.1 S1a。CLAUDE.md §2「殴り込みモード」）の戦闘の HUD の見せ方の定数（置き場所・文字・秒・色）。ゲームの強さの値ではない（data/raid.json には置かない）。何も import しない。
-// 上中央の行は任務と同じ段（1 行目 y 24 はビルド番号＝ui/debug-hud・2 行目 50・3 行目 80・4 行目 110）。字は任務の 2 行目と同じ 22 px。
+// 上中央の行・命令の札・計器は任務と同じ物（ui/battle-hud。置き場所は config/hud-sea-config・hud-card-config・hud-pad-config）。ここは殴り込みだけの秒と色。
 
 /** Registry に置く殴り込みの戦闘（systems/raid-battle の RaidBattle）とカメラの見え方（scenes/raid-scene の RaidCamView）の鍵: Raid が置き、RaidHud が読む。Raid の SHUTDOWN で消す */
 export const REGISTRY_KEY_RAID = 'raidBattle';

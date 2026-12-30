@@ -1,7 +1,7 @@
 // 画面の縁の印（docs/02 §6.5・§6.7）: 画面の外の物の向きと距離。v0.13.20 から絵は HUD の 1 枚の絵（丸い台・形＝種類ごと・数字）で描き、置き場は ui/marker-field
 // （自艇から物の方へ伸ばした線が、押す物のすぐ外の通り道に当たる所。空いた所が無ければ出さない）。字（Text）は作らない＝名の代わりに形、数字は印の色（敵の赤・家と味方の青・レーダーの緑）。
 // 目標の点の写しは「自艇＋見越し」を画面の真ん中とみなす（拡大・全景はカメラの本当の真ん中＝ui/marker-view）。全景の間は縁でなく物の所に立てる。
-// 魚雷が走っている間、狙った艦が画面の外なら距離の代わりに着くまでの秒を金で（runS）。砲台は撃った時に矢印が膨らむ（setArrowScale。ui/rescue-markers）。
+// 魚雷が走っている間、狙った艦が画面の外なら距離の代わりに着くまでの秒を金で（runS）。その艦に当たった瞬間は印が金に光る（flash）。砲台は撃った時に矢印が膨らむ（setArrowScale。ui/rescue-markers）。
 import type Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, TEXTURE_KEYS } from '../config/game-config';
 import { VIEW_PIN } from '../config/view-config';
@@ -18,7 +18,7 @@ import { markerHostOf, type MarkerHost } from './marker-host';
 import { viewIsPano, viewOffX, viewOffY, type MarkerCam } from './marker-view';
 
 /** 印の形（assets/hud-icons-signs の名）。色は形でなく ink で */
-type MarkerSign = 'ship' | 'boat' | 'plane' | 'home' | 'battery' | 'radar' | 'buoy' | 'star' | 'cave' | 'relay' | 'coast';
+type MarkerSign = 'ship' | 'boat' | 'barge' | 'plane' | 'home' | 'battery' | 'radar' | 'buoy' | 'star' | 'cave' | 'relay' | 'coast';
 
 export interface EdgeMarkerOptions {
   /** 印の種類（色と形の既定: 赤い三角＝艦・青＝家・砂＝岸） */
@@ -44,6 +44,8 @@ export const HIDE_MARGIN = 40;
 /** 出る・消える速さと、場所へ寄る速さ（1 秒あたり） */
 const FADE = 13;
 const EASE = 20;
+/** 魚雷が当たった瞬間の金の光の秒 */
+const FLASH_S = 1.3;
 /** 帰る段の家の印の倍 */
 const LOUD_K = 1.28;
 /** その矢じりの先まで（画面の縁から印の真ん中まで） */
@@ -80,6 +82,7 @@ export class EdgeMarker implements HudDrawable {
   size = 1;
   /** 走っている魚雷がこの艦に着くまでの秒（NaN は無し。画面の外の間は距離の代わりに金で） */
   runS = NaN;
+  private flashT = -Infinity;
 
   constructor(scene: Phaser.Scene, private readonly opts: EdgeMarkerOptions) {
     this.host = markerHostOf(scene);
@@ -174,10 +177,15 @@ export class EdgeMarker implements HudDrawable {
     // 大きい家の印は矢じりが画面の縁で切れない所まで内へ
     const x = loud ? Math.min(GAME_WIDTH - LOUD_EDGE, Math.max(LOUD_EDGE, this.mx)) : this.mx;
     const y = loud ? Math.max(LOUD_EDGE, this.my) : this.my;
-    const ink = this.highlight ? this.highlight.tint : this.ink;
+    const hit = Math.max(0, 1 - (this.host.t - this.flashT) / FLASH_S);
+    const ink = this.highlight ? this.highlight.tint : hit > 0.35 ? INK_GOLD : this.ink;
     const k = loud ? LOUD_K : this.size;
     if (this.size < 1) p.alpha *= 0.82;
     if (loud) p.img(f.glow, x, y, ink, 0.4 + 0.3 * Math.sin(this.host.t * 4.5), 1.4);
+    if (hit > 0) {
+      p.img(f.glow, x, y, INK_GOLD, 0.95 * hit, 1.5);
+      p.arc(x, y, 20 + 30 * (1 - hit), 3 + 5 * hit, 0, 360, INK_GOLD, 0.9 * hit, undefined, true);
+    }
     const a = (this.deg * Math.PI) / 180;
     const R = 25 * k * this.arrowK;
     p.img(f.arrow, x + Math.sin(a) * R, y - Math.cos(a) * R, ink, 1, 0.78 * k * this.arrowK, this.deg);
@@ -198,6 +206,10 @@ export class EdgeMarker implements HudDrawable {
     p.img(f.m, r + f.m.w * 0.42, ty + 2, soft, 0.85, loud ? 1 : 0.84);
   }
 
+  /** この艦に魚雷が当たった: 金に光る（偽で止める） */
+  flash(on = true): void {
+    this.flashT = on && this.host ? this.host.t : -Infinity;
+  }
   /** 番号を替える（jp_03 の狙われた隊） */
   setNum(n: number): void {
     this.num = n;

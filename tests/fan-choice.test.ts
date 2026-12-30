@@ -1,4 +1,4 @@
-// 扇の間隔の選びと、一緒に撃つ艇（v0.13.20。systems/fan-choice・raid-shooters）: 押すたびに 狭 → 中 → 広 → 狭。選びは端末に覚え、前の版の鍵のまま読む＝遊んでいる人の選びが消えない。
+// 扇の間隔の選びと、一緒に撃つ艇（v0.13.20。systems/fan-choice・raid-shooters）: 触った升がそのまま選ばれる（0 狭・1 中・2 広）。選びは端末に覚え、前の版の鍵のまま読む＝遊んでいる人の選びが消えない。
 // 覚えられない端末（保存を断る）でも撃てる。殴り込みで一緒に撃つのは、乗っている隊の戦える艇のうち魚雷の残る艇だけ。
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { gameData } from '../src/config/game-data';
@@ -7,7 +7,7 @@ import { buildRaidSetup, raidForceOf } from '../src/systems/raid-setup';
 
 // 画面の側の型（window・絵）へつながるので、型の検査（tsconfig.node）に載せずに読む
 const load = async (m: string): Promise<Record<string, unknown>> => (await import(/* @vite-ignore */ ['..', 'src', 'systems', m].join('/'))) as Record<string, unknown>;
-const { FanChoice } = (await load('fan-choice')) as unknown as { FanChoice: new (scene: unknown, spread: unknown, deg: number, choices: readonly number[]) => { readonly index: number; next(): void } };
+const { FanChoice } = (await load('fan-choice')) as unknown as { FanChoice: new (scene: unknown, spread: unknown, deg: number, choices: readonly number[]) => { readonly index: number; select(i: number): void } };
 const { raidSquadShooters } = (await load('raid-shooters')) as unknown as { raidSquadShooters(b: unknown, armed?: boolean): () => readonly unknown[] };
 
 const KEY = 'night-hunters.salvo-spacing-deg';
@@ -28,20 +28,20 @@ beforeEach(() => {
 });
 
 describe('扇の間隔（systems/fan-choice）', () => {
-  it('はじめは data の値で、押すたびに 狭 → 中 → 広 → 狭', () => {
+  it('はじめは data の値で、触った升が選ばれる（同じ升をもう一度触っても替わらない）', () => {
     const { fan, spread } = make();
     expect([fan.index, spread.spacingDeg]).toEqual([1, 3]);
     const seen: number[] = [];
-    for (let i = 0; i < 4; i++) {
-      fan.next();
+    for (const i of [2, 2, 0, 1, 0]) {
+      fan.select(i);
       seen.push(spread.spacingDeg);
     }
-    expect(seen).toEqual([5, 2, 3, 5]);
-    expect(fan.index).toBe(2);
+    expect(seen).toEqual([5, 5, 2, 3, 2]);
+    expect(fan.index).toBe(0);
   });
   it('選びは端末に覚え、次の出撃でも同じ（前の版と同じ鍵）', () => {
     const a = make();
-    a.fan.next();
+    a.fan.select(2);
     expect(store.get(KEY)).toBe('5');
     expect(make(a.s).spread.spacingDeg).toBe(5);
     expect(make().spread.spacingDeg).toBe(5);
@@ -57,7 +57,7 @@ describe('扇の間隔（systems/fan-choice）', () => {
     vi.stubGlobal('localStorage', { getItem: no, setItem: no });
     const { fan, spread } = make();
     expect(spread.spacingDeg).toBe(3);
-    fan.next();
+    fan.select(2);
     expect(spread.spacingDeg).toBe(5);
   });
 });

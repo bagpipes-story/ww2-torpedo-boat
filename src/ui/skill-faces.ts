@@ -1,7 +1,7 @@
 // 技能の盤の顔（v0.13.20）: 煙幕・切替・見張り・消火・識別。どれも印と語（上に印・下に語）を出撃の間ずっと出す。
 // 煙幕: 輪＝張っている残り（肩の小さい札に秒）→ 次に使えるまで（真ん中に秒）。見つかった瞬間に使えれば琥珀で 3 拍だけ呼ぶ。早すぎた押しには、親指の外に大きく秒。
 // 消火: ふだんは濃い無地の面に沈めておき、燃えたら右側で一番目立つ（赤い面・脈・進みの輪・左に「火災！」）。識別: 求められている間だけ青く灯り、残りの輪が閉じる。
-// 見張り: 出している間は琥珀。切替: 矢印の輪の真ん中に次の隊の番号（方針へ戻す時は艇と「自動へ」）。値は core/hud-view から読むだけ。
+// 見張り: 出している間は琥珀。切替: 矢印の輪の真ん中に次の隊の番号（方針へ戻す時は艇と「自動へ」）。乗っている隊が隠れて外にまだ隊があれば（jp_03）、煙幕と同じ拍で呼ぶ。値は core/hud-view から読むだけ。
 import { HALO_OUT, PAD_SKILL } from '../config/hud-dial-config';
 import { CALL_SMOKE_DX, PAD_COMPOSE } from '../config/hud-pad-config';
 import { NUM_L, NUM_M, NUM_S } from '../config/hud-atlas-config';
@@ -123,15 +123,17 @@ export class SkillFaces implements HudDrawable {
       const n = Math.ceil(v.smokeCoolS);
       p.num(NUM_L, n, x - p.numWidth(NUM_L, n) / 2, y + IY, INK_LUME);
     } else {
-      const c = panel.cues.call01;
-      if (c > 0) p.arc(x, y, PAD_SKILL.r + 9, 24, 0, 360, INK_AMBER, 0.6 * c, undefined, true);
-      p.img(this.pad, x, y, INK_WHITE, 1, k);
-      if (c > 0) {
-        p.img(this.lamp, x, y, INK_AMBER, 0.62 * c, k);
-        p.arc(x, y, PAD_SKILL.r - 1.8, 4, 0, 360, INK_AMBER, c);
-      }
+      this.calling(p, x, y, k, panel.cues.call01);
       this.mark(p, 'smoke', x, y, k, INK_IVORY);
     }
+  }
+  /** 盤の面。呼んでいる間（c は拍 0〜1）は琥珀に灯る（煙幕・切替） */
+  private calling(p: HudPen, x: number, y: number, k: number, c: number): void {
+    if (c > 0) p.arc(x, y, PAD_SKILL.r + 9, 24, 0, 360, INK_AMBER, 0.6 * c, undefined, true);
+    p.img(this.pad, x, y, INK_WHITE, 1, k);
+    if (c <= 0) return;
+    p.img(this.lamp, x, y, INK_AMBER, 0.62 * c, k);
+    p.arc(x, y, PAD_SKILL.r - 1.8, 4, 0, 360, INK_AMBER, c);
   }
   /** 早すぎた押し: 使えるまでの秒を親指の外に大きく */
   private denied(p: HudPen, y: number, s: number, left: number): void {
@@ -199,8 +201,9 @@ export class SkillFaces implements HudDrawable {
       return;
     }
     const cy = y + IY * k;
-    p.img(this.pad, x, y, INK_WHITE, 1, k);
-    p.img(this.icons.switch, x, cy, INK_BLUE, 1, k);
+    const c = this.panel.cues.swap01;
+    this.calling(p, x, y, k, c);
+    p.img(this.icons.switch, x, cy, c > 0.4 ? INK_IVORY : INK_BLUE, 1, k);
     if (n === SWITCH_AUTO) p.img(this.autoIcon, x, cy, INK_IVORY, 1, k);
     else p.num(NUM_M, n + 1, x - (p.numWidth(NUM_M, n + 1) * SWAP_NUM_K) / 2, cy, INK_IVORY, 1, SWAP_NUM_K);
     p.img(n === SWITCH_AUTO ? this.autoWord : this.words.switch, x, y + WY * k, INK_IVORY, 1, k);

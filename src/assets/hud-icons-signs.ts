@@ -156,6 +156,19 @@ const boat: IconDraw = (c) => {
   c.fill();
   cut(c, () => round(c, -3.2, -3, 6.4, 9, 1.6));
 };
+/** 大発: 先の四角い上陸用の艇（前の板・開いた船倉・後ろの操舵の所） */
+const barge: IconDraw = (c) => {
+  c.beginPath();
+  c.moveTo(-9.8, -16.6);
+  c.lineTo(9.8, -16.6);
+  c.lineTo(9.8, 9.6);
+  c.quadraticCurveTo(9.4, 17.4, 3.6, 18.4);
+  c.lineTo(-3.6, 18.4);
+  c.quadraticCurveTo(-9.4, 17.4, -9.8, 9.6);
+  c.closePath();
+  c.fill();
+  cut(c, () => { round(c, -6.2, -12.4, 12.4, 8.6, 0.8); round(c, -6.2, -1.4, 12.4, 8.6, 0.8); });
+};
 const plane: IconDraw = (c) => {
   c.beginPath();
   c.moveTo(0, -20);
@@ -240,5 +253,5 @@ const turn: IconDraw = (c) => {
 };
 
 export const SIGN_ICONS: Readonly<Record<string, IconDraw>> = {
-  eyeShut, eyeHalf, eyeOpen, beam, flare, flame, engine, moon, sun, home, ship, boat, plane, battery, radar, buoy, star, cave, relay, coast, turn, rain,
+  eyeShut, eyeHalf, eyeOpen, beam, flare, flame, engine, moon, sun, home, ship, boat, barge, plane, battery, radar, buoy, star, cave, relay, coast, turn, rain,
 };

@@ -290,6 +290,16 @@ describe('走っている魚雷の狙った艦と秒（systems/strike-feed）', 
     f.refresh(mission({ enemySighted: true }));
     expect([t.sinkSeq, t.sinkKind, t.aimOn, Number.isNaN(t.runLeftS)]).toEqual([1, TARGET_DESTROYER, false, true]);
   });
+  it('どの見えている艦からも 45 度より外れた向きへ撃てば、狙った艦は無い（離れていく魚雷に秒を出さない）。30 度なら出す', () => {
+    for (const [deg, on] of [[180, false], [30, true]] as const) {
+      const { w, t, f } = world();
+      (w as unknown as { boat: { state: { headingDeg: number } } }).boat.state.headingDeg = deg;
+      w.torpedoes.remaining = 2;
+      w.torpedoes.activeCount = 2;
+      f.refresh(mission({ enemySighted: true }));
+      expect([t.aimOn, Number.isNaN(t.runLeftS)]).toEqual([on, !on]);
+    }
+  });
   it('艦が見えていない時に撃っても、秒も艦も出さない', () => {
     const { w, t, f } = world();
     w.torpedoes.remaining = 3;

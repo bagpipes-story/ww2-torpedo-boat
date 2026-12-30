@@ -15,7 +15,7 @@ import { MAX_STEPS_PER_FRAME } from '../config/step-config';
 import { boostFactorOf, boostedFrames } from '../core/control-toggles';
 import { engineCap01 } from '../core/engine-trouble';
 import { FixedStepper } from '../core/fixed-stepper';
-import { discardFireInput, type InputState } from '../core/input-state';
+import { discardFireInput, releaseHeldHelm, type InputState } from '../core/input-state';
 import { RAID_DOCTRINE_AUTO } from '../core/raid-data';
 import { raidSetDoctrine } from '../core/raid-doctrine';
 import { RAID_EV_AUTO, RAID_EV_BOARD, RAID_EV_DAWN_RUSH, RAID_EV_DOCTRINE, RAID_EV_DOCTRINE_SET, RAID_EV_MANUAL, createRaidEventLog, pushRaidEvent, type RaidEventLog } from '../core/raid-events';
@@ -143,6 +143,7 @@ export class RaidBattle {
     if (this.boarded < 0 || !raidSquadBoardable(w.squads[this.boarded]!)) {
       const next = raidNextSquad(w, this.boarded);
       if (next !== this.boarded) this.board(next);
+      releaseHeldHelm(input); // 沈んだ隊に命じ続けていた舵（指は乗っていない）で、次の隊を方針から引き抜かない
     }
     if (input.switchTap) {
       input.switchTap = false;

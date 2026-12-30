@@ -1,4 +1,4 @@
-// 殴り込みモード（v0.10.1 S1a）の戦闘の HUD のシーン（scenes/raid-scene の上に重ねる。カメラは RENDER_SCALE 倍で論理座標 GAME_WIDTH × 720）: ビルド番号と FPS（ui/debug-hud。上中央の 1 行目）・
+// 殴り込みモード（v0.10.1 S1a）の戦闘の HUD のシーン（scenes/raid-scene の上に重ねる。カメラは RENDER_SCALE 倍で論理座標 GAME_WIDTH × 720）: ビルド番号（ui/debug-hud。左下の角に淡く）・
 // HUD の組（ui/battle-hud。値は ui/hud-view-raid・知らせは ui/raid-desk）・画面の端の印（ui/raid-markers）・左下のスティック・右下の魚雷と機銃・右端の煙幕・見張り・［切替］（ui/pad-panel）・一時停止と静音・倍速の衛星（任務と同じ物。
 // 一時停止は Raid を止める＝systems/pause-control）・キーボード（PC の試し。Tab で［切替］）・ピンチ。夜の終わりは計器が引っ込み、カメラが旗艦へ寄り（ui/raid-end-camera）、少し後に結果の画面（ui/raid-end-panel）。
 // 入力は共有の InputState に書くだけ（世界へ渡すのは systems/raid-battle）。§7: 物は create で作り、update は値が変わった時だけ書く。
@@ -8,6 +8,7 @@ import { getGameData } from '../config/game-data';
 import { RAID_ZOOM_MIN } from '../config/raid-art-config';
 import { RAID_END_PANEL_DELAY_MS, RAID_PAUSE_NOTE_JA, RAID_PAUSE_QUIT_JA, RAID_PAUSE_QUIT_SUB_JA, REGISTRY_KEY_RAID, REGISTRY_KEY_RAID_CAM } from '../config/raid-hud-config';
 import type { InputState } from '../core/input-state';
+import { TARGET_FLAGSHIP } from '../core/hud-telemetry';
 import { raidStageNameJa } from '../core/raid-data';
 import { RAID_END_NONE, RAID_END_WIPED, RAID_FLAGSHIP } from '../core/raid-types';
 import { seaX, seaY } from '../core/sea-view';
@@ -56,6 +57,8 @@ export class RaidHudScene extends Phaser.Scene {
   private endCamera?: RaidEndCamera;
   /** 決着を見た時の scene.time.now（NaN はまだ） */
   private endSeenMs = NaN;
+  /** 見た命中の回（旗艦の縁の印を光らせる） */
+  private hitSeen = 0;
 
   constructor() {
     super(SCENE_KEYS.raidHud);
@@ -90,6 +93,7 @@ export class RaidHudScene extends Phaser.Scene {
     const intro = isEn() ? raidIntroEn(sg.n, raidStageNameEn(b.w.setup.rules, sg.n), b.w.doctrine, b.w.autoPick) : raidIntroJa(sg.n, this.stageNameJa, b.w.doctrine, b.w.autoPick);
     this.desk = new RaidDesk(b.events, (i) => this.onScreen(i), intro);
     this.hud.sea.stamp.begin(b.strikes.t);
+    this.hitSeen = b.strikes.t.hitSeq;
     this.hud.sea.plate.ring = 16; // 隊長艇の輪と番号（systems/raid-boats-view）の外へ
     this.markers = new RaidMarkers(this, b, cam);
     this.keyboard = new KeyboardInput(this, input, true); // Tab で［切替］
@@ -127,6 +131,10 @@ export class RaidHudScene extends Phaser.Scene {
     this.turnCue.write(hud.view, null, desk.act + desk.why, desk.act === '' ? LINE_NONE : LINE_ORDER, 0);
     hud.update(dt);
     hud.tellSea(desk, news, dt);
+    if (news.hitSeq !== this.hitSeen) {
+      this.hitSeen = news.hitSeq;
+      if (news.hitKind === TARGET_FLAGSHIP) this.markers?.strike();
+    }
     if (b.w.end === RAID_END_NONE) {
       this.markers?.refresh(news.aimOn && news.aimX === b.w.ships[RAID_FLAGSHIP]!.state.x ? news.runLeftS : NaN);
       return;

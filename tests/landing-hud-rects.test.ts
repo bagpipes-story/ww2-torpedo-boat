@@ -25,7 +25,7 @@ describe('HUD に重ねない（landingHudRects・boxHitsRects。S6a-fix の報�
       for (const [k, b] of Object.entries(boxes)) expect(covered(rs, b), `${W} ${k}`).toBe(true);
       expect(boxHitsRects(600, -300, 700, -250, rs, 0)).toBe(true); // 上の外に出た字も「重なる」＝船体の下へ
       expect(boxHitsRects(W / 2 - 80, 200, W / 2 + 80, 420, rs, 0)).toBe(false);
-      expect(boxHitsRects(W - 78, 150, W - 58, 170, rs, 0)).toBe(has.smoke); // 無い段の海には字を出せる
+      expect(boxHitsRects(W - 78, 104, W - 58, 124, rs, 0)).toBe(has.identify); // 無い段（識別は 104）の海には字を出せる
       expect(rs.slice(0, 4)).toEqual(landingCaretRects(W, has)); // ▼ は舵輪の上には出せる
     }
   });

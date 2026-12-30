@@ -32,6 +32,8 @@ const ENEMY_JA = '敵';
 const PLANE_JA = '敵機';
 /** 雷撃に来る PT の色（敵の赤より橙に寄せる＝戦う PT の印と見分ける） */
 const INK_RUNNER = INK_ORANGE;
+/** 護衛の隼艇の印の倍 */
+const ESCORT_K = 0.82;
 /** 中継の輪と同じ黄 */
 const INK_RELAY = 0xffe066;
 
@@ -62,17 +64,21 @@ export class HudMarkers {
   private readonly evac?: EvacEdgeMarkers;
   private readonly radar?: RadarEdgeMarker;
   private readonly rescue?: RescueEdgeMarkers;
+  /** 前のフレームの敵の位置（自艇から m。印が別の艦に替わったかを見る） */
+  private lastDx = NaN;
+  private lastDy = NaN;
 
   constructor(scene: Phaser.Scene, mission: PrototypeMission, t: BoatTelemetry) {
     const guns = mission.mainWeapon === 'guns';
     // 距離の刻みは今までの値（大発と PT は切り上げ＝2 行目と同じ距離。帰投は輪の縁まで・切り上げ）
-    this.target = new EdgeMarker(scene, { sign: mission.ptBoats || guns ? 'boat' : 'ship', textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: targetName(mission, t, guns), stepM: TARGET_MARKER_DISTANCE_STEP_M, roundUp: guns || mission.ptBoats !== null, hideMargin: mission.ptBoats || guns ? 6 : HULL_OUT });
+    this.target = new EdgeMarker(scene, { sign: mission.ptBoats ? 'boat' : guns ? 'barge' : 'ship', textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: targetName(mission, t, guns), stepM: TARGET_MARKER_DISTANCE_STEP_M, roundUp: guns || mission.ptBoats !== null, hideMargin: mission.ptBoats || guns ? 6 : HULL_OUT });
     if (t.evac.enabled) this.evac = new EvacEdgeMarkers(scene);
     else this.home = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: pick(HOME_JA, MARKER_EN.home), stepM: HOME_MARKER_DISTANCE_STEP_M, roundUp: true });
     if (t.seaplaneEnabled || t.dawn.strikeEnabled || t.patrol.enabled) this.plane = new EdgeMarker(scene, { sign: 'plane', textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: pick(PLANE_JA, MARKER_EN.plane), stepM: PLANE_DISTANCE_STEP_M, roundUp: true });
     if (mission.coast && mission.barges) this.coast = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.coastMarker, labelPrefix: pick(COAST_MARKER_LABEL, MARKER_EN.coast), stepM: HOME_MARKER_DISTANCE_STEP_M, roundUp: true, hideInPano: true });
-    if (mission.convoy) this.convoy = new EdgeMarker(scene, { sign: 'boat', textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: pick(CONVOY_MARKER_LABEL, CONVOY_LABEL_EN.barge), stepM: CONVOY_MARKER_STEP_M, roundUp: true });
+    if (mission.convoy) this.convoy = new EdgeMarker(scene, { sign: 'barge', textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: pick(CONVOY_MARKER_LABEL, CONVOY_LABEL_EN.barge), stepM: CONVOY_MARKER_STEP_M, roundUp: true });
     if (t.gunboat.enabled) this.gunboat = new EdgeMarker(scene, { sign: 'boat', textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: isEn() ? gunboatNameEn(t.gunboat.labelJa) : t.gunboat.labelJa, stepM: CONVOY_MARKER_STEP_M, roundUp: true, hideMargin: 0 });
+    if (this.gunboat) this.gunboat.size = ESCORT_K; // 守る相手（大発）より静かに
     if (t.landing.enabled) {
       this.runner = new EdgeMarker(scene, { sign: 'boat', ink: INK_RUNNER, textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: pick(LANDING_RUNNER_MARKER_LABEL, LANDING_MARKER_EN.runner), stepM: LANDING_DIST_STEP_M, roundUp: true });
       this.ship = new EdgeMarker(scene, { sign: 'ship', textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: pick(LANDING_SHIP_MARKER_LABEL, LANDING_MARKER_EN.ship), stepM: LANDING_DIST_STEP_M, roundUp: true, hideMargin: 0 });
@@ -82,11 +88,19 @@ export class HudMarkers {
     if (t.radar.enabled) this.radar = new RadarEdgeMarker(scene);
   }
 
+  /** 魚雷が当たった（自艇からの位置 m）: その艦の印が縁に出ていれば金に光る */
+  strike(t: BoatTelemetry, dx: number, dy: number): void {
+    if ((t.enemyDx - dx) ** 2 + (t.enemyDy - dy) ** 2 < 200 * 200) this.target.flash();
+  }
+
   /** 毎フレーム（避ける箱を並べた後＝ui/sea-side の begin）。大事な印から順に置く。runS は狙った艦に魚雷が着くまでの秒（NaN は無し・その艦の自艇からの位置 aimDx・aimDy） */
   refresh(t: BoatTelemetry, goHome: boolean, runS = NaN, aimDx = NaN, aimDy = NaN): void {
     if (goHome) this.refreshHome(t);
     // 狙った艦がこの印の艦（いちばん近い見えている艦）の時だけ、距離の代わりに秒を出す
     this.target.runS = !Number.isNaN(runS) && (t.enemyDx - aimDx) ** 2 + (t.enemyDy - aimDy) ** 2 < 100 * 100 ? runS : NaN;
+    if ((t.enemyDx - this.lastDx) ** 2 + (t.enemyDy - this.lastDy) ** 2 > 200 * 200) this.target.flash(false); // 沈んで次の艦の印になった
+    this.lastDx = t.enemyDx;
+    this.lastDy = t.enemyDy;
     this.target.refresh(t.enemyDx, t.enemyDy, t.enemySighted, t);
     if (!goHome) this.refreshHome(t);
     // 夜の哨戒機の距離は µm に丸めた hypot（半径ちょうどの機で 900 m と 1000 m を行き来した。v0.6.7 ux:ux-2）
