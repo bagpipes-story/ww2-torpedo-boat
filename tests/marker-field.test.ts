@@ -5,6 +5,7 @@ import { SEA_LABEL, createSeaView, pushSeaBox } from '../src/core/sea-view';
 import { MarkerField, createMarkerSlot } from '../src/ui/marker-field';
 import { buildRim } from '../src/ui/marker-rim';
 
+const { HUD_KEEP } = (await import(/* @vite-ignore */ ['..', 'scripts', 'headless', 'hud-page.mjs'].join('/'))) as { HUD_KEEP: Record<'card' | 'pause' | 'dial' | 'tubes' | 'gun' | 'column', Record<'x' | 'dx' | 'y' | 'r' | 'h' | 'half', number>> };
 const WIDTHS = [1280, 1304, 1344, 1560];
 const HALF = 34;
 type Box = [number, number, number, number];
@@ -37,12 +38,16 @@ describe('通り道', () => {
 });
 
 describe('帰る段の大きい帰投の印', () => {
-  it('1.28 倍に大きくなっても、魚雷の盤の当たりに掛からない', () => {
-    for (const W of WIDTHS) for (const top of [404, 304, 204, 104]) {
-      const r = buildRim({ W, cardRight: 354, columnTop: top });
+  it('1.28 倍に大きくなっても、どの盤・札・丸の当たりにも掛からない（画面を通しで見る網 scripts/headless/hud-sweep と同じ寸法）', () => {
+    const K = HUD_KEEP;
+    for (const W of WIDTHS) for (const card of [354, 440]) for (const top of [404, 304, 204, 104]) {
+      const r = buildRim({ W, cardRight: card, columnTop: top });
       for (let i = 0; i < r.n; i++) {
-        const [x, y] = [r.x[i]!, r.y[i]!];
-        expect(circleHit([x - 32, y - 49, x + 32, y + 49], W - KEEP.tubes.dx, KEEP.tubes.y, KEEP.tubes.r), `${W} ${top} ${x},${y}`).toBe(false);
+        const [x, y] = [Math.min(W - 46, Math.max(46, r.x[i]!)), Math.max(46, r.y[i]!)]; // ui/edge-marker の LOUD_EDGE
+        const b: Box = [x - 32, y - 33, x + 32, y + 49];
+        const hit = circleHit(b, K.dial.x, K.dial.y, K.dial.r) ? '舵輪' : circleHit(b, K.pause.x, K.pause.y, K.pause.r) ? '丸' : circleHit(b, W - K.tubes.dx, K.tubes.y, K.tubes.r) ? '魚雷'
+          : circleHit(b, W - K.gun.dx, K.gun.y, K.gun.r) ? '機銃' : over(b, [W - K.column.dx, top - K.column.half, W, 454]) ? '技能' : over(b, [K.card.x, K.card.y, card, K.card.y + K.card.h]) ? '札' : '';
+        expect(hit, `${W} ${card} ${top} ${x},${y}`).toBe('');
       }
     }
   });
