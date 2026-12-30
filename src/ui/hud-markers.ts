@@ -103,6 +103,11 @@ export class HudMarkers {
     this.coast?.refresh(t.coastDx, t.coastDy, !Number.isNaN(t.coastDy), t);
   }
 
+  /** 帰投の印が今 縁に出ている（出ていない間は、呼びかけの文が距離を言う＝ui/mission-desk） */
+  get homeShown(): boolean {
+    return this.home?.isShown ?? true;
+  }
+
   private refreshHome(t: BoatTelemetry): void {
     this.home?.refresh(t.homeDx, t.homeDy, !t.atHome, t, t.homeEdgeM);
   }

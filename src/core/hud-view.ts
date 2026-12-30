@@ -15,12 +15,13 @@ export const STEALTH_NEAR_RATIO = 1.3;
 /** 見つかって撃たれる側の段か（赤い輪） */
 export const stealthHot = (s: StealthState): boolean => s === STEALTH_SEEN || s === STEALTH_LIT || s === STEALTH_FLARE || s === STEALTH_AIR;
 
-/** 曲がれの合図: なし・どちらへでも・左・右・その方位へ */
+/** 曲がれの合図: なし・どちらへでも・左・右・その方位へ・用意（投下を待つ＝両側に、動かず薄く） */
 export const TURN_NONE = 0;
 export const TURN_ANY = 1;
 export const TURN_LEFT = 2;
 export const TURN_RIGHT = 3;
 export const TURN_TO = 4;
+export const TURN_READY = 5;
 
 /** 時計の種類（左上）: 夜明けまで・夜明けの後・空襲（jp_03）・救助（us_07） */
 export const CLOCK_DAWN = 0;

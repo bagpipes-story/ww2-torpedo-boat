@@ -123,7 +123,7 @@ export class RaidHudScene extends Phaser.Scene {
     writeRaidView(hud.view, b, this.raidInput.gunHeld);
     const desk = this.desk!;
     const news = b.strikes.t;
-    desk.update(dt, b.strikes.airDanger());
+    desk.update(dt, b.strikes.airDanger(), b.boarded < 0);
     this.turnCue.write(hud.view, null, desk.act + desk.why, desk.act === '' ? LINE_NONE : LINE_ORDER, 0);
     hud.update(dt);
     hud.tellSea(desk, news, dt);

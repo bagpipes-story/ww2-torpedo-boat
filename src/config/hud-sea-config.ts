@@ -16,11 +16,13 @@ export const KEEP = {
 export const PLATE = { gap: 64, gapTurn: 116, padX: 20, h1: 52, h2: 76, actPx: 31, whyPx: 20, actY: 25, whyY: 57, maxW: 540 } as const;
 /** 自艇がこれより上にいる時は板を下に（戻る時は少し余分に下がってから） */
 export const PLATE_FLIP_Y = { down: 235, up: 290 } as const;
+/** 夜の水上機の「減速！」が板になる機までの距離 m（遠い間は上の 1 行。ui/mission-desk） */
+export const PLANE_ORDER_M = 3000;
 /** 板が場所を替える間は最低この秒 */
 export const PLATE_FLIP_S = 1;
 
-/** 上の行: ［任務］の行の上端・その下の行・字・左右の限り（札の右・技能の列の左）・行の間 */
-export const TOP_LINE = { y: 22, y2: 51, px: 22, rowPx: 27, left: 18, right: 146, minScale: 0.73 } as const;
+/** 上の行: ［任務］の行の上端・その下の行・字・行の間・左右の限り（札の右・技能の列の左） */
+export const TOP_LINE = { y: 22, y2: 51, px: 20, rowPx: 27, left: 18, right: 146 } as const;
 
 /** 端の印: 真ん中から上・下（数字つき）・下（数字なし）・左右 */
 export const PIN = { up: 28, down: 40, downBare: 27, half: 27 } as const;

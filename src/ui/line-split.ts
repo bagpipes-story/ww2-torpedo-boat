@@ -16,6 +16,9 @@ export function actRank(piece: string): number {
 /** 危ない事を言う切れ端（上の 1 行に回る時も先に出す） */
 export const isWarning = (piece: string): boolean => /浅瀬|暴風|沿岸砲|狙われる|機関(?:限界|不調)|kt 以下|Shoal|Storm|[Ss]hore.?guns?|targeted|[Ee]ngine/.test(piece);
 
+/** 場所や敵そのものが危ない切れ端（沿岸砲！・浅瀬・暴風・機雷・機関）: 上の 1 行で先頭に琥珀で出し、薄くしない（ui/line-runs）。守る速さだけの句（5 kt 以下を保て）は入れない */
+export const isAlarm = (piece: string): boolean => /浅瀬|暴風|沿岸砲|狙われる|機雷|機関(?:限界|不調)|Shoal|Storm|[Ss]hore.?guns?|targeted|\bMines?\b/.test(piece);
+
 /** 文 → 切れ端（「！」は付けたまま） */
 export function linePieces(text: string): string[] {
   const out: string[] = [];
@@ -54,7 +57,7 @@ export function textEm(s: string): number {
   return w;
 }
 export const SEP_JA = ' ・ ';
-const SEP_EN = ' · ';
+export const SEP_EN = ' · ';
 /** 切れ端をつなぐ（日本語の字があれば「 ・ 」） */
 export function joinPieces(p: readonly string[]): string {
   const sep = p.some((s) => /[\u3040-\u9fff]/.test(s)) ? SEP_JA : SEP_EN;
@@ -63,22 +66,10 @@ export function joinPieces(p: readonly string[]): string {
   return out;
 }
 
-/** 長い 1 行を、切れ目で幅の近い 2 段に（切れ目が無ければそのまま） */
-export function twoRows(text: string): string {
-  const sep = text.includes(SEP_JA) ? SEP_JA : SEP_EN;
-  const p = text.split(sep);
-  let best = text;
-  let gap = Infinity;
-  for (let i = 1; i < p.length; i++) {
-    const a = p.slice(0, i).join(sep);
-    const b = p.slice(i).join(sep);
-    const d = Math.max(textEm(a), textEm(b));
-    if (d < gap) {
-      gap = d;
-      best = `${a}\n${b}`;
-    }
-  }
-  return best;
+/** 速さの命令の限り kt（「15 kt 以下に減速！」「Slow to 15 kt!」）。速さの命令でなければ NaN（浅瀬・暴風・機関の句は、呼ぶ側が限りを知っている） */
+export function limitKtOf(act: string): number {
+  const m = /(\d+)\s?kt 以下|Slow to (\d+)|\bmax (\d+)|(\d+)\s?kt or less/i.exec(act);
+  return m ? Number(m[1] ?? m[2] ?? m[3] ?? m[4]) : NaN;
 }
 
 /** 数字だけが変わった同じ知らせかを見分ける鍵 */
