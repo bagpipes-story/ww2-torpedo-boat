@@ -5,7 +5,8 @@ import { ensureFxArt } from '../assets/fx-art-queue';
 import { SEA_SHOCK_SLOTS } from '../config/fire-art-config';
 import { FX_DEPTH } from '../config/fx-depth-config';
 import { FLIP_SHEET, WATER_FLIP_KEY } from '../config/water-art-config';
-import { addQuadLayer, glTextureOf, type QuadPen } from './quad-pen';
+import { addQuadLayer, glTextureOf } from './quad-layer';
+import type { QuadPen } from './quad-pen';
 import { drawFlip } from './water-spouts';
 
 const N = SEA_SHOCK_SLOTS;

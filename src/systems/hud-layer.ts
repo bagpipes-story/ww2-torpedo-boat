@@ -6,7 +6,7 @@ import { HUD_ATLAS_KEY } from '../config/hud-atlas-config';
 import { RENDERER_WEBGL } from '../config/sea-art-config';
 import { CanvasPen, dressCanvas, type QuadSink } from './canvas-pen';
 import { HudPen } from './hud-pen';
-import { addQuadLayer, glTextureOf } from './quad-pen';
+import { addQuadLayer, glTextureOf } from './quad-layer';
 
 /** 層に描く部品 */
 export interface HudDrawable { draw(p: HudPen): void }

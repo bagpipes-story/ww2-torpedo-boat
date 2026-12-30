@@ -5,7 +5,8 @@ import { ensureFxArt } from '../assets/fx-art-queue';
 import { LANE_LINE, LANE_ROW, laneLines, laneRows, type LaneSeg } from '../assets/lane-shape';
 import { LANE_FILL_ALPHA, LANE_FILL_COLOR, LANE_LINE_ALPHA, LANE_LINE_COLOR, LANE_LINE_M, LANE_LINE_PX, LANE_SOFT_M } from '../config/rescue-art-config';
 import { STRIP_PAD, WATER_STRIP_KEY, stripU } from '../config/water-art-config';
-import { addQuadLayer, glTextureOf, packTint, type QuadPen } from './quad-pen';
+import { addQuadLayer, glTextureOf } from './quad-layer';
+import { packTint, type QuadPen } from './quad-pen';
 
 /** 水路の帯の層を作る（幅は水路の本当の広さ） */
 export function addLane(scene: Phaser.Scene, lanes: readonly (LaneSeg & { readonly widthM: number })[], depth: number): Phaser.GameObjects.GameObject {
