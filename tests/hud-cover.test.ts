@@ -31,7 +31,12 @@ describe('ui/hud-cover', () => {
     const right = slideClear(260, 540, 420, 565, W, R, 0); // 舵輪の右の縁に掛かる
     expect(right).toBeGreaterThan(30);
     expect(right).toBeLessThan(70);
-    expect(hudCover(260 + right, 540, 420 + right, 565, W, R)).toBeLessThanOrEqual(HUD_COVER.show);
+    expect(hudCover(260 + right - 6, 540, 420 + right + 6, 565, W, R)).toBe(0); // 字は丸の縁に触れない
+    let x = 300; // 縁に 1 点だけ掛かる所: 今の場所のままなら動かず、滑っていたなら離れるまで戻らない（縁で行き来しない）
+    while (hudCover(x, 540, x + 160, 565, W, R) === 0) x -= 0.5;
+    expect(hudCover(x, 540, x + 160, 565, W, R)).toBeLessThanOrEqual(HUD_COVER.show);
+    expect(slideClear(x, 540, x + 160, 565, W, R, 0)).toBe(0);
+    expect(slideClear(x, 540, x + 160, 565, W, R, 20)).toBeGreaterThan(0);
     const left = slideClear(W - 160, 392, W, 417, W, R, 0); // 技能の丸の真上: 左へ
     expect(left).toBeLessThan(0);
     expect(slideClear(94, 540, 254, 565, W, R, 0)).toBeNaN(); // 舵輪の真ん中

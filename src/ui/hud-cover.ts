@@ -55,13 +55,13 @@ export function hudCover(x0: number, y0: number, x1: number, y1: number, W: numb
 export const HUD_COVER = { hide: 0.08, show: 0.03 } as const;
 
 /** 横へ滑らせる刻み px・盤の縁から空ける px・今と反対の側へ替えるのをためらう分 */
-const SLIDE = { step: 8, gap: 9, keep: 30 } as const;
+const SLIDE = { step: 8, gap: 13, keep: 30 } as const;
 /**
- * 名札を横へどれだけずらせば掛からないか（px。自分の幅まで。どこにも無ければ NaN）。was は今のずらし＝同じ側をひいきする。ちょうど掛からなくなる所を 1 px まで詰める
+ * 名札を横へどれだけずらせば掛からないか（px。自分の幅まで。どこにも無ければ NaN）。was は今のずらし＝同じ側をひいきする。滑る時は余白まで 1 つも掛からない所まで（字が丸の縁に触れない）を 1 px まで詰める
  */
 export function slideClear(x0: number, y0: number, x1: number, y1: number, W: number, h: HudRoom, was: number): number {
-  const free = (d: number): boolean => { const c = (x0 + x1) / 2 + d; return c >= 0 && c <= W && hudCover(x0 + d - SLIDE.gap, y0, x1 + d + SLIDE.gap, y1, W, h) <= HUD_COVER.show; };
-  if ((x0 + x1) / 2 >= 0 && (x0 + x1) / 2 <= W && hudCover(x0, y0, x1, y1, W, h) <= HUD_COVER.show) return 0;
+  const free = (d: number): boolean => { const c = (x0 + x1) / 2 + d; return c >= 0 && c <= W && hudCover(x0 + d - SLIDE.gap, y0, x1 + d + SLIDE.gap, y1, W, h) === 0; };
+  if ((x0 + x1) / 2 >= 0 && (x0 + x1) / 2 <= W && hudCover(x0, y0, x1, y1, W, h) <= (was === 0 ? HUD_COVER.show : 0)) return 0; // 滑っている間は、すっかり離れるまで戻らない
   const w = x1 - x0;
   let best = NaN;
   let cost = Infinity;
