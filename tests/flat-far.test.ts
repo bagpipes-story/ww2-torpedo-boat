@@ -44,8 +44,8 @@ describe('縮めた船体の絵（段 2 の引いた画面）', () => {
   });
 });
 
-const { muteImageWhile } = (await import(/* @vite-ignore */ ['..', 'src', 'systems', 'quad-pen'].join('/'))) as { muteImageWhile: (img: unknown, on: () => boolean) => void };
-describe('muteImageWhile（systems/quad-pen）', () => {
+const { muteImageWhile } = (await import(/* @vite-ignore */ ['..', 'src', 'systems', 'quad-layer'].join('/'))) as { muteImageWhile: (img: unknown, on: () => boolean) => void };
+describe('muteImageWhile（systems/quad-layer）', () => {
   it('段が替わればいつもの描き方へ戻る（Phaser の描き方は this を読む＝裸で呼ぶと段 2 の最初の星弾で落ちた）', () => {
     const seen: unknown[] = [];
     let lit = true;

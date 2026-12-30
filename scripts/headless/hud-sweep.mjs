@@ -8,7 +8,7 @@ import { HUD_KEEP, hudAudit } from './hud-page.mjs';
 const VIEW = { 1304: { width: 712, height: 393 }, 1280: { width: 667, height: 375 }, 1344: { width: 734, height: 393 } };
 const IDS = ['us_01', 'us_02', 'us_03', 'us_04', 'us_05', 'us_06', 'us_07', 'jp_01', 'jp_02', 'jp_03', 'jp_04', 'jp_05', 'jp_06'];
 const RAIDS = [['raid1', 'raid=1&raidforce=1,0'], ['raid5', 'raid=5&raidforce=4,2'], ['raid10', 'raid=10&raidforce=8,4&airnow'], ['raid14', 'raid=14&raidforce=8,4&tiers=cl,ca,bb,av']];
-const CASES = [...IDS.map((id) => ({ name: id, q: `mission=${id}&seed=2`, raid: false })), ...['us_01', 'us_03', 'us_07'].map((id) => ({ name: `${id}dawn`, q: `mission=${id}&seed=1&dawn=15`, raid: false })), ...RAIDS.map(([name, q]) => ({ name, q: `${q}&seed=1`, raid: true }))];
+const CASES = [...IDS.map((id) => ({ name: id, q: `mission=${id}&seed=2`, raid: false, turn: id === 'us_03' ? 100 : 20 })), ...['us_01', 'us_03', 'us_07'].map((id) => ({ name: `${id}dawn`, q: `mission=${id}&seed=1&dawn=15`, raid: false, turn: 100 })), ...RAIDS.map(([name, q]) => ({ name, q: `${q}&seed=1`, raid: true }))];
 
 /** 頁の中: sec 秒ぶん進めながら見る。カメラの追従は描く時だけ進むので、描かないコマも preRender だけ呼ぶ */
 function drive(o) {
@@ -17,13 +17,19 @@ function drive(o) {
   const inp = ws.registry.get('inputState');
   const run = new Map();
   const found = new Map();
+  const tm = ws.registry.get('boatTelemetry');
   let k = 0;
   let looks = 0;
+  let turn = o.turn;
+  let backS = 0;
   for (; k < o.secs * 60 && ws.sys.isActive(); k++) {
     const t = k / 60;
     inp.stickActive = !o.raid || t > 6;
-    inp.headingDeg = (o.turn + Math.floor(t / 14) * 100 + (t % 14) * 3) % 360;
-    inp.speed01 = Math.floor(t / 20) % 3 === 2 ? 0.25 : 0.95;
+    // 浅瀬が近ければ引き返す（座礁で任務が終わらない）
+    if (backS > 0) backS -= 1 / 60;
+    else if (tm && tm.shallowState) { turn += 170; backS = 7; }
+    inp.headingDeg = (turn + (backS > 0 ? 0 : Math.floor(t / 14) * 100 + (t % 14) * 3)) % 360;
+    inp.speed01 = backS > 0 ? 0.3 : Math.floor(t / 20) % 3 === 2 ? 0.25 : 0.95;
     inp.gunHeld = t % 12 > 8;
     if (k % 900 === 300) inp.fireTap = true;
     if (k % 2400 === 900) inp.smokeTap = true;
@@ -60,7 +66,7 @@ await pool(jobs, envNum('JOBS', 1), async (c) => {
   page.setDefaultTimeout(0);
   try {
     await page.evaluate(`window.__hudAudit = ${hudAudit.toString()}`);
-    const r = await page.evaluate(drive, { raid: c.raid, secs: envNum('SECS', 120), turn: envNum('TURN', 20), fm: FRAME_MS, keep: HUD_KEEP });
+    const r = await page.evaluate(drive, { raid: c.raid, secs: envNum('SECS', 120), turn: envNum('TURN', c.turn ?? 20), fm: FRAME_MS, keep: HUD_KEEP });
     const ok = r.found.length === 0 && errors.length === 0;
     if (!ok) bad++;
     if (process.env.SHOTDIR) await page.screenshot({ path: `${process.env.SHOTDIR}/${c.name}-${c.w}-${c.lang}.png` });
