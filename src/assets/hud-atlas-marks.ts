@@ -1,5 +1,5 @@
 // HUD の 1 枚の絵の小さい部品（v0.13.20。assets/hud-atlas-parts から分けた）: 9 切りの板・端の印の台と三角・帯の断面・光・縁の輪の針。原点は枠の真ん中・1 単位＝論理 1 px。白で描き、色は掛ける。
-import { disc, line, poly, ring, round, type Pen2D } from './hud-icons';
+import { disc, line, poly, ring, round, roundPath, type Pen2D } from './hud-icons';
 
 const rgb = (hex: number, a = 1): string => `rgba(${(hex >> 16) & 255},${(hex >> 8) & 255},${hex & 255},${a})`;
 
@@ -19,8 +19,7 @@ export function plate(kind: number): (c: Pen2D) => void {
     if (kind !== 1) {
       c.strokeStyle = kind === 0 ? rgb(0x5d7f9e, 0.72) : '#fff';
       c.lineWidth = kind === 0 ? 1.2 : 1.8;
-      c.beginPath();
-      c.roundRect(-21.4, -21.4, 42.8, 42.8, 4.6);
+      roundPath(c, -21.4, -21.4, 42.8, 42.8, 4.6);
       c.stroke();
     }
   };

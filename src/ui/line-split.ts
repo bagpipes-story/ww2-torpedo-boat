@@ -19,7 +19,7 @@ export const isWarning = (piece: string): boolean => /浅瀬|暴風|沿岸砲|�
 /** 文 → 切れ端（「！」は付けたまま） */
 export function linePieces(text: string): string[] {
   const out: string[] = [];
-  for (const part of text.split(/ [・·] | — |(?<=\S) (?=帰投せよ)/)) {
+  for (const part of text.split(/ [・·] | — | (?=帰投せよ)/)) {
     let from = 0;
     for (let i = 0; i < part.length; i++) {
       const c = part[i];
