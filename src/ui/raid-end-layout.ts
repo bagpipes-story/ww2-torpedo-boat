@@ -1,6 +1,6 @@
 // 殴り込みの夜の終わりの画面の置き方（v0.13.20。純粋・Phaser なし。tests/raid-end-panel）: 数の帯の升の幅は中身から（英語の長い注も 16 px のまま収まる。足りなければ注を 2 段に折る）・左の列の表は列をそろえる。
 // 字の幅は呼ぶ側の測り（Measure）で。帯の目盛りは 1 本・1 隻ごと（多すぎれば 1 本の帯）。
-import { RAID_END_TICK as T, RAID_END_UI as U } from '../config/raid-end-config';
+import { RAID_END_ICON_W as ICON, RAID_END_TICK as T, RAID_END_UI as U } from '../config/raid-end-config';
 import { raidEndRuns, type RaidEndDoc, type RaidEndFact, type RaidEndTile } from './raid-end-doc';
 import { wrapText, type Measure } from './result-wrap';
 
@@ -15,24 +15,23 @@ const SHARE = [2, 1, 1, 1] as const;
 /** 数の右の「/38 隻」 */
 export const raidEndOf = (q: RaidEndTile): string => [q.of === '' ? '' : `/${q.of}`, q.unit].filter((s) => s !== '').join(' ');
 
-function need(q: RaidEndTile, notes: readonly string[], numPx: number, m: Measure): number {
-  const num = m(q.value, numPx, true) + 5 + m(raidEndOf(q), U.OF_PX);
-  return Math.ceil(Math.max(m(q.label, U.LABEL_PX) + U.ICON_W, num, ...notes.map((s) => m(s, U.NOTE_PX)))) + 2 * U.PAD;
+function need(q: RaidEndTile, notes: readonly string[], i: number, m: Measure): number {
+  const num = m(q.value, i === 0 ? U.HERO_PX : U.NUM_PX, true) + 5 + m(raidEndOf(q), U.OF_PX);
+  return Math.ceil(Math.max(m(q.label, U.LABEL_PX) + ICON[i]!, num, ...notes.map((s) => m(s, U.NOTE_PX)))) + 2 * U.PAD;
 }
 
 export function raidEndStrip(W: number, d: Pick<RaidEndDoc, 'tiles' | 'store'>, m: Measure): RaidEndStrip {
   const totalW = d.store ? U.TOTAL_W : 0;
   const room = W - 2 * U.M - totalW;
   const notes = d.tiles.map((q) => [q.note, q.extra].filter((s) => s !== '').map(unwrapNote));
-  const px = (i: number): number => (i === 0 ? U.HERO_PX : U.NUM_PX);
-  let w = d.tiles.map((q, i) => need(q, notes[i]!, px(i), m));
+  let w = d.tiles.map((q, i) => need(q, notes[i]!, i, m));
   // 入り切らなければ、注が 1 行だけの升から長い順に 2 段へ折る
   for (let guard = 0; guard < 4 && w.reduce((a, b) => a + b, 0) > room; guard++) {
     const at = notes.reduce((best, n, i) => (n.length === 1 && (best < 0 || m(n[0]!, U.NOTE_PX) > m(notes[best]![0]!, U.NOTE_PX)) ? i : best), -1);
     if (at < 0) break;
     const long = notes[at]![0]!;
     notes[at] = wrapText(long, U.NOTE_PX, m(long, U.NOTE_PX) * 0.62, m);
-    w = d.tiles.map((q, i) => need(q, notes[i]!, px(i), m));
+    w = d.tiles.map((q, i) => need(q, notes[i]!, i, m));
   }
   const sum = w.reduce((a, b) => a + b, 0);
   const share = SHARE.reduce((a, b) => a + b, 0);

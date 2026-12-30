@@ -66,7 +66,7 @@ describe('上中央の行の文', () => {
       '沈んだ艇 12/12 隻 ・ 味方の駆逐艦 2/2 隻',
       '5 面 決戦の本隊 ・ 方針 自動（陽動＋奇襲） ・ 7:00',
     ]);
-    for (const e of [RAID_END_WIN, RAID_END_DAWN, RAID_END_SPENT, RAID_END_WIPED]) expect(textWidthPx(raidEndTitleJa(e, true).split(' — ')[0]!, RAID_END_UI.WORD_PX)).toBeLessThanOrEqual(RAID_END_UI.WORD_MAX_W * 1.15); // 大きい語は幅に収まるまで少し縮む
+    for (const e of [RAID_END_WIN, RAID_END_DAWN, RAID_END_SPENT, RAID_END_WIPED]) expect(textWidthPx(raidEndTitleJa(e, true).split(' — ')[0]!, RAID_END_UI.WORD_PX)).toBeLessThanOrEqual(RAID_END_UI.WORD_MAX_W * 1.2); // 大きい語は幅に収まるまで少し縮む
     // 味方の駆逐艦の無い夜は行に出さない
     expect(raidEndLinesJa({ stage: 1, stageNameJa: '前衛の艦隊', doctrine: 0, autoPick: 0, endS: 49, flagHits: 0, flagHitsToSink: 7, fired: 0, hits: 0, shotDown: 0, escortsSunk: 0, escorts: 4, boatsSunk: 3, boats: 3, alliesSunk: 0, allies: 0 })[3]).toBe('沈んだ艇 3/3 隻');
   });

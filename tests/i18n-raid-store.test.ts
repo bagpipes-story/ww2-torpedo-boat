@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
 import { getRaidRules } from '../src/config/raid-data';
-import { RAID_END_UI, raidEndCellW } from '../src/config/raid-end-config';
+import { RAID_END_ICON_W, RAID_END_UI } from '../src/config/raid-end-config';
 import {
   RAID_MENU_LOADOUT_PX, RAID_MENU_LOADOUT_SUB_MAX_PX, RAID_MENU_LOADOUT_SUB_PX, RAID_MENU_LOADOUT_W, RAID_MENU_META_JA, RAID_MENU_SHIPS_JA, RAID_MENU_SQUADS_JA, RAID_MENU_THREAT_JA,
 } from '../src/config/raid-menu-config';
@@ -41,7 +41,8 @@ import { loadoutSubEn, walletJa } from '../src/ui/store-texts';
 import { walletEn } from '../src/ui/store-texts-en';
 import { textWidthPx } from './pt-ui-kit';
 import { RAID_RULES, RAID_SETUP, raidWorld } from './raid-kit';
-import { raidEndDoc, raidEndNoteRows } from '../src/ui/raid-end-doc';
+import { raidEndDoc } from '../src/ui/raid-end-doc';
+import { raidEndStrip, raidEndTable } from '../src/ui/raid-end-layout';
 import { topLinePx } from './top-line-kit';
 
 /** 駆逐艦の上限（v0.13.0 IP2 で 4。編成の札と見出しをその数まで測る） */
@@ -149,7 +150,7 @@ describe('殴り込みの夜の終わりの板（英語）', () => {
         expect(en.includes('magazine'), en).toBe(ja.includes('弾薬庫'));
         const [word = '', reason = ''] = en.split(' — ');
         expect(fitPx(word, U.WORD_PX, U.WORD_MAX_W), en).toBeGreaterThanOrEqual(56);
-        expect(fitPx(reason, U.REASON_PX, U.FACT_MAX_W), en).toBeGreaterThanOrEqual(24);
+        expect(fitPx(reason, U.REASON_PX, U.TEXT_MAX_W), en).toBeGreaterThanOrEqual(24);
       }
   });
   it('数の行・面の進みの行・ストアの行: 同じ数の並び・同じ行の数・板の中へ 0.8 倍まで縮めて 16 px 以上', () => {
@@ -171,13 +172,14 @@ describe('殴り込みの夜の終わりの板（英語）', () => {
         clean(e);
         expect(digits(e), `${j} ⇔ ${e}`).toEqual(digits(j));
       });
-      const d = raidEndDoc('Dawn', en, false, false);
-      for (const f of d.facts) expect(fitPx(f, U.FACT_PX, U.FACT_MAX_W), f).toBeGreaterThanOrEqual(16);
-      const w = raidEndCellW(1280) - 2 * U.PAD + 6;
-      for (const q of d.tiles) {
-        expect(fitPx(q.label, U.LABEL_PX, w), q.label).toBeGreaterThanOrEqual(16);
-        for (const row of raidEndNoteRows(q.note, w / U.NOTE_PX).split('\n')) expect(fitPx(row, U.NOTE_PX, w), row).toBeGreaterThanOrEqual(15);
-      }
+      const m = (t: string, px: number): number => textWidthPx(t, px);
+      const d = raidEndDoc('Dawn', ['Store +1,000 (total 9,000 pts)', ...en], false, true); // ストアの升のある狭い方の帯
+      expect(raidEndTable(d.facts, m).w, en.join(' / ')).toBeLessThanOrEqual(U.TEXT_MAX_W);
+      raidEndStrip(1280, d, m).cells.forEach((q, k) => {
+        const w = q.w - 2 * U.PAD + 0.01;
+        expect(m(d.tiles[k]!.label, U.LABEL_PX) + RAID_END_ICON_W[k]! - 8, d.tiles[k]!.label).toBeLessThanOrEqual(w);
+        for (const row of q.notes) expect(m(row, U.NOTE_PX), row).toBeLessThanOrEqual(w);
+      });
       const memory = r.next() < 0.5;
       const note: RaidEndNote = { won: r.next() < 0.5, stage, reached: stage + big(2), opened: r.next() < 0.5, memory, saveFailed: !memory && r.next() < 0.2 }; // 写しは書かない＝保存できないは無い
       const pja = raidProgressLineJa(note);
@@ -185,7 +187,7 @@ describe('殴り込みの夜の終わりの板（英語）', () => {
       clean(pen);
       expect(digits(pen), `${pja} ⇔ ${pen}`).toEqual(digits(pja));
       expect(pen.includes('not saved'), pen).toBe(pja.includes('保存しない'));
-      expect(fitPx(pen, U.PROGRESS_PX, U.FACT_MAX_W), pen).toBeGreaterThanOrEqual(16);
+      expect(fitPx(pen, U.PROGRESS_PX, U.TEXT_MAX_W), pen).toBeGreaterThanOrEqual(16);
       // ストアの行（?debug の写しの夜は面の進みの行が「Trial (not saved)」を持つ＝ quiet。保存できない夜と支度金の夜も）
       const smem = r.next() < 0.5;
       const sn: RaidStoreNote = { credited: big(20000), granted: r.next() < 0.3 ? 3000 : 0, total: big(2_000_000), saved: smem || r.next() < 0.8, memory: smem }; // 写しは書かない＝保存できないは無い

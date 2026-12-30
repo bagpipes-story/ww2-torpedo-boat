@@ -1,13 +1,16 @@
 // 殴り込みの夜の終わりの板（v0.13.9 の友軍艦の追加装備 15 品。ユーザーの要望 2026-12-24）: 持っていない夜の行は 1 字も変わらない・追加装備の数があれば「弾頭」「重巡」「装備:」の分だけ増える・
 // 英語も同じ分かれと同じ数・どの行も板の幅の内（日本語は縮めない・英語は 0.8 倍まで）・9 行の板も 8 行の時と同じ高さ・世界の記録から数を作る所。知らせ 3 つの文と調子もここで見る。
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { RAID_END_UI, raidEndButtonX, raidEndCellW } from '../src/config/raid-end-config';
+import { RAID_END_ICON_W, RAID_END_TICK, RAID_END_UI, raidEndButtonX } from '../src/config/raid-end-config';
 import { RAID_EV_FLAG_CALL, RAID_EV_SONAR, RAID_EV_STAR } from '../src/core/raid-events';
 import { RAID_TIER_AV, RAID_TIER_CA } from '../src/core/raid-refit';
 import { RAID_END_DAWN, RAID_END_SPENT, RAID_END_WIN, RAID_END_WIPED, RAID_FLAGSHIP } from '../src/core/raid-types';
 import { RAID_TONE_GOOD, raidEndCountsOf, raidEndLinesJa, raidEventJa, raidEventTone, type RaidEndCounts } from '../src/ui/raid-lines';
 import { raidEndLinesEn, raidEventEn } from '../src/ui/raid-lines-en';
-import { raidEndDoc, raidEndNoteRows, raidEndShown, type RaidEndTile } from '../src/ui/raid-end-doc';
+import { raidEndDoc, raidEndFact, raidEndRuns, raidEndShown, type RaidEndTile } from '../src/ui/raid-end-doc';
+import { raidEndOf, raidEndPitch, raidEndStrip, raidEndTable } from '../src/ui/raid-end-layout';
 import { topLinePx } from './top-line-kit';
 import { textWidthPx } from './pt-ui-kit';
 import { raidSetup } from './raid-kit';
@@ -109,30 +112,91 @@ describe('夜の終わりの文書（ui/raid-end-doc。v0.13.20）: 題と行を
     ['Victory — flagship sunk', ['Stage 15 is open', 'Store +1,530 (12,345 pts)', ...raidEndLinesEn(FULL, 'Rearguard destroyer')], true, true],
     ['Out of torpedoes', raidEndLinesEn(OLD, 'Rearguard destroyer'), false, false],
   ];
-  const bare = (s: string): string => s.replace(/[\s・·—/]/g, '');
-  const cell = (q: RaidEndTile): string => q.label + q.value + q.of + q.unit + q.note;
+  const bare = (s: string): string => s.replace(/[\s・·—/:]/g, '');
+  const cell = (q: RaidEndTile): string => q.label + q.value + q.of + q.unit + q.note + q.extra;
   it('字は 1 つも落とさない・足さない（日本語と英語、面の進みとストアの行の有無）', () => {
     for (const [title, lines, note, store] of cases) {
       const d = raidEndDoc(title, lines, note, store);
-      const out = [d.word, d.reason, d.progress, ...(d.store ? [cell(d.store)] : []), ...d.tiles.map(cell), ...d.facts, d.ident].join('');
+      const out = [d.word, d.reason, d.progress, ...(d.store ? [cell(d.store)] : []), ...d.tiles.map(cell), ...d.facts.map((f) => f.head + f.items.join('')), d.ident].join('');
       const sorted = (s: string): string => [...bare(s)].sort().join('');
       expect(sorted(out), title).toBe(sorted(title + lines.join('')));
       expect(d.tiles).toHaveLength(4);
       expect(d.tiles.every((q) => q.label !== '' && /^\d+$/.test(q.value)), title).toBe(true);
     }
   });
-  it('升: 数と分母が並び、注は括弧の中・命中の升の注は撃った本数。大きい数でも升の幅に 16 px 以上で収まる（W 1280）', () => {
+  it('升: 数と分母が並び、命中の升の注は撃った本数と銃撃で爆発した本数・沈んだ艇の升の注は友軍艦', () => {
     const d = raidEndDoc(cases[0]![0], cases[0]![1], true, true);
     expect(d.word).toBe('勝利');
     expect(d.reason).toBe('旗艦を撃沈');
     expect(d.tiles.map((q) => [q.value, q.of])).toEqual([['36', '38'], ['2', '14'], ['16', ''], ['11', '24']]);
-    expect(d.tiles[2]!.note).toBe('撃った魚雷 86 本');
+    expect([d.tiles[2]!.note, d.tiles[2]!.extra]).toEqual(['撃った魚雷 86 本', '敵の銃撃で爆発 15 本']);
+    expect(d.tiles[3]!.extra).toBe('友軍艦 4/4 隻');
     expect(d.store).toMatchObject({ value: '+1,530', note: '（計 12,345 点）' });
-    const w = raidEndCellW(1280) - 2 * RAID_END_UI.PAD + 6;
-    for (const [title, lines, note, store] of cases) for (const q of raidEndDoc(title, lines, note, store).tiles) {
-      expect(textWidthPx(q.label, RAID_END_UI.LABEL_PX), q.label).toBeLessThanOrEqual(w * (RAID_END_UI.LABEL_PX / 16));
-      for (const row of raidEndNoteRows(q.note, w / RAID_END_UI.NOTE_PX).split('\n')) expect(textWidthPx(row, RAID_END_UI.NOTE_PX), row).toBeLessThanOrEqual(w);
+    // 升に入らない行は「頭と、数の並び」の表に（日本語の短い形・長い形と英語）
+    expect(d.facts).toEqual([
+      { head: 'ブラックキャットの航過', items: ['9 回', '命中 2'] },
+      { head: '水上機', items: ['照明弾 4', '爆弾 7（命中 1）', '撃墜 5（重巡 3）'] },
+      { head: '装備', items: ['回避の転舵 5 回', '星弾 6 発', '旗艦を照らした 2 回'] },
+    ]);
+    expect(raidEndFact('敵の水上機: 照明弾 4 発 ・ 爆弾 7 発（命中 0）・ 撃墜 1 機').items).toEqual(['照明弾 4 発', '爆弾 7 発（命中 0）', '撃墜 1 機']);
+    expect(raidEndDoc(cases[2]![0], cases[2]![1], true, true).facts).toEqual([
+      { head: 'Black Cat runs', items: ['9 (2 hit)'] },
+      { head: 'Planes', items: ['4 flares', '7 bombs (1 hit)', 'downed 5 (ships 3)'] },
+      { head: 'Gear', items: ['5 evasive turns', '6 star shells', 'flagship lit 2×'] },
+    ]);
+    expect(raidEndRuns('爆弾 7 発（命中 0）').map((r) => (r.num ? `[${r.text}]` : r.text)).join('')).toBe('爆弾 [7] 発（命中 [0]）');
+    // 水上機母艦も水上機も装備も無い夜は表なし
+    expect(raidEndDoc('全滅', raidEndLinesJa({ ...OLD, flagGun: 0, catRuns: null, air: null }), false, false).facts).toEqual([]);
+  });
+  const m = (t: string, px: number): number => textWidthPx(t, px);
+  it('数の帯: 升は端から端まで続き重ならない・題と印と数と注（16 px）が中に収まる・ストアの無い夜は升が幅いっぱい（W 1280・1304・1344）', () => {
+    const { M, PAD, NUM_PX, HERO_PX, OF_PX, NOTE_PX, LABEL_PX, TOTAL_W, NOTE_DY, NOTE_LH, BAR_DY, STRIP_H } = RAID_END_UI;
+    for (const W of [1280, 1304, 1344]) for (const [title, lines, note, store] of cases) {
+      const d = raidEndDoc(title, lines, note, store);
+      const lay = raidEndStrip(W, d, m);
+      expect(lay.total === null).toBe(d.store === null);
+      let x: number = M;
+      lay.cells.forEach((c, i) => {
+        const q = d.tiles[i]!;
+        const w = c.w - 2 * PAD + 0.01;
+        expect(c.x).toBeCloseTo(x, 6);
+        x += c.w;
+        expect(m(q.label, LABEL_PX) + RAID_END_ICON_W[i]! - 8, `${W} ${q.label}`).toBeLessThanOrEqual(w);
+        expect(m(q.value, i === 0 ? HERO_PX : NUM_PX) + 5 + m(raidEndOf(q), OF_PX), `${W} ${q.label}`).toBeLessThanOrEqual(w);
+        expect(c.notes.length).toBeLessThanOrEqual(2);
+        for (const n of c.notes) expect(m(n, NOTE_PX), `${W} ${n}`).toBeLessThanOrEqual(w);
+        if (c.notes.length > 0) expect(NOTE_DY + c.notes.length * NOTE_LH).toBeLessThanOrEqual(BAR_DY); // 注は下の帯に掛からない
+      });
+      expect(x).toBeCloseTo(W - M - (d.store ? TOTAL_W : 0), 6);
+      if (lay.total) {
+        expect(NOTE_DY + lay.total.notes.length * NOTE_LH).toBeLessThanOrEqual(STRIP_H);
+        for (const n of lay.total.notes) expect(m(n, NOTE_PX), n).toBeLessThanOrEqual(TOTAL_W - 2 * PAD);
+      }
     }
+    // 支度金の夜・保存できなかった夜の長い注も 3 行まで（字は落とさない）
+    for (const s of ['ストア +5,400 ・ 開店 +3,000（計 1,234,567 点・保存できず）', 'Store +5,400 · opening bonus +3,000 (total 1,234,567 pts, not saved)', 'ストア +500（計 12,345 点） ・ 試し（保存しない）']) {
+      const d = raidEndDoc('全滅', [s, ...raidEndLinesJa(OLD)], false, true);
+      const notes = raidEndStrip(1280, d, m).total!.notes;
+      expect(notes.length, s).toBeLessThanOrEqual(3);
+      expect(notes.join('').replace(/[\s・·]/g, '')).toBe(d.store!.note.replace(/[\s・·]/g, '')); // 折った所の区切りの点だけは消える
+    }
+    expect(raidEndStrip(1304, raidEndDoc(cases[0]![0], cases[0]![1], true, true), m).total!.notes).toEqual(['計 12,345 点']); // 全部を包む括弧は外す
+  });
+  it('左の列の表: 列がそろい、右上へ寄せた旗艦に掛からない幅に収まる（日本語と英語・全部の行がある夜）', () => {
+    for (const [title, lines, note, store] of cases) {
+      const t = raidEndTable(raidEndDoc(title, lines, note, store).facts, m);
+      expect(t.w, title).toBeLessThanOrEqual(RAID_END_UI.TEXT_MAX_W);
+      const starts = t.rows.map((r) => r.runs[0]!.x);
+      expect(new Set(starts).size, title).toBeLessThanOrEqual(1);
+      for (const r of t.rows) for (let i = 1; i < r.runs.length; i++) expect(r.runs[i]!.x).toBeGreaterThan(r.runs[i - 1]!.x);
+    }
+  });
+  it('帯の目盛りは 1 本・1 隻ごと。細くなりすぎる数（深い面の旗艦）は 1 本の帯', () => {
+    expect(raidEndPitch(240, 38)).toBeCloseTo(240 / 38);
+    expect(raidEndPitch(240, 24)).toBe(10);
+    expect(raidEndPitch(240, 83)).toBe(0);
+    expect(raidEndPitch(240, 0)).toBe(0);
+    expect(RAID_END_TICK.gap).toBeLessThan(RAID_END_TICK.min / 2);
   });
   it('ボタン 3 つは重ならず画面の内（どの幅でも）', () => {
     for (const W of [1280, 1304, 1344]) {
@@ -141,5 +205,27 @@ describe('夜の終わりの文書（ui/raid-end-doc。v0.13.20）: 題と行を
       expect(x[2]! - x[1]!).toBeGreaterThan(RAID_END_UI.BTN_W + 20);
       expect(x[2]! + RAID_END_UI.BTN_W).toBeLessThanOrEqual(W);
     }
+  });
+});
+
+describe('夜の終わりの画面の配線（ui/raid-end-panel・raid-end-camera・ui/battle-hud。Phaser を読むのでソースで結ぶ）', () => {
+  const src = (p: string): string => readFileSync(join(__dirname, '../src', p), 'utf8');
+  it('ボタンは 0.7 秒から効き、行き先は 編成へ・もう一度・次の面へ。金は次の面が開いていれば次の面へ・でなければもう一度', () => {
+    const p = src('ui/raid-end-panel.ts');
+    expect(p).toContain('tap, RESULT_INPUT_DELAY_MS);');
+    expect(src('config/ui-config.ts')).toContain('export const RESULT_INPUT_DELAY_MS = 700;');
+    expect(p).toContain('add(0, pick(RAID_TO_MENU_JA, RAID_END_EN.toMenu), false, () => on.menu()),');
+    expect(p).toContain('add(1, pick(RAID_RETRY_JA, RAID_END_EN.retry), !open, () => on.retry()),');
+    expect(p).toContain('add(2, pick(RAID_NEXT_JA, RAID_END_EN.next), open, () => on.next()),');
+    expect(p).toContain('this.buttons[2]!.setEnabled(open);');
+  });
+  it('計器は決着で引っ込み始め、画面が出る時に層ごと隠れる。カメラは世界の場面の update の後に書き、場面を出る時に外す', () => {
+    const h = src('scenes/raid-hud-scene.ts');
+    expect(h).toContain('this.hud!.leave();');
+    expect(h).toContain('this.hud!.close();');
+    expect(h).toContain('this.endCamera?.destroy();');
+    const c = src('ui/raid-end-camera.ts');
+    expect(c).toContain('world.events.on(Phaser.Scenes.Events.POST_UPDATE, this.step, this);');
+    expect(c).toContain('this.world.events.off(Phaser.Scenes.Events.POST_UPDATE, this.step, this);');
   });
 });

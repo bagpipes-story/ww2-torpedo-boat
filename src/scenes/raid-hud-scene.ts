@@ -1,6 +1,6 @@
 // 殴り込みモード（v0.10.1 S1a）の戦闘の HUD のシーン（scenes/raid-scene の上に重ねる。カメラは RENDER_SCALE 倍で論理座標 GAME_WIDTH × 720）: ビルド番号と FPS（ui/debug-hud。上中央の 1 行目）・
 // HUD の組（ui/battle-hud。値は ui/hud-view-raid・知らせは ui/raid-desk）・画面の端の印（ui/raid-markers）・左下のスティック・右下の魚雷と機銃・右端の煙幕・見張り・［切替］（ui/pad-panel）・一時停止と静音・倍速の衛星（任務と同じ物。
-// 一時停止は Raid を止める＝systems/pause-control）・キーボード（PC の試し。Tab で［切替］）・ピンチ。夜の終わりは決着から少し後に板（ui/raid-end-panel。v0.10.1 S1b から結果の画面）。
+// 一時停止は Raid を止める＝systems/pause-control）・キーボード（PC の試し。Tab で［切替］）・ピンチ。夜の終わりは計器が引っ込み、カメラが旗艦へ寄り（ui/raid-end-camera）、少し後に結果の画面（ui/raid-end-panel）。
 // 入力は共有の InputState に書くだけ（世界へ渡すのは systems/raid-battle）。§7: 物は create で作り、update は値が変わった時だけ書く。
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, REGISTRY_KEY_DATA, REGISTRY_KEY_INPUT, RENDER_SCALE, SCENE_KEYS } from '../config/game-config';
@@ -128,14 +128,7 @@ export class RaidHudScene extends Phaser.Scene {
       this.markers?.refresh(news.aimOn && news.aimX === b.w.ships[RAID_FLAGSHIP]!.state.x ? news.runLeftS : NaN);
       return;
     }
-    if (Number.isNaN(this.endSeenMs)) {
-      this.endSeenMs = now;
-      this.markers?.hide();
-      hud.leave(); // 計器はすっと引っ込み、終わった戦闘だけが残る
-      const flag = b.w.ships[RAID_FLAGSHIP]!;
-      const lost = raidEndShown(b.w) === RAID_END_WIPED;
-      this.endCamera = new RaidEndCamera(this.scene.get(SCENE_KEYS.raid), this.raidInput, b.anchor, lost ? b.anchor : flag.state, lost ? 0 : flag.kit.lengthM * flag.kit.hitScale);
-    }
+    if (Number.isNaN(this.endSeenMs)) this.endBattle(now);
     if (this.endPanel) this.endPanel.update(delta);
     else if (now >= this.endSeenMs + RAID_END_PANEL_DELAY_MS) this.openEndPanel();
   }
@@ -148,6 +141,17 @@ export class RaidHudScene extends Phaser.Scene {
     const x = seaX(v, GAME_WIDTH, s.state.x);
     const y = seaY(v, s.state.y);
     return x > 0 && x < GAME_WIDTH && y > 0 && y < GAME_HEIGHT;
+  }
+
+  /** 決着を見た最初のフレーム: 計器はすっと引っ込み、カメラが旗艦（全滅の夜は自分の艇が沈んだ所）を右上へ寄せる＝終わった戦闘だけが残る */
+  private endBattle(now: number): void {
+    this.endSeenMs = now;
+    this.markers?.hide();
+    this.hud!.leave();
+    const { anchor, w } = this.battle;
+    const flag = w.ships[RAID_FLAGSHIP]!;
+    const lost = raidEndShown(w) === RAID_END_WIPED;
+    this.endCamera = new RaidEndCamera(this.scene.get(SCENE_KEYS.raid), this.raidInput, anchor, lost ? anchor : flag.state, lost ? 0 : flag.kit.lengthM * flag.kit.hitScale);
   }
 
   /** 夜の終わりの板（決着から RAID_END_PANEL_DELAY_MS 後に 1 回だけ作る。v0.10.1 S1b から結果の画面＝面の進みの行と「編成へ」「もう一度」「次の面へ」）。端の印は隠す */

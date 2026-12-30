@@ -4,7 +4,7 @@
 // ボタンは RESULT_INPUT_DELAY_MS（0.7 秒）から効く＝戦っていた指の押しで進まない。現れた後の毎フレームの仕事は無い（印の帯は 1 回の描画）。
 import Phaser from 'phaser';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE } from '../config/game-config';
-import { RAID_END_DIM as DIM, RAID_END_IN as IN, RAID_END_LOSS as LOSS, RAID_END_UI as U, raidEndButtonX } from '../config/raid-end-config';
+import { RAID_END_DIM as DIM, RAID_END_ICON_W, RAID_END_IN as IN, RAID_END_LOSS as LOSS, RAID_END_UI as U, raidEndButtonX } from '../config/raid-end-config';
 import { RAID_NEXT_JA, RAID_RETRY_JA, RAID_TO_MENU_JA } from '../config/raid-hud-config';
 import { RESULT_COL as K } from '../config/result-layout-config';
 import { SCREEN_BLEED } from '../config/screen-bleed';
@@ -68,7 +68,8 @@ export class RaidEndPanel {
     this.buttons[2]!.setEnabled(open);
     for (const b of this.buttons) b.setAlpha(0);
     let below = 0;
-    this.jobs = [() => (below = this.head()), () => this.facts(below), () => this.strip(), () => this.measure.destroy()];
+    let rest: (() => void) | null = null;
+    this.jobs = [() => (below = this.head()), () => this.facts(below), () => (rest = this.strip()), () => rest!(), () => this.measure.destroy()];
   }
 
   /** 毎フレーム（現れ終わるまで）: 次の組を 1 つ作り、ボタンの濃さを進める */
@@ -160,8 +161,8 @@ export class RaidEndPanel {
     });
   }
 
-  /** 数の帯: 升 4 つ（題・数/分母・注・目盛りの帯）と、右端のストアの点 */
-  private strip(): void {
+  /** 数の帯: 升 4 つ（題・数/分母・注・目盛りの帯）と、右端のストアの点。戻りは残り半分の仕事（字は重いので 2 コマに分ける。現れる組は同じ） */
+  private strip(): () => void {
     const { doc: d, win } = this;
     const g = this.group(IN.strip);
     const lay = raidEndStrip(GAME_WIDTH, d, this.measure.m);
@@ -173,14 +174,17 @@ export class RaidEndPanel {
       else s.fillStyle(0x8fc8ff, 0.1);
       s.fillRect(lay.total.x, y + 1, lay.total.w - 1, U.STRIP_H - 2);
     }
-    lay.cells.forEach((c, i) => {
-      if (i > 0) s.fillStyle(0x8fc8ff, 0.2).fillRect(c.x, y + 16, 1.5, U.STRIP_H - 32);
-      this.tile(g, d.tiles[i]!, c, i);
-    });
-    if (lay.total) this.total(g, lay.total, d.store!);
+    for (const c of lay.cells.slice(1)) s.fillStyle(0x8fc8ff, 0.2).fillRect(c.x, y + 16, 1.5, U.STRIP_H - 32);
+    const tile = (i: number): void => this.tile(g, d.tiles[i]!, lay.cells[i]!, i);
+    tile(0);
+    tile(1);
     this.marks = new HudLayer(this.scene, DEPTH.hud + 1.1);
-    const flag = this.w.ships[RAID_FLAGSHIP]!;
-    this.marks.add(new RaidEndMarks({ doc: d, lay, flag: RAID_CLASS_TARGET[flag.kit.classCode] ?? 0, sunk: win, with: g }));
+    this.marks.add(new RaidEndMarks({ doc: d, lay, flag: RAID_CLASS_TARGET[this.w.ships[RAID_FLAGSHIP]!.kit.classCode] ?? 0, sunk: win, with: g }));
+    return () => {
+      tile(2);
+      tile(3);
+      if (lay.total) this.total(g, lay.total, d.store!);
+    };
   }
 
   private tile(g: ResultGroup, q: RaidEndTile, c: RaidEndCell, i: number): void {
@@ -190,7 +194,7 @@ export class RaidEndPanel {
     const px = i === 0 ? U.HERO_PX : U.NUM_PX;
     const nil = q.value === '0';
     const gold = i === 0 && this.win;
-    addResultText(g, x, U.STRIP_Y + U.LABEL_DY, q.label, U.LABEL_PX, '#cfe0f0', { maxW: w - U.ICON_W + 8 });
+    addResultText(g, x, U.STRIP_Y + U.LABEL_DY, q.label, U.LABEL_PX, '#cfe0f0', { maxW: w - RAID_END_ICON_W[i]! + 8 });
     addResultText(g, x, base - px * 0.87, q.value, px, nil ? K.soft : gold ? '#ffe2ae' : '#ffffff', { bold: true, a: nil ? 0.75 : 1 });
     const nx = x + this.measure.m(q.value, px, true) + 5;
     const of = raidEndOf(q);
