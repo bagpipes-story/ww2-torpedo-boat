@@ -4,10 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { RAID_END_UI, raidEndButtonX, raidEndCellW } from '../src/config/raid-end-config';
 import { RAID_EV_FLAG_CALL, RAID_EV_SONAR, RAID_EV_STAR } from '../src/core/raid-events';
 import { RAID_TIER_AV, RAID_TIER_CA } from '../src/core/raid-refit';
-import { RAID_FLAGSHIP } from '../src/core/raid-types';
+import { RAID_END_DAWN, RAID_END_SPENT, RAID_END_WIN, RAID_END_WIPED, RAID_FLAGSHIP } from '../src/core/raid-types';
 import { RAID_TONE_GOOD, raidEndCountsOf, raidEndLinesJa, raidEventJa, raidEventTone, type RaidEndCounts } from '../src/ui/raid-lines';
 import { raidEndLinesEn, raidEventEn } from '../src/ui/raid-lines-en';
-import { raidEndDoc, raidEndNoteRows, type RaidEndTile } from '../src/ui/raid-end-doc';
+import { raidEndDoc, raidEndNoteRows, raidEndShown, type RaidEndTile } from '../src/ui/raid-end-doc';
 import { topLinePx } from './top-line-kit';
 import { textWidthPx } from './pt-ui-kit';
 import { raidSetup } from './raid-kit';
@@ -95,6 +95,13 @@ describe('友軍艦の追加装備の知らせ（上中央 3 行目）', () => {
 });
 
 describe('夜の終わりの文書（ui/raid-end-doc。v0.13.20）: 題と行を切るだけ', () => {
+  it('艇がみな沈んで終わった夜の題は「全滅」（撃ち尽くした・勝ち・夜明けはそのまま）', () => {
+    const w = (end: number, ...afloat: boolean[]): Parameters<typeof raidEndShown>[0] => ({ end, boats: afloat.map((a) => ({ afloat: a })) }) as unknown as Parameters<typeof raidEndShown>[0];
+    expect(raidEndShown(w(RAID_END_SPENT, false, false, false))).toBe(RAID_END_WIPED);
+    expect(raidEndShown(w(RAID_END_SPENT, false, true, false))).toBe(RAID_END_SPENT);
+    expect(raidEndShown(w(RAID_END_WIN, false, false))).toBe(RAID_END_WIN);
+    expect(raidEndShown(w(RAID_END_DAWN, false, false))).toBe(RAID_END_DAWN);
+  });
   const FULL: RaidEndCounts = { ...OLD, flagHits: 21, flagWarhead: 3, flagGun: 12, sonarTurns: 5, starShells: 6, flagCalls: 2, air: { flares: 4, bombs: 7, bombHits: 1, downed: 5, byShips: 3 } };
   const cases: [string, string[], boolean, boolean][] = [
     ['勝利 — 旗艦を撃沈', ['15 面が開いた', 'ストア +1,530（計 12,345 点）', ...raidEndLinesJa(FULL)], true, true],

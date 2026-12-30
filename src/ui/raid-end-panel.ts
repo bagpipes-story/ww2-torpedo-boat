@@ -16,7 +16,7 @@ import { RAID_END_WIN, type RaidWorld } from '../core/raid-types';
 import { RAID_END_EN } from '../i18n/en/raid';
 import { isEn, pick } from '../i18n/lang';
 import { MenuButton } from './menu-ui';
-import { raidEndDoc, raidEndNoteRows, type RaidEndDoc, type RaidEndTile } from './raid-end-doc';
+import { raidEndDoc, raidEndNoteRows, raidEndShown, type RaidEndDoc, type RaidEndTile } from './raid-end-doc';
 import { raidEndPanelLines, raidEndTitleJa } from './raid-lines';
 import { raidEndPanelLinesEn, raidEndTitleEn, raidStageNameEn } from './raid-lines-en';
 import { addResultGroup, addResultShapes, addResultText, box, type ResultGroup } from './result-kit';
@@ -41,7 +41,7 @@ export class RaidEndPanel {
   constructor(private readonly scene: Phaser.Scene, w: RaidWorld, stageNameJa: string, note: RaidEndNote | null, store: RaidStoreNote | null, on: RaidEndActions) {
     const lines = isEn() ? raidEndPanelLinesEn(w, raidStageNameEn(w.setup.rules, w.setup.stage.n), note, store) : raidEndPanelLines(w, stageNameJa, note, store);
     this.win = w.end === RAID_END_WIN;
-    this.doc = raidEndDoc(isEn() ? raidEndTitleEn(w.end, w.magazineBoom) : raidEndTitleJa(w.end, w.magazineBoom), lines, note !== null, store !== null);
+    this.doc = raidEndDoc((isEn() ? raidEndTitleEn : raidEndTitleJa)(raidEndShown(w), w.magazineBoom), lines, note !== null, store !== null);
     this.dim();
     this.head();
     this.strip();

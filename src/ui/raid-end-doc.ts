@@ -1,6 +1,10 @@
 // 殴り込みの夜の終わりの文書（v0.13.20。純粋・Phaser なし。tests/raid-end-doc）: 題と行（ui/raid-lines の raidEndTitle・raidEndPanelLines。日本語も英語も）を、区切りの所で「切るだけ」＝字は足さない・落とさない
 // （任務の結果の ui/result-doc と同じ考え）。題 → 大きい語と理由、最後の行 → 上の 1 行（面・方針・秒）、数の行の先頭 → 升、残り → 左の列の行。
+import { RAID_END_SPENT, RAID_END_WIPED, type RaidWorld } from '../core/raid-types';
 import { textEm } from './line-split';
+
+/** 題に使う決着: 艇がみな沈んで終わった夜は「全滅」（最後の艇が沈んだその瞬間は、世界の決着の番号がまだ「撃ち尽くした」の事がある。世界の値は変えない） */
+export const raidEndShown = (w: Pick<RaidWorld, 'end' | 'boats'>): number => (w.end === RAID_END_SPENT && w.boats.every((b) => !b.afloat) ? RAID_END_WIPED : w.end);
 
 /** 数の升: 題・数・分母（無ければ ''）・単位・下の注（括弧の中） */
 export interface RaidEndTile { readonly label: string; readonly value: string; readonly of: string; readonly unit: string; readonly note: string }
