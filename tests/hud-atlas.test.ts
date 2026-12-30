@@ -12,7 +12,7 @@ interface Frame { w: number; h: number; u0: number; v0: number; u1: number; v1: 
 interface Atlas { canvas: { width: number; height: number }; frames: ReadonlyMap<string, Frame> }
 const at = (...p: string[]): string => ['..', 'src', ...p].join('/');
 const { hudAtlasWork } = (await import(/* @vite-ignore */ at('assets', 'hud-atlas-build'))) as { hudAtlasWork(k: number): Generator<void, Atlas> };
-const art = (await import(/* @vite-ignore */ at('assets', 'hud-atlas'))) as { hasHudArt(): boolean; hudArtWork(): Generator<void>; ensureHudAtlas(s: unknown): Atlas };
+const art = (await import(/* @vite-ignore */ at('assets', 'hud-atlas'))) as { hasHudArt(g: unknown): boolean; hudArtWork(g: unknown): Generator<void>; ensureHudAtlas(s: unknown): Atlas };
 const { SIL_OF } = (await import(/* @vite-ignore */ at('assets', 'hud-silhouettes'))) as { SIL_OF: Record<number, string> };
 
 /** 何でも受ける 2D の偽物: 字の幅だけ font の px から */
@@ -94,22 +94,28 @@ describe('部品が引く枠', () => {
 describe('言語を替えた時', () => {
   it('焼いた絵は「まだ無い」に戻り、同じ列の仕事でその言語の字に焼き直す（出撃の始めに 1 回で焼かない）', () => {
     const m = art;
-    const drain = (): void => { for (const _ of m.hudArtWork()) void _; };
-    const scene = { textures: { exists: () => false, addCanvas: () => undefined } };
+    // 絵の棚の偽物: 置いた・外した を数える
+    let shelf: unknown = null;
+    const log: string[] = [];
+    const textures = { exists: () => shelf !== null, get: () => ({ getSourceImage: () => shelf }), addCanvas: (_: string, c: unknown) => { shelf = c; log.push('置く'); }, remove: () => { shelf = null; log.push('外す'); } };
+    const game = { textures };
+    const drain = (): number => { let n = 0; for (const _ of m.hudArtWork(game)) n += _ === undefined ? 1 : 0; return n; };
     drain();
-    expect(m.hasHudArt()).toBe(true);
-    const ja = m.ensureHudAtlas(scene);
+    expect(m.hasHudArt(game)).toBe(true);
+    const ja = m.ensureHudAtlas(game);
+    expect(log).toEqual(['置く']); // GPU へ送るのは裏の列で 1 回だけ。出撃の時は枠の表を返すだけ
     setLang('en');
-    expect(m.hasHudArt()).toBe(false);
+    expect(m.hasHudArt(game)).toBe(false);
     drain();
-    expect(m.hasHudArt()).toBe(true);
-    const en = m.ensureHudAtlas(scene);
+    expect(m.hasHudArt(game)).toBe(true);
+    const en = m.ensureHudAtlas(game);
+    expect(log).toEqual(['置く', '外す', '置く']);
     expect(en).not.toBe(ja);
     expect(en.frames.get('c-seen')!.w).not.toBe(ja.frames.get('c-seen')!.w);
     // 替えた所（選択画面）がすぐ列を動かし直し、列は無くなった束を作り終えるまで続く
     expect(readFileSync('src/scenes/title-scene.ts', 'utf8')).toMatch(/chooseLang\(next\); startFxArt\(this\.game\);/);
     const q = readFileSync('src/assets/fx-art-queue.ts', 'utf8');
-    expect(q).toMatch(/function\* everything\(game: Phaser\.Game\): Generator<void> \{\s+yield\* hudArtWork\(\);/);
+    expect(q).toMatch(/function\* everything\(game: Phaser\.Game\): Generator<void> \{\s+yield\* hudArtWork\(game\);/);
     expect(q).toContain("doneFor === game && missing(game) === undefined");
   });
 });

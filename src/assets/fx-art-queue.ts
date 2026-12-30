@@ -37,7 +37,7 @@ let running: Phaser.Game | null = null;
 export const fxArtStats = { ms: 0, steps: 0, worstMs: 0, ensuredMs: 0 };
 
 function* everything(game: Phaser.Game): Generator<void> {
-  yield* hudArtWork();
+  yield* hudArtWork(game);
   ensureMenuSeaArt(game); // 編成の画面の航跡と探照灯（小さい 2 枚）
   yield;
   while (stepSeaRelief(game)) yield; // 海と艦艇が先（編成の画面とストアも読む。急ぐ画面は自分の分を先に進める＝ここは残りを通るだけ）
