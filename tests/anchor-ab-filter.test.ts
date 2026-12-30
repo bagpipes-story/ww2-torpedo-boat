@@ -74,8 +74,8 @@ describe('us_06 の濾し（scripts/headless/anchor-filter の ANCHOR_FILTER・a
     expect(AB).toContain("import { anchorPair } from './anchor-filter.mjs';");
     expect(AB).toContain("anchorui: process.env.ANCHORUI === '1'");
     expect(AB).toContain('if (c.anchorui) [ra, rb] = await anchorPair(pa, pb, o, c, abRun);');
-    expect(AB).toContain("s.hud = o.s4 ? window.__s4Hud(hl.objects('Hud'), o.s4, frames.length).filter((x) => x.type === 'Text').map((x) => x.text) : hl.texts('Hud');");
-    expect(AB).toContain("hud: o.s4 ? window.__s4Hud(hl.objects('Hud'), o.s4, frames.length) : hl.objects('Hud')");
+    expect(AB).toContain("s.hud = o.s4 ? window.__s4Hud(hl.objects('Hud'), o.s4, frames.length).filter((x) => x.type === 'Text').map((x) => x.text) : o.says ? hl.says() : hl.texts('Hud');");
+    expect(AB).toContain("hud: o.s4 ? window.__s4Hud(hl.objects('Hud'), o.s4, frames.length) : o.says ? hl.says() : hl.objects('Hud')");
     expect(SRC).toContain('const rb = await pb.page.evaluate(abRun, { ...o, s4: { ...f, source: true, marks: {}, inject: false } });');
     expect(SRC).toContain('const ra = await pa.page.evaluate(abRun, { ...o, s4: { ...f, source: false, marks: rb.marks, inject: c.filtertest === true } });');
     expect(SRC).toContain('c.masked = Object.keys(rb.marks).length;');
