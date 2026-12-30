@@ -1,7 +1,7 @@
 // 戦闘の画面の組み立て（v0.13.20。「夜の計器」）: 任務（scenes/hud-scene）と殴り込み（scenes/raid-hud-scene）が同じ計器を使う。中身の値は core/hud-view に場面が書き、ここは作る・並べる・時計を進めるだけ。
 // 左の親指＝舵輪と窓、右の親指＝魚雷・機銃・技能、下の真ん中＝いま大事な 1 つの知らせ、左上＝艇の帯、画面の縁＝方向の印。絵は 1 枚の層（systems/hud-layer）、字は知らせと命中の印だけが Text。
 import type Phaser from 'phaser';
-import { DIAL_X, DIAL_Y, LAMP, PAD_CALL, PAD_FAN, PAD_GUN, PAD_SKILL, PAD_TORPEDO, STATE_TAB, STRIP } from '../config/hud-dial-config';
+import { BADGE, DIAL_X, DIAL_Y, LAMP, PAD_CALL, PAD_FAN, PAD_GUN, PAD_SKILL, PAD_TORPEDO, STATE_TAB, STRIP } from '../config/hud-dial-config';
 import { CONTROL_TOGGLE_PAUSE_X, CONTROL_TOGGLE_PAUSE_Y } from '../config/control-toggle-config';
 import { DEPTH, GAME_WIDTH } from '../config/game-config';
 import { REGISTRY_KEY_AIM } from '../core/aim-view';
@@ -61,6 +61,8 @@ export class BattleHud {
   /** ［任務］の行の真ん中と半分の幅（端の印が避ける。無ければ 0） */
   taskX = 0;
   taskHalfW = 0;
+  /** 帯の下の小さい札（史実・カスタム）の幅。無ければ 0 */
+  badgeW = 0;
 
   constructor(private readonly scene: Phaser.Scene, private readonly input: InputState, o: BattleHudOptions) {
     const layer = (this.layer = new HudLayer(scene, DEPTH.hud - 1));
@@ -97,6 +99,7 @@ export class BattleHud {
     this.host.goHome = this.view.goHome;
     f.begin();
     f.keep(0, 0, this.strip.signsRight + 6, STRIP.y + STRIP.h + 4);
+    if (this.badgeW > 0) f.keep(0, BADGE.y - 12, BADGE.x + this.badgeW, BADGE.y + 12);
     f.keep(0, CONTROL_TOGGLE_PAUSE_Y - 106, CONTROL_TOGGLE_PAUSE_X + 100, CONTROL_TOGGLE_PAUSE_Y + 106);
     f.keep(0, DIAL_Y - 146, DIAL_X + 146, 720);
     f.keep(DIAL_X, 556, 508, 720);

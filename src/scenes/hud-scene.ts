@@ -151,7 +151,7 @@ export class HudScene extends Phaser.Scene {
     if (t.evac.enabled) this.evacText = this.add.text(GAME_WIDTH / 2, objective ? 50 : 22, '', hudMarkStyle(20, '#c4d2d6')).setOrigin(0.5, 0).setDepth(DEPTH.hud);
     // 史実モードとカスタムの印（v0.5.2・v0.9.0）: 左上の帯のすぐ下に小さく。固定文字列なので 1 回だけ描く（§7）
     const badge = this.historical ? (this.sortie?.custom ? pick(HUD_HIST_CUSTOM_BADGE_JA, HUD_BADGE_EN.histCustom) : pick(HUD_HIST_BADGE_JA, HUD_BADGE_EN.hist)) : this.sortie?.custom ? pick(HUD_CUSTOM_BADGE_JA, HUD_BADGE_EN.custom) : '';
-    if (badge !== '') this.add.text(BADGE.x, BADGE.y, badge, hudMarkStyle(BADGE.px, this.historical ? HUD_COLOR_KPI : HOME_COLOR_TEXT)).setOrigin(0, 0.5).setAlpha(0.85).setDepth(DEPTH.hud);
+    if (badge !== '') this.hud.badgeW = this.add.text(BADGE.x, BADGE.y, badge, hudMarkStyle(BADGE.px, this.historical ? HUD_COLOR_KPI : HOME_COLOR_TEXT)).setOrigin(0, 0.5).setAlpha(0.85).setDepth(DEPTH.hud).width;
     this.markers = new HudMarkers(this, mission, t); // 画面外の印（計器の後に作る＝層と置き場を借りる）
     this.dawnBanner = this.hud.layer.add(new DawnBanner(this, this.hud.layer.pen, t.dawn.reached, t.evac.annSeq));
     this.keyboard = new KeyboardInput(this, input, t.evac.enabled); // Tab の［切替］は空襲下の退避の任務だけ（v0.6.11 S8）

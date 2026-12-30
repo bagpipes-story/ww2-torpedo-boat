@@ -5,8 +5,10 @@
 /** する事の語（日本語・英語）。先に見つけた物でなく、これを含む一番短い切れ端 */
 const ACT_JA = /転舵|減速|止まれ|待て|離れろ|逃げ|急げ|落とせ|撃ち返せ|識別せよ|寄れ|向けよ|かわせ|外へ|隠れ|保て|進め|帰投せよ|通れ|下で|kt 以下|以内/;
 const ACT_EN = /\b(turn|slow|stop|hold|leave|go home|show id|drop|smoke|return home|keep|stay|fight)\b/i;
-/** 大きい一言の長さの限り（字。これより長い切れ端は大きくしない） */
+/** 大きい一言の長さの限り（字。これより長い切れ端は大きくしない。英語は字が半分の幅） */
 const HEAD_MAX = 15;
+const HEAD_MAX_EN = 24;
+const fits = (s: string): boolean => s.length <= (/[\u3040-\u9fff]/.test(s) ? HEAD_MAX : HEAD_MAX_EN);
 
 export interface SplitLine {
   head: string;
@@ -41,7 +43,7 @@ function cutNote(s: string): string[] {
 function shortest(p: readonly string[], ok: (s: string) => boolean): number {
   let k = -1;
   p.forEach((s, i) => {
-    if (s.length <= HEAD_MAX && ok(s) && (k < 0 || s.length < p[k]!.length)) k = i;
+    if (fits(s) && ok(s) && (k < 0 || s.length < p[k]!.length)) k = i;
   });
   return k;
 }

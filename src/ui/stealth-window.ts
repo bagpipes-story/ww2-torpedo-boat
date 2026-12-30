@@ -10,9 +10,9 @@ import type { HudDrawable } from '../systems/hud-layer';
 import type { HudPen } from '../systems/hud-pen';
 
 const NUM_X = 370;
-const CAP_A = 573;
-const ROW_A = 598;
-const ROW_B = 641;
+const CAP_A = 575;
+const ROW_A = 600;
+const ROW_B = 642;
 
 export class StealthWindow implements HudDrawable {
   private readonly plate: HudFrame;
@@ -60,7 +60,7 @@ export class StealthWindow implements HudDrawable {
     if (this.tab01 > 0) this.tab(p);
     if (hot) p.img(this.top, STEALTH_WINDOW.x, STEALTH_WINDOW.y, INK_RED_DEEP, 0.72 + 0.18 * Math.sin(this.t * 6));
     else if (s === STEALTH_NEAR) p.img(this.top, STEALTH_WINDOW.x, STEALTH_WINDOW.y, INK_AMBER, 0.2);
-    p.bar(306, 618, 188, 1.2, 0x5d7f9e, 0.55);
+    p.bar(306, 619, 188, 1.2, 0x5d7f9e, 0.55);
     this.range(p, s, hot);
     this.speed(p);
   }
@@ -94,9 +94,10 @@ export class StealthWindow implements HudDrawable {
     const { v } = this;
     const ink = v.band <= 1 ? INK_LUME : v.band === 2 ? INK_AMBER : INK_ORANGE;
     const word = this.bands[v.band]!;
-    p.img(word, 332, ROW_B, ink, 1);
+    const wx = Math.max(332, 290 + word.w / 2); // 長い英語の語は窓の左の縁から
+    p.img(word, wx, ROW_B, ink, 1);
     const over = !Number.isNaN(v.limitKt) && v.speedKt > v.limitKt;
-    const r = p.num(NUM_L, Math.max(0, Math.round(v.speedKt)), NUM_X + 2, ROW_B, over ? INK_RED : INK_IVORY);
+    const r = p.num(NUM_L, Math.max(0, Math.round(v.speedKt)), Math.max(NUM_X + 2, wx + word.w / 2 + 4), ROW_B, over ? INK_RED : INK_IVORY);
     p.img(this.kt, r + this.kt.w / 2 + 1, ROW_B + 4, INK_LUME, 0.72);
   }
 
@@ -107,10 +108,10 @@ export class StealthWindow implements HudDrawable {
     const smoke = s === STEALTH_SMOKE;
     const word = s === STEALTH_LIT ? this.words.lit : s === STEALTH_FLARE ? this.words.flare : smoke ? this.words.hidden : this.words.seen;
     const icon = s === STEALTH_LIT ? this.eyes.beam : s === STEALTH_FLARE ? this.eyes.flare : null;
-    const w = STATE_TAB.x1 - STATE_TAB.x0;
+    const iw = icon ? 38 : 0;
+    const w = Math.max(STATE_TAB.x1 - STATE_TAB.x0, iw + word.w + 24);
     const y = STATE_TAB.y + (1 - k) * 16;
     p.plate(this.solid, STATE_TAB.x0, y - STATE_TAB.h / 2, w, STATE_TAB.h, smoke ? 0x3a4a58 : INK_RED_DEEP, 0.96 * k);
-    const iw = icon ? 38 : 0;
     const x = STATE_TAB.x0 + (w - iw - word.w) / 2;
     if (icon) p.img(icon, x + 17, y, INK_WHITE, k, 0.66);
     p.img(word, x + iw + word.w / 2, y, INK_WHITE, k);
