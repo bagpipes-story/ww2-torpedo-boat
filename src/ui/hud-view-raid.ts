@@ -1,5 +1,5 @@
 // 殴り込みの世界（core/raid-types の RaidWorld）→ 計器の値（v0.13.20。core/hud-view）。乗っている隊の隊長艇の舵輪・船体・火・煙幕、見つかり方（隊が見つかっている・照らされている）、
-// 見つかる距離（一番近い敵の艦が隊長艇を見つける距離＝世界と同じ式）、旗艦の命中。敵の艦はどれも見えている戦い（殴り込みの決め）なので、近さは一番近い艦で決める。読むだけ・確保しない。
+// 見つかる距離（一番近い敵の艦が隊長艇を見つける距離＝世界と同じ式。機銃の閃光の間と、レーダーの見張り艦が浮いている面ではその距離まで広がる）、旗艦の命中。敵の艦はどれも見えている戦い（殴り込みの決め）なので、近さは一番近い艦で決める。読むだけ・確保しない。
 import { bearingDeg } from '../core/hud-telemetry';
 import {
   CLOCK_DAWN, STEALTH_CLEAR, STEALTH_FLARE, STEALTH_LIT, STEALTH_NEAR, STEALTH_NEAR_RATIO, STEALTH_SAFE, STEALTH_SEEN, STEALTH_SMOKE, SWITCH_AUTO, SWITCH_NONE, TALLY_ESCORTS, TALLY_NONE, type HudView,
@@ -111,8 +111,17 @@ function look(v: HudView, w: RaidWorld, lead: RaidBoat): void {
     v.detectM = 0;
     return;
   }
-  v.detectM = base * vis.moonFactor * vis.detectionMultiplier * w.setup.stage.detectionMultiplier * speedFactorForBand(lead.band, vis.speedFactor);
+  const sg = w.setup.stage;
+  v.detectM = base * vis.moonFactor * vis.detectionMultiplier * sg.detectionMultiplier * speedFactorForBand(lead.band, vis.speedFactor);
+  if (lead.flashLeftS > 0) v.detectM = Math.max(v.detectM, w.setup.rules.doctrines.decoy.flashRevealM);
+  let near = best < (v.detectM * STEALTH_NEAR_RATIO) ** 2;
+  const picket = sg.radarShip < 0 ? null : w.ships[sg.radarShip]!;
+  if (picket !== null && !picket.sinking) {
+    // レーダーに映れば、速さにも煙幕にも依らず全部の艦に見える（core/raid-enemy の radarSeen）
+    v.detectM = Math.max(v.detectM, sg.radarRangeM);
+    if ((picket.state.x - lead.state.x) ** 2 + (picket.state.y - lead.state.y) ** 2 < (sg.radarRangeM * STEALTH_NEAR_RATIO) ** 2) near = true;
+  }
   v.hold01 = Math.min(1, hold / vis.detectHoldS);
   const flare = w.air !== null && w.air.lit[lead.unit] === 1;
-  v.stealth = lead.lit ? STEALTH_LIT : flare ? STEALTH_FLARE : hold > 0 ? STEALTH_SEEN : w.squads[lead.squad]!.smoke.activeLeftS > 0 ? STEALTH_SMOKE : best < (v.detectM * STEALTH_NEAR_RATIO) ** 2 ? STEALTH_NEAR : STEALTH_SAFE;
+  v.stealth = lead.lit ? STEALTH_LIT : flare ? STEALTH_FLARE : hold > 0 ? STEALTH_SEEN : w.squads[lead.squad]!.smoke.activeLeftS > 0 ? STEALTH_SMOKE : near ? STEALTH_NEAR : STEALTH_SAFE;
 }
