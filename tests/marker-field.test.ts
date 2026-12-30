@@ -100,6 +100,22 @@ describe('置き場', () => {
       expect(f.out.y).toBeLessThanOrEqual(RIM.top + Math.max(...RIM.textDips) + 0.5);
     }
   });
+  it('家が北で自艇が画面の上に寄っていても、帰投の大きい印は［任務］の下・知らせの横に出る（燃料切れ間近に家を見失わせない）', () => {
+    const K = 1.28;
+    const f = new MarkerField(1304, 314, 204);
+    for (const by of [118, 126, 134]) for (const a of [-40, -25, -16, 16, 25, 40]) {
+      const sea = createSeaView();
+      sea.boatX = 652 + Math.sign(a) * 24; // 真北に近い時だけは空かない（知らせの文が距離を持つ）
+      sea.boatY = by;
+      f.begin(sea);
+      f.keep(538, 0, 767, 89); // 燃料少 ・ 帰投せよ
+      f.keep(395, 0, 910, 46); // ［任務］
+      f.keep(f.boatX - 57, by - 57, f.boatX + 57, by + 57);
+      const d = (a * Math.PI) / 180;
+      expect(f.place(f.boatX + Math.sin(d) * 3900, by - Math.cos(d) * 3900, PIN.half * K + 2, PIN.up * K, PIN.down * K, createMarkerSlot()), `${by} ${a}`).toBe(true);
+      expect(Math.sign(f.out.x - f.boatX), `${by} ${a}`).toBe(Math.sign(a));
+    }
+  });
   it('同じ向きに 6 つ重なっても互いに掛からず、入らない物は出さない', () => {
     for (const W of WIDTHS) for (let a = 0; a < 360; a += 10) {
       const f = field(W, 0, 360);
