@@ -3,9 +3,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { gameData } from '../src/config/game-data';
 import { createRaidWorld } from '../src/core/raid-world';
-import { FanChoice } from '../src/systems/fan-choice';
-import { raidSquadShooters } from '../src/systems/raid-shooters';
 import { buildRaidSetup, raidForceOf } from '../src/systems/raid-setup';
+
+// 画面の側の型（window・絵）へつながるので、型の検査（tsconfig.node）に載せずに読む
+const load = async (m: string): Promise<Record<string, unknown>> => (await import(/* @vite-ignore */ ['..', 'src', 'systems', m].join('/'))) as Record<string, unknown>;
+const { FanChoice } = (await load('fan-choice')) as unknown as { FanChoice: new (scene: unknown, spread: unknown, deg: number, choices: readonly number[]) => { readonly index: number; next(): void } };
+const { raidSquadShooters } = (await load('raid-shooters')) as unknown as { raidSquadShooters(b: unknown, armed?: boolean): () => readonly unknown[] };
 
 const KEY = 'night-hunters.salvo-spacing-deg';
 const store = new Map<string, string>();
@@ -16,7 +19,7 @@ const scene = () => {
 };
 const make = (s = scene()) => {
   const spread = { spacingDeg: NaN } as { spacingDeg: number };
-  return { fan: new FanChoice(s as never, spread as never, 3, [2, 3, 5]), spread, s };
+  return { fan: new FanChoice(s, spread, 3, [2, 3, 5]), spread, s };
 };
 
 beforeEach(() => {
@@ -63,8 +66,8 @@ describe('殴り込みで一緒に撃つ艇（systems/raid-shooters）', () => {
   it('乗っている隊の、浮いていて魚雷の残る艇だけ。乗る隊が無ければ空', () => {
     const w = createRaidWorld(buildRaidSetup(gameData, 1), raidForceOf(2, 0, 'assault'), 3);
     const b = { w, boarded: 1 };
-    const armed = raidSquadShooters(b as never);
-    const all = raidSquadShooters(b as never, false);
+    const armed = raidSquadShooters(b);
+    const all = raidSquadShooters(b, false);
     const boats = w.squads[1]!.boats;
     expect(armed()).toEqual(boats.map((x) => x.state));
     boats[0]!.torpedoesLeft = 0;
