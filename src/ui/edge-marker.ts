@@ -43,6 +43,8 @@ export interface EdgeMarkerOptions {
 export const HIDE_MARGIN = 40;
 /** 出ている印は、物が境からこれだけ内へ入るまで残す（論理 px） */
 const HIDE_KEEP = 36;
+/** 出し始め（任務の頭はカメラがまだ動いている）と、空いた所が無くて譲った後に待つ秒（印どうしが 1 つの所を取り合って点滅しない） */
+const REST = { start: 0.5, room: 0.7 } as const;
 /** 出る・消える速さと、場所へ寄る速さ（1 秒あたり） */
 const FADE = 13;
 const EASE = 20;
@@ -72,6 +74,8 @@ export class EdgeMarker implements HudDrawable {
   /** 形の代わりの番号（−1 は形） */
   private num: number;
   private movedT = 0;
+  /** この時計までは出さない（REST） */
+  private backT: number = REST.start;
   private mx = 0;
   private my = 0;
   private deg = 0;
@@ -143,8 +147,10 @@ export class EdgeMarker implements HudDrawable {
       const text = this.showM ? PIN.down : PIN.downBare;
       if (!host.field.place(cx + sx, cy + sy, half, (this.over ? Math.max(PIN.up, text) : PIN.up) * k, (this.over ? PIN.downBare + 6 : text) * k, this.slot)) {
         this.visible = false; // 空いた所が無い: 向きは舵輪の縁に出ている
+        this.backT = host.t + REST.room;
         return;
       }
+      if (!this.visible && host.t < this.backT) return;
       const nx = host.field.out.x;
       const ny = host.field.out.y;
       const gap = Math.abs(nx - this.mx) + Math.abs(ny - this.my);

@@ -73,4 +73,33 @@ describe('写しはカメラの本当の真ん中から（v0.13.20）', () => {
     m.refresh(0, edge(355), true, cam);
     expect(m.visible).toBe(false); // 内から戻る時は境まで出さない
   });
+  it('空いた所が 1 フレームおきに在ったり無かったりしても点滅しない（譲ったら 0.7 秒は戻らない）・任務の頭の 0.5 秒は出さない', async () => {
+    const { EdgeMarker } = (await import(/* @vite-ignore */ ['..', 'src', 'ui', 'edge-marker'].join('/'))) as { EdgeMarker: new (scene: unknown, o: unknown) => Marker };
+    const { setMarkerHost } = (await import(/* @vite-ignore */ ['..', 'src', 'ui', 'marker-host'].join('/'))) as { setMarkerHost(scene: unknown, h: unknown): void };
+    let room = true;
+    const host = { t: 0, goHome: false, layer: { pen: { frameOf: () => ({}), unitOf: () => ({}) }, addUnder: () => undefined }, field: { boatX: 652, boatY: 360, out: { x: 900, y: 60 }, place: () => room } };
+    const scene = {};
+    setMarkerHost(scene, host);
+    const m = new EdgeMarker(scene, { textureKey: '', labelPrefix: '', stepM: 100, hideMargin: 0 });
+    const cam = { headingDeg: 0, cameraZoom: 1, view: { mode: 0, dx: 0, dy: 0 } };
+    let flips = 0;
+    let was = false;
+    const run = (secs: number, f: (i: number) => boolean): void => {
+      for (let i = 0; i < Math.round(secs * 60); i++) {
+        host.t += 1 / 60;
+        room = f(i);
+        m.refresh(3000, -900, true, cam);
+        if (m.visible !== was) flips++;
+        was = m.visible;
+      }
+    };
+    run(0.45, () => true);
+    expect(m.visible).toBe(false); // 任務の頭
+    run(0.2, () => true);
+    expect([m.visible, flips]).toEqual([true, 1]);
+    run(3, (i) => i % 2 === 0);
+    expect([m.visible, flips]).toEqual([false, 2]); // 譲ったまま
+    run(1, () => true);
+    expect([m.visible, flips]).toEqual([true, 3]);
+  });
 });
