@@ -2,30 +2,22 @@
 // 秒と相手は「撃った時に目で見えていた艦」だけで決まる（systems/strike-feed）＝不発・外れを早く言わない・見えなくなった艦には出さない。太さは画面の px でそろえる。§7: 1 枚の絵の四角を積むだけ・確保しない。
 import { NUM_L } from '../config/hud-atlas-config';
 import { INK_DIM, INK_GOLD } from '../config/hud-ink-config';
-import type { AimView } from '../core/aim-view';
+import { LOCK_MIN_RANGE_M, reticleLock, type AimView } from '../core/aim-view';
 import type { HudTelemetry } from '../core/hud-telemetry';
 import type { HudView } from '../core/hud-view';
 import type { HudFrame } from '../assets/hud-atlas-build';
-import type { MarkBoat, MarksSource } from './boat-marks';
+import type { MarksSource } from './boat-marks';
 import type { HudPen } from './hud-pen';
 
 /** 線の長さ m・武装の前の 100 m・目盛りの間 m */
 const AIM = { armM: 100, len: 1300, tick: 200, bowM: 14 } as const;
-/** 艇首の線と見越し点の横のずれがこれより小さければ「合った」（m） */
-export const LOCK_M = 34;
 /** 狙った艦の弧: 半径（px。着く頃に縮む）・弧の長さ（度）・秒の字の倍 */
 const RUN = { r: 62, more: 26, arcDeg: 44, numK: 0.92 } as const;
 const D2R = Math.PI / 180;
 
-/** 艇首の線が見越し点を通っているか（武装の前の 100 m の内は「合った」と言わない） */
-export function leadLocked(own: MarkBoat, x: number, y: number): boolean {
-  const dx = x - own.x;
-  const dy = y - own.y;
-  const h = own.headingDeg * D2R;
-  return dx * Math.sin(h) - dy * Math.cos(h) > AIM.armM && Math.abs(dx * Math.cos(h) + dy * Math.sin(h)) < LOCK_M;
-}
-
 export class TorpedoMarks {
+  /** 艇首の線が見越し点に合っている（輪が閉じる・魚雷の盤が金になる。決めは core/aim-view の 1 つ） */
+  private lined = false;
   private lock01 = 0;
   private run01 = 0;
   private rx = 0;
@@ -38,17 +30,21 @@ export class TorpedoMarks {
 
   draw(p: HudPen, v: HudView, aim: AimView | null, px: number, t: number): void {
     if (aim?.on) this.tracks(p, aim, px);
-    const { lead } = this.src;
-    if (lead?.on && v.aboard > 0) this.reticle(p, lead.x, lead.y, v, px);
-    else if (aim) aim.locked = false;
-    if (lead?.on && aim) aim.locked = v.aboard > 0 && v.torpOk && leadLocked(this.src.own, lead.x, lead.y);
+    const { lead, own } = this.src;
+    const on = lead?.on === true;
+    const dx = on ? lead.x - own.x : 0;
+    const dy = on ? lead.y - own.y : 0;
+    this.lined = on && reticleLock(dx, dy, own.headingDeg, this.lined);
+    const lock = this.lined && dx * dx + dy * dy > LOCK_MIN_RANGE_M * LOCK_MIN_RANGE_M;
+    if (aim) aim.lock = lock;
+    if (on && v.aboard > 0) this.reticle(p, lead.x, lead.y, v, px, lock);
     this.countdown(p, this.src.news, px, t);
   }
 
   /** 見越し点の照準の輪: 艇首の線がこの点を通る所まで来たら、開いた目盛りが閉じて明るくなる＝今撃てば当たる向き */
-  private reticle(p: HudPen, x: number, y: number, v: HudView, px: number): void {
+  private reticle(p: HudPen, x: number, y: number, v: HudView, px: number, lock: boolean): void {
     const live = v.aboard > 0 && v.torpOk;
-    const want = live && leadLocked(this.src.own, x, y) ? 1 : 0;
+    const want = live && lock ? 1 : 0;
     this.lock01 += (want - this.lock01) * 0.25;
     const k = this.lock01;
     const a = live ? 0.8 + 0.2 * k : 0.35;
