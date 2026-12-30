@@ -43,12 +43,6 @@ export const LANDING_EVENT_MIN_SHOWN_MS = 2000;
 export const LANDING_SHIP_MARKER_LABEL = '輸送';
 export const LANDING_RUNNER_MARKER_LABEL = '雷撃';
 export const LANDING_CARET_LABEL = '雷撃';
-/**
- * 2 本の印が近いときのずらし px（ui/landing-markers の separateLandingMarker）: 左右の縁では縦に字 4 行ぶん＋8（下にラベルの矢印を上へずらしても、そのラベルが上の矢印のラベルに重ならない）、
- * 上下の縁では横にラベルの幅 112 + 8（同じ側のラベルどうしが重ならない）
- */
-export const LANDING_MARKER_SEP_SIDE_PX = 80;
-export const LANDING_MARKER_SEP_EDGE_PX = 120;
 /** ▼ の中心・「雷撃」の下端の、報告の PT の中心からの上げ（画面の論理 px。世界ではズームで割る＝どのズームでも同じ大きさと間） */
 export const LANDING_CARET_DY_PX = 16;
 export const LANDING_CARET_LABEL_DY_PX = 28;

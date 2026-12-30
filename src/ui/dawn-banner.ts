@@ -55,9 +55,12 @@ export class DawnBanner implements HudDrawable {
     }
   }
 
-  /** 帯が出ている（端の印が避ける） */
-  get on(): boolean {
-    return this.untilMs !== 0;
+  /** 帯の下端（出ていなければ 0）と半分の幅（縁の印と命令の板が避ける） */
+  get bottom(): number {
+    return this.untilMs === 0 ? 0 : LINE_Y[2]! + 16;
+  }
+  get halfW(): number {
+    return Math.max(200, this.texts[0]!.width / 2, this.texts[1]!.width / 2, this.texts[2]!.width / 2) + 14;
   }
 
   /** 毎フレーム: 夜明けに達した最初のフレームで出し、濃さを進める */

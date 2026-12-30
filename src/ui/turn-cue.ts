@@ -3,7 +3,7 @@
 import { AS_T_FALLING, AS_T_RUN } from '../core/air-strike';
 import type { BoatTelemetry } from '../core/boat-telemetry';
 import { TURN_ANY, TURN_LEFT, TURN_NONE, TURN_RIGHT, TURN_TO, type HudView } from '../core/hud-view';
-import { LAMP_ORDER } from './lamp-level';
+import { LINE_ORDER } from './line-level';
 import { turnDegOf, wantsOpposite, wantsTurn } from './line-split';
 
 /** 舵がこれより切れていれば「旋回中」（逆へ） */
@@ -29,7 +29,7 @@ export class TurnCue {
   /** t は任務だけ（殴り込みは null）。rudder は今の舵（右が正） */
   write(v: HudView, t: BoatTelemetry | null, text: string, kind: number, rudder: number): void {
     v.turn = TURN_NONE;
-    if (kind !== LAMP_ORDER) return;
+    if (kind !== LINE_ORDER) return;
     if (text !== this.text) this.read(text);
     if (!this.turn) return;
     if (!Number.isNaN(this.deg)) {

@@ -6,6 +6,8 @@ export interface AimView {
   /** 離せば出る本数と、隣どうしの間隔（度） */
   count: number;
   spacingDeg: number;
+  /** 見越し点（出ている出撃だけ）に艇首の線が合っていて、今撃てる（海の上の照準の輪と同じ決め＝systems/torpedo-marks が書く）。武装の前の 100 m の内は偽 */
+  locked: boolean;
 }
 export const REGISTRY_KEY_AIM = 'hudAimView';
-export const createAimView = (): AimView => ({ on: false, cancelled: false, count: 0, spacingDeg: 0 });
+export const createAimView = (): AimView => ({ on: false, cancelled: false, count: 0, spacingDeg: 0, locked: false });

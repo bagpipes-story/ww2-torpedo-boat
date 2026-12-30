@@ -1,4 +1,4 @@
-// 緑の端の印「レーダー N m」の輝点の選び方と置き方の手直し（v0.8.0 S4。spec-v0800 §4.9・D-R10、brief L27）。純粋な関数（Phaser・DOM を読まない＝tests/radar-marker が読む）。
+// 緑の端の印「レーダー N m」の輝点の選び方（v0.8.0 S4。spec-v0800 §4.9・D-R10）。純粋な関数（Phaser・DOM を読まない＝tests/radar-marker が読む）。
 // 選ぶのは画面の外で、目の届く距離より遠い（d² > 視程²）一番近い輝点だけ（目の内の輝点は赤い「敵 N m」の役＝印を 2 つ出さない。目の絞りはここ＝UI の層。レーダーのテレメトリに視程は無い）。
 // 赤い印の艦（目で見えている最寄りの艦＝t.enemySighted の t.enemyDx・Dy）の今の位置の近く（sameM の内）の輝点も除く（掃引の時の古い輝点がまだ目の外に残る同じ艦）。
 // 画面の内かは ui/edge-marker と同じ写し（カメラの中心は自艇から進行方向に見越しの m 先・ズーム）と ui/edge-marker-screen の markerOnScreen。§7: 確保しない（out に書く）。
@@ -6,7 +6,6 @@ import { VIEW_NORMAL, type CameraView } from '../config/view-config';
 import type { RadarTelemetry } from '../core/boat-telemetry';
 import { degToRad } from '../core/units';
 import { markerOnScreen } from './edge-marker-screen';
-import { EDGE_EPS_PX, type MarkerRect, type MarkerShift } from './marker-separation';
 
 /** 画面の写し（ui/edge-marker の refresh と同じ値: 論理画面の中心・上の余白・左右と下の余白・カメラの見越し m） */
 export interface RadarPickScreen {
@@ -52,15 +51,5 @@ export function pickRadarEdgeBlip(
     out.dy = dy;
     out.d2 = d2;
   }
-  return out;
-}
-
-/**
- * 右の縁に止まった印のずれ（brief L27: ラベル「レーダー 4000 m」は今の印の半幅より広いので、右の縁なら extraPx だけ左へ＝ラベルが右下の兵装のパネルに届かない）。
- * 縁でなければ 0。out に書いて返す（dy はいつも 0）
- */
-export function radarRightEdgeShift(x: number, r: MarkerRect, extraPx: number, out: MarkerShift): MarkerShift {
-  out.dx = Math.abs(x - r.right) < EDGE_EPS_PX ? -extraPx : 0;
-  out.dy = 0;
   return out;
 }

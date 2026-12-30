@@ -11,14 +11,11 @@ export const DIAL_Y = 546;
 export const STEALTH_WINDOW = { x: 376, y: 612, w: 248, h: 104, r: 143, dx: 174 - 376, dy: 546 - 612 } as const;
 /** 見つかった時だけ舵輪の右肩に立つ札（窓の上には置かない＝北東へ全速の時の自艇がそこに来る） */
 export const STATE_TAB = { x0: 162, x1: 338, y: 376, h: 38 } as const;
-/** 下の知らせの窓（任務の今する事・出来事・知らせ）: 下端・左の限り・右の余白・大きい字と小さい字 */
-export const LAMP = { bottom: 690, left: 512, right: 306, h: 60, headPx: 30, restPx: 20, padX: 22 } as const;
 /** 左上の帯 */
 export const STRIP = { x: 20, y: 16, w: 334, h: 74 } as const;
 export const BUILD_LABEL = { x: 24, y: 706, px: 16 } as const;
-/** 上の［任務］の行・命中の印 */
+/** 上の［任務］の行（海の側の寸法は config/hud-sea-config） */
 export const TASK_LINE_Y = 22;
-export const STAMP_Y = 196;
 /** 右の盤: 魚雷・機銃・扇・技能の列（下から詰める）・親指の左上の数字 */
 export const PAD_TORPEDO = { dx: 88, y: 560, r: 64 } as const;
 export const PAD_GUN = { dx: 232, y: 589, r: 56 } as const;

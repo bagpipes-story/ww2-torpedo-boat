@@ -1,0 +1,111 @@
+// 戦闘の画面の「海の側」の組み立て（v0.13.20。ui/battle-hud が 1 つ持つ。任務と殴り込みで同じ物）: 自艇のそばの命令の板・上の 1 行・命中の印・縁の印の置き場。どれも海の上の物の写し（core/sea-view）を読んで互いに重ならない。
+// 1 フレームの順: 命中の印（前の板をよける）→ 上の 1 行 → 板（印・見越し点・敵の船をよける）→ 縁の印の避ける箱。§7: 確保しない。
+import type Phaser from 'phaser';
+import { GAME_WIDTH } from '../config/game-config';
+import { PAD_CALL } from '../config/hud-dial-config';
+import { PIN } from '../config/hud-sea-config';
+import type { HudTelemetry } from '../core/hud-telemetry';
+import { TURN_ANY, TURN_LEFT, TURN_NONE, TURN_RIGHT, TURN_TO, type HudView } from '../core/hud-view';
+import { SEA_FRIEND, pushSeaBox } from '../core/sea-view';
+import { STAMP_EN } from '../i18n/en/stamp';
+import { pick } from '../i18n/lang';
+import type { HudLayer } from '../systems/hud-layer';
+import { seaViewOf } from '../systems/sea-watch';
+import { InfoLine } from './info-line';
+import { MarkerField } from './marker-field';
+import type { MarkerHost } from './marker-host';
+import { OrderPlate } from './order-plate';
+import { Stamp } from './stamp';
+
+/** 見つかった瞬間（命令の板が出ていない時だけ、同じ場所に） */
+export const SPOTTED_JA = '発見された！';
+const SPOTTED_S = 1.2;
+
+/** 知らせの机（ui/mission-desk・ui/raid-desk）の答え */
+export interface DeskAnswer {
+  readonly act: string;
+  readonly why: string;
+  readonly red: boolean;
+  readonly line: string;
+  readonly kind: number;
+  readonly tone: number;
+}
+
+export class SeaSide {
+  readonly plate: OrderPlate;
+  readonly line: InfoLine;
+  readonly stamp: Stamp;
+  readonly field: MarkerField;
+  /** 左上の札の右端・技能の列のいちばん上の盤の y（ui/battle-hud が書く） */
+  cardRight = 350;
+  columnTop = 204;
+  /** ［任務］の行の真ん中と半分の幅（無ければ 0） */
+  taskX = 0;
+  taskHalfW = 0;
+  /** 上の大きい見出し（夜明けの帯。ui/dawn-banner）の下端（出ていなければ 0）と半分の幅 */
+  bannerBottom = 0;
+  bannerHalfW = 0;
+  private spotSeq = -1;
+
+  constructor(private readonly scene: Phaser.Scene, layer: HudLayer, private readonly view: HudView) {
+    const { pen } = layer;
+    this.field = new MarkerField(GAME_WIDTH);
+    this.line = layer.add(new InfoLine(scene, pen));
+    this.plate = layer.add(new OrderPlate(scene, pen));
+    this.stamp = layer.add(new Stamp(pen, () => seaViewOf(scene)));
+  }
+
+  /** 毎フレーム（ui/battle-hud の update の後）。news は命中と撃沈の写し（無ければ null）・dt は実秒 */
+  update(d: DeskAnswer, news: HudTelemetry | null, dt: number, t: number): void {
+    const sea = seaViewOf(this.scene);
+    const { plate, line, stamp, view } = this;
+    plate.t = t;
+    const n = sea ? sea.n : 0;
+    if (sea && plate.shown) pushSeaBox(sea, SEA_FRIEND, plate.midX, plate.midY, plate.halfW, plate.halfH);
+    if (news) stamp.watch(news);
+    stamp.tick(dt);
+    if (sea) sea.n = n;
+    line.hasTask = this.taskHalfW > 0;
+    line.cardRight = this.cardRight;
+    line.update(d.line, d.kind, d.tone, dt);
+    if (sea) {
+      if (this.spotSeq >= 0 && sea.spotSeq !== this.spotSeq && d.act === '') plate.flash(pick(SPOTTED_JA, STAMP_EN.seen), SPOTTED_S);
+      this.spotSeq = sea.spotSeq;
+      if (stamp.shown) pushSeaBox(sea, SEA_FRIEND, stamp.x, stamp.y + 20, stamp.halfW, 56);
+    }
+    plate.update(d.act, d.why, d.red, sea, this.cardRight, Math.max(line.bottom, this.bannerBottom), arrowDeg(view), dt);
+    if (sea) sea.n = n;
+  }
+
+  /** 縁の印を置く前に（場面の印の refresh の前）: 避ける箱を並べる。押す物と札は通り道そのものが外を回る（ui/marker-rim） */
+  begin(host: MarkerHost, calling: boolean): void {
+    const f = this.field;
+    const W = GAME_WIDTH;
+    host.goHome = this.view.goHome;
+    f.reshape(this.cardRight, this.columnTop);
+    const sea = seaViewOf(this.scene);
+    f.begin(sea);
+    const { line, plate, stamp } = this;
+    if (line.shown) f.keep(line.left - 8, 0, line.right + 8, line.bottom + 4);
+    if (this.taskHalfW > 0) f.keep(this.taskX - this.taskHalfW, 0, this.taskX + this.taskHalfW, 46);
+    if (this.bannerBottom > 0) f.keep(W / 2 - this.bannerHalfW, 130, W / 2 + this.bannerHalfW, this.bannerBottom);
+    if (plate.shown) f.keep(plate.midX - plate.halfW - 4, plate.midY - plate.halfH - 4, plate.midX + plate.halfW + 4, plate.midY + plate.halfH + 4);
+    if (stamp.shown) f.keep(stamp.x - stamp.halfW, stamp.y - 44, stamp.x + stamp.halfW, stamp.y + 76);
+    if (calling) f.keep(W - PAD_CALL.dx - 130, PAD_CALL.y - 30, W - PAD_CALL.dx, PAD_CALL.y + 30);
+    // 自艇のまわり（曲がれの矢印・家への山形の間は広く）
+    const own = this.view.turn !== TURN_NONE ? 104 : PIN.half + 30;
+    f.keep(f.boatX - own, f.boatY - own, f.boatX + own, f.boatY + own);
+  }
+
+  destroy(): void {
+    this.line.destroy();
+    this.plate.destroy();
+  }
+}
+
+/** 自艇のそばの矢印の向き（度。無ければ NaN）: 両脇の矢印は艇首の側にある */
+function arrowDeg(v: HudView): number {
+  if (v.turn === TURN_TO) return v.turnDeg;
+  if (v.turn === TURN_ANY) return v.headingDeg;
+  return v.turn === TURN_LEFT ? v.headingDeg - 58 : v.turn === TURN_RIGHT ? v.headingDeg + 58 : NaN;
+}

@@ -1,20 +1,13 @@
-// 画面外の目標（敵の駆逐艦・帰投地点）の方向と距離を画面端に出すマーカー（docs/02 §6.5・§6.7）。
-// v0.3.0 で target-marker を一般化: テクスチャ・ラベルの接頭辞・距離の刻み・ラベルの上下・上端の余白を指定する。
-// §7: 位置は transform だけ動かし、距離テキストは刻みが変わったときだけ setText。
-// v0.6.6（隼艇の矢印）: 任意の矢印の色 tint、出ている間の点（読むだけ）と nudge（縁に沿ってずらす。ui/marker-separation。次の refresh が方位どおりに戻す）。
-// v0.6.6 レビュー ux:ux-1: 任意の hideMargin（「画面の内なら隠す」の余白。ui/edge-marker-screen）と refresh の drawn（目標の絵が出ていなければ画面の内でも縁へ）。省けば今のまま。
-// v0.6.11 S5: setPrefix（ラベルの名を替える。空襲下の退避の「第4隊 N m」「西の壕 N m」＝ui/evac-markers。替えたときだけ次の refresh で組み直す）。呼ばなければ今のまま。
-// v0.6.11 S8b: 任意の labelInset（ラベルを画面の枠の左右の内側この px に収める。左の縁の矢印の下の「西の壕 1200 m」が W 1280 で画面の外へ 4 px 出た）。省けば今のまま。
-// v0.8.5 S5: writeBoxes（矢印とラベルの今の箱。ui/pause-cluster が一時停止の塊を避けるのに読む）。呼ばなければ今のまま。
-// v0.13.18: 全景の間（ui/marker-view の VIEW_PANO）は縁でなく物の所に立てる（矢印が物を指し、字に距離）。その間 isShown は偽＝縁に沿ったずらし（ほかの印・角・一時停止の塊）を受けない。
-// v0.8.5 IP5: setArrowScale（矢印の大きさの倍率。砲台の印が撃った時に膨らむ＝ui/rescue-markers。変わった時だけ setScale）。呼ばなければ今のまま。
-// v0.13.20: 絵は HUD の 1 枚の絵（印の形＝種類ごと・数字）で描き、置き場は ui/marker-field（方向のまま、画面の本当の縁に近い空いた所）。字（Text）は作らない＝名の代わりに形と色。
-// 縁に沿ったずらし（nudge・moveTo）は置き場の規則が引き受けるので何もしない（呼ぶ側の古い規則はそのまま残っている）。
+// 画面の縁の印（docs/02 §6.5・§6.7）: 画面の外の物の向きと距離。v0.13.20 から絵は HUD の 1 枚の絵（丸い台・形＝種類ごと・数字）で描き、置き場は ui/marker-field
+// （自艇から物の方へ伸ばした線が、押す物のすぐ外の通り道に当たる所。空いた所が無ければ出さない）。字（Text）は作らない＝名の代わりに形、数字は印の色（敵の赤・家と味方の青・レーダーの緑）。
+// 目標の点の写しは「自艇＋見越し」を画面の真ん中とみなす（拡大・全景はカメラの本当の真ん中＝ui/marker-view）。全景の間は縁でなく物の所に立てる。
+// 魚雷が走っている間、狙った艦が画面の外なら距離の代わりに着くまでの秒を金で（runS）。砲台は撃った時に矢印が膨らむ（setArrowScale。ui/rescue-markers）。
 import type Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, TEXTURE_KEYS } from '../config/game-config';
 import { VIEW_PIN } from '../config/view-config';
 import { NUM_M, NUM_S } from '../config/hud-atlas-config';
-import { INK_BLUE, INK_IVORY, INK_RED, INK_SAND, INK_WHITE } from '../config/hud-ink-config';
+import { INK_BLUE, INK_GOLD, INK_IVORY, INK_RED, INK_SAND } from '../config/hud-ink-config';
+import { PIN } from '../config/hud-sea-config';
 import type { HudFrame } from '../assets/hud-atlas-build';
 import type { HudDrawable } from '../systems/hud-layer';
 import type { HudPen } from '../systems/hud-pen';
@@ -23,41 +16,36 @@ import { markerOnScreen } from './edge-marker-screen';
 import { createMarkerSlot } from './marker-field';
 import { markerHostOf, type MarkerHost } from './marker-host';
 import { viewIsPano, viewOffX, viewOffY, type MarkerCam } from './marker-view';
-import { edgeLabelBox, type MutableRect } from './pause-cluster';
 
 /** 印の形（assets/hud-icons-signs の名）。色は形でなく ink で */
 export type MarkerSign = 'ship' | 'boat' | 'plane' | 'home' | 'battery' | 'radar' | 'buoy' | 'star' | 'cave' | 'relay' | 'coast' | 'wake';
 
 export interface EdgeMarkerOptions {
+  /** 印の種類（色と形の既定: 赤い三角＝艦・青＝家・砂＝岸） */
   textureKey: string;
   /** 「敵」「帰投」など（v0.13.20 からは出さない。道具が読む名） */
   labelPrefix: string;
-  /** 距離表示の刻み m */
+  /** 距離表示の刻み m と、切り上げるか（帰投地点: 輪の縁までの距離なので、輪の外で 0 m と出さない）。既定は四捨五入 */
   stepM: number;
-  labelAbove: boolean;
-  /** 距離の刻みを切り上げる（帰投地点: 輪の縁までの距離なので、輪の外で 0 m と出さない）。既定は四捨五入 */
   roundUp?: boolean;
-  /** 上端の余白（「画面の内なら隠す」の判定だけに使う） */
-  topMargin: number;
-  color?: string;
-  tint?: number;
   /** 「画面の内なら隠す」の判定の余白 px（全辺。隼艇は 0＝本当の画面の矩形）。省略は 40 */
   hideMargin?: number;
-  labelInset?: number;
   /** 全景の間は出さない（v0.13.18。岸の矢印と、隊の番号がある殴り込みの隊） */
   hideInPano?: boolean;
-  /** 印の形と色（省略は絵の鍵から: 赤い三角＝艦・青＝家・砂＝岸） */
+  /** 印の形と色（省略は種類から） */
   sign?: MarkerSign;
   ink?: number;
-  /** 形の代わりの番号（殴り込みの隊） */
+  /** 形の代わりの番号（殴り込みの隊・jp_03 の狙われた隊） */
   num?: number;
 }
 
-/** 印の大きさ: 台の半径と、箱（真ん中から上・下・左右の最小） */
-const UP = 27;
-const DOWN = 37;
-const HALF_W = 25;
-const HIDE_MARGIN = 40;
+/** 「画面の内なら隠す」の余白（ui/radar-marker も同じ値で輝点を選ぶ） */
+export const HIDE_MARGIN = 40;
+/** 出る・消える・場所を替える速さ（1 フレームの寄り） */
+const FADE = 0.2;
+const EASE = 0.3;
+/** 帰る段の家の印の倍 */
+const LOUD_K = 1.28;
 
 export class EdgeMarker implements HudDrawable {
   private readonly host: MarkerHost | undefined;
@@ -65,19 +53,24 @@ export class EdgeMarker implements HudDrawable {
   private readonly ink: number;
   private readonly isHome: boolean;
   private visible = false;
+  private a = 0;
   /** 全景の間、物の所に立っている */
   private pinned = false;
   private readonly slot = createMarkerSlot();
-  /** 場所を移っている間は薄く（盤の上を横切って見えない） */
+  /** 場所を大きく移る間は薄く（跳んで見えない） */
   private moveA = 1;
+  /** 形の代わりの番号（−1 は形） */
+  private num: number;
   private mx = 0;
   private my = 0;
   private deg = 0;
   private meters = 0;
   private arrowK = 1;
   private highlight: { readonly tint: number; readonly text: string } | null = null;
-  /** 距離を出す（殴り込みは乗り換え先の隊だけ） */
+  /** 距離を出す（殴り込みの隊は番号だけ） */
   showM = true;
+  /** 走っている魚雷がこの艦に着くまでの秒（NaN は無し。画面の外の間は距離の代わりに金で） */
+  runS = NaN;
 
   constructor(scene: Phaser.Scene, private readonly opts: EdgeMarkerOptions) {
     this.host = markerHostOf(scene);
@@ -86,6 +79,7 @@ export class EdgeMarker implements HudDrawable {
     this.ink = opts.ink ?? (home ? INK_BLUE : coast ? INK_SAND : INK_RED);
     const sign: MarkerSign = opts.sign ?? (home ? 'home' : coast ? 'coast' : 'ship');
     this.isHome = sign === 'home';
+    this.num = opts.num ?? -1;
     if (!this.host) return;
     const pen = this.host.layer.pen;
     this.f = { badge: pen.frameOf('badge'), arrow: pen.frameOf('arrow'), sign: pen.frameOf(sign), m: pen.unitOf(NUM_M, 'm'), glow: pen.frameOf('glow') };
@@ -112,6 +106,7 @@ export class EdgeMarker implements HudDrawable {
       this.visible = !this.opts.hideInPano;
       this.mx = cx + sx;
       this.my = cy + sy - VIEW_PIN.gapPx - 24;
+      this.moveA = 1;
       this.deg = 180;
       return;
     }
@@ -120,48 +115,74 @@ export class EdgeMarker implements HudDrawable {
       this.visible = false;
       return;
     }
-    this.deg = radToDeg(Math.atan2(sx, -sy));
-    const k = this.isHome && this.host?.goHome ? 1.3 : 1;
+    const k = this.loud ? LOUD_K : 1;
     const digits = this.meters >= 1000 ? 4 : 3;
-    const halfW = Math.max(HALF_W, this.showM ? (digits * 10.3 + 16) / 2 : 0) * k;
-    const at = this.host ? this.host.field.place(sx, sy, halfW, UP * k, (this.showM ? DOWN : UP) * k, this.slot) : null;
-    const nx = at ? at.x : cx + sx;
-    const ny = at ? at.y : cy + sy;
-    // 置き場が替わった時に跳ばない（出たばかりの印はすぐその場所に）
-    const gap = Math.abs(nx - this.mx) + Math.abs(ny - this.my);
-    const ease = this.visible && gap < 260 ? 0.3 : 1;
-    this.moveA = ease === 1 ? 1 : 1 - 0.7 * Math.min(1, Math.max(0, gap - 14) / 40);
-    this.mx += (nx - this.mx) * ease;
-    this.my += (ny - this.my) * ease;
+    const half = Math.max(PIN.half, this.showM ? (digits * 10.3 + 16) / 2 : 0) * k;
+    const { host } = this;
+    if (host) {
+      const bx = host.field.boatX;
+      const by = host.field.boatY;
+      this.deg = radToDeg(Math.atan2(cx + sx - bx, by - (cy + sy)));
+      if (!host.field.place(cx + sx, cy + sy, half, PIN.up * k, (this.showM ? PIN.down : PIN.downBare) * k, this.slot)) {
+        this.visible = false; // 空いた所が無い: 向きは舵輪の縁に出ている
+        return;
+      }
+      const nx = host.field.out.x;
+      const ny = host.field.out.y;
+      const gap = Math.abs(nx - this.mx) + Math.abs(ny - this.my);
+      const jump = !this.visible || this.a < 0.05 || gap > 200;
+      if (jump) this.a = Math.min(this.a, 0.05); // 遠くへは滑らず、消えて出る
+      this.moveA = jump ? 1 : 1 - 0.6 * Math.min(1, Math.max(0, gap - 16) / 50);
+      this.mx = jump ? nx : this.mx + (nx - this.mx) * EASE;
+      this.my = jump ? ny : this.my + (ny - this.my) * EASE;
+    }
     this.visible = true;
   }
 
+  private get loud(): boolean {
+    return this.isHome && this.host !== undefined && this.host.goHome;
+  }
+
   draw(p: HudPen): void {
-    if (!this.visible || !this.f || !this.host) {
+    if (!this.f || !this.host) return;
+    this.a += ((this.visible ? 1 : 0) - this.a) * FADE;
+    if (!this.visible) {
       this.slot.on = false;
-      return;
+      if (this.a < 0.04) {
+        this.a = 0;
+        return;
+      }
     }
-    p.alpha = this.pinned ? 1 : this.moveA;
-    const { f } = this;
+    p.alpha = this.a * (this.pinned ? 1 : this.moveA);
+    const { f, loud } = this;
     const x = this.mx;
     const y = this.my;
     const ink = this.highlight ? this.highlight.tint : this.ink;
-    const loud = this.isHome && this.host.goHome;
-    const k = loud ? 1.3 : 1;
-    if (loud) p.img(f.glow, x, y, ink, 0.45 + 0.35 * Math.sin(this.host.t * 4.5), 1.5);
+    const k = loud ? LOUD_K : 1;
+    if (loud) p.img(f.glow, x, y, ink, 0.4 + 0.3 * Math.sin(this.host.t * 4.5), 1.4);
     const a = (this.deg * Math.PI) / 180;
     const R = 25 * k * this.arrowK;
     p.img(f.arrow, x + Math.sin(a) * R, y - Math.cos(a) * R, ink, 1, 0.78 * k * this.arrowK, this.deg);
     p.img(f.badge, x, y, ink, 1, k);
-    if (this.opts.num !== undefined) p.num(NUM_M, this.opts.num, x - p.numWidth(NUM_M, this.opts.num) / 2, y, INK_IVORY);
-    else p.img(f.sign, x, y, ink === INK_RED ? 0xffa398 : ink, 1, 0.5 * k);
+    const soft = ink === INK_RED ? 0xffa398 : ink;
+    if (this.num >= 0) p.num(NUM_M, this.num, x - p.numWidth(NUM_M, this.num) / 2, y, soft);
+    else p.img(f.sign, x, y, soft, 1, 0.5 * k);
+    if (!Number.isNaN(this.runS)) {
+      const s = Math.max(1, Math.ceil(this.runS));
+      p.num(NUM_M, s, x - p.numWidth(NUM_M, s) / 2, y + 30 * k, INK_GOLD);
+      return;
+    }
     if (!this.showM) return;
     const size = loud ? NUM_M : NUM_S;
     const w = p.numWidth(size, this.meters) + f.m.w * (loud ? 1 : 0.84);
-    const r = p.num(size, this.meters, x - w / 2, y + 30 * k, loud ? INK_WHITE : INK_IVORY);
-    p.img(f.m, r + f.m.w * 0.42, y + 30 * k + 2, INK_IVORY, 0.8, loud ? 1 : 0.84);
+    const r = p.num(size, this.meters, x - w / 2, y + 30 * k, this.highlight ? INK_IVORY : soft);
+    p.img(f.m, r + f.m.w * 0.42, y + 30 * k + 2, soft, 0.85, loud ? 1 : 0.84);
   }
 
+  /** 番号を替える（jp_03 の狙われた隊） */
+  setNum(n: number): void {
+    this.num = n;
+  }
   setPrefix(prefix: string): void {
     this.opts.labelPrefix = prefix;
   }
@@ -170,25 +191,13 @@ export class EdgeMarker implements HudDrawable {
   get shownY(): number { return this.my; }
   /** 出している距離（道具が読む） */
   get text(): string { return this.visible ? `${this.opts.labelPrefix} ${this.meters} m` : ''; }
-  get labelWidth(): number { return HALF_W * 2; }
 
-  /** 印の今の箱（ui/pause-cluster が読む。置き場が塊を避けるので、いつも掛からない） */
-  writeBoxes(arrow: MutableRect, label: MutableRect): void {
-    edgeLabelBox(this.mx, this.my, false, HALF_W * 2, DOWN, label);
-    edgeLabelBox(this.mx, this.my, true, HALF_W * 2, UP, arrow);
-  }
   setArrowScale(k: number): void {
     this.arrowK = k;
   }
   /** 色をひとときだけ替える（v0.13.9 殴り込みの旗艦の印。null で元の色） */
   setHighlight(color: { readonly tint: number; readonly text: string } | null): void {
     this.highlight = color;
-  }
-  moveTo(_x: number, _y: number): void {
-    // 置き場（ui/marker-field）が重なりを避ける
-  }
-  nudge(_dx: number, _dy: number): void {
-    // 同じ
   }
 
   destroy(): void {

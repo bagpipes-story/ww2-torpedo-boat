@@ -25,7 +25,6 @@ import { isSortie, type Sortie } from '../core/sortie';
 import { sortieGameData } from '../config/custom-loadout';
 import { HUD_CUSTOM_BADGE_JA, HUD_HIST_CUSTOM_BADGE_JA } from '../config/store-layout-config';
 import { HOME_COLOR_TEXT, HUD_COLOR_KPI, HUD_HIST_BADGE_JA, hudMarkStyle } from '../config/ui-config';
-import { TARGET_BARGE } from '../core/hud-telemetry';
 import { EV_TORP_EMPTY } from '../core/arms-cue';
 import { FanChoice } from '../systems/fan-choice';
 import { KeyboardInput } from '../systems/keyboard-input';
@@ -34,17 +33,14 @@ import { PinchZoom } from '../systems/pinch-zoom';
 import { MissionSfx } from '../systems/sfx-mission';
 import { BattleHud } from '../ui/battle-hud';
 import { DebugHud } from '../ui/debug-hud';
-import { evacStatusKey, evacStatusLine } from '../ui/evac-lines';
-import { evacStatusLineEn } from '../ui/evac-lines-en';
 import { HudMarkers } from '../ui/hud-markers';
 import { writeMissionView, type MissionViewSetup } from '../ui/hud-view-mission';
 import { DawnBanner } from '../ui/dawn-banner';
 import { LineBuffer } from '../ui/line-buffer';
-import { MissionLamp } from '../ui/mission-lamp';
+import { MissionDesk } from '../ui/mission-desk';
 import { MissionLine } from '../ui/mission-line';
 import { ObjectiveLine } from '../ui/objective-line';
 import { objectiveSpecOf } from '../ui/objective-specs';
-import { STAMP_HIT, STAMP_KILL, STAMP_SUNK } from '../ui/stamp';
 import { WeaponCue } from '../ui/weapon-cue';
 import type { BoatTelemetry } from '../core/boat-motion';
 import { TrackLog } from '../core/track-log';
@@ -56,14 +52,11 @@ export class HudScene extends Phaser.Scene {
   private debugHud?: DebugHud;
   /** 計器と盤（v0.13.20。ui/battle-hud。殴り込みと同じ物） */
   private hud?: BattleHud;
-  /** 2 行目の文の組み立て（ui/mission-line。字は描かず、下の知らせの窓が置き直す） */
+  /** 2 行目の文の組み立て（ui/mission-line。字は描かない）と、それを命令の板と上の 1 行へ分ける机 */
   private line?: MissionLine;
-  private lamp?: MissionLamp;
+  private desk?: MissionDesk;
   /** 上の任務の行（v0.8.5 IP7。成否の数のある任務だけ。出来事に替えられない） */
   private objectiveLine?: ObjectiveLine;
-  /** 空襲下の退避（jp_03）だけ: 任務の行の下に隊の HP と次の波 */
-  private evacText?: Phaser.GameObjects.Text;
-  private lastEvac = -1;
   /** 画面端の印（敵・帰投・敵機・岸 …。ui/hud-markers） */
   private markers?: HudMarkers;
   private dawnBanner?: DawnBanner; // 夜明けの帯（v0.6.1。夜明けに 1 回だけ。ui/dawn-banner）
@@ -72,8 +65,6 @@ export class HudScene extends Phaser.Scene {
   private keyboard?: KeyboardInput;
   private pinch?: PinchZoom;
   private viewSetup!: MissionViewSetup;
-  private hitSeq = 0;
-  private sinkSeq = 0;
   private sfx?: MissionSfx; // 任務の間の音（v0.7.1 S3。ループ 5 本。テレメトリを読むだけ。一時停止・終わりは自分で Hud の出来事を聞く）
   private telemetry!: BoatTelemetry;
   /** 自艇の航跡（v0.13.12。一時停止の海図だけが読む）と、帰投地点（自艇の位置を出す） */
@@ -145,10 +136,10 @@ export class HudScene extends Phaser.Scene {
     this.hud.window.hideRange = t.evac.enabled;
     const buffer = new LineBuffer();
     this.line = new MissionLine(this, buffer);
-    this.lamp = new MissionLamp(this.hud.lamp, buffer);
+    this.desk = new MissionDesk(buffer);
+    this.hud.sea.stamp.begin(t.hud);
     const objective = objectiveSpecOf(t, mission.convoy?.arrive_quota ?? 0); // 成否の数のある任務だけ（v0.8.5 IP7。沈めて帰る・生きて帰る任務は null）
     if (objective) this.objectiveLine = new ObjectiveLine(this, objective);
-    if (t.evac.enabled) this.evacText = this.add.text(GAME_WIDTH / 2, objective ? 50 : 22, '', hudMarkStyle(20, '#c4d2d6')).setOrigin(0.5, 0).setDepth(DEPTH.hud);
     // 史実モードとカスタムの印（v0.5.2・v0.9.0）: 左上の帯のすぐ下に小さく。固定文字列なので 1 回だけ描く（§7）
     const badge = this.historical ? (this.sortie?.custom ? pick(HUD_HIST_CUSTOM_BADGE_JA, HUD_BADGE_EN.histCustom) : pick(HUD_HIST_BADGE_JA, HUD_BADGE_EN.hist)) : this.sortie?.custom ? pick(HUD_CUSTOM_BADGE_JA, HUD_BADGE_EN.custom) : '';
     if (badge !== '') this.hud.badgeW = this.add.text(BADGE.x, BADGE.y, badge, hudMarkStyle(BADGE.px, this.historical ? HUD_COLOR_KPI : HOME_COLOR_TEXT)).setOrigin(0, 0.5).setAlpha(0.85).setDepth(DEPTH.hud).width;
@@ -157,9 +148,6 @@ export class HudScene extends Phaser.Scene {
     this.keyboard = new KeyboardInput(this, input, t.evac.enabled); // Tab の［切替］は空襲下の退避の任務だけ（v0.6.11 S8）
     // ピンチズーム（右半分、右下の兵装の左端 − 16 より右とボタンの上を除く）。見張りを離した後もその倍率を保つ
     this.pinch = new PinchZoom(this, input, t, data.hitRateModel.world.camera_zoom_min, data.hitRateModel.world.camera_zoom_max);
-    this.hitSeq = t.hud?.hitSeq ?? 0;
-    this.sinkSeq = t.hud?.sinkSeq ?? 0;
-    this.lastEvac = -1;
     this.sfx = new MissionSfx(this.events, getBoatRecord(data, mission.playerBoatId).speed_max_kt);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -171,10 +159,14 @@ export class HudScene extends Phaser.Scene {
       this.debugHud?.destroy();
       this.pinch?.destroy();
       this.hud?.destroy();
-      this.markers = this.dawnBanner = this.objectiveLine = this.cue = this.line = this.lamp = this.debugHud = this.pinch = this.hud = undefined;
-      this.keyboard = this.sfx = this.evacText = undefined;
+      this.markers = this.dawnBanner = this.objectiveLine = this.cue = this.line = this.desk = this.debugHud = this.pinch = this.hud = undefined;
+      this.keyboard = this.sfx = undefined;
     });
   }
+
+  /** 自艇の世界の点（m。帰投地点からの相対で） */
+  private get ownX(): number { return this.home.x - this.telemetry.homeDx; }
+  private get ownY(): number { return this.home.y - this.telemetry.homeDy; }
 
   /** 一時停止の受け口（scripts の道具が hud.pause.open() と呼ぶ） */
   get pause(): PauseControl | undefined {
@@ -193,45 +185,23 @@ export class HudScene extends Phaser.Scene {
     this.keyboard?.update();
     writeMissionView(hud.view, t, this.viewSetup);
     this.line!.refresh(t, now);
-    this.lamp!.update(this.line!.mode, t, hud.view, dt);
-    this.stamps();
+    this.desk!.update(this.line!.mode, t, hud.view, dt);
     hud.update(dt);
+    const { sea } = hud;
     if (this.objectiveLine) {
       this.objectiveLine.leftLimit = hud.strip.right + 18;
       this.objectiveLine.refresh(t);
-      hud.taskX = this.objectiveLine.centerX;
-      hud.taskHalfW = this.objectiveLine.halfW;
+      sea.taskX = this.objectiveLine.centerX;
+      sea.taskHalfW = this.objectiveLine.halfW;
     }
-    if (this.evacText) this.evacStatus();
-    hud.beginMarkers(t);
-    if (this.dawnBanner?.on) hud.host.field.keep(GAME_WIDTH / 2 - 260, 138, GAME_WIDTH / 2 + 260, 292);
-    this.markers?.refresh(t);
-    this.dawnBanner?.refresh(t, now);
-    this.track.push(this.home.x - t.homeDx, this.home.y - t.homeDy);
+    this.dawnBanner!.refresh(t, now);
+    sea.bannerBottom = this.dawnBanner!.bottom;
+    sea.bannerHalfW = this.dawnBanner!.halfW;
+    hud.tellSea(this.desk!, t.hud ?? null, dt);
+    const aim = t.hud !== undefined && t.hud.aimOn;
+    this.markers?.refresh(t, hud.view.goHome, aim ? t.hud!.runLeftS : NaN, aim ? t.hud!.aimX - this.ownX : NaN, aim ? t.hud!.aimY - this.ownY : NaN);
+    this.track.push(this.ownX, this.ownY);
     this.cue?.update(t.arms, now, hud.pads.torpedo?.pressed ?? false);
     this.sfx?.update(t, delta); // 音は最後（HUD の描き換えの後。HUD には触らない）
-  }
-
-  /** 命中と撃沈の印 */
-  private stamps(): void {
-    const h = this.telemetry.hud;
-    if (!h) return;
-    if (h.hitSeq !== this.hitSeq) {
-      this.hitSeq = h.hitSeq;
-      this.hud!.stamp.fire(STAMP_HIT, h.hitKind, h.hitN, h.hitOf);
-    }
-    if (h.sinkSeq !== this.sinkSeq) {
-      this.sinkSeq = h.sinkSeq;
-      this.hud!.stamp.fire(h.sinkKind === TARGET_BARGE ? STAMP_KILL : STAMP_SUNK, h.sinkKind);
-    }
-  }
-
-  private evacStatus(): void {
-    const e = this.telemetry.evac;
-    const all = evacStatusKey(e);
-    const k = all - Math.min(1021, all % 1024); // 次の波の秒は窓が出す（ui/stealth-window）＝HP と「確定・波なし」だけを見る
-    if (k === this.lastEvac) return;
-    this.lastEvac = k;
-    this.evacText!.setText((isEn() ? evacStatusLineEn(e) : evacStatusLine(e)).replace(/ [・·] (次|[Nn]ext).*$/, ''));
   }
 }
