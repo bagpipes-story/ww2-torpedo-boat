@@ -43,6 +43,8 @@ import { RaidShipsView } from '../systems/raid-ships-view';
 import { isRaidStart, raidStartChecked, type RaidStart } from '../systems/raid-start';
 import { recordRaidNight } from '../systems/raid-storage';
 import { recordStoreRaid } from '../systems/store-storage';
+import { BoatMarks } from '../systems/boat-marks';
+import { raidSquadShooters } from '../systems/raid-shooters';
 import { ViewMarks } from '../systems/view-marks';
 import { RaidTorpedoView } from '../systems/raid-torpedo-view';
 
@@ -84,6 +86,7 @@ export class RaidScene extends Phaser.Scene {
   private view!: BattleView;
   private viewMarks?: ViewMarks;
   private leaving = false;
+  private marks?: BoatMarks; // 自艇のまわりの海の上の印（v0.13.20）
 
   constructor() {
     super(SCENE_KEYS.raid);
@@ -151,10 +154,13 @@ export class RaidScene extends Phaser.Scene {
     this.cam.centerY = this.battle.anchor.y;
     this.registry.set(REGISTRY_KEY_RAID, this.battle);
     this.registry.set(REGISTRY_KEY_RAID_CAM, this.cam);
+    this.marks = new BoatMarks(this, { own: this.battle.anchor, shooters: raidSquadShooters(this.battle), ring: true });
     this.scene.launch(SCENE_KEYS.raidHud, s);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scene.stop(SCENE_KEYS.raidHud);
+      this.marks?.destroy();
+      this.marks = undefined;
       this.viewMarks?.destroy();
       this.air?.destroy();
       this.planes?.destroy();
@@ -196,6 +202,7 @@ export class RaidScene extends Phaser.Scene {
     // 決着を見た最初のフレームで面の進みを 1 回だけ記録する（勝てば次の面が開く。結果の板は決着の RAID_END_PANEL_DELAY_MS 後にこれを読む）
     if (b.endNote === null && b.w.end !== RAID_END_NONE) b.endNote = recordRaidNight(this.raidStart.stage, b.w.end === RAID_END_WIN);
     if (b.storeNote === null && b.w.end !== RAID_END_NONE) b.storeNote = recordStoreRaid(this.data0, raidNightCountsOf(b.w));
+    this.marks?.update(realDt);
     this.ships!.update(realDt);
     this.boats!.update(realDt, b.boarded, this.view.zoom);
     this.flag!.update(this.view.zoom);

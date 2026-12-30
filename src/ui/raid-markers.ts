@@ -14,7 +14,7 @@ import {
   HOME_COLOR_TEXT, HOME_MARKER_DISTANCE_STEP_M, HOME_MARKER_TOP_MARGIN, HUD_FONT_MARKER_PX, SPEED_HUD_RIGHT_X, TARGET_MARKER_DISTANCE_STEP_M, TARGET_MARKER_MARGIN,
   TARGET_MARKER_RIGHT_MARGIN, TARGET_MARKER_TOP_MARGIN,
 } from '../config/ui-config';
-import { raidLeaderOf } from '../core/raid-manual';
+import { raidLeaderOf, raidNextSquad } from '../core/raid-manual';
 import { RAID_FLAGSHIP } from '../core/raid-types';
 import type { RaidBattle } from '../systems/raid-battle';
 import { EdgeMarker } from './edge-marker';
@@ -65,9 +65,9 @@ export class RaidMarkers {
   private callUntilS = -Infinity;
 
   constructor(scene: Phaser.Scene, private readonly b: RaidBattle, private readonly cam: RaidMarkerCam) {
-    this.flag = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: isEn() ? RAID_MARK_EN.flagship : '旗艦', stepM: TARGET_MARKER_DISTANCE_STEP_M, labelAbove: false, roundUp: true, topMargin: TARGET_MARKER_TOP_MARGIN, labelInset: HUD_MARGIN });
+    this.flag = new EdgeMarker(scene, { sign: 'star', textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: isEn() ? RAID_MARK_EN.flagship : '旗艦', stepM: TARGET_MARKER_DISTANCE_STEP_M, labelAbove: false, roundUp: true, topMargin: TARGET_MARKER_TOP_MARGIN, labelInset: HUD_MARGIN });
     for (let i = 0; i < b.w.squads.length; i++) {
-      this.squads.push(new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: isEn() ? RAID_MARK_EN.squad(i + 1) : `第${i + 1}隊`, stepM: HOME_MARKER_DISTANCE_STEP_M, labelAbove: true, roundUp: true, topMargin: HOME_MARKER_TOP_MARGIN, color: HOME_COLOR_TEXT, labelInset: HUD_MARGIN, hideInPano: true })); // 全景では隊の番号（systems/raid-boats-view）で足りる
+      this.squads.push(new EdgeMarker(scene, { sign: 'boat', num: i + 1, textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: isEn() ? RAID_MARK_EN.squad(i + 1) : `第${i + 1}隊`, stepM: HOME_MARKER_DISTANCE_STEP_M, labelAbove: true, roundUp: true, topMargin: HOME_MARKER_TOP_MARGIN, color: HOME_COLOR_TEXT, labelInset: HUD_MARGIN, hideInPano: true })); // 全景では隊の番号（systems/raid-boats-view）で足りる
     }
     this.pack = new EdgePack(b.w.squads.length + 1);
     this.packed = new Int16Array(b.w.squads.length + 1);
@@ -99,6 +99,7 @@ export class RaidMarkers {
       this.packed[pack.add(PACK_RECT, this.flag.shownX, this.flag.shownY, RAID_MARKER_PIN_WEIGHT)] = -1;
       labelW = this.flag.labelWidth;
     }
+    const next = raidNextSquad(w, b.boarded);
     for (let i = 0; i < this.squads.length; i++) {
       const m = this.squads[i]!;
       const lead = i === b.boarded ? null : raidLeaderOf(w.squads[i]!);
@@ -106,6 +107,7 @@ export class RaidMarkers {
         m.refresh(NaN, NaN, false, c);
         continue;
       }
+      m.showM = i === next; // 距離は［切替］で移る先の隊だけ（ほかは番号だけ。v0.13.20）
       m.refresh(lead.state.x - ox, lead.state.y - oy, true, c, undefined, true, ox - a.x, oy - a.y);
       if (!m.isShown) continue;
       m.nudge(avoidCorner(m.shownX, m.shownY, SQUAD_RECT, KEEP_LEFT, KEEP_TOP, shift).dx, shift.dy);

@@ -28,6 +28,8 @@ export class RadarEdgeMarker {
 
   constructor(scene: Phaser.Scene) {
     this.m = new EdgeMarker(scene, {
+      sign: 'radar',
+      ink: 0x6ff08c,
       textureKey: RADAR_MARKER_TEX_KEY, labelPrefix: pick(RADAR_MARKER_LABEL_JA, RADAR_MARKER_EN), stepM: RADAR_MARKER_STEP_M, labelAbove: false, roundUp: true,
       topMargin: TARGET_MARKER_TOP_MARGIN, color: RADAR_MARKER_TEXT_COLOR, labelInset: RADAR_MARKER_LABEL_INSET_PX,
     });

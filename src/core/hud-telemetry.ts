@@ -24,9 +24,6 @@ export interface HudTelemetry {
   fired: number;
   /** 自艇を照らしている艦の方位（度。照らされていなければ NaN） */
   litDeg: number;
-  /** 被弾の通し番号と、撃った側の方位（度。分からなければ NaN） */
-  hurtSeq: number;
-  hurtDeg: number;
   /** 見失うまでの残り 0〜1（見えている艦があれば 1・見つかっていなければ 0） */
   hold01: number;
   /** 命中・撃沈の通し番号と、相手（TARGET_*）・命中の何本目／沈む本数 */
@@ -45,7 +42,7 @@ export interface HudTelemetry {
 
 export function createHudTelemetry(): HudTelemetry {
   return {
-    magLeft: 0, magMax: 0, reload01: NaN, douse01: 0, running: 0, runLeftS: NaN, fired: 0, litDeg: NaN, hurtSeq: 0, hurtDeg: NaN, hold01: 0,
+    magLeft: 0, magMax: 0, reload01: NaN, douse01: 0, running: 0, runLeftS: NaN, fired: 0, litDeg: NaN, hold01: 0,
     hitSeq: 0, hitKind: 0, hitN: 0, hitOf: 0, sinkSeq: 0, sinkKind: 0, stopKt: 0, silentKt: 1, cruiseKt: 2, maxKt: 3,
   };
 }

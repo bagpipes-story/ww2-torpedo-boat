@@ -11,6 +11,8 @@ export interface HudDrawable { draw(p: HudPen): void }
 
 export class HudLayer {
   readonly pen: HudPen;
+  /** 下に敷く部品（端の印）と、その上の部品（計器と盤） */
+  private readonly under: HudDrawable[] = [];
   private readonly parts: HudDrawable[] = [];
   private readonly image: Phaser.GameObjects.Image;
 
@@ -19,6 +21,10 @@ export class HudLayer {
     const pen = (this.pen = new HudPen(glTextureOf(scene, HUD_ATLAS_KEY), atlas.frames));
     this.image = addQuadLayer(scene, depth, (quad) => {
       pen.begin(quad);
+      for (let i = 0; i < this.under.length; i++) {
+        this.under[i]!.draw(pen);
+        pen.alpha = 1;
+      }
       for (let i = 0; i < this.parts.length; i++) {
         this.parts[i]!.draw(pen);
         pen.alpha = 1;
@@ -29,12 +35,17 @@ export class HudLayer {
     this.parts.push(part);
     return part;
   }
+  addUnder(part: HudDrawable): void {
+    this.under.push(part);
+  }
   remove(part: HudDrawable): void {
-    const i = this.parts.indexOf(part);
-    if (i >= 0) this.parts.splice(i, 1);
+    for (const list of [this.under, this.parts]) {
+      const i = list.indexOf(part);
+      if (i >= 0) list.splice(i, 1);
+    }
   }
   destroy(): void {
-    this.parts.length = 0;
+    this.parts.length = this.under.length = 0;
     this.image.destroy();
   }
 }

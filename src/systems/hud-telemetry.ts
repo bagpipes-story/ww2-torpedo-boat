@@ -18,14 +18,12 @@ export class HudTelemetryFeed {
   private readonly hits: Uint8Array;
   private readonly sunk: Uint8Array;
   private bargesSunk = 0;
-  private lastHp: number;
   private readonly magP: MagazineParams | null;
 
   constructor(private readonly w: MissionWorld) {
     const n = w.destroyers ? w.destroyers.ships.length : 0;
     this.hits = new Uint8Array(n);
     this.sunk = new Uint8Array(n);
-    this.lastHp = w.damage.hp;
     this.magP = w.hunt?.g.magazine ?? w.pts?.gun?.g.magazine ?? w.arms?.magazineParams ?? null;
     const t = this.t;
     t.stopKt = mpsToKt(w.params.stopMaxMps);
@@ -53,11 +51,6 @@ export class HudTelemetryFeed {
     this.run.step(t.fired, t.running, w.stepTimeS, this.etaS(b));
     t.runLeftS = this.run.leftS;
     this.lookers(b);
-    if (w.damage.hp < this.lastHp - 0.6) {
-      t.hurtSeq++;
-      t.hurtDeg = !Number.isNaN(t.litDeg) ? t.litDeg : b.enemySighted ? bearingDeg(b.enemyDx, b.enemyDy) : NaN;
-    }
-    this.lastHp = w.damage.hp;
     this.targets();
     if (w.hunt && w.hunt.flotilla.sunk > this.bargesSunk) {
       this.bargesSunk = w.hunt.flotilla.sunk;

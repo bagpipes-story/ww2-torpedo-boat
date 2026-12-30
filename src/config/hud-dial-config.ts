@@ -3,6 +3,8 @@
 export const DIAL_FACE_R = 113;
 export const BEZEL_R = { in: 114, out: 137 } as const;
 export const BEZEL_MID = 125.5;
+/** 論理の高さ（config/game-config の GAME_HEIGHT と同じ。DOM を読まないここに置く） */
+export const SCREEN_H = 720;
 export const DIAL_X = 174;
 export const DIAL_Y = 546;
 /** 見つかり方と速さの窓: 真ん中 (x, y)・大きさ・左の辺がなぞる円（舵輪の中心から窓の真ん中へのずれの逆） */
@@ -26,3 +28,5 @@ export const PAD_CALL = { dx: 176, y: 484 } as const;
 /** 長押しの輪（魚雷の円の外）と、押した時の光の輪 */
 export const HOLD_RING = { r: 74, w: 7 } as const;
 export const HALO_OUT = 13;
+/** 史実・カスタムの小さい札（左上の帯のすぐ下） */
+export const BADGE = { x: 24, y: 98, px: 17 } as const;

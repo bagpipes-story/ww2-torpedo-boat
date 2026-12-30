@@ -41,9 +41,9 @@ export class RescueEdgeMarkers {
   private readonly firedAt: Float64Array;
 
   constructor(private readonly scene: Phaser.Scene, fitchJa: string, private readonly keepLeft: number, private readonly keepTop: number, private readonly pauseKeep: PauseCluster, batteryCount = 0) {
-    this.survivors = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: pick(RESCUE_SURVIVOR_MARKER_JA, RESCUE_MARKER_EN.survivors), stepM: RESCUE_SURVIVOR_MARKER_STEP_M, labelAbove: true, roundUp: true, topMargin: HOME_MARKER_TOP_MARGIN, color: SURVIVOR_LABEL_COLOR, tint: SURVIVOR_VEST_COLOR, labelInset: HUD_MARGIN });
-    this.fitch = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: isEn() ? rescueNameEn(fitchJa) : fitchJa, stepM: RESCUE_FITCH_MARKER_STEP_M, labelAbove: true, roundUp: true, topMargin: HOME_MARKER_TOP_MARGIN, color: HOME_COLOR_TEXT, labelInset: HUD_MARGIN });
-    for (let i = 0; i < batteryCount; i++) this.batteries.push(new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: pick(RESCUE_BATTERY_MARKER_JA, RESCUE_MARKER_EN.battery), stepM: RESCUE_BATTERY_MARKER_STEP_M, labelAbove: true, topMargin: HOME_MARKER_TOP_MARGIN, color: BATTERY_LABEL_COLOR, labelInset: HUD_MARGIN, hideMargin: 0 }));
+    this.survivors = new EdgeMarker(scene, { sign: 'buoy', ink: 0xffb45a, textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: pick(RESCUE_SURVIVOR_MARKER_JA, RESCUE_MARKER_EN.survivors), stepM: RESCUE_SURVIVOR_MARKER_STEP_M, labelAbove: true, roundUp: true, topMargin: HOME_MARKER_TOP_MARGIN, color: SURVIVOR_LABEL_COLOR, tint: SURVIVOR_VEST_COLOR, labelInset: HUD_MARGIN });
+    this.fitch = new EdgeMarker(scene, { sign: 'ship', textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: isEn() ? rescueNameEn(fitchJa) : fitchJa, stepM: RESCUE_FITCH_MARKER_STEP_M, labelAbove: true, roundUp: true, topMargin: HOME_MARKER_TOP_MARGIN, color: HOME_COLOR_TEXT, labelInset: HUD_MARGIN });
+    for (let i = 0; i < batteryCount; i++) this.batteries.push(new EdgeMarker(scene, { sign: 'battery', textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: pick(RESCUE_BATTERY_MARKER_JA, RESCUE_MARKER_EN.battery), stepM: RESCUE_BATTERY_MARKER_STEP_M, labelAbove: true, topMargin: HOME_MARKER_TOP_MARGIN, color: BATTERY_LABEL_COLOR, labelInset: HUD_MARGIN, hideMargin: 0 }));
     this.fired = new Uint32Array(batteryCount);
     this.firedAt = new Float64Array(batteryCount).fill(-Infinity);
   }

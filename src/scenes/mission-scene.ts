@@ -38,6 +38,7 @@ import { DebugRanges, LeadMarker, playExplosion } from '../systems/mission-effec
 import { recordKpi } from '../systems/kpi-storage';
 import { leadMarkerEnabled, recordClear, recordSortie, sortiesDone } from '../systems/progress-storage';
 import { buildMissionResult, createTelemetry, refreshTelemetry } from '../systems/mission-telemetry';
+import { BoatMarks } from '../systems/boat-marks';
 import { HudTelemetryFeed } from '../systems/hud-telemetry';
 import { MissionEnd } from '../systems/mission-end';
 import { MissionWorld, type WorldEvents } from '../systems/mission-world';
@@ -59,6 +60,7 @@ export class MissionScene extends Phaser.Scene {
   private view!: BattleView;
   private viewMarks?: ViewMarks;
   private viewLabels!: ViewLabels;
+  private marks?: BoatMarks; // 自艇のまわりの海の上の印（v0.13.20。見つかる距離の輪・撃つ線・撃たれた向き）
   private timeScale = 1;
   private leadMarker?: LeadMarker; // デバッグ時（?debug）だけの見越し点マーカーと距離の円
   private debugRanges?: DebugRanges;
@@ -169,12 +171,16 @@ export class MissionScene extends Phaser.Scene {
     if (leadMarkerEnabled() && (DEBUG_ENABLED || assist.id !== AIM_ASSIST_NONE)) this.leadMarker = new LeadMarker(this, assist.id === AIM_ASSIST_LEAD_MARKER_TIME);
     if (DEBUG_ENABLED) this.debugRanges = new DebugRanges(this);
 
+    const shooters = [w.boat.state];
+    this.marks = new BoatMarks(this, { own: w.boat.state, shooters: () => shooters, ring: w.evac === null });
     this.scene.launch(SCENE_KEYS.hud, this.sortie);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scene.stop(SCENE_KEYS.hud);
       this.viewMarks?.destroy();
       this.viewMarks = undefined;
+      this.marks?.destroy();
+      this.marks = undefined;
       this.world.destroy();
       this.returnView?.destroy();
       this.returnView = undefined;
@@ -211,6 +217,7 @@ export class MissionScene extends Phaser.Scene {
     this.timeLeftS = Math.max(0, w.setup.durationS - w.stepTimeS);
     this.refreshReturnState(gameDt);
     this.refreshTelemetry();
+    this.marks?.update(delta / 1000);
 
     const reason = this.end.step(w, this.waitS, this.timeLeftS);
     if (reason) this.endMission(reason);

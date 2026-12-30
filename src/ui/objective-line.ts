@@ -4,16 +4,17 @@
 // 置き場所と色は config/objective-hud-config、任務ごとの文とキーは ui/objective-specs（救助は ui/rescue-texts）。成否の数の無い任務（沈めて帰る・生きて帰る）は Hud が作らない＝HUD は今のまま。
 // §7: 毎フレームは spec.key（数を詰めた整数。確保しない）を前の値と比べるだけ。キーが変わった時だけ文を組んで setText・色（変わった時だけ）・倍率（幅の上限に収める）を直す。
 import Phaser from 'phaser';
-import { DEPTH, GAME_WIDTH, HUD_MARGIN } from '../config/game-config';
+import { DEPTH, GAME_WIDTH } from '../config/game-config';
+import { TASK_LINE_Y } from '../config/hud-dial-config';
 import { HOME_COLOR_TEXT, HUD_COLOR_WARN } from '../config/hud-text-config';
-import { OBJECTIVE_LINE_COLOR, OBJECTIVE_LINE_DY, OBJECTIVE_LINE_PX, OBJECTIVE_LINE_SIDE_KEEP_PX } from '../config/objective-hud-config';
-import { HUD_STATUS_OFFSET_Y, hudTextStyle } from '../config/ui-config';
+import { OBJECTIVE_LINE_COLOR, OBJECTIVE_LINE_PX, OBJECTIVE_LINE_SIDE_KEEP_PX } from '../config/objective-hud-config';
+import { hudMarkStyle } from '../config/ui-config';
 import type { BoatTelemetry } from '../core/boat-telemetry';
 import { OBJ_TONE_DONE, OBJ_TONE_WARN, type ObjectiveSpec } from './objective-specs';
 import { statusFitScale } from './rescue-texts';
 
-/** 任務の行の字の上端 y（3 行目の上端 ＋ 段） */
-export const OBJECTIVE_LINE_Y = HUD_MARGIN + HUD_STATUS_OFFSET_Y + OBJECTIVE_LINE_DY;
+/** 任務の行の字の上端 y（v0.13.20 から画面のいちばん上の 1 行） */
+export const OBJECTIVE_LINE_Y = TASK_LINE_Y;
 /** 字の幅の上限 px（論理幅 − 左右の避け） */
 export const objectiveLineMaxPx = (w: number): number => w - 2 * OBJECTIVE_LINE_SIDE_KEEP_PX;
 /** 色の段（ui/objective-specs の OBJ_TONE_*）の字の色 */
@@ -25,7 +26,7 @@ export class ObjectiveLine {
   private lastTone = -1;
 
   constructor(scene: Phaser.Scene, private readonly spec: ObjectiveSpec) {
-    this.text = scene.add.text(GAME_WIDTH / 2, OBJECTIVE_LINE_Y, '', hudTextStyle(OBJECTIVE_LINE_PX, OBJECTIVE_LINE_COLOR)).setOrigin(0.5, 0).setDepth(DEPTH.hud);
+    this.text = scene.add.text(GAME_WIDTH / 2, OBJECTIVE_LINE_Y, '', hudMarkStyle(OBJECTIVE_LINE_PX, OBJECTIVE_LINE_COLOR)).setOrigin(0.5, 0).setDepth(DEPTH.hud);
   }
 
   /** 毎フレーム（数が変わった時だけ組み直す） */
@@ -41,6 +42,11 @@ export class ObjectiveLine {
     }
     const k = statusFitScale(tx.width, objectiveLineMaxPx(GAME_WIDTH));
     if (k !== tx.scaleX) tx.setScale(k);
+  }
+
+  /** 今の字の半分の幅（端の印が避ける） */
+  get halfW(): number {
+    return this.text.displayWidth / 2 + 10;
   }
 
   destroy(): void {

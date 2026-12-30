@@ -203,9 +203,9 @@ export class EvacEdgeMarkers {
   /** keepLeft・keepTop は右下の速力の HUD の角（ui/hud-markers の SPEED_HUD_KEEP_*） */
   constructor(scene: Phaser.Scene, private readonly keepLeft: number, private readonly keepTop: number) {
     for (let i = 0; i < EVAC_EDGE_TARGETS; i++) {
-      this.targets.push(new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: '', stepM: PLANE_DISTANCE_STEP_M, labelAbove: false, roundUp: true, topMargin: TARGET_MARKER_TOP_MARGIN, color: HUD_COLOR_WARN, hideMargin: 0, labelInset: HUD_MARGIN }));
+      this.targets.push(new EdgeMarker(scene, { sign: 'boat', textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: '', stepM: PLANE_DISTANCE_STEP_M, labelAbove: false, roundUp: true, topMargin: TARGET_MARKER_TOP_MARGIN, color: HUD_COLOR_WARN, hideMargin: 0, labelInset: HUD_MARGIN }));
     }
-    this.shelter = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: '', stepM: HOME_MARKER_DISTANCE_STEP_M, labelAbove: true, roundUp: true, topMargin: HOME_MARKER_TOP_MARGIN, color: HOME_COLOR_TEXT, hideMargin: 0, labelInset: HUD_MARGIN, hideInPano: true });
+    this.shelter = new EdgeMarker(scene, { sign: 'cave', textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: '', stepM: HOME_MARKER_DISTANCE_STEP_M, labelAbove: true, roundUp: true, topMargin: HOME_MARKER_TOP_MARGIN, color: HOME_COLOR_TEXT, hideMargin: 0, labelInset: HUD_MARGIN, hideInPano: true });
   }
 
   /** 毎フレーム（ui/hud-markers の refresh から）。狙われた隊は隊の番号の順に（操作中の隊を除く） */

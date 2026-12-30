@@ -41,6 +41,7 @@ import { callLineTextEn } from './dawn-lines-en';
 import { isEn } from '../i18n/lang';
 import { airLine, strikeKeyOf, strikeModeOf } from './mission-line-air';
 import { composeLineKeys, createLineKeys } from './mission-line-keys';
+import type { LineBuffer } from './line-buffer';
 import { patrolKey, patrolLine, patrolModeOf } from './patrol-lines';
 import { engineLine, engineTagJa } from './engine-lines';
 import { convoyEventLineGb } from './gunboat-lines';
@@ -55,7 +56,7 @@ import {
 } from './mission-mode';
 
 export class MissionLine {
-  private readonly missionText: Phaser.GameObjects.Text;
+  private readonly missionText: Phaser.GameObjects.Text | LineBuffer;
   private lastMissionMode = -1;
   private lastCall = -1;
   private lastHomeStep = -1;
@@ -108,11 +109,17 @@ export class MissionLine {
   private lastLandingKey = -1;
   private lastLandingEventKey = -1;
 
-  constructor(scene: Phaser.Scene) {
-    this.missionText = scene.add
+  /** into を渡せば字を描かずにそこへ書く（v0.13.20。下の知らせの窓が置き直して描く） */
+  constructor(scene: Phaser.Scene, into?: LineBuffer) {
+    this.missionText = into ?? scene.add
       .text(GAME_WIDTH / 2, HUD_MARGIN + HUD_DEBUG_LINE_HEIGHT, '', hudTextStyle(HUD_FONT_MISSION_PX, HUD_COLOR_STRONG))
       .setOrigin(0.5, 0)
       .setDepth(DEPTH.hud);
+  }
+
+  /** いま出している行のモード（ui/mission-mode） */
+  get mode(): number {
+    return this.lastMissionMode;
   }
 
   /** 毎フレーム。nowMs は scene.time.now（撃破・上陸の直後の表示の時間） */
