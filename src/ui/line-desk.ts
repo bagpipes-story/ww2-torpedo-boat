@@ -1,6 +1,6 @@
 // 知らせの机（v0.13.20。純粋。tests/line-desk・line-corpus）: 2 行目の 1 文と、その行のモード（ui/mission-mode）から、
 //   自艇のそばの板（今する事 1 つ＋小さい 1 段）と、上の 1 行（出来事・案内）に分ける。板に入り切らない切れ端は上の 1 行へ回す（危ない事を先に）＝どの切れ端も消えない。
-// 板を出すのは「1 秒の内に手を動かす」時だけ: 爆弾・米PT の航過・衝突・浅瀬と暴風の減速・識別・機雷。ほかの赤い行（来る途中の敵機・突撃・遅れた僚艇）は上の 1 行の赤。
+// 板を出すのは「1 秒の内に手を動かす」時だけ: 爆弾・米PT の航過・衝突・浅瀬と暴風の減速・識別・機雷。ほかの赤い行（来る途中の敵機・突撃・遅れた僚艇）は上の 1 行（琥珀・薄くしない）。
 import {
   MISSION_ADRIFT, MISSION_BARGE_EVENT, MISSION_BARGE_SIGHTED, MISSION_BATTERY, MISSION_BOW_ON, MISSION_CALL, MISSION_ENGINE_FINAL, MISSION_ENGINE_STATUS, MISSION_EVAC, MISSION_FRIENDLY, MISSION_GUN, MISSION_BARGE_RUN,
   MISSION_LANDING_THREAT, MISSION_NORMAL, MISSION_PATROL, MISSION_PATROL_ATTACK, MISSION_PATROL_PASS, MISSION_PLANE, MISSION_PLANE_ATTACK, MISSION_PT, MISSION_PT_CONTACT, MISSION_PT_GUN, MISSION_PT_PASS, MISSION_RECON, MISSION_RESCUE,

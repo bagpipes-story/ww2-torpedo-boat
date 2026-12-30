@@ -5,7 +5,7 @@ export const LINE_INFO = 1;
 export const LINE_GUIDE = 2;
 export const LINE_EVENT = 3;
 export const LINE_ORDER = 4;
-/** 調子: ふつう（白）・手柄（金）・悪い知らせ（赤）・帰る段と味方（青） */
+/** 調子: ふつう（白）・手柄（金）・悪い知らせ（先に出し、薄くしない。字は琥珀＝赤は板・札・舵輪だけ）・帰る段と味方（青） */
 export const TONE_PLAIN = 0;
 export const TONE_GOOD = 1;
 export const TONE_BAD = 2;
