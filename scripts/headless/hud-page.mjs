@@ -39,7 +39,7 @@ export function hudAudit(K) {
     if (p) bad.push(`板「${box.act}」が${p}に掛かる`);
     if (sea && !sea.pano && Math.abs(sea.boatX - plate.midX) < plate.halfW && Math.abs(sea.boatY - plate.midY) < plate.halfH + 6) bad.push(`板「${box.act}」が自艇に掛かる`);
   }
-  const say = line.shown ? { x0: r1(line.left), x1: r1(line.right), y0: line.text.y, y1: r1(line.bottom), text: line.full, px: r1(22 * line.text.scaleX) } : null;
+  const say = line.shown ? { x0: r1(line.left), x1: r1(line.right), y0: line.text.y, y1: r1(line.bottom), text: line.full, px: line.px } : null;
   if (say && (say.x0 < h.card.right || say.x1 > W - K.lineRight + 1)) bad.push(`上の 1 行「${say.text}」が左右の限りの外 ${say.x0}..${say.x1}`);
   if (say && box && cut(say, box, 1)) bad.push(`上の 1 行と板が重なる「${say.text}」「${box.act}」`);
   // 端の印（置き場から 20 px より離れて滑っている間は数えない＝薄く描いている moveA）

@@ -142,11 +142,6 @@ export function rescueBannerLines(t: BoatTelemetry): readonly string[] {
   return ['救助の時間が終わった', `残りは${rest}が拾う${sboat}`, home];
 }
 
-/** ［任務］の行（ui/objective-line）の倍率: 幅 maxPx に収める（収まれば 1）。文を組み直した時だけ呼ぶ */
-export function statusFitScale(textW: number, maxPx: number): number {
-  return textW > maxPx && textW > 0 ? maxPx / textW : 1;
-}
-
 /** Briefing の時の行（v0.8.5 S4。systems/briefing-numbers の dayRowJa＝ラベル「時」。月の行と同じ数）: 「見える 2700 m ・ 見つかる 巡航 3600 m／静音 1800 m」 */
 export const rescueDayRowJa = (visM: number, cruiseM: number, silentM: number): string => `見える ${Math.round(visM)} m ・ 見つかる 巡航 ${Math.round(cruiseM)} m／静音 ${Math.round(silentM)} m`;
 /** Briefing の条件の時計（「夜明けまで N 秒」の代わり）: 「救助の時間 300 秒（昼の空は味方）」 */

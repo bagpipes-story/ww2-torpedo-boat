@@ -19,7 +19,7 @@ import { ptGunLine, ptGunKey } from '../src/ui/pt-gun-lines';
 import { RESCUE_EV_BLOW, RESCUE_EV_MINE, RESCUE_EV_NONE, RESCUE_EV_OBJECTIVE, RESCUE_EV_PICKED, RESCUE_EV_RETREAT, RESCUE_EV_SBOAT, RESCUE_EV_SHELL, RESCUE_EV_TRANSFER, RescueLineClock } from '../src/ui/rescue-lines';
 import {
   rescueBannerLines, rescueBlowJa, rescueCallHeadJa, rescueCallOf, rescueLine, rescueMineJa, rescueObjectiveJa, rescuePickedJa, rescueRetreatJa, rescueSboatJa, rescueSeaShellJa, rescueShellJa, rescueWave2Ja, rescueStandingJa, rescueStandingKey,
-  rescueTransferJa, statusFitScale,
+  rescueTransferJa,
 } from '../src/ui/rescue-texts';
 import { specialLine } from '../src/ui/special-line';
 import { StraitLineClock } from '../src/ui/strait-line-clock';
@@ -30,8 +30,6 @@ import { LINE2_MAX_PX, tele, textWidthPx } from './pt-ui-kit';
 
 const S = setupOf('us_07');
 const R = S.rescue!;
-/** 3 行目（20 px）の上限（ui/evac-text の EVAC_STATUS_MAX_PX） */
-const LINE3_MAX_PX = 596;
 const DIRS = ['北', '北東', '東', '南東', '南', '南西', '西', '北西'];
 /** 救助のテレメトリ（us_07 の setup の名と数。読む欄だけ値を入れる） */
 const res = (o: Partial<RescueTelemetry> = {}): RescueTelemetry => ({
@@ -96,9 +94,6 @@ describe('文と幅（22 px・840 px の内。数と名は data と setup から
       expect(PT_NUMBER_RE.test(s) || RANK_RE.test(s) || PERSON_DENYLIST.some((n) => s.includes(n)), s).toBe(false);
     }
     expect(Math.round(Math.max(...ALL_TEXTS().map((s) => textWidthPx(s, 22))))).toBe(793); // いちばん広い文の px（固定。v0.8.5 IP5 で常の文から数を抜いて 828 → 793）
-  });
-  it('3 行目は今の文のまま（新しい尾なし）: us_07 で出る状態・見つかる距離（昼の倍率込み 4 桁）で 20 px で 596 px の内', () => {
-    expect(statusFitScale(500, LINE3_MAX_PX)).toBe(1);
   });
   it('救助の時間の終わりの帯: 見出し・他艦（ホブソンとバトラー）・残っている S ボートは去る・乗せている人の行方', () => {
     expect(rescueBannerLines(T(res({ aboard: 12 }), {}, { enabled: true, alive: 2, leaveDirJa: '西' }))).toEqual(['救助の時間が終わった', '残りはホブソンとバトラーの内火艇が拾う ・ Sボートは西へ去る', '乗せている 12 名はフィッチへ移すか、沖の集合点へ帰投して渡す']);

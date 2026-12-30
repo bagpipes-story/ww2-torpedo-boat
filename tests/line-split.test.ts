@@ -1,6 +1,6 @@
-// 知らせの切れ端（ui/line-split。v0.13.20）: 切り方・つなぎ方・2 段・曲がれの向き。本物の行の全部は tests/line-corpus
+// 知らせの切れ端（ui/line-split。v0.13.20）: 切り方・つなぎ方・曲がれの向き。本物の行の全部は tests/line-corpus・字の組み方は tests/line-runs
 import { describe, expect, it } from 'vitest';
-import { actRank, cutNote, joinPieces, linePieces, lineShape, textEm, turnDegOf, twoRows, wantsOpposite, wantsTurn } from '../src/ui/line-split';
+import { actRank, cutNote, joinPieces, limitKtOf, linePieces, lineShape, turnDegOf, wantsOpposite, wantsTurn } from '../src/ui/line-split';
 import { createDeskOut, deskOf } from '../src/ui/line-desk';
 import { MISSION_ENGINE_FINAL, MISSION_ESCORT_LAG, MISSION_PATROL_PASS, MISSION_PT_PASS, MISSION_STORM, MISSION_STRIKE } from '../src/ui/mission-mode';
 
@@ -25,10 +25,9 @@ describe('切れ端', () => {
     for (const s of ['18 kt 以下に減速！', '識別せよ 5', '浅瀬 150 m 減速', 'Slow to 10 kt!', 'Show ID 5']) expect(actRank(s), s).toBe(1);
     for (const s of ['爆撃進路', '1 番機', '艦首がこちらへ', 'Wake seen!']) expect(actRank(s), s).toBe(9);
   });
-  it('長い行は幅の近い 2 段に', () => {
-    const [a, b] = twoRows('大発が岸へ逃げる ・ 上陸まで 5 秒 ・ 沿岸砲の射界の中 ・ 浅瀬 250 m 減速').split('\n') as [string, string];
-    expect(Math.abs(textEm(a) - textEm(b))).toBeLessThan(8);
+  it('数字だけの違いは同じ知らせ・守る速さの読み取り', () => {
     expect(lineShape('北に暴風 900 m')).toBe(lineShape('北に暴風 800 m'));
+    expect(['18 kt 以下に減速！', '暴風 18 kt 以下', 'Slow to 18 kt!', 'Storm: max 18 kt', '南東へ全速で転舵'].map(limitKtOf)).toEqual([18, 18, 18, 18, NaN]);
   });
   it('曲がれの向き', () => {
     expect(turnDegOf('南東へ全速で転舵')).toBe(135);
