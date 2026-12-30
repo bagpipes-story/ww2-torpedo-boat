@@ -375,19 +375,13 @@ describe('4. カメラと端の矢印（jp_03 だけ）', () => {
     expect(view).toContain('const a = centred || input.zoomOn ? 0 : CAMERA_LOOK_AHEAD_M;');
     expect(view).toContain('cam.setFollowOffset(-Math.sin(h) * a, Math.cos(h) * a);');
   });
-  it('端の矢印: evac の矢印だけラベルを画面の枠の左右 HUD_MARGIN の内に（labelInset。ほかの任務の矢印は省く＝今のまま）、上下の縁ではラベルの幅で離す', () => {
+  it('縁の印（v0.13.20）: 狙われた隊は番号だけ・壕は距離つきで全景では出さない（札と重なる）。名の字は出さないので、枠の内への寄せも印どうしの離しも要らない（置き場は ui/marker-field）', () => {
     const m = src('src/ui/evac-markers.ts');
-    expect(m.match(/hideMargin: 0, labelInset: HUD_MARGIN(, hideInPano: true)? \}/g)?.length).toBe(2); // 壕の矢印は全景では札と重なるので出さない（v0.13.18）
-    expect(m).toContain('const sep = side ? SEP_PX : Math.max(SEP_PX, (a.labelWidth + m.labelWidth) / 2 + LABEL_SEP_GAP_PX);');
-    const e = src('src/ui/edge-marker.ts');
-    expect(e).toContain('if (inset === undefined) return;');
-    expect(e).toContain('const x = Math.min(Math.max(this.label.x, inset + half), GAME_WIDTH - inset - half);');
-    expect(src('src/ui/landing-markers.ts')).not.toContain('labelInset');
-    // v0.8.5 S4: hud-markers は名のある PT の隊（us_07 の「Sボート」）の矢印だけ（ほかの任務の矢印は省く＝今のまま）。
-    // v0.11.0 S3a: 英語の時だけ帰投・敵・敵機・岸の矢印のラベルも画面の枠の内（enInset。日本語は {}＝今のまま）
-    const hm = src('src/ui/hud-markers.ts');
-    expect(hm.match(/labelInset:/g)?.length).toBe(2);
-    expect(hm).toContain('...(telemetry.ptNames ? { labelInset: HUD_MARGIN } : enInset)');
-    expect(hm).toContain('const enInset = isEn() ? { labelInset: EN_MARKER_LABEL_INSET_PX } : {};');
+    expect(m).toContain("sign: 'boat', num: 0,");
+    expect(m).toContain('m.showM = false;');
+    expect(m).toContain("sign: 'cave',");
+    expect(m.match(/hideMargin: 0(, hideInPano: true)? \}/g)).toEqual(['hideMargin: 0 }', 'hideMargin: 0, hideInPano: true }']);
+    expect(m.indexOf('this.shelter.refresh(')).toBeLessThan(m.indexOf('m.refresh(')); // 先に置いた印が良い所を取る＝自分の行き先が先
+    for (const f of ['evac-markers', 'edge-marker', 'hud-markers', 'landing-markers']) expect(src(`src/ui/${f}.ts`), f).not.toMatch(/labelInset|separateMarkers|sepPx/);
   });
 });

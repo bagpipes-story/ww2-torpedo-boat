@@ -355,9 +355,7 @@ describe('揚陸の任務の行・Result・名の表（英語）', () => {
   it('呼ぶ側が言語で分けている', () => {
     expect(src('ui/special-line.ts')).toMatch(/isEn\(\) \? evacLineEn\(t\.evac\) : evacLine\(t\.evac\)/);
     expect(src('ui/special-line.ts')).toMatch(/isEn\(\) \? landingLineEn\(t, mode, clock\.landingEv\) : landingLine\(t, mode, clock\.landingEv\)/);
-    expect(src('ui/boat-hud.ts')).toMatch(/isEn\(\) \? evacStatusLineEn\(t\.evac\) : evacStatusLine\(t\.evac\)/);
     expect(src('ui/dawn-banner.ts')).toMatch(/isEn\(\) \? evacBannerLinesEn\(t\.evac\) : evacBannerLines\(t\.evac\)/);
-    expect(src('ui/landing-clock.ts')).toMatch(/isEn\(\) \? landingClockLineEn\(t\.landing\) : landingClockLine\(t\.landing\)/);
     expect(src('ui/mission-line.ts')).toMatch(/isEn\(\) \? landingPassTailEn\(t, mode\) : landingPassTailJa\(t, mode\)/);
     expect(src('ui/weapon-panel.ts')).toMatch(/evacSwitchLabelEn\(/);
     expect(src('ui/evac-markers.ts')).toMatch(/isEn\(\) \? EVAC_MARKER_EN\.shelter\(/);

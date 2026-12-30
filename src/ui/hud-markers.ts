@@ -82,7 +82,7 @@ export class HudMarkers {
     if (t.radar.enabled) this.radar = new RadarEdgeMarker(scene);
   }
 
-  /** 毎フレーム（避ける箱を並べた後＝ui/battle-hud の beginMarkers）。大事な印から順に置く。runS は狙った艦に魚雷が着くまでの秒（NaN は無し・その艦の自艇からの位置 aimDx・aimDy） */
+  /** 毎フレーム（避ける箱を並べた後＝ui/sea-side の begin）。大事な印から順に置く。runS は狙った艦に魚雷が着くまでの秒（NaN は無し・その艦の自艇からの位置 aimDx・aimDy） */
   refresh(t: BoatTelemetry, goHome: boolean, runS = NaN, aimDx = NaN, aimDy = NaN): void {
     if (goHome) this.refreshHome(t);
     // 狙った艦がこの印の艦（いちばん近い見えている艦）の時だけ、距離の代わりに秒を出す

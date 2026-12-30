@@ -51,7 +51,7 @@ const STEP_PARTS = 6;
 
 /** 焼く（1 回の next で部品を STEP_PARTS 個）。k は論理 1 px あたりの絵の px（game-config の RENDER_SCALE）、en は英語の語 */
 export function* hudAtlasWork(k: number, en: boolean): Generator<void, HudAtlas> {
-  const parts = [...hudParts(), ...iconParts(k), ...hudGlyphs(en), ...hudStampParts(en)].sort((a, b) => b.h - a.h);
+  const parts = [...hudParts(), ...iconParts(k), ...hudGlyphs(en), ...hudStampParts()].sort((a, b) => b.h - a.h);
   const spots: { p: HudPart; x: number; y: number; w: number; h: number }[] = [];
   let x = HUD_ATLAS_GAP;
   let y = HUD_ATLAS_GAP;

@@ -1,6 +1,5 @@
 // 上中央の 2 行目（v0.4.2 で boat-hud.ts から切り出し。中身は v0.4.1 のまま、大発掃討の 4 つのモードを足した）: 夜明けまで・帰投せよ・味方機・敵機・暴風・浅瀬・射撃・大発の逃走・撃つ前の手引き・撃破と上陸・夜明けの空襲（v0.6.1）。
 // §7: 表示する値のどれかが変わったときだけ文字を組んで setText する。文と表は ui/hud-lines.ts（夜明けの時計・空襲は ui/dawn-lines.ts）、どの行を出すかの優先順は ui/mission-mode.ts（v0.6.1 で切り出し）。水上機と夜明けの空襲のモード・キー・文の呼び出しは ui/mission-line-air.ts（v0.6.7）。
-// v0.6.2 実機 1 回目: 左上 2 段目の時計（ui/dawn-clock）と同じ段なので、組み直したときだけ時計を左右対称に避ける幅に縮める（lineFitScale。収まれば等倍）。
 // v0.6.3: 米PT の 3 つのモード（文とキーは ui/pt-lines.ts）。航過の結果は航過の通し番号が増えてから PT_RESULT_SHOW_MS の間（通し番号は撃った弾がみな落ちてから増える。ui/mission-mode の ptResultShown）。
 // 実機 1 回目: T-14 の 13mm の 2 つ（射撃・撃退と撃沈。ui/pt-gun-lines）。出来事は 13mm の出来事の通し番号が増えてから PT_RESULT_SHOW_MS の間（赤い線に隠れている間は始めず、航過の結果は出来事の後に出す）。
 // 実機 2 回目のレビュー R2・ux-3: 米PT の時刻の旗は ui/pt-line-clock（出来事は 1 度出たら出し直さない・同じ PT の連射の結果は出来事の行に足す）。
@@ -9,22 +8,16 @@
 // v0.6.7: 夜の哨戒機（jp_02）の 4 つのモード（文とキーは ui/patrol-lines。lastPatrolKey）。
 // v0.6.9 S0: 米PT・輸送隊・機関・水上機の 4 つのキーの組み立ては ui/mission-line-keys（純粋な関数。tests/mission-line-keys が v0.6.8 の式の写しと比べる）。
 // v0.6.9 S6a: 停泊して揚陸する輸送船（jp_04）のモード 35・36・37 と決着の前の輪の中の待ち（文とキーは ui/landing-lines の landingLine・landingKey。出来事の時計は pt-line-clock）。平常・呼びかけは landingKey でも組み直す。v0.6.11 S5: jp_03 のモード 38（ui/special-line → ui/evac-lines。キーは lKey の欄）。
-import Phaser from 'phaser';
-import { DEPTH, GAME_WIDTH, HUD_MARGIN } from '../config/game-config';
-import { HUD_CLOCK_GAP_PX, HUD_CLOCK_MAX_W_PX } from '../config/hud-text-config';
 import { BARGE_EVENT_SHOW_MS } from '../config/hunt-config';
 import { ESCORT_EVENT_SHOW_MS } from '../config/ui-config';
 import {
   HUD_COLOR_STRONG,
   HUD_COLOR_WARN,
-  HUD_DEBUG_LINE_HEIGHT,
-  HUD_FONT_MISSION_PX,
   HOME_MARKER_DISTANCE_STEP_M,
   SHALLOW_WARN_STEP_M,
   STORM_AHEAD_STEP_M,
   TARGET_MARKER_DISTANCE_STEP_M,
   STORM_WARN_STEP_M,
-  hudTextStyle,
 } from '../config/ui-config';
 import type { BoatTelemetry } from '../core/boat-motion';
 import { FF_CHALLENGE } from '../core/friendly';
@@ -36,7 +29,7 @@ import {
 } from './hud-lines';
 import { bargeEventLineEn, bargeRunLineEn, bargeSightedLineEn, batteryLineEn, gunLineEn } from './barge-lines-en';
 import { ADRIFT_LINE_EN, WAITING_LINE_EN, escortHitLineEn, escortLagLineEn, escortLostLineEn, friendlyLineEn, friendlyResultLineEn, normalLineEn, shallowsLineEn, stormLineEn } from './hud-lines-en';
-import { airRaidTagJa, bargeHideTagKey, callLineText, clockKey, lineFitScale } from './dawn-lines';
+import { airRaidTagJa, bargeHideTagKey, callLineText, clockKey } from './dawn-lines';
 import { callLineTextEn } from './dawn-lines-en';
 import { isEn } from '../i18n/lang';
 import { airLine, strikeKeyOf, strikeModeOf } from './mission-line-air';
@@ -56,7 +49,6 @@ import {
 } from './mission-mode';
 
 export class MissionLine {
-  private readonly missionText: Phaser.GameObjects.Text | LineBuffer;
   private lastMissionMode = -1;
   private lastCall = -1;
   private lastHomeStep = -1;
@@ -109,13 +101,8 @@ export class MissionLine {
   private lastLandingKey = -1;
   private lastLandingEventKey = -1;
 
-  /** into を渡せば字を描かずにそこへ書く（v0.13.20。下の知らせの窓が置き直して描く） */
-  constructor(scene: Phaser.Scene, into?: LineBuffer) {
-    this.missionText = into ?? scene.add
-      .text(GAME_WIDTH / 2, HUD_MARGIN + HUD_DEBUG_LINE_HEIGHT, '', hudTextStyle(HUD_FONT_MISSION_PX, HUD_COLOR_STRONG))
-      .setOrigin(0.5, 0)
-      .setDepth(DEPTH.hud);
-  }
+  /** 文と色の書き先（v0.13.20 から字は描かず、scenes/hud-scene の MissionDesk が自艇のそばの板と上中央の 1 行に分けて出す） */
+  constructor(private readonly missionText: LineBuffer) {}
 
   /** いま出している行のモード（ui/mission-mode） */
   get mode(): number {
@@ -304,13 +291,6 @@ export class MissionLine {
         const forecastM = stormStep * STORM_AHEAD_STEP_M;
         this.missionText.setText(isEn() ? normalLineEn(t, forecastM) : normalLineJa(t, forecastM, airRaidTagJa(t))).setColor(HUD_COLOR_STRONG);
       }
-      // 左上の時計を避ける（Text.width は等倍の幅）
-      const k = lineFitScale(this.missionText.width, GAME_WIDTH, HUD_MARGIN + HUD_CLOCK_MAX_W_PX + HUD_CLOCK_GAP_PX);
-      if (k !== this.missionText.scaleX) this.missionText.setScale(k);
     }
-  }
-
-  destroy(): void {
-    this.missionText.destroy();
   }
 }

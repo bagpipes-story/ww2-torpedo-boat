@@ -135,7 +135,7 @@ export class HudScene extends Phaser.Scene {
     });
     this.hud.window.hideRange = t.evac.enabled;
     const buffer = new LineBuffer();
-    this.line = new MissionLine(this, buffer);
+    this.line = new MissionLine(buffer);
     this.desk = new MissionDesk(buffer);
     this.hud.sea.stamp.begin(t.hud);
     const objective = objectiveSpecOf(t, mission.convoy?.arrive_quota ?? 0); // 成否の数のある任務だけ（v0.8.5 IP7。沈めて帰る・生きて帰る任務は null）
@@ -155,7 +155,6 @@ export class HudScene extends Phaser.Scene {
       this.dawnBanner?.destroy();
       this.objectiveLine?.destroy();
       this.cue?.destroy();
-      this.line?.destroy();
       this.debugHud?.destroy();
       this.pinch?.destroy();
       this.hud?.destroy();

@@ -7,7 +7,7 @@ import { STAMP } from '../config/hud-sea-config';
 import { INK_GOLD, INK_IVORY, INK_RED } from '../config/hud-ink-config';
 import { TARGET_BARGE, TARGET_PT, type HudTelemetry } from '../core/hud-telemetry';
 import { seaX, seaY, type SeaView } from '../core/sea-view';
-import { SILHOUETTE, STAMP_TARGET_JA } from '../assets/hud-atlas-stamps';
+import { SILHOUETTE } from '../assets/hud-atlas-stamps';
 import type { HudFrame } from '../assets/hud-atlas-build';
 import type { HudDrawable } from '../systems/hud-layer';
 import type { HudPen } from '../systems/hud-pen';
@@ -49,7 +49,7 @@ export class Stamp implements HudDrawable {
 
   constructor(pen: HudPen, private readonly sea: () => SeaView | null) {
     this.words = [pen.frameOf('st-hit'), pen.frameOf('st-sunk'), pen.frameOf('st-kill')];
-    this.names = STAMP_TARGET_JA.map((_, i) => pen.frameOf(`st-name${i}`));
+    this.names = SILHOUETTE.slice(0, TARGET_PT).map((_, i) => pen.frameOf(`st-name${i}`)); // 小さい PT は名なし
     this.ships = SILHOUETTE.map((s) => pen.frameOf(s));
     this.glow = pen.frameOf('glow');
   }

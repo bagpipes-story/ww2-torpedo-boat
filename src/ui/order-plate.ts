@@ -141,8 +141,6 @@ export class OrderPlate implements HudDrawable {
   get midY(): number { return this.y; }
   get halfW(): number { return this.at.w / 2; }
   get halfH(): number { return this.at.h / 2; }
-  /** 出している文の全部（道具が読む） */
-  get full(): string { return this.shown ? `${this.act.text}${this.why.text === '' ? '' : ` ・ ${this.why.text}`}` : ''; }
 
   draw(p: HudPen): void {
     if (this.a <= 0) return;

@@ -109,7 +109,6 @@ describe('t.ally（systems/ally-telemetry）', () => {
     }
     expect(code('systems/pt-squadron.ts')).toContain('const show = b.phase < PT_OUT && (');
     expect(code('systems/pt-squadron.ts')).toContain('|| (lit !== null && lit[i] === 1));');
-    expect(code('ui/boat-hud.ts')).toContain('(t.enemySighted || t.ally.litShown ? 1 : 0) | (t.playerDetected ? 2 : 0)');
     expect(code('systems/mission-telemetry.ts')).toContain('t.enemySighted = e !== null && t.enemyDx * t.enemyDx + t.enemyDy * t.enemyDy <= w.visRange2;'); // 画面の縁の「PT N m」は前のまま
   });
 

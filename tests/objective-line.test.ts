@@ -109,17 +109,18 @@ describe('キー: 文が変わる数で変わり、同じ数なら同じ（setTe
     }
   });
 
-  it('ObjectiveLine: 同じキーのフレームは setText・setColor・setScale を呼ばない（偽の scene の Text で数える）', async () => {
-    const calls = { setText: 0, setColor: 0, setScale: 0 };
+  it('ObjectiveLine: 同じキーのフレームは setText・setColor・setScale・setX を呼ばない（偽の scene の Text で数える）。左上の札が広がったら右へよけ直す（v0.13.20）', async () => {
+    const calls = { setText: 0, setColor: 0, setScale: 0, setX: 0 };
     const txt = {
-      width: 300, scaleX: 1, text: '',
+      width: 300, displayWidth: 300, scaleX: 1, text: '', x: 0,
       setOrigin() { return this; }, setDepth() { return this; }, destroy() {},
       setText(s: string) { calls.setText++; this.text = s; return this; },
       setColor() { calls.setColor++; return this; },
       setScale(k: number) { calls.setScale++; this.scaleX = k; return this; },
+      setX(x: number) { calls.setX++; this.x = x; return this; },
     };
     const scene = { add: { text: () => txt } };
-    const { ObjectiveLine } = (await import(/* @vite-ignore */ ['..', 'src', 'ui', 'objective-line'].join('/'))) as { ObjectiveLine: new (s: unknown, spec: ObjectiveSpec) => { refresh(t: T): void } };
+    const { ObjectiveLine } = (await import(/* @vite-ignore */ ['..', 'src', 'ui', 'objective-line'].join('/'))) as { ObjectiveLine: new (s: unknown, spec: ObjectiveSpec) => { leftLimit: number; readonly centerX: number; refresh(t: T): void } };
     let keyCalls = 0;
     let n = 3;
     const spec: ObjectiveSpec = { id: 'fake', key: () => (keyCalls++, n), text: () => `［任務］${n}`, tone: () => (n >= 5 ? OBJ_TONE_DONE : OBJ_TONE_NORMAL) };
@@ -133,6 +134,10 @@ describe('キー: 文が変わる数で変わり、同じ数なら同じ（setTe
     n = 5;
     line.refresh(t);
     expect([calls.setText, calls.setColor, txt.text]).toEqual([3, 2, '［任務］5']);
+    expect(calls.setX).toBe(1); // 置いた後は動かない
+    line.leftLimit = 2000;
+    for (let i = 0; i < 60; i++) line.refresh(t);
+    expect([calls.setX, line.centerX, calls.setText]).toEqual([2, 2150, 3]);
   });
 });
 
@@ -178,15 +183,14 @@ describe('任務の行の置き場所（W 1280・1560）', () => {
       }
     }
   });
-  it('配線: Hud は鍵のある任務だけ作る・板は無い・2 行目（boat-hud・mission-line）は任務の行に触らない', () => {
+  it('配線: Hud は鍵のある任務だけ作る・板は無い・2 行目（mission-line）は任務の行に触らない', () => {
     const hud = code('src/scenes/hud-scene.ts');
-    expect(hud).toContain('const objective = objectiveSpecOf(this.telemetry, mission.convoy?.arrive_quota ?? 0);');
+    expect(hud).toContain('const objective = objectiveSpecOf(t, mission.convoy?.arrive_quota ?? 0);');
     expect(hud).toContain('if (objective) this.objectiveLine = new ObjectiveLine(this, objective);');
-    expect(hud).toContain('this.objectiveLine?.refresh(this.telemetry);');
+    expect(hud).toContain('this.objectiveLine.refresh(t);');
     const line = code('src/ui/objective-line.ts');
-    expect(line).toContain('if (key === this.lastKey) return;');
+    expect(line).toContain('if (key === this.lastKey) {');
     expect(line).not.toMatch(/rectangle|setStrokeStyle|setRounded|graphics/);
-    expect(code('src/ui/boat-hud.ts')).not.toContain('objective-');
     expect(code('src/ui/mission-line.ts')).not.toContain('objective-');
   });
 });

@@ -137,7 +137,7 @@ function step(m: string, t: BoatTelemetry, w: ReturnType<typeof walker>): void {
 
 /** その言語の束（同じ文は 1 回）。組み立てが落ちる組み合わせ（あり得ない値）は飛ばし、数を返す */
 export async function missionCorpus(lang: Lang, steps: number): Promise<{ lines: CorpusLine[]; skipped: number; modes: Set<number> }> {
-  const { MissionLine } = (await import('../src/ui/mission-line' as string)) as { MissionLine: new (s: null, b: Buf) => Line };
+  const { MissionLine } = (await import('../src/ui/mission-line' as string)) as { MissionLine: new (b: Buf) => Line };
   const { LineBuffer } = (await import('../src/ui/line-buffer' as string)) as { LineBuffer: new () => Buf };
   const { dangerNow } = (await import('../src/ui/mission-desk' as string)) as { dangerNow: (mode: number, t: BoatTelemetry, text: string) => boolean };
   setLang(lang);
@@ -151,7 +151,7 @@ export async function missionCorpus(lang: Lang, steps: number): Promise<{ lines:
     for (let run = 0; run < 6; run++) {
       const t = base(m);
       const buf = new LineBuffer();
-      let line = new MissionLine(null, buf);
+      let line = new MissionLine(buf);
       let now = 0;
       for (let i = 0; i < steps; i++) {
         step(m, t, w);
@@ -160,7 +160,7 @@ export async function missionCorpus(lang: Lang, steps: number): Promise<{ lines:
           line.refresh(t, now);
         } catch {
           skipped++;
-          line = new MissionLine(null, buf);
+          line = new MissionLine(buf);
           continue;
         }
         if (buf.text === '') continue;

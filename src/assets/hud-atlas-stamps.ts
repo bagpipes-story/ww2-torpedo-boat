@@ -1,5 +1,6 @@
 // 命中と撃沈の印と、海の上の山形の絵（v0.13.20。HUD の 1 枚の絵に入る）: 斜めの太い金の字（命中＝明るい金・撃沈＝大きく、下へ赤みの橙）・相手の艦の横から見た影・名。原点は枠の真ん中・1 単位＝論理 1 px。
 // 字は端末の太いゴシック（外のフォントは使わない）。名は印のたびに Text を描き直さないよう、相手の種類ぶん（8 つ）を焼いておく。
+import { pick } from '../i18n/lang';
 import { STAMP_EN } from '../i18n/en/stamp';
 import type { HudPart } from './hud-atlas-build';
 import type { Pen2D } from './hud-icons';
@@ -101,10 +102,10 @@ function chev(c: Pen2D): void {
   c.fill();
 }
 
-export function hudStampParts(en: boolean): HudPart[] {
-  const names: readonly string[] = en ? STAMP_EN.target : STAMP_TARGET_JA;
+export function hudStampParts(): HudPart[] {
+  const names: readonly string[] = pick(STAMP_TARGET_JA, STAMP_EN.target);
   return [
-    word('st-hit', en ? STAMP_EN.hit : STAMP_HIT_JA, 62, false), word('st-sunk', en ? STAMP_EN.sunk : STAMP_SUNK_JA, 78, true), word('st-kill', en ? STAMP_EN.kill : STAMP_KILL_JA, 42, false),
+    word('st-hit', pick(STAMP_HIT_JA, STAMP_EN.hit), 62, false), word('st-sunk', pick(STAMP_SUNK_JA, STAMP_EN.sunk), 78, true), word('st-kill', pick(STAMP_KILL_JA, STAMP_EN.kill), 42, false),
     ...names.map((s, i) => nameOf(i, s)),
     { name: 'chev', w: 40, h: 34, draw: chev },
     silhouette('sil-dd', DD), silhouette('sil-ap', AP), silhouette('sil-bb', BB), silhouette('sil-ca', CA), silhouette('sil-barge', BARGE),

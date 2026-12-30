@@ -305,16 +305,6 @@ describe('英語の置き場（v0.11.0 S3a）', () => {
     const texts = [HUD.dawnClockBeforeEn(999), HUD.dawnClockAfterEn(999), HUD.raidClockLeftEn('59:59'), HUD.raidClockAfterEn('59:59')];
     for (const s of texts) expect(textWidthPx(s, HUD_FONT_CLOCK_PX), s).toBeLessThanOrEqual(HUD_CLOCK_MAX_W_PX);
   });
-  it('左上の箱: HP と燃料の数は札の手前、札は日本語の燃料の札の一番長い幅の内（x 342 まで）、乗員は日本語 + 8 px の内', () => {
-    const HP_PX = numConst(UI, 'HP_FONT_PX');
-    const FLAGS_X = numConst('ui/hp-bar.ts', 'FLAGS_OFFSET_X');
-    const FUEL_FLAGS_X = numConst(UI, 'FUEL_FLAGS_OFFSET_X');
-    expect(textWidthPx(HUD.hpEn(999), HP_PX)).toBeLessThanOrEqual(FLAGS_X - 8);
-    expect(textWidthPx(HUD.fuelEn(100), HP_PX)).toBeLessThanOrEqual(FUEL_FLAGS_X - 8);
-    const jaMax = textWidthPx('全速では届かない・減速', HP_PX);
-    for (const f of [...HUD.FUEL_FLAGS_EN, ...HUD.HP_FLAGS_EN]) expect(textWidthPx(f, HP_PX), f).toBeLessThanOrEqual(jaMax);
-    expect(textWidthPx(HUD.crewEn(12, 12, 12), HP_PX)).toBeLessThanOrEqual(textWidthPx('乗員 12/12 -12', HP_PX) + 8);
-  });
   it('兵装の上の合図は 22 px で帯の幅 264 px の内', () => {
     for (const code of [EV_TORP_NOSHIP, EV_DOWN_STRIKE, EV_DOWN_SEAPLANE, EV_DOWN_SORTIE, EV_TORP_EMPTY, ST_ARC, ST_NONE, ST_SMOKE, ST_RELOAD]) {
       const t = armsCueEn(code, 12).text;
