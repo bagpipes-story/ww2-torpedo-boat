@@ -27,6 +27,7 @@ export class CardHero {
   private readonly m: HudFrame;
   private readonly kt: HudFrame;
   private wasHot = false;
+  private seat = NaN;
   private redS = 0;
   private sinceRedS = REPAINT_S;
   private readonly rangeB = new Bright();
@@ -46,6 +47,13 @@ export class CardHero {
     const { v } = this;
     const hot = stealthHot(v.stealth);
     this.sinceRedS += dt;
+    if (v.seat !== this.seat) { // 別の艇に乗った: もう見つかっている隊なら赤く塗らない（今見つかったのではない）・数も光らせない
+      if (!Number.isNaN(this.seat)) this.wasHot = hot;
+      this.seat = v.seat;
+      this.redS = 0;
+      this.rangeB.forget();
+      this.bandB.forget();
+    }
     if (hot && !this.wasHot && this.sinceRedS > REPAINT_S) {
       this.redS = CARD_RED_S + CARD_RED_FADE_S;
       this.sinceRedS = 0;

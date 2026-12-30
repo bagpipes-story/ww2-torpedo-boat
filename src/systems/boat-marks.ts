@@ -10,7 +10,8 @@ import type { HudFrame } from '../assets/hud-atlas-build';
 import { REGISTRY_KEY_AIM, type AimView } from '../core/aim-view';
 import { HomeCall } from '../core/home-call';
 import type { HudTelemetry } from '../core/hud-telemetry';
-import { STEALTH_CLEAR, STEALTH_LIT, STEALTH_NEAR, STEALTH_SMOKE, TURN_ANY, TURN_LEFT, TURN_NONE, TURN_RIGHT, TURN_TO, stealthHot, type HudView } from '../core/hud-view';
+import { STEALTH_CLEAR, STEALTH_NEAR, STEALTH_SMOKE, TURN_ANY, TURN_LEFT, TURN_NONE, TURN_RIGHT, TURN_TO, stealthHot, type HudView } from '../core/hud-view';
+import { SpotEdge } from '../core/spot-edge';
 import { HudLayer } from './hud-layer';
 import type { HudPen } from './hud-pen';
 import { TorpedoMarks } from './torpedo-marks';
@@ -54,16 +55,13 @@ export class BoatMarks {
   private hurtS = 0;
   private hurtSeq = 0;
   private litS = 0;
-  private wasLit = false;
-  private wasHot = false;
   private spotS = 0;
-  private spotGapS = 0;
-  private seat = NaN;
+  private readonly edge = new SpotEdge();
   private home01 = 0;
   private homeA = 1;
   private shownR = 0;
   /** 見つかった瞬間の通し番号（HUD が「発見された！」を出す合図） */
-  spotSeq = 0;
+  get spotSeq(): number { return this.edge.seq; }
 
   constructor(private readonly scene: Phaser.Scene, private readonly src: MarksSource) {
     this.sea = new HudLayer(scene, DEPTH_SEA);
@@ -90,36 +88,23 @@ export class BoatMarks {
     }
     const v = this.view;
     this.litS = Math.max(0, this.litS - dt);
-    const lit = v !== null && v.stealth === STEALTH_LIT;
-    const hot = v !== null && stealthHot(v.stealth);
-    if (v !== null && v.seat !== this.seat) this.board(v, hot, lit);
-    if (lit && !this.wasLit) this.litS = 1.2;
-    this.wasLit = lit;
     this.spotS = Math.max(0, this.spotS - dt);
-    this.spotGapS -= dt;
-    if (hot && !this.wasHot && this.spotGapS <= 0) {
-      this.spotS = SPOT.s;
-      this.spotGapS = this.src.raid ? SPOT.raidGapS : SPOT.gapS;
-      this.spotSeq++;
+    if (v !== null) {
+      const { edge } = this;
+      edge.step(v, this.src.raid ? SPOT.raidGapS : SPOT.gapS, dt);
+      if (edge.boarded) { // 前の艇の輪と弧を持ち越さない
+        this.spotS = this.litS = this.hurtS = 0;
+        this.shownR = v.detectM;
+      }
+      if (edge.lit) this.litS = 1.2;
+      if (edge.spotted) this.spotS = SPOT.s;
     }
-    this.wasHot = hot;
     this.home01 = v === null ? 0 : this.home.step(v.goHome, v.headingDeg, v.homeDeg, dt);
     // 命令の板が家の側に出ている間は、山形を引っ込める（板の裏を流れない）
     const under = v !== null && v.plateV !== 0 && -Math.cos(v.homeDeg * D2R) * v.plateV > 0.3;
     this.homeA += ((under ? 0 : 1) - this.homeA) * Math.min(1, dt * 7);
     // 速力の段が替わると、輪がなめらかに広がる・縮む
     if (v !== null) this.shownR = this.shownR <= 0 || v.detectM <= 0 ? v.detectM : this.shownR + (v.detectM - this.shownR) * Math.min(1, dt * 5);
-  }
-
-  /** 別の艇に乗った（［切替］・隊長艇の交代）: その艇の今の様子から始める＝もう見つかっている隊へ替えても「今見つかった」と言わない・前の艇の輪と弧を持ち越さない */
-  private board(v: HudView, hot: boolean, lit: boolean): void {
-    if (!Number.isNaN(this.seat)) {
-      this.wasHot = hot;
-      this.wasLit = lit;
-      this.spotS = this.litS = this.hurtS = 0;
-      this.shownR = v.detectM;
-    }
-    this.seat = v.seat;
   }
 
   private drawSea(p: HudPen): void {

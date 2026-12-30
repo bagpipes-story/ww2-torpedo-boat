@@ -36,6 +36,19 @@ describe('core/stealth-calm', () => {
     for (let i = on; i <= off; i++) expect(degs[i]).toBe(40);
     expect(degs[off + 1]).toBeNaN();
   });
+  it('別の艇に乗ったら（seat）、その艇の今の段をすぐ出す＝前の隊の「照射中！」を引きずらず、照らされている隊はすぐ「照射中！」', () => {
+    const c = new StealthCalm();
+    const v = createHudView();
+    const put = (s: number, seat: number, deg = NaN): [number, number] => {
+      Object.assign(v, { stealth: s, seat, litDeg: deg });
+      c.step(v, DT);
+      return [v.stealth, v.litDeg];
+    };
+    for (let i = 0; i < 30; i++) put(STEALTH_LIT, 1, 40);
+    expect(put(STEALTH_SEEN, 1)[0]).toBe(STEALTH_LIT); // 同じ艇なら 0.6 秒は残る
+    expect(put(STEALTH_SEEN, 2)).toEqual([STEALTH_SEEN, NaN]);
+    expect(put(STEALTH_LIT, 3, 200)).toEqual([STEALTH_LIT, 200]);
+  });
   it('見失った（見えない）時は待たずに消え、照明弾も同じ決め', () => {
     const { shown } = run([...times(30, STEALTH_LIT), ...times(3, STEALTH_CLEAR)]);
     expect(shown[30]).toBe(STEALTH_CLEAR);

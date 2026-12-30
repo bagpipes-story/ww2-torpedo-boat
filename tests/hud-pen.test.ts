@@ -55,6 +55,21 @@ const near = (v: Vert, x: number, y: number, u: number, w: number, t: number): v
   expect([v.t, v.unit, v.fx]).toEqual([t, 3, 0]);
 };
 
+describe('数の書き手の限り（systems/hud-pen）', () => {
+  it('数でない・負・終わりのない値は何も描かず、止まらず、幅も 0（描く途中の例外は画面ごと止まる）', () => {
+    const { q, k } = start(flat);
+    const p = new HudPen(null, new Map([...NUM_CHARS].flatMap((ch) => NUM_PX.map((_, n) => [`n${n}${ch}`, { w: 20, h: 30, u0: 0, v0: 0, u1: 1, v1: 1 }] as const))));
+    p.begin(q);
+    for (const n of [NaN, -1, Infinity, -Infinity, 1e6]) {
+      expect(p.num(1, n, 100, 50, 0xffffff), `${n}`).toBe(100);
+      if (n !== -1) expect(p.numWidth(1, n), `${n}`).toBe(0);
+    }
+    expect(k.verts()).toHaveLength(0);
+    expect(p.num(1, 999_999, 100, 50, 0xffffff)).toBeGreaterThan(200);
+    expect(k.verts()).toHaveLength(6 * 6);
+  });
+});
+
 describe('四角のペン（systems/quad-pen）', () => {
   it('絵 1 枚: カメラの拡大と回転を掛けた 4 つの角が、三角 2 つ（左上・左下・右下 と 左上・右下・右上）の順に入る', () => {
     const r = new SeededRng(5);
