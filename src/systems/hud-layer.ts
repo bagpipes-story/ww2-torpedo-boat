@@ -1,8 +1,10 @@
 // HUD の絵の 1 層（v0.13.20）: 面・印・数字をみな 1 枚の絵から 1 回の描画で積む Image 1 つ。部品は draw(ペン) を持つだけで、add した順に重なる（字の Text はこの層の上）。
-// WebGL だけ（Canvas のレンダラーでは何も描かない＝systems/quad-pen と同じ。遊ぶ端末はみな WebGL）。§7: 描く間に確保しない。
+// WebGL の無い端末では systems/canvas-pen が同じ所に描く。§7: 描く間に確保しない。
 import type Phaser from 'phaser';
 import { ensureHudAtlas } from '../assets/hud-atlas';
 import { HUD_ATLAS_KEY } from '../config/hud-atlas-config';
+import { RENDERER_WEBGL } from '../config/sea-art-config';
+import { CanvasPen, dressCanvas, type QuadSink } from './canvas-pen';
 import { HudPen } from './hud-pen';
 import { addQuadLayer, glTextureOf } from './quad-pen';
 
@@ -19,7 +21,7 @@ export class HudLayer {
   constructor(scene: Phaser.Scene, depth: number) {
     const atlas = ensureHudAtlas(scene);
     const pen = (this.pen = new HudPen(glTextureOf(scene, HUD_ATLAS_KEY), atlas.frames));
-    this.image = addQuadLayer(scene, depth, (quad) => {
+    const paint = (quad: QuadSink): void => {
       pen.begin(quad);
       for (let i = 0; i < this.under.length; i++) {
         this.under[i]!.draw(pen);
@@ -29,7 +31,9 @@ export class HudLayer {
         this.parts[i]!.draw(pen);
         pen.alpha = 1;
       }
-    });
+    };
+    this.image = addQuadLayer(scene, depth, paint);
+    if (scene.sys?.game?.renderer && scene.sys.game.renderer.type !== RENDERER_WEBGL) dressCanvas(this.image, new CanvasPen(atlas), paint);
   }
   add<T extends HudDrawable>(part: T): T {
     this.parts.push(part);
