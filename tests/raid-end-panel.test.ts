@@ -222,7 +222,9 @@ describe('夜の終わりの画面の配線（ui/raid-end-panel・raid-end-camer
   it('計器は決着で引っ込み始め、画面が出る時に層ごと隠れる。カメラは世界の場面の update の後に書き、場面を出る時に外す', () => {
     const h = src('scenes/raid-hud-scene.ts');
     expect(h).toContain('this.hud!.leave();');
-    expect(h).toContain('this.hud!.close();');
+    expect(h).toContain('if (leftMs <= STAMP_OUT_MS) hud.close();');
+    expect(h).toContain('const STAMP_OUT_MS = 320;');
+    expect(src('ui/stamp.ts')).toContain('const FADE_S = 0.32;');
     expect(h).toContain('this.endCamera?.destroy();');
     const c = src('ui/raid-end-camera.ts');
     expect(c).toContain('world.events.on(Phaser.Scenes.Events.POST_UPDATE, this.step, this);');

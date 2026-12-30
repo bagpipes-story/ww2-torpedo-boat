@@ -121,7 +121,7 @@ try {
   const e1 = await page.evaluate((f) => {
     const b = window.__hl.battle();
     for (let i = 0; i < 60 * 60 * 12 && b.w.end === 0; i++) window.__hl.frame(f);
-    window.__flow.run(60 * 3, f);
+    window.__flow.run(60 * 3.5, f); // 結果の画面は決着の 2.5 秒後・ボタンはその 0.7 秒後から効く（v0.13.20）
     return { end: b.w.end, note: b.endNote, texts: [...window.__flow.texts('RaidHud'), ...window.__game.scene.getScene('RaidHud').endPanel.lines] };
   }, F);
   const won = e1.end === 1;

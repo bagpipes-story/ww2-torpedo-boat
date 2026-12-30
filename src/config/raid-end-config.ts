@@ -24,8 +24,8 @@ export const RAID_END_INK = { done: 0xffd76a, lost: 0xff8a7a, own: 0x5580ab, sho
 export const RAID_END_TICK = { min: 5, gap: 1.6 } as const;
 /** 現れ方（秒）: 幕・語・数の表・帯が下から少し上がって 1 回だけ現れる */
 export const RAID_END_IN = { dim: 0.32, head: 0.08, facts: 0.18, strip: 0.24, s: 0.34, rise: 12 } as const;
-/** 主役を寄せる所（幅の割合・y）・寄せる秒・寄せ始め（決着から）・艦の絵の長さの上限 px（ズームは 1 まで） */
-export const RAID_END_CAM = { x: 0.78, y: 238, s: 1.5, waitS: 0.35, fitPx: 412 } as const;
+/** 主役を寄せる所（幅の割合・y）・寄せる秒・寄せ始め（決着から）・艦の絵の長さの上限 px（ズームは 1 まで）・その左に止める「撃沈！」の x（幅の割合） */
+export const RAID_END_CAM = { x: 0.78, y: 238, stampX: 0.4, s: 1.5, waitS: 0.35, fitPx: 412 } as const;
 /** 計器が引っ込む秒（決着から） */
 export const RAID_END_HUD_FADE_S = 0.45;
 

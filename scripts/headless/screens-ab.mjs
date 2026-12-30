@@ -692,12 +692,12 @@ function buildCases() {
     for (const [tag, q] of [['s1', 'raid=1&seed=1'], ['s10', 'raid=10&raidforce=8,3&seed=1'], ['s18', 'raid=18&raidforce=8,3&custom=all&seed=1']]) {
       const steps = [cap('t0')];
       for (let k = 1; k <= 60; k++) steps.push(run(60), cap(`t${k}`));
-      steps.push(['poke', 'raidDawn'], until('raidEnd', 600), run(10), cap('end-panel'));
+      steps.push(['poke', 'raidDawn'], until('raidEnd', 600), run(60), cap('end-panel'));
       add(`raid/${tag}`, w, q, 'raid', steps);
     }
     // 夜明けのほかの決着（勝利・弾薬庫の誘爆の勝利＝次の面が開いた行とストアの行・撃ち尽くし・全滅）: 2 秒の後に決着の歩 → 板（走る魚雷が終わるまで待つ）
     for (const [tag, q, poke, arg] of RAID_END_CASES) {
-      add(`raid/${tag}`, w, q, 'raid', [run(120), cap('t2'), ['poke', poke, arg], until('raidEnd', 3600), run(10), cap('end-panel')]);
+      add(`raid/${tag}`, w, q, 'raid', [run(120), cap('t2'), ['poke', poke, arg], until('raidEnd', 3600), run(60), cap('end-panel')]);
     }
 
     // 7. Result（帰投・沈んだ側・達成の形）

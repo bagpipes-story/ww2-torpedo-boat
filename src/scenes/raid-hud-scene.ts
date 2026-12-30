@@ -35,6 +35,9 @@ import { RAID_HUD_EN } from '../i18n/en/raid';
 import { LINE_NONE, LINE_ORDER } from '../ui/line-level';
 import { TurnCue } from '../ui/turn-cue';
 
+/** 結果の画面のこの ms 前に、残っている命中と撃沈の印を薄れさせる（印の消える秒＝ui/stamp と同じ長さ） */
+const STAMP_OUT_MS = 320;
+
 export class RaidHudScene extends Phaser.Scene {
   private battle!: RaidBattle;
   private stageNameJa = '';
@@ -129,8 +132,13 @@ export class RaidHudScene extends Phaser.Scene {
       return;
     }
     if (Number.isNaN(this.endSeenMs)) this.endBattle(now);
-    if (this.endPanel) this.endPanel.update(delta);
-    else if (now >= this.endSeenMs + RAID_END_PANEL_DELAY_MS) this.openEndPanel();
+    if (this.endPanel) {
+      this.endPanel.update(delta);
+      return;
+    }
+    const leftMs = this.endSeenMs + RAID_END_PANEL_DELAY_MS - now;
+    if (leftMs <= STAMP_OUT_MS) hud.close(); // 撃沈の印が消えてから、同じ所に大きい語が出る
+    if (leftMs <= 0) this.openEndPanel();
   }
 
   /** 護衛 i が画面に写っている（写っていれば撃沈は命中の印が言う） */
@@ -157,7 +165,6 @@ export class RaidHudScene extends Phaser.Scene {
   /** 夜の終わりの板（決着から RAID_END_PANEL_DELAY_MS 後に 1 回だけ作る。v0.10.1 S1b から結果の画面＝面の進みの行と「編成へ」「もう一度」「次の面へ」）。端の印は隠す */
   private openEndPanel(): void {
     const b = this.battle;
-    this.hud!.close();
     this.debugHud?.hide(); // ビルド番号は結果の画面が上中央に出す
     this.endPanel = new RaidEndPanel(this, b.w, this.stageNameJa, b.endNote, b.storeNote, {
       menu: () => (b.request = RAID_REQ_MENU),

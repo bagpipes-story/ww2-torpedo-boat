@@ -176,7 +176,7 @@ async function mainFlow() {
     const ally = { rangeM: b.w.setup.rules.allies.torpedoRangeM, litRangeM: b.w.setup.rules.allies.litTorpedoRangeM, hullHp: b.w.setup.ally.hullHp }; // 遠距離雷撃で照らされた時だけ 3,300 → 3,800 m・応急修理は買っていない
     const badge = window.__game.scene.getScene('RaidHud').hud.card.badge !== 0; // 札の下の小さい札（図の版に焼いた字なので文では読めない）
     for (let i = 0; i < 60 * 60 * 12 && b.w.end === 0; i++) window.__hl.frame(f);
-    window.__flow.run(60 * 3, f);
+    window.__flow.run(60 * 3.5, f); // 結果の画面は決着の 2.5 秒後・ボタンはその 0.7 秒後から効く（v0.13.20）
     return { tapped, force, kt, ally, badge, end: b.w.end, hits: b.w.torpedoHits, escorts: b.w.escortsSunk, store: b.storeNote, tile: window.__game.scene.getScene('RaidHud').endPanel.doc.store };
   }, F);
   check(Math.abs(e1.kt - 41) < 0.01 && e1.badge, `装備が効く: 艇の最大速力 ${e1.kt.toFixed(2)} kt（機関の整備）・左上の札の下に「カスタム」`);

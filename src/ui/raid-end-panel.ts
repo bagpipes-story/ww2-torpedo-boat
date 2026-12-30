@@ -21,7 +21,7 @@ import { RAID_CLASS_TARGET } from '../systems/raid-strike-feed';
 import { MenuButton, addBuildLabel } from './menu-ui';
 import { raidEndDoc, raidEndShown, type RaidEndDoc, type RaidEndTile } from './raid-end-doc';
 import { raidEndOf, raidEndStrip, raidEndTable, type RaidEndCell, type RaidEndStrip } from './raid-end-layout';
-import { RaidEndMarks } from './raid-end-marks';
+import { RaidEndMarks, lastNumber } from './raid-end-marks';
 import { raidEndPanelLines, raidEndTitleJa } from './raid-lines';
 import { raidEndPanelLinesEn, raidEndTitleEn, raidStageNameEn } from './raid-lines-en';
 import { addResultGroup, addResultShapes, addResultText, box, resultMeasure, type ResultGroup } from './result-kit';
@@ -199,7 +199,9 @@ export class RaidEndPanel {
     const nx = x + this.measure.m(q.value, px, true) + 5;
     const of = raidEndOf(q);
     if (of !== '') addResultText(g, nx, base - U.OF_PX * 0.87, of, U.OF_PX, K.soft, { maxW: x + w - nx });
-    c.notes.forEach((s, k) => addResultText(g, x, U.STRIP_Y + U.NOTE_DY + k * U.NOTE_LH, s, U.NOTE_PX, i === 0 ? K.amber : '#b9cade', { maxW: w }));
+    // 旗艦の升の注は琥珀・「敵の銃撃で爆発」は下の帯のその分と同じ赤茶
+    const ink = (s: string): string => (i === 0 ? K.amber : i === 2 && s === q.extra && lastNumber(s) > 0 ? '#e3a596' : '#b9cade');
+    c.notes.forEach((s, k) => addResultText(g, x, U.STRIP_Y + U.NOTE_DY + k * U.NOTE_LH, s, U.NOTE_PX, ink(s), { maxW: w }));
   }
 
   /** ストアの点（右へそろえる。任務の結果のスコアの升と同じ所） */

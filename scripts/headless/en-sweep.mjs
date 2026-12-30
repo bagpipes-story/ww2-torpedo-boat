@@ -172,7 +172,7 @@ const allyAll = () => [
   ...[0, 1, 2, 3, 4].flatMap((c) => [`tapf:Store:raid.chips.${c}`, 'run:2', 'audit', ...[0, 1, 2, 3, 4].flatMap((r) => [`tapf:Store:raid.rows.${r}.btn`, 'run:2', 'audit'])]),
   ...Array.from({ length: 4 }, (_, i) => [`tapf:Store:docks.${i}.btn`, 'run:2', 'audit']).flat(),
 ];
-const raidEnd = (q, kind) => ({ name: `raid/end-${kind}`, query: `${q}&lang=en`, steps: ['run:120', `raid:${kind}`, 'untilend:3600', 'run:10', 'audit'] });
+const raidEnd = (q, kind) => ({ name: `raid/end-${kind}`, query: `${q}&lang=en`, steps: ['run:120', `raid:${kind}`, 'untilend:3600', 'run:60', 'audit'] });
 
 /**
  * 件: name・query・steps（'audit'・'tap:<名>'・'run:<n>'・'snap:<名>'・'same:<名>,<名>'・'goto:<シーン>:<JSON>'・'call:<シーン>:<関数の道>'・'tapf:<シーン>:<物の道>'・
@@ -322,7 +322,7 @@ const CASES = [
   { name: 'raid/s1', query: 'raid=1&lang=en&seed=1', steps: ['run:120', 'audit', 'run:600', 'audit', 'input:gunHeld:true', 'run:30', 'audit', 'input:gunHeld:false', 'input:switchTap:true', 'run:30', 'audit', 'run:1200', 'audit', 'run:1200', 'audit'] },
   { name: 'raid/s10air', query: 'raid=10&raidforce=8,3&lang=en&seed=1&airnow', steps: ['run:120', 'audit', ...Array.from({ length: 6 }, () => ['run:600', 'audit']).flat(), 'raid:dawn', 'untilend:600', 'run:10', 'audit'] },
   // v0.13.1 S2: 改装した友軍艦（軽巡・重巡・戦艦・水上機母艦）とブラックキャットの夜と、夜の終わりの板の改装の行
-  { name: 'raid/refits', query: 'raid=10&raidforce=8,4&tiers=cl,ca,bb,av&lang=en&seed=1', steps: ['run:120', 'audit', 'run:900', 'audit', 'run:900', 'audit', 'raid:win', 'untilend:3600', 'run:10', 'audit'] },
+  { name: 'raid/refits', query: 'raid=10&raidforce=8,4&tiers=cl,ca,bb,av&lang=en&seed=1', steps: ['run:120', 'audit', 'run:900', 'audit', 'run:900', 'audit', 'raid:win', 'untilend:3600', 'run:60', 'audit'] },
   { name: 'raid/s18', query: 'raid=18&raidforce=8,3&custom=all&lang=en&seed=1', steps: ['run:120', 'audit', 'run:900', 'audit', 'run:900', 'audit', 'call:RaidHud:pause.open', 'run:30', 'audit'] },
   // S6: 夜の終わりの板（夜明け・勝利と次の面が開いた行とストアの行・弾薬庫の誘爆の題・撃ち尽くしと水上機の行・全滅）
   raidEnd('raid=1&seed=1&store=1&points=1000', 'dawn'),

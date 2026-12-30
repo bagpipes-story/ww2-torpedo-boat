@@ -42,6 +42,9 @@ export class Stamp implements HudDrawable {
   private readonly spot: StampSpot = { dx: 0, dy: 0, fixed: false };
   /** 命中の拍を待っている撃沈 */
   private readonly next = { on: false, target: 0, big: 1, wx: 0, wy: 0 };
+  /** 夜の終わりの知らせの場所（NaN はまだ戦っている） */
+  private endX = NaN;
+  private endY = 0;
   private hitSeq = 0;
   private sinkSeq = 0;
   /** 画面の点（描く時の真ん中） */
@@ -103,8 +106,20 @@ export class Stamp implements HudDrawable {
     this.next.on = false;
     const v = this.sea();
     if (!v) return;
+    if (!Number.isNaN(this.endX)) return this.pin();
     const w = this.words[kind]!;
     stampSpot(v, GAME_WIDTH, seaX(v, GAME_WIDTH, wx), seaY(v, wy), (w.w / 2) * this.k, (w.h / 2) * this.k + 34, this.spot, again ? this.spot : null);
+  }
+
+  /** 殴り込みの夜の終わり: 画面の外で沈んだ旗艦の知らせを、カメラが旗艦を寄せて来る所の隣に止める（画面の中の爆発に付いた印はそのまま海と一緒に） */
+  settle(x: number, y: number): void {
+    if (this.kind >= 0 && !this.spot.fixed) return;
+    this.endX = x;
+    this.endY = y;
+    this.pin();
+  }
+  private pin(): void {
+    Object.assign(this.spot, { dx: this.endX, dy: this.endY, fixed: true });
   }
 
   /** 今出ている印をすぐ薄れさせる（上に別の画面が出る） */

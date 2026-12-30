@@ -3,7 +3,7 @@
 import type Phaser from 'phaser';
 import { DIAL_X, DIAL_Y, PAD_FAN, PAD_GUN, PAD_SKILL, PAD_TORPEDO } from '../config/hud-dial-config';
 import { DEPTH, GAME_WIDTH } from '../config/game-config';
-import { RAID_END_HUD_FADE_S } from '../config/raid-end-config';
+import { RAID_END_CAM, RAID_END_HUD_FADE_S } from '../config/raid-end-config';
 import { REGISTRY_KEY_AIM } from '../core/aim-view';
 import { createHudView, type HudView } from '../core/hud-view';
 import type { HudTelemetry } from '../core/hud-telemetry';
@@ -137,6 +137,7 @@ export class BattleHud {
     if (!Number.isNaN(this.leaveS)) return;
     this.leaveS = 0;
     this.layer.keep = this.sea.stamp;
+    this.sea.stamp.settle(GAME_WIDTH * RAID_END_CAM.stampX, RAID_END_CAM.y - 6);
     for (const c of [this.stick, this.pads, this.toggles]) c.cancel();
     this.sea.hide();
     this.scene.registry.remove(REGISTRY_KEY_HUD_VIEW);
