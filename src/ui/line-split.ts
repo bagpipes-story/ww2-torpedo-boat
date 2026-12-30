@@ -3,7 +3,7 @@
 // どの字も捨てない・新しい言葉は足さない（大きい一言 ＋ 残りで、元の文の全部）。
 
 /** する事の語（日本語・英語）。先に見つけた物でなく、これを含む一番短い切れ端 */
-const ACT_JA = /転舵|減速|止まれ|待て|離れろ|逃げ|急げ|落とせ|撃ち返せ|識別せよ|寄れ|向けよ|かわせ|外へ|隠れ|保て|進め|帰投せよ|通れ|下で/;
+const ACT_JA = /転舵|減速|止まれ|待て|離れろ|逃げ|急げ|落とせ|撃ち返せ|識別せよ|寄れ|向けよ|かわせ|外へ|隠れ|保て|進め|帰投せよ|通れ|下で|kt 以下|以内/;
 const ACT_EN = /\b(turn|slow|stop|hold|leave|go home|show id|drop|smoke|return home|keep|stay|fight)\b/i;
 /** 大きい一言の長さの限り（字。これより長い切れ端は大きくしない） */
 const HEAD_MAX = 15;
@@ -16,7 +16,7 @@ export interface SplitLine {
 /** 文 → 切れ端（「！」は付けたまま） */
 export function linePieces(text: string): string[] {
   const out: string[] = [];
-  for (const part of text.split(/ [・·] | — /)) {
+  for (const part of text.split(/ [・·] | — |(?<=\S) (?=帰投せよ)/)) {
     let from = 0;
     for (let i = 0; i < part.length; i++) {
       const c = part[i];
@@ -48,9 +48,30 @@ export function splitLine(text: string, order: boolean): SplitLine {
   return { head: p[k]!, rest: p.filter((_, i) => i !== k).join(' ・ ') };
 }
 
+/** 長い残りを、切れ目で長さの近い 2 行に */
+export function twoRows(rest: string): string {
+  const p = rest.split(' ・ ');
+  let best = rest;
+  let gap = Infinity;
+  for (let i = 1; i < p.length; i++) {
+    const a = p.slice(0, i).join(' ・ ');
+    const b = p.slice(i).join(' ・ ');
+    const d = Math.abs(a.length - b.length);
+    if (d < gap) {
+      gap = d;
+      best = `${a}\n${b}`;
+    }
+  }
+  return best;
+}
+
 /** 平常の行から、いつも変わらない集計（命中・撃沈・輸送船の無事＝一時停止の画面にある）を落とした残り（無ければ ''） */
 export function quietNews(text: string): string {
   return text.split(/ [・·] /).filter((s) => !/^(命中|撃沈|輸送船|Hits|Sunk|Transport)/.test(s)).join(' ・ ');
+}
+/** 大発の射撃の行から、盤と上の行がもう出している切れ端（射撃中・弾倉の交換と秒・撃破の数）を落とす */
+export function gunNews(text: string): string {
+  return text.split(/ [・·] /).filter((s) => !/^(射撃中|弾倉交換|あと \d+ 秒|撃破 |Firing|Reloading|\d+\s?s left|Kills )/.test(s)).join(' ・ ');
 }
 /** 数字だけが変わった同じ知らせかを見分ける鍵 */
 export const lineShape = (text: string): string => text.replace(/[\d.]+/g, '#');

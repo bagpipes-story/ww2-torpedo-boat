@@ -13,6 +13,9 @@ import type { HudDrawable } from '../systems/hud-layer';
 import type { HudPen } from '../systems/hud-pen';
 import type { PadPanel } from './pad-panel';
 
+/** 扇の絵の開き（度。狭い・中・広い） */
+const FAN_OPEN: readonly number[] = [6, 13, 21];
+
 export class WeaponFaces implements HudDrawable {
   private readonly pad64: HudFrame;
   private readonly pad56: HudFrame;
@@ -143,14 +146,14 @@ export class WeaponFaces implements HudDrawable {
     if (v.firing) p.img(this.glow, x, y, INK_ORANGE, 0.34 + 0.22 * Math.sin(this.t * 34), 1.25);
     const R = PAD_GUN.r - 7;
     if (v.magMax > 0) {
-      p.arc(x, y, R, 5, 0, 360, 0x02060d, 0.7);
+      p.arc(x, y, R, 4.4, 0, 360, 0x02060d, 0.7);
       if (loading) {
-        p.arc(x, y, R, 5, 0, 360 * v.reload01, INK_AMBER, 0.95, 0.95);
+        p.arc(x, y, R, 4.4, 0, 360 * v.reload01, INK_AMBER, 0.95, 0.95);
         p.num(NUM_M, Math.max(1, v.reloadN), x - p.numWidth(NUM_M, v.reloadN) / 2, y + 28, INK_AMBER);
       } else {
         const f = Math.min(1, v.magLeft / v.magMax);
         const low = f <= 0.25;
-        p.arc(x, y, R, 5, 0, 360 * f, low ? INK_AMBER : INK_LUME, low ? 1 : 0.78);
+        p.arc(x, y, R, 3.2, 0, 360 * f, low ? INK_AMBER : INK_LUME, low ? 1 : 0.66);
       }
     } else p.arc(x, y, R, 3, 0, 360, INK_LUME, 0.42);
     p.img(this.gun, x, y - (loading ? 7 : 1), v.firing ? 0xffe2b8 : INK_IVORY, loading ? 0.42 : v.gunOk ? 1 : 0.45, (loading ? 0.92 : 1.12) * k);
@@ -166,12 +169,13 @@ export class WeaponFaces implements HudDrawable {
     if (b.press01 > 0.01) p.plate(this.plate, x - PAD_FAN.w / 2, y - PAD_FAN.h / 2, PAD_FAN.w, PAD_FAN.h, 0xbfe0ff, b.press01);
     const i = this.panel.has.fan!.index;
     for (let j = 0; j < 3; j++) {
-      const cx = x + (j - 1) * 38;
+      const cx = x + (j - 1) * 40;
       const on = j === i;
-      const open = [5, 10, 16][j]!;
+      const open = FAN_OPEN[j]!;
+      if (on) p.plate(this.plate, cx - 19, y - 17, 38, 34, 0xffe2a0, 0.8);
       for (let m = -1; m <= 1; m++) {
         const a = (m * open * Math.PI) / 180;
-        p.line(cx, y + 12, cx + Math.sin(a) * 25, y + 12 - Math.cos(a) * 25, on ? 3.2 : 2.2, on ? INK_GOLD : INK_DIM, on ? 1 : 0.55, on ? 0.9 : 0.35);
+        p.line(cx, y + 13, cx + Math.sin(a) * 27, y + 13 - Math.cos(a) * 27, on ? 3.4 : 2.6, on ? INK_GOLD : INK_LUME, on ? 1 : 0.62, on ? 0.95 : 0.5);
       }
     }
   }

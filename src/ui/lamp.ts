@@ -5,16 +5,18 @@ import type Phaser from 'phaser';
 import { LAMP } from '../config/hud-dial-config';
 import { DEPTH, GAME_WIDTH } from '../config/game-config';
 import { hudTextStyle } from '../config/ui-config';
-import { INK_AMBER, INK_FRAME, INK_GOLD, INK_RED, INK_WHITE, TXT_AMBER, TXT_GOLD, TXT_IVORY, TXT_RED, TXT_RIM, TXT_SOFT } from '../config/hud-ink-config';
+import { INK_AMBER, INK_BLUE, INK_FRAME, INK_GOLD, INK_RED, INK_WHITE, TXT_AMBER, TXT_BLUE, TXT_GOLD, TXT_IVORY, TXT_RED, TXT_RIM, TXT_SOFT } from '../config/hud-ink-config';
 import type { HudFrame } from '../assets/hud-atlas-build';
 import type { HudDrawable } from '../systems/hud-layer';
 import type { HudPen } from '../systems/hud-pen';
-import { LAMP_EVENT, LAMP_INFO, LAMP_NONE, LAMP_ORDER, TONE_BAD, TONE_GOOD, TONE_PLAIN } from './lamp-level';
-import { lineShape, splitLine } from './line-split';
+import { LAMP_EVENT, LAMP_INFO, LAMP_NONE, LAMP_ORDER, TONE_BAD, TONE_GOOD, TONE_HOME, TONE_PLAIN } from './lamp-level';
+import { lineShape, splitLine, twoRows } from './line-split';
 
 const INFO_S = 6;
 const EVENT_MIN_S = 1.5;
 const REDRAW_S = 0.5;
+/** 残りが 2 行になる時に足す高さ */
+const ROW_PX = 24;
 
 const style = (px: number, bold: boolean): Phaser.Types.GameObjects.Text.TextStyle => ({ ...hudTextStyle(px, TXT_IVORY), ...(bold ? { fontStyle: 'bold' } : {}), stroke: TXT_RIM, strokeThickness: 5, padding: { x: 1, y: 1 } });
 
@@ -33,6 +35,7 @@ export class Lamp implements HudDrawable {
   private redrawS = 0;
   private a = 0;
   private w = 0;
+  private h: number = LAMP.h;
   private cx = 0;
   private born = 0;
   t = 0;
@@ -50,6 +53,7 @@ export class Lamp implements HudDrawable {
   get shown(): boolean {
     return this.a > 0.05;
   }
+  get top(): number { return LAMP.bottom - this.h; }
   get left(): number { return this.cx - this.w / 2; }
   get right(): number { return this.cx + this.w / 2; }
   /** 出している文の全部（道具が読む） */
@@ -62,7 +66,7 @@ export class Lamp implements HudDrawable {
     this.born = Math.max(0, this.born - dt * 2.2);
     const k = want === '' ? LAMP_NONE : kind;
     // 出たばかりの出来事は、下の段の知らせに譲らない
-    const keep = this.kind === LAMP_EVENT && this.shownS < EVENT_MIN_S && k < LAMP_EVENT;
+    const keep = this.kind === LAMP_EVENT && this.tone !== TONE_BAD && this.shownS < EVENT_MIN_S && k < LAMP_EVENT;
     if (!keep && (k !== this.kind || want !== this.text)) this.change(want, k, tone);
     const live = this.kind !== LAMP_NONE && !(this.kind === LAMP_INFO && this.shownS > INFO_S);
     this.a += ((live ? 1 : 0) - this.a) * Math.min(1, dt * (live ? 18 : 6));
@@ -97,47 +101,55 @@ export class Lamp implements HudDrawable {
   }
 
   private compose(want: string, k: number, tone: number): void {
-    const s = splitLine(want, k === LAMP_ORDER);
     const quiet = k === LAMP_INFO;
-    const color = k === LAMP_ORDER ? TXT_AMBER : tone === TONE_GOOD ? TXT_GOLD : tone === TONE_BAD ? TXT_RED : quiet ? TXT_SOFT : TXT_IVORY;
+    const s = splitLine(want, k === LAMP_ORDER || tone === TONE_HOME || (tone === TONE_BAD && !quiet));
+    const color = k === LAMP_ORDER ? TXT_AMBER : tone === TONE_HOME ? TXT_BLUE : tone === TONE_GOOD ? TXT_GOLD : tone === TONE_BAD ? TXT_RED : quiet ? TXT_SOFT : TXT_IVORY;
     const px = quiet ? 22 : LAMP.headPx;
     this.head.setText(s.head).setColor(color).setScale(px / LAMP.headPx);
     this.rest.setText(s.rest);
     const room = GAME_WIDTH - LAMP.right - LAMP.left - LAMP.padX * 2;
     const hw = (this.head.width * px) / LAMP.headPx;
     if (hw > room) this.head.setScale(((px / LAMP.headPx) * room) / hw);
+    // 残りが窓より長ければ 2 行に（字は捨てない）。それでも長ければ縮める
+    this.h = LAMP.h;
+    if (this.rest.width * 0.9 > room) {
+      this.rest.setText(twoRows(s.rest));
+      this.h = LAMP.h + ROW_PX;
+    }
     const rk = Math.max(0.8, Math.min(1, room / Math.max(1, this.rest.width)));
     this.rest.setScale(rk);
     const inner = Math.max(Math.min(room, hw), this.rest.width * rk);
     this.w = inner + LAMP.padX * 2;
     this.cx = Math.round(Math.min(GAME_WIDTH - LAMP.right - this.w / 2, Math.max(LAMP.left + this.w / 2, GAME_WIDTH / 2)));
     const one = s.rest === '';
-    const mid = LAMP.bottom - LAMP.h / 2;
-    this.head.setPosition(this.cx, one ? mid : mid - 11);
-    this.rest.setPosition(this.cx, mid + 17);
+    const top = LAMP.bottom - this.h;
+    this.head.setPosition(this.cx, top + (one ? LAMP.h / 2 : 19));
+    this.rest.setPosition(this.cx, (top + 36 + LAMP.bottom - 4) / 2);
   }
 
   draw(p: HudPen): void {
     if (this.a <= 0 || this.kind === LAMP_NONE) return;
     const { w } = this;
     const x = this.left;
-    const y = LAMP.bottom - LAMP.h;
+    const { h } = this;
+    const y = LAMP.bottom - h;
     p.alpha = this.a;
     if (this.kind === LAMP_INFO) {
-      p.plate(this.plate, x, y, w, LAMP.h, INK_WHITE, 0.55);
+      p.plate(this.plate, x, y, w, h, INK_WHITE, 0.55);
       return;
     }
-    p.plate(this.plate, x, y, w, LAMP.h, INK_WHITE, 1);
+    p.plate(this.plate, x, y, w, h, INK_WHITE, 1);
     if (this.kind === LAMP_ORDER) {
       const beat = 0.5 + 0.5 * Math.sin(this.t * 7);
-      p.imgXY(this.glow, this.cx, y + LAMP.h / 2, (w * 1.25) / this.glow.w, 1.7, INK_AMBER, 0.16 + 0.1 * beat + 0.4 * this.born);
-      p.plate(this.solid, x + 2, y + 2, w - 4, LAMP.h - 4, 0x6a4310, 0.5 + 0.3 * this.born);
-      p.plate(this.edge, x, y, w, LAMP.h, INK_AMBER, 0.75 + 0.25 * beat);
+      p.imgXY(this.glow, this.cx, y + h / 2, (w * 1.25) / this.glow.w, 1.7, INK_AMBER, 0.16 + 0.1 * beat + 0.4 * this.born);
+      p.plate(this.solid, x + 2, y + 2, w - 4, h - 4, 0x2a1c08, 0.72);
+      if (this.born > 0) p.plate(this.solid, x + 2, y + 2, w - 4, h - 4, INK_AMBER, 0.3 * this.born);
+      p.plate(this.edge, x, y, w, h, INK_AMBER, 0.75 + 0.25 * beat);
       return;
     }
-    const ink = this.tone === TONE_GOOD ? INK_GOLD : this.tone === TONE_BAD ? INK_RED : INK_FRAME;
-    if (this.born > 0) p.plate(this.solid, x + 2, y + 2, w - 4, LAMP.h - 4, ink, 0.3 * this.born);
-    p.plate(this.edge, x, y, w, LAMP.h, ink, 0.8);
+    const ink = this.tone === TONE_HOME ? INK_BLUE : this.tone === TONE_GOOD ? INK_GOLD : this.tone === TONE_BAD ? INK_RED : INK_FRAME;
+    if (this.born > 0) p.plate(this.solid, x + 2, y + 2, w - 4, h - 4, ink, 0.3 * this.born);
+    p.plate(this.edge, x, y, w, h, ink, 0.8);
   }
 
   destroy(): void {

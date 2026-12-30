@@ -14,7 +14,7 @@ export const STATE_TAB = { x0: 330, x1: 500, y: 534, h: 40 } as const;
 /** 下の知らせの窓（任務の今する事・出来事・知らせ）: 下端・左の限り・右の余白・大きい字と小さい字 */
 export const LAMP = { bottom: 690, left: 512, right: 306, h: 60, headPx: 30, restPx: 20, padX: 22 } as const;
 /** 左上の帯 */
-export const STRIP = { x: 20, y: 16, w: 330, h: 66 } as const;
+export const STRIP = { x: 20, y: 16, w: 334, h: 74 } as const;
 export const BUILD_LABEL = { x: 24, y: 706, px: 16 } as const;
 /** 上の［任務］の行・命中の印 */
 export const TASK_LINE_Y = 22;
@@ -29,4 +29,4 @@ export const PAD_CALL = { dx: 176, y: 484 } as const;
 export const HOLD_RING = { r: 74, w: 7 } as const;
 export const HALO_OUT = 13;
 /** 史実・カスタムの小さい札（左上の帯のすぐ下） */
-export const BADGE = { x: 24, y: 98, px: 17 } as const;
+export const BADGE = { x: 24, y: 106, px: 17 } as const;

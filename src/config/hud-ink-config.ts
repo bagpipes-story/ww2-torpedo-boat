@@ -22,6 +22,7 @@ export const INK_WHITE = 0xffffff;
 export const TXT_IVORY = '#f6f3e4';
 export const TXT_SOFT = '#c4d2d6';
 export const TXT_AMBER = '#ffc66b';
+export const TXT_BLUE = '#b4dcff';
 export const TXT_RED = '#ff9484';
 export const TXT_GOLD = '#ffd76a';
 export const TXT_RIM = 'rgba(4,9,18,0.92)';

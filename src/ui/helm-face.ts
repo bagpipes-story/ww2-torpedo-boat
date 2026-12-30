@@ -3,7 +3,7 @@
 // 守る速さの上限（暴風・浅瀬・機の目）は面の上の琥珀の輪＝つまみをその内へ。曲がれの合図は縁の外の太い矢印。§7: 毎フレームは 1 枚の絵の四角を積むだけ。
 import { BEZEL_MID, BEZEL_R, DIAL_FACE_R, DIAL_X, DIAL_Y } from '../config/hud-dial-config';
 import { STICK_DEAD_ZONE, STICK_RADIUS } from '../config/ui-config';
-import { INK_AMBER, INK_BLUE, INK_DIM, INK_GOLD, INK_IVORY, INK_LUME, INK_ORANGE, INK_RADAR, INK_RED, INK_SMOKE, INK_WHITE } from '../config/hud-ink-config';
+import { INK_AMBER, INK_BLUE, INK_GOLD, INK_IVORY, INK_LUME, INK_ORANGE, INK_RADAR, INK_RED, INK_SMOKE, INK_WHITE } from '../config/hud-ink-config';
 import type { HudFrame } from '../assets/hud-atlas-build';
 import { STEALTH_CLEAR, STEALTH_LIT, STEALTH_NEAR, STEALTH_SMOKE, TURN_ANY, TURN_LEFT, TURN_NONE, TURN_RIGHT, TURN_TO, ktToRing01, stealthHot, type HudView } from '../core/hud-view';
 import { wrapDeg180 } from '../core/units';
@@ -82,12 +82,19 @@ export class HelmFace implements HudDrawable {
     const quiet = v.silentOn ? STICK_RADIUS : this.r(v.silentKt);
     const cruise = v.silentOn ? STICK_RADIUS : this.r(v.cruiseKt);
     const b = v.band;
-    const [r0, r1, ink, a] = b <= 1 ? [0, quiet, INK_LUME, b === 0 ? 0.05 : 0.13] : b === 2 ? [quiet, cruise, INK_AMBER, 0.2] : [cruise, DIAL_FACE_R - 1, INK_ORANGE, 0.26];
-    if (r0 === 0) p.img(this.f.glow, DIAL_X, DIAL_Y, ink as number, (a as number) * 1.7, ((r1 as number) * 2.5) / this.f.glow.w);
-    else p.arc(DIAL_X, DIAL_Y, ((r0 as number) + (r1 as number)) / 2, (r1 as number) - (r0 as number), 0, 360, ink as number, a as number);
+    if (b <= 1) p.img(this.f.glow, DIAL_X, DIAL_Y, INK_LUME, b === 0 ? 0.08 : 0.22, (quiet * 2.5) / this.f.glow.w);
+    else {
+      // 帯の中はごく薄く、帯の外の縁だけを鋭く光らせる（濁った塗りにしない）
+      const r0 = b === 2 ? quiet : cruise;
+      const r1 = b === 2 ? cruise : DIAL_FACE_R - 2;
+      const ink = b === 2 ? INK_AMBER : INK_ORANGE;
+      p.arc(DIAL_X, DIAL_Y, (r0 + r1) / 2, r1 - r0, 0, 360, ink, 0.07);
+      p.arc(DIAL_X, DIAL_Y, r1 - 7, 15, 0, 360, ink, 0.26, undefined, true);
+      p.arc(DIAL_X, DIAL_Y, r1, 2.8, 0, 360, ink, 0.95);
+    }
     if (!v.silentOn) {
-      p.arc(DIAL_X, DIAL_Y, quiet, 2.2, 0, 360, INK_LUME, b <= 1 ? 0.85 : 0.42);
-      p.arc(DIAL_X, DIAL_Y, cruise, 1.8, 0, 360, b === 3 ? INK_ORANGE : INK_AMBER, b >= 2 ? 0.7 : 0.26);
+      p.arc(DIAL_X, DIAL_Y, quiet, 2.2, 0, 360, INK_LUME, b <= 1 ? 0.85 : 0.34);
+      if (b !== 2) p.arc(DIAL_X, DIAL_Y, cruise, 1.8, 0, 360, INK_AMBER, b === 3 ? 0.42 : 0.24);
     } else p.arc(DIAL_X, DIAL_Y, STICK_RADIUS - 1, 3.4, 0, 360, INK_LUME, 0.85);
     if (!Number.isNaN(v.limitKt) && !(v.silentOn && v.limitKt >= v.silentKt)) {
       const over = v.speedKt > v.limitKt;
@@ -159,6 +166,5 @@ export class HelmFace implements HudDrawable {
       const a = d * D2R;
       p.imgXY(this.f.turn, DIAL_X + Math.sin(a) * R, DIAL_Y - Math.cos(a) * R, s * 1.02, 1.02, INK_AMBER, 1, d);
     }
-    void INK_DIM;
   }
 }

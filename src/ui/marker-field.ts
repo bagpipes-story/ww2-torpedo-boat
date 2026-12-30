@@ -1,4 +1,4 @@
-// 画面の端の印の置き場（v0.13.20。純粋な式。tests/marker-field）: 方向を保ったまま、画面の本当の縁から内へたどって、盤・舵輪・帯・自艇・先に置いた印に掛からない最初の所に置く。
+// 画面の端の印の置き場（v0.13.20。純粋な式。tests/marker-field）: 画面の本当の縁に、盤・舵輪・帯・自艇・先に置いた印に掛からないように置く（縁から少し内 → 縁に沿って横 → 方向を保って内へ、の順に探す）。
 // 前の版は「上は 179〜293 px・右は 352 px」と決めた四角の縁に止めていた＝印が画面の真ん中寄りに浮き、右下の角や一時停止の塊を別々の規則で避けていた。ここは 1 つの規則で全部を避ける。
 // 先に置いた物が勝つ（呼ぶ順＝大事な順: 敵 → 帰投 → 機 …）。§7: 箱は決まった数の表に書くだけ・確保しない。
 import { SCREEN_H } from '../config/hud-dial-config';
@@ -9,6 +9,10 @@ const MAX = 28;
 const INSET = 6;
 const STEP = 5;
 const MIN_R = 110;
+/** 縁からこの px の内なら「縁に居る」・横へずらす 1 段の角と段の数 */
+const SHALLOW = 60;
+const SLIDE_RAD = (5 * Math.PI) / 180;
+const SLIDES = 7;
 
 export class MarkerField {
   /** 置いた点（place の戻り。書き換えて使い回す） */
@@ -39,28 +43,54 @@ export class MarkerField {
     return true;
   }
 
-  /** 画面の中心から (sx, sy) の方へ、箱（左右 halfW・上 up・下 down）の置ける一番外の点。置いた箱は覚える */
+  /**
+   * 画面の中心から (sx, sy) の方へ、箱（左右 halfW・上 up・下 down）の置き場を決めて覚える:
+   * ① その方向の縁から少しだけ内へ ② 縁に沿って少し横へずらす（矢印は本当の方向を指したまま）③ その方向を中心の近くまでたどる。どこも空いていなければ縁
+   */
   place(sx: number, sy: number, halfW: number, up: number, down: number): { x: number; y: number } {
-    const { out, W } = this;
-    const cx = W / 2;
-    const cy = SCREEN_H / 2;
-    const len = Math.hypot(sx, sy) || 1;
-    const dx = sx / len;
-    const dy = sy / len;
-    const rx = dx > 0 ? (cx - INSET - halfW) / dx : dx < 0 ? (INSET + halfW - cx) / dx : Infinity;
-    const ry = dy > 0 ? (cy - INSET - down) / dy : dy < 0 ? (INSET + up - cy) / dy : Infinity;
-    const edge = Math.min(rx, ry);
-    out.x = cx + dx * edge;
-    out.y = cy + dy * edge;
-    for (let r = edge; r >= MIN_R; r -= STEP) {
-      const x = cx + dx * r;
-      const y = cy + dy * r;
-      if (!this.free(x - halfW, y - up, x + halfW, y + down)) continue;
-      out.x = x;
-      out.y = y;
-      break;
-    }
+    const base = Math.atan2(sy, sx);
+    if (!this.seek(base, halfW, up, down, SHALLOW, SLIDES) && !this.seek(base, halfW, up, down, Infinity, SLIDES * 2)) this.edge(base, halfW, up, down);
+    const { out } = this;
     this.keep(out.x - halfW - 4, out.y - up - 3, out.x + halfW + 4, out.y + down + 3);
     return out;
+  }
+
+  /** その方向、だめなら左右へ少しずつ回した方向で、縁から depth px まで */
+  private seek(base: number, halfW: number, up: number, down: number, depth: number, slides: number): boolean {
+    if (this.march(base, halfW, up, down, depth)) return true;
+    for (let k = 1; k <= slides; k++) if (this.march(base + k * SLIDE_RAD, halfW, up, down, depth) || this.march(base - k * SLIDE_RAD, halfW, up, down, depth)) return true;
+    return false;
+  }
+
+  /** 向き a の縁の点を out へ。戻りは中心からの距離 */
+  private edge(a: number, halfW: number, up: number, down: number): number {
+    const cx = this.W / 2;
+    const cy = SCREEN_H / 2;
+    const dx = Math.cos(a);
+    const dy = Math.sin(a);
+    const rx = dx > 0 ? (cx - INSET - halfW) / dx : dx < 0 ? (INSET + halfW - cx) / dx : Infinity;
+    const ry = dy > 0 ? (cy - INSET - down) / dy : dy < 0 ? (INSET + up - cy) / dy : Infinity;
+    const r = Math.min(rx, ry);
+    this.out.x = cx + dx * r;
+    this.out.y = cy + dy * r;
+    return r;
+  }
+
+  /** 縁から depth px まで内へたどり、空いた最初の所を out に。無ければ false */
+  private march(a: number, halfW: number, up: number, down: number, depth: number): boolean {
+    const edge = this.edge(a, halfW, up, down);
+    const x0 = this.out.x;
+    const y0 = this.out.y;
+    const dx = Math.cos(a);
+    const dy = Math.sin(a);
+    for (let d = 0; d <= depth && edge - d >= MIN_R; d += STEP) {
+      const x = x0 - dx * d;
+      const y = y0 - dy * d;
+      if (!this.free(x - halfW, y - up, x + halfW, y + down)) continue;
+      this.out.x = x;
+      this.out.y = y;
+      return true;
+    }
+    return false;
   }
 }

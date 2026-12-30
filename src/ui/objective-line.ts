@@ -24,6 +24,8 @@ export class ObjectiveLine {
   private readonly text: Phaser.GameObjects.Text;
   private lastKey = -1;
   private lastTone = -1;
+  /** 左上の帯の右端（v0.13.20）: 真ん中に置くと掛かる長い行は、その右へずらす */
+  leftLimit = 0;
 
   constructor(scene: Phaser.Scene, private readonly spec: ObjectiveSpec) {
     this.text = scene.add.text(GAME_WIDTH / 2, OBJECTIVE_LINE_Y, '', hudMarkStyle(OBJECTIVE_LINE_PX, OBJECTIVE_LINE_COLOR)).setOrigin(0.5, 0).setDepth(DEPTH.hud);
@@ -42,9 +44,14 @@ export class ObjectiveLine {
     }
     const k = statusFitScale(tx.width, objectiveLineMaxPx(GAME_WIDTH));
     if (k !== tx.scaleX) tx.setScale(k);
+    const x = Math.round(Math.max(GAME_WIDTH / 2, this.leftLimit + tx.displayWidth / 2));
+    if (x !== tx.x) tx.setX(x);
   }
 
-  /** 今の字の半分の幅（端の印が避ける） */
+  /** 今の字の真ん中と半分の幅（端の印が避ける） */
+  get centerX(): number {
+    return this.text.x;
+  }
   get halfW(): number {
     return this.text.displayWidth / 2 + 10;
   }

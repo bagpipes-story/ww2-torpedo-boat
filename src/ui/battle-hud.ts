@@ -5,7 +5,7 @@ import { DIAL_X, DIAL_Y, LAMP, PAD_CALL, PAD_FAN, PAD_GUN, PAD_SKILL, PAD_TORPED
 import { CONTROL_TOGGLE_PAUSE_X, CONTROL_TOGGLE_PAUSE_Y } from '../config/control-toggle-config';
 import { DEPTH, GAME_WIDTH } from '../config/game-config';
 import { REGISTRY_KEY_AIM } from '../core/aim-view';
-import { createHudView, type HudView } from '../core/hud-view';
+import { TURN_NONE, createHudView, type HudView } from '../core/hud-view';
 import type { InputState } from '../core/input-state';
 import type { SpreadConfig } from '../core/salvo';
 import { REGISTRY_KEY_HUD_VIEW } from '../systems/boat-marks';
@@ -58,7 +58,8 @@ export class BattleHud {
   private readonly rings: RingFaces;
   private labelsS: number = LABELS.startS;
   private hot = false;
-  /** ［任務］の行の幅（端の印が避ける。無ければ 0） */
+  /** ［任務］の行の真ん中と半分の幅（端の印が避ける。無ければ 0） */
+  taskX = 0;
   taskHalfW = 0;
 
   constructor(private readonly scene: Phaser.Scene, private readonly input: InputState, o: BattleHudOptions) {
@@ -95,7 +96,7 @@ export class BattleHud {
     const W = GAME_WIDTH;
     this.host.goHome = this.view.goHome;
     f.begin();
-    f.keep(0, 0, this.strip.right + 6, STRIP.y + STRIP.h + 4);
+    f.keep(0, 0, this.strip.signsRight + 6, STRIP.y + STRIP.h + 4);
     f.keep(0, CONTROL_TOGGLE_PAUSE_Y - 106, CONTROL_TOGGLE_PAUSE_X + 100, CONTROL_TOGGLE_PAUSE_Y + 106);
     f.keep(0, DIAL_Y - 146, DIAL_X + 146, 720);
     f.keep(DIAL_X, this.window.tab01 > 0 ? 508 : 556, 508, 720);
@@ -104,13 +105,15 @@ export class BattleHud {
     f.keep(W - PAD_TORPEDO.dx - 84, PAD_TORPEDO.y - 84, W, 720);
     f.keep(W - PAD_GUN.dx - 62, PAD_GUN.y - 62, W, 720);
     if (this.view.running > 0 || this.pads.torpedo?.pressed) f.keep(W - PAD_CALL.dx - 130, PAD_CALL.y - 30, W - PAD_CALL.dx, PAD_CALL.y + 30);
-    if (this.lamp.shown) f.keep(this.lamp.left, LAMP.bottom - LAMP.h - 2, this.lamp.right, LAMP.bottom + 2);
-    if (this.taskHalfW > 0) f.keep(W / 2 - this.taskHalfW, 8, W / 2 + this.taskHalfW, 46);
+    if (this.lamp.shown) f.keep(this.lamp.left, this.lamp.top - 2, this.lamp.right, LAMP.bottom + 2);
+    if (this.taskHalfW > 0) f.keep(this.taskX - this.taskHalfW, 8, this.taskX + this.taskHalfW, 46);
     if (this.stamp.shown) f.keep(W / 2 - 170, 150, W / 2 + 170, 260);
-    // 自艇のまわり
+    this.skills.keepTags(f);
+    // 自艇のまわり（曲がれの矢印・撃たれた向きの弧が出ている間は広く）
+    const own = this.view.turn !== TURN_NONE ? 104 : 56;
     const bx = W / 2 - viewOffX(cam) * cam.cameraZoom;
     const by = 360 - viewOffY(cam) * cam.cameraZoom;
-    f.keep(bx - 52, by - 52, bx + 52, by + 52);
+    f.keep(bx - own, by - own, bx + own, by + own);
   }
 
   /** 毎フレームの終わり（view を書いた後）: 時計と動き。dt は実秒 */

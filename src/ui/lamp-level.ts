@@ -6,3 +6,5 @@ export const LAMP_ORDER = 3;
 export const TONE_PLAIN = 0;
 export const TONE_GOOD = 1;
 export const TONE_BAD = 2;
+/** 帰る段（青） */
+export const TONE_HOME = 3;

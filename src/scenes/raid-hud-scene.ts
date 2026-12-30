@@ -22,7 +22,6 @@ import { isRaidStart } from '../systems/raid-start';
 import { BattleHud } from '../ui/battle-hud';
 import { DebugHud } from '../ui/debug-hud';
 import { writeRaidView } from '../ui/hud-view-raid';
-import { writeTurn } from '../ui/hud-view-mission';
 import { RaidEndPanel } from '../ui/raid-end-panel';
 import { RaidLamp } from '../ui/raid-lamp';
 import { raidDoctrineLineJa, raidStageJa } from '../ui/raid-lines';
@@ -32,6 +31,7 @@ import { isEn, pick } from '../i18n/lang';
 import { PAUSE_EN } from '../i18n/en/pause';
 import { HUD_BADGE_EN } from '../i18n/en/hud';
 import { RAID_HUD_EN } from '../i18n/en/raid';
+import { TurnCue } from '../ui/turn-cue';
 
 export class RaidHudScene extends Phaser.Scene {
   private battle!: RaidBattle;
@@ -40,6 +40,7 @@ export class RaidHudScene extends Phaser.Scene {
   /** 計器と盤（任務と同じ物。ui/battle-hud） */
   private hud?: BattleHud;
   private lines?: RaidLamp;
+  private readonly turnCue = new TurnCue();
   private raidInput!: InputState;
   private markers?: RaidMarkers;
   private cam!: RaidMarkerCam;
@@ -113,7 +114,7 @@ export class RaidHudScene extends Phaser.Scene {
     const lines = this.lines!;
     lines.update(dt);
     hud.lamp.update(lines.text, lines.kind, lines.tone, dt);
-    writeTurn(hud.view, null, lines.text, lines.kind, 0);
+    this.turnCue.write(hud.view, null, lines.text, lines.kind, 0);
     hud.update(dt);
     if (b.w.end === RAID_END_NONE) {
       hud.beginMarkers(this.cam);

@@ -11,6 +11,7 @@ import { SWITCH_AUTO, SWITCH_NONE, type HudView } from '../core/hud-view';
 import type { InputState } from '../core/input-state';
 import type { HudDrawable } from '../systems/hud-layer';
 import type { HudPen } from '../systems/hud-pen';
+import type { MarkerField } from './marker-field';
 import type { PadPanel } from './pad-panel';
 
 const ICON: Readonly<Record<SkillKind, string>> = { smoke: 'smoke', switch: 'swap', lookout: 'lookout', douse: 'douse', identify: 'identify' };
@@ -118,6 +119,16 @@ export class SkillFaces implements HudDrawable {
     p.img(this.icons.douse, x, y - 8, INK_WHITE, 1, 0.92 * k);
     p.img(this.words.douse, x, y + 23, INK_WHITE, 1);
     this.tag(p, x, y, this.fireWord, INK_RED_DEEP);
+  }
+
+  /** 端の印が避ける: 出ている札（火災！） */
+  keepTags(f: MarkerField): void {
+    const b = this.panel.skills.douse;
+    if (!this.v.fire || !b) return;
+    for (let i = 0; i < this.panel.spots.length; i++) {
+      const s = this.panel.spots[i]!;
+      if (s.kind === 'douse') f.keep(s.x - PAD_SKILL.r - 40 - this.fireWord.w, s.y - 24, s.x, s.y + 24);
+    }
   }
 
   /** 盤の左の札（要る時の一言） */

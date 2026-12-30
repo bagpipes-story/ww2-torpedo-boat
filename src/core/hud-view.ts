@@ -27,6 +27,12 @@ export const CLOCK_DAWN = 0;
 export const CLOCK_RAID = 1;
 export const CLOCK_RESCUE = 2;
 
+/** 揚陸（jp_04）: 無い・揚陸中・完了・沈んだ */
+export const LAND_NONE = 0;
+export const LAND_GOING = 1;
+export const LAND_DONE = 2;
+export const LAND_LOST = 3;
+
 /** ［切替］の先: 隊の番号（0 始まり）・自動へ・無い */
 export const SWITCH_AUTO = 100;
 export const SWITCH_NONE = -1;
@@ -45,6 +51,8 @@ export interface HudView {
   hp: number; hpMax: number; crew: number; fire: boolean; engine: boolean; fuel01: number; fuelNeed01: number; fuelWarn: boolean; hasFuel: boolean;
   /** 機関の熱 0〜1（NaN は無い）と、熱い段（1 過熱・2 限界・3 不調） */
   heat01: number; heatStage: number;
+  /** 揚陸の段・割合 0〜1・残りの秒 */
+  land: number; land01: number; landS: number;
   // 右の盤
   tubes: number; aboard: number; torpOk: boolean; salvoOut: number; running: number; runLeftS: number;
   gunOk: boolean; magLeft: number; magMax: number; reload01: number; reloadN: number; firing: boolean;
@@ -61,7 +69,7 @@ export function createHudView(): HudView {
     headingDeg: 0, speedKt: 0, stopKt: 0.5, silentKt: 18, cruiseKt: 30, maxKt: 39, band: 0, silentOn: false, limitKt: NaN, turn: TURN_NONE, turnDeg: 0,
     homeDeg: NaN, enemyDeg: NaN, radarDeg: NaN, planeDeg: NaN, litDeg: NaN, stealth: STEALTH_SAFE, detectM: 0, rain: false, hold01: 0,
     clockKind: CLOCK_DAWN, clockS: 0, clockPast: false, clock01: 0, clockHot: false, hp: 0, hpMax: 1, crew: 0, fire: false, engine: false, fuel01: 1, fuelNeed01: 0, fuelWarn: false, hasFuel: true,
-    heat01: NaN, heatStage: 0, tubes: 0, aboard: 0, torpOk: false, salvoOut: 0, running: 0, runLeftS: NaN, gunOk: true, magLeft: 0, magMax: 0, reload01: NaN, reloadN: 0, firing: false,
+    heat01: NaN, heatStage: 0, land: LAND_NONE, land01: 0, landS: 0, tubes: 0, aboard: 0, torpOk: false, salvoOut: 0, running: 0, runLeftS: NaN, gunOk: true, magLeft: 0, magMax: 0, reload01: NaN, reloadN: 0, firing: false,
     smokeLeftS: 0, smokeTotalS: 1, smokeCoolS: 0, smokeCoolTotalS: 1, douse01: 0, identifyOn: false, identifyLeftS: 0, identifyTotalS: 5, nextSquad: SWITCH_NONE,
     goHome: false, homeM: 0, squadBoats: 0, squadMax: 0, squadNo: -1, flagHits: 0, flagOf: 0,
   };

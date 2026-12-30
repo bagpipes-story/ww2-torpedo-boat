@@ -1,13 +1,14 @@
 // 任務のテレメトリ → 計器の値（v0.13.20。core/hud-view）。読むだけ・毎フレーム書き替えるだけ（確保しない）。隠すべき事は出さない: 敵の方位と「そば」は目で見えている艦だけ（enemySighted）。
-import { AS_T_FALLING, AS_T_RUN } from '../core/air-strike';
 import { CALL_FUEL } from '../core/mission-flow';
 import { DAWN_AIR_ENEMY } from '../core/dawn-air';
 import { ENGINE_FINAL } from '../core/engine-trouble';
 import { FF_CHALLENGE, FF_STRAFE } from '../core/friendly';
+import { GUN_FIRING } from '../core/gun-battery';
 import { bearingDeg } from '../core/hud-telemetry';
+import { LD_DONE, LD_SUNK } from '../core/landing';
 import {
-  CLOCK_DAWN, CLOCK_RAID, CLOCK_RESCUE, STEALTH_AIR, STEALTH_CLEAR, STEALTH_FLARE, STEALTH_LIT, STEALTH_NEAR, STEALTH_NEAR_RATIO, STEALTH_SAFE, STEALTH_SEEN, STEALTH_SMOKE, SWITCH_NONE,
-  TURN_ANY, TURN_LEFT, TURN_NONE, TURN_RIGHT, TURN_TO, type HudView,
+  CLOCK_DAWN, CLOCK_RAID, CLOCK_RESCUE, LAND_DONE, LAND_GOING, LAND_LOST, LAND_NONE, STEALTH_AIR, STEALTH_CLEAR, STEALTH_FLARE, STEALTH_LIT, STEALTH_NEAR, STEALTH_NEAR_RATIO, STEALTH_SAFE, STEALTH_SEEN, STEALTH_SMOKE, SWITCH_NONE,
+  type HudView,
 } from '../core/hud-view';
 import type { BoatTelemetry } from '../core/boat-telemetry';
 import type { SpeedStep } from '../core/boat-motion';
@@ -15,8 +16,7 @@ import { SHALLOW_NONE } from '../core/shallows';
 import { STORM_INSIDE, STORM_NEAR } from '../core/storm';
 import { mpsToKt } from '../core/units';
 import { planeApproaching } from './hud-lines';
-import { LAMP_ORDER } from './lamp-level';
-import { turnDegOf, wantsOpposite, wantsTurn } from './line-split';
+import { landingLeftS } from './landing-lines';
 import { patrolStatusOf } from './patrol-lines';
 import { gunButtonReloadN } from './pt-gun-lines';
 
@@ -61,6 +61,9 @@ export function writeMissionView(v: HudView, t: BoatTelemetry, s: MissionViewSet
   v.fuelWarn = (t.callFlags & CALL_FUEL) !== 0 || t.fuelEmpty;
   v.heat01 = t.engine.on ? t.engine.heat : NaN;
   v.heatStage = t.engine.stage;
+  v.land = !t.landing.enabled ? LAND_NONE : t.landing.phase === LD_DONE ? LAND_DONE : t.landing.phase === LD_SUNK ? LAND_LOST : LAND_GOING;
+  v.land01 = t.landing.pct;
+  v.landS = landingLeftS(t.landing);
   const a = t.arms;
   v.tubes = s.tubes;
   v.aboard = a.torpedoesAboard;
@@ -91,6 +94,7 @@ function limitOf(t: BoatTelemetry): number {
   if (t.stormState === STORM_NEAR || t.stormState === STORM_INSIDE) k = Math.min(k, t.stormSafeKt);
   if (t.shallowState !== SHALLOW_NONE) k = Math.min(k, t.shallowSafeKt);
   if (planeApproaching(t) && t.planeWake) k = Math.min(k, t.planeWakeKt);
+  if (t.gunMission && t.gunStatus === GUN_FIRING && t.gunFast) k = Math.min(k, t.gunSteadyKt); // 速すぎて当たらない
   if (t.engine.on && t.engine.stage === ENGINE_FINAL && t.hud) k = Math.min(k, t.hud.cruiseKt);
   return k === Infinity ? NaN : k;
 }
@@ -119,24 +123,9 @@ function writeStealth(v: HudView, t: BoatTelemetry): void {
 }
 
 function writeClock(v: HudView, t: BoatTelemetry, s: MissionViewSetup): void {
-  v.clockKind = t.dawn.dayStart ? CLOCK_RAID : t.rescue ? CLOCK_RESCUE : CLOCK_DAWN;
+  v.clockKind = t.rescue ? CLOCK_RESCUE : t.dawn.dayStart ? CLOCK_RAID : CLOCK_DAWN;
   v.clockPast = t.dawn.reached;
   v.clockS = t.dawn.reached ? Math.floor(t.dawn.daylightS) : Math.max(0, Math.ceil(t.timeLeftS));
   v.clock01 = t.dawn.reached ? 1 : 1 - Math.max(0, Math.min(1, t.timeLeftS / s.durationS));
   v.clockHot = t.dawn.reached && t.dawn.air === DAWN_AIR_ENEMY && t.dawn.strikeEnabled;
-}
-
-/** 曲がれの合図: 知らせの窓の「今する事」の文（ui/lamp）から。落下中・進路の間は、旋回中なら逆へ */
-export function writeTurn(v: HudView, t: BoatTelemetry | null, text: string, kind: number, rudder: number): void {
-  v.turn = TURN_NONE;
-  if (kind !== LAMP_ORDER || !wantsTurn(text)) return;
-  const deg = turnDegOf(text);
-  if (!Number.isNaN(deg)) {
-    v.turn = TURN_TO;
-    v.turnDeg = deg;
-    return;
-  }
-  const falling = t === null || t.dawn.threat === AS_T_FALLING || t.dawn.threat === AS_T_RUN || t.planeBombAir || t.patrol.threat === AS_T_FALLING || t.evac.enabled || /投下|進路|Bomb/.test(text);
-  if (!falling) return;
-  v.turn = Math.abs(rudder) > 0.12 && (wantsOpposite(text) || /投下|Bomb/.test(text)) ? (rudder > 0 ? TURN_LEFT : TURN_RIGHT) : TURN_ANY;
 }

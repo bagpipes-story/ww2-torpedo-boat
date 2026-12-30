@@ -24,9 +24,8 @@ import type { SpreadConfig } from '../core/salvo';
 import { isSortie, type Sortie } from '../core/sortie';
 import { sortieGameData } from '../config/custom-loadout';
 import { HUD_CUSTOM_BADGE_JA, HUD_HIST_CUSTOM_BADGE_JA } from '../config/store-layout-config';
-import { HOME_COLOR_TEXT, HUD_COLOR_KPI, HUD_COLOR_WARN, HUD_HIST_BADGE_JA, hudMarkStyle } from '../config/ui-config';
+import { HOME_COLOR_TEXT, HUD_COLOR_KPI, HUD_HIST_BADGE_JA, hudMarkStyle } from '../config/ui-config';
 import { TARGET_BARGE } from '../core/hud-telemetry';
-import { MISSION_NORMAL } from '../ui/mission-mode';
 import { EV_TORP_EMPTY } from '../core/arms-cue';
 import { FanChoice } from '../systems/fan-choice';
 import { KeyboardInput } from '../systems/keyboard-input';
@@ -38,13 +37,10 @@ import { DebugHud } from '../ui/debug-hud';
 import { evacStatusKey, evacStatusLine } from '../ui/evac-lines';
 import { evacStatusLineEn } from '../ui/evac-lines-en';
 import { HudMarkers } from '../ui/hud-markers';
-import { writeMissionView, writeTurn, type MissionViewSetup } from '../ui/hud-view-mission';
+import { writeMissionView, type MissionViewSetup } from '../ui/hud-view-mission';
 import { DawnBanner } from '../ui/dawn-banner';
-import { lampKindOf } from '../ui/lamp-kind';
-import { LAMP_INFO, TONE_BAD, TONE_GOOD, TONE_PLAIN } from '../ui/lamp-level';
-import { LandingClock } from '../ui/landing-clock';
 import { LineBuffer } from '../ui/line-buffer';
-import { quietNews } from '../ui/line-split';
+import { MissionLamp } from '../ui/mission-lamp';
 import { MissionLine } from '../ui/mission-line';
 import { ObjectiveLine } from '../ui/objective-line';
 import { objectiveSpecOf } from '../ui/objective-specs';
@@ -62,14 +58,12 @@ export class HudScene extends Phaser.Scene {
   private hud?: BattleHud;
   /** 2 行目の文の組み立て（ui/mission-line。字は描かず、下の知らせの窓が置き直す） */
   private line?: MissionLine;
-  private readonly buffer = new LineBuffer();
+  private lamp?: MissionLamp;
   /** 上の任務の行（v0.8.5 IP7。成否の数のある任務だけ。出来事に替えられない） */
   private objectiveLine?: ObjectiveLine;
   /** 空襲下の退避（jp_03）だけ: 任務の行の下に隊の HP と次の波 */
   private evacText?: Phaser.GameObjects.Text;
   private lastEvac = -1;
-  /** 右上の揚陸の時計（jp_04 だけ） */
-  private landingClock?: LandingClock;
   /** 画面端の印（敵・帰投・敵機・岸 …。ui/hud-markers） */
   private markers?: HudMarkers;
   private dawnBanner?: DawnBanner; // 夜明けの帯（v0.6.1。夜明けに 1 回だけ。ui/dawn-banner）
@@ -149,16 +143,17 @@ export class HudScene extends Phaser.Scene {
       extra: () => [this.pinch],
     });
     this.hud.window.hideRange = t.evac.enabled;
-    this.line = new MissionLine(this, this.buffer);
+    const buffer = new LineBuffer();
+    this.line = new MissionLine(this, buffer);
+    this.lamp = new MissionLamp(this.hud.lamp, buffer);
     const objective = objectiveSpecOf(t, mission.convoy?.arrive_quota ?? 0); // 成否の数のある任務だけ（v0.8.5 IP7。沈めて帰る・生きて帰る任務は null）
     if (objective) this.objectiveLine = new ObjectiveLine(this, objective);
     if (t.evac.enabled) this.evacText = this.add.text(GAME_WIDTH / 2, objective ? 50 : 22, '', hudMarkStyle(20, '#c4d2d6')).setOrigin(0.5, 0).setDepth(DEPTH.hud);
-    if (t.landing.enabled) this.landingClock = new LandingClock(this); // 揚陸の任務（v0.6.9）は右上に揚陸の時計
     // 史実モードとカスタムの印（v0.5.2・v0.9.0）: 左上の帯のすぐ下に小さく。固定文字列なので 1 回だけ描く（§7）
     const badge = this.historical ? (this.sortie?.custom ? pick(HUD_HIST_CUSTOM_BADGE_JA, HUD_BADGE_EN.histCustom) : pick(HUD_HIST_BADGE_JA, HUD_BADGE_EN.hist)) : this.sortie?.custom ? pick(HUD_CUSTOM_BADGE_JA, HUD_BADGE_EN.custom) : '';
     if (badge !== '') this.add.text(BADGE.x, BADGE.y, badge, hudMarkStyle(BADGE.px, this.historical ? HUD_COLOR_KPI : HOME_COLOR_TEXT)).setOrigin(0, 0.5).setAlpha(0.85).setDepth(DEPTH.hud);
     this.markers = new HudMarkers(this, mission, t); // 画面外の印（計器の後に作る＝層と置き場を借りる）
-    this.dawnBanner = new DawnBanner(this, t.dawn.reached, t.evac.annSeq);
+    this.dawnBanner = this.hud.layer.add(new DawnBanner(this, this.hud.layer.pen, t.dawn.reached, t.evac.annSeq));
     this.keyboard = new KeyboardInput(this, input, t.evac.enabled); // Tab の［切替］は空襲下の退避の任務だけ（v0.6.11 S8）
     // ピンチズーム（右半分、右下の兵装の左端 − 16 より右とボタンの上を除く）。見張りを離した後もその倍率を保つ
     this.pinch = new PinchZoom(this, input, t, data.hitRateModel.world.camera_zoom_min, data.hitRateModel.world.camera_zoom_max);
@@ -171,13 +166,12 @@ export class HudScene extends Phaser.Scene {
       this.markers?.destroy();
       this.dawnBanner?.destroy();
       this.objectiveLine?.destroy();
-      this.landingClock?.destroy();
       this.cue?.destroy();
       this.line?.destroy();
       this.debugHud?.destroy();
       this.pinch?.destroy();
       this.hud?.destroy();
-      this.markers = this.dawnBanner = this.objectiveLine = this.landingClock = this.cue = this.line = this.debugHud = this.pinch = this.hud = undefined;
+      this.markers = this.dawnBanner = this.objectiveLine = this.cue = this.line = this.lamp = this.debugHud = this.pinch = this.hud = undefined;
       this.keyboard = this.sfx = this.evacText = undefined;
     });
   }
@@ -199,30 +193,23 @@ export class HudScene extends Phaser.Scene {
     this.keyboard?.update();
     writeMissionView(hud.view, t, this.viewSetup);
     this.line!.refresh(t, now);
-    this.speak(dt);
+    this.lamp!.update(this.line!.mode, t, hud.view, dt);
     this.stamps();
     hud.update(dt);
-    this.objectiveLine?.refresh(t);
-    hud.taskHalfW = this.objectiveLine?.halfW ?? 0;
+    if (this.objectiveLine) {
+      this.objectiveLine.leftLimit = hud.strip.right + 18;
+      this.objectiveLine.refresh(t);
+      hud.taskX = this.objectiveLine.centerX;
+      hud.taskHalfW = this.objectiveLine.halfW;
+    }
     if (this.evacText) this.evacStatus();
-    this.landingClock?.refresh(t);
     hud.beginMarkers(t);
+    if (this.dawnBanner?.on) hud.host.field.keep(GAME_WIDTH / 2 - 260, 138, GAME_WIDTH / 2 + 260, 292);
     this.markers?.refresh(t);
     this.dawnBanner?.refresh(t, now);
     this.track.push(this.home.x - t.homeDx, this.home.y - t.homeDy);
     this.cue?.update(t.arms, now, hud.pads.torpedo?.pressed ?? false);
     this.sfx?.update(t, delta); // 音は最後（HUD の描き換えの後。HUD には触らない）
-  }
-
-  /** 2 行目の文を、段と調子を決めて下の窓へ */
-  private speak(dt: number): void {
-    const { hud, telemetry: t, buffer } = this;
-    const mode = this.line!.mode;
-    const warn = buffer.color === HUD_COLOR_WARN;
-    const text = mode === MISSION_NORMAL ? quietNews(buffer.text) : buffer.text;
-    const kind = mode === MISSION_NORMAL ? LAMP_INFO : lampKindOf(mode, warn, text);
-    hud!.lamp.update(text, kind, warn ? TONE_BAD : buffer.color === HUD_COLOR_KPI ? TONE_GOOD : TONE_PLAIN, dt);
-    writeTurn(hud!.view, t, text, kind, t.rudder);
   }
 
   /** 命中と撃沈の印 */

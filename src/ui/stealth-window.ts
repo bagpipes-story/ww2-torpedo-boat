@@ -10,8 +10,9 @@ import type { HudDrawable } from '../systems/hud-layer';
 import type { HudPen } from '../systems/hud-pen';
 
 const NUM_X = 370;
-const ROW_A = 595;
-const ROW_B = 639;
+const CAP_A = 573;
+const ROW_A = 598;
+const ROW_B = 641;
 
 export class StealthWindow implements HudDrawable {
   private readonly plate: HudFrame;
@@ -59,7 +60,7 @@ export class StealthWindow implements HudDrawable {
     if (this.tab01 > 0) this.tab(p);
     if (hot) p.img(this.top, STEALTH_WINDOW.x, STEALTH_WINDOW.y, INK_RED_DEEP, 0.72 + 0.18 * Math.sin(this.t * 6));
     else if (s === STEALTH_NEAR) p.img(this.top, STEALTH_WINDOW.x, STEALTH_WINDOW.y, INK_AMBER, 0.2);
-    p.bar(306, 617, 188, 1.2, 0x5d7f9e, 0.55);
+    p.bar(306, 618, 188, 1.2, 0x5d7f9e, 0.55);
     this.range(p, s, hot);
     this.speed(p);
   }
@@ -70,7 +71,7 @@ export class StealthWindow implements HudDrawable {
     const ink = hot ? INK_WHITE : s === STEALTH_NEAR ? INK_AMBER : s === STEALTH_CLEAR ? INK_DIM : INK_LUME;
     p.img(eye, 340, 588, ink, s === STEALTH_CLEAR ? 0.5 : 1, hot ? 0.92 : 0.8);
     if (this.hideRange || v.detectM <= 0) return;
-    p.img(this.words.range, NUM_X + this.words.range.w / 2 - 4, 575, hot ? INK_IVORY : INK_LUME, hot ? 0.95 : 0.72, 0.94);
+    p.img(this.words.range, NUM_X + this.words.range.w / 2 - 4, CAP_A, hot ? INK_IVORY : INK_LUME, hot ? 0.95 : 0.72);
     const n = Math.round(v.detectM / 50) * 50;
     const r = p.num(NUM_L, n, NUM_X, ROW_A, ink);
     p.img(this.m, r + this.m.w / 2, ROW_A + 4, ink, 0.8);

@@ -18,6 +18,8 @@ const DEPTH_SEA = 7.6;
 const AIM = { armM: 100, len: 1300, tick: 200, bowM: 14 } as const;
 /** 輪が薄れ始める・消える半径（画面の px） */
 const RING_FADE = [560, 860] as const;
+/** 見つかった瞬間の輪の光（秒） */
+const SEEN_FLASH_S = 1.3;
 const D2R = Math.PI / 180;
 
 export interface MarkBoat { readonly x: number; readonly y: number; readonly headingDeg: number }
@@ -41,6 +43,8 @@ export class BoatMarks {
   private hurtS = 0;
   private hurtDeg = NaN;
   private litS = 0;
+  private seenS = 0;
+  private wasHot = false;
   private wasLit = false;
   private lastHp = 0;
   private lastSquad = -2;
@@ -76,6 +80,10 @@ export class BoatMarks {
     const lit = this.view !== null && this.view.stealth === STEALTH_LIT;
     if (lit && !this.wasLit) this.litS = 1.2;
     this.wasLit = lit;
+    this.seenS = Math.max(0, this.seenS - dt);
+    const hot = this.view !== null && stealthHot(this.view.stealth);
+    if (hot && !this.wasHot) this.seenS = SEEN_FLASH_S;
+    this.wasHot = hot;
   }
 
   private drawSea(p: HudPen): void {
@@ -94,9 +102,10 @@ export class BoatMarks {
     if (fade <= 0) return;
     const s = v.stealth;
     if (stealthHot(s)) {
-      const beat = 0.5 + 0.5 * Math.sin(this.t * 6);
-      p.arc(x, y, R, 26 * px, 0, 360, INK_RED, (0.2 + 0.14 * beat) * fade, undefined, true);
-      p.arc(x, y, R, 3.4 * px, 0, 360, INK_RED, 0.9 * fade);
+      // 見つかった瞬間に強く光り、あとは細い線に沈む（脈は舵輪と札だけ＝海の上は静かに）
+      const f = this.seenS / SEEN_FLASH_S;
+      if (f > 0) p.arc(x, y, R, (20 + 26 * f) * px, 0, 360, INK_RED, 0.5 * f * fade, undefined, true);
+      p.arc(x, y, R, (2.2 + 2 * f) * px, 0, 360, INK_RED, (0.5 + 0.45 * f) * fade);
       return;
     }
     const near = s === STEALTH_NEAR;
