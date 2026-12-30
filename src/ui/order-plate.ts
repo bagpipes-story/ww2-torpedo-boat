@@ -29,7 +29,7 @@ export class OrderPlate implements HudDrawable {
   private readonly why: Phaser.GameObjects.Text;
   private readonly f: { plate: HudFrame; solid: HudFrame; edge: HudFrame; glow: HudFrame };
   private readonly place = new PlatePlacer();
-  private readonly at = { W: GAME_WIDTH, w: 0, h: 0, cardRight: 0, textBottom: 0, arrowDeg: NaN, ring: 0, hold: false };
+  private readonly at = { W: GAME_WIDTH, w: 0, h: 0, cardRight: 0, textBottom: 0, arrowDeg: NaN, arrowSpan: 0, ring: 0, hold: false };
   private a = 0;
   private on = false;
   private text = '';
@@ -60,7 +60,7 @@ export class OrderPlate implements HudDrawable {
   }
 
   /** 毎フレーム: 今する事（'' は無し）・わけ・赤い板か・海の上の物・左上の札の右端・上の行の下端・矢印の向き。dt は実秒 */
-  update(act: string, why: string, red: boolean, sea: SeaView | null, cardRight: number, textBottom: number, arrowDeg: number, dt: number): void {
+  update(act: string, why: string, red: boolean, sea: SeaView | null, cardRight: number, textBottom: number, arrowDeg: number, arrowSpan: number, dt: number): void {
     this.redrawS += dt;
     this.born = Math.max(0, this.born - dt * 2.4);
     this.flashS = Math.max(0, this.flashS - dt);
@@ -80,6 +80,7 @@ export class OrderPlate implements HudDrawable {
       this.at.cardRight = cardRight;
       this.at.textBottom = textBottom;
       this.at.arrowDeg = arrowDeg;
+      this.at.arrowSpan = arrowSpan;
       this.at.hold = act === '';
       const { place } = this;
       place.step(sea, this.at, dt);

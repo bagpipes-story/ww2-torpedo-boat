@@ -12,6 +12,8 @@ export interface PlateIn {
   readonly textBottom: number;
   /** 自艇のそばに出ている矢印の向き（度。無ければ NaN）: その側では板を遠ざける */
   readonly arrowDeg: number;
+  /** 矢印が 2 つの時（どちらへでも）の片側の開き（度。1 つなら 0） */
+  readonly arrowSpan: number;
   /** 自艇のまわりの輪と番号の分だけ余分に離す px（殴り込みの隊長艇） */
   readonly ring: number;
   /** 1 秒だけの言葉（発見された！）: 途中で場所を替えない */
@@ -80,7 +82,7 @@ export class PlatePlacer {
     const hw = i.w / 2;
     const hh = i.h / 2;
     let gap: number = PLATE.gap + i.ring;
-    if (!Number.isNaN(i.arrowDeg) && Math.cos((i.arrowDeg * Math.PI) / 180) * -ud > 0.5) gap = PLATE.gapTurn;
+    if (!Number.isNaN(i.arrowDeg) && Math.max(up(i.arrowDeg - i.arrowSpan) * -ud, up(i.arrowDeg + i.arrowSpan) * -ud) > 0.55) gap = PLATE.gapTurn;
     const y = v.boatY + ud * (gap + hh);
     const top = i.textBottom + 8 + hh;
     const bottom = SEA_H - 30 - hh;
@@ -119,6 +121,8 @@ export class PlatePlacer {
     return this.range;
   }
 }
+/** 向きの上の成分（真上 1・真下 −1） */
+const up = (deg: number): number => Math.cos((deg * Math.PI) / 180);
 /** 円が高さ y0〜y1 の帯で右（dir 1）か左（−1）へ張り出す所。帯に掛からなければ限り無し */
 function reach(cx: number, cy: number, r: number, y0: number, y1: number, dir: number): number {
   const d = cy < y0 ? y0 - cy : cy > y1 ? cy - y1 : 0;

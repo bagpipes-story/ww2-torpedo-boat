@@ -10,7 +10,7 @@ import { PlatePlacer, type PlateIn } from '../src/ui/plate-place';
 import { clampX, clampY, stampSpot } from '../src/ui/stamp-place';
 
 const DT = 1 / 60;
-const at = (W: number, over: Partial<PlateIn> = {}): PlateIn => ({ W, w: 360, h: PLATE.h2, cardRight: 354, textBottom: 78, arrowDeg: NaN, ring: 0, hold: false, ...over });
+const at = (W: number, over: Partial<PlateIn> = {}): PlateIn => ({ W, w: 360, h: PLATE.h2, cardRight: 354, textBottom: 78, arrowDeg: NaN, arrowSpan: 0, ring: 0, hold: false, ...over });
 const sea = (x: number, y: number): SeaView => {
   const v = createSeaView();
   v.boatX = x;
@@ -86,6 +86,18 @@ describe('命令の板', () => {
     }
     expect(last).toBeGreaterThan(0);
   });
+  it('曲がれの矢印のある側では、矢印の外まで離れる（両脇の矢印は、艇首がどこを向いても 2 つとも見る）', () => {
+    for (let h = 0; h < 360; h += 10) {
+      const v = sea(652, 450);
+      const p = new PlatePlacer();
+      p.step(v, at(1304, { arrowDeg: h, arrowSpan: 62 }), DT);
+      for (const s of [-62, 62]) {
+        const d = ((h + s) * Math.PI) / 180;
+        const [ax, ay] = [652 + Math.sin(d) * 60, 450 - Math.cos(d) * 60];
+        expect(Math.abs(ax - p.x) >= 180 + 20 || Math.abs(ay - p.y) >= PLATE.h2 / 2 + 20, `${h} ${s}`).toBe(true);
+      }
+    }
+  });
   it('全景では上の行の下', () => {
     const v = sea(300, 600);
     v.pano = true;
@@ -97,22 +109,42 @@ describe('命令の板', () => {
 
 describe('命中の印', () => {
   it('爆発のすぐ上。押す物の外・自艇とほかの船に重ねない・当たった艦そのものはよけない', () => {
-    const o = { dx: 0, dy: 0 };
+    const o = { dx: 0, dy: 0, fixed: false };
     const v = sea(652, 500);
     pushSeaBox(v, SEA_ENEMY, 700, 300, 60, 30);
     stampSpot(v, 1304, 700, 310, 130, 70, o, null);
-    expect(o).toEqual({ dx: 0, dy: -STAMP.up });
+    expect(o).toEqual({ dx: 0, dy: -STAMP.up, fixed: false });
     pushSeaBox(v, SEA_FRIEND, 700, 200, 90, 30); // 上に味方の船
     stampSpot(v, 1304, 700, 310, 130, 70, o, null);
     expect(seaCover(v, 1, 700 + o.dx, 310 + o.dy, 130, 70)).toBe(0);
     for (const W of [1280, 1304, 1344]) for (let x = -200; x < W + 200; x += 60) for (let y = -60; y < 780; y += 60) {
       stampSpot(v, W, x, y, 130, 70, o, null);
-      const py = clampY(y + o.dy, 70);
-      const px = clampX(W, x + o.dx, 130, py + 70);
+      expect(o.fixed).toBe(x < -40 || x > W + 40 || y < -40 || y > 760);
+      const py = o.fixed ? o.dy : clampY(y + o.dy, 70);
+      const px = o.fixed ? o.dx : clampX(W, x + o.dx, 130, py + 70);
       expect(px - 130 >= STAMP.left && px + 130 <= W - STAMP.right && py >= STAMP.top && py <= STAMP.bottom).toBe(true);
       expect(circle(px, py, 130, 70, W - KEEP.gun.dx, KEEP.gun.y, 56) || circle(px, py, 130, 70, W - KEEP.tubes.dx, KEEP.tubes.y, KEEP.tubes.r), `${W} ${x} ${y}`).toBe(false);
       expect(Math.abs(px - 652) >= 130 + 30 || Math.abs(py - 500) >= 70 + 30, `${W} ${x} ${y}`).toBe(true);
     }
+  });
+});
+
+describe('命中の知らせ（爆発が画面の外）', () => {
+  it('爆発の側に止めて出す。自艇のまわりは広く空け、続けての拍（撃沈！）は同じ所', () => {
+    const o = { dx: 0, dy: 0, fixed: false };
+    for (const [bx, by] of [[652, 500], [652, 220], [420, 360], [900, 360]] as const) {
+      const v = sea(bx, by);
+      for (const [x, y] of [[2600, 360], [-900, 200], [652, -700], [700, 1500], [2200, -400]] as const) {
+        stampSpot(v, 1304, x, y, 130, 70, o, null);
+        expect(o.fixed).toBe(true);
+        expect(Math.abs(o.dx - bx) >= 130 + 60 || Math.abs(o.dy - by) >= 70 + 60, `${bx},${by} ${x},${y} → ${o.dx},${o.dy}`).toBe(true);
+        const was = { ...o };
+        stampSpot(v, 1304, x + 30, y + 10, 130, 70, o, was);
+        expect([o.dx, o.dy]).toEqual([was.dx, was.dy]);
+      }
+    }
+    stampSpot(sea(652, 500), 1304, 2600, 300, 130, 70, o, null);
+    expect(o.dx).toBeGreaterThan(820); // 右の旗艦なら右に
   });
 });
 

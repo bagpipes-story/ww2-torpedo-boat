@@ -38,7 +38,7 @@ export class Stamp implements HudDrawable {
   /** 海の点（世界の m）と、そこからのずれ */
   private wx = 0;
   private wy = 0;
-  private readonly spot: StampSpot = { dx: 0, dy: 0 };
+  private readonly spot: StampSpot = { dx: 0, dy: 0, fixed: false };
   /** 命中の拍を待っている撃沈 */
   private readonly next = { on: false, target: 0, big: 1, wx: 0, wy: 0 };
   private hitSeq = 0;
@@ -117,6 +117,11 @@ export class Stamp implements HudDrawable {
     else if (this.ageS >= this.lifeS) this.kind = -1;
     const v = this.sea();
     if (this.kind < 0 || !v) return;
+    if (this.spot.fixed) {
+      this.x = this.spot.dx;
+      this.y = this.spot.dy;
+      return;
+    }
     const hw = (this.words[this.kind]!.w / 2) * this.k;
     this.y = clampY(seaY(v, this.wy) + this.spot.dy, 60);
     const x = clampX(GAME_WIDTH, seaX(v, GAME_WIDTH, this.wx) + this.spot.dx, hw, this.y + 72 * this.k);

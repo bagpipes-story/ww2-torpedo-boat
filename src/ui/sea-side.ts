@@ -76,7 +76,7 @@ export class SeaSide {
       this.spotSeq = sea.spotSeq;
       if (stamp.shown) pushSeaBox(sea, SEA_FRIEND, stamp.x, stamp.y + 20, stamp.halfW, 56);
     }
-    plate.update(d.act, d.why, d.red, sea, this.cardRight, Math.max(line.bottom, this.bannerBottom), arrowDeg(view), dt);
+    plate.update(d.act, d.why, d.red, sea, this.cardRight, Math.max(line.bottom, this.bannerBottom), arrowDeg(view), view.turn === TURN_ANY ? TURN_SPREAD : 0, dt);
     if (sea) sea.n = n;
   }
 
@@ -106,9 +106,11 @@ export class SeaSide {
   }
 }
 
+/** 両脇の矢印の、艇首からの開き（度。systems/boat-marks の turnMarks） */
+const TURN_SPREAD = 62;
 /** 自艇のそばの矢印の向き（度。無ければ NaN）: 両脇の矢印は艇首の側にある */
 function arrowDeg(v: HudView): number {
   if (v.turn === TURN_TO) return v.turnDeg;
   if (v.turn === TURN_ANY) return v.headingDeg;
-  return v.turn === TURN_LEFT ? v.headingDeg - 58 : v.turn === TURN_RIGHT ? v.headingDeg + 58 : NaN;
+  return v.turn === TURN_LEFT ? v.headingDeg - TURN_SPREAD : v.turn === TURN_RIGHT ? v.headingDeg + TURN_SPREAD : NaN;
 }
