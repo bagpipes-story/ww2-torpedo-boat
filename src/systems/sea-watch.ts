@@ -15,7 +15,7 @@ const MATE_M = 16;
 type Img = Phaser.GameObjects.Image;
 type Txt = Phaser.GameObjects.Text;
 
-export interface SeaWatchSource {
+interface SeaWatchSource {
   /** 自艇（世界の m）と、その絵の鍵の外し方（自艇の絵は箱に入れない） */
   readonly own: { readonly x: number; readonly y: number };
   readonly view: CameraView;
@@ -80,7 +80,7 @@ export class SeaWatch {
       const s = this.ships[i]!;
       if (!s.active || !s.visible || s.alpha < 0.15) continue;
       if (Math.abs(s.x - own.x) + Math.abs(s.y - own.y) < 6) continue; // 自艇
-      this.push(this.kinds[i]!, s.x, s.y, hullHalfW(s.displayHeight * z, s.displayWidth * z * 0.6, s.angle), hullHalfH(s.displayHeight * z, s.displayWidth * z * 0.6, s.angle));
+      this.push(this.kinds[i]!, s.x, s.y, hullHalfW(s.displayHeight * z, s.displayWidth * z * 0.6, s.rotation), hullHalfH(s.displayHeight * z, s.displayWidth * z * 0.6, s.rotation));
     }
     const mates = this.src.mates?.();
     for (let i = 0; mates && i < mates.length; i++) this.push(SEA_LABEL, mates[i]!.x, mates[i]!.y, MATE_M * z, MATE_M * z);

@@ -16,7 +16,8 @@ import {
   WATER_STRIP_KEY,
 } from '../config/water-art-config';
 import type { TorpedoState } from '../core/torpedo';
-import { addQuadLayer, glTextureOf, packTint, type QuadPen } from './quad-pen';
+import { addQuadLayer, glTextureOf } from './quad-layer';
+import { packTint, type QuadPen } from './quad-pen';
 import { WaterSpouts } from './water-spouts';
 
 const COLS = 6; // x・y・横の向き nx・ny・時刻・走った距離

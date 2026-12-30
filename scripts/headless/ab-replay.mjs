@@ -35,7 +35,9 @@
 // v0.9.0 S0: SET=custom で 13 任務 × ノーマル・ハード × seed 1 を両方の側に &custom=all（ストアの品を全部）で 120 秒（A＝B＝今の木＝決定性とページのエラー。all には入れない）。
 // v0.9.0 IP1: SET=custom に史実モード × カスタム（米の 7 任務・set cuhist）と史実モードの煙幕の台本 × カスタム（us_02 seed 1・2・set cuhsmk＝大型煙幕と乱射）を足した＝35 件。
 // v0.10.0 S0b Part B（魚雷への射撃。史実モードだけ）: NODEFENSE=1 で B だけ &nodefense（射撃を切った B の史実モードの夜が S0b のビルドと 1 ビットも同じ証。SET=hist・histsmoke・custom の史実の行）。
-// 実行: A=<site A> B=<site B> [CTRLUI=0] [INPUT=primary|both|none] [SET=all|base|dawn20|nodawn|ptrun|result|jp04|jp04base|jp03|us04|us06|us05|us07|hist|histsmoke|smokeoff|custom] [CAM=1] [NORADAR=1] [NODEFENSE=1] [RADARUI=1] [ANCHORUI=1] [RECONUI=1] [FILTERTEST=1] [JOBS=3] node scripts/headless/ab-replay.mjs
+// v0.13.20（操作の画面の作り直し）: SAYS=1 で HUD の字の全部の代わりに「言っている事」（2 行目の元の文と色・［任務］の行・兵装の上の 1 行・帯。lib.mjs の says）を比べる＝A が前の HUD の版でも、
+//   世界と文が同じことを見られる（置き方・枠の数の字・端の印は比べない＝tests と画面写しの受け持ち）。A も B も v0.13.20 から後なら、付けずに字の全部を比べられる。
+// 実行: A=<site A> B=<site B> [SAYS=1] [CTRLUI=0] [INPUT=primary|both|none] [SET=all|base|dawn20|nodawn|ptrun|result|jp04|jp04base|jp03|us04|us06|us05|us07|hist|histsmoke|smokeoff|custom] [CAM=1] [NORADAR=1] [NODEFENSE=1] [RADARUI=1] [ANCHORUI=1] [RECONUI=1] [FILTERTEST=1] [JOBS=3] node scripts/headless/ab-replay.mjs
 import { fileURLToPath } from 'node:url';
 import { FRAME_MS, chromium, envNum, openGame, pool, serve } from './lib.mjs';
 import { anchorPair } from './anchor-filter.mjs';
@@ -99,7 +101,7 @@ export function abRun(o) {
     // 救助・機雷・フィッチの砲火・大発の無い任務の沿岸砲（v0.8.5 S2。us_07）。無い任務は鍵ごと無い
     if (w.rescue) { const st = w.rescue.state; s.rs = [st.aboard, st.delivered, st.lostShell, st.byOthers, Array.from(st.left), w.rescue.mines ? [w.rescue.mines.seen, w.rescue.mines.blown] : 0, w.rescue.cover ? w.rescue.cover.count : 0]; }
     if (w.shoreGuns) s.sg = [w.shoreGuns.shoreShots, w.shoreGuns.shoreHits];
-    s.hud = o.s4 ? window.__s4Hud(hl.objects('Hud'), o.s4, frames.length).filter((x) => x.type === 'Text').map((x) => x.text) : hl.texts('Hud');
+    s.hud = o.s4 ? window.__s4Hud(hl.objects('Hud'), o.s4, frames.length).filter((x) => x.type === 'Text').map((x) => x.text) : o.says ? hl.says() : hl.texts('Hud');
     if (o.cam) {
       // カメラ（v0.6.11 S8b の CAM=1: jp_03 だけ隠れ場所の中で見越しを 0 にした＝ほかの任務のカメラが同じかを見る）
       const m = hl.mission();
@@ -129,7 +131,7 @@ export function abRun(o) {
     w.input.gunHeld = gun && t % 8 < 3 && dist < 1500;
     hl.frame(o.frameMs);
     if (o.hudEvery && (k + 1) % o.hudEvery !== 0) continue;
-    const sn = o.hudEvery ? JSON.stringify({ t: r6(w.stepTimeS), hud: o.s4 ? window.__s4Hud(hl.objects('Hud'), o.s4, frames.length) : hl.objects('Hud') }) : snap();
+    const sn = o.hudEvery ? JSON.stringify({ t: r6(w.stepTimeS), hud: o.s4 ? window.__s4Hud(hl.objects('Hud'), o.s4, frames.length) : o.says ? hl.says() : hl.objects('Hud') }) : snap();
     frames.push(sn);
     hashes.push(hl.fnv(sn));
   }
@@ -218,9 +220,9 @@ export async function oneCase(browser, A, B, c) {
   const pa = await openGame(browser, A, query(c, 'A'), { width: envNum('W', 1560) });
   const pb = await openGame(browser, B, query(c, 'B'), { width: envNum('W', 1560) });
   try {
-    const ctrl = process.env.CTRLUI !== '0';
+    const ctrl = process.env.CTRLUI !== '0' && process.env.SAYS !== '1';
     for (const p of [pa, pb]) await p.page.evaluate((on) => { window.__hl.ctrlDrop = on; window.__hl.ctrlDropped = 0; }, ctrl);
-    const o = { ...c, frameMs: FRAME_MS, hudEvery: c.hudEvery ?? 0 };
+    const o = { ...c, frameMs: FRAME_MS, hudEvery: c.hudEvery ?? 0, says: process.env.SAYS === '1' };
     let ra;
     let rb;
     if (c.anchorui) [ra, rb] = await anchorPair(pa, pb, o, c, abRun); // us_06 の S4 の濾し（v0.8.1 S4。anchor-filter）

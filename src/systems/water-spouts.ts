@@ -13,7 +13,8 @@ import { COLUMN_BASE_SHARE, FLIP_SHEET, FLIP_TEX_H, FLIP_TEX_W, HULL_STRETCH, MI
 import { SeededRng } from '../core/rng';
 import { hullAt, hullsOf } from './hull-near';
 import type { HullWater } from './hull-water';
-import { addQuadLayer, glTextureOf, packTint, type QuadPen } from './quad-pen';
+import { addQuadLayer, glTextureOf } from './quad-layer';
+import { packTint, type QuadPen } from './quad-pen';
 import { SMOKE_FORMS, SmokeQuads } from './smoke-quads';
 
 /** 霧が出る柱の年（寿命の割合） */

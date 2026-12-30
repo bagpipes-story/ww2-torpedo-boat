@@ -16,7 +16,7 @@ import type { FanChoice } from '../systems/fan-choice';
 import { PadCues } from './pad-cues';
 
 /** 滑らせて取り消す距離 px・線を出し始める秒・見張りの出しっぱなしの境の秒・煙幕の先押しを待つ秒 */
-export const PAD_FEEL = { cancelPx: 120, aimS: 0.12, latchS: 0.25, smokeBufferS: 0.6 } as const;
+const PAD_FEEL = { cancelPx: 120, aimS: 0.12, latchS: 0.25, smokeBufferS: 0.6 } as const;
 
 export interface PadHas {
   readonly torpedo: boolean;

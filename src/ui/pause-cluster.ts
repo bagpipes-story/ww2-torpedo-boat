@@ -4,7 +4,7 @@ import { CONTROL_TOGGLES, CONTROL_TOGGLE_HIT_R, CONTROL_TOGGLE_PAUSE_X, CONTROL_
 import type { ScreenRect } from './landing-markers';
 
 /** 塊の矩形（一時停止の当たりの円・衛星の当たりの円の外接矩形）と、その右端 */
-export interface PauseCluster {
+interface PauseCluster {
   readonly rects: readonly ScreenRect[];
   readonly right: number;
 }

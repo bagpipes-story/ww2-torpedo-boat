@@ -3,7 +3,7 @@
 import type Phaser from 'phaser';
 import { RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
 import { SEA_LEVEL_ZOOM, SEA_RELIEF_KEYS } from '../config/water-art-config';
-import { glTextureOf } from './quad-pen';
+import { glTextureOf } from './quad-layer';
 import type { SeaLayer } from './sea-shader';
 
 /** 描画（systems/sea-pipeline の SeaPipeline）から使う口だけ */

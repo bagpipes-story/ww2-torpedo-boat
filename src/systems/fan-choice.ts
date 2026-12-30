@@ -1,10 +1,10 @@
-// 扇の間隔の選び（v0.13.20 で systems/spread-button から中身だけ）: 押すたびに 狭 → 中 → 広。選んだ間隔は覚える（Registry と localStorage。前の版と同じ鍵）。絵は ui/pad-faces。
+// 扇の間隔の選び（v0.13.20）: 押すたびに 狭 → 中 → 広。選んだ間隔は覚える（Registry と localStorage。前の版と同じ鍵）。絵は ui/pad-faces。
 import type Phaser from 'phaser';
 import { SPREAD_BUTTON_LABELS } from '../config/ui-config';
 import { nextSpacing, spacingChoices, type SpreadConfig } from '../core/salvo';
 
 /** 覚える場所（Registry の鍵と localStorage の鍵。前の版と同じ） */
-export const REGISTRY_KEY_SPREAD_DEG = 'salvoSpacingDeg';
+const REGISTRY_KEY_SPREAD_DEG = 'salvoSpacingDeg';
 const STORAGE_KEY = 'night-hunters.salvo-spacing-deg';
 function loadStored(): number {
   try {

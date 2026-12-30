@@ -6,6 +6,7 @@
 // - 曲と音・言語のボタン（押すと覚えて作り直す）。英語は使う所で isEn() ? 英語 : 日本語。
 // update は絵の動きと札の絵（1 コマに 1 枚）と、眺めている間の余りで任務の陸などを先に作る仕事（systems/title-bake）だけ（確保なし。§7）。
 import Phaser from 'phaser';
+import { startFxArt } from '../assets/fx-art-queue';
 import { DEBUG_UNLOCK_ALL, DEPTH, GAME_HEIGHT, GAME_WIDTH, REGISTRY_KEY_CAMPAIGN, REGISTRY_KEY_DATA, REGISTRY_KEY_PENDING_SORTIE, RENDER_SCALE, SCENE_KEYS } from '../config/game-config';
 import { titleTabAchievedJa } from '../config/achieved-config';
 import { missionAchieveEn, missionAchieveJa } from '../config/briefing-data';
@@ -120,7 +121,7 @@ export class TitleScene extends Phaser.Scene {
       this.scene.start(key, init);
     });
     // 言語のボタン（v0.11.0 S1）: 押すと言語を替えて覚え、Title を作り直す（registry の難易度・史実モード・タブ・選んだ任務は残る）
-    this.langBtn = addTitleLangButton(this, lay.lang, (next) => { if (this.leaving) return; this.leaving = true; chooseLang(next); this.scene.restart(); });
+    this.langBtn = addTitleLangButton(this, lay.lang, (next) => { if (this.leaving) return; this.leaving = true; chooseLang(next); startFxArt(this.game); this.scene.restart(); }); // 計器の 1 枚は替えた言語の字で焼き直す（画面の裏で）
     this.show(0);
     this.input.on(Phaser.Input.Events.POINTER_DOWN, this.onSwipeStart, this);
     this.input.on(Phaser.Input.Events.POINTER_UP, this.onSwipeEnd, this);

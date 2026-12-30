@@ -91,20 +91,7 @@ export class HudPen {
     // 辺の数は円の大きさから: 弦と弧のずれが画面の約 0.4 px に収まるだけ（小さい輪は粗く・大きい輪は細かく）
     const step = Math.min(15, Math.max(2.5, 102 / Math.sqrt(Math.max(1, r * this.pen.scale))));
     const n = Math.max(1, Math.ceil(Math.abs(span) / step));
-    const u = (f.u0 + f.u1) / 2;
-    const ri = r - w / 2;
-    const ro = r + w / 2;
-    const p = this.pen;
-    p.cut();
-    for (let i = 0; i <= n; i++) {
-      const k = i / n;
-      const d = (d0 + span * k) * D2R;
-      const s = Math.sin(d);
-      const c = -Math.cos(d);
-      const t = packTint(tint, (a0 + (a1 - a0) * k) * this.alpha);
-      p.row(cx + s * ri, cy + c * ri, u, f.v0, t, cx + s * ro, cy + c * ro, u, f.v1, t);
-    }
-    p.cut();
+    this.pen.arc(cx, cy, r - w / 2, r + w / 2, d0 * D2R, d1 * D2R, n, (f.u0 + f.u1) / 2, f.v0, f.v1, tint, a0 * this.alpha, a1 * this.alpha);
   }
   /** 9 切りの板（左上 x・y、大きさ）: f は plate・solid・edge */
   plate(f: HudFrame, x: number, y: number, w: number, h: number, tint = 0xffffff, a = 1): void {

@@ -24,7 +24,7 @@ export const CARD_TALLY_MAX = 4;
 export const CARD_WORD_STYLE = {
   cap: [16, false], state: [20.5, true], tag: [15, true], big: [24, true], knob: [19, true],
 } as const satisfies Readonly<Record<string, readonly [number, boolean]>>;
-export type CardWordStyle = keyof typeof CARD_WORD_STYLE;
+type CardWordStyle = keyof typeof CARD_WORD_STYLE;
 /** 語の鍵 → 作り（語そのものは下の CARD_WORDS_JA と i18n/en/hud-card の CARD_WORDS_EN） */
 export const CARD_WORDS = {
   stop: 'state', silent: 'state', cruise: 'state', full: 'state', seen: 'state', lit: 'state', flare: 'state', hidden: 'state',

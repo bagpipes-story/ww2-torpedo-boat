@@ -124,7 +124,7 @@ export function patrolLine(t: BoatTelemetry, mode: number): HudLine {
 /** 3 行目の状態の番号（40 番台。今の 0〜33 と重ならない）: 出撃中・レーダーで見えている・航跡・動く船体・止まって見えない・夜明けの空襲。哨戒の無い任務と、空襲の無い OFF（沈没・?debug&nostrike）は -1（今の 3 行目） */
 export const PATROL_STATUS_SORTIE = 40;
 export const PATROL_STATUS_RADAR = 41;
-export const PATROL_STATUS_WAKE = 42;
+const PATROL_STATUS_WAKE = 42;
 export const PATROL_STATUS_HULL = 43;
 export const PATROL_STATUS_HIDDEN = 44;
 export const PATROL_STATUS_DAWN = 45;

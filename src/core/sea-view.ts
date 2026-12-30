@@ -6,7 +6,7 @@ export const SEA_FRIEND = 2;
 /** 海の上の字（隠れ場所の名・4 名 …）: 端の印だけがよける */
 export const SEA_LABEL = 3;
 /** 覚える箱の数の上限 */
-export const SEA_BOX_MAX = 48;
+const SEA_BOX_MAX = 48;
 
 export interface SeaView {
   /** カメラの真ん中（世界の m）と、論理 px / m */
@@ -45,12 +45,9 @@ export function pushSeaBox(v: SeaView, kind: number, x: number, y: number, hw: n
   v.hh[i] = hh;
 }
 
-/** 長さ len・幅 beam・向き deg の船体を囲む箱の半分の大きさ（横・縦） */
-export const hullHalfW = (len: number, beam: number, deg: number): number => {
-  const a = (deg * Math.PI) / 180;
-  return (Math.abs(Math.sin(a)) * len + Math.abs(Math.cos(a)) * beam) / 2;
-};
-export const hullHalfH = (len: number, beam: number, deg: number): number => hullHalfW(len, beam, deg + 90);
+/** 長さ len・幅 beam・向き rad（絵の rotation のまま）の船体を囲む箱の半分の大きさ（横・縦） */
+export const hullHalfW = (len: number, beam: number, rad: number): number => (Math.abs(Math.sin(rad)) * len + Math.abs(Math.cos(rad)) * beam) / 2;
+export const hullHalfH = (len: number, beam: number, rad: number): number => (Math.abs(Math.cos(rad)) * len + Math.abs(Math.sin(rad)) * beam) / 2;
 
 /** 箱 (x, y, hw, hh) と箱 i が重なる広さの、箱 i に対する割合 0〜1 */
 export function seaCover(v: SeaView, i: number, x: number, y: number, hw: number, hh: number): number {

@@ -1,4 +1,4 @@
-// 端の印の通り道（v0.13.20。純粋。tests/marker-rim）: 画面の縁と、押す物・左上の札・舵輪のすぐ外を 1 周する道。印の真ん中はいつもこの道の上（か、その 40 px 内側まで）＝海の真ん中へ入って来ない。
+// 端の印の通り道（v0.13.20。純粋。tests/marker-field）: 画面の縁と、押す物・左上の札・舵輪のすぐ外を 1 周する道。印の真ん中はいつもこの道の上（か、その 40 px 内側まで）＝海の真ん中へ入って来ない。
 // 道は作る時に 1 回だけ点の列にする（8 px おき）。形が替わる時（札の幅・技能の列の長さ）だけ作り直す。
 import { KEEP, PIN, RIM } from '../config/hud-sea-config';
 
@@ -27,7 +27,7 @@ function clearOfDial(d: number): [number, number] {
 }
 
 /** 道の角の点（時計回り。左上の札の右から） */
-export function rimCorners(s: RimShape): readonly (readonly [number, number])[] {
+function rimCorners(s: RimShape): readonly (readonly [number, number])[] {
   const { W } = s;
   const { card, pause, dial, gun, column, build } = KEEP;
   const cx = s.cardRight + PIN.half + PAD;
@@ -37,7 +37,7 @@ export function rimCorners(s: RimShape): readonly (readonly [number, number])[] 
   if (colTop > RIM.top + 20) out.push([W - RIM.side, RIM.top], [W - RIM.side, colTop], [colX, colTop]);
   else out.push([colX, RIM.top]);
   // 列の左 → 魚雷の弧の左上 → 機銃の上と左 → 下の縁
-  out.push([colX, 436], [W - 204, 468], [W - gun.dx - 56, gun.y - gun.r - PIN.down], [W - gun.dx - gun.r - PIN.half - PAD, gun.y - 62], [W - gun.dx - gun.r - PIN.half - PAD, RIM.bottom]);
+  out.push([colX, 430], [W - 206, 466], [W - gun.dx - 56, gun.y - gun.r - PIN.down], [W - gun.dx - gun.r - PIN.half - PAD, gun.y - 62], [W - gun.dx - gun.r - PIN.half - PAD, RIM.bottom]);
   const left = Math.max(dial.x + dial.r, build.x1 - 24) + PIN.half + PAD;
   out.push([left + 14, RIM.bottom], [dial.x + dial.r + PIN.half + PAD + 8, dial.y + 30]);
   // 舵輪の右肩を回って、一時停止の塊の右 → 札の下

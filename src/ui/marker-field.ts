@@ -8,7 +8,7 @@ import { buildRim, rimHit, type Rim, type RimShape } from './marker-rim';
 /** 避ける箱の数の上限（字の行・板・名札 ＋ 印） */
 const MAX = 56;
 /** 1 つの印の今のずらし方（印が 1 つずつ持つ） */
-export interface MarkerSlot { on: boolean; k: number; dip: number }
+interface MarkerSlot { on: boolean; k: number; dip: number }
 export const createMarkerSlot = (): MarkerSlot => ({ on: false, k: 0, dip: 0 });
 /** ずらしの重さ: 道に沿って 1 px・内へ 1 px・前と同じずらしのひいき */
 const COST = { slide: 1, dip: 1.5, keep: 34 } as const;

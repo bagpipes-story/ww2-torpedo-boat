@@ -227,7 +227,7 @@ export function hudProbe(o) {
   return {
     phases: w.evac.sq.groups.map((g) => g.phase), targeted: Array.from(w.evac.sq.targeted), control: w.evac.sq.control,
     t: w.stepTimeS, zoom: z, repassAtS: (found + 1) / 60, annKind: tm.evac.annKind, event: tm.evac.event,
-    hud: hl.objects('Hud').filter((x) => x.type === 'Text' && x.v && x.text !== ''),
+    says: hl.says().line[0],
     marks: world.map((x) => (x.type === 'Text' ? { text: x.text, px: parseFloat(x.style.fontSize) * x.scaleY * z, h: x.displayHeight * z, w: x.displayWidth * z, color: x.style.color, bold: x.style.fontStyle === 'bold' } : { ring: true, r: (x.displayWidth / 2) * z, tint: x.tintTopLeft })),
   };
 }
@@ -312,7 +312,7 @@ export function haulProbe(o) {
   const world = m.children.list.filter((x) => x.visible && x.type === 'Text');
   return {
     t: w.stepTimeS, zoom: z, control: w.evac.sq.control, shelter: tm.evac.shelter, haulPct: tm.evac.haulPct, upCount: tm.evac.upCount,
-    hud: hl.objects('Hud').filter((x) => x.type === 'Text' && x.v && x.text !== ''),
+    says: hl.says().line[0],
     marks: world.map((x) => ({ text: x.text, px: parseFloat(x.style.fontSize) * x.scaleY * z, sx: (x.x - cam.worldView.x) * z, sy: (x.y - cam.worldView.y) * z, w: x.displayWidth * z, h: x.displayHeight * z })),
   };
 }

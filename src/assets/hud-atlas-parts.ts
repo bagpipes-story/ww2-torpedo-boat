@@ -139,7 +139,6 @@ export function hudParts(): HudPart[] {
     { name: 'veil', w: 120, h: 60, draw: veil },
     { name: 'band', w: 8, h: 16, draw: band([[0, 0], [0.14, 1], [0.86, 1], [1, 0]]) },
     { name: 'soft', w: 8, h: 16, draw: band([[0, 0], [0.3, 0.35], [0.5, 1], [0.7, 0.35], [1, 0]]) },
-    { name: 'fade', w: 8, h: 16, draw: band([[0, 0], [1, 1]]) },
     sq('dot', 6, (c) => { c.fillStyle = '#fff'; c.fillRect(-3, -3, 6, 6); }),
   ];
 }

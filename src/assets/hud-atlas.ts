@@ -1,4 +1,4 @@
-// HUD の 1 枚の絵を Phaser に置く（v0.13.20）: ふだんは起動の後の画面の裏の列（assets/fx-art-queue）が少しずつ焼く（hudArtWork）。間に合わなければ・言語が替わっていれば、戦う画面の始めに残りを焼く（ensureHudAtlas）。
+// HUD の 1 枚の絵を Phaser に置く（v0.13.20）: ふだんは起動の後の画面の裏の列（assets/fx-art-queue の先頭）が少しずつ焼く（hudArtWork）。言語を替えた時も同じ列が Title の裏で焼き直す。間に合わなければ戦う画面の始めに残りを焼く（ensureHudAtlas）。
 // 鍵は config/hud-atlas-config の HUD_ATLAS_KEY（TEXTURE_KEYS には入れない）。
 import type Phaser from 'phaser';
 import { HUD_ATLAS_KEY } from '../config/hud-atlas-config';
@@ -13,8 +13,8 @@ let jobLang = '';
 const lang = (): string => pick('ja', 'en');
 /** 焼いた時間の印（道具と Safari の記録が performance.getEntriesByName で読む） */
 const MEASURE = 'hud-atlas';
-/** 1 回の仕事でまとめて焼く ms（部品 1 つは割らない） */
-const STEP_MS = 3;
+/** 1 回の仕事でまとめて焼く ms（部品 1 つは割らない。一番長い 1 つ＝初めて日本語の太字を測る所が冷えた端末で約 5 ms なので、1 回は 8 ms を超えない） */
+const STEP_MS = 1.5;
 
 /** 仕事を数 ms ぶん進める（今の言語の絵ができていれば false） */
 function step(): boolean {
@@ -35,17 +35,22 @@ function step(): boolean {
   return false;
 }
 
-export const hasHudArt = (): boolean => atlas !== null && atlasLang === lang();
-export function* hudArtWork(): Generator<void> {
-  while (step()) yield;
-}
-
-/** 絵を用意して枠の表を返す。絵の棚に無ければ（起動し直し・WebGL の作り直し・言語が替わった）置き直す */
-export function ensureHudAtlas(scene: Phaser.Scene): HudAtlas {
-  while (step()) { /* 残りを続けて */ }
-  const { textures } = scene;
-  const a = atlas!;
+/** 焼いた絵を絵の棚に置く（GPU へ送るのもここ＝ふだんは画面の裏で済む）。前の言語の絵・WebGL の作り直しの前の絵は替える */
+function put(textures: Phaser.Textures.TextureManager, a: HudAtlas): void {
   if (textures.exists(HUD_ATLAS_KEY) && textures.get(HUD_ATLAS_KEY).getSourceImage() !== a.canvas) textures.remove(HUD_ATLAS_KEY);
   if (!textures.exists(HUD_ATLAS_KEY)) textures.addCanvas(HUD_ATLAS_KEY, a.canvas);
-  return a;
+}
+
+/** 今の言語の絵が焼けて、棚にもある */
+export const hasHudArt = (game: Phaser.Game): boolean => atlas !== null && atlasLang === lang() && game.textures.exists(HUD_ATLAS_KEY) && game.textures.get(HUD_ATLAS_KEY).getSourceImage() === atlas.canvas;
+export function* hudArtWork(game: Phaser.Game): Generator<void> {
+  while (step()) yield;
+  put(game.textures, atlas!);
+}
+
+/** 絵を用意して枠の表を返す（まだなら残りを続けて焼く。起動し直し・WebGL の作り直しなら置き直す） */
+export function ensureHudAtlas(scene: Phaser.Scene): HudAtlas {
+  while (step()) { /* 残りを続けて */ }
+  put(scene.textures, atlas!);
+  return atlas!;
 }

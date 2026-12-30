@@ -14,7 +14,7 @@ import { registerHulls } from './hull-near';
 import { hullProfile } from './hull-profile';
 import { HullWater } from './hull-water';
 import { drawHullWater } from './hull-water-draw';
-import { addQuadLayer, glTextureOf } from './quad-pen';
+import { addQuadLayer, glTextureOf } from './quad-layer';
 import { litProbeOf } from './sea-light';
 import { WATER_STRIP_KEY } from '../config/water-art-config';
 

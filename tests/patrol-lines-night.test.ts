@@ -1,6 +1,6 @@
 // v0.6.7 レビューの直し（ai・ux:ux-1・ux-3・ux-4）: 本物の門番・夜の出撃・夜明けの空襲（tests/patrol-world-kit）で回した jp_02 の夜の 2 行目と 3 行目の並び。
 // 航跡の行「航跡が出ている ・ あと N 秒」は航跡の帯の間だけで N は増えない（14 kt 以下へ落とすと消える）、出撃の機が去る間の 3 行目は「全速で走り」と言わない、
-// 出撃の後に全速なら結果の行の残りより航跡の行が出る、夜明けの後の 3 行目は空襲の行（艦影の「未発見」に戻らない）。ui/boat-hud の配線はソースで見る。
+// 出撃の後に全速なら結果の行の残りより航跡の行が出る、夜明けの後の 3 行目は空襲の行（艦影の「未発見」に戻らない）。ui/hud-view-mission の配線はソースで見る。
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PA_HUNT, PA_SORTIE } from '../src/core/patrol-air-state';

@@ -13,9 +13,9 @@ import type { HudDrawable } from '../systems/hud-layer';
 import type { HudPen } from '../systems/hud-pen';
 import { clampX, clampY, stampSpot, type StampSpot } from './stamp-place';
 
-export const STAMP_HIT = 0;
-export const STAMP_SUNK = 1;
-export const STAMP_KILL = 2;
+const STAMP_HIT = 0;
+const STAMP_SUNK = 1;
+const STAMP_KILL = 2;
 /** 命中の拍から撃沈の拍まで・それぞれの長さ・消える秒 */
 const BEAT_S = 0.62;
 const LIFE_S = [1.5, 2.7, 1.5] as const;

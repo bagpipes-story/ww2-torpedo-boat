@@ -3,7 +3,7 @@
 // 出だしの armMs は受けない（前の画面の「出撃」の 2 度押し）。adopt が真の盤は、その間から押したままの指を armMs の終わりで引き継ぐ（機銃だけ。魚雷と扇は引き継がない）。§7: 確保は作る時だけ。
 import Phaser from 'phaser';
 
-export interface PadHandlers {
+interface PadHandlers {
   /** 押した（指の論理座標） */
   down?: (x: number, y: number) => void;
   /** 指が動いた */
@@ -12,7 +12,7 @@ export interface PadHandlers {
   up?: (holdS: number, cancelled: boolean) => void;
 }
 
-export interface PadOptions {
+interface PadOptions {
   readonly armMs?: number;
   readonly adopt?: boolean;
   readonly name?: string;

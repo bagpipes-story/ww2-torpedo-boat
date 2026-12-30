@@ -9,9 +9,9 @@ export const NUM_M = 2;
 export const NUM_S = 3;
 export const NUM_H = 4;
 export const NUM_PX: readonly number[] = [46, 32, 21, 17, 38];
-export const NUM_CHARS = '0123456789:+-×/.%';
-/** 単位（数字の後に付く小さい字）。大きさは中・小の 2 つ */
-export const UNIT_WORDS: readonly string[] = ['m', 'kt', 's'];
+export const NUM_CHARS = '0123456789:+-×/%';
+/** 焼いておく単位（数字の後に付く小さい字）: [数字の大きさ, 字] */
+export const UNITS: readonly (readonly [number, string])[] = [[NUM_L, 'm'], [NUM_L, 'kt'], [NUM_L, 's'], [NUM_M, 'm']];
 /** 焼いておく短い語の字: 鍵 → [px, 太字, 幅の限り（円い盤の語だけ。越えれば横を縮める）]。出来事や任務の文は焼かない（Phaser の Text） */
 export type HudWordStyle = readonly [number, boolean, number?];
 export const HUD_WORDS = {

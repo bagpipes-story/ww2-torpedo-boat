@@ -142,7 +142,7 @@ export function rescueBannerLines(t: BoatTelemetry): readonly string[] {
   return ['救助の時間が終わった', `残りは${rest}が拾う${sboat}`, home];
 }
 
-/** 3 行目（ui/boat-hud。救助の任務だけ）の倍率: 幅 maxPx に収める（収まれば 1）。文を組み直した時だけ呼ぶ */
+/** ［任務］の行（ui/objective-line）の倍率: 幅 maxPx に収める（収まれば 1）。文を組み直した時だけ呼ぶ */
 export function statusFitScale(textW: number, maxPx: number): number {
   return textW > maxPx && textW > 0 ? maxPx / textW : 1;
 }

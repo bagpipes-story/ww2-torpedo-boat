@@ -9,7 +9,7 @@ export const STEALTH_SEEN = 4;
 export const STEALTH_LIT = 5;
 export const STEALTH_FLARE = 6;
 export const STEALTH_AIR = 7;
-export type StealthState = number;
+type StealthState = number;
 /** 見えている敵がこの倍の距離まで来たら「そば」 */
 export const STEALTH_NEAR_RATIO = 1.3;
 /** 見つかって撃たれる側の段か（赤い輪） */

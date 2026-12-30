@@ -257,7 +257,6 @@ export const TEXTURE_KEYS = {
   allyFan: 'tex-ally-fan', // 卯月の見張りの扇（v0.6.10。海の上の薄い一色・陸を切り落とした 1 枚。ui/ally-fan）
   torpedo: 'tex-torpedo',
   wakeDot: 'tex-wake-dot',
-  /** 機銃のボタン（v0.6.8。橙の輪と 4 つの目盛り。assets/weapon-textures） */
   explosionRing: 'tex-explosion-ring',
   targetMarker: 'tex-target-marker',
   homeMarker: 'tex-home-marker',

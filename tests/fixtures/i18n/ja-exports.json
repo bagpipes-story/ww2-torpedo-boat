@@ -298,6 +298,7 @@
   "entities/return-point.ts": {},
   "scenes/hud-scene.ts": "unimportable",
   "scenes/raid-hud-scene.ts": "unimportable",
+  "scenes/result-scene.ts": "unimportable",
   "systems/anchor-result-part.ts": {},
   "systems/briefing-numbers.ts": {},
   "systems/kpi-storage.ts": {},
@@ -365,6 +366,7 @@
    "SEP_JA": "8e4fb115575c2a98"
   },
   "ui/mission-desk.ts": {},
+  "ui/mission-line.ts": {},
   "ui/objective-specs.ts": {},
   "ui/patrol-lines.ts": {},
   "ui/patrol-result-lines.ts": {},

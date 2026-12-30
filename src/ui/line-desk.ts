@@ -1,4 +1,4 @@
-// 知らせの机（v0.13.20。純粋。tests/line-desk・line-corpus）: 2 行目の 1 文と、その行のモード（ui/mission-mode）から、
+// 知らせの机（v0.13.20。純粋。tests/line-split・line-corpus）: 2 行目の 1 文と、その行のモード（ui/mission-mode）から、
 //   自艇のそばの板（今する事 1 つ＋小さい 1 段）と、上の 1 行（出来事・案内）に分ける。板に入り切らない切れ端は上の 1 行へ回す（危ない事を先に）＝どの切れ端も消えない。
 // 板を出すのは「1 秒の内に手を動かす」時だけ: 爆弾・米PT の航過・衝突・浅瀬と暴風の減速・識別・機雷。ほかの赤い行（来る途中の敵機・突撃・遅れた僚艇）は上の 1 行（琥珀・薄くしない）。
 import {
@@ -10,9 +10,9 @@ import { LINE_EVENT, LINE_GUIDE, LINE_INFO, LINE_NONE, TONE_BAD, TONE_GOOD, TONE
 import { actRank, bare, cutNote, isWarning, joinPieces, linePieces, textEm } from './line-split';
 
 /** 板の小さい 1 段の幅の限り（em。20 px の字で 520 px＝板の幅に入る倍へ少し縮む。16 px は下回らない） */
-export const REST_EM = 26;
+const REST_EM = 26;
 /** 琥珀の「減速」の板を出しておく秒（あとは上の 1 行と舵輪の輪に任せる）。浅瀬は座礁＝任務の終わりなので守るまで出す */
-export const SLOW_HOLD_S = 5;
+const SLOW_HOLD_S = 5;
 
 /** 行の色: 警告・手柄・味方の青・ふつう */
 export const INK_LINE_WARN = 2;
@@ -20,7 +20,7 @@ export const INK_LINE_GOOD = 1;
 export const INK_LINE_OWN = 3;
 export const INK_LINE_PLAIN = 0;
 
-export interface DeskIn {
+interface DeskIn {
   readonly mode: number;
   /** 行の色（INK_LINE_*） */
   readonly ink: number;

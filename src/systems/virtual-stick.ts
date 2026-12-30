@@ -11,8 +11,8 @@ import { STICK_DEAD_ZONE, STICK_FIXED_CENTER_X, STICK_FIXED_CENTER_Y, STICK_GRAB
 import { stickToCommand, type InputState } from '../core/input-state';
 
 /** 舵の持ち越し: 離してから丸を押すまでの限りと、続ける長さ（ms） */
-export const HELM_HOLD_WINDOW_MS = 450;
-export const HELM_HOLD_MAX_MS = 1500;
+const HELM_HOLD_WINDOW_MS = 450;
+const HELM_HOLD_MAX_MS = 1500;
 
 export class VirtualStick {
   /** つまみの論理座標（ui/helm-face が描く） */
