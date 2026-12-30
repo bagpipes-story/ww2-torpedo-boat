@@ -7,7 +7,7 @@ import { hudTextStyle } from '../config/ui-config';
 
 const SIZE_TEXT = { x: 24, y: 687 } as const;
 /** 淡いが、昼の海の上でも読める濃さ（字と縁の比 3.5 以上） */
-const LABEL_ALPHA = 0.82;
+const LABEL_ALPHA = 0.95;
 const DEBUG_ALPHA = 0.4;
 
 export interface DebugHudOptions {
