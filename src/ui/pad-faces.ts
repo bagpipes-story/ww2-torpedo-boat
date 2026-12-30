@@ -56,9 +56,10 @@ export class WeaponFaces implements HudDrawable {
     const live = !empty && v.torpOk;
     const press = b.press01;
     const k = 1 - 0.045 * press;
-    const gold = live ? panel.cues.gold01 : 0;
+    const armed = live && !panel.aim.cancelled; // 滑らせて取り消した間は、撃てる見た目を引っ込める
+    const gold = armed ? panel.cues.gold01 : 0;
     const { icon, word } = PAD_COMPOSE.torpedo;
-    if (press > 0.01) this.drawHalo(p, x, y, press, live);
+    if (press > 0.01) this.drawHalo(p, x, y, press, armed);
     if (gold > 0) p.img(f.glow, x, y, INK_GOLD, 0.62 * gold, 2.5);
     if (empty) p.img(f.pad56, x, y, INK_WHITE, 0.86, (PAD_TORPEDO.r / PAD_GUN.r) * k);
     else p.img(f.pad64, x, y, live ? INK_WHITE : ASLEEP, 1, k);
