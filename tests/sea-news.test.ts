@@ -4,13 +4,15 @@ import { gameData } from '../src/config/game-data';
 import { createHudTelemetry, TARGET_DESTROYER, TARGET_FLAGSHIP, type HudTelemetry } from '../src/core/hud-telemetry';
 import type { BoatTelemetry } from '../src/core/boat-telemetry';
 import {
-  RAID_EV_AIR_FLARE_ME, RAID_EV_AIR_RUN_ME, RAID_EV_ALLY_SUNK, RAID_EV_DAWN_RUSH, RAID_EV_ESCORT_SUNK, RAID_EV_FLAG_HIT, RAID_EV_LAUNCH, RAID_EV_STAR, createRaidEventLog, pushRaidEvent,
+  RAID_EV_AIR_FLARE_ME, RAID_EV_AIR_RUN_ME, RAID_EV_ALLY_SUNK, RAID_EV_BOARD, RAID_EV_BOAT_SUNK, RAID_EV_DAWN_RUSH, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_SUNK, RAID_EV_FLAG_HIT, RAID_EV_LAUNCH, RAID_EV_STAR,
+  createRaidEventLog, pushRaidEvent,
 } from '../src/core/raid-events';
 import { RAID_FLAGSHIP } from '../src/core/raid-types';
 import { createRaidWorld } from '../src/core/raid-world';
 import { setLang } from '../src/i18n/lang';
 import { buildRaidSetup, raidForceOf } from '../src/systems/raid-setup';
 import { RaidStrikeFeed } from '../src/systems/raid-strike-feed';
+import { LINE_GUIDE, LINE_NONE } from '../src/ui/line-level';
 import { RaidDesk } from '../src/ui/raid-desk';
 
 /** systems/strike-feed は世界の型（DOM の型を辿る）を import するので動的に読む（tests/raid-night-fittings と同じ） */
@@ -21,13 +23,13 @@ const DT = 1 / 60;
 afterEach(() => setLang('ja'));
 
 describe('殴り込みの知らせ（ui/raid-desk）', () => {
-  const mount = (onScreen = false): { log: ReturnType<typeof createRaidEventLog>; d: RaidDesk; run: (s: number, danger?: number) => Set<string> } => {
+  const mount = (onScreen = false): { log: ReturnType<typeof createRaidEventLog>; d: RaidDesk; run: (s: number, danger?: number, alone?: boolean) => Set<string> } => {
     const log = createRaidEventLog(16);
     const d = new RaidDesk(log, () => onScreen, '第 1 面');
-    const run = (s: number, danger = 0): Set<string> => {
+    const run = (s: number, danger = 0, alone = false): Set<string> => {
       const seen = new Set<string>();
       for (let i = 0; i < Math.round(s * 60); i++) {
-        d.update(DT, danger);
+        d.update(DT, danger, alone);
         seen.add(d.act);
       }
       return seen;
@@ -92,6 +94,70 @@ describe('殴り込みの知らせ（ui/raid-desk）', () => {
     pushRaidEvent(away.log, RAID_EV_STAR, 0, 0, 5);
     away.run(0.5);
     expect(away.d.line).not.toBe('');
+  });
+  it('始まりの面の名と全体方針は 4.5 秒そのまま。大事な知らせ（味方の沈没・夜明けの突撃）だけが割り込む', () => {
+    const calm = mount();
+    calm.run(0.5);
+    pushRaidEvent(calm.log, RAID_EV_LAUNCH, 0, 0, 1);
+    pushRaidEvent(calm.log, RAID_EV_STAR, 0, 0, 1);
+    calm.run(3.8);
+    expect(calm.d.line).toBe('第 1 面');
+    calm.run(0.4);
+    expect(calm.d.line).not.toBe('第 1 面'); // 待っていた知らせは捨てない
+    expect(calm.d.line).not.toBe('');
+    const grave = mount();
+    grave.run(2);
+    pushRaidEvent(grave.log, RAID_EV_ALLY_SUNK, 1, 0, 2);
+    grave.run(0.1);
+    expect(grave.d.line).toContain('沈');
+  });
+  it('護衛への不発は行で出す（印が無い）。ほかの知らせを押しのけない', () => {
+    const { log, d, run } = mount(true);
+    run(5);
+    pushRaidEvent(log, RAID_EV_ESCORT_DUD, 0, 0, 5);
+    run(DT);
+    expect(d.line).toContain('不発');
+    run(4);
+    pushRaidEvent(log, RAID_EV_DAWN_RUSH, 0, 0, 9);
+    run(0.5);
+    const rush = d.line;
+    pushRaidEvent(log, RAID_EV_ALLY_SUNK, 1, 0, 9.5);
+    pushRaidEvent(log, RAID_EV_ESCORT_DUD, 0, 0, 9.6);
+    run(0.5);
+    expect(d.line).toBe(rush);
+    run(1);
+    expect(d.line).toContain('沈');
+  });
+  it('乗っている隊が無くなって移ったら、1 つの知らせに言う（日本語と英語）。押しただけの乗り換えは今までどおり', () => {
+    for (const [lang, want] of [['ja', '第 1 隊 全滅 ・ 第 2 隊に乗った'], ['en', 'Squad 1 lost · Now on Sq 2']] as const) {
+      setLang(lang);
+      const { log, d, run } = mount();
+      run(5);
+      pushRaidEvent(log, RAID_EV_BOAT_SUNK, 0, 1, 5);
+      run(2);
+      pushRaidEvent(log, RAID_EV_BOAT_SUNK, 0, 0, 7);
+      pushRaidEvent(log, RAID_EV_BOARD, 1, 0, 7);
+      run(0.1);
+      expect(d.line).toBe(want);
+      pushRaidEvent(log, RAID_EV_BOARD, 2, 0, 12);
+      run(4);
+      expect(d.line).not.toContain(lang === 'ja' ? '全滅' : 'lost');
+    }
+  });
+  it('乗れる隊がもう無い間は、その事をいつも出しておく。知らせが来ればそちらを、済めば戻る', () => {
+    for (const [lang, want] of [['ja', '乗れる隊なし ・ 味方の艦が戦闘中'], ['en', 'No squad to board · Friendly ships fighting on']] as const) {
+      setLang(lang);
+      const { log, d, run } = mount();
+      run(5, 0, true);
+      expect([d.line, d.kind]).toEqual([want, LINE_GUIDE]);
+      pushRaidEvent(log, RAID_EV_ALLY_SUNK, 1, 0, 6);
+      run(0.1, 0, true);
+      expect(d.line).not.toBe(want);
+      run(4, 0, true);
+      expect(d.line).toBe(want);
+      run(0.1);
+      expect([d.line, d.kind]).toEqual(['', LINE_NONE]);
+    }
   });
 });
 
