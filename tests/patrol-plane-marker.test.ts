@@ -100,13 +100,8 @@ describe('配線（ui/hud-markers のソース）', () => {
     const order = ['this.targetMarker?.refresh(', 'this.homeMarker?.refresh(', 'pm?.refresh(', 'this.coastMarker?.refresh(', 'this.convoyMarker?.refresh(', 'gm.refresh('].map((x) => r.indexOf(x));
     expect(order.every((i, j) => i > 0 && (j === 0 || i > order[j - 1]!)), order.join(' ')).toBe(true);
   });
-  it('速力の HUD の塊は ui/boat-hud の置き方から（舵のバーの左端・針路の上端）と、ラベルの分の余白', () => {
+  it('速力の HUD の塊（舵のバーの左端・針路の上端）と、ラベルの分の余白', () => {
     expect(hud).toContain('const SPEED_HUD_KEEP_LEFT = SPEED_HUD_RIGHT_X - RUDDER_BAR_HALF_WIDTH * 2 - HUD_FONT_MARKER_PX * 4;');
     expect(hud).toContain('const SPEED_HUD_KEEP_TOP = GAME_HEIGHT - HUD_MARGIN - RUDDER_MARKER_HEIGHT - HUD_TEXT_GAP - HUD_HEADING_OFFSET_Y - HUD_FONT_HEADING_PX - HUD_FONT_MARKER_PX * 3;');
-    const bh = strip(readFileSync('src/ui/boat-hud.ts', 'utf8'));
-    expect(bh).toContain('const right = SPEED_HUD_RIGHT_X;');
-    expect(bh).toContain('.image(right - RUDDER_BAR_HALF_WIDTH, bottom - RUDDER_MARKER_HEIGHT / 2, TEXTURE_KEYS.rudderBar)');
-    expect(bh).toContain('const textBottom = this.rudderBar.y - RUDDER_MARKER_HEIGHT / 2 - HUD_TEXT_GAP;');
-    expect(bh).toContain('.text(right, textBottom - HUD_HEADING_OFFSET_Y, \'\', hudMarkStyle(HUD_FONT_HEADING_PX))');
   });
 });

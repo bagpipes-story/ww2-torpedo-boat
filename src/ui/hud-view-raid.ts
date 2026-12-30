@@ -62,6 +62,7 @@ export function writeRaidView(v: HudView, b: RaidBattle, gunHeld: boolean): void
   v.salvoOut = queued;
   v.running = 0;
   if (lead) {
+    v.seat = lead.unit;
     v.headingDeg = lead.state.headingDeg;
     v.speedKt = mpsToKt(lead.state.speedMps);
     v.band = BAND[lead.band];

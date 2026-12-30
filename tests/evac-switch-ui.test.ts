@@ -83,21 +83,18 @@ describe('ボタン・キー・HUD の配線（ソース）', () => {
     expect(src('src/ui/evac-markers.ts')).not.toMatch(/Math\.(sqrt|hypot)/);
     expect(src('src/ui/edge-marker.ts')).toContain('this.writeDistance(distM ?? Math.hypot(dx + distOx, dy + distOy));');
   });
-  it('ui/hp-bar: 座席へ入れたフレーム（切替・交代・自動の切替）は乗員の前回値を今の値に合わせ「-N」を出さない（r2 L6）。減りの判定より先', () => {
-    const h = src('src/ui/hp-bar.ts');
-    const a = h.indexOf('if (t.evac.seatSeq !== this.lastSeatSeq) {');
-    const b = h.indexOf('this.lastCrewAlive = t.crewAlive;', a);
-    const c = h.indexOf('if (this.lastCrewAlive >= 0 && t.crewAlive < this.lastCrewAlive) {');
+  it('左上の札（v0.13.20）: 座席へ入れたフレーム（切替・交代・自動の切替）は乗員と HP の前回値を忘れる＝「-N」を出さない（r2 L6）。減りの判定より先', () => {
+    const h = src('src/ui/boat-card-tiles.ts');
+    const a = h.indexOf('if (v.seat !== this.seatSeen) {');
+    const b = h.indexOf('this.crewSeen = -1;', a);
+    const c = h.indexOf('if (this.crewSeen >= 0 && v.crew < this.crewSeen) {');
     expect(a).toBeGreaterThan(0);
     expect(b).toBeGreaterThan(a);
     expect(c).toBeGreaterThan(b);
-    expect(createEvacTelemetry().seatSeq).toBe(0); // evac の無い任務は 0 のまま（前回値 0 と同じ＝今までの乗員の表示）
+    expect(src('src/ui/hud-view-mission.ts')).toContain('v.seat = ev.seatSeq;');
+    expect(createEvacTelemetry().seatSeq).toBe(0); // evac の無い任務は 0 のまま
   });
-  it('ui/boat-hud: 3 行目は evac の任務だけ隊の行（新しい Text は作らない＝r2 H4）。ui/mission-line は ui/special-line（差し引き 0 行）', () => {
-    const b = src('src/ui/boat-hud.ts');
-    expect(b).toContain('const est = t.evac.enabled ? evacStatusKey(t.evac) : -1;');
-    expect(b).toContain('this.statusText.setText(isEn() ? evacStatusLineEn(t.evac) : evacStatusLine(t.evac)).setColor(HUD_COLOR);'); // v0.11.0 S4b: 英語は ui/evac-lines-en
-    expect(b.split('.text(').length - 1).toBe(4); // 速力・段・針路・3 行目（v0.6.10 と同じ 4 つ）
+  it('ui/mission-line は ui/special-line（差し引き 0 行）', () => {
     expect(readFileSync('src/ui/mission-line.ts', 'utf8').split('\n').length - 1).toBe(309); // v0.11.0 S5: 大発の 5 つの行の英語の枝と import 1 行（+10）。v0.11.0 S3a: 英語の行の import 3 行と平常の行を hud-lines へ（+1）。S4a: 米PT・輸送隊・機関・哨戒機の英語の import 1 行（+1。ui/pt-lines-en が口）
     expect(src('src/ui/mission-line.ts')).toContain('specialLine(t, mode, this.ptClock)');
   });

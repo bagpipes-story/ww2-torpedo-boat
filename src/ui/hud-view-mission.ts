@@ -67,6 +67,7 @@ export function writeMissionView(v: HudView, t: BoatTelemetry, s: MissionViewSet
   v.waveState = !ev.enabled ? WAVE_OFF : ev.settled ? WAVE_DONE : Number.isNaN(ev.nextWaveS) ? WAVE_NONE : WAVE_NEXT;
   v.waveS = v.waveState === WAVE_NEXT ? ev.nextWaveS : NaN;
   v.hasSquadHp = ev.enabled;
+  v.seat = ev.seatSeq;
   if (ev.enabled) {
     v.squadNo = ev.control;
     for (let i = 0; i < 3; i++) v.squadHp[i] = ev.hp[i]!;

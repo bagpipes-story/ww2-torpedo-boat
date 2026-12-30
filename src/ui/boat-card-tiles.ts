@@ -29,7 +29,7 @@ export class CardTiles {
   private hpSeen = NaN;
   private hpGhost = 0;
   private ghostHoldS = 0;
-  private squadSeen = -2;
+  private seatSeen = -1;
   private crewSeen = -1;
   private crewLost = 0;
   private crewLeftS = 0;
@@ -48,8 +48,8 @@ export class CardTiles {
 
   tick(dt: number): void {
     const { v } = this;
-    if (v.squadNo !== this.squadSeen) { // 乗り換えた: 前の艇の HP・乗員と比べない
-      this.squadSeen = v.squadNo;
+    if (v.seat !== this.seatSeen) { // 乗り換えた: 前の艇の HP・乗員と比べない
+      this.seatSeen = v.seat;
       this.hpSeen = NaN;
       this.crewSeen = -1;
       this.hpB.forget();

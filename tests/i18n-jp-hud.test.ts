@@ -440,8 +440,6 @@ describe('data の値の表と世界の札・呼ぶ側', () => {
     expect(ml).toContain('isEn() ? engineLineEn(t, mode, eKey) : engineLine(t, mode, eKey)');
     expect(ml).toContain('isEn() ? convoyEventLineGbEn(t, this.ptClock.convoyEvent) : convoyEventLineGb(t, this.ptClock.convoyEvent)');
     expect(ml).toContain('isEn() ? engineTagEn(eTag) : engineTagJa(eTag)');
-    expect(src('ui/boat-hud.ts')).toContain('isEn() ? patrolStatusLineEn(t.patrol, pst) : patrolStatusLine(t.patrol, pst)');
-    expect(src('ui/engine-hud.ts')).toContain('isEn() ? engineGaugeLabelEn(key) : engineGaugeLabel(key)');
     expect(src('ui/hud-markers.ts')).toContain('pick(CONVOY_MARKER_LABEL, CONVOY_LABEL_EN.barge)');
     const cv = src('systems/convoy.ts');
     expect(cv).toContain('pick(CONVOY_TARGET_LABEL, CONVOY_LABEL_EN.targeted)');

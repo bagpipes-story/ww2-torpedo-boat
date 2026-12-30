@@ -94,8 +94,8 @@ describe('夜明けの後の 3 行目（レビュー ai・ux:ux-3）', () => {
     expect(frames).toBeGreaterThan(600);
     expect(patrolStatusLine(k.t.patrol, PATROL_STATUS_DAWN)).toEqual({ text: '空から ・ 夜明けの空襲（止まっても見える）', warn: true });
   });
-  it('ui/boat-hud は夜明けに達していて空襲がある任務だけ空襲の状態を渡す（?debug&nostrike は今の行）', () => {
-    const src = readFileSync(new URL('../src/ui/boat-hud.ts', import.meta.url), 'utf8');
+  it('ui/hud-view-mission（左上の札）は夜明けに達していて空襲がある任務だけ空襲の状態を渡す（?debug&nostrike は今の行）', () => {
+    const src = readFileSync(new URL('../src/ui/hud-view-mission.ts', import.meta.url), 'utf8');
     expect(src).toContain('const pst = patrolStatusOf(t.patrol, t.targetStep, t.dawn.reached && t.dawn.strikeEnabled);');
   });
 });

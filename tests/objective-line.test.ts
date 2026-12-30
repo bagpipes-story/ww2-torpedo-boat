@@ -117,6 +117,7 @@ describe('キー: 文が変わる数で変わり、同じ数なら同じ（setTe
       setText(s: string) { calls.setText++; this.text = s; return this; },
       setColor() { calls.setColor++; return this; },
       setScale(k: number) { calls.setScale++; this.scaleX = k; return this; },
+      setX() { return this; },
     };
     const scene = { add: { text: () => txt } };
     const { ObjectiveLine } = (await import(/* @vite-ignore */ ['..', 'src', 'ui', 'objective-line'].join('/'))) as { ObjectiveLine: new (s: unknown, spec: ObjectiveSpec) => { refresh(t: T): void } };
@@ -178,15 +179,14 @@ describe('任務の行の置き場所（W 1280・1560）', () => {
       }
     }
   });
-  it('配線: Hud は鍵のある任務だけ作る・板は無い・2 行目（boat-hud・mission-line）は任務の行に触らない', () => {
+  it('配線: Hud は鍵のある任務だけ作る・板は無い・2 行目（mission-line）は任務の行に触らない', () => {
     const hud = code('src/scenes/hud-scene.ts');
-    expect(hud).toContain('const objective = objectiveSpecOf(this.telemetry, mission.convoy?.arrive_quota ?? 0);');
+    expect(hud).toContain('const objective = objectiveSpecOf(t, mission.convoy?.arrive_quota ?? 0);');
     expect(hud).toContain('if (objective) this.objectiveLine = new ObjectiveLine(this, objective);');
-    expect(hud).toContain('this.objectiveLine?.refresh(this.telemetry);');
+    expect(hud).toContain('this.objectiveLine.refresh(t);');
     const line = code('src/ui/objective-line.ts');
     expect(line).toContain('if (key === this.lastKey) return;');
     expect(line).not.toMatch(/rectangle|setStrokeStyle|setRounded|graphics/);
-    expect(code('src/ui/boat-hud.ts')).not.toContain('objective-');
     expect(code('src/ui/mission-line.ts')).not.toContain('objective-');
   });
 });

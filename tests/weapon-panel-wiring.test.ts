@@ -102,9 +102,7 @@ describe('右側のパネルに合わせた値（ui-config・速力・機関・�
     for (const k of ['TORPEDO_BUTTON_Y', 'SPREAD_BUTTON_Y', 'SPREAD_BUTTON_GAP', 'LOOKOUT_BUTTON_Y', 'IDENTIFY_BUTTON_Y', 'SPREAD_BUTTON_W', 'ROUND_BUTTON_GAP']) expect(s, k).not.toContain(`export const ${k} `);
     expect(ui.split('\n').length).toBeLessThanOrEqual(309);
   });
-  it('速力・機関の表示の右端と、夜の哨戒機の矢印の避ける角は SPEED_HUD_RIGHT_X から', () => {
-    expect(src('src/ui/boat-hud.ts')).toContain('const right = SPEED_HUD_RIGHT_X;');
-    expect(src('src/ui/engine-hud.ts')).toContain('const GAUGE_RIGHT_X = SPEED_HUD_RIGHT_X;');
+  it('夜の哨戒機の矢印の避ける角は SPEED_HUD_RIGHT_X から', () => {
     expect(src('src/ui/hud-markers.ts')).toContain('const SPEED_HUD_KEEP_LEFT = SPEED_HUD_RIGHT_X - RUDDER_BAR_HALF_WIDTH * 2 - HUD_FONT_MARKER_PX * 4;');
   });
   it('Boot: 機銃のボタンのテクスチャは魚雷のボタンのすぐ後（1 回だけ）', () => {
