@@ -57,6 +57,7 @@ export class StormFx {
   private leeA = 0;
   private placed = false;
   private gone = false;
+  private wide = false;
 
   /** label ＝ 縁の前に出す字（文は storm-front が持つ） */
   constructor(scene: Phaser.Scene, private readonly p: StormParams, moon: MoonPhase, label: string) {
@@ -123,13 +124,15 @@ export class StormFx {
     }
     this.shade.setY(S);
     this.clear.setY(N);
-    this.slide(this.front, v.x, S - STORM_FRONT_LINE, STORM_FRONT_W, STORM_FRONT_SLIDE_MPS * t);
-    this.slide(this.rear, v.x, N - STORM_REAR_LINE, STORM_FRONT_W, STORM_REAR_SLIDE_MPS * t);
+    this.wide = v.width > this.p.boundsWidth; // 全景（v0.13.18）は画面が海域より広い: 帯は海域の西の端から並べ、海域の外へ出た分は切る
+    const vx = this.wide ? Math.max(v.x, 0) : v.x;
+    this.slide(this.front, vx, S - STORM_FRONT_LINE, STORM_FRONT_W, STORM_FRONT_SLIDE_MPS * t);
+    this.slide(this.rear, vx, N - STORM_REAR_LINE, STORM_FRONT_W, STORM_REAR_SLIDE_MPS * t);
     // 雲は海より高い: 画面の中心から遠いほど外へ傾く（近づくと立ち、頭の上を越えると被さる）
     const lean = this.lean(v.centerY - S);
-    this.slide(this.roll, v.x, S - STORM_ROLL_BACK_M - CLOUD_H_M - lean, CLOUD_M, STORM_ROLL_SLIDE_MPS * t);
-    this.slide(this.roll2, v.x, S - STORM_ROLL_BACK_M - STORM_ROLL2_BACK_M - CLOUD_H_M - lean * 1.35, CLOUD_M, CLOUD_M * 0.55 + STORM_ROLL2_SLIDE_MPS * t);
-    this.slide(this.rag, v.x, N - 2 - 0.3 * Math.max(0, this.lean(v.centerY - N)), CLOUD_M, CLOUD_M * 0.18 + STORM_RAG_SLIDE_MPS * t);
+    this.slide(this.roll, vx, S - STORM_ROLL_BACK_M - CLOUD_H_M - lean, CLOUD_M, STORM_ROLL_SLIDE_MPS * t);
+    this.slide(this.roll2, vx, S - STORM_ROLL_BACK_M - STORM_ROLL2_BACK_M - CLOUD_H_M - lean * 1.35, CLOUD_M, CLOUD_M * 0.55 + STORM_ROLL2_SLIDE_MPS * t);
+    this.slide(this.rag, vx, N - 2 - 0.3 * Math.max(0, this.lean(v.centerY - N)), CLOUD_M, CLOUD_M * 0.18 + STORM_RAG_SLIDE_MPS * t);
     this.updateRain(realDt, v, N, S);
     this.updateCaps(realDt, v, N, S);
     this.leeA += ((s.inside ? this.leeMax : 0) - this.leeA) * 0.12;
@@ -149,7 +152,19 @@ export class StormFx {
   private slide(a: Phaser.GameObjects.Image[], viewX: number, y: number, periodM: number, off: number): void {
     const o = mod(off, periodM);
     const x0 = Math.floor((viewX - o) / periodM) * periodM + o;
-    for (let i = 0; i < a.length; i++) a[i]!.setPosition(x0 + i * periodM, y);
+    for (let i = 0; i < a.length; i++) {
+      const g = a[i]!.setPosition(x0 + i * periodM, y);
+      if (this.wide) this.trim(g);
+      else if (g.isCropped) g.setCrop();
+    }
+  }
+
+  /** 海域の東西の外へ出た分を切る（全景だけ） */
+  private trim(g: Phaser.GameObjects.Image): void {
+    const w = g.frame.width;
+    const l = clamp01(-g.x / g.displayWidth) * w;
+    const r = clamp01((this.p.boundsWidth - g.x) / g.displayWidth) * w;
+    g.setCrop(l, 0, r - l, g.frame.height);
   }
 
   /** 雨の筋: 風下へ走り画面の外で折り返す。1 枚が丸ごと帯の中にある時だけ出す（縁の外へ雨が出ない） */
@@ -167,7 +182,7 @@ export class StormFx {
       const y = v.y + mod(y0 + d - v.y, v.height + my);
       this.rx[i] = x;
       this.ry[i] = y;
-      const on = y <= S && y - h >= N;
+      const on = y <= S && y - h >= N && (!this.wide || (x > 0 && x < this.p.boundsWidth));
       const g = this.rain[i]!;
       if (g.visible !== on) g.setVisible(on);
       if (on) g.setPosition(x, y);
@@ -193,7 +208,7 @@ export class StormFx {
         a = first || !g.visible ? this.rng.next() : 0;
         this.cl[i] = this.rng.nextRange(STORM_CAP_LIFE_S[0], STORM_CAP_LIFE_S[1]);
         this.cs[i] = this.rng.nextRange(STORM_CAP_SCALE[0], STORM_CAP_SCALE[1]) / STORM_CAP_PX_PER_M;
-        this.cx[i] = v.x + this.rng.next() * v.width;
+        this.cx[i] = this.wide ? this.rng.next() * this.p.boundsWidth : v.x + this.rng.next() * v.width;
         this.cy[i] = this.rng.nextRange(y0, y1);
         g.setVisible(true);
       }

@@ -86,7 +86,7 @@ function fixedBoxes(W: number, engine: boolean): Record<string, PanelRect> {
     clock: { x0: 24, y0: 50, x1: 208, y1: 74 },
     hp: { x0: 24, y0: 82, x1: 342, y1: 126 },
     fuel: { x0: 24, y0: 126, x1: 342, y1: 166 },
-    pause: { x0: 24, y0: 234, x1: 96, y1: 306 },
+    pause: { x0: 24, y0: 265, x1: 88, y1: 329 },
     stickGrab: { x0: 31, y0: 403, x1: 317, y1: 689 },
     buildLabel: { x0: W / 2 - 813 / 2, y0: 24, x1: W / 2 + 813 / 2, y1: 46 },
     line2: { x0: 220, y0: 50, x1: W - 220, y1: 76 },

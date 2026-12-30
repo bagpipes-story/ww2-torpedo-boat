@@ -1,8 +1,8 @@
-// 一時停止の塊（一時停止と、その周りの静音・倍速の衛星＝config/control-toggle-config の controlToggleRing）を画面端の印が避ける（v0.8.5 S5。救助の任務 us_07 の印だけ）。
-// S4 の画面写しで、左の縁の「Sボート 2700 m」と上の縁の「生存者 N m」のラベルが一時停止と衛星の丸の上に出た（jp_04 の帰投の印の avoidPauseButton は衛星の前の一時停止だけを見る）。
+// 一時停止の塊（一時停止と、その周りの丸＝config/control-toggle-config の controlToggleRing）を画面端の印が避ける（v0.8.5 S5 は救助の任務 us_07 の印だけ。v0.13.18 から全部の任務）。
+// S4 の画面写しで、左の縁の「Sボート 2700 m」と上の縁の「生存者 N m」のラベルが一時停止と衛星の丸の上に出た。
 // 決まり: 矢印かラベルの箱が塊の当たりの円の外接矩形（pad 込み）に掛かれば、印を右へ、塊の右端＋pad まで動かす（dx だけ。y は変えない＝上の縁では縁に沿って、左の縁では内へ）。
-// 左の縁を上下にずらす形（avoidPauseButton）は、塊が y 178〜362 を占め、上は端の印の上端・下はスティックの台座で、ラベル 1 つ分の空きが無い（どちらの向きにも入らない）。
-// Phaser 非依存・確保なし（塊の矩形は作る時に 1 回）。ほかの任務の印は使わない＝hud-ab の門は同じ。
+// 左の縁を上下にずらす形は、塊が左の縁の y 163〜431 を占め、上は端の印の上端・下はスティックの台座で、ラベル 1 つ分の空きが無い（どちらの向きにも入らない）。
+// Phaser 非依存・確保なし（塊の矩形は作る時に 1 回）。
 import { CONTROL_TOGGLES, CONTROL_TOGGLE_HIT_R, CONTROL_TOGGLE_PAUSE_X, CONTROL_TOGGLE_PAUSE_Y, PAUSE_HIT_R, controlToggleRing } from '../config/control-toggle-config';
 import { boxHitsRects, type ScreenRect } from './landing-markers';
 import type { MarkerShift } from './marker-separation';
@@ -32,6 +32,8 @@ export function pauseCluster(n: number = CONTROL_TOGGLES.length): PauseCluster {
   for (const r of rects) right = Math.max(right, r.x1);
   return { rects, right };
 }
+/** 今の並びの塊（v0.13.18 から、どの任務と殴り込みの印もこれを避ける＝丸が一時停止の上と下にも並んだ） */
+export const PAUSE_CLUSTER: PauseCluster = pauseCluster();
 
 /**
  * 端の印のラベルの箱（ui/edge-marker の置き方: ラベルの中心 x は cx（左右の枠に寄せた後）、labelAbove なら下端が cy、でなければ上端が cy。幅 w・高さ h）。out に書いて返す

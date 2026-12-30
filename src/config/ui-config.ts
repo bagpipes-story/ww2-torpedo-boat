@@ -206,10 +206,11 @@ export const IDENTIFY_PULSE_ALPHA_MAX = 0.95;
  * 「一時停止」（v0.5.1 実機 1 回目。ホーム画面のアプリにはブラウザの戻るが無い）: 左端、燃料計の下とスティックの間（燃料計の下端 162・スティックの上端 436 から離す）。
  * 押しても止まるだけ（任務をやめるのは一時停止の画面で 1 秒長押し）。丸は見張りなどの丸ボタンの 3/4
  */
-export const PAUSE_BUTTON_SIZE_SCALE = 0.75;
+export const PAUSE_BUTTON_SIZE_SCALE = 2 / 3;
 export const PAUSE_BUTTON_X = HUD_MARGIN + ROUND_BUTTON_RADIUS * PAUSE_BUTTON_SIZE_SCALE;
-export const PAUSE_BUTTON_Y = 270;
+export const PAUSE_BUTTON_Y = 297;
 export const PAUSE_BUTTON_LABEL = '一時\n停止';
+export const PAUSE_BUTTON_FONT_PX = 19;
 /** 味方機のプレースホルダー（上から見た十字。世界単位。味方＝薄い青）: 全長・翼幅・胴の幅・尾翼の幅 */
 export const AIRCRAFT_LENGTH_UNITS = 48;
 export const AIRCRAFT_SPAN_UNITS = 60;

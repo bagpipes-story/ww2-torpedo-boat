@@ -95,6 +95,8 @@ export const SEA_DRIFT_MPS = 1.6;
 export const SEA_VIEW_MARGIN_M = 1024;
 /** 海の面を貼る格子の升 m（角ごとに模様の曲がりと濃さを変える。systems/sea-surface。光の溜まり systems/sea-pool-sheet も同じ升＝灯りの中の波が外の波とずれない・升の角で足した明るさの誤りが見えない）と、濃さのむらの幅（±） */
 export const SEA_SURFACE_STEP_M = 128;
+/** 升が画面でこの px より小さくなる引き（全景だけ。殴り込みの一番広い見張りでも 40 px ある）では、升を 2 倍ずつ粗くする */
+export const SEA_CELL_MIN_PX = 24;
 /** 海域の縁の外の海: 縁の線のすぐ外の濃さの割合と、そこから無地の海の色まで溶ける距離 m（縁の外が無地の 1 枚板に見えないように。動ける広さは同じ） */
 export const SEA_BEYOND = { share: 0.5, fadeM: 1500 } as const;
 /**

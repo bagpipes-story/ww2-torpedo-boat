@@ -73,6 +73,11 @@ export class HoldButton {
     return this.pointerId !== -1;
   }
 
+  /** 押し続けている ms（押していなければ 0。v0.13.18: 倍速の長押し） */
+  get heldMs(): number {
+    return this.pointerId === -1 ? 0 : this.scene.time.now - this.pressedAt;
+  }
+
   /** 文字が変わったときだけ setText */
   setLabel(text: string): void {
     if (text === this.lastLabel) return;

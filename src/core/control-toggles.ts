@@ -5,6 +5,7 @@
 // - 倍速（boostedFrames）: 1 フレームに世界の 1 回分（入力の消費 → 固定ステップ → 命中スローの時計 → 浅瀬。v0.8.2 までの 1 フレームと同じ順）を factor 回まで回す。
 //   固定ステップの幅も 1 回分に渡す実秒も 1 倍と同じなので、倍速の N フレームは 1 倍の 2N フレームと 1 ステップずつ同じ世界になる（tests/control-toggles）。
 //   命中スローが残っている間は 2 回目を回さない（命中の瞬間の見た目と長さは今のまま。設計の既定＝ユーザー未確認）。
+import { TIME_BOOST_FACTOR, TIME_BOOST_LONG_FACTOR } from '../config/control-toggle-config';
 import type { BoatInput, BoatParams } from './boat-motion';
 import { engineCap01 } from './engine-trouble';
 
@@ -22,6 +23,11 @@ export class SilentThrottle {
     this.out.speed01 = input.speed01 * engineCap01(p);
     return this.out;
   }
+}
+
+/** 倍速の倍率（押せば 2・長押しで 3。v0.13.18）。入れていない時は boostedFrames が 1 回だけ回す */
+export function boostFactorOf(input: { readonly fastLong: boolean }): number {
+  return input.fastLong ? TIME_BOOST_LONG_FACTOR : TIME_BOOST_FACTOR;
 }
 
 /**

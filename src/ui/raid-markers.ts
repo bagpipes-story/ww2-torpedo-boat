@@ -7,20 +7,21 @@
 // v0.13.9: 水上機母艦の追加装備「魚雷艇の誘導」で旗艦が照らされている間（systems/raid-star-view の金色の光と同じ長さ）は旗艦の印も金色に＝突撃の好機が画面の外でも分かる（見た目だけ。持っていない夜は今の色のまま）。
 import type Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, HUD_MARGIN, TEXTURE_KEYS } from '../config/game-config';
+import type { CameraView } from '../config/view-config';
 import { RAID_CALL_MARK } from '../config/raid-art-config';
 import { RAID_MARKER_CORNER_PX, RAID_MARKER_LABEL_GAP_PX, RAID_MARKER_PIN_WEIGHT, RAID_MARKER_SEP_PX, RAID_SPEED_LINE_EM, RAID_SPEED_PX } from '../config/raid-hud-config';
 import {
-  CAMERA_LOOK_AHEAD_M, HOME_COLOR_TEXT, HOME_MARKER_DISTANCE_STEP_M, HOME_MARKER_TOP_MARGIN, HUD_FONT_MARKER_PX, SPEED_HUD_RIGHT_X, TARGET_MARKER_DISTANCE_STEP_M, TARGET_MARKER_MARGIN,
+  HOME_COLOR_TEXT, HOME_MARKER_DISTANCE_STEP_M, HOME_MARKER_TOP_MARGIN, HUD_FONT_MARKER_PX, SPEED_HUD_RIGHT_X, TARGET_MARKER_DISTANCE_STEP_M, TARGET_MARKER_MARGIN,
   TARGET_MARKER_RIGHT_MARGIN, TARGET_MARKER_TOP_MARGIN,
 } from '../config/ui-config';
 import { raidLeaderOf } from '../core/raid-manual';
 import { RAID_FLAGSHIP } from '../core/raid-types';
-import { degToRad } from '../core/units';
 import type { RaidBattle } from '../systems/raid-battle';
 import { EdgeMarker } from './edge-marker';
 import { EdgePack, type EdgePackRect } from './edge-pack';
 import { EDGE_EPS_PX, avoidCorner, type MarkerRect, type MarkerShift } from './marker-separation';
-import { PAUSE_CLUSTER_PAD_PX, pauseCluster } from './pause-cluster';
+import { viewOffX, viewOffY } from './marker-view';
+import { PAUSE_CLUSTER, PAUSE_CLUSTER_PAD_PX } from './pause-cluster';
 import { isEn } from '../i18n/lang';
 import { RAID_MARK_EN } from '../i18n/en/raid';
 
@@ -35,7 +36,7 @@ const KEEP_TOP = GAME_HEIGHT - HUD_MARGIN - RAID_SPEED_PX - HUD_FONT_MARKER_PX *
  * 並べ直しの矩形（隊の印の縁と右下の角・角の両脇の使わない長さ。ui/edge-pack）と左上の一時停止と衛星の塊（任務と同じ物）: 上の縁の印は塊の右端＋隙間＋ラベルの半分（字 4 つ）より右・
  * 左の縁の印は塊の下端＋隙間＋矢印の上のラベル（字 3 つ分の高さ）より下（ヘッドレスの画面写しで左の縁の「第6隊」が一時停止の上に出た）
  */
-const PAUSE_KEEP = pauseCluster();
+const PAUSE_KEEP = PAUSE_CLUSTER;
 let pauseBottom = -Infinity;
 for (const r of PAUSE_KEEP.rects) pauseBottom = Math.max(pauseBottom, r.y1);
 const PACK_RECT: EdgePackRect = {
@@ -49,6 +50,8 @@ export interface RaidMarkerCam {
   readonly cameraZoom: number;
   readonly centerX: number;
   readonly centerY: number;
+  /** 拡大・全景の見方（v0.13.18） */
+  readonly view?: CameraView;
 }
 
 export class RaidMarkers {
@@ -64,7 +67,7 @@ export class RaidMarkers {
   constructor(scene: Phaser.Scene, private readonly b: RaidBattle, private readonly cam: RaidMarkerCam) {
     this.flag = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: isEn() ? RAID_MARK_EN.flagship : '旗艦', stepM: TARGET_MARKER_DISTANCE_STEP_M, labelAbove: false, roundUp: true, topMargin: TARGET_MARKER_TOP_MARGIN, labelInset: HUD_MARGIN });
     for (let i = 0; i < b.w.squads.length; i++) {
-      this.squads.push(new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: isEn() ? RAID_MARK_EN.squad(i + 1) : `第${i + 1}隊`, stepM: HOME_MARKER_DISTANCE_STEP_M, labelAbove: true, roundUp: true, topMargin: HOME_MARKER_TOP_MARGIN, color: HOME_COLOR_TEXT, labelInset: HUD_MARGIN }));
+      this.squads.push(new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: isEn() ? RAID_MARK_EN.squad(i + 1) : `第${i + 1}隊`, stepM: HOME_MARKER_DISTANCE_STEP_M, labelAbove: true, roundUp: true, topMargin: HOME_MARKER_TOP_MARGIN, color: HOME_COLOR_TEXT, labelInset: HUD_MARGIN, hideInPano: true })); // 全景では隊の番号（systems/raid-boats-view）で足りる
     }
     this.pack = new EdgePack(b.w.squads.length + 1);
     this.packed = new Int16Array(b.w.squads.length + 1);
@@ -79,9 +82,8 @@ export class RaidMarkers {
     const w = b.w;
     const a = b.anchor;
     const c = this.cam;
-    const h = degToRad(c.headingDeg);
-    const ox = c.centerX - Math.sin(h) * CAMERA_LOOK_AHEAD_M;
-    const oy = c.centerY + Math.cos(h) * CAMERA_LOOK_AHEAD_M;
+    const ox = c.centerX - viewOffX(c);
+    const oy = c.centerY - viewOffY(c);
     const f = w.ships[RAID_FLAGSHIP]!;
     const pack = this.pack;
     pack.begin(PACK_RECT);

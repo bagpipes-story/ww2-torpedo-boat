@@ -10,6 +10,7 @@ import {
   RAID_SQUAD_LABEL_PX,
 } from '../config/raid-art-config';
 import { SINK_SCALE_TO, SINK_TILT_DEG, hudMarkStyle } from '../config/ui-config';
+import { viewRingFade } from '../config/view-config';
 import { raidLeaderOf } from '../core/raid-manual';
 import { RAID_PH_WITHDRAW, type RaidWorld } from '../core/raid-types';
 import { SmokeScreen } from './smoke-screen';
@@ -52,6 +53,7 @@ export class RaidBoatsView {
     if (zoomed) {
       this.lastZoom = zoom;
       for (const tx of this.labels) tx.setScale(1 / zoom);
+      this.ring.setAlpha(RAID_BOARD_RING_ALPHA * viewRingFade(zoom));
     }
     const off = RAID_SQUAD_LABEL_OFFSET_PX / zoom;
     for (let i = 0; i < w.squads.length; i++) {

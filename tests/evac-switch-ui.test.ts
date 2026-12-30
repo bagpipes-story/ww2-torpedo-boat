@@ -81,7 +81,7 @@ describe('ボタン・キー・HUD の配線（ソース）', () => {
     // 距離は座席から（原点のずれ ox・oy を渡し、EdgeMarker が画面の外に出す時だけ平方根。v0.6.11 S8）
     expect(src('src/ui/evac-markers.ts')).toContain('m.refresh(dx - ox, dy - oy, true, t, undefined, true, ox, oy);');
     expect(src('src/ui/evac-markers.ts')).not.toMatch(/Math\.(sqrt|hypot)/);
-    expect(src('src/ui/edge-marker.ts')).toContain('const dist = distM ?? Math.hypot(dx + distOx, dy + distOy);');
+    expect(src('src/ui/edge-marker.ts')).toContain('this.writeDistance(distM ?? Math.hypot(dx + distOx, dy + distOy));');
   });
   it('ui/hp-bar: 座席へ入れたフレーム（切替・交代・自動の切替）は乗員の前回値を今の値に合わせ「-N」を出さない（r2 L6）。減りの判定より先', () => {
     const h = src('src/ui/hp-bar.ts');

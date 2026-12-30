@@ -164,7 +164,7 @@ describe('source の pin（systems/raid-cat-view・raid-art）', () => {
   it('柱は水上機母艦のいる夜だけ作り（無ければ主砲の柱を借りる）、大きい水柱の音・毎フレーム進めて破棄で消す', () => {
     const art = code('src/systems/raid-art.ts');
     expect(art).toContain(
-      'this.bombColumns = cats !== null ? new TorpedoColumnFx(scene, Math.max(1, Math.min(RAID_BOMB_COLUMN_SLOTS_MAX, raidCatBombsWithin(cats.cats.length, w.setup.blackCat, SPOUT_ART.column.foamS * TIME_BOOST_FACTOR))), \'column\') : null;',
+      'this.bombColumns = cats !== null ? new TorpedoColumnFx(scene, Math.max(1, Math.min(RAID_BOMB_COLUMN_SLOTS_MAX, raidCatBombsWithin(cats.cats.length, w.setup.blackCat, SPOUT_ART.column.foamS * TIME_BOOST_LONG_FACTOR))), \'column\') : null;',
     );
     expect(art).toContain('    const cats = w.cats;\n');
     const m = art.slice(art.indexOf('  bombColumn(x: number, y: number, size: number): void {'), art.indexOf('  flareSound('));

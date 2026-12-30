@@ -370,13 +370,14 @@ describe('4. カメラと端の矢印（jp_03 だけ）', () => {
     }
     g.phase = ph;
     expect(seen).toEqual([false, false, false, true, true, true]);
-    const scene = src('src/scenes/mission-scene.ts');
-    expect(scene).toContain('const a = this.world.evac?.camCentred ? 0 : CAMERA_LOOK_AHEAD_M;');
-    expect(scene).toContain('this.cameras.main.setFollowOffset(-Math.sin(h) * a, Math.cos(h) * a);');
+    expect(src('src/scenes/mission-scene.ts')).toContain('this.view.update(boat.state.x, boat.state.y, boat.state.headingDeg, evac?.camCentred);');
+    const view = src('src/systems/battle-view.ts'); // v0.13.18 から見越しは systems/battle-view
+    expect(view).toContain('const a = centred || input.zoomOn ? 0 : CAMERA_LOOK_AHEAD_M;');
+    expect(view).toContain('cam.setFollowOffset(-Math.sin(h) * a, Math.cos(h) * a);');
   });
   it('端の矢印: evac の矢印だけラベルを画面の枠の左右 HUD_MARGIN の内に（labelInset。ほかの任務の矢印は省く＝今のまま）、上下の縁ではラベルの幅で離す', () => {
     const m = src('src/ui/evac-markers.ts');
-    expect(m.match(/hideMargin: 0, labelInset: HUD_MARGIN \}/g)?.length).toBe(2);
+    expect(m.match(/hideMargin: 0, labelInset: HUD_MARGIN(, hideInPano: true)? \}/g)?.length).toBe(2); // 壕の矢印は全景では札と重なるので出さない（v0.13.18）
     expect(m).toContain('const sep = side ? SEP_PX : Math.max(SEP_PX, (a.labelWidth + m.labelWidth) / 2 + LABEL_SEP_GAP_PX);');
     const e = src('src/ui/edge-marker.ts');
     expect(e).toContain('if (inset === undefined) return;');
@@ -385,7 +386,7 @@ describe('4. カメラと端の矢印（jp_03 だけ）', () => {
     // v0.8.5 S4: hud-markers は名のある PT の隊（us_07 の「Sボート」）の矢印だけ（ほかの任務の矢印は省く＝今のまま）。
     // v0.11.0 S3a: 英語の時だけ帰投・敵・敵機・岸の矢印のラベルも画面の枠の内（enInset。日本語は {}＝今のまま）
     const hm = src('src/ui/hud-markers.ts');
-    expect(hm.match(/labelInset/g)?.length).toBe(2);
+    expect(hm.match(/labelInset:/g)?.length).toBe(2);
     expect(hm).toContain('...(telemetry.ptNames ? { labelInset: HUD_MARGIN } : enInset)');
     expect(hm).toContain('const enInset = isEn() ? { labelInset: EN_MARKER_LABEL_INSET_PX } : {};');
   });

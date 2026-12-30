@@ -9,7 +9,7 @@ import Phaser from 'phaser';
 import { pauseScrimPiece } from '../assets/pause-art';
 import { StoreArtQueue, dropStoreTextures } from '../assets/store-art-queue';
 import { pathPieces } from '../assets/store-path-paint';
-import { DEPTH, GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, SCENE_KEYS } from '../config/game-config';
+import { DEPTH, GAME_HEIGHT, GAME_WIDTH, REGISTRY_KEY_INPUT, RENDER_SCALE, SCENE_KEYS } from '../config/game-config';
 import {
   PAUSE_NOTE_JA, PAUSE_QUIT_BAR_COLOR, PAUSE_QUIT_BAR_H, PAUSE_QUIT_HOLD_MS, PAUSE_QUIT_JA, PAUSE_QUIT_SUB_JA, PAUSE_RESUME_JA, PAUSE_TITLE_JA, TITLE_MUSIC_OFF_JA, TITLE_MUSIC_ON_JA, TITLE_SOUND_OFF_JA,
   TITLE_SOUND_ON_JA,
@@ -17,6 +17,7 @@ import {
 import { PAUSE_BOTTOM, PAUSE_DIM_A, PAUSE_SKIN, PAUSE_SKIN_OFF, PAUSE_SKIN_QUIT, pauseButtonRect, pauseGapCenter } from '../config/pause-config';
 import { SFX_PAUSE_OPEN } from '../config/sfx-config';
 import { TITLE_SKIN_GOLD } from '../config/title-layout-config';
+import type { InputState } from '../core/input-state';
 import { PAUSE_EN } from '../i18n/en/pause';
 import { EN_TITLE } from '../i18n/en/title';
 import { pick } from '../i18n/lang';
@@ -62,7 +63,8 @@ export class PauseScene extends Phaser.Scene {
     const raid = this.target.world === SCENE_KEYS.raid;
     const cam = this.scene.get(this.target.world).cameras.main;
     const gap = pauseGapCenter(GAME_WIDTH, raid);
-    this.camera = new PauseCamera(cam, gap.x - GAME_WIDTH / 2, gap.y - GAME_HEIGHT / 2, cam.zoom / RENDER_SCALE);
+    const whole = (this.registry.get(REGISTRY_KEY_INPUT) as InputState | undefined)?.panoOn === true; // 全景の間は寄せない（ずれが何 km にもなる。v0.13.18）
+    this.camera = whole ? undefined : new PauseCamera(cam, gap.x - GAME_WIDTH / 2, gap.y - GAME_HEIGHT / 2, cam.zoom / RENDER_SCALE);
     const art = new StoreArtQueue(this);
     // 下の Hud・Mission に指を通さない（いちばん上のシーンの当たりで止まる）
     this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x03070e, PAUSE_DIM_A).setOrigin(0, 0).setDepth(DEPTH.hud - 2).setInteractive();

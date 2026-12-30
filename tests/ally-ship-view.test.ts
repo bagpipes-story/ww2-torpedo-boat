@@ -134,7 +134,7 @@ describe('字が HUD に重なるとき（S6b。S6a-fix の報告: 南を向い�
   it('下に置くときは上の置き方の鏡: ラベルの上端は外接の箱の下端から offset 下、状態の行の上端はその statusDy 下', () => {
     expect(allyShipLabelYsBelow(P.y, 40, 8, 26)).toEqual({ labelY: P.y + 48, statusY: P.y + 74 });
   });
-  const HUD = landingHudRects({ W: 1560, H: 720, topBandBottom: 170, has: { smoke: false, identify: false }, pause: { x: 60, y: 270, r: 36 }, stick: { x: 174, y: 546, r: 110 }, speedLeft: speedHudRightX(1560) - 2 * RUDDER_HALF - 8, speedTop: 580 });
+  const HUD = landingHudRects({ W: 1560, H: 720, topBandBottom: 170, has: { smoke: false, identify: false }, pause: { x: 56, y: 297, r: 32 }, stick: { x: 174, y: 546, r: 110 }, speedLeft: speedHudRightX(1560) - 2 * RUDDER_HALF - 8, speedTop: 580 });
   /** 船の中心の論理画面の y（ズーム z、外接の箱の半分 halfY m、字の高さ 24 px）から上・下の箱を作って置き場所を決める */
   const placeAt = (prev: number, sx: number, sy: number, z = 0.75, halfY = 40, hyst = 24): number => {
     const a = allyShipLabelYs(sy / z, halfY, 18, 26);

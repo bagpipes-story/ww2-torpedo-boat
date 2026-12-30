@@ -13,7 +13,6 @@ import {
   REGISTRY_KEY_DATA,
   REGISTRY_KEY_INPUT,
   REGISTRY_KEY_TELEMETRY,
-  RENDER_SCALE,
   SCENE_KEYS,
   sortieSeed,
 } from '../config/game-config';
@@ -21,7 +20,7 @@ import { getAimAssistLevels, getGameData, type GameData } from '../config/game-d
 import { sortieGameData } from '../config/custom-loadout';
 import { recordsHitKpi } from '../config/campaign-data';
 import {
-  BOAT_HIT_SHAKE_INTENSITY, CAMERA_LOOK_AHEAD_M, HIT_SHAKE_INTENSITY, HIT_SHAKE_MS, MISSION_END_DELAY_MS, STORM_SLAM_SHAKE_INTENSITY, STORM_SLAM_SHAKE_MS, ZOOM_LERP,
+  BOAT_HIT_SHAKE_INTENSITY, HIT_SHAKE_INTENSITY, HIT_SHAKE_MS, MISSION_END_DELAY_MS, STORM_SLAM_SHAKE_INTENSITY, STORM_SLAM_SHAKE_MS,
 } from '../config/ui-config';
 import type { BoatTelemetry } from '../core/boat-motion';
 import type { PauseMissionSource } from '../ui/pause-mission';
@@ -29,10 +28,12 @@ import { startMissionInput, type InputState } from '../core/input-state';
 import { AIM_ASSIST_LEAD_MARKER_TIME, AIM_ASSIST_NONE, aimAssistLevelFor } from '../core/progress';
 import { dawnCallNeedS, updateReturnCalls, type MissionEndReason } from '../core/mission-flow';
 import { directSortie, isSortie, type Sortie } from '../core/sortie';
-import { clamp, degToRad } from '../core/units';
 import { ReturnPointView } from '../entities/return-point';
 import { ShallowsView } from '../entities/shallows';
 import { drawSea } from '../entities/sea';
+import { BattleView } from '../systems/battle-view';
+import { ViewLabels } from '../systems/view-labels';
+import { ViewMarks } from '../systems/view-marks';
 import { DebugRanges, LeadMarker, playExplosion } from '../systems/mission-effects';
 import { recordKpi } from '../systems/kpi-storage';
 import { leadMarkerEnabled, recordClear, recordSortie, sortiesDone } from '../systems/progress-storage';
@@ -52,12 +53,10 @@ export class MissionScene extends Phaser.Scene {
   private telemetry!: BoatTelemetry;
   private returnView?: ReturnPointView;
   private shallowsView?: ShallowsView;
-  /** カメラの論理ズーム（RENDER_SCALE を掛ける前）。見張り中は zoomMin へ、離すと zoomDefault へ寄せる */
-  private zoomDefault = 1;
-  private zoomMin = 1;
-  private zoomMax = 1;
-  private zoomUser = 1; // ピンチで決めたズーム（見張りを離すとここへ戻る）
-  private zoom = 1;
+  /** カメラ（見張り・ピンチ・拡大・全景。systems/battle-view）と、全景の間の船と機の印 */
+  private view!: BattleView;
+  private viewMarks?: ViewMarks;
+  private viewLabels!: ViewLabels;
   private timeScale = 1;
   private leadMarker?: LeadMarker; // デバッグ時（?debug）だけの見越し点マーカーと距離の円
   private debugRanges?: DebugRanges;
@@ -147,17 +146,15 @@ export class MissionScene extends Phaser.Scene {
     this.end = new MissionEnd(w.returnPoint, MISSION_END_DELAY_MS / 1000, w.setup.dawnAir.fleetGoneClears);
 
     // カメラ: 既定ズーム（docs/02 §6.10）× 描画スケール。追従は少し遅らせ、進行方向に先読みする。見張り（右中ボタン）で zoom_min まで引く
-    this.zoomDefault = world.camera_zoom_default;
-    this.zoomMin = world.camera_zoom_min;
-    this.zoomMax = world.camera_zoom_max;
-    this.zoomUser = this.zoomDefault;
-    this.zoom = this.zoomDefault;
     const cam = this.cameras.main;
-    cam.setZoom(this.zoom * RENDER_SCALE);
+    this.view = new BattleView(cam, this.inputState, m.bounds, world.camera_zoom_default, world.camera_zoom_min, world.camera_zoom_max);
+    this.viewMarks = new ViewMarks(this);
+    this.viewLabels = new ViewLabels(this);
     cam.startFollow(w.boat.sprite, false, CAMERA_FOLLOW_LERP, CAMERA_FOLLOW_LERP);
-    this.updateLookAhead();
+    this.updateView(0);
 
-    this.telemetry = createTelemetry(w, this.zoom, this.timeLeftS);
+    this.telemetry = createTelemetry(w, this.view.zoom, this.timeLeftS);
+    this.telemetry.view = this.view.view;
     this.registry.set(REGISTRY_KEY_TELEMETRY, this.telemetry);
     this.refreshReturnState(0);
     this.refreshTelemetry();
@@ -172,6 +169,8 @@ export class MissionScene extends Phaser.Scene {
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scene.stop(SCENE_KEYS.hud);
+      this.viewMarks?.destroy();
+      this.viewMarks = undefined;
       this.world.destroy();
       this.returnView?.destroy();
       this.returnView = undefined;
@@ -194,8 +193,7 @@ export class MissionScene extends Phaser.Scene {
     this.end.holdFire(w); // 終わり際の窓の間は撃たない（入力の消費の前に）
     const gameDt = w.updateFrame(delta / 1000); // 世界が進めたゲームの秒（倍速 v0.8.3 は実秒の 2 倍。命中スローの間と切っている間は実秒）。下の任務の時計・帰投の待ちはこれで数える
     if (this.startFireS < 0 && w.damage.fireLeftS <= 0) this.startFireS = w.stepTimeS; // NaN < 0 は false
-    this.updateZoom();
-    this.updateLookAhead();
+    this.updateView(delta / 1000);
     const enemyAlive = w.enemy.focus(w.boat.state.x, w.boat.state.y);
     // 見越し点は見えている（視程 visRange2 以内＝絵が出ている）艦にだけ（v0.5.2。見えない艦の位置を漏らさない。距離の 2 乗で比べる。§7）
     if (this.leadMarker) {
@@ -241,36 +239,17 @@ export class MissionScene extends Phaser.Scene {
     else this.waitS = 0;
   }
 
-  /** 見張り: 押している間 zoomMin へ、離すと既定へ、毎フレーム一定割合ずつ寄せる（setZoom は値が動いている間だけ） */
-  private updateZoom(): void {
-    // ピンチの要求があれば data の min〜max に収めて保つ。見張りを押している間は zoomMin、離すとピンチで決めた倍率へ
-    if (Number.isFinite(this.inputState.zoomRequest)) {
-      this.zoomUser = clamp(this.inputState.zoomRequest, this.zoomMin, this.zoomMax);
-      this.inputState.zoomRequest = NaN;
-    }
-    const target = this.inputState.lookout ? this.zoomMin : this.zoomUser;
-    const diff = target - this.zoom;
-    if (Math.abs(diff) < 1e-4) {
-      if (this.zoom !== target) {
-        this.zoom = target;
-        this.cameras.main.setZoom(this.zoom * RENDER_SCALE);
-      }
-      return;
-    }
-    this.zoom += diff * ZOOM_LERP;
-    this.cameras.main.setZoom(this.zoom * RENDER_SCALE);
-  }
-
   /** テレメトリを毎フレーム更新（中身は systems/mission-telemetry） */
   private refreshTelemetry(): void {
-    refreshTelemetry(this.telemetry, this.world, this.inputState, this.zoom, this.timeLeftS, this.callFlags);
+    refreshTelemetry(this.telemetry, this.world, this.inputState, this.view.zoom, this.timeLeftS, this.callFlags);
   }
 
-  /** 進行方向に CAMERA_LOOK_AHEAD_M だけ視点をずらす（followOffset は「ターゲットから引く」向き） */
-  private updateLookAhead(): void {
-    const h = degToRad(this.world.boat.state.headingDeg);
-    const a = this.world.evac?.camCentred ? 0 : CAMERA_LOOK_AHEAD_M; // 空襲下の退避（jp_03）で操作中の隊が隠れ場所の中なら隊長艇を中心に（v0.6.11 S8b）
-    this.cameras.main.setFollowOffset(-Math.sin(h) * a, Math.cos(h) * a);
+  /** カメラと全景の印（世界を進めた後）。空襲下の退避（jp_03）で操作中の隊が隠れ場所の中なら隊長艇を中心に（v0.6.11 S8b） */
+  private updateView(dt: number): void {
+    const { boat, evac } = this.world;
+    this.view.update(boat.state.x, boat.state.y, boat.state.headingDeg, evac?.camCentred);
+    this.viewMarks?.update(this.inputState.panoOn, boat.sprite, this.view.zoom, dt);
+    this.viewLabels.update(this.view.zoom);
   }
 
   /** Phaser の shake はズームの 2 乗で弱まるので、見た目の揺れ幅が端末で揃うよう補正する。進行中の弱い揺れがあっても上書きする（force） */

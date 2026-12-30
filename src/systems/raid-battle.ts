@@ -10,10 +10,9 @@
 // - 全体方針「自動」が夜の間に方針を替えたら出来事の行で知らせる（v0.10.1 IP1。寄る前の隊が向きを変える理由が分かるように）。
 // - 一時停止の画面で全体方針を替えられる（v0.10.1 S1b・ユーザーの決め U-A2。setDoctrine＝core/raid-doctrine の raidSetDoctrine。寄る前の隊の役から替わる）。替えたら出来事の行で知らせる。
 // 決着の後は入力を捨てる。世界の状態は入力の消費（固定ステップの前）でだけ書く＝同じ入力の列なら同じ夜。
-import { TIME_BOOST_FACTOR } from '../config/control-toggle-config';
 import { RAID_EVENT_RING } from '../config/raid-hud-config';
 import { MAX_STEPS_PER_FRAME } from '../config/step-config';
-import { boostedFrames } from '../core/control-toggles';
+import { boostFactorOf, boostedFrames } from '../core/control-toggles';
 import { engineCap01 } from '../core/engine-trouble';
 import { FixedStepper } from '../core/fixed-stepper';
 import { discardFireInput, type InputState } from '../core/input-state';
@@ -70,7 +69,7 @@ export class RaidBattle {
 
   /** 1 フレーム（realDt は実秒）。世界の 1 回分（入力の消費 → 固定ステップ）を回し（倍速は 2 回）、カメラの点を直す。戻りは回した回数 */
   frame(realDt: number): number {
-    const n = boostedFrames(this.input.fastOn, TIME_BOOST_FACTOR, this.noSlow, this.sub, realDt);
+    const n = boostedFrames(this.input.fastOn, boostFactorOf(this.input), this.noSlow, this.sub, realDt);
     this.refreshAnchor();
     return n;
   }

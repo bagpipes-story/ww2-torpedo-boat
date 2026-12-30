@@ -7,8 +7,9 @@ import { FUEL_GAUGE_OFFSET_Y, FUEL_TICK_HEIGHT, HP_BAR_HEIGHT, HP_FONT_PX, HUD_F
 
 /**
  * ?debug の描画サイズの行の y（v0.6.2 実機 1 回目: 左上 2 段目は夜明けの時計になったので、燃料計の下端（目盛りのはみ出し込み）から HUD_TEXT_GAP 空けた所 = 174。
- * 一時停止ボタンの上端（PAUSE_BUTTON_Y − 半径 = 234）より上。ui-config は 300 行を超えているのでここに置く）
+ * x は「拡大」の丸（v0.13.18。右端 148）の右。ui-config は 300 行を超えているのでここに置く）
  */
+const SIZE_TEXT_X = 156;
 const SIZE_TEXT_Y = HUD_MARGIN + FUEL_GAUGE_OFFSET_Y + HP_FONT_PX + HUD_TEXT_GAP + HP_BAR_HEIGHT / 2 + FUEL_TICK_HEIGHT / 2 + HUD_TEXT_GAP;
 
 export interface DebugHudOptions {
@@ -38,7 +39,7 @@ export class DebugHud {
 
     // 左上・燃料計の下: 描画解像度 -> 実表示サイズ(CSS px) @DPR。FIT が効いているか・どの端末かを見るため。?debug のときだけ出す
     // （v0.4.2: 上中央の 2 行目の長い文の頭に重なった。v0.6.2 実機 1 回目: 左上 2 段目は夜明けの時計になったので燃料計の下へ）
-    this.sizeText = scene.add.text(HUD_MARGIN, SIZE_TEXT_Y, '', style).setDepth(DEPTH.hud).setVisible(DEBUG_ENABLED);
+    this.sizeText = scene.add.text(SIZE_TEXT_X, SIZE_TEXT_Y, '', style).setDepth(DEPTH.hud).setVisible(DEBUG_ENABLED);
 
     this.timer = scene.time.addEvent({
       delay: HUD_FPS_INTERVAL_MS,

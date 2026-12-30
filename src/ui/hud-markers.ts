@@ -32,10 +32,7 @@ import {
   HUD_HEADING_OFFSET_Y,
   HUD_TEXT_GAP,
   PLANE_DISTANCE_STEP_M,
-  PAUSE_BUTTON_SIZE_SCALE,
-  PAUSE_BUTTON_Y,
   PLANE_MARKER_TOP_MARGIN,
-  ROUND_BUTTON_RADIUS,
   TARGET_MARKER_DISTANCE_STEP_M,
   TARGET_MARKER_MARGIN,
   TARGET_MARKER_RIGHT_MARGIN,
@@ -50,11 +47,11 @@ import { LANDING_DIST_STEP_M } from '../core/landing';
 import { EdgeMarker } from './edge-marker';
 import { EvacEdgeMarkers } from './evac-markers';
 import { snappedDistM } from './edge-marker-screen';
-import { avoidPauseButton, landingRunnerMarkerShown, landingShipMarkerShown, separateLandingMarker } from './landing-markers';
+import { landingRunnerMarkerShown, landingShipMarkerShown, separateLandingMarker } from './landing-markers';
 import { avoidCorner, separateMarker, type MarkerRect, type MarkerShift } from './marker-separation';
 import { RadarEdgeMarker } from './radar-marker';
 import { RescueEdgeMarkers } from './rescue-markers';
-import { clearOfPauseCluster, pauseCluster, type PauseCluster } from './pause-cluster';
+import { PAUSE_CLUSTER, clearOfPauseCluster } from './pause-cluster';
 import { RELAY_MARKER_LABEL_JA, RELAY_MARKER_STEP_M, RELAY_RING_TEXT } from '../config/recon-hud-config';
 import { RECON_PENDING } from '../core/recon-report';
 import { MARKER_EN, ptMarkerNameEn } from '../i18n/en/hud';
@@ -91,13 +88,8 @@ export const HUD_TOP_BAND_BOTTOM = TARGET_MARKER_TOP_MARGIN - TARGET_MARKER_SIZE
 /** 揚陸の任務の 2 本（v0.6.9 S6b）が止まる縁の矩形: 「雷撃」は「PT」と同じ上端（ラベルは矢印の下）、「輸送」は輸送隊の矢印の段（jp_04 に輸送隊は無い。ラベルは矢印の下＝帰投のラベル（上）と逆の側） */
 const RUNNER_MARKER_RECT: MarkerRect = { left: TARGET_MARKER_MARGIN, top: TARGET_MARKER_TOP_MARGIN, right: GAME_WIDTH - TARGET_MARKER_RIGHT_MARGIN, bottom: GAME_HEIGHT - TARGET_MARKER_MARGIN };
 const SHIP_MARKER_RECT: MarkerRect = { left: TARGET_MARKER_MARGIN, top: CONVOY_MARKER_TOP_MARGIN, right: GAME_WIDTH - TARGET_MARKER_RIGHT_MARGIN, bottom: GAME_HEIGHT - TARGET_MARKER_MARGIN };
-/**
- * 揚陸の任務の「帰投」の矢印（S8 のレビュー game-4）が避ける一時停止のボタン: 縁の矩形（上は HOME_MARKER_TOP_MARGIN）、ボタンの中心の y と半径、矢印の半分、矢印の上の字の上端までの px
- * （edge-marker の字の隙間 TARGET_MARKER_MARGIN × 0.35 と字 1.5 行）。揚陸の無い任務はずらさない（v0.6.8 と同じ）
- */
+/** 「帰投」の矢印が止まる縁の矩形（上は HOME_MARKER_TOP_MARGIN） */
 const HOME_MARKER_RECT: MarkerRect = { left: TARGET_MARKER_MARGIN, top: HOME_MARKER_TOP_MARGIN, right: GAME_WIDTH - TARGET_MARKER_RIGHT_MARGIN, bottom: GAME_HEIGHT - TARGET_MARKER_MARGIN };
-const PAUSE_R = ROUND_BUTTON_RADIUS * PAUSE_BUTTON_SIZE_SCALE;
-const HOME_LABEL_ABOVE_PX = TARGET_MARKER_MARGIN * 0.35 + HUD_FONT_MARKER_PX * 1.5;
 
 export class HudMarkers {
   private targetMarker?: EdgeMarker;
@@ -121,8 +113,8 @@ export class HudMarkers {
   private relayMarker?: EdgeMarker;
   /** 救助（v0.8.5 S4。us_07 だけ）: 一番近い群の「生存者 N m」と乗せている間の「フィッチ N m」（ui/rescue-markers） */
   private rescueMarkers?: RescueEdgeMarkers;
-  /** 一時停止の塊（v0.8.5 S5。救助の任務だけ。作る時に 1 回） */
-  private pauseKeep?: PauseCluster;
+  /** 一時停止のまわりの丸を避ける印（v0.13.18。どの任務も。作る時に 1 回組む） */
+  private readonly keepClear: EdgeMarker[] = [];
 
   constructor(scene: Phaser.Scene, mission: PrototypeMission, telemetry: BoatTelemetry) {
     // 画面外マーカー: 敵は赤・50 m 刻み・ラベルは矢印の下（視程内だけ。大発の任務は「大発」、米PT の任務（v0.6.3）は脅威の PT を「PT」で、どちらも切り上げ＝2 行目と同じ距離）、帰投地点は青・100 m 刻み・ラベルは矢印の上（常に。画面内なら隠す）
@@ -133,7 +125,7 @@ export class HudMarkers {
     if (telemetry.evac.enabled) this.evacMarkers = new EvacEdgeMarkers(scene, SPEED_HUD_KEEP_LEFT, SPEED_HUD_KEEP_TOP); // 空襲下の退避（v0.6.11 S5）は帰投の印の代わり
     else this.homeMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: isEn() ? MARKER_EN.home : '帰投', stepM: HOME_MARKER_DISTANCE_STEP_M, labelAbove: true, roundUp: true, topMargin: HOME_MARKER_TOP_MARGIN, color: HOME_COLOR_TEXT, ...enInset });
     // 岸のある任務（大発）: 砂色の「岸 N m」（浅瀬の縁が画面外の間。出発点から南へ 1,900 m。v0.4.2 の実機で、どこへ行けばよいか分からなかった）
-    if (mission.coast && mission.barges) this.coastMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.coastMarker, labelPrefix: pick(COAST_MARKER_LABEL, MARKER_EN.coast), stepM: HOME_MARKER_DISTANCE_STEP_M, labelAbove: true, roundUp: true, topMargin: TARGET_MARKER_TOP_MARGIN, color: COAST_MARKER_TEXT_COLOR, ...enInset });
+    if (mission.coast && mission.barges) this.coastMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.coastMarker, labelPrefix: pick(COAST_MARKER_LABEL, MARKER_EN.coast), stepM: HOME_MARKER_DISTANCE_STEP_M, labelAbove: true, roundUp: true, topMargin: TARGET_MARKER_TOP_MARGIN, color: COAST_MARKER_TEXT_COLOR, hideInPano: true, ...enInset });
     if (mission.convoy) this.convoyMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: pick(CONVOY_MARKER_LABEL, CONVOY_LABEL_EN.barge), stepM: CONVOY_MARKER_STEP_M, labelAbove: true, roundUp: true, topMargin: CONVOY_MARKER_TOP_MARGIN, color: HOME_COLOR_TEXT, ...enInset });
     if (telemetry.gunboat.enabled) this.gunboatMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: isEn() ? gunboatNameEn(telemetry.gunboat.labelJa) : telemetry.gunboat.labelJa, stepM: CONVOY_MARKER_STEP_M, labelAbove: false, roundUp: true, topMargin: CONVOY_MARKER_TOP_MARGIN, color: ESCORT_TEXT_COLOR, tint: ESCORT_TINT, hideMargin: 0, ...enInset });
     if (telemetry.seaplaneEnabled || telemetry.dawn.strikeEnabled || telemetry.patrol.enabled) this.planeMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: isEn() ? MARKER_EN.plane : '敵機', stepM: PLANE_DISTANCE_STEP_M, labelAbove: false, roundUp: true, topMargin: PLANE_MARKER_TOP_MARGIN, color: HUD_COLOR_WARN, ...enInset });
@@ -141,27 +133,34 @@ export class HudMarkers {
     // 矢印は Boot の「岸」の砂色の絵（大発の任務だけが使う）をそのまま（青い帰投の絵に黄を掛けると暗い緑になる。新しい絵の鍵は作らない＝tex-ab は変わらない）
     if (telemetry.recon) this.relayMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.coastMarker, labelPrefix: pick(RELAY_MARKER_LABEL_JA, RELAY_MARKER_EN), stepM: RELAY_MARKER_STEP_M, labelAbove: true, roundUp: true, topMargin: HOME_MARKER_TOP_MARGIN, color: RELAY_RING_TEXT, ...enInset });
     if (telemetry.rescue) {
-      this.pauseKeep = pauseCluster(); // 救助（v0.8.5 S5。us_07 だけ）
-      this.rescueMarkers = new RescueEdgeMarkers(scene, telemetry.rescue.fitchJa, SPEED_HUD_KEEP_LEFT, SPEED_HUD_KEEP_TOP, this.pauseKeep, telemetry.rescue.batteryDx.length); // 救助（v0.8.5 S4。us_07 だけ。IP5 から砲台の印も）
+      this.rescueMarkers = new RescueEdgeMarkers(scene, telemetry.rescue.fitchJa, SPEED_HUD_KEEP_LEFT, SPEED_HUD_KEEP_TOP, PAUSE_CLUSTER, telemetry.rescue.batteryDx.length); // 救助（v0.8.5 S4。us_07 だけ。IP5 から砲台の印も）
     }
     if (telemetry.radar.enabled) {
       this.radarMarker = new RadarEdgeMarker(scene);
       this.radarOthers = this.relayMarker ? [this.targetMarker, this.homeMarker, this.planeMarker, this.relayMarker] : [this.targetMarker, this.homeMarker, this.planeMarker];
     }
-    if (!telemetry.landing.enabled) return;
+    if (telemetry.landing.enabled) this.makeLanding(scene, enInset);
+    for (const m of [this.planeMarker, this.coastMarker, this.convoyMarker, this.gunboatMarker, this.relayMarker, this.runnerMarker, this.shipMarker]) if (m) this.keepClear.push(m);
+  }
+
+  /** 揚陸の任務（v0.6.9 S6b。jp_04 だけ）の 2 本 */
+  private makeLanding(scene: Phaser.Scene, enInset: { labelInset?: number }): void {
     this.runnerMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.targetMarker, labelPrefix: pick(LANDING_RUNNER_MARKER_LABEL, LANDING_MARKER_EN.runner), stepM: LANDING_DIST_STEP_M, labelAbove: false, roundUp: true, topMargin: TARGET_MARKER_TOP_MARGIN, color: HUD_COLOR_WARN, hideMargin: TARGET_MARKER_MARGIN, ...enInset });
     this.shipMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.homeMarker, labelPrefix: pick(LANDING_SHIP_MARKER_LABEL, LANDING_MARKER_EN.ship), stepM: LANDING_DIST_STEP_M, labelAbove: false, roundUp: true, topMargin: CONVOY_MARKER_TOP_MARGIN, color: ESCORT_TEXT_COLOR, tint: ESCORT_TINT, hideMargin: 0, ...enInset });
   }
 
-  /** 毎フレーム（距離の刻みが変わったときだけ EdgeMarker が setText する） */
+  /** 毎フレーム（距離の刻みが変わったときだけ EdgeMarker が setText する）。最後に、縁に出ている印を一時停止のまわりの丸から右へ */
   refresh(telemetry: BoatTelemetry): void {
+    this.place(telemetry);
+    for (let i = 0; i < this.keepClear.length; i++) clearOfPauseCluster(this.keepClear[i]!, PAUSE_CLUSTER);
+  }
+
+  private place(telemetry: BoatTelemetry): void {
     this.targetMarker?.refresh(telemetry.enemyDx, telemetry.enemyDy, telemetry.enemySighted, telemetry);
     this.homeMarker?.refresh(telemetry.homeDx, telemetry.homeDy, !telemetry.atHome, telemetry, telemetry.homeEdgeM);
-    const pk = this.pauseKeep;
-    if (pk) { // 救助の任務だけ（v0.8.5 S5）: S ボートと帰投の印を一時停止の塊から右へ
-      if (this.targetMarker) clearOfPauseCluster(this.targetMarker, pk);
-      if (this.homeMarker) clearOfPauseCluster(this.homeMarker, pk);
-    }
+    // S ボート・帰投の印は、救助の印を並べる前に一時停止の塊から右へ（v0.8.5 S5）。ほかは最後にまとめて
+    if (this.targetMarker) clearOfPauseCluster(this.targetMarker, PAUSE_CLUSTER);
+    if (this.homeMarker) clearOfPauseCluster(this.homeMarker, PAUSE_CLUSTER);
     const pm = this.planeMarker;
     const pdx = telemetry.planeDx;
     const patrol = telemetry.patrol.enabled;
@@ -183,7 +182,7 @@ export class HudMarkers {
   }
 
   /**
-   * 揚陸の任務の 2 本（v0.6.9 S6b）: 「帰投」を一時停止のボタンから離す（S8 のレビュー game-4）、「雷撃」→ 角を避ける → 「PT」から離す、「輸送」→ 角を避ける → 「雷撃」から離す → 「帰投」から離す（距離の平方根は「輸送」は landing-telemetry の 1 回、
+   * 揚陸の任務の 2 本（v0.6.9 S6b）: 「雷撃」→ 角を避ける → 「PT」から離す、「輸送」→ 角を避ける → 「雷撃」から離す → 「帰投」から離す（距離の平方根は「輸送」は landing-telemetry の 1 回、
    * 「雷撃」は出ている間だけ edge-marker の hypot 1 回）
    */
   private refreshLanding(t: BoatTelemetry): void {
@@ -191,7 +190,6 @@ export class HudMarkers {
     const rm = this.runnerMarker!;
     const sm = this.shipMarker!;
     const hm = this.homeMarker;
-    if (hm && hm.isShown) hm.nudge(0, avoidPauseButton(hm.shownX, hm.shownY, HOME_MARKER_RECT, PAUSE_BUTTON_Y, PAUSE_R, TARGET_MARKER_SIZE / 2, HOME_LABEL_ABOVE_PX, shift).dy);
     rm.refresh(l.reportDx, l.reportDy, landingRunnerMarkerShown(l), t, undefined, l.reportSighted); // 視程の外（絵が無い）なら画面の内でも ▼ の立てない所は縁から指す
     if (rm.isShown) {
       rm.nudge(avoidCorner(rm.shownX, rm.shownY, RUNNER_MARKER_RECT, SPEED_HUD_KEEP_LEFT, SPEED_HUD_KEEP_TOP, shift).dx, shift.dy);

@@ -6,13 +6,15 @@
 // v0.6.11 S5: setPrefix（ラベルの名を替える。空襲下の退避の「第4隊 N m」「西の壕 N m」＝ui/evac-markers。替えたときだけ次の refresh で組み直す）。呼ばなければ今のまま。
 // v0.6.11 S8b: 任意の labelInset（ラベルを画面の枠の左右の内側この px に収める。左の縁の矢印の下の「西の壕 1200 m」が W 1280 で画面の外へ 4 px 出た）。省けば今のまま。
 // v0.8.5 S5: writeBoxes（矢印とラベルの今の箱。ui/pause-cluster が一時停止の塊を避けるのに読む）。呼ばなければ今のまま。
+// v0.13.18: 全景の間（ui/marker-view の VIEW_PANO）は縁でなく物の所に立てる（矢印が物を指し、字に距離）。その間 isShown は偽＝縁に沿ったずらし（ほかの印・角・一時停止の塊）を受けない。
 // v0.8.5 IP5: setArrowScale（矢印の大きさの倍率。砲台の印が撃った時に膨らむ＝ui/rescue-markers。変わった時だけ setScale）。呼ばなければ今のまま。
 import Phaser from 'phaser';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE } from '../config/game-config';
-import { CAMERA_LOOK_AHEAD_M, HUD_FONT_MARKER_PX, TARGET_MARKER_MARGIN, TARGET_MARKER_RIGHT_MARGIN, hudMarkStyle } from '../config/ui-config';
-import type { BoatTelemetry } from '../core/boat-motion';
-import { degToRad, radToDeg } from '../core/units';
+import { HUD_FONT_MARKER_PX, TARGET_MARKER_MARGIN, TARGET_MARKER_RIGHT_MARGIN, hudMarkStyle } from '../config/ui-config';
+import { VIEW_PIN } from '../config/view-config';
+import { radToDeg } from '../core/units';
 import { markerOnScreen } from './edge-marker-screen';
+import { viewIsPano, viewOffX, viewOffY, type MarkerCam } from './marker-view';
 import { edgeLabelBox, type MutableRect } from './pause-cluster';
 
 export interface EdgeMarkerOptions {
@@ -34,6 +36,8 @@ export interface EdgeMarkerOptions {
   hideMargin?: number;
   /** ラベルを画面の枠（0〜GAME_WIDTH）の左右の内側この px に収める（v0.6.11 S8b。空襲下の退避の矢印）。省略は今のまま（矢印の真上・真下） */
   labelInset?: number;
+  /** 全景の間は出さない（v0.13.18。岸の矢印と、隊の番号がある殴り込みの隊） */
+  hideInPano?: boolean;
 }
 
 export class EdgeMarker {
@@ -41,6 +45,8 @@ export class EdgeMarker {
   private readonly label: Phaser.GameObjects.Text;
   private lastDistanceStep = -1;
   private visible = false;
+  /** 全景の間、物の所に立っている */
+  private pinned = false;
   /** 最後の refresh で矢印を置いた論理画面の点（nudge 込み） */
   private mx = 0;
   private my = 0;
@@ -71,17 +77,22 @@ export class EdgeMarker {
    * distOx/distOy は distM を渡さない時の距離の原点のずれ（距離 = |(dx + distOx, dy + distOy)|。v0.6.11 S8: 空襲下の退避の矢印はカメラの中心へ置き直した dx を渡し、
    * 距離は座席から＝平方根は画面の外に出す矢印だけ。既定 0＝今のまま）
    */
-  refresh(dx: number, dy: number, show: boolean, t: Pick<BoatTelemetry, 'headingDeg' | 'cameraZoom'>, distM?: number, drawn = true, distOx = 0, distOy = 0): void {
+  refresh(dx: number, dy: number, show: boolean, t: MarkerCam, distM?: number, drawn = true, distOx = 0, distOy = 0): void {
     if (!show || Number.isNaN(dx)) {
       this.setShown(false);
       return;
     }
     const cx = GAME_WIDTH / 2;
     const cy = GAME_HEIGHT / 2;
-    // ワールド→論理画面: カメラ中心は自艇から進行方向に CAMERA_LOOK_AHEAD_M 先。ズームは telemetry（見張りで下がる）
-    const h = degToRad(t.headingDeg);
-    const sx = (dx - Math.sin(h) * CAMERA_LOOK_AHEAD_M) * t.cameraZoom;
-    const sy = (dy + Math.cos(h) * CAMERA_LOOK_AHEAD_M) * t.cameraZoom;
+    // ワールド→論理画面: カメラ中心は自艇から進行方向に CAMERA_LOOK_AHEAD_M 先（拡大と全景は本当の中心。ui/marker-view）。ズームは telemetry（見張りで下がる）
+    const sx = (dx - viewOffX(t)) * t.cameraZoom;
+    const sy = (dy - viewOffY(t)) * t.cameraZoom;
+    this.pinned = viewIsPano(t);
+    if (this.pinned) {
+      if (this.opts.hideInPano) this.setShown(false);
+      else this.pin(cx + sx, cy + sy, distM ?? Math.hypot(dx + distOx, dy + distOy));
+      return;
+    }
     // 表示できる矩形: 左・下は MARGIN、上は HUD と左上のバーの分広く、右は丸ボタンの列を避けて広く（中心からの距離で持つ）
     const halfW = cx - TARGET_MARKER_MARGIN;
     const downH = cy - TARGET_MARKER_MARGIN;
@@ -99,14 +110,27 @@ export class EdgeMarker {
     this.arrow.setPosition(mx, my).setAngle(radToDeg(Math.atan2(sx, -sy)));
     const gap = TARGET_MARKER_MARGIN * 0.35;
     this.label.setPosition(mx, this.opts.labelAbove ? my - gap : my + gap);
-    const dist = distM ?? Math.hypot(dx + distOx, dy + distOy);
-    const step = this.opts.roundUp ? Math.ceil(dist / this.opts.stepM) : Math.round(dist / this.opts.stepM);
-    if (step !== this.lastDistanceStep) {
-      this.lastDistanceStep = step;
-      this.label.setText(`${this.opts.labelPrefix} ${step * this.opts.stepM} m`);
-    }
+    this.writeDistance(distM ?? Math.hypot(dx + distOx, dy + distOy));
     this.clampLabel();
     this.setShown(true);
+  }
+
+  /** 全景の間: 物の点 (x, y) の上か下に矢印を立て（先が物を指す）、その外側に字 */
+  private pin(x: number, y: number, dist: number): void {
+    const up = this.opts.labelAbove ? -1 : 1;
+    this.arrow.setPosition(x, y + up * VIEW_PIN.gapPx).setAngle(this.opts.labelAbove ? 180 : 0);
+    this.label.setPosition(x, y + up * (VIEW_PIN.gapPx + VIEW_PIN.labelPx));
+    this.writeDistance(dist);
+    this.clampLabel();
+    this.setShown(true);
+  }
+
+  /** 距離の字（刻みが変わった時だけ書き直す） */
+  private writeDistance(dist: number): void {
+    const step = this.opts.roundUp ? Math.ceil(dist / this.opts.stepM) : Math.round(dist / this.opts.stepM);
+    if (step === this.lastDistanceStep) return;
+    this.lastDistanceStep = step;
+    this.label.setText(`${this.opts.labelPrefix} ${step * this.opts.stepM} m`);
   }
 
   /** ラベルの接頭辞を替える（v0.6.11 S5。同じなら何もしない。替えたら次の refresh で距離の字を組み直す） */
@@ -116,8 +140,8 @@ export class EdgeMarker {
     this.lastDistanceStep = -1;
   }
 
-  /** 出ているか・矢印の点（v0.6.6。ui/marker-separation が読む） */
-  get isShown(): boolean { return this.visible; }
+  /** 縁に出ているか・矢印の点（v0.6.6。ui/marker-separation が読む。全景で物の所に立っている間は偽） */
+  get isShown(): boolean { return this.visible && !this.pinned; }
   get shownX(): number { return this.mx; }
   get shownY(): number { return this.my; }
   /** ラベルの幅 px（v0.6.11 S8b。ui/evac-markers が上下の縁で隣のラベルと重ならない間隔を決める。読むだけ） */

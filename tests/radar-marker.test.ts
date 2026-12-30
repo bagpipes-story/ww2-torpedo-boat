@@ -67,8 +67,13 @@ describe('選び方（pickRadarEdgeBlip）', () => {
     const src = code('src/ui/radar-marker-pick.ts');
     expect(src).toContain('if (markerOnScreen((dx - ox) * zoom, (dy + oy) * zoom, v.cx, v.cy, v.topMargin, v.sideMargin)) continue;');
     const em = code('src/ui/edge-marker.ts');
-    expect(em).toContain('const sx = (dx - Math.sin(h) * CAMERA_LOOK_AHEAD_M) * t.cameraZoom;');
-    expect(em).toContain('const sy = (dy + Math.cos(h) * CAMERA_LOOK_AHEAD_M) * t.cameraZoom;');
+    expect(em).toContain('const sx = (dx - viewOffX(t)) * t.cameraZoom;');
+    expect(em).toContain('const sy = (dy - viewOffY(t)) * t.cameraZoom;');
+    const mv = code('src/ui/marker-view.ts'); // ふだんは見越しの先・拡大と全景はカメラの本当の真ん中（v0.13.18）
+    expect(mv).toContain('Math.sin(degToRad(t.headingDeg)) * CAMERA_LOOK_AHEAD_M');
+    expect(mv).toContain('-(Math.cos(degToRad(t.headingDeg)) * CAMERA_LOOK_AHEAD_M)');
+    expect(src).toContain('const ox = free ? view.dx : Math.sin(h) * v.lookAheadM;');
+    expect(src).toContain('const oy = free ? -view.dy : Math.cos(h) * v.lookAheadM;');
     const body = src.slice(src.indexOf('export function pickRadarEdgeBlip'));
     expect(body).not.toMatch(/\bnew\s|\.(map|filter|slice)\(|=>|Math\.(sqrt|hypot|atan2)/);
     const mk = code('src/ui/radar-marker.ts');
