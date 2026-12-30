@@ -170,12 +170,12 @@ export class CardTiles {
     p.sign(NUM_S, '%', x + 3, NY + 5, INK_LUME, 0.62);
     cardBar(p, XF, BY, BW, BH, v.fuel01, short ? PAUSE_COLOR.warn : PAUSE_COLOR.fuel, step > FUEL_OK ? 1 : 0.92);
     if (v.fuelNeed01 <= 0) return;
-    // 全速で帰るのに要る所（一時停止と同じ青い目盛り）と、その上の小さい家
+    // 全速で帰るのに要る所（一時停止と同じ青い目盛り）と、その下の小さい家
     const nx = XF + BW * Math.min(1, v.fuelNeed01);
-    const k = short ? 1 + 0.14 * Math.sin(t * 7) : 1;
-    p.bar(nx - 2.5, BY - 5, 5, BH + 9, 0x02060d, 0.8);
-    p.bar(nx - 1.5, BY - 4, 3, BH + 7, PAUSE_COLOR.need, 1);
-    p.img(this.f.home, nx, BY - 9, PAUSE_COLOR.need, 1, 0.34 * k);
+    const k = short ? 1 + 0.16 * Math.sin(t * 7) : 1;
+    p.bar(nx - 2.5, BY - 3, 5, BH + 5, 0x02060d, 0.85);
+    p.bar(nx - 1.5, BY - 2, 3, BH + 3, PAUSE_COLOR.need, 1);
+    p.img(this.f.home, nx, BY + BH + 6.8, PAUSE_COLOR.need, 1, 0.3 * k);
   }
 
   /** 殴り込み: 旗艦への命中 n/N（魚雷の本数で） */

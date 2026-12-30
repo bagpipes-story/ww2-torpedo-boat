@@ -64,7 +64,7 @@ export class BoatCard implements HudDrawable {
     // 升の境（細い線）
     p.bar(CARD.x + 10, CARD.rowB, CARD.w - 20, 1, 0x5d7f9e, 0.34);
     p.bar(HERO.split, CARD.y + 12, 1, CARD.rowB - CARD.y - 22, 0x5d7f9e, 0.34);
-    for (let i = 1; i < 3; i++) p.bar(TILE.x[i]! - 12, CARD.rowB + 10, 1, 46, 0x5d7f9e, 0.34);
+    for (let i = 1; i < 3; i++) p.bar(TILE.x[i]! - 12, CARD.rowB + 9, 1, 48, 0x5d7f9e, 0.34);
     if (this.wide) p.bar(CARD.x + CARD.w, CARD.y + 12, 1, CARD.h - 24, 0x5d7f9e, 0.34);
     this.hero.draw(p, t, this.solid);
     this.tiles.draw(p, t);
@@ -74,8 +74,13 @@ export class BoatCard implements HudDrawable {
   /** 史実・カスタム: 札の下の縁から下がる小さい札（史実は黄・カスタムは青＝前と同じ色） */
   private tab(p: HudPen): void {
     const f = this.badges[this.badge - 1]!;
+    const x = CARD_BADGE.x - 8;
     const y = CARD.y + CARD.h;
-    p.plate(this.plate, CARD_BADGE.x - 8, y - 14, f.w + 8, CARD_BADGE.h + 14, INK_WHITE, 0.82);
+    const w = f.w + 8;
+    p.bar(x, y, w, CARD_BADGE.h, 0x08121f, 0.8);
+    p.bar(x, y, 1, CARD_BADGE.h, 0x5d7f9e, 0.6);
+    p.bar(x + w - 1, y, 1, CARD_BADGE.h, 0x5d7f9e, 0.6);
+    p.bar(x, y + CARD_BADGE.h - 1, w, 1, 0x5d7f9e, 0.6);
     p.img(f, CARD_BADGE.x - 4 + f.w / 2, y + CARD_BADGE.h / 2 - 0.5, this.badge === CARD_BADGE_CUSTOM ? INK_BLUE : INK_AMBER, 0.85);
   }
 }

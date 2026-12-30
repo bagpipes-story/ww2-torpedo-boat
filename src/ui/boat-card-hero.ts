@@ -85,8 +85,8 @@ export class CardHero {
     const a = hot || near ? 1 : this.rangeB.a;
     const r = p.num(NUM_H, n, HERO.x, HERO.numY, inkN, a);
     p.img(this.m, r + this.m.w / 2 - 1, HERO.numY + 5, inkN, 0.72 * a);
-    if (v.rain) p.img(eyes.rain, HERO.rainX, HERO.numY + 1, red > 0.5 ? INK_WHITE : 0x9cc4e6, 0.95, 0.46);
-    if (hot && v.hold01 < 0.995) cardBar(p, HERO.x, HERO.barY, HERO.barW, HERO.barH, v.hold01, red > 0.5 ? INK_WHITE : INK_RED, 1); // 見失われかけ
+    if (v.rain) p.img(eyes.rain, HERO.rainX, HERO.numY + 1, red > 0.5 ? INK_WHITE : 0x9cc4e6, 0.95, 0.42);
+    if (hot && s !== STEALTH_AIR && v.hold01 > 0.01 && v.hold01 < 0.995) cardBar(p, HERO.x, HERO.barY, HERO.barW, HERO.barH, v.hold01, red > 0.5 ? INK_WHITE : INK_RED, 1); // 見失われかけ
   }
 
   /** 空襲下の退避（jp_03）: 次の波まで。10 秒を切れば赤 */
@@ -101,13 +101,14 @@ export class CardHero {
     else if (v.waveState === WAVE_NONE || v.waveState === WAVE_DONE) cardCap(p, v.waveState === WAVE_DONE ? w.waveDone : w.waveNone, HERO.x, HERO.numY, INK_IVORY, 0.8);
   }
 
+  /** 速力帯と kt。守る上限を超えている間は琥珀（赤は見つかった時と敵だけ。超えた輪は舵輪の面が赤くなる） */
   private speed(p: HudPen): void {
     const { v } = this;
     const ink = v.band <= 1 ? INK_LUME : v.band === 2 ? INK_AMBER : INK_ORANGE;
     const over = !Number.isNaN(v.limitKt) && v.speedKt > v.limitKt;
     cardCap(p, this.bands[v.band]!, HERO.speedX, HERO.capY, ink, 1);
     const a = over ? 1 : this.bandB.a;
-    const r = p.num(NUM_H, Math.max(0, Math.round(v.speedKt)), HERO.speedX, HERO.numY, over ? INK_RED : INK_IVORY, a);
-    p.img(this.kt, r + this.kt.w / 2, HERO.numY + 5, over ? INK_RED : INK_LUME, 0.72 * a);
+    const r = p.num(NUM_H, Math.max(0, Math.round(v.speedKt)), HERO.speedX, HERO.numY, over ? INK_AMBER : INK_IVORY, a);
+    p.img(this.kt, r + this.kt.w / 2, HERO.numY + 5, over ? INK_AMBER : INK_LUME, 0.72 * a);
   }
 }

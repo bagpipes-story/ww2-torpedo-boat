@@ -121,8 +121,8 @@ function strike(c: Pen2D): void {
   const path = (o: number): void => {
     c.beginPath();
     c.moveTo(-37 - o, 11.4 + o * 0.4);
-    c.quadraticCurveTo(0, -3.4 - o, 37 + o, -13.4 - o * 0.4);
-    c.quadraticCurveTo(2, 2.8 + o, -37 - o, 11.4 + o * 0.4);
+    c.quadraticCurveTo(0, -4.4 - o, 37 + o, -13.4 - o * 0.4);
+    c.quadraticCurveTo(2, 4.4 + o, -37 - o, 11.4 + o * 0.4);
     c.closePath();
   };
   c.fillStyle = 'rgba(3,8,17,0.9)';

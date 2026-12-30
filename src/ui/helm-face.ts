@@ -23,13 +23,19 @@ const BAND_A = [0, 0.17, 0.2, 0.25] as const;
 const NOW_GAP_KT = 1.5;
 const NOW_STEADY = 0.8;
 const NOW_STEADY_S = 1.2;
+/** 今の速さの輪と境の輪がこの px より近ければ 1 本にする */
+const NOW_MERGE = 7;
+/** つまみの真ん中がこれより外なら、つまみの縁が縁の輪に掛かっている（つまみの半径 32） */
+const KNOB_ON_RIM = 70;
+/** 艇首の印とつまみの真ん中がこれより近ければ重なっている */
+const KNOB_UNDER_HULL = 26;
 /** 物の方位の印: 台の倍率・敵が帰投の印と重なる角（度）と、その時に内へずらす px */
 const MARK_K = 0.54;
 const MARK_NEAR_DEG = 15;
 const MARK_STEP_IN = 22;
 
 export class HelmFace implements HudDrawable {
-  private readonly f: Record<'face' | 'bezel' | 'knob' | 'knobBare' | 'lubber' | 'pointer' | 'glow' | 'arrow' | 'home' | 'ship' | 'plane' | 'radar' | 'badge', HudFrame>;
+  private readonly f: Record<'face' | 'bezel' | 'knob' | 'knobBare' | 'lubber' | 'pointer' | 'glow' | 'arrow' | 'home' | 'ship' | 'plane' | 'radar' | 'badge' | 'lamp', HudFrame>;
   private readonly auto: HudFrame;
   t = 0;
   /** 見つかった・外れた変わり目の光（1 から 0 へ。ui/battle-hud が進める） */
@@ -40,7 +46,7 @@ export class HelmFace implements HudDrawable {
 
   constructor(pen: HudPen, private readonly v: HudView, private readonly stick: VirtualStick) {
     const f = (n: string): HudFrame => pen.frameOf(n);
-    this.f = { face: f('face'), bezel: f('bezel'), knob: f('knob'), knobBare: f('knobBare'), lubber: f('lubber'), pointer: f('pointer'), glow: f('glow'), arrow: f('arrow'), home: f('home'), ship: f('ship'), plane: f('plane'), radar: f('radar'), badge: f('badge') };
+    this.f = { face: f('face'), bezel: f('bezel'), knob: f('knob'), knobBare: f('knobBare'), lubber: f('lubber'), pointer: f('pointer'), glow: f('glow'), arrow: f('arrow'), home: f('home'), ship: f('ship'), plane: f('plane'), radar: f('radar'), badge: f('badge'), lamp: f('lamp44') };
     this.auto = pen.frameOf(cardKey('auto'));
   }
 
@@ -64,9 +70,10 @@ export class HelmFace implements HudDrawable {
     p.img(this.f.face, DIAL_X, DIAL_Y);
     this.speed(p);
     p.img(this.f.bezel, DIAL_X, DIAL_Y);
-    this.heading(p);
+    this.order(p);
     this.turnMarks(p);
     this.knob(p);
+    this.hull(p);
     this.bearings(p);
   }
 
@@ -93,9 +100,9 @@ export class HelmFace implements HudDrawable {
     const s = Math.sin(deg * D2R);
     const c = -Math.cos(deg * D2R);
     const r0 = BEZEL_R.out - 4;
-    const r1 = BEZEL_R.out + 34;
-    p.line(DIAL_X + s * r1, DIAL_Y + c * r1, DIAL_X + s * r0, DIAL_Y + c * r0, 34, 0xffe9b8, 0.03, 0.34 + 0.14 * beat, true);
-    p.line(DIAL_X + s * r1, DIAL_Y + c * r1, DIAL_X + s * r0, DIAL_Y + c * r0, 11, 0xffefc8, 0.06, 0.78, true);
+    const r1 = BEZEL_R.out + 38;
+    p.line(DIAL_X + s * r1, DIAL_Y + c * r1, DIAL_X + s * r0, DIAL_Y + c * r0, 34, 0xffe9b8, 0.05, 0.5 + 0.16 * beat, true);
+    p.line(DIAL_X + s * r1, DIAL_Y + c * r1, DIAL_X + s * r0, DIAL_Y + c * r0, 11, 0xffefc8, 0.1, 0.9, true);
   }
 
   /** 速力帯: 今の帯の淡い灯り・次の境の輪 1 本（守る上限があればそれだけ）・命令と違う間の今の速さ */
@@ -111,9 +118,10 @@ export class HelmFace implements HudDrawable {
       p.arc(DIAL_X, DIAL_Y, (r0 + r1) / 2, r1 - r0, 0, 360, BAND_GLASS, BAND_A[b]!);
     }
     if (!Number.isNaN(v.limitKt) && !(v.silentOn && v.limitKt >= v.silentKt)) return this.limit(p);
-    if (b <= 1) p.arc(DIAL_X, DIAL_Y, quiet, 2, 0, 360, INK_LUME, b === 0 ? 0.42 : 0.78);
-    else if (b === 2 && !v.silentOn) p.arc(DIAL_X, DIAL_Y, cruise, 2, 0, 360, INK_LUME, 0.78);
+    const next = b <= 1 ? quiet : b === 2 && !v.silentOn ? cruise : 0;
     const now = this.r(v.speedKt);
+    // 今の速さの輪が境の輪に重なる間は境の輪を引く（近い 2 本にしない）
+    if (next > 0) p.arc(DIAL_X, DIAL_Y, next, 2, 0, 360, INK_LUME, (b === 0 ? 0.42 : 0.78) * (Math.abs(now - next) < NOW_MERGE ? 1 - this.now01 : 1));
     if (this.now01 > 0.02 && now > 5) p.arc(DIAL_X, DIAL_Y, now, 3.4, 0, 360, INK_IVORY, 0.9 * this.now01);
   }
 
@@ -142,24 +150,27 @@ export class HelmFace implements HudDrawable {
       p.img(this.auto, stick.knobX, stick.knobY, INK_IVORY, 1);
       return;
     }
-    p.img(this.f.knob, stick.knobX, stick.knobY, stick.holding ? 0xbfd9ec : INK_WHITE, stick.holding ? 0.72 : 1, stick.active ? 1.05 : 1);
+    // 自艇の艇首がつまみの上に来ている間は、つまみの山形を消す（印を重ねない）
+    const over = Math.hypot(stick.knobX - this.x(v.headingDeg, BEZEL_MID), stick.knobY - this.y(v.headingDeg, BEZEL_MID)) < KNOB_UNDER_HULL;
+    p.img(over ? this.f.knobBare : this.f.knob, stick.knobX, stick.knobY, stick.holding ? 0xbfd9ec : INK_WHITE, stick.holding ? 0.72 : 1, stick.active ? 1.05 : 1);
   }
 
-  /** 縁の輪: 自艇の艇首・命じた針路・まだ回る分の弧（そろえば針は消える） */
-  private heading(p: HudPen): void {
+  /** 縁の輪: まだ回る分の弧と、命じた針路の針（そろえば消える。つまみが縁の輪に掛かっていれば、つまみが針） */
+  private order(p: HudPen): void {
     const h = this.v.headingDeg;
-    const ordered = this.stick.orderDeg;
-    if (!Number.isNaN(ordered)) {
-      const left = wrapDeg180(ordered - h);
-      const far = Math.min(1, Math.max(0, (Math.abs(left) - 3) / 6));
-      if (far > 0) {
-        p.arc(DIAL_X, DIAL_Y, BEZEL_MID, 4.6, h + Math.sign(left) * 6, h + left, INK_GOLD, 0.3 * far, far);
-        const a = ordered * D2R;
-        p.img(this.f.pointer, DIAL_X + Math.sin(a) * (BEZEL_MID + 1), DIAL_Y - Math.cos(a) * (BEZEL_MID + 1), INK_GOLD, far, 0.92, ordered);
-      }
-    }
-    const a = h * D2R;
-    p.img(this.f.lubber, DIAL_X + Math.sin(a) * BEZEL_MID, DIAL_Y - Math.cos(a) * BEZEL_MID, INK_WHITE, 1, 0.84, h);
+    const { stick } = this;
+    const ordered = stick.orderDeg;
+    if (Number.isNaN(ordered)) return;
+    const left = wrapDeg180(ordered - h);
+    const far = Math.min(1, Math.max(0, (Math.abs(left) - 3) / 6));
+    if (far <= 0) return;
+    p.arc(DIAL_X, DIAL_Y, BEZEL_MID, 4.6, h + Math.sign(left) * 6, h + left, INK_GOLD, 0.3 * far, far);
+    if (Math.hypot(stick.knobX - DIAL_X, stick.knobY - DIAL_Y) < KNOB_ON_RIM) p.img(this.f.pointer, this.x(ordered, BEZEL_MID + 1), this.y(ordered, BEZEL_MID + 1), INK_GOLD, far, 0.92, ordered);
+  }
+  /** 自艇の艇首（白い船体）: つまみの上に描く＝いつも見える */
+  private hull(p: HudPen): void {
+    const h = this.v.headingDeg;
+    p.img(this.f.lubber, this.x(h, BEZEL_MID), this.y(h, BEZEL_MID), INK_WHITE, 1, 0.84, h);
   }
 
   /** 縁のすぐ内: 物の来る方位（端の印と同じ台）。帰投はいちばん上に描く＝隠れない */
@@ -170,8 +181,14 @@ export class HelmFace implements HudDrawable {
     this.mark(p, this.f.plane, v.planeDeg, INK_RED, home);
     this.mark(p, this.f.ship, v.enemyDeg, INK_RED, home);
     if (Number.isNaN(home)) return;
-    if (v.goHome) p.img(this.f.glow, this.x(home, DIAL_TRACK_R), this.y(home, DIAL_TRACK_R), INK_BLUE, 0.55 + 0.35 * Math.sin(this.t * 4), 0.62);
-    this.badge(p, this.f.home, home, DIAL_TRACK_R, INK_BLUE, v.goHome ? 1.22 : 1);
+    if (!v.goHome) return this.badge(p, this.f.home, home, DIAL_TRACK_R, INK_BLUE, 1);
+    // 帰れ: 青く塗った台に濃い家＝縁の中でいちばん明るい
+    const x = this.x(home, DIAL_TRACK_R);
+    const y = this.y(home, DIAL_TRACK_R);
+    const beat = 0.5 + 0.5 * Math.sin(this.t * 4);
+    p.img(this.f.glow, x, y, INK_BLUE, 0.5 + 0.4 * beat, 0.86);
+    p.img(this.f.lamp, x, y, INK_BLUE, 1, 0.3);
+    p.img(this.f.home, x, y, 0x0a1a2c, 1, 0.38);
   }
   private x(deg: number, r: number): number {
     return DIAL_X + Math.sin(deg * D2R) * r;

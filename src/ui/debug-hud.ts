@@ -1,11 +1,13 @@
 // ビルド番号（CLAUDE.md §3。ユーザーが実機でどの版か見る）: 左下の角に小さく淡く 1 回だけ描く（v0.13.20。前は上中央＝画面でいちばん良い所を使っていた）。
-// FPS・データ版の行と描画の大きさは ?debug の時だけ、その右と燃料の下に淡く。§7: FPS は一定の間隔で整数が変わった時だけ・大きさは RESIZE の時だけ。
+// FPS・データ版の行と描画の大きさは ?debug の時だけ、その右と上に淡く。§7: FPS は一定の間隔で整数が変わった時だけ・大きさは RESIZE の時だけ。
 import Phaser from 'phaser';
 import { BUILD_LABEL } from '../config/hud-dial-config';
 import { DEBUG_ENABLED, DEPTH, HUD_FPS_INTERVAL_MS } from '../config/game-config';
 import { hudTextStyle } from '../config/ui-config';
 
-const SIZE_TEXT = { x: 156, y: 92 } as const;
+const SIZE_TEXT = { x: 24, y: 687 } as const;
+/** 淡いが、昼の海の上でも読める濃さ（字と縁の比 3.5 以上） */
+const LABEL_ALPHA = 0.82;
 const DEBUG_ALPHA = 0.4;
 
 export interface DebugHudOptions {
@@ -22,11 +24,11 @@ export class DebugHud {
   private lastSize = '';
 
   constructor(private readonly scene: Phaser.Scene, private readonly options: DebugHudOptions) {
-    const style = { ...hudTextStyle(BUILD_LABEL.px, '#a9bccb'), stroke: 'rgba(4,9,18,0.8)', strokeThickness: 3 };
-    this.label = scene.add.text(BUILD_LABEL.x, BUILD_LABEL.y, options.buildLabel, style).setOrigin(0, 0.5).setAlpha(0.72).setDepth(DEPTH.hud);
+    const style = { ...hudTextStyle(BUILD_LABEL.px, '#c3d3df'), stroke: 'rgba(4,9,18,0.92)', strokeThickness: 4 };
+    this.label = scene.add.text(BUILD_LABEL.x, BUILD_LABEL.y, options.buildLabel, style).setOrigin(0, 0.5).setAlpha(LABEL_ALPHA).setDepth(DEPTH.hud);
     if (!DEBUG_ENABLED) return;
     this.fpsText = scene.add.text(BUILD_LABEL.x + this.label.width + 16, BUILD_LABEL.y, '', style).setOrigin(0, 0.5).setAlpha(DEBUG_ALPHA).setDepth(DEPTH.hud);
-    this.sizeText = scene.add.text(SIZE_TEXT.x, SIZE_TEXT.y, '', style).setAlpha(DEBUG_ALPHA).setDepth(DEPTH.hud);
+    this.sizeText = scene.add.text(SIZE_TEXT.x, SIZE_TEXT.y, '', style).setOrigin(0, 0.5).setAlpha(DEBUG_ALPHA).setDepth(DEPTH.hud);
     this.timer = scene.time.addEvent({ delay: HUD_FPS_INTERVAL_MS, loop: true, callback: this.refreshFps, callbackScope: this });
     this.refreshFps();
     this.refreshSize();

@@ -60,8 +60,10 @@ export class CardSide {
       return;
     }
     this.ship(p, f.silDD, SIDE.topY, v.tallySunk >= v.tallyOf, 0.88);
-    this.count(p, v.tallySunk, v.tallyOf, v.tallyTransport > 0 ? CARD.rowB + 14 : NY - 6);
-    if (v.tallyTransport > 0) this.ship(p, f.silAP, 122, v.tallyTransport === 2, 0.8);
+    if (v.tallyTransport > 0) {
+      this.count(p, v.tallySunk, v.tallyOf, CARD.rowB + 8);
+      this.ship(p, f.silAP, 120, v.tallyTransport === 2, 0.8);
+    } else this.countBar(p);
   }
   /** 沈めた/全部（真ん中ぞろえ） */
   private count(p: HudPen, n: number, of: number, y: number): void {
@@ -70,11 +72,16 @@ export class CardSide {
     const r = p.num(NUM_L, n, SIDE.cx - w / 2, y, n > 0 || lit ? INK_GOLD : INK_IVORY, this.sunkB.a);
     p.num(NUM_M, of, p.sign(NUM_M, '/', r, y + 4, INK_LUME, 0.62), y + 4, INK_LUME, 0.72);
   }
+  private countBar(p: HudPen): void {
+    const { v } = this;
+    this.count(p, v.tallySunk, v.tallyOf, NY);
+    cardBar(p, SIDE.x, BY, SIDE.w, BH, v.tallySunk / Math.max(1, v.tallyOf), INK_GOLD, 0.95);
+  }
   private escorts(p: HudPen): void {
     const { v, w } = this;
     this.ship(p, this.f.silDD, SIDE.topY, v.tallySunk >= v.tallyOf, 0.88);
     p.img(w.escorts, SIDE.cx, CY, INK_LUME, 0.72);
-    this.count(p, v.tallySunk, v.tallyOf, NY + 4);
+    this.countBar(p);
   }
 
   /** 機関の熱（jp_05）: 歯車・題・過熱／限界／不調の秒・帯 */
@@ -82,7 +89,7 @@ export class CardSide {
     const { v, w, f } = this;
     const s = v.heatStage;
     const ink = s >= 2 ? INK_RED : s === 1 ? INK_ORANGE : INK_LUME;
-    const beat = s >= 2 ? 0.75 + 0.25 * Math.sin(t * 8) : 1;
+    const beat = s >= 2 ? 0.88 + 0.12 * Math.sin(t * 8) : 1;
     if (s >= 2) p.img(f.glow, SIDE.cx, SIDE.topY, INK_RED, 0.4 * beat, 0.95);
     p.img(f.engine, SIDE.cx, SIDE.topY, ink, s === 0 ? 0.72 : beat, 0.92, s >= 3 ? 0 : t * (18 + 60 * v.heat01));
     p.img(s >= 3 ? w.limp : w.heat, SIDE.cx, CY, s === 0 ? INK_LUME : ink, s === 0 ? 0.72 : 1);
