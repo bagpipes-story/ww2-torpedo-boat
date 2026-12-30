@@ -7,6 +7,7 @@ import type { DawnTelemetry } from './dawn-air';
 import type { EngineTelemetry } from './engine-trouble';
 import type { EvacTelemetry } from './evac-telemetry';
 import type { GunboatTelemetry } from './gunboat';
+import type { HudTelemetry } from './hud-telemetry';
 import type { LandingTelemetry } from './landing';
 import type { PatrolTelemetry } from './patrol-air-state';
 import type { PtTelemetry } from './pt-boats';
@@ -171,6 +172,7 @@ export interface BoatTelemetry {
   recon?: ReconTelemetry; // 報告・無線・中継（v0.8.2 S2。us_05）: 段・追った秒・無線・中継の輪（systems/recon-telemetry。setup.recon の無い任務は鍵ごと無い）。文は S4
   magazine?: MagazineTelemetry; // 戦艦の弾薬庫（v0.8.2 S2。us_05）: 誘爆の秒と何本目・引いた回数と確率の和（systems/recon-telemetry。規則のある艦のいない任務は鍵ごと無い）
   rescue?: RescueTelemetry; // 生存者の救助・機雷・フィッチの砲火（v0.8.5 S2。us_07。core/rescue-telemetry・systems/rescue-telemetry。setup.rescue の無い任務は鍵ごと無い）。文は S4
+  hud?: HudTelemetry; // 画面だけが読む値（v0.13.20。core/hud-telemetry・systems/hud-telemetry）: 弾倉・消火の進み・走っている魚雷・照らす光と被弾の向き・命中と撃沈・速力帯の境
   ptNames?: PtNames; // PT の隊の HUD の名（v0.8.5 S2。記録に name_short_ja のある隊＝us_07 の「Sボート」だけ。無ければ ui/pt-lines は「米PT」・「ガソリンに引火」）
 }
 

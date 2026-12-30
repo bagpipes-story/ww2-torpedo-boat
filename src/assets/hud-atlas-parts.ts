@@ -108,12 +108,12 @@ function knob(c: Pen2D): void {
   disc(c, 0, 0, 3);
 }
 /** 縁の輪に付いた窓（左の辺は輪に沿ってへこむ） */
-function windowPlate(c: Pen2D): void {
+function windowPlate(c: Pen2D, half = false): void {
   const { w, h, r, dx, dy } = STEALTH_WINDOW;
   const path = (inset: number): void => {
     const x1 = w / 2 - inset;
     const y0 = -h / 2 + inset;
-    const y1 = h / 2 - inset;
+    const y1 = half ? 2 : h / 2 - inset;
     const R = r + inset;
     const k = 7;
     c.beginPath();
@@ -126,6 +126,12 @@ function windowPlate(c: Pen2D): void {
     c.arc(dx, dy, R, Math.asin((y1 - dy) / R), Math.asin((y0 - dy) / R), true);
     c.closePath();
   };
+  if (half) {
+    c.fillStyle = '#fff'; // 見つかった時に上の段へ重ねる色（色は掛ける）
+    path(4.6);
+    c.fill();
+    return;
+  }
   c.save();
   c.shadowColor = 'rgba(0,3,10,0.6)';
   c.shadowBlur = 6;
@@ -156,6 +162,15 @@ function pad(r: number, n: number): (c: Pen2D) => void {
     gleam(c, r - 7, r > 50 ? 0.2 : 0.16);
     if (n > 0) ticks(c, r - 9.5, r - 5, 1.2, 'rgba(220,239,220,0.34)', every(360 / n));
   };
+}
+/** 灯った面（色を掛ける。R44 の盤の内側いっぱい・真ん中ほど明るい） */
+function lamp(c: Pen2D): void {
+  const g = c.createRadialGradient(0, -6, 4, 0, 0, 42);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.7, 'rgba(255,255,255,0.86)');
+  g.addColorStop(1, 'rgba(255,255,255,0.7)');
+  c.fillStyle = g;
+  disc(c, 0, 0, 42);
 }
 /** 魚雷（上が前）。金の胴・頭の境・尾の羽根と二重のスクリュー。丸みは左からの光 */
 function torpedo(c: Pen2D): void {
@@ -291,8 +306,10 @@ export function hudParts(): HudPart[] {
   const sq = (name: string, s: number, draw: (c: Pen2D) => void): HudPart => ({ name, w: s, h: s, draw });
   return [
     sq('face', DIAL_FACE_R * 2 + 6, face), sq('bezel', BEZEL_R.out * 2 + 22, bezel), sq('knob', 86, knob),
-    { name: 'window', w: STEALTH_WINDOW.w + 10, h: STEALTH_WINDOW.h + 10, draw: windowPlate },
+    { name: 'window', w: STEALTH_WINDOW.w + 10, h: STEALTH_WINDOW.h + 10, draw: (c) => windowPlate(c) },
+    { name: 'windowTop', w: STEALTH_WINDOW.w + 10, h: STEALTH_WINDOW.h + 10, draw: (c) => windowPlate(c, true) },
     sq('pad64', 144, pad(64, 60)), sq('pad56', 128, pad(56, 48)), sq('pad44', 102, pad(44, 0)), sq('pad32', 78, pad(32, 0)), sq('pad28', 70, pad(28, 0)),
+    sq('lamp44', 96, lamp),
     { name: 'torpedo', w: 40, h: 92, draw: torpedo }, { name: 'pip', w: 14, h: 24, draw: pip },
     sq('plate', 44, plate(0)), sq('solid', 44, plate(1)), sq('edge', 44, plate(2)),
     sq('badge', 46, badge), sq('arrow', 30, arrow), sq('lubber', 32, lubber), sq('pointer', 26, pointer), sq('glow', 84, glow),

@@ -38,6 +38,7 @@ import { DebugRanges, LeadMarker, playExplosion } from '../systems/mission-effec
 import { recordKpi } from '../systems/kpi-storage';
 import { leadMarkerEnabled, recordClear, recordSortie, sortiesDone } from '../systems/progress-storage';
 import { buildMissionResult, createTelemetry, refreshTelemetry } from '../systems/mission-telemetry';
+import { HudTelemetryFeed } from '../systems/hud-telemetry';
 import { MissionEnd } from '../systems/mission-end';
 import { MissionWorld, type WorldEvents } from '../systems/mission-world';
 import { recordSortieStore, sortieWithDebugCustom } from '../systems/sortie-loadout';
@@ -51,6 +52,7 @@ export class MissionScene extends Phaser.Scene {
   private startFireS = NaN; // 出撃時の火災（港内空襲の至近弾）が消えた実秒（Result の「出撃前」の行）。燃えている間 -1、火災なしで出撃なら NaN
   private inputState!: InputState;
   private telemetry!: BoatTelemetry;
+  private hudFeed!: HudTelemetryFeed; // 画面だけが読む値（v0.13.20）
   private returnView?: ReturnPointView;
   private shallowsView?: ShallowsView;
   /** カメラ（見張り・ピンチ・拡大・全景。systems/battle-view）と、全景の間の船と機の印 */
@@ -155,6 +157,8 @@ export class MissionScene extends Phaser.Scene {
 
     this.telemetry = createTelemetry(w, this.view.zoom, this.timeLeftS);
     this.telemetry.view = this.view.view;
+    this.hudFeed = new HudTelemetryFeed(w);
+    this.telemetry.hud = this.hudFeed.t;
     this.registry.set(REGISTRY_KEY_TELEMETRY, this.telemetry);
     this.refreshReturnState(0);
     this.refreshTelemetry();
@@ -242,6 +246,7 @@ export class MissionScene extends Phaser.Scene {
   /** テレメトリを毎フレーム更新（中身は systems/mission-telemetry） */
   private refreshTelemetry(): void {
     refreshTelemetry(this.telemetry, this.world, this.inputState, this.view.zoom, this.timeLeftS, this.callFlags);
+    this.hudFeed.refresh(this.telemetry);
   }
 
   /** カメラと全景の印（世界を進めた後）。空襲下の退避（jp_03）で操作中の隊が隠れ場所の中なら隊長艇を中心に（v0.6.11 S8b） */

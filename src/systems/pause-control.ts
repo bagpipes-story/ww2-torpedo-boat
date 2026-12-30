@@ -5,14 +5,11 @@
 // v0.10.1 S1a: 止める世界のシーンを選べる（既定は Mission。殴り込みは Raid）。一時停止の画面へはいつも止めた世界と Hud の鍵を渡す（Phaser は data を省くと前回の物を使い回す＝scenes/pause-scene の PauseTarget）。
 // v0.10.1 S1b: 「やめる」の行き先のシーン（殴り込みは編成の画面。無ければ Title）。
 import Phaser from 'phaser';
-import { SCENE_KEYS, TEXTURE_KEYS } from '../config/game-config';
-import { PAUSE_HIT_R } from '../config/control-toggle-config';
+import { SCENE_KEYS } from '../config/game-config';
+import { CONTROL_TOGGLE_PAUSE_X, CONTROL_TOGGLE_PAUSE_Y, PAUSE_HIT_R } from '../config/control-toggle-config';
 import { PAUSE_RESUME_GUARD_MS } from '../config/menu-config';
-import { PAUSE_BUTTON_FONT_PX, PAUSE_BUTTON_LABEL, PAUSE_BUTTON_SIZE_SCALE, PAUSE_BUTTON_X, PAUSE_BUTTON_Y } from '../config/ui-config';
 import { resetInput, type InputState } from '../core/input-state';
-import { HoldButton } from './hold-button';
-import { PAUSE_BUTTON_EN } from '../i18n/en/hud';
-import { pick } from '../i18n/lang';
+import { PadButton } from './pad-button';
 
 /** 一時停止の画面へ渡す物（止めた世界のシーンと Hud のシーンの鍵・左下の「やめる」の文。scenes/pause-scene が読む） */
 export interface PauseTarget {
@@ -32,9 +29,14 @@ export interface Cancelable {
 }
 
 export class PauseControl {
-  private readonly button: HoldButton;
+  /** 指の受け口（絵は ui/ring-faces） */
+  readonly button: PadButton;
   private paused = false;
   private guard?: Phaser.Time.TimerEvent;
+  /** 再開の後の待ちが明けた（もう乗っている指を舵輪と機銃が引き継ぐ。ui/battle-hud が入れる） */
+  onReady?: () => void;
+  /** 再開した（短い語をもう一度出す） */
+  onResumed?: () => void;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -45,7 +47,9 @@ export class PauseControl {
     private readonly worldKey: string = SCENE_KEYS.mission,
     private readonly quit: { readonly ja: string; readonly subJa: string; readonly noteJa: string; readonly scene?: string } | null = null,
   ) {
-    this.button = new HoldButton(scene, PAUSE_BUTTON_X, PAUSE_BUTTON_Y, pick(PAUSE_BUTTON_LABEL, PAUSE_BUTTON_EN), { onUp: () => this.open() }, TEXTURE_KEYS.roundButton, PAUSE_BUTTON_SIZE_SCALE, { hitR: PAUSE_HIT_R, fontPx: PAUSE_BUTTON_FONT_PX }); // 当たりは円 R37.8（v0.8.3 IP1。右の衛星の当たりと重ならない）
+    const [x, y, r] = [CONTROL_TOGGLE_PAUSE_X, CONTROL_TOGGLE_PAUSE_Y, PAUSE_HIT_R];
+    const hit = (px: number, py: number): boolean => (px - x) * (px - x) + (py - y) * (py - y) <= r * r; // 当たりは円 R37.8（v0.8.3 IP1。まわりの丸の当たりと重ならない）
+    this.button = new PadButton(scene, { x0: x - r, y0: y - r, x1: x + r, y1: y + r }, hit, { up: (_s, cancelled) => { if (!cancelled) this.open(); } });
     scene.game.events.on(Phaser.Core.Events.HIDDEN, this.open, this);
     scene.events.on(Phaser.Scenes.Events.RESUME, this.onResume, this);
   }
@@ -69,11 +73,13 @@ export class PauseControl {
   /** 一時停止の画面の「再開」で Hud が動き直した。止めている間の入力は捨てる */
   private onResume(): void {
     this.paused = false;
+    this.onResumed?.();
     resetInput(this.input);
     this.scene.input.enabled = false;
     this.guard?.remove(false);
     this.guard = this.scene.time.delayedCall(PAUSE_RESUME_GUARD_MS, () => {
       this.scene.input.enabled = true;
+      this.onReady?.();
     });
   }
 

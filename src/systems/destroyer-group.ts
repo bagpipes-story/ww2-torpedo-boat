@@ -186,6 +186,11 @@ export class DestroyerGroup {
     return false;
   }
 
+  /** 艦 i の光が自艇を照らしている（v0.13.20。HUD の光の来る向き。読むだけ） */
+  lightOnPlayer(i: number): boolean {
+    return litByOwnLight(this.fires[i]!.state);
+  }
+
   /** i 以外の浮いている艦が自分の光（探照灯・星弾）で照らしている（輸送船は自分では照らせず、駆逐艦の光の下で撃つ。v0.4.7）。他の艦の illuminated は読まない（互いを照らし続ける輪。v0.7.0 IP4） */
   othersOwnLit(i: number): boolean {
     for (let k = 0; k < this.ships.length; k++) if (k !== i && !this.ships[k]!.out && litByOwnLight(this.fires[k]!.state)) return true;
