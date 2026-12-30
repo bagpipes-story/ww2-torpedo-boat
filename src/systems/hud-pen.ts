@@ -87,7 +87,9 @@ export class HudPen {
     const f = soft ? this.soft : this.band;
     const span = d1 - d0;
     if (span === 0 || r <= 0) return;
-    const n = Math.max(1, Math.ceil(Math.abs(span) / 5));
+    // 辺の数は円の大きさから: 弦と弧のずれが画面の約 0.4 px に収まるだけ（小さい輪は粗く・大きい輪は細かく）
+    const step = Math.min(15, Math.max(2.5, 102 / Math.sqrt(Math.max(1, r * this.pen.scale))));
+    const n = Math.max(1, Math.ceil(Math.abs(span) / step));
     const u = (f.u0 + f.u1) / 2;
     const ri = r - w / 2;
     const ro = r + w / 2;

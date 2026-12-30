@@ -181,8 +181,8 @@ export class CardTiles {
   /** 殴り込み: 旗艦への命中 n/N（魚雷の本数で） */
   private flagship(p: HudPen): void {
     const { v } = this;
-    p.img(this.f.star, XF + 7, CY - 1, INK_RED, 1, 0.36);
-    cardCap(p, this.w.flagHp, XF + 18, CY, INK_LUME, 0.72);
+    p.img(this.f.star, XF + 6, CY - 1, INK_RED, 1, 0.34);
+    cardCap(p, this.w.flagHp, XF + 15.5, CY, INK_LUME, 0.72);
     const lit = this.flagB.on01 > 0;
     const r = p.num(NUM_L, v.flagHits, XF, NY, lit ? INK_GOLD : INK_IVORY, this.flagB.a);
     p.num(NUM_M, v.flagOf, p.sign(NUM_M, '/', r, NY + 4, INK_LUME, 0.62), NY + 4, INK_LUME, 0.72);
