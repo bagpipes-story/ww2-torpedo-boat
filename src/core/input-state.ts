@@ -37,11 +37,13 @@ export interface InputState {
   fastLong: boolean;
   /** 「拡大」と「全景」（v0.13.18）: カメラだけ（systems/battle-view）。同時には入らない（ボタンが片方を切る）。切れ方は静音と同じ */
   zoomOn: boolean;
+  /** 拡大を長押しした（v0.13.18 IP1。zoomOn の間だけ意味がある）: 2 倍でなく 3 倍に寄る */
+  zoomLong: boolean;
   panoOn: boolean;
 }
 
 export function createInputState(): InputState {
-  return { headingDeg: NaN, speed01: 0, stickActive: false, fireTap: false, fireSalvoSpreadDeg: NaN, fireSalvoCount: 0, smokeTap: false, extinguishHeld: false, lookout: false, zoomRequest: NaN, identifyTap: false, gunHeld: false, switchTap: false, silentOn: false, fastOn: false, fastLong: false, zoomOn: false, panoOn: false };
+  return { headingDeg: NaN, speed01: 0, stickActive: false, fireTap: false, fireSalvoSpreadDeg: NaN, fireSalvoCount: 0, smokeTap: false, extinguishHeld: false, lookout: false, zoomRequest: NaN, identifyTap: false, gunHeld: false, switchTap: false, silentOn: false, fastOn: false, fastLong: false, zoomOn: false, zoomLong: false, panoOn: false };
 }
 
 /** 押しかけの操作を戻す（一時停止・再開。v0.5.1）。静音・倍速（v0.8.3）・拡大・全景（v0.13.18）は切り替えなので残す */
@@ -68,6 +70,7 @@ export function startMissionInput(s: InputState): void {
   s.fastOn = false;
   s.fastLong = false;
   s.zoomOn = false;
+  s.zoomLong = false;
   s.panoOn = false;
 }
 

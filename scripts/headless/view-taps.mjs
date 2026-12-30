@@ -1,11 +1,11 @@
 // 一時停止のまわりの丸（v0.13.18: 拡大・静音・倍速・全景）を本当の押しで確かめる: node scripts/headless/view-taps.mjs <dist> [画面写しの置き場]
-// 押せば入り切り・拡大と全景はどちらか 1 つ・倍速は押せば 2 倍、長押しで 3 倍（離しても切れない・次の押しで切れる）・押しかけの一時停止で何も変わらない・全景で一時停止して再開しても同じ・?nopack は錠と知らせ。
+// 押せば入り切り・拡大と全景はどちらか 1 つ・拡大と倍速は押せば 2 倍、長押しで 3 倍（離しても切れない・次の押しで切れる）・丸と丸の間は一番近い丸が 1 つだけ受ける・全景で一時停止して再開しても同じ・?nopack は錠と知らせ。
 import { chromium, openGame, serve, FRAME_MS } from './lib.mjs';
 const [,, dir, out] = process.argv;
 const sv = await serve(dir);
 const br = await chromium.launch();
 const bad = [];
-const SPOT = { zoom: [56, 204], silent: [136.5, 250.5], fast: [136.5, 343.5], pano: [56, 390], pause: [56, 297] };
+const SPOT = { zoom: [56, 225], silent: [118.4, 261], fast: [118.4, 333], pano: [56, 369], pause: [56, 297], edge: [140, 290], zoomEdge: [40, 192] };
 async function run(q, raid, f) {
   const { page, errors } = await openGame(br, sv.base, q, { raid, viewport: { width: 852, height: 393 }, dpr: 1 });
   page.setDefaultTimeout(0);
@@ -23,7 +23,7 @@ async function run(q, raid, f) {
   const hold = async (id) => { await down(id); await frames(40); const s = await state(); await up(); return s; };
   const state = () => page.evaluate((raid) => {
     const hl = window.__hl; const m = raid ? hl.raid() : hl.mission(); const i = m.registry.get('inputState');
-    return { zoom: i.zoomOn, silent: i.silentOn, fast: i.fastOn, long: i.fastLong, pano: i.panoOn, cam: +m.view.zoom.toFixed(3), active: m.scene.isActive() };
+    return { zoom: i.zoomOn, zlong: i.zoomLong, silent: i.silentOn, fast: i.fastOn, long: i.fastLong, pano: i.panoOn, cam: +m.view.zoom.toFixed(3), active: m.scene.isActive() };
   }, raid);
   const is = async (name, want, got) => { const s = got ?? (await state()); for (const [key, v] of Object.entries(want)) if (s[key] !== v) bad.push(`${q} ${name}: ${key}=${s[key]}（期待 ${v}）`); };
   await frames(60);
@@ -34,7 +34,11 @@ async function run(q, raid, f) {
 const shot = (page, n) => (out ? page.screenshot({ path: `${out}/${n}.png` }) : undefined);
 const basics = async ({ frames, down, up, tap, hold, state, is, cam, resume, pinch, view }) => {
   await tap('zoom'); await is('拡大', { zoom: true, pano: false });
-  await frames(120); if ((await state()).cam < 2.2) bad.push('拡大しない');
+  await frames(120); await is('2 倍に寄る', { cam: 1.5, zlong: false });
+  await is('長押しの間に 3 倍に', { zoom: true, zlong: true }, await hold('zoom')); await frames(120); await is('離しても 3 倍に寄ったまま', { zoom: true, zlong: true, cam: 2.25 });
+  await tap('zoom'); await is('押すと拡大が切れる', { zoom: false, zlong: false }); await hold('zoom'); await is('切れた所から 3 倍', { zoom: true, zlong: true }); await tap('zoom');
+  await tap('edge'); await is('丸の間は近い方だけ', { zoom: false, silent: true, fast: false, pano: false, active: true }); await tap('edge');
+  await tap('zoomEdge'); await is('丸の外側も', { zoom: true, zlong: false });
   await tap('pano'); await is('全景は拡大を切る', { zoom: false, pano: true });
   await tap('zoom'); await is('拡大は全景を切る', { zoom: true, pano: false });
   await tap('zoom'); await is('拡大を切る', { zoom: false, pano: false });
@@ -59,7 +63,7 @@ await Promise.all([
     await tap('pano'); await is('錠: 全景', { pano: false }); await frames(5); await shot(page, 'nopack');
     await is('錠: 3 倍', { fast: false, long: false }, await hold('fast')); await is('錠: 離しても', { fast: false }); await shot(page, 'nopack-fast');
     await tap('fast'); await is('錠でも 2 倍', { fast: true, long: false });
-    await tap('zoom'); await is('錠でも拡大', { zoom: true });
+    await tap('zoom'); await is('錠でも拡大', { zoom: true }); await hold('zoom'); await is('錠でも 3 倍の拡大', { zoom: true, zlong: true });
   }),
 ]);
 await br.close(); await sv.close();

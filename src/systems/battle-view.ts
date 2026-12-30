@@ -4,7 +4,7 @@
 import type Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE } from '../config/game-config';
 import { CAMERA_LOOK_AHEAD_M, ZOOM_LERP } from '../config/ui-config';
-import { VIEW_FREE, VIEW_NORMAL, VIEW_PANO, VIEW_SETTLED_M, VIEW_ZOOM, panoFrame, type CameraView, type PanoFrame } from '../config/view-config';
+import { VIEW_FREE, VIEW_NORMAL, VIEW_PANO, VIEW_SETTLED_M, VIEW_ZOOM, VIEW_ZOOM_LONG, panoFrame, type CameraView, type PanoFrame } from '../config/view-config';
 import type { InputState } from '../core/input-state';
 import { clamp, degToRad } from '../core/units';
 
@@ -64,7 +64,7 @@ export class BattleView {
   /** 目標のズームへ毎フレーム一定の割合ずつ寄せる（setZoom は値が動いている間だけ） */
   private updateZoom(): void {
     const { input } = this;
-    const target = input.panoOn ? this.pano.zoom : input.lookout ? this.zoomMin : input.zoomOn ? VIEW_ZOOM : this.zoomUser;
+    const target = input.panoOn ? this.pano.zoom : input.lookout ? this.zoomMin : input.zoomOn ? (input.zoomLong ? VIEW_ZOOM_LONG : VIEW_ZOOM) : this.zoomUser;
     const diff = target - this.zoom;
     if (Math.abs(diff) < 1e-4) {
       if (this.zoom === target) return;

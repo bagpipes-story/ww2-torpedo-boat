@@ -5,9 +5,10 @@ import { describe, expect, it } from 'vitest';
 import { panelLeftX } from '../src/config/hud-layout-config';
 import { SEA_CELL_MIN_PX, SEA_SURFACE_STEP_M } from '../src/config/sea-art-config';
 import { seaStepM } from '../src/systems/sea-grid';
-import { VIEW_LABEL_MAX_ZOOM, VIEW_LABEL_MIN_ZOOM, VIEW_PANO_BOTTOM, VIEW_PANO_LEFT, VIEW_PANO_TOP, VIEW_ZOOM, panoFrame, viewLabelScale, viewRingFade } from '../src/config/view-config';
+import { VIEW_LABEL_MAX_ZOOM, VIEW_LABEL_MIN_ZOOM, VIEW_PANO_BOTTOM, VIEW_PANO_LEFT, VIEW_PANO_TOP, VIEW_ZOOM, VIEW_ZOOM_LONG, panoFrame, viewLabelScale, viewRingFade } from '../src/config/view-config';
 import missions from '../data/missions_seed.json';
 import raid from '../data/raid.json';
+import hitRate from '../data/hit_rate_model.json';
 
 const code = (p: string): string => readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
 const H = 720;
@@ -40,18 +41,27 @@ describe('全景の収め方（panoFrame）', () => {
   });
 });
 
+describe('拡大の倍率（ユーザーの指定 2026-12-30）', () => {
+  it('ふだんのズームのちょうど 2 倍と、長押しの 3 倍', () => {
+    const base = hitRate.world.camera_zoom_default;
+    expect([VIEW_ZOOM / base, VIEW_ZOOM_LONG / base]).toEqual([2, 3]);
+    expect(code('systems/battle-view.ts')).toContain('input.zoomOn ? (input.zoomLong ? VIEW_ZOOM_LONG : VIEW_ZOOM) : this.zoomUser');
+  });
+});
+
 describe('名札と輪の大きさ（viewLabelScale・viewRingFade）', () => {
   it('ふだん・見張り・ピンチの範囲（0.5〜1）は 1 のまま（絵は前の版と同じ）、寄れば画面での大きさを止め、全景では隠す', () => {
     for (const z of [VIEW_LABEL_MIN_ZOOM, 0.5, 0.75, 1, VIEW_LABEL_MAX_ZOOM]) expect([viewLabelScale(z), viewRingFade(z)]).toEqual([1, 1]);
-    expect(viewLabelScale(VIEW_ZOOM) * VIEW_ZOOM).toBeCloseTo(VIEW_LABEL_MAX_ZOOM, 9);
-    expect(viewRingFade(VIEW_ZOOM)).toBeLessThan(0.4);
+    for (const z of [VIEW_ZOOM, VIEW_ZOOM_LONG]) expect(viewLabelScale(z) * z).toBeCloseTo(VIEW_LABEL_MAX_ZOOM, 9);
+    expect(viewRingFade(VIEW_ZOOM)).toBeLessThan(0.7);
+    expect(viewRingFade(VIEW_ZOOM_LONG)).toBeLessThan(0.4);
     for (const [, bw, bh] of SEAS) expect(viewLabelScale(panoFrame(bw, bh, 1560, H).zoom)).toBe(0);
   });
 });
 
 describe('海の格子（seaStepM）', () => {
   it('ふだんと殴り込みの一番広い見張り（0.32）では 128 m のまま、全景だけ粗く（画面で 24 px 以上・128 の倍数＝世界に固定した線の上）', () => {
-    for (const z of [0.32, 0.5, 0.75, 1, VIEW_ZOOM]) expect(seaStepM(z)).toBe(SEA_SURFACE_STEP_M);
+    for (const z of [0.32, 0.5, 0.75, 1, VIEW_ZOOM, VIEW_ZOOM_LONG]) expect(seaStepM(z)).toBe(SEA_SURFACE_STEP_M);
     for (const [, bw, bh] of SEAS) {
       const z = panoFrame(bw, bh, 1560, H).zoom;
       expect(seaStepM(z) * z).toBeGreaterThanOrEqual(SEA_CELL_MIN_PX);
@@ -73,9 +83,9 @@ describe('配線（v0.13.18）', () => {
     expect(ms).toContain('this.telemetry.view = this.view.view;');
     expect(rs).toContain('this.cam.view = this.view.view;');
   });
-  it('世界は見方を読まない（zoomOn・panoOn を読むのはカメラ・印・丸・一時停止と、入力の持ち主だけ）', () => {
+  it('世界は見方を読まない（zoomOn・zoomLong・panoOn を読むのはカメラ・印・丸・一時停止と、入力の持ち主だけ）', () => {
     const files = ['core', 'systems', 'entities', 'ui', 'scenes'].flatMap((d) => readdirSync(new URL(`../src/${d}`, import.meta.url)).filter((f) => f.endsWith('.ts')).map((f) => `${d}/${f}`));
-    expect(files.filter((f) => /\b(zoomOn|panoOn)\b/.test(code(f))).sort()).toEqual(['core/input-state.ts', 'scenes/mission-scene.ts', 'scenes/pause-scene.ts', 'scenes/raid-scene.ts', 'systems/battle-view.ts', 'systems/control-toggle-buttons.ts']);
+    expect(files.filter((f) => /\b(zoomOn|zoomLong|panoOn)\b/.test(code(f))).sort()).toEqual(['core/input-state.ts', 'scenes/mission-scene.ts', 'scenes/pause-scene.ts', 'scenes/raid-scene.ts', 'systems/battle-view.ts', 'systems/control-toggle-buttons.ts']);
   });
   it('印は絵の見える・見えないと濃さをそのまま写す（見えていない敵は全景でも出ない）・見えない敵を探す値を読まない', () => {
     const vm = code('systems/view-marks.ts');
@@ -89,6 +99,6 @@ describe('配線（v0.13.18）', () => {
     expect(p).toContain('return !DEBUG_NO_PACK;');
     const b = code('systems/control-toggle-buttons.ts');
     expect(b).toContain("if (this.locked && d.pack === 'tap') return this.say('pano');");
-    expect(b).toContain("if (this.locked) return this.say('fast');");
+    expect(b).toContain("if (this.locked && d.pack === 'long') return this.say('fast');");
   });
 });

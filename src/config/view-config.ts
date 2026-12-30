@@ -13,8 +13,9 @@ export interface CameraView {
   dy: number;
 }
 
-/** 拡大の論理のズーム（ふだん 0.75 の 3 倍。艇の全長が画面の 7 分の 1 ほど） */
-export const VIEW_ZOOM = 2.25;
+/** 拡大の論理のズーム（ふだん 0.75＝data の camera_zoom_default の 2 倍と、長押しの 3 倍。ユーザーの指定 2026-12-30「拡大はワンタップで2倍、0.5秒長押しで3倍」） */
+export const VIEW_ZOOM = 1.5;
+export const VIEW_ZOOM_LONG = 2.25;
 /** 全景を収める所（論理 px）: 左＝スティックの台座の右・右＝機銃の丸の左・上＝任務の行の下・下 */
 export const VIEW_PANO_LEFT = 325;
 export const VIEW_PANO_TOP = 150;
@@ -55,7 +56,7 @@ export const VIEW_LABEL_MAX_ZOOM = 1.1;
 export const VIEW_LABEL_MIN_ZOOM = 0.45;
 export const VIEW_FIXED_NAME = 'view-fixed';
 export const viewLabelScale = (zoom: number): number => (zoom > VIEW_LABEL_MAX_ZOOM ? VIEW_LABEL_MAX_ZOOM / zoom : zoom < VIEW_LABEL_MIN_ZOOM ? 0 : 1);
-/** 自艇のまわりの太い輪（jp_03 の操作中の隊・殴り込みの乗っている隊）は、寄るほど薄く（拡大で 3 分の 1）＝船を隠さない */
+/** 自艇のまわりの太い輪（jp_03 の操作中の隊・殴り込みの乗っている隊）は、寄るほど薄く（拡大の 2 倍で 0.63・3 倍で 0.34）＝船を隠さない */
 export const viewRingFade = (zoom: number): number => (zoom > VIEW_LABEL_MAX_ZOOM ? (VIEW_LABEL_MAX_ZOOM / zoom) ** 1.5 : 1);
 /** 端の印を全景の間は物の所に立てる: 矢印の先から物までと、矢印から字まで px */
 export const VIEW_PIN = { gapPx: 17, labelPx: 11 } as const;

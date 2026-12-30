@@ -245,7 +245,7 @@ export const identifyEn = (n: number): string => `ID\n${n}`;
 export const PAUSE_BUTTON_EN = 'Pause';
 /** 拡大・静音・倍速・全景の丸（16 px・直径 56 px の内＝5 字まで）と、追加パックが無い時の知らせ */
 export const CONTROL_TOGGLE_LABELS_EN = {
-  zoom: { off: 'Zoom', on: 'Zoom' }, silent: { off: 'Quiet', on: 'Quiet' }, fast: { off: 'Fast', on: 'Fast\n2×', long: 'Fast\n3×' }, pano: { off: 'Map', on: 'Map' },
+  zoom: { off: 'Zoom', on: 'Zoom\n2×', long: 'Zoom\n3×' }, silent: { off: 'Quiet', on: 'Quiet' }, fast: { off: 'Fast', on: 'Fast\n2×', long: 'Fast\n3×' }, pano: { off: 'Map', on: 'Map' },
 } as const;
 export const CONTROL_LOCK_NOTE_EN = { pano: 'Map view comes with any add-on pack', fast: '3× speed comes with any add-on pack' } as const;
 
