@@ -15,7 +15,7 @@ const MEASURE = 'hud-atlas';
 
 /** 仕事を 1 つ進める（今の言語の絵ができていれば false） */
 function step(): boolean {
-  const en = isEn();
+  const en = isEn() ? true : false;
   if (atlas && atlasEn === en) return false;
   if (!job || jobEn !== en) {
     job = hudAtlasWork(RENDER_SCALE, en);
@@ -31,7 +31,7 @@ function step(): boolean {
   return false;
 }
 
-export const hasHudArt = (): boolean => atlas !== null && atlasEn === isEn();
+export const hasHudArt = (): boolean => atlas !== null && atlasEn === (isEn() ? true : false);
 export function* hudArtWork(): Generator<void> {
   while (step()) yield;
 }
