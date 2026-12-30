@@ -145,7 +145,7 @@ describe('字が HUD に重なるとき（S6b。S6a-fix の報告: 南を向い�
     expect(placeAt(SHIP_TEXT_ABOVE, 1000, 128)).toBe(SHIP_TEXT_BELOW);
     expect(placeAt(SHIP_TEXT_ABOVE, 1000, 20)).toBe(SHIP_TEXT_HIDDEN); // 下の字も帯に入る（上の字は画面の上の外でも「重なる」）
     expect(placeAt(SHIP_TEXT_ABOVE, 1500, 340, 0.75, 20)).toBe(SHIP_TEXT_HIDDEN); // 上も下も技能の列（消火と見張りの盤）
-    expect(placeAt(SHIP_TEXT_ABOVE, 1500, 240, 0.75, 20)).toBe(SHIP_TEXT_ABOVE); // 空いた煙幕・識別の段（jp_04 には無い）
+    expect(placeAt(SHIP_TEXT_ABOVE, 1500, 180, 0.75, 20)).toBe(SHIP_TEXT_ABOVE); // 空いた識別の段（104。jp_04 には無い）
     expect(placeAt(SHIP_TEXT_ABOVE, 700, 760)).toBe(SHIP_TEXT_ABOVE); // 画面の下の外（見えない）は上のまま
     expect(placeAt(SHIP_TEXT_ABOVE, 200, 540)).toBe(SHIP_TEXT_HIDDEN); // 舵輪
     expect(placeAt(SHIP_TEXT_ABOVE, 905, 700)).toBe(SHIP_TEXT_ABOVE); // 画面の下の真ん中（v0.13.20 から速力の表示は無い）
