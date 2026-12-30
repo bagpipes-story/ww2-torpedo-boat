@@ -62,7 +62,7 @@ const GUIDE: ReadonlySet<number> = new Set([MISSION_STORM, MISSION_STRIKE_REST, 
 
 /** ほかの計器と印がもう出している切れ端: 命中と撃沈の数（印・左上の札）・僚艇の HP（［任務］の行）・弾倉（機銃の輪）・帰投の距離（家の印） */
 export function saidPiece(mode: number, s: string): boolean {
-  if (/^(僚艇 |VIP boat )?HP \d+$/.test(s)) return true;
+  if (/^(僚艇 |VIP boat )?HP \d+(?: \/ \d+)?$/.test(s)) return true;
   if (mode === MISSION_NORMAL) return /^(命中 \d|撃沈 \d|輸送船 (健在|撃沈)|大発 撃破 \d|Hits \d|Sunk \d|Transport (sunk|afloat)|Barges \d)/.test(s);
   if (mode === MISSION_CALL) return /^(撃沈！|撃破！|Sunk!|Quota met!)$/.test(s);
   if (mode === MISSION_RESCUE || mode === MISSION_RESCUE_EVENT) return /^(乗せている|Aboard|aboard) \d+\/\d+$/.test(s);

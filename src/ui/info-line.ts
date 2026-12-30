@@ -91,8 +91,8 @@ export class InfoLine implements HudDrawable {
 
   /** 行の箱（端の印と命令の板が避ける）。出ていなければ上の端 */
   get shown(): boolean { return this.a > 0.08; }
-  get left(): number { return this.text.x - this.text.width / 2; }
-  get right(): number { return this.text.x + this.text.width / 2; }
+  get left(): number { return this.text.inkLeft; }
+  get right(): number { return this.text.inkRight; }
   get bottom(): number { return this.shown ? this.text.bottom : (this.hasTask ? TOP_LINE.y2 - 4 : 0); }
   /** 出している文と、一番大きい字の px（道具が読む） */
   get full(): string { return this.shown ? this.text.text : ''; }

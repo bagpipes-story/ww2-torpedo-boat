@@ -42,6 +42,9 @@ export class RichText extends Phaser.GameObjects.Text {
   place(x: number, top: number): this {
     return this.setPosition(Math.round(x), top - PAD);
   }
+  /** 字の左右の端（余白を除く） */
+  get inkLeft(): number { return this.x - this.width / 2 + PAD; }
+  get inkRight(): number { return this.x + this.width / 2 - PAD; }
   /** 段の下端 */
   get bottom(): number { return this.y + this.height - PAD; }
   /** 段の数 */

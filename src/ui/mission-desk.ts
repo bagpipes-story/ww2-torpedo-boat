@@ -34,6 +34,8 @@ export const SUNK_JA = '沈没';
 const OPENING_S = 6.4;
 /** 帰投の印が出た・消えたを、この秒続いてから文に効かせる（距離が点いたり消えたりしない） */
 const BADGE_HOLD_S = 0.5;
+/** 上の 1 行が言う事を無くしてから引っ込めるまでの秒（板と行の間を 1 つの知らせが細かく行き来しても、行が瞬かない） */
+const LINE_HOLD_S = 0.4;
 
 /** そのモードの赤い行が、今まさに落ちてくる・進路に入られた・照らされている時か（機の「減速！」は、近くて、どの艦にも見つかっていない時） */
 export function dangerNow(mode: number, t: BoatTelemetry, text: string): boolean {
@@ -73,6 +75,8 @@ export class MissionDesk {
   /** 出だしの 1 行（言う事の無い任務だけ）と残りの秒 */
   opening = '';
   private openS = OPENING_S;
+  /** 上の 1 行に言う事が無くなってからの秒 */
+  private goneS = LINE_HOLD_S;
   /** 大発を 1 度でも見た（狩り場の手引きを消してよい） */
   private sawBarge = false;
   private sunk = false;
@@ -135,9 +139,13 @@ export class MissionDesk {
     if (life.act !== want.act || life.calm) v.turn = TURN_NONE; // 矢印は、その命令が板に出ている間だけ
     // 板が言い終えた命令と、低い速さに譲った命令は、上の 1 行が元の文で言う
     const told = life.moved || life.other;
-    this.line = told ? out.full : out.line;
-    this.kind = told ? LINE_GUIDE : out.kind;
-    this.tone = told && out.tone !== TONE_BAD ? TONE_SLOW : out.tone;
+    const line = told ? out.full : out.line;
+    this.goneS = line === '' ? this.goneS + dt : 0;
+    if (line !== '' || this.goneS >= LINE_HOLD_S) {
+      this.line = line;
+      this.kind = told ? LINE_GUIDE : out.kind;
+      this.tone = told && out.tone !== TONE_BAD ? TONE_SLOW : out.tone;
+    }
     this.open(dt);
   }
 

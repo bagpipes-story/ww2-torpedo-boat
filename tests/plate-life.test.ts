@@ -100,6 +100,24 @@ describe('速さの限り', () => {
     drive(l, SHOAL, DT);
     expect(l.act).toBe(SHOAL.act);
   });
+  it('限りのすぐ上と下を針が揺れても、板はちらつかない: 静まるのは 1 回だけ早く、すぐまた破ったら、1 秒続けて守るまで琥珀のまま', () => {
+    const l = new PlateLife();
+    drive(l, SHOAL, 2, false, 12);
+    const seen: Run[] = [];
+    for (let k = 0; k < 30; k++) seen.push(...drive(l, NONE, 0.15), ...drive(l, SHOAL, 0.15, false, 12));
+    seen.push(...drive(l, NONE, 4));
+    const changes = seen.filter((x, i) => i === 0 || x.act !== seen[i - 1]!.act || x.calm !== seen[i - 1]!.calm);
+    expect(changes.map((x) => (x.act === '' ? 'none' : x.calm ? 'calm' : 'hot'))).toEqual(['calm', 'hot', 'calm', 'none']);
+  });
+  it('しばらく守った後は、初めてと同じ', () => {
+    const l = new PlateLife();
+    drive(l, SHOAL, 2);
+    drive(l, NONE, 4);
+    drive(l, SHOAL, 2);
+    expect(l.act).toBe(SHOAL.act);
+    drive(l, NONE, DT);
+    expect(l.calm).toBe(true);
+  });
   it('守るまで出す限り（浅瀬）は、ほかの知らせが行を取っても、超えている間は消えない', () => {
     const l = new PlateLife();
     drive(l, SHOAL, 2, false, 12);
