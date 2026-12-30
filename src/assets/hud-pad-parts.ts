@@ -146,7 +146,7 @@ function tube(kind: number): (c: Pen2D) => void {
     }
     arc(w + 4, 'rgba(3,8,16,0.86)');
     if (kind === 1) {
-      arc(w - 0.6, 'rgba(96,120,140,0.62)');
+      arc(w - 0.6, 'rgba(118,142,162,0.75)');
       arc(w - 3, 'rgba(8,16,28,0.96)');
       return;
     }

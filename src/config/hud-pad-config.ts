@@ -12,8 +12,8 @@ export function skillSpots(W: number, has: Readonly<Partial<Record<SkillKind, bo
   return SKILL_ORDER.filter((k) => has[k]).map((kind, i) => ({ kind, x: W - PAD_SKILL.dx, y: PAD_SKILL.y0 - PAD_SKILL.pitch * i }));
 }
 
-/** 当たりの半径（魚雷・機銃）と、扇の上端・列の左端 */
-export const HIT = { torpedo: 82, gun: 70, fanTop: 637, fanX: 74, columnX: 138 } as const;
+/** 当たりの半径（魚雷・機銃）と、扇の上端・列の左端・一番下の技能が魚雷の上の隙間まで受ける分 */
+export const HIT = { torpedo: 82, gun: 70, fanTop: 637, fanX: 74, columnX: 138, below: 26 } as const;
 
 /** 点 (x, y) を受ける盤（無ければ null）。fan は扇の盤があるか */
 export function padAt(W: number, spots: readonly PadSpot[], fan: boolean, x: number, y: number): PadId | null {
@@ -28,7 +28,10 @@ export function padAt(W: number, spots: readonly PadSpot[], fan: boolean, x: num
   if (dg <= HIT.gun) return 'gun';
   if (x < W - HIT.columnX) return null;
   const half = PAD_SKILL.pitch / 2;
-  for (const s of spots) if (y > s.y - half && y <= s.y + half) return s.kind;
+  for (let i = 0; i < spots.length; i++) {
+    const s = spots[i]!;
+    if (y > s.y - half && y <= s.y + half + (i === 0 ? HIT.below : 0)) return s.kind;
+  }
   return null;
 }
 

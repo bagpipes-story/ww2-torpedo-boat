@@ -66,7 +66,10 @@ export class PadPanel {
       if (has.fan) this.fan = make('fan', W - PAD_FAN.dx, PAD_FAN.y + 10, HIT.fanX, 48, { up: (_s, c) => { if (!c) has.fan!.next(); } }, arm);
     }
     if (has.gun) this.gun = make('gun', W - PAD_GUN.dx, PAD_GUN.y, HIT.gun, HIT.gun, { down: () => { input.gunHeld = true; }, up: () => { input.gunHeld = false; } }, { ...arm, adopt: true });
-    for (const s of this.spots) this.skills[s.kind] = make(s.kind, W - HIT.columnX / 2, s.y, HIT.columnX / 2, PAD_SKILL.pitch / 2, this.skillHandlers(s.kind));
+    this.spots.forEach((s, i) => {
+      const more = i === 0 ? HIT.below / 2 : 0;
+      this.skills[s.kind] = make(s.kind, W - HIT.columnX / 2, s.y + more, HIT.columnX / 2, PAD_SKILL.pitch / 2 + more, this.skillHandlers(s.kind));
+    });
   }
 
   private skillHandlers(k: SkillKind): ConstructorParameters<typeof PadButton>[3] {

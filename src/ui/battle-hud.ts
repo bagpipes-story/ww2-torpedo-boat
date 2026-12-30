@@ -2,6 +2,7 @@
 // 左の親指＝舵輪と窓、右の親指＝魚雷・機銃・技能、下の真ん中＝いま大事な 1 つの知らせ、左上＝艇の帯、画面の縁＝方向の印。絵は 1 枚の層（systems/hud-layer）、字は知らせと命中の印だけが Text。
 import type Phaser from 'phaser';
 import { BADGE, DIAL_X, DIAL_Y, LAMP, PAD_CALL, PAD_FAN, PAD_GUN, PAD_SKILL, PAD_TORPEDO, STATE_TAB, STRIP } from '../config/hud-dial-config';
+import { CALL_RELOAD } from '../config/hud-pad-config';
 import { CONTROL_TOGGLE_PAUSE_X, CONTROL_TOGGLE_PAUSE_Y } from '../config/control-toggle-config';
 import { DEPTH, GAME_WIDTH } from '../config/game-config';
 import { REGISTRY_KEY_AIM } from '../core/aim-view';
@@ -104,6 +105,7 @@ export class BattleHud {
     f.keep(W - PAD_TORPEDO.dx - 84, PAD_TORPEDO.y - 84, W, 720);
     f.keep(W - PAD_GUN.dx - 62, PAD_GUN.y - 62, W, 720);
     if (this.pads.torpedo?.pressed) f.keep(W - PAD_CALL.dx - 130, PAD_CALL.y - 30, W - PAD_CALL.dx, PAD_CALL.y + 30);
+    if (this.pads.gunDown && !Number.isNaN(this.view.reload01)) f.keep(W - CALL_RELOAD.dx - 90, CALL_RELOAD.y - 30, W - CALL_RELOAD.dx, CALL_RELOAD.y + 30);
     if (this.lamp.shown) f.keep(this.lamp.left, this.lamp.top - 2, this.lamp.right, LAMP.bottom + 2);
     if (this.taskHalfW > 0) f.keep(this.taskX - this.taskHalfW, 8, this.taskX + this.taskHalfW, 46);
     if (this.stamp.shown) f.keep(W / 2 - 170, 150, W / 2 + 170, 260);
