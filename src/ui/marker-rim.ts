@@ -20,9 +20,9 @@ function clearOfDial(d: number): [number, number] {
   const s = Math.sin((d * Math.PI) / 180);
   const c = -Math.cos((d * Math.PI) / 180);
   for (let r: number = dial.r; ; r += 2) {
-    const dx = Math.max(0, r * s - PIN.half - 4);
+    const dx = Math.max(0, r * s - PIN.half - 9);
     const dy = Math.max(0, -(r * c + PIN.down));
-    if (Math.hypot(dx, dy) >= dial.r + 4) return [dial.x + r * s, dial.y + r * c];
+    if (Math.hypot(dx, dy) >= dial.r + 6) return [dial.x + r * s, dial.y + r * c];
   }
 }
 
@@ -39,7 +39,7 @@ export function rimCorners(s: RimShape): readonly (readonly [number, number])[] 
   // 列の左 → 魚雷の弧の左上 → 機銃の上と左 → 下の縁
   out.push([colX, 436], [W - 204, 468], [W - gun.dx - 56, gun.y - gun.r - PIN.down], [W - gun.dx - gun.r - PIN.half - PAD, gun.y - 62], [W - gun.dx - gun.r - PIN.half - PAD, RIM.bottom]);
   const left = Math.max(dial.x + dial.r, build.x1 - 24) + PIN.half + PAD;
-  out.push([left + 14, RIM.bottom], [dial.x + dial.r + PIN.half + PAD, dial.y + 30]);
+  out.push([left + 14, RIM.bottom], [dial.x + dial.r + PIN.half + PAD + 8, dial.y + 30]);
   // 舵輪の右肩を回って、一時停止の塊の右 → 札の下
   for (let d = 80; d >= 12; d -= 17) out.push(clearOfDial(d));
   const px = pause.x + pause.r + PIN.half;
@@ -75,30 +75,23 @@ export function buildRim(s: RimShape): Rim {
   return o;
 }
 
-/** 自艇 (bx, by) から向き (ux, uy) へ伸ばした線が道に当たる点の番号（向きの差が一番小さい点。同じくらいなら遠い方） */
+/** 自艇 (bx, by) から向き (ux, uy) へ伸ばした線が道に当たる点の番号（向きの差が一番小さい点。同じくらいなら遠い方）。3 点おきに見て、近くの 5 点で決める */
 export function rimHit(r: Rim, bx: number, by: number, ux: number, uy: number): number {
   let best = -Infinity;
   let k = 0;
-  for (let i = 0; i < r.n; i += 3) {
-    const q = facing(r, i, bx, by, ux, uy);
-    if (q > best) {
-      best = q;
-      k = i;
-    }
-  }
-  for (let d = -2; d <= 2; d++) {
-    const i = (k + d + r.n) % r.n;
-    const q = facing(r, i, bx, by, ux, uy);
+  const all = Math.ceil(r.n / 3);
+  let mid = 0;
+  for (let j = 0; j < all + 5; j++) {
+    if (j === all) mid = k;
+    const i = j < all ? j * 3 : (mid + j - all - 2 + r.n) % r.n;
+    const dx = r.x[i]! - bx;
+    const dy = r.y[i]! - by;
+    const d = Math.sqrt(dx * dx + dy * dy);
+    const q = d < 1 ? -1 : (dx * ux + dy * uy) / d + d * 1e-6;
     if (q > best) {
       best = q;
       k = i;
     }
   }
   return k;
-}
-function facing(r: Rim, i: number, bx: number, by: number, ux: number, uy: number): number {
-  const dx = r.x[i]! - bx;
-  const dy = r.y[i]! - by;
-  const d = Math.hypot(dx, dy);
-  return d < 1 ? -1 : (dx * ux + dy * uy) / d + d * 1e-6;
 }

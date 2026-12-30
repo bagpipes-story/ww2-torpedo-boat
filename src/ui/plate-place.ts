@@ -14,6 +14,8 @@ export interface PlateIn {
   readonly arrowDeg: number;
   /** 自艇のまわりの輪と番号の分だけ余分に離す px（殴り込みの隊長艇） */
   readonly ring: number;
+  /** 1 秒だけの言葉（発見された！）: 途中で場所を替えない */
+  readonly hold: boolean;
 }
 /** 場所の候補: 上下（−1 上・1 下）× 左右へのずらし（0・−1・1） */
 const SIDES = [[-1, 0], [1, 0], [-1, -1], [-1, 1], [1, -1], [1, 1]] as const;
@@ -61,7 +63,7 @@ export class PlatePlacer {
       k = s;
     }
     // 画面の縁に押されて自艇に掛かる時（自艇が画面を大きく横切った）だけは、1 秒を待たない
-    const free = this.sinceS >= PLATE_FLIP_S || over;
+    const free = (this.sinceS >= PLATE_FLIP_S && !i.hold) || over;
     if (free && k !== this.spot) {
       this.moved = true;
       this.sinceS = 0;

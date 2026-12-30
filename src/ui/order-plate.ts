@@ -29,7 +29,7 @@ export class OrderPlate implements HudDrawable {
   private readonly why: Phaser.GameObjects.Text;
   private readonly f: { plate: HudFrame; solid: HudFrame; edge: HudFrame; glow: HudFrame };
   private readonly place = new PlatePlacer();
-  private readonly at = { W: GAME_WIDTH, w: 0, h: 0, cardRight: 0, textBottom: 0, arrowDeg: NaN, ring: 0 };
+  private readonly at = { W: GAME_WIDTH, w: 0, h: 0, cardRight: 0, textBottom: 0, arrowDeg: NaN, ring: 0, hold: false };
   private a = 0;
   private on = false;
   private text = '';
@@ -80,6 +80,7 @@ export class OrderPlate implements HudDrawable {
       this.at.cardRight = cardRight;
       this.at.textBottom = textBottom;
       this.at.arrowDeg = arrowDeg;
+      this.at.hold = act === '';
       const { place } = this;
       place.step(sea, this.at, dt);
       if (place.moved) {

@@ -15,8 +15,8 @@ export function stampSpot(v: SeaView, W: number, x: number, y: number, hw: numbe
   for (let k = 0; k < 7; k++) {
     const dx = k < 3 ? 0 : k < 5 ? (k === 3 ? -side : side) : k === 5 ? -side * 0.7 : side * 0.7;
     const dy = k === 0 ? -STAMP.up : k === 1 ? -STAMP.up - 70 : k === 2 ? STAMP.up : k < 5 ? 0 : -STAMP.up;
-    const px = clampX(W, x + dx, hw);
     const py = clampY(y + dy, hh);
+    const px = clampX(W, x + dx, hw, py + hh);
     let c = k * 24 + Math.hypot(px - x - dx, py - y - dy) * 1.2;
     if (prev !== null) c += Math.hypot(px - x - prev.dx, py - y - prev.dy) * 0.6;
     if (Math.abs(v.boatX - px) < hw + 34 && Math.abs(v.boatY - py) < hh + 34) c += OWN;
@@ -30,5 +30,6 @@ export function stampSpot(v: SeaView, W: number, x: number, y: number, hw: numbe
   out.dx = bx;
   out.dy = by;
 }
-export const clampX = (W: number, x: number, hw: number): number => Math.min(W - STAMP.right - hw, Math.max(STAMP.left + hw, x));
+/** bottom は印の下端: 機銃と魚雷の高さまで下がる時は、その左まで */
+export const clampX = (W: number, x: number, hw: number, bottom: number): number => Math.min(W - (bottom > STAMP.gunTop ? STAMP.rightLow : STAMP.right) - hw, Math.max(STAMP.left + hw, x));
 export const clampY = (y: number, hh: number): number => Math.min(STAMP.bottom - hh, Math.max(STAMP.top + hh * 0.5, y));

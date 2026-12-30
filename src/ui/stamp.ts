@@ -118,8 +118,9 @@ export class Stamp implements HudDrawable {
     const v = this.sea();
     if (this.kind < 0 || !v) return;
     const hw = (this.words[this.kind]!.w / 2) * this.k;
-    this.x = clampX(GAME_WIDTH, seaX(v, GAME_WIDTH, this.wx) + this.spot.dx, hw);
     this.y = clampY(seaY(v, this.wy) + this.spot.dy, 60);
+    const x = clampX(GAME_WIDTH, seaX(v, GAME_WIDTH, this.wx) + this.spot.dx, hw, this.y + 72 * this.k);
+    this.x = this.ageS <= dt * 1.5 ? x : this.x + (x - this.x) * Math.min(1, dt * 18); // 限りが変わる高さをまたいでも跳ばない
   }
 
   draw(p: HudPen): void {

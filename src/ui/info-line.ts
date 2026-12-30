@@ -17,6 +17,8 @@ const REDRAW_S = 0.5;
 /** 案内が沈んだ後の濃さと、［任務］の行がある任務で案内も消える秒（危ない切れ端を含む物は消さない） */
 const GUIDE_A = 0.55;
 const GUIDE_S = 16;
+/** 1 段のまま縮めてよい倍 */
+const ONE_ROW = 0.84;
 
 export class InfoLine implements HudDrawable {
   private readonly text: Phaser.GameObjects.Text;
@@ -82,7 +84,7 @@ export class InfoLine implements HudDrawable {
     if (ink !== this.ink) this.text.setColor((this.ink = ink));
     this.tone = tone;
     const room = GAME_WIDTH - TOP_LINE.right - (this.cardRight + TOP_LINE.left);
-    const long = textEm(want) * TOP_LINE.px > room;
+    const long = textEm(want) * TOP_LINE.px * ONE_ROW > room; // 少しだけ長い行は縮めて 1 段のまま（自艇が上にいる時に掛からない）
     const s = long ? twoRows(want) : want;
     this.rows = s.includes('\n') ? 2 : 1;
     if (this.text.text !== s) this.text.setText(s);

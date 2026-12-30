@@ -12,6 +12,17 @@ export interface MarkerSlot { on: boolean; k: number; dip: number }
 export const createMarkerSlot = (): MarkerSlot => ({ on: false, k: 0, dip: 0 });
 /** ずらしの重さ: 道に沿って 1 px・内へ 1 px・前と同じずらしのひいき */
 const COST = { slide: 1, dip: 1.5, keep: 34 } as const;
+const DIPS: readonly number[] = [...RIM.dips, RIM.textDip];
+const costOf = (k: number, j: number): number => Math.abs(k) * RIM.step * COST.slide + DIPS[j]! * COST.dip;
+/** ずらし方の全部を軽い順に 1 回だけ並べる（空いた最初の所が答え＝ふだんは 1〜3 か所しか見ない） */
+const TRIES = (() => {
+  const steps = Math.round(RIM.slidePx / RIM.step);
+  const all: [number, number][] = [];
+  for (let j = 0; j < DIPS.length; j++) for (let k = -steps; k <= steps; k++) all.push([k, j]);
+  all.sort((a, b) => costOf(a[0], a[1]) - costOf(b[0], b[1]));
+  return { k: Int16Array.from(all, (t) => t[0]), j: Uint8Array.from(all, (t) => t[1]), cost: Float32Array.from(all, (t) => costOf(t[0], t[1])) };
+})();
+const COS_MAX = Math.cos((RIM.maxDeg * Math.PI) / 180);
 
 export class MarkerField {
   /** 置いた点（place の戻りが真の時） */
@@ -60,50 +71,50 @@ export class MarkerField {
     this.x1[i] = x1;
     this.y1[i] = y1;
   }
-  private free(x0: number, y0: number, x1: number, y1: number): boolean {
-    for (let i = 0; i < this.n; i++) if (x0 < this.x1[i]! && x1 > this.x0[i]! && y0 < this.y1[i]! && y1 > this.y0[i]!) return false;
+  /** 道の点 at ＋ k を j の段だけ内へ下げた所が、向きの限りの内で、箱（左右 half・上 up・下 down）がどれにも掛からないか。答えは out へ */
+  private fits(at: number, k: number, j: number, ux: number, uy: number, half: number, up: number, down: number): boolean {
+    const { rim, out, boatX, boatY } = this;
+    const i = (at + k + rim.n * 2) % rim.n;
+    // 上の縁だけは、［任務］と知らせの 2 行の下をくぐる深い段も試す（家の印が字の行に負けて消えない）
+    if (j === RIM.dips.length && !(rim.iy[i]! > 0.95 && rim.y[i]! < 60)) return false;
+    const x = rim.x[i]! + rim.ix[i]! * DIPS[j]!;
+    const y = rim.y[i]! + rim.iy[i]! * DIPS[j]!;
+    const dx = x - boatX;
+    const dy = y - boatY;
+    const q = Math.sqrt(dx * dx + dy * dy);
+    if (q < 1 || dx * ux + dy * uy < COS_MAX * q) return false;
+    for (let n = 0; n < this.n; n++) if (x - half < this.x1[n]! && x + half > this.x0[n]! && y - up < this.y1[n]! && y + down > this.y0[n]!) return false;
+    out.x = x;
+    out.y = y;
     return true;
   }
 
   /** 物の画面の点 (tx, ty) を指す印の箱（左右 half・上 up・下 down）を置いて覚える。空いた所が無ければ偽（出さない） */
   place(tx: number, ty: number, half: number, up: number, down: number, slot: MarkerSlot): boolean {
-    const { rim, boatX: bx, boatY: by, out } = this;
-    const d = Math.hypot(tx - bx, ty - by);
+    const { boatX: bx, boatY: by, out } = this;
+    const d = Math.sqrt((tx - bx) * (tx - bx) + (ty - by) * (ty - by));
     if (d < 1) return false;
     const ux = (tx - bx) / d;
     const uy = (ty - by) / d;
-    const at = rimHit(rim, bx, by, ux, uy);
-    const cosMax = Math.cos((RIM.maxDeg * Math.PI) / 180);
-    const steps = Math.round(RIM.slidePx / RIM.step);
-    let best = Infinity;
-    let bk = 0;
-    let bd = 0;
-    for (let k = -steps; k <= steps; k++) {
-      const base = Math.abs(k) * RIM.step * COST.slide;
-      if (base - COST.keep >= best) continue;
-      const i = (at + k + rim.n * 2) % rim.n;
-      // 上の縁だけは、［任務］と知らせの 2 行の下をくぐる深い段も試す（家の印が字の行に負けて消えない）
-      const deep = rim.iy[i]! > 0.95 && rim.y[i]! < 60 ? 1 : 0;
-      for (let j = 0; j < RIM.dips.length + deep; j++) {
-        const dip = RIM.dips[j] ?? RIM.textDip;
-        const c = base + dip * COST.dip - (slot.on && slot.k === k && slot.dip === j ? COST.keep : 0);
-        if (c >= best) continue;
-        const x = rim.x[i]! + rim.ix[i]! * dip;
-        const y = rim.y[i]! + rim.iy[i]! * dip;
-        const q = Math.hypot(x - bx, y - by);
-        if (q < 1 || ((x - bx) * ux + (y - by) * uy) / q < cosMax) continue;
-        if (!this.free(x - half, y - up, x + half, y + down)) continue;
-        best = c;
-        bk = k;
-        bd = j;
-        out.x = x;
-        out.y = y;
+    const at = rimHit(this.rim, bx, by, ux, uy);
+    // 前のフレームのずらし方は、その重さ − ひいき の番で試す
+    let mine = slot.on ? costOf(slot.k, slot.dip) - COST.keep : Infinity;
+    slot.on = false;
+    for (let n = 0; n < TRIES.cost.length; n++) {
+      if (TRIES.cost[n]! >= mine) {
+        mine = Infinity;
+        if (this.fits(at, slot.k, slot.dip, ux, uy, half, up, down)) {
+          slot.on = true;
+          break;
+        }
       }
+      if (!this.fits(at, TRIES.k[n]!, TRIES.j[n]!, ux, uy, half, up, down)) continue;
+      slot.on = true;
+      slot.k = TRIES.k[n]!;
+      slot.dip = TRIES.j[n]!;
+      break;
     }
-    slot.on = best < Infinity;
     if (!slot.on) return false;
-    slot.k = bk;
-    slot.dip = bd;
     this.keep(out.x - half - 3, out.y - up - 2, out.x + half + 3, out.y + down + 2);
     return true;
   }

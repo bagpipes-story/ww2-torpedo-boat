@@ -10,7 +10,7 @@ import { PlatePlacer, type PlateIn } from '../src/ui/plate-place';
 import { clampX, clampY, stampSpot } from '../src/ui/stamp-place';
 
 const DT = 1 / 60;
-const at = (W: number, over: Partial<PlateIn> = {}): PlateIn => ({ W, w: 360, h: PLATE.h2, cardRight: 354, textBottom: 78, arrowDeg: NaN, ring: 0, ...over });
+const at = (W: number, over: Partial<PlateIn> = {}): PlateIn => ({ W, w: 360, h: PLATE.h2, cardRight: 354, textBottom: 78, arrowDeg: NaN, ring: 0, hold: false, ...over });
 const sea = (x: number, y: number): SeaView => {
   const v = createSeaView();
   v.boatX = x;
@@ -107,9 +107,10 @@ describe('命中の印', () => {
     expect(seaCover(v, 1, 700 + o.dx, 310 + o.dy, 130, 70)).toBe(0);
     for (const W of [1280, 1304, 1344]) for (let x = -200; x < W + 200; x += 60) for (let y = -60; y < 780; y += 60) {
       stampSpot(v, W, x, y, 130, 70, o, null);
-      const px = clampX(W, x + o.dx, 130);
       const py = clampY(y + o.dy, 70);
+      const px = clampX(W, x + o.dx, 130, py + 70);
       expect(px - 130 >= STAMP.left && px + 130 <= W - STAMP.right && py >= STAMP.top && py <= STAMP.bottom).toBe(true);
+      expect(circle(px, py, 130, 70, W - KEEP.gun.dx, KEEP.gun.y, 56) || circle(px, py, 130, 70, W - KEEP.tubes.dx, KEEP.tubes.y, KEEP.tubes.r), `${W} ${x} ${y}`).toBe(false);
       expect(Math.abs(px - 652) >= 130 + 30 || Math.abs(py - 500) >= 70 + 30, `${W} ${x} ${y}`).toBe(true);
     }
   });

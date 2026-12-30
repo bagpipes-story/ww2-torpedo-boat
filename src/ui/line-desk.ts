@@ -52,7 +52,7 @@ export function saidPiece(mode: number, s: string): boolean {
   if (mode === MISSION_CALL) return /^(撃沈！|撃破！|Sunk!|Quota met!)$/.test(s);
   if (mode === MISSION_RESCUE || mode === MISSION_RESCUE_EVENT) return /^(乗せている|Aboard|aboard) \d+\/\d+$/.test(s);
   if (mode === MISSION_BARGE_EVENT) return /^(大発 撃破！|Barge destroyed!|\d+\/\d+)$/.test(s);
-  if (mode === MISSION_GUN || mode === MISSION_BARGE_RUN || mode === MISSION_PT_GUN) return /^(射撃中|弾倉交換|あと \d+ 秒|撃破 \d+\/\d+|命中 計 \d+|Firing|Reloading|\d+\s?s left|Kills \d+\/\d+|Hits \d+ total)$/.test(s);
+  if (mode === MISSION_GUN || mode === MISSION_BARGE_RUN || mode === MISSION_PT_GUN) return /^(射撃中|弾倉交換|あと \d+ 秒|撃破 \d+\/\d+|命中 計 \d+|Reloading|\d+\s?s left|Kills \d+\/\d+|Hits \d+ total)$/.test(s);
   return false;
 }
 /** 帰投の呼びかけの「 2900 m」（家の印がいつも出している）を外す */
