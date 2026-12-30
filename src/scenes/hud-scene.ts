@@ -15,6 +15,7 @@ import {
   SCENE_KEYS,
 } from '../config/game-config';
 import { effectiveFuelAllotmentGal, getBoatRecord, getBoatSmokeParams, getFriendlyParams, getGameData, getPrototypeMission } from '../config/game-data';
+import { missionAchieveEn, missionAchieveJa } from '../config/briefing-data';
 import { getLoadout } from '../config/loadout-data';
 import type { InputState } from '../core/input-state';
 import type { SpreadConfig } from '../core/salvo';
@@ -33,7 +34,7 @@ import { HudMarkers } from '../ui/hud-markers';
 import { writeMissionView, type MissionViewSetup } from '../ui/hud-view-mission';
 import { DawnBanner } from '../ui/dawn-banner';
 import { LineBuffer } from '../ui/line-buffer';
-import { MissionDesk } from '../ui/mission-desk';
+import { MissionDesk, openingOf } from '../ui/mission-desk';
 import { MissionLine } from '../ui/mission-line';
 import { ObjectiveLine } from '../ui/objective-line';
 import { objectiveSpecOf } from '../ui/objective-specs';
@@ -134,6 +135,7 @@ export class HudScene extends Phaser.Scene {
     this.hud.sea.stamp.begin(t.hud);
     const objective = objectiveSpecOf(t, mission.convoy?.arrive_quota ?? 0); // 成否の数のある任務だけ（v0.8.5 IP7。沈めて帰る・生きて帰る任務は null）
     if (objective) this.objectiveLine = new ObjectiveLine(this, objective);
+    else this.desk.opening = openingOf(isEn() ? missionAchieveEn(data, this.missionId, this.hard) : missionAchieveJa(data, this.missionId, this.hard), this.hard);
     // 史実モードとカスタムの印（v0.5.2・v0.9.0）: 左上の札の下の縁の小さい札
     this.hud.card.badge = this.historical ? (this.sortie?.custom ? CARD_BADGE_BOTH : CARD_BADGE_HIST) : this.sortie?.custom ? CARD_BADGE_CUSTOM : CARD_BADGE_NONE;
     this.viewSetup = { ...this.viewSetup, tally: objective === null && (t.shipsTotal > 0 || t.transportEnabled) };
@@ -178,6 +180,7 @@ export class HudScene extends Phaser.Scene {
     this.keyboard?.update();
     writeMissionView(hud.view, t, this.viewSetup);
     this.line!.refresh(t, now);
+    this.desk!.homeShown = this.markers?.homeShown ?? true;
     this.desk!.update(this.line!.mode, t, hud.view, dt);
     hud.update(dt);
     const { sea } = hud;

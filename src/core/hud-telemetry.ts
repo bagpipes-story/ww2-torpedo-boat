@@ -41,6 +41,8 @@ export interface HudTelemetry {
   aimOn: boolean; aimX: number; aimY: number;
   /** 自艇への砲弾・爆弾の命中の通し番号と、撃った側の方位（度。分からなければ NaN）。波・火・座礁は数えない */
   hurtSeq: number; hurtDeg: number;
+  /** 落ちてくる爆弾が狙う点（海の上の輪）の方位（度。落ちていなければ NaN）: 曲がれの矢印は、投下の瞬間にこの反対の側へ決まる（ui/turn-cue） */
+  bombDeg: number;
   /** 速力帯の境と全速（kt。舵輪の輪）・静音の上限 */
   stopKt: number;
   silentKt: number;
@@ -51,7 +53,7 @@ export interface HudTelemetry {
 export function createHudTelemetry(): HudTelemetry {
   return {
     magLeft: 0, magMax: 0, reload01: NaN, douse01: 0, running: 0, runLeftS: NaN, fired: 0, litDeg: NaN, hold01: 0,
-    hitSeq: 0, hitKind: 0, hitN: 0, hitOf: 0, sinkSeq: 0, sinkKind: 0, hitX: 0, hitY: 0, sinkX: 0, sinkY: 0, hitBig: 1, sinkBig: 1, aimOn: false, aimX: 0, aimY: 0, hurtSeq: 0, hurtDeg: NaN, stopKt: 0, silentKt: 1, cruiseKt: 2, maxKt: 3,
+    hitSeq: 0, hitKind: 0, hitN: 0, hitOf: 0, sinkSeq: 0, sinkKind: 0, hitX: 0, hitY: 0, sinkX: 0, sinkY: 0, hitBig: 1, sinkBig: 1, aimOn: false, aimX: 0, aimY: 0, hurtSeq: 0, hurtDeg: NaN, bombDeg: NaN, stopKt: 0, silentKt: 1, cruiseKt: 2, maxKt: 3,
   };
 }
 

@@ -7,7 +7,7 @@ import { STICK_DEAD_ZONE, STICK_RADIUS } from '../config/ui-config';
 import { INK_AMBER, INK_BLUE, INK_GOLD, INK_IVORY, INK_LUME, INK_RADAR, INK_RED, INK_SMOKE, INK_WHITE } from '../config/hud-ink-config';
 import { cardKey } from '../assets/hud-glyphs';
 import type { HudFrame } from '../assets/hud-atlas-build';
-import { STEALTH_AIR, STEALTH_LIT, STEALTH_NEAR, STEALTH_SMOKE, TURN_LEFT, TURN_NONE, TURN_RIGHT, TURN_TO, ktToRing01, stealthHot, type HudView } from '../core/hud-view';
+import { STEALTH_AIR, STEALTH_LIT, STEALTH_NEAR, STEALTH_SMOKE, TURN_LEFT, TURN_NONE, TURN_READY, TURN_RIGHT, TURN_TO, ktToRing01, stealthHot, type HudView } from '../core/hud-view';
 import { wrapDeg180 } from '../core/units';
 import type { HudDrawable } from '../systems/hud-layer';
 import type { HudPen } from '../systems/hud-pen';
@@ -263,20 +263,22 @@ export class HelmFace implements HudDrawable {
       this.sweep(p, h, Math.abs(d) < 14 ? Math.sign(d || 1) * 14 : d);
       return;
     }
-    if (v.turn !== TURN_RIGHT) this.sweep(p, h, -SWEEP);
-    if (v.turn !== TURN_LEFT) this.sweep(p, h, SWEEP);
+    const live = v.turn !== TURN_READY; // 投下を待つ間は、両側に薄く・動かない
+    if (v.turn !== TURN_RIGHT) this.sweep(p, h, -SWEEP, live);
+    if (v.turn !== TURN_LEFT) this.sweep(p, h, SWEEP, live);
   }
 
-  /** 艇首 h から span 度の弧。中を明るい帯が先へ流れ、先に矢じり */
-  private sweep(p: HudPen, h: number, span: number): void {
+  /** 艇首 h から span 度の弧。中を明るい帯が先へ流れ、先に矢じり（live でなければ薄く止まっている） */
+  private sweep(p: HudPen, h: number, span: number, live = true): void {
     const s = Math.sign(span);
     const from = h + s * 9;
     const to = h + span;
-    p.arc(DIAL_X, DIAL_Y, BEZEL_MID, 17, from, to, 0x1a1003, 0.75);
-    p.arc(DIAL_X, DIAL_Y, BEZEL_MID, 10, from, to, INK_AMBER, 0.45, 1);
+    const dim = live ? 1 : 0.45;
+    p.arc(DIAL_X, DIAL_Y, BEZEL_MID, 17, from, to, 0x1a1003, 0.75 * dim);
+    p.arc(DIAL_X, DIAL_Y, BEZEL_MID, 10, from, to, INK_AMBER, 0.45 * dim, dim);
     const at = from + (to - from) * ((this.t * 1.5) % 1);
-    p.arc(DIAL_X, DIAL_Y, BEZEL_MID, 11, at, Math.abs(to - at) < 12 ? to : at + s * 12, INK_WHITE, 0, 0.75);
+    if (live) p.arc(DIAL_X, DIAL_Y, BEZEL_MID, 11, at, Math.abs(to - at) < 12 ? to : at + s * 12, INK_WHITE, 0, 0.75);
     const a = to + s * 5;
-    p.img(this.f.arrow, this.x(a, BEZEL_MID), this.y(a, BEZEL_MID), INK_AMBER, 1, 1.6, to + s * 95);
+    p.img(this.f.arrow, this.x(a, BEZEL_MID), this.y(a, BEZEL_MID), INK_AMBER, dim, 1.6, to + s * 95);
   }
 }

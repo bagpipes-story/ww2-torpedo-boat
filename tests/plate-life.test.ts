@@ -1,0 +1,111 @@
+// 命令の板の一生（ui/plate-life。v0.13.20）: 出たら 1.2 秒は読める・できたら静かな姿で 0.5 秒・外れたらまた赤・速さの限りが入れ替わっても低い方を出し続ける。
+import { describe, expect, it } from 'vitest';
+import { PLATE_LIFE, PlateLife, type PlateWant } from '../src/ui/plate-life';
+import { lineShape } from '../src/ui/line-split';
+
+const DT = 1 / 60;
+const NONE: PlateWant = { act: '', why: '', red: false, holdS: Infinity, shape: '', kt: NaN };
+const want = (act: string, o: Partial<PlateWant> = {}): PlateWant => ({ ...NONE, act, why: 'わけ', shape: lineShape(act), ...o });
+const TURN = want('南東へ全速で転舵', { red: true });
+const STORM = want('18 kt 以下に減速！', { kt: 18, holdS: 5 });
+const SHOAL = want('12 kt 以下に減速！', { kt: 12 });
+
+interface Run { act: string; red: boolean; calm: boolean; s: number }
+/** 秒 s の間 同じ命令を渡す。戻りは板の姿の並び（変わった時だけ） */
+const drive = (l: PlateLife, w: PlateWant, s: number, obeyed = false, over = NaN): Run[] => {
+  const out: Run[] = [];
+  for (let i = 0; i < Math.round(s / DT); i++) {
+    l.step(w, obeyed, over, DT);
+    const last = out.at(-1);
+    if (last && last.act === l.act && last.red === l.red && last.calm === l.calm) last.s += DT;
+    else out.push({ act: l.act, red: l.red, calm: l.calm, s: DT });
+  }
+  return out;
+};
+
+describe('最短 1.2 秒', () => {
+  it('一瞬で消えた命令も、静かな姿で 1.2 秒まで読める', () => {
+    const l = new PlateLife();
+    drive(l, TURN, 0.2);
+    const r = drive(l, NONE, 3);
+    expect(r.map((x) => [x.act !== '', x.calm])).toEqual([[true, true], [false, false]]);
+    expect(0.2 + r[0]!.s).toBeCloseTo(PLATE_LIFE.minS, 1);
+  });
+  it('長く出ていた命令は、言われなくなったらすぐ消える。速さの命令だけは「守れた」を半秒見せる', () => {
+    const l = new PlateLife();
+    drive(l, TURN, 3);
+    expect(drive(l, NONE, 0.1).at(-1)!.act).toBe('');
+    drive(l, STORM, 3);
+    const r = drive(l, NONE, 2);
+    expect([r[0]!.act, r[0]!.calm]).toEqual([STORM.act, true]);
+    expect(r[0]!.s).toBeCloseTo(PLATE_LIFE.calmS, 1);
+  });
+  it('赤い命令は待たせない', () => {
+    const l = new PlateLife();
+    drive(l, STORM, 0.1);
+    drive(l, TURN, DT);
+    expect([l.act, l.red]).toEqual([TURN.act, true]);
+  });
+});
+
+describe('できた命令', () => {
+  it('向けたら、赤でも即座に静かになり、0.5 秒（生まれてから 1.2 秒）で上の 1 行へ移る。大きく外れたら、また赤で出る', () => {
+    const l = new PlateLife();
+    drive(l, TURN, 0.3);
+    const r = drive(l, TURN, 2, true);
+    expect(r[0]).toMatchObject({ act: TURN.act, calm: true });
+    expect(0.3 + r[0]!.s).toBeCloseTo(PLATE_LIFE.minS, 1);
+    expect([l.act, l.moved]).toEqual(['', true]);
+    drive(l, TURN, DT, false);
+    expect([l.act, l.red, l.calm, l.moved]).toEqual([TURN.act, true, false, false]);
+    drive(l, TURN, 2);
+    expect(drive(l, TURN, 2, true)[0]!.s).toBeCloseTo(PLATE_LIFE.calmS, 1); // もう 1.2 秒は過ぎている
+  });
+  it('静かな間に外れたら、そのまま赤へ戻る（出直さない）', () => {
+    const l = new PlateLife();
+    drive(l, TURN, 1);
+    drive(l, TURN, 0.2, true);
+    expect(l.calm).toBe(true);
+    drive(l, TURN, DT);
+    expect([l.act, l.calm, l.moved]).toEqual([TURN.act, false, false]);
+  });
+});
+
+describe('速さの限り', () => {
+  it('暴風の減速は 5 秒で言い終え、同じ形の文の浅瀬の減速は、その後でも板に出る', () => {
+    const l = new PlateLife();
+    const r = drive(l, STORM, 7);
+    expect(r[0]!.s).toBeCloseTo(5, 1);
+    expect(l.moved).toBe(true);
+    drive(l, SHOAL, DT);
+    expect([l.act, l.moved]).toEqual([SHOAL.act, false]);
+    expect(drive(l, SHOAL, 20)).toHaveLength(1); // 守るまで
+  });
+  it('入れ替わる 2 つの限りの間、板は低い方のまま（高い方は上の 1 行＝other）', () => {
+    const l = new PlateLife();
+    drive(l, SHOAL, 1, false, 12);
+    for (let k = 0; k < 6; k++) {
+      expect(drive(l, STORM, 0.7, false, 12).map((x) => x.act)).toEqual([SHOAL.act]);
+      expect(l.other).toBe(true);
+      expect(drive(l, SHOAL, 0.7, false, 12).map((x) => x.act)).toEqual([SHOAL.act]);
+      expect(l.other).toBe(false);
+    }
+  });
+  it('低い方が過ぎれば 2.5 秒で高い方へ。もっと低い限りは待たせない', () => {
+    const l = new PlateLife();
+    drive(l, SHOAL, 1);
+    const r = drive(l, STORM, 4);
+    expect(r.map((x) => x.act)).toEqual([SHOAL.act, STORM.act]);
+    expect(r[0]!.s).toBeCloseTo(PLATE_LIFE.slowKeepS, 1);
+    drive(l, SHOAL, DT);
+    expect(l.act).toBe(SHOAL.act);
+  });
+  it('守るまで出す限り（浅瀬）は、ほかの知らせが行を取っても、超えている間は消えない', () => {
+    const l = new PlateLife();
+    drive(l, SHOAL, 2, false, 12);
+    const r = drive(l, NONE, 5, false, 12);
+    expect(r).toHaveLength(1);
+    expect([l.act, l.calm]).toEqual([SHOAL.act, false]);
+    expect(drive(l, NONE, 2).at(-1)!.act).toBe('');
+  });
+});

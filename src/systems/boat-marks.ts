@@ -9,7 +9,7 @@ import type { HudFrame } from '../assets/hud-atlas-build';
 import { REGISTRY_KEY_AIM, type AimView } from '../core/aim-view';
 import { HomeCall } from '../core/home-call';
 import type { HudTelemetry } from '../core/hud-telemetry';
-import { STEALTH_CLEAR, STEALTH_LIT, STEALTH_NEAR, STEALTH_SMOKE, TURN_ANY, TURN_LEFT, TURN_NONE, TURN_RIGHT, TURN_TO, stealthHot, type HudView } from '../core/hud-view';
+import { STEALTH_CLEAR, STEALTH_LIT, STEALTH_NEAR, STEALTH_SMOKE, TURN_ANY, TURN_LEFT, TURN_NONE, TURN_READY, TURN_RIGHT, TURN_TO, stealthHot, type HudView } from '../core/hud-view';
 import { HudLayer } from './hud-layer';
 import type { HudPen } from './hud-pen';
 import { TorpedoMarks } from './torpedo-marks';
@@ -185,7 +185,8 @@ export class BoatMarks {
 
   /** 曲がれ: 艇の両脇の太い矢印（どちらへでも・片側）か、その方位の矢印 */
   private turnMarks(p: HudPen, v: HudView, x: number, y: number, px: number): void {
-    const beat = 0.5 + 0.5 * Math.sin(this.t * 9);
+    const ready = v.turn === TURN_READY; // 投下を待つ間は、両側に薄く・動かない
+    const beat = ready ? 0.5 : 0.5 + 0.5 * Math.sin(this.t * 9);
     const r = (56 + 5 * beat) * px;
     if (v.turn === TURN_TO) {
       const d = v.turnDeg * D2R;
@@ -193,10 +194,10 @@ export class BoatMarks {
       return;
     }
     for (let s = -1; s <= 1; s += 2) {
-      if (v.turn !== TURN_ANY && v.turn !== (s < 0 ? TURN_LEFT : TURN_RIGHT)) continue;
+      if (!ready && v.turn !== TURN_ANY && v.turn !== (s < 0 ? TURN_LEFT : TURN_RIGHT)) continue;
       const deg = v.headingDeg + s * (58 + 8 * beat);
       const d = deg * D2R;
-      p.imgXY(this.turn, x + Math.sin(d) * r, y - Math.cos(d) * r, s * 1.05 * px, 1.05 * px, INK_AMBER, 1, deg);
+      p.imgXY(this.turn, x + Math.sin(d) * r, y - Math.cos(d) * r, s * 1.05 * px, 1.05 * px, INK_AMBER, ready ? 0.42 : 1, deg);
     }
   }
 

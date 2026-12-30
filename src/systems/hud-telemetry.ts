@@ -1,5 +1,6 @@
 // 戦闘の画面の値を書く（v0.13.20。core/hud-telemetry の HudTelemetry）: systems/mission-telemetry が最後に毎フレーム呼ぶ。世界は読むだけ・確保しない（覚えは作る時の 1 個）。
 import type { MagazineParams, MagazineState } from '../core/magazine';
+import { evacFlightLive } from '../core/evac-plan';
 import { bearingDeg, createHudTelemetry, type HudTelemetry } from '../core/hud-telemetry';
 import type { BoatTelemetry } from '../core/boat-telemetry';
 import { mpsToKt } from '../core/units';
@@ -38,8 +39,24 @@ export class HudTelemetryFeed {
     t.douse01 = b.onFire && b.extinguishHoldS > 0 ? Math.min(1, w.extinguishHeldS / b.extinguishHoldS) : 0;
     this.strikes.refresh(b);
     this.lookers(b);
+    this.bombs();
   }
 
+  /** 落ちてくる爆弾の狙いの点の方位（夜明けの空襲・夜の哨戒機・夜の水上機・jp_03 で操作中の隊を狙う編隊。海の上の輪と同じ点） */
+  private bombs(): void {
+    const { w, t } = this;
+    t.bombDeg = NaN;
+    if (w.dawn.strike) this.aimOf(w.dawn.strike.state.bombs);
+    if (w.patrol) this.aimOf(w.patrol.flight.state.bombs);
+    if (w.seaplane) this.aimOf(w.seaplane.state.ordnance.bombs);
+    const ev = w.evac;
+    if (ev) for (const f of ev.plan.flights) if (f.target === ev.sq.control && evacFlightLive(f)) this.aimOf(f.port.state.bombs);
+  }
+  private aimOf(bombs: readonly { readonly active: boolean; readonly aimX: number; readonly aimY: number }[]): void {
+    const { t } = this;
+    const { x, y } = this.w.boat.state;
+    for (let i = 0; i < bombs.length && Number.isNaN(t.bombDeg); i++) if (bombs[i]!.active) t.bombDeg = bearingDeg(bombs[i]!.aimX - x, bombs[i]!.aimY - y);
+  }
 
   /** 照らしている艦の方位と、見失うまでの残り */
   private lookers(b: BoatTelemetry): void {
