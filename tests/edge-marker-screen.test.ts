@@ -68,7 +68,7 @@ describe('写しはカメラの本当の真ん中から（v0.13.20）', () => {
     const edge = (px: number): number => -320 + px / 0.75; // 画面の真ん中から下へ px の所
     m.refresh(0, edge(355), true, cam);
     expect(m.visible).toBe(true); // 境（360）の 5 px 内: まだ残る
-    m.refresh(0, edge(340), true, cam);
+    m.refresh(0, edge(315), true, cam);
     expect(m.visible).toBe(false);
     m.refresh(0, edge(355), true, cam);
     expect(m.visible).toBe(false); // 内から戻る時は境まで出さない
