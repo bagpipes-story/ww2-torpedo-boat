@@ -1,9 +1,9 @@
 // 上の 1 行（v0.13.20）: 出来事と案内を、［任務］の行の下（その行の無い任務では、その場所）に 22 px で。板は無し＝字のうしろの柔らかい暗がりだけ。
-// 決め: 出たばかりの出来事は 1.5 秒は譲らない・知らせは 6 秒で消える・いつもの案内は 6 秒で薄くなって残る・赤い行（危ない事）は薄くしない。長い文は 2 段に、それでも長ければ縮める（字は捨てない）。
+// 決め: 出たばかりの出来事は 1.5 秒は譲らない・知らせは 6 秒で消える・いつもの案内は 6 秒で薄くなって残る・危ない事の行は薄くしない。長い文は 2 段に、それでも長ければ縮める（字は捨てない）。
 import type Phaser from 'phaser';
 import { DEPTH, GAME_WIDTH } from '../config/game-config';
 import { TOP_LINE } from '../config/hud-sea-config';
-import { TXT_AMBER, TXT_BLUE, TXT_GOLD, TXT_IVORY, TXT_RED, TXT_RIM, TXT_SOFT } from '../config/hud-ink-config';
+import { TXT_AMBER, TXT_BLUE, TXT_GOLD, TXT_IVORY, TXT_RIM, TXT_SOFT } from '../config/hud-ink-config';
 import { hudTextStyle } from '../config/ui-config';
 import type { HudFrame } from '../assets/hud-atlas-build';
 import type { HudDrawable } from '../systems/hud-layer';
@@ -80,7 +80,8 @@ export class InfoLine implements HudDrawable {
     this.kind = k;
     this.want = want;
     this.warns = isWarning(want);
-    const ink = tone === TONE_BAD ? TXT_RED : tone === TONE_GOOD ? TXT_GOLD : tone === TONE_HOME ? TXT_BLUE : tone === TONE_SLOW ? TXT_AMBER : k === LINE_EVENT ? TXT_IVORY : TXT_SOFT;
+    // 悪い知らせも琥珀: 赤く叫ぶのは自艇のそばの板・左上の札・舵輪だけ（殴り込みと同じ）
+    const ink = tone === TONE_BAD || tone === TONE_SLOW ? TXT_AMBER : tone === TONE_GOOD ? TXT_GOLD : tone === TONE_HOME ? TXT_BLUE : k === LINE_EVENT ? TXT_IVORY : TXT_SOFT;
     if (ink !== this.ink) this.text.setColor((this.ink = ink));
     this.tone = tone;
     const room = GAME_WIDTH - TOP_LINE.right - (this.cardRight + TOP_LINE.left);

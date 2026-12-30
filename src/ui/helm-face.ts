@@ -54,6 +54,8 @@ export class HelmFace implements HudDrawable {
   private ktSeen = 0;
   private steadyS = 0;
   private now01 = 0;
+  /** 赤い板か、速さの上限の赤い輪が出ている間 1（見つかり方の輪を細く引く＝赤く叫ぶのは一度に 1 つ） */
+  private calm01 = 0;
   /** 印（帰投・敵・機・レーダーの順＝大事な順）の方位・置いた半径（0 は出さない）・今の半径（なめらかに追う） */
   private readonly at = { deg: new Float64Array(4), r: new Float64Array(4), now: new Float64Array(4) };
 
@@ -71,6 +73,7 @@ export class HelmFace implements HudDrawable {
     this.steadyS = rate < NOW_STEADY ? this.steadyS + dt : 0;
     const ordered = v.order01 * (v.silentOn ? v.silentKt : v.maxKt);
     const want = !v.autoHelm && Math.abs(v.speedKt - ordered) > NOW_GAP_KT && this.steadyS < NOW_STEADY_S ? 1 : 0;
+    this.calm01 += ((v.plateRed || v.speedKt > v.limitKt ? 1 : 0) - this.calm01) * Math.min(1, dt * 6);
     this.now01 += (want - this.now01) * Math.min(1, dt * (want ? 9 : 4));
     this.placeAll(Math.min(1, dt * MARK_EASE));
   }
@@ -98,10 +101,11 @@ export class HelmFace implements HudDrawable {
     const s = v.stealth;
     if (stealthHot(s)) {
       const beat = 0.5 + 0.5 * Math.sin(this.t * 6);
+      const loud = 1 - 0.7 * this.calm01;
       const span = s === STEALTH_AIR ? 360 : 360 * Math.max(0.06, v.hold01); // 空からの目に「見失う秒」は無い
-      p.arc(DIAL_X, DIAL_Y, R, 20 + 16 * this.flash01, 0, 360, INK_RED, 0.2 + 0.1 * beat + 0.4 * this.flash01, undefined, true);
+      p.arc(DIAL_X, DIAL_Y, R, 20 + 16 * this.flash01, 0, 360, INK_RED, (0.2 + 0.1 * beat + 0.4 * this.flash01) * loud, undefined, true);
       if (span < 359) p.arc(DIAL_X, DIAL_Y, R, 2, span, 360, INK_RED, 0.3);
-      p.arc(DIAL_X, DIAL_Y, R, 4.8, 0, span, INK_RED, 1);
+      p.arc(DIAL_X, DIAL_Y, R, 4.8 - 1.8 * this.calm01, 0, span, INK_RED, 1 - 0.3 * this.calm01);
       if (s === STEALTH_LIT && !Number.isNaN(v.litDeg)) this.beam(p, v.litDeg, beat);
     } else if (s === STEALTH_NEAR) {
       p.arc(DIAL_X, DIAL_Y, R, 16, 0, 360, INK_AMBER, 0.2, undefined, true);

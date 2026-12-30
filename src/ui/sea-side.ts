@@ -79,6 +79,7 @@ export class SeaSide {
     }
     plate.update(d.act, d.why, d.red, sea, this.cardRight, Math.max(line.bottom, this.bannerBottom), arrowDeg(view), view.turn === TURN_ANY ? TURN_SPREAD : 0, dt);
     view.plateV = plate.shown && sea && !sea.pano ? (plate.midY < sea.boatY ? -1 : 1) : 0;
+    view.plateRed = plate.shown && d.red;
     if (sea) sea.n = n;
   }
 
