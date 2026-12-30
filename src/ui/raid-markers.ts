@@ -17,6 +17,9 @@ import { viewOffX, viewOffY } from './marker-view';
 import { isEn } from '../i18n/lang';
 import { RAID_MARK_EN } from '../i18n/en/raid';
 
+/** ［切替］で移る先でない隊の印の倍（7 つ並んでも静かに） */
+const OTHER_K = 0.8;
+
 /** 端の印の見方（scenes/raid-scene の RaidCamView）: 見越しの向き・論理ズーム・カメラの本当の中心 */
 export interface RaidMarkerCam {
   readonly headingDeg: number;
@@ -61,6 +64,7 @@ export class RaidMarkers {
     this.flag.runS = runS;
     this.flag.refresh(f.state.x - ox, f.state.y - oy, !f.sinking, c, undefined, true, ox - a.x, oy - a.y);
     const next = raidNextSquad(w, b.boarded);
+    for (let i = 0; i < this.squads.length; i++) this.squads[i]!.size = i === next ? 1 : OTHER_K;
     if (next >= 0) this.squad(next, ox, oy);
     for (let i = 0; i < this.squads.length; i++) if (i !== next) this.squad(i, ox, oy);
   }

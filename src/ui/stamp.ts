@@ -7,7 +7,7 @@ import { STAMP } from '../config/hud-sea-config';
 import { INK_GOLD, INK_IVORY, INK_RED } from '../config/hud-ink-config';
 import { TARGET_BARGE, TARGET_PT, type HudTelemetry } from '../core/hud-telemetry';
 import { seaX, seaY, type SeaView } from '../core/sea-view';
-import { SILHOUETTE } from '../assets/hud-atlas-stamps';
+import { SIL_OF } from '../assets/hud-silhouettes';
 import type { HudFrame } from '../assets/hud-atlas-build';
 import type { HudDrawable } from '../systems/hud-layer';
 import type { HudPen } from '../systems/hud-pen';
@@ -28,6 +28,7 @@ export class Stamp implements HudDrawable {
   private readonly names: readonly HudFrame[];
   private readonly ships: readonly HudFrame[];
   private readonly glow: HudFrame;
+  private readonly strike: HudFrame;
   private kind = -1;
   private target = 0;
   private n = 0;
@@ -49,8 +50,9 @@ export class Stamp implements HudDrawable {
 
   constructor(pen: HudPen, private readonly sea: () => SeaView | null) {
     this.words = [pen.frameOf('st-hit'), pen.frameOf('st-sunk'), pen.frameOf('st-kill')];
-    this.names = SILHOUETTE.slice(0, TARGET_PT).map((_, i) => pen.frameOf(`st-name${i}`)); // 小さい PT は名なし
-    this.ships = SILHOUETTE.map((s) => pen.frameOf(s));
+    this.names = Array.from({ length: TARGET_PT }, (_, i) => pen.frameOf(`st-name${i}`)); // 小さい PT は名なし
+    this.ships = Array.from({ length: TARGET_PT + 1 }, (_, i) => pen.frameOf(SIL_OF[i]!));
+    this.strike = pen.frameOf('strike');
     this.glow = pen.frameOf('glow');
   }
 
@@ -180,9 +182,10 @@ export class Stamp implements HudDrawable {
     const gap = name ? 8 : 0;
     const total = ship.w * kk + gap + (name ? name.w * kk : 0);
     const sx = x - total / 2 + (ship.w * kk) / 2;
-    p.img(ship, sx, yy, INK_GOLD, a, kk);
+    p.img(ship, sx, yy, INK_RED, a, kk); // 敵の赤い艦影に金の線＝左上の札の「沈める相手」と同じ印
     if (name) p.img(name, x + total / 2 - (name.w * kk) / 2, yy, INK_IVORY, a, kk);
     const q = Math.min(1, Math.max(0, (t - 0.28) / 0.18));
-    if (q > 0) p.line(sx - 34 * kk, yy + 13 * kk, sx + (-34 + 68 * q) * kk, yy + (13 - 26 * q) * kk, 5, INK_RED, a);
+    if (q >= 1) p.img(this.strike, sx, yy, INK_GOLD, a, kk);
+    else if (q > 0) p.line(sx - 37 * kk, yy + 11 * kk, sx + (-37 + 74 * q) * kk, yy + (11 - 24 * q) * kk, 4.6, INK_GOLD, a);
   }
 }

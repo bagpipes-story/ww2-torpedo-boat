@@ -83,16 +83,16 @@ export class CardTiles {
   private clock(p: HudPen, t: number): void {
     const { v, f, w } = this;
     const late = !v.clockPast && v.clockS <= 30;
-    const ink = v.clockHot ? INK_RED : v.clockPast || late ? INK_AMBER : INK_IVORY;
+    const ink = v.clockPast ? (v.clockHot ? INK_ORANGE : INK_AMBER) : late ? INK_AMBER : INK_IVORY; // 夜明けの後は日の出の色（赤は撃たれる・沈む時だけ）
     const cap = v.clockKind === CLOCK_RAID ? w.raid : v.clockKind === CLOCK_RESCUE ? w.rescue : w.dawn;
     const icon = v.clockKind === CLOCK_RAID ? f.plane : v.clockKind === CLOCK_RESCUE ? f.buoy : v.clockPast || v.clock01 > 0.8 ? f.sun : f.moon;
-    const soft = v.clockHot ? INK_RED : v.clockPast || v.clock01 > 0.8 ? INK_AMBER : INK_LUME;
+    const soft = v.clockHot ? INK_ORANGE : v.clockPast || v.clock01 > 0.8 ? INK_AMBER : INK_LUME;
     p.img(icon, XC + 8, CY - 1, soft, 0.95, 0.4);
     cardCap(p, cap, XC + 21, CY, soft === INK_LUME ? INK_LUME : soft, 0.72);
     const a = late || v.clockPast ? (v.clockS <= 10 && late ? 0.8 + 0.2 * Math.sin(t * 6) : 1) : this.clockB.a;
     const x = v.clockPast ? p.sign(NUM_M, '+', XC - 1, NY, ink, a) : XC;
     p.clock(NUM_L, v.clockS, x, NY, ink, a);
-    cardBar(p, XC, BY, BW, BH, v.clockPast ? 1 : 1 - v.clock01, v.clockHot ? INK_RED : soft === INK_LUME ? 0xa9c3cf : INK_AMBER, 0.9);
+    cardBar(p, XC, BY, BW, BH, v.clockPast ? 1 : 1 - v.clock01, soft === INK_LUME ? 0xa9c3cf : soft, 0.9);
   }
 
   /** 火災と機関の印（数の右）。火災は大きく脈打つ */

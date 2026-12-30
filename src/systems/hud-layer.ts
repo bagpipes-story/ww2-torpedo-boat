@@ -48,6 +48,10 @@ export class HudLayer {
       if (i >= 0) list.splice(i, 1);
     }
   }
+  /** 見せる・隠す（殴り込みの夜の終わりの画面） */
+  show(on: boolean): void {
+    this.image.setVisible(on);
+  }
   destroy(): void {
     this.parts.length = this.under.length = 0;
     this.image.destroy();

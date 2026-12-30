@@ -102,6 +102,12 @@ export class SeaSide {
     f.keep(f.boatX - own, f.boatY - own, f.boatX + own, f.boatY + own);
   }
 
+  /** 字（Text）を隠す（絵は層ごと隠れる） */
+  hide(): void {
+    this.line.hide();
+    this.plate.hide();
+  }
+
   destroy(): void {
     this.line.destroy();
     this.plate.destroy();

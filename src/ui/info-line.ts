@@ -111,6 +111,10 @@ export class InfoLine implements HudDrawable {
     p.imgXY(this.glow, this.text.x, this.text.y + this.h / 2, (w * 1.35 + 90) / this.glow.w, (this.rows * 58) / this.glow.h, 0x02060d, 0.5 * this.a);
   }
 
+  hide(): void {
+    this.text.setVisible(false);
+  }
+
   destroy(): void {
     this.text.destroy();
   }

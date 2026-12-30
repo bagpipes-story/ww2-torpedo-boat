@@ -1,7 +1,7 @@
 // 横から見た艦影（v0.13.20）: 左上の札の「沈める相手」・命中と撃沈の印。艦種ごとに見分けの付く形（駆逐艦・輸送船・戦艦・重巡・軽巡・水上機母艦・駆潜艇・大発）と、沈めた印の斜めの線。艦首は右・水線は下の辺。
 // 白で描き、色は掛ける（敵は赤・味方は青・沈めた後は灰に金の線）。原点は枠の真ん中・1 単位＝論理 1 px。Phaser に依らない（assets/hud-atlas-build が焼く）。
 import type { HudPart } from './hud-atlas-build';
-import { TARGET_BARGE, TARGET_BATTLESHIP, TARGET_DESTROYER, TARGET_FLAGSHIP, TARGET_HEAVY_CRUISER, TARGET_LIGHT_CRUISER, TARGET_TENDER, TARGET_TRANSPORT } from '../core/hud-telemetry';
+import { TARGET_BARGE, TARGET_BATTLESHIP, TARGET_DESTROYER, TARGET_FLAGSHIP, TARGET_HEAVY_CRUISER, TARGET_LIGHT_CRUISER, TARGET_PT, TARGET_TENDER, TARGET_TRANSPORT } from '../core/hud-telemetry';
 import type { Pen2D } from './hud-icons';
 
 /** 枠（論理 px） */
@@ -135,7 +135,7 @@ function strike(c: Pen2D): void {
 
 /** 相手の艦種（core/hud-telemetry の TARGET_*）→ 艦影の枠の名 */
 export const SIL_OF: Readonly<Record<number, string>> = {
-  [TARGET_DESTROYER]: 'silDD', [TARGET_TRANSPORT]: 'silAP', [TARGET_BATTLESHIP]: 'silBB', [TARGET_HEAVY_CRUISER]: 'silCA', [TARGET_LIGHT_CRUISER]: 'silCL', [TARGET_TENDER]: 'silAV', [TARGET_BARGE]: 'silBG', [TARGET_FLAGSHIP]: 'silBB',
+  [TARGET_DESTROYER]: 'silDD', [TARGET_TRANSPORT]: 'silAP', [TARGET_BATTLESHIP]: 'silBB', [TARGET_HEAVY_CRUISER]: 'silCA', [TARGET_LIGHT_CRUISER]: 'silCL', [TARGET_TENDER]: 'silAV', [TARGET_BARGE]: 'silBG', [TARGET_FLAGSHIP]: 'silBB', [TARGET_PT]: 'silBG',
 };
 const part = (name: string, draw: (c: Pen2D) => void): HudPart => ({ name, w: SIL_W, h: SIL_H, draw });
 export const silhouetteParts = (): HudPart[] => [

@@ -72,6 +72,8 @@ export class EdgeMarker implements HudDrawable {
   private highlight: { readonly tint: number; readonly text: string } | null = null;
   /** 距離を出す（殴り込みの隊は番号だけ） */
   showM = true;
+  /** 印の大きさの倍（乗り換え先でない隊は小さく静かに） */
+  size = 1;
   /** 走っている魚雷がこの艦に着くまでの秒（NaN は無し。画面の外の間は距離の代わりに金で） */
   runS = NaN;
 
@@ -118,7 +120,7 @@ export class EdgeMarker implements HudDrawable {
       this.visible = false;
       return;
     }
-    const k = this.loud ? LOUD_K : 1;
+    const k = this.loud ? LOUD_K : this.size;
     const digits = this.meters >= 1000 ? 4 : 3;
     const half = Math.max(PIN.half, this.showM ? (digits * 10.3 + 16) / 2 : 0) * k;
     const { host } = this;
@@ -164,25 +166,27 @@ export class EdgeMarker implements HudDrawable {
     const x = this.mx;
     const y = this.my;
     const ink = this.highlight ? this.highlight.tint : this.ink;
-    const k = loud ? LOUD_K : 1;
+    const k = loud ? LOUD_K : this.size;
+    if (this.size < 1) p.alpha *= 0.82;
     if (loud) p.img(f.glow, x, y, ink, 0.4 + 0.3 * Math.sin(this.host.t * 4.5), 1.4);
     const a = (this.deg * Math.PI) / 180;
     const R = 25 * k * this.arrowK;
     p.img(f.arrow, x + Math.sin(a) * R, y - Math.cos(a) * R, ink, 1, 0.78 * k * this.arrowK, this.deg);
     p.img(f.badge, x, y, ink, 1, k);
     const soft = ink === INK_RED ? 0xffa398 : ink;
-    if (this.num >= 0) p.num(NUM_M, this.num, x - p.numWidth(NUM_M, this.num) / 2, y, soft);
+    if (this.num >= 0) p.num(NUM_M, this.num, x - (p.numWidth(NUM_M, this.num) * k) / 2, y, soft, 1, k);
     else p.img(f.sign, x, y, soft, 1, 0.5 * k);
+    const ty = y + (this.pinned ? -33 : 30) * k; // 全景では物が真下にある＝数は上に
     if (!Number.isNaN(this.runS)) {
       const s = Math.max(1, Math.ceil(this.runS));
-      p.num(NUM_M, s, x - p.numWidth(NUM_M, s) / 2, y + 30 * k, INK_GOLD);
+      p.num(NUM_M, s, x - p.numWidth(NUM_M, s) / 2, ty, INK_GOLD);
       return;
     }
     if (!this.showM) return;
     const size = loud ? NUM_M : NUM_S;
     const w = p.numWidth(size, this.meters) + f.m.w * (loud ? 1 : 0.84);
-    const r = p.num(size, this.meters, x - w / 2, y + 30 * k, this.highlight ? INK_IVORY : soft);
-    p.img(f.m, r + f.m.w * 0.42, y + 30 * k + 2, soft, 0.85, loud ? 1 : 0.84);
+    const r = p.num(size, this.meters, x - w / 2, ty, this.highlight ? INK_IVORY : soft);
+    p.img(f.m, r + f.m.w * 0.42, ty + 2, soft, 0.85, loud ? 1 : 0.84);
   }
 
   /** 番号を替える（jp_03 の狙われた隊） */

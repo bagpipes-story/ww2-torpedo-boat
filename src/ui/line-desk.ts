@@ -6,7 +6,7 @@ import {
   MISSION_LANDING_THREAT, MISSION_NORMAL, MISSION_PATROL, MISSION_PATROL_ATTACK, MISSION_PATROL_PASS, MISSION_PLANE, MISSION_PLANE_ATTACK, MISSION_PT, MISSION_PT_CONTACT, MISSION_PT_GUN, MISSION_PT_PASS, MISSION_RECON, MISSION_RESCUE,
   MISSION_RESCUE_EVENT, MISSION_SHALLOWS, MISSION_STORM, MISSION_STORM_WARN, MISSION_STRIKE, MISSION_STRIKE_REST, MISSION_WAITING,
 } from './mission-mode';
-import { LINE_EVENT, LINE_GUIDE, LINE_INFO, LINE_NONE, TONE_BAD, TONE_GOOD, TONE_HOME, TONE_PLAIN } from './line-level';
+import { LINE_EVENT, LINE_GUIDE, LINE_INFO, LINE_NONE, TONE_BAD, TONE_GOOD, TONE_HOME, TONE_PLAIN, TONE_SLOW } from './line-level';
 import { actRank, bare, cutNote, isWarning, joinPieces, linePieces, textEm } from './line-split';
 
 /** 板の小さい 1 段の幅の限り（em。20 px の字で 520 px＝板の幅に入る倍へ少し縮む。16 px は下回らない） */
@@ -85,7 +85,7 @@ export function deskOf(i: DeskIn, o: DeskOut): void {
   if (mode === MISSION_STORM_WARN || mode === MISSION_ENGINE_FINAL || (now && mode === MISSION_PATROL_ATTACK)) o.holdS = SLOW_HOLD_S;
   o.line = joinPieces(rest);
   const bad = warn && (!order || rest.some(isWarning)); // 板へ全部を渡した行の残りだけは、危ない切れ端が無ければふつうの色
-  o.tone = mode === MISSION_CALL ? TONE_HOME : bad ? TONE_BAD : i.ink === INK_LINE_GOOD ? TONE_GOOD : i.ink === INK_LINE_OWN ? TONE_HOME : TONE_PLAIN;
+  o.tone = mode === MISSION_CALL ? TONE_HOME : bad ? TONE_BAD : i.ink === INK_LINE_GOOD ? TONE_GOOD : i.ink === INK_LINE_OWN ? TONE_HOME : rest.some(isWarning) ? TONE_SLOW : TONE_PLAIN; // 「沿岸砲！」などを含む案内は琥珀
   o.kind = o.line === '' ? LINE_NONE : INFO.has(mode) && !warn ? LINE_INFO : GUIDE.has(mode) ? LINE_GUIDE : LINE_EVENT;
 }
 

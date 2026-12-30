@@ -50,6 +50,8 @@ export class BattleHud {
   private readonly skills: SkillFaces;
   private readonly rings: RingFaces;
   private hot = false;
+  /** 引っ込めた（夜の終わりの画面が上に出ている） */
+  private closed = false;
 
   constructor(private readonly scene: Phaser.Scene, private readonly input: InputState, o: BattleHudOptions) {
     const layer = (this.layer = new HudLayer(scene, DEPTH.hud - 1));
@@ -78,6 +80,7 @@ export class BattleHud {
 
   /** 知らせと印（毎フレーム。update の後・場面の縁の印の refresh の前）: 机の答えを板と行へ、縁の印の避ける箱を並べる */
   tellSea(d: DeskAnswer, news: HudTelemetry | null, dt: number): void {
+    if (this.closed) return;
     const { sea } = this;
     const { spots } = this.pads;
     sea.cardRight = this.card.right;
@@ -89,6 +92,7 @@ export class BattleHud {
 
   /** 毎フレームの終わり（view を書いた後）: 時計と動き。dt は実秒 */
   update(dt: number): void {
+    if (this.closed) return;
     const { view } = this;
     view.silentOn = this.input.silentOn;
     view.order01 = this.stick.order01;
@@ -108,6 +112,15 @@ export class BattleHud {
       this.helm.flash01 = 1;
     }
     this.helm.flash01 = Math.max(0, this.helm.flash01 - dt * 1.6);
+  }
+
+  /** 計器と盤と海の側を引っ込める（殴り込みの夜の終わり。押しかけは取り消す。海の上の印も view が無くなれば出ない） */
+  close(): void {
+    for (const c of [this.stick, this.pads, this.toggles]) c.cancel();
+    this.closed = true;
+    this.layer.show(false);
+    this.sea.hide();
+    this.scene.registry.remove(REGISTRY_KEY_HUD_VIEW);
   }
 
   /** 道具（scripts/headless と画面写し）が読む: 操作の場所 */

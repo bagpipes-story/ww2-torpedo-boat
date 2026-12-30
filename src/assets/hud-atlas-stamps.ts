@@ -1,4 +1,4 @@
-// 命中と撃沈の印と、海の上の山形の絵（v0.13.20。HUD の 1 枚の絵に入る）: 斜めの太い金の字（命中＝明るい金・撃沈＝大きく、下へ赤みの橙）・相手の艦の横から見た影・名。原点は枠の真ん中・1 単位＝論理 1 px。
+// 命中と撃沈の印と、海の上の山形の絵（v0.13.20。HUD の 1 枚の絵に入る）: 斜めの太い金の字（命中＝明るい金・撃沈＝大きく、下へ赤みの橙）・相手の名（艦影は assets/hud-silhouettes＝左上の札と同じ絵）。原点は枠の真ん中・1 単位＝論理 1 px。
 // 字は端末の太いゴシック（外のフォントは使わない）。名は印のたびに Text を描き直さないよう、相手の種類ぶん（8 つ）を焼いておく。
 import { pick } from '../i18n/lang';
 import { STAMP_EN } from '../i18n/en/stamp';
@@ -63,34 +63,6 @@ function nameOf(i: number, text: string): HudPart {
   };
 }
 
-/** 横から見た艦の影（甲板の線の下の船体と、上の物の多角形）。白＝色は掛ける */
-type Poly = readonly number[];
-const HULL: Poly = [-30, 3, 30, 0, 25, 11, -26, 11];
-const DD: readonly Poly[] = [HULL, [3, 2, 3, -5, 7, -5, 8, -13, 10, -13, 11.6, -4, 14, 2], [-5, 3, -4.4, -6, 0, -6, 0, 2.6], [-14, 3, -13.4, -5, -9, -5, -9, 2.8], [17, 1.6, 17, -2, 24, -2.6, 24, 1.4], [-25, 3, -25, -1, -18, -1.2, -18, 3]];
-const AP: readonly Poly[] = [HULL, [-26, 3, -26, -3, -10, -3, -10, 3], [-10, 3, -10, -7, 8, -7, 8, 2.4], [-4, -7, -3.2, -14, 2, -14, 2, -7], [13, 1.8, 13, -11, 15.4, -11, 15.4, 1.8], [-20, -2, -20, -12, -17.8, -12, -17.8, -2]];
-const BB: readonly Poly[] = [HULL, [-5, 2.6, -4, -11, 0, -15, 4, -15, 6.6, -9, 9, 2.6], [-13, 2.8, -13, -8, -8, -8, -8, 2.6], [10, 2, 10, -4.4, 18, -4.4, 25, -6, 25, -4, 18, -0.8, 18, 1.8], [-15, 3, -15, -4, -22, -4, -28, -5.6, -28, -3.6, -22, -0.6, -22, 3]];
-const BARGE: readonly Poly[] = [[-22, 0, 22, -2, 22, 5, 17, 10, -20, 10], [-18, 1, -18, -8, -8, -8, -8, 1]];
-/** 艦の影の鍵（TARGET_* → 絵） */
-export const SILHOUETTE: readonly string[] = ['sil-dd', 'sil-ap', 'sil-bb', 'sil-ca', 'sil-ca', 'sil-ap', 'sil-barge', 'sil-bb', 'sil-barge'];
-function silhouette(name: string, polys: readonly Poly[]): HudPart {
-  return {
-    name, w: 70, h: 36,
-    draw: (c: Pen2D) => {
-      c.shadowColor = 'rgba(0,3,10,0.85)';
-      c.shadowBlur = 3;
-      c.fillStyle = '#fff';
-      c.beginPath();
-      for (const p of polys) {
-        c.moveTo(p[0]!, p[1]!);
-        for (let i = 2; i < p.length; i += 2) c.lineTo(p[i]!, p[i + 1]!);
-        c.closePath();
-      }
-      c.fill('nonzero');
-    },
-  };
-}
-const CA: readonly Poly[] = [HULL, [0, 2.6, 1, -8, 4, -12, 7, -12, 9.4, -5, 12, 2.4], [-9, 2.8, -8, -7, -4, -7, -4, 2.6], [14, 2, 14, -3.4, 21, -3.8, 27, -4.6, 27, -3, 21, -0.6, 21, 1.6], [-13, 3, -13, -3, -20, -3, -26, -4.2, -26, -2.6, -20, 0, -20, 3]];
-
 /** 上へ向く山形（帰る段と「その方位へ」） */
 function chev(c: Pen2D): void {
   c.shadowColor = 'rgba(0,3,10,0.9)';
@@ -108,6 +80,5 @@ export function hudStampParts(): HudPart[] {
     word('st-hit', pick(STAMP_HIT_JA, STAMP_EN.hit), 62, false), word('st-sunk', pick(STAMP_SUNK_JA, STAMP_EN.sunk), 78, true), word('st-kill', pick(STAMP_KILL_JA, STAMP_EN.kill), 42, false),
     ...names.map((s, i) => nameOf(i, s)),
     { name: 'chev', w: 40, h: 34, draw: chev },
-    silhouette('sil-dd', DD), silhouette('sil-ap', AP), silhouette('sil-bb', BB), silhouette('sil-ca', CA), silhouette('sil-barge', BARGE),
   ];
 }

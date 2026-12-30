@@ -1,13 +1,13 @@
 // 左上の艇の札（v0.13.20。ui/boat-card*）の置き方と日本語の語。一時停止の画面の「今の状態」の升（config/pause-config の PAUSE_CELL）と同じ字の大きさ・同じ帯・同じ色＝止めても数が跳ばない。
 // 上の段＝主役（見つかり方と速さ。大きい字）、下の段＝残り（時計・HP・燃料）、右の列＝その任務の相手（沈める艦影・護衛 n/N・機関の熱・揚陸）。何も import しない。
 /** 札: 左上・幅・高さ。rowB は下の段の上端、colW は右の列の幅（ある任務だけ） */
-export const CARD = { x: 20, y: 14, w: 330, h: 130, rowB: 76, colW: 88 } as const;
+export const CARD = { x: 20, y: 12, w: 330, h: 137, rowB: 77, colW: 88 } as const;
 /** 上の段: 目の真ん中・字の左端・見つかり方と速さの境・速さの字の左端・題と数の真ん中の高さ・見失われる帯 */
-export const HERO = { eyeX: 49, eyeY: 45, x: 81, split: 218, speedX: 232, capY: 26.5, numY: 55, barY: 70.8, barW: 126, barH: 3.6, rainX: 206 } as const;
+export const HERO = { eyeX: 49, eyeY: 44, x: 81, split: 218, speedX: 232, capY: 26.5, numY: 56.5, barY: 72.2, barW: 126, barH: 3.6, rainX: 206 } as const;
 /** 下の段の升: 字の左端 3 つ・題と数の真ん中の高さ・帯（上端・幅・高さ）・火災と機関の印（左端から） */
-export const TILE = { x: [32, 142, 252], capY: 87.5, numY: 111.5, barY: 126.5, barW: 88, barH: 5, signX: 79, sign2X: 55 } as const;
+export const TILE = { x: [32, 142, 252], capY: 89.5, numY: 114, barY: 129.5, barW: 88, barH: 5, signX: 79, sign2X: 55 } as const;
 /** 右の列: 字の左端と真ん中・艦影の真ん中の高さ（数の時） */
-export const SIDE = { x: 361, w: 68, cx: 394, topY: 47 } as const;
+export const SIDE = { x: 361, w: 68, cx: 394, topY: 46 } as const;
 /** 史実・カスタムの小さい札（札の下の縁に付く） */
 export const CARD_BADGE = { x: 32, h: 20 } as const;
 /** ふだんの数の濃さ・変わってから明るい秒・見つかってから赤く塗る秒と引く秒 */

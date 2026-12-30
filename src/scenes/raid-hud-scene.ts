@@ -144,6 +144,7 @@ export class RaidHudScene extends Phaser.Scene {
   /** 夜の終わりの板（決着から RAID_END_PANEL_DELAY_MS 後に 1 回だけ作る。v0.10.1 S1b から結果の画面＝面の進みの行と「編成へ」「もう一度」「次の面へ」）。端の印は隠す */
   private openEndPanel(): void {
     const b = this.battle;
+    this.hud!.close(); // 計器は引っ込める（結果の画面と終わった戦闘だけを見せる）
     this.endPanel = new RaidEndPanel(this, b.w, this.stageNameJa, b.endNote, b.storeNote, {
       menu: () => (b.request = RAID_REQ_MENU),
       retry: () => (b.request = RAID_REQ_RETRY),

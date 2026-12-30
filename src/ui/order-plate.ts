@@ -159,6 +159,11 @@ export class OrderPlate implements HudDrawable {
     p.plate(f.edge, x, y, w, h, ink, 0.72 + 0.28 * beat);
   }
 
+  hide(): void {
+    this.act.setVisible(false);
+    this.why.setVisible(false);
+  }
+
   destroy(): void {
     this.act.destroy();
     this.why.destroy();

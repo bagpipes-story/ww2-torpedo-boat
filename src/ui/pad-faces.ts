@@ -97,6 +97,8 @@ export class WeaponFaces implements HudDrawable {
     const s = aiming ? panel.torpedo!.heldS : 0;
     const max = Math.min(4, v.aboard);
     const R = TUBE.r + TUBE.bloom * press;
+    const half = ((n - 1) / 2) * TUBE.stepDeg + TUBE.half + 3;
+    p.arc(x, y, R, TUBE.w + 7, TUBE.midDeg - half, TUBE.midDeg + half, 0x040a14, 0.62); // 管の座: 明るい海や海の上の字の上でも筒が読める
     for (let i = 0; i < n; i++) {
       const deg = TUBE.midDeg + (i - (n - 1) / 2) * TUBE.stepDeg;
       const tx = x + Math.sin(deg * D2R) * R;
@@ -185,6 +187,7 @@ export class WeaponFaces implements HudDrawable {
     const x0 = x - PAD_FAN.w / 2;
     const y0 = y - PAD_FAN.h / 2;
     if (b.press01 > 0.01) p.plate(plate, x0 - 4, y0 - 4, PAD_FAN.w + 8, PAD_FAN.h + 8, INK_LUME, 0.9 * b.press01);
+    p.bar(x0 + 3, y0 + 3, PAD_FAN.w - 6, PAD_FAN.h - 6, 0x050d1a, 0.7); // 海の上の名（壕の札）が透けて重ならない
     p.plate(plate, x0, y0, PAD_FAN.w, PAD_FAN.h, INK_WHITE, 1);
     const i = this.panel.has.fan!.index;
     for (let j = 0; j < 3; j++) {
