@@ -201,10 +201,12 @@ export class SkillFaces implements HudDrawable {
     p.img(this.pad, x, y, INK_WHITE, 1, k);
     p.img(this.icons.switch, x, cy, INK_BLUE, 1, k);
     if (n === SWITCH_AUTO) p.img(this.autoIcon, x, cy, INK_IVORY, 1, k);
-    else p.num(NUM_M, n + 1, x - p.numWidth(NUM_M, n + 1) / 2, cy, INK_IVORY);
+    else p.num(NUM_M, n + 1, x - (p.numWidth(NUM_M, n + 1) * SWAP_NUM_K) / 2, cy, INK_IVORY, 1, SWAP_NUM_K);
     p.img(n === SWITCH_AUTO ? this.autoWord : this.words.switch, x, y + WY * k, INK_IVORY, 1, k);
   }
 }
 
+/** 次の隊の番号の大きさ（矢印の輪の中いっぱい） */
+const SWAP_NUM_K = 1.18;
 /** 冷えている盤の面の色 */
 const ASLEEP_TINT = 0xa9b6c0;

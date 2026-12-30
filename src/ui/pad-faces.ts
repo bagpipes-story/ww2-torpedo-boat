@@ -58,7 +58,7 @@ export class WeaponFaces implements HudDrawable {
     const k = 1 - 0.045 * press;
     const gold = live ? panel.cues.gold01 : 0;
     const { icon, word } = PAD_COMPOSE.torpedo;
-    if (press > 0.01) p.arc(x, y, TUBE.r + 2, 34, 0, 360, live ? INK_GOLD : INK_DIM, 0.34 * press, undefined, true); // 親指の外の光
+    if (press > 0.01) this.drawHalo(p, x, y, press, live);
     if (gold > 0) p.img(f.glow, x, y, INK_GOLD, 0.62 * gold, 2.5);
     if (empty) p.img(f.pad56, x, y, INK_WHITE, 0.86, (PAD_TORPEDO.r / PAD_GUN.r) * k);
     else p.img(f.pad64, x, y, live ? INK_WHITE : ASLEEP, 1, k);
@@ -76,6 +76,15 @@ export class WeaponFaces implements HudDrawable {
       if (fl > 0) p.arc(x, y, PAD_TORPEDO.r + 4 + 34 * (1 - fl), 10 * fl + 2, 0, 360, INK_GOLD, 0.75 * fl, undefined, true); // 合った瞬間に 1 回だけ広がる輪
     }
     this.drawTubes(p, x, y, live, press);
+  }
+
+  /** 押している間の親指の外の光: 発射管の弧の残りの円を、細い線と柔らかい光がつなぐ */
+  private drawHalo(p: HudPen, x: number, y: number, press: number, live: boolean): void {
+    const half = (this.v.tubes * TUBE.stepDeg) / 2 + 2;
+    const R = TUBE.r + TUBE.bloom * press;
+    const ink = live ? INK_GOLD : INK_LUME;
+    p.arc(x, y, R, 24, 0, 360, ink, 0.2 * press, undefined, true);
+    p.arc(x, y, R, 3, TUBE.midDeg + half, TUBE.midDeg + 360 - half, ink, (live ? 0.85 : 0.5) * press);
   }
 
   /** 発射管の弧: 下の端から撃つ。撃つ管は白・次の管は満ちていく */
