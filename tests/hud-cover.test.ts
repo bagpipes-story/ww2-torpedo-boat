@@ -24,6 +24,14 @@ describe('ui/hud-cover', () => {
     expect(hudCover(W - 110, 390, W - 30, 420, W, R)).toBeGreaterThan(0.9);
     expect(hudCover(360, 40, 430, 70, W, { ...R, cardRight: 350 })).toBe(0);
   });
+  it('上の 2 行の字の下に入った海の字（帰投地点など）も掛かる。行の無い時・字の横は空いている', () => {
+    const W = 1304;
+    const rows = [{ x0: 440, x1: 860, y: 46 }, { x0: 560, x1: 740, y: 78 }] as const;
+    expect(hudCover(600, 44, 700, 70, W, { ...R, rows })).toBe(1);
+    expect(hudCover(760, 50, 860, 76, W, { ...R, rows })).toBe(0);
+    expect(hudCover(600, 44, 700, 70, W, { ...R, rows: [rows[0], { ...rows[1], y: 0 }] })).toBeLessThan(0.4);
+    expect(hudCover(600, 44, 700, 70, W, R)).toBe(0);
+  });
   it('隠す境は 8%・戻す境は 3%', () => expect(HUD_COVER).toEqual({ hide: 0.08, show: 0.03 }));
   it('横へ滑る: 掛からなければ 0・掛かれば近い側へちょうど抜ける所まで・今の側をひいき・自分の幅では抜けなければ NaN', () => {
     const W = 1304;

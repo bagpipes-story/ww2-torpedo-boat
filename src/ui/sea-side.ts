@@ -12,6 +12,7 @@ import { STAMP_EN } from '../i18n/en/stamp';
 import { pick } from '../i18n/lang';
 import type { HudLayer } from '../systems/hud-layer';
 import { seaViewOf } from '../systems/sea-watch';
+import type { HudRow } from './hud-cover';
 import { InfoLine } from './info-line';
 import { LINE_NONE } from './line-level';
 import { MarkerField } from './marker-field';
@@ -50,6 +51,8 @@ export class SeaSide {
   /** ［任務］の行の真ん中と半分の幅（無ければ 0） */
   taskX = 0;
   taskHalfW = 0;
+  /** 上の 2 行の字の箱（［任務］・知らせ）。海の上の字が下に入ったら出さない（ui/hud-cover） */
+  readonly rows: [HudRow, HudRow] = [{ x0: 0, x1: 0, y: 0 }, { x0: 0, x1: 0, y: 0 }];
   /** 上の大きい見出し（夜明けの帯。ui/dawn-banner）の下端（出ていなければ 0）と半分の幅 */
   bannerBottom = 0;
   bannerHalfW = 0;
@@ -103,7 +106,13 @@ export class SeaSide {
     f.reshape(this.cardRight, this.columnTop);
     const sea = seaViewOf(this.scene);
     f.begin(sea);
-    const { line, plate, stamp } = this;
+    const { line, plate, stamp, rows } = this;
+    rows[0].x0 = this.taskX - this.taskHalfW;
+    rows[0].x1 = this.taskX + this.taskHalfW;
+    rows[0].y = this.taskHalfW > 0 ? 46 : 0;
+    rows[1].x0 = line.left;
+    rows[1].x1 = line.right;
+    rows[1].y = line.shown ? line.bottom : 0;
     if (line.shown) f.keep(line.left - LINE_AIR, 0, line.right + LINE_AIR, line.bottom + 4);
     if (this.taskHalfW > 0) f.keep(this.taskX - this.taskHalfW, 0, this.taskX + this.taskHalfW, 46);
     if (this.bannerBottom > 0) f.keep(W / 2 - this.bannerHalfW, 130, W / 2 + this.bannerHalfW, this.bannerBottom);

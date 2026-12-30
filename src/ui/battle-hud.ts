@@ -80,11 +80,11 @@ export class BattleHud {
     this.pads = new PadPanel(scene, input, o.has, o.spread, this.view, o.onEmpty);
     this.pads.aim.goodM = o.goodM ?? 0;
     this.pads.takeOver = () => this.takeHelm();
-    this.room = { cardRight: this.card.right, skills: this.pads.spots.map((s) => s.y), torpedo: o.has.torpedo, gun: o.has.gun, fan: o.has.fan !== null };
-    scene.registry.set(REGISTRY_KEY_HUD_ROOM, this.room);
     this.weapons = layer.add(new WeaponFaces(pen, this.view, this.pads, o.spread));
     this.skills = layer.add(new SkillFaces(pen, this.view, this.pads, input));
     this.sea = new SeaSide(scene, layer, this.view);
+    this.room = { cardRight: this.card.right, skills: this.pads.spots.map((s) => s.y), torpedo: o.has.torpedo, gun: o.has.gun, fan: o.has.fan !== null, rows: this.sea.rows };
+    scene.registry.set(REGISTRY_KEY_HUD_ROOM, this.room);
     this.host = { layer, field: this.sea.field, goHome: false, t: 0 };
     setMarkerHost(scene, this.host);
     this.toggles = new ControlToggleButtons(scene, input, this.rings, () => this.stick.holdOrder());

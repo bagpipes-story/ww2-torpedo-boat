@@ -1,4 +1,4 @@
-// 海の上の字（壕・礁・砲台の名など）が HUD の下に入ったか（v0.13.20。純粋。tests/hud-cover）: 字の箱のうち、札・一時停止と 4 つの丸・舵輪・技能の丸・兵装の下になる割合。
+// 海の上の字（壕・礁・砲台の名など）が HUD の下に入ったか（v0.13.20。純粋。tests/hud-cover）: 字の箱のうち、札・上の行の字・一時停止と 4 つの丸・舵輪・技能の丸・兵装の下になる割合。
 // 掛かった字は、盤の透けた所から切れ端が見えて読めない（「…の壕 空き 3/3」）＝その間は出さない（systems/view-labels）。箱の中の点を並べて数える＝丸の角の外は掛かったとしない。
 import { CONTROL_TOGGLES, CONTROL_TOGGLE_PAUSE_R, CONTROL_TOGGLE_PAUSE_X, CONTROL_TOGGLE_PAUSE_Y, CONTROL_TOGGLE_R, controlToggleRing } from '../config/control-toggle-config';
 import { DIAL_STATE_R, DIAL_X, DIAL_Y, PAD_FAN, PAD_GUN, PAD_SKILL, PAD_TORPEDO } from '../config/hud-dial-config';
@@ -13,7 +13,10 @@ export interface HudRoom {
   readonly torpedo: boolean;
   readonly gun: boolean;
   readonly fan: boolean;
+  /** ［任務］の行と、その下の知らせ: 左右の端と下の端（無ければ y が 0。省けば無し） */
+  readonly rows?: readonly [HudRow, HudRow];
 }
+export interface HudRow { x0: number; x1: number; y: number }
 export const REGISTRY_KEY_HUD_ROOM = 'hudRoom';
 /** まだ HUD が無い時 */
 export const HUD_ROOM_FULL: HudRoom = { cardRight: KEEP.card.x1, skills: [404, 304, 204, 104], torpedo: true, gun: true, fan: true };
@@ -25,6 +28,7 @@ const inside = (x: number, y: number, cx: number, cy: number, r: number): boolea
 
 /** 点 (x, y) が HUD の物の下か */
 export function underHud(x: number, y: number, W: number, h: HudRoom): boolean {
+  if (h.rows) for (let i = 0; i < 2; i++) if (y < h.rows[i]!.y && x > h.rows[i]!.x0 && x < h.rows[i]!.x1) return true;
   if (x < W / 2) {
     if (x <= h.cardRight && y <= KEEP.card.y1) return true;
     if (inside(x, y, DIAL_X, DIAL_Y, DIAL_STATE_R + EDGE)) return true;
