@@ -1,5 +1,5 @@
-// v0.6.11 S5（spec-v0611-r2 §9・§10.4・r2 L6・L8・L13）: ［切替］のボタンとキー・端の印・左上の乗員の「-N」・帰投の輪（ソースの pin と config/hud-layout-config の値）。
-// ［切替］は右端の縦一列の識別の段（y 404）に jp_03 だけ（SKILL_ORDER は変えない＝ほかの任務の置き方は 1 px も変わらない）、字は並びの次の隊「切替」「第4隊」の 2 行（v0.6.11 S8。S5〜S7 は「切替 4」）、移る先が無い・決着の後は灰色の「切替」。
+// v0.6.11 S5（spec-v0611-r2 §9・§10.4・r2 L6・L8・L13）: ［切替］のボタンとキー・端の印・左上の乗員の「-N」・帰投の輪（ソースの pin と config/hud-pad-config の値）。
+// ［切替］は技能の列に jp_03 と殴り込みだけ（列は無い技能の段を詰める。置き方は tests/hud-pads）。盤の中は並びの次の隊の番号、移る先が無い・決着の後は沈んだ姿。
 // ボタンの押下とキー（Tab）は InputState.switchTap を立てるだけ（世界が消費する。世界と模擬の突き合わせの world-vs-sim はこのボタンを押して入れる）。
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -15,7 +15,7 @@ import { miniWorld } from './evac-world-kit';
 const strip = (code: string): string => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
 const src = (p: string): string => strip(readFileSync(p, 'utf8'));
 
-describe('置き方（config/hud-layout-config）', () => {
+describe('［切替］の出る任務', () => {
   it('evac の任務は jp_03 だけ（遊べる 8 任務と jp_03 の世界）。jp_03 の艇は煙幕なし・味方機なし＝識別の段は空き（V-E11）', () => {
     const ids = [...playableMissionIds(gameData, 'us_pt'), ...playableMissionIds(gameData, 'jp_hard'), 'jp_03'];
     for (const id of ids)

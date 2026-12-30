@@ -18,7 +18,7 @@ import { markerHostOf, type MarkerHost } from './marker-host';
 import { viewIsPano, viewOffX, viewOffY, type MarkerCam } from './marker-view';
 
 /** 印の形（assets/hud-icons-signs の名）。色は形でなく ink で */
-export type MarkerSign = 'ship' | 'boat' | 'plane' | 'home' | 'battery' | 'radar' | 'buoy' | 'star' | 'cave' | 'relay' | 'coast' | 'wake';
+type MarkerSign = 'ship' | 'boat' | 'plane' | 'home' | 'battery' | 'radar' | 'buoy' | 'star' | 'cave' | 'relay' | 'coast';
 
 export interface EdgeMarkerOptions {
   /** 印の種類（色と形の既定: 赤い三角＝艦・青＝家・砂＝岸） */

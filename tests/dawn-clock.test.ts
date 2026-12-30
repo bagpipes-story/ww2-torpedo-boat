@@ -1,7 +1,6 @@
-// v0.6.2 実機 1 回目の HUD と夜の長さ: 左上 2 段目の夜明けの時計（ui/dawn-clock が使う ui/dawn-lines の clockJa・clockKey・clockColor）、
-// 上中央の 2 行目が時計を避ける倍率（lineFitScale）、夜明けに岸へ逃げる大発の空襲の行の後ろ（bargeHideTagJa・bargeHideTagKey）、
+// v0.6.2 実機 1 回目の HUD と夜の長さ: 左上の札の夜明けの時計（秒が替わる時だけ替わる鍵＝ui/dawn-lines の clockKey。置き場は tests/hud-card）、
+// 上中央の 2 行目の一番長い文が 2 段で 16 px 以上に収まること、夜明けに岸へ逃げる大発の空襲の行の後ろ（bargeHideTagJa・bargeHideTagKey）、
 // us_01 180 秒・us_03 160 秒（「夜明けまでの時間を 40 秒縮めて」）と、それに掛かる「帰投せよ」の呼びかけ。
-// ui-config・game-config は DOM を読むので、HUD の位置は tests/dawn-lines と同じく数で書く（HUD_MARGIN 24・HUD_DEBUG_LINE_HEIGHT 26・HP_BAR_OFFSET_Y 58）。
 import { describe, expect, it } from 'vitest';
 import { playableMissionIds } from '../src/config/campaign-data';
 import { gameData } from '../src/config/game-data';
@@ -83,15 +82,13 @@ function textWidthPx(s: string, px: number): number {
   return w;
 }
 
-const HUD_MARGIN = 24;
-const ROW2_Y = HUD_MARGIN + 18 + 8; // HUD_MARGIN + HUD_DEBUG_LINE_HEIGHT（FPS の文字 18 px + 8）
 const LINE2_PX = 22; // HUD_FONT_MISSION_PX
 /** 空襲の行の上限（tests/dawn-lines: 論理幅 1280 から左右の HUD_MARGIN と右上の丸ボタンの列）（上限は v0.6.7 の右上の丸ボタンの列から。v0.6.8 実機 1 回目から右端はまた縦一列の技能（R44。いちばん上の煙幕は y 24〜112・x W − 112〜W − 24）で、1280 の幅でこの上限の右端 1,160 はその左端 1,168 の左＝上限はそのまま効く） */
 const STRIKE_LINE_MAX_PX = 1280 - 2 * (24 + 96);
 /** us_03 の夜明けの後（敵の制空下・空襲あり。最初の波は西から） */
 const US03: Partial<DawnTelemetry> = { reached: true, caughtOutside: true, air: DAWN_AIR_ENEMY, strikeEnabled: true, count: 4, fromJa: '西', ships: 'hide' };
 
-describe('左上 2 段目の夜明けの時計（ui/dawn-clock。v0.6.2 実機 1 回目）', () => {
+describe('左上の札の夜明けの時計（v0.6.2 実機 1 回目）', () => {
   it('出発時は「夜明けまで N 秒」（us_01 180・us_03 160）、夜明けの後は「夜明け後 N 秒」。キーは表示の秒が変わるときだけ変わる', () => {
     // 1 秒ずつ進めると 1 秒に 1 回だけキーが変わる（＝setText は 1 秒に 1 回）
     let changes = 0;
@@ -105,18 +102,10 @@ describe('左上 2 段目の夜明けの時計（ui/dawn-clock。v0.6.2 実機 1
     }
     expect(changes).toBe(10 + 11); // 夜明けまで 10〜1、夜明け後 0〜10
   });
-  it('大きさと位置: FPS（18 px）と同じか少し大きい。いちばん長い文は HUD_CLOCK_MAX_W_PX に収まり、FPS の行（［史実］）と HP の行（y 82）にかからない', () => {
-    // 縦: FPS の行（y 24、18 px、行の高さは文字の約 1.2 倍）の下端 < 時計の上端 < 時計の下端 < HP の行（HUD_MARGIN + HP_BAR_OFFSET_Y 58）
-    expect(HUD_MARGIN + 18 * 1.2).toBeLessThan(ROW2_Y);
-    // ?debug の描画サイズの行（ui/debug-hud の SIZE_TEXT_Y = 燃料計の下端 166 + 8 = 174、18 px）は一時停止ボタンの上端 234 より上
-    const sizeY = HUD_MARGIN + 102 + 18 + 8 + 10 / 2 + 18 / 2 + 8;
-    expect(sizeY).toBe(174);
-    expect(sizeY + 18 * 1.2).toBeLessThan(270 - 48 * 0.75);
-  });
 });
 
-describe('上中央の 2 行目が時計を避ける（lineFitScale）', () => {
-  it('いちばん長い空襲の行（僚艇の被弾・浅瀬、us_03 の大発 岸へ・浅瀬）: 論理幅 1280 では縮めて左端が時計の右（隙間込み）より右、iPhone の幅 1,560 では縮めない', () => {
+describe('上中央の 2 行目が札と技能の列の間に収まる', () => {
+  it('いちばん長い空襲の行（僚艇の被弾・浅瀬、us_03 の大発 岸へ・浅瀬）: 一番狭い論理幅 1280 でも、2 段に分けて 16 px 以上', () => {
     const vip: Partial<BoatTelemetry> = { escortEnabled: true, escortHp: 90, escortHpMax: 90, shallowState: SHALLOW_APPROACHING, shallowAheadM: 940 };
     // us_03 は沿岸砲の射界の中（レビュー: 夜明けの 2 群目は沿岸砲の射界の近く）も。大発の後ろ書きがある間は沿岸砲を出さない、無ければ出す
     const hunts: Partial<BoatTelemetry>[] = [false, true].flatMap((battery) => [false, true].map((alerted) => ({ gunMission: true, shallowState: SHALLOW_APPROACHING, shallowAheadM: 940, batteryInArc: battery, batteryAlerted: alerted })));

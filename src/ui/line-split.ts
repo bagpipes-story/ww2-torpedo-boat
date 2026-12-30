@@ -54,7 +54,7 @@ export function textEm(s: string): number {
   return w;
 }
 export const SEP_JA = ' ・ ';
-export const SEP_EN = ' · ';
+const SEP_EN = ' · ';
 /** 切れ端をつなぐ（日本語の字があれば「 ・ 」） */
 export function joinPieces(p: readonly string[]): string {
   const sep = p.some((s) => /[\u3040-\u9fff]/.test(s)) ? SEP_JA : SEP_EN;

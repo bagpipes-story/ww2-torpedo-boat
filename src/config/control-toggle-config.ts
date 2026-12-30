@@ -12,7 +12,7 @@ export const CONTROL_TOGGLE_LONG_MS = 500;
 
 export type ControlToggleKind = 'zoom' | 'silent' | 'fast' | 'pano';
 
-/** 一時停止（ui-config の PAUSE_BUTTON_X・PAUSE_BUTTON_Y・R48 × 2/3。tests/hud-layout が照らし合わせる）と、その当たりの円の半径（丸より少し大きい。v0.13.18 で丸だけ 36 → 32） */
+/** 一時停止（ui-config の PAUSE_BUTTON_X・PAUSE_BUTTON_Y・R48 × 2/3。tests/control-toggle-layout が照らし合わせる）と、その当たりの円の半径（丸より少し大きい。v0.13.18 で丸だけ 36 → 32） */
 export const CONTROL_TOGGLE_PAUSE_X = 56;
 export const CONTROL_TOGGLE_PAUSE_Y = 297;
 export const CONTROL_TOGGLE_PAUSE_R = 32;
@@ -24,7 +24,7 @@ export const CONTROL_TOGGLE_RING0 = 72;
 export const CONTROL_TOGGLE_RING_CAP = 4;
 export const CONTROL_TOGGLE_STEP_DEG = 60;
 /** ボタンの並び（上から。1 つ足すなら 1 行）: 鍵・入り切りを持つ InputState の鍵・長押し（3 倍）を持つ鍵・追加パックで開くか */
-export interface ControlToggleDef {
+interface ControlToggleDef {
   kind: ControlToggleKind;
   flag: 'zoomOn' | 'silentOn' | 'fastOn' | 'panoOn';
   /** 長押しのある丸だけ */

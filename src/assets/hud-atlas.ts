@@ -1,4 +1,4 @@
-// HUD の 1 枚の絵を Phaser に置く（v0.13.20）: ふだんは起動の後の画面の裏の列（assets/fx-art-queue）が少しずつ焼く（hudArtWork）。間に合わなければ・言語が替わっていれば、戦う画面の始めに残りを焼く（ensureHudAtlas）。
+// HUD の 1 枚の絵を Phaser に置く（v0.13.20）: ふだんは起動の後の画面の裏の列（assets/fx-art-queue の先頭）が少しずつ焼く（hudArtWork）。言語を替えた時も同じ列が Title の裏で焼き直す。間に合わなければ戦う画面の始めに残りを焼く（ensureHudAtlas）。
 // 鍵は config/hud-atlas-config の HUD_ATLAS_KEY（TEXTURE_KEYS には入れない）。
 import type Phaser from 'phaser';
 import { HUD_ATLAS_KEY } from '../config/hud-atlas-config';
@@ -13,8 +13,8 @@ let jobLang = '';
 const lang = (): string => pick('ja', 'en');
 /** 焼いた時間の印（道具と Safari の記録が performance.getEntriesByName で読む） */
 const MEASURE = 'hud-atlas';
-/** 1 回の仕事でまとめて焼く ms（部品 1 つは割らない） */
-const STEP_MS = 3;
+/** 1 回の仕事でまとめて焼く ms（部品 1 つは割らない。一番長い 1 つ＝初めて日本語の太字を測る所が冷えた端末で約 5 ms なので、1 回は 8 ms を超えない） */
+const STEP_MS = 1.5;
 
 /** 仕事を数 ms ぶん進める（今の言語の絵ができていれば false） */
 function step(): boolean {

@@ -58,5 +58,5 @@ export const VIEW_FIXED_NAME = 'view-fixed';
 export const viewLabelScale = (zoom: number): number => (zoom > VIEW_LABEL_MAX_ZOOM ? VIEW_LABEL_MAX_ZOOM / zoom : zoom < VIEW_LABEL_MIN_ZOOM ? 0 : 1);
 /** 自艇のまわりの太い輪（jp_03 の操作中の隊・殴り込みの乗っている隊）は、寄るほど薄く（拡大の 2 倍で 0.63・3 倍で 0.34）＝船を隠さない */
 export const viewRingFade = (zoom: number): number => (zoom > VIEW_LABEL_MAX_ZOOM ? (VIEW_LABEL_MAX_ZOOM / zoom) ** 1.5 : 1);
-/** 端の印を全景の間は物の所に立てる: 矢印の先から物までと、矢印から字まで px */
-export const VIEW_PIN = { gapPx: 17, labelPx: 11 } as const;
+/** 端の印を全景の間は物の所に立てる: 矢印の先から物まで px */
+export const VIEW_PIN = { gapPx: 17 } as const;

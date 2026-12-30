@@ -2,7 +2,7 @@
 // - 静音: 切れていれば w.input そのもの（同じ object＝v0.8.2 と同じ演算）。入っていればスティックいっぱいで艇の静音の上限（縮める＝倒し量の全部で 0〜上限）。機関の不調・燃料切れとの組み合わせ。
 // - 倍速: boostedFrames の回数（命中スローの間は 1 回）。倍速の N フレームは 1 倍の 2N フレームと 1 ステップずつ同じ世界（固定ステップ・乱数・命中スローの時計・自艇の運動の小さな世界で）。
 //   mission-world の updateFrame がその形（boostedFrames に 1 回分＝入力の消費 → 固定ステップ → 命中スローの時計 → 浅瀬）であることは源の文で確かめる。
-// - 入り切りは一時停止（resetInput）で残り、任務の始まり（startMissionInput）で切れる。ボタンの置き方は tests/hud-layout。
+// - 入り切りは一時停止（resetInput）で残り、任務の始まり（startMissionInput）で切れる。ボタンの置き方は tests/control-toggle-layout。
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';

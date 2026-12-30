@@ -1,5 +1,5 @@
 // HUD の数字と短い語（v0.13.20）: メニューと同じ字（HUD_FONT の太字）を、暗い縁付きの白で 1 字ずつ焼く。色は掛ける＝縁は暗いまま。毎フレーム変わる数を Phaser の Text にしない（字の描き直しと送りが iPhone で重い）。
-import { HUD_WORDS, HUD_WORDS_JA, NUM_CHARS, NUM_PX, UNIT_WORDS, type HudWordKey, type HudWordStyle } from '../config/hud-atlas-config';
+import { HUD_WORDS, HUD_WORDS_JA, NUM_CHARS, NUM_PX, UNITS, type HudWordKey, type HudWordStyle } from '../config/hud-atlas-config';
 import { CARD_WORDS, CARD_WORDS_JA, CARD_WORD_STYLE, type CardWord } from '../config/hud-card-config';
 import { CARD_WORDS_EN } from '../i18n/en/hud-card';
 import { HUD_WORDS_EN } from '../i18n/en/hud-words';
@@ -43,10 +43,10 @@ function widthOf(text: string, px: number, bold: boolean): number {
 
 /** 数字・単位・語の部品（幅を測るので 1 つずつ出す） */
 export function* hudGlyphs(): Generator<HudPart> {
-  for (const [size, px] of NUM_PX.entries()) {
-    for (const ch of NUM_CHARS) yield { name: numKey(size, ch), w: Math.ceil(px * 0.62) + 6, h: Math.ceil(px * 0.98) + 4, draw: (c) => rim(c, ch, px, true, size === 3 ? 2.2 : 2.6) };
-    const up = Math.round(px * 0.66);
-    for (const u of UNIT_WORDS) yield { name: unitKey(size, u), w: Math.ceil(widthOf(u, up, false)) + 7, h: up + 9, draw: (c) => rim(c, u, up, false, 2.2) };
+  for (const [size, px] of NUM_PX.entries()) for (const ch of NUM_CHARS) yield { name: numKey(size, ch), w: Math.ceil(px * 0.62) + 6, h: Math.ceil(px * 0.98) + 4, draw: (c) => rim(c, ch, px, true, size === 3 ? 2.2 : 2.6) };
+  for (const [size, u] of UNITS) {
+    const px = Math.round(NUM_PX[size]! * 0.66);
+    yield { name: unitKey(size, u), w: Math.ceil(widthOf(u, px, false)) + 7, h: px + 9, draw: (c) => rim(c, u, px, false, 2.2) };
   }
   const words = pick(HUD_WORDS_JA, HUD_WORDS_EN);
   for (const [key, [px, bold, maxW]] of Object.entries(HUD_WORDS) as [HudWordKey, HudWordStyle][]) {

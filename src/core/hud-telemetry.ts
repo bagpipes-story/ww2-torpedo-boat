@@ -1,6 +1,6 @@
 // 戦闘の画面だけが読む値（v0.13.20）: 世界がもう知っていて、今までの HUD が出していなかった物の写し。世界へは何も書かない・乱数も引かない＝世界は 1 ビットも同じ。型と作り方だけ（Phaser 非依存）。
 // 隠すべき事は入れない: 走っている魚雷が不発か・外れと決まったか（resolved）は出さない。命中までの秒は「撃った時に目で見えていた艦との会合点まで」だけ（見えていなければ NaN）。
-/** 当てた・沈めた相手の艦種（名は ui/hud-stamp が言葉にする） */
+/** 当てた・沈めた相手の艦種（名は ui/stamp が言葉にする） */
 export const TARGET_DESTROYER = 0;
 export const TARGET_TRANSPORT = 1;
 export const TARGET_BATTLESHIP = 2;

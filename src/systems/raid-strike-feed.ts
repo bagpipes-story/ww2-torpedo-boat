@@ -9,7 +9,7 @@ import { RAID_FLAGSHIP, type RaidWorld } from '../core/raid-types';
 import { raidLeaderOf } from '../core/raid-manual';
 
 /** 護衛の艦種の番号（core/raid-events の RAID_SHIP_CLASS_IDS）→ 印の名 */
-export const RAID_CLASS_TARGET: readonly number[] = [TARGET_DESTROYER, TARGET_LIGHT_CRUISER, TARGET_HEAVY_CRUISER, TARGET_BATTLESHIP, TARGET_TENDER];
+const RAID_CLASS_TARGET: readonly number[] = [TARGET_DESTROYER, TARGET_LIGHT_CRUISER, TARGET_HEAVY_CRUISER, TARGET_BATTLESHIP, TARGET_TENDER];
 /** 着弾がこの m の内の艇の物 */
 const OWN_HIT_M = 25;
 

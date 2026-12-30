@@ -5,8 +5,8 @@ import { TARGET_BARGE, TARGET_BATTLESHIP, TARGET_DESTROYER, TARGET_FLAGSHIP, TAR
 import type { Pen2D } from './hud-icons';
 
 /** 枠（論理 px） */
-export const SIL_W = 84;
-export const SIL_H = 34;
+const SIL_W = 84;
+const SIL_H = 34;
 
 /** 多角形の点（x, y の並び）と、砲身・帆柱の線 [太さ, x0, y0, x1, y1] */
 interface Sil { readonly p: readonly (readonly number[])[]; readonly l: readonly (readonly [number, number, number, number, number])[] }
@@ -68,10 +68,6 @@ const AV: Sil = {
     [-13, 3.4, -12.6, 0.4, -6, 0.4, -5.6, 3.4], [-25, 3.4, -24.6, 0.4, -18, 0.4, -17.6, 3.4], // 甲板の水上機
   ],
   l: [[1.5, 28.6, -1.4, 36, -3], [1.5, 20.4, -4, 28, -5.4], [2, -15.4, 3.4, -15.4, -9], [2, -28.4, 3.4, -28.4, -9], [2, -29.4, -9, -14.4, -9], [1.4, -28.4, -8, -36, -3], [1.4, 9.8, -9.4, 9.8, -14.6]],
-};
-const SC: Sil = {
-  p: [[-26, 4, 8, 4, 10, 1.6, 27, -1, 23, 10.4, -24, 10.4], [1, 4, 1.4, -4.6, 7, -4.6, 7.8, 4], [-6.6, 4.4, -7, -2.6, -3.2, -2.6, -2.6, 4.4], [13, 2, 13.4, -1.4, 16.6, -1.4, 17, 1.6], [-17, 4.4, -16.6, 0.6, -12.4, 0.6, -12, 4.4]],
-  l: [[1.5, 16, -0.8, 21, -2.4], [1.4, 4.4, -4.6, 4.4, -12], [1.3, 2.4, -9, 6.6, -9]],
 };
 const BG: Sil = {
   p: [[-22, 0, 12, 0, 22.6, -7, 25, -5.4, 18, 9.6, -20, 9.6], [-19, 0.4, -19, -7.6, -10, -7.6, -10, 0.4]],
@@ -139,5 +135,5 @@ export const SIL_OF: Readonly<Record<number, string>> = {
 };
 const part = (name: string, draw: (c: Pen2D) => void): HudPart => ({ name, w: SIL_W, h: SIL_H, draw });
 export const silhouetteParts = (): HudPart[] => [
-  part('silDD', paint(DD)), part('silAP', paint(AP)), part('silBB', paint(BB)), part('silCA', paint(CA)), part('silCL', paint(CL)), part('silAV', paint(AV)), part('silSC', paint(SC)), part('silBG', paint(BG)), part('strike', strike),
+  part('silDD', paint(DD)), part('silAP', paint(AP)), part('silBB', paint(BB)), part('silCA', paint(CA)), part('silCL', paint(CL)), part('silAV', paint(AV)), part('silBG', paint(BG)), part('strike', strike),
 ];

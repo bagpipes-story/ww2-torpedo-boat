@@ -1,4 +1,4 @@
-// 端の印の通り道（v0.13.20。純粋。tests/marker-rim）: 画面の縁と、押す物・左上の札・舵輪のすぐ外を 1 周する道。印の真ん中はいつもこの道の上（か、その 40 px 内側まで）＝海の真ん中へ入って来ない。
+// 端の印の通り道（v0.13.20。純粋。tests/marker-field）: 画面の縁と、押す物・左上の札・舵輪のすぐ外を 1 周する道。印の真ん中はいつもこの道の上（か、その 40 px 内側まで）＝海の真ん中へ入って来ない。
 // 道は作る時に 1 回だけ点の列にする（8 px おき）。形が替わる時（札の幅・技能の列の長さ）だけ作り直す。
 import { KEEP, PIN, RIM } from '../config/hud-sea-config';
 
@@ -27,7 +27,7 @@ function clearOfDial(d: number): [number, number] {
 }
 
 /** 道の角の点（時計回り。左上の札の右から） */
-export function rimCorners(s: RimShape): readonly (readonly [number, number])[] {
+function rimCorners(s: RimShape): readonly (readonly [number, number])[] {
   const { W } = s;
   const { card, pause, dial, gun, column, build } = KEEP;
   const cx = s.cardRight + PIN.half + PAD;

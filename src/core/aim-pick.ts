@@ -3,7 +3,7 @@
 import { interceptHeadingDeg } from './torpedo-solver';
 import { degToRad } from './units';
 
-export interface AimShip { readonly x: number; readonly y: number; readonly headingDeg: number; readonly speedMps: number }
+interface AimShip { readonly x: number; readonly y: number; readonly headingDeg: number; readonly speedMps: number }
 
 /** 会合点に着くまでのゲームの秒（魚雷の速さ v。解けなければ NaN） */
 export function meetS(x: number, y: number, v: number, s: AimShip): number {

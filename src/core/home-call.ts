@@ -1,4 +1,4 @@
-// 帰る段の合図（v0.13.20。純粋。tests/home-call）: 「帰投せよ」が立った時に 6 秒、自艇から家の方へ青い山形を流す。その後は、家の向きから 60 度より外れたまま 10 秒進んだ時にだけ、もう一度 6 秒。
+// 帰る段の合図（v0.13.20。純粋。tests/plate-place）: 「帰投せよ」が立った時に 6 秒、自艇から家の方へ青い山形を流す。その後は、家の向きから 60 度より外れたまま 10 秒進んだ時にだけ、もう一度 6 秒。
 export const HOME_CALL = { showS: 6, driftDeg: 60, driftS: 10, fadeS: 0.5 } as const;
 
 export class HomeCall {

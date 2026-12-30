@@ -15,7 +15,7 @@ const MATE_M = 16;
 type Img = Phaser.GameObjects.Image;
 type Txt = Phaser.GameObjects.Text;
 
-export interface SeaWatchSource {
+interface SeaWatchSource {
   /** 自艇（世界の m）と、その絵の鍵の外し方（自艇の絵は箱に入れない） */
   readonly own: { readonly x: number; readonly y: number };
   readonly view: CameraView;

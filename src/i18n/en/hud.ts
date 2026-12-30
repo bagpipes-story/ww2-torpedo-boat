@@ -1,7 +1,7 @@
 // 任務の共通の HUD の英語（v0.11.0 S3a）: 上中央の 2 行目（平常・呼びかけ・味方機・敵の水上機・暴風・浅瀬・魚雷の決着待ち・漂流・夜明けの空襲）・3 行目（敵影と発見・
 // 見つかる距離）・左上の時計・艇の HP と燃料・速力段と針路・兵装の上の合図・夜明けの帯・操作のボタン・端の印・世界の札（帰投地点・暴風・浅瀬）・左上の印と ?debug の行。
 // 日本語は ui/hud-lines・ui/dawn-linesほかのまま（使う所で isEn() ? 英語 : 日本語 か pick）。値の import は ./format と ./briefing だけ（R8）。
-// 長さ（tests/i18n-hud）: ボタン・札・左上の時計・燃料と HP の札は同じ所の日本語の幅（または置き場の上限）を超えない。上中央の行は日本語と同じく lineFitScale で縮む。
+// 長さ（tests/i18n-hud）: 札は同じ所の日本語の幅（または置き場の上限）を超えない。上中央の行は日本語と同じく上の 1 行（ui/info-line）で 2 段に分け、それでも広ければ縮む。
 // 任務の固有の文（大発・僚艇・米PT・輸送隊・揚陸・退避・救助・報告など）は S4・S5（呼ぶ側はそれまで日本語の関数のまま）。
 import type { SpeedStep } from '../../core/boat-motion';
 import { dirEn } from './briefing';
@@ -173,10 +173,6 @@ export const forceEn = (ja: string): string => FORCE_EN[ja] ?? 'The enemy';
 export const planeNameEn = (ja: string): string => PLANE_NAME_EN[ja] ?? 'Enemy aircraft';
 /** tests だけが読む（表の鍵の一覧） */
 export const HUD_EN_KEYS = { dawnLabels: Object.keys(DAWN_LABEL_EN), forces: Object.keys(FORCE_EN), planes: Object.keys(PLANE_NAME_EN) } as const;
-
-// ---------- 艇の HP・乗員・燃料（艇の札） ----------
-
-export const fuelEn = (pct: number): string => `Fuel ${pct}%`;
 
 // ---------- 兵装の上の合図（ui/arms-lines の armsCueJa。22 px で幅 264 px の帯） ----------
 

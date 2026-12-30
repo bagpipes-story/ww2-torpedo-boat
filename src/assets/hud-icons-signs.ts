@@ -225,11 +225,6 @@ const relay: IconDraw = (c) => {
   disc(c, 0, -9, 4);
   for (const s of [0, Math.PI]) for (const r of [10, 17]) ring(c, 0, -9, r, 3, s - 0.62, s + 0.62);
 };
-const fuel: IconDraw = (c) => {
-  round(c, -14, -18, 19, 36, 3);
-  cut(c, () => round(c, -10, -13.5, 11, 9, 1.4));
-  line(c, 3.2, 6, -3, 11, 0, 11, 12, 16.5, 12, 16.5, -7, 11, -13);
-};
 const coast: IconDraw = (c) => {
   poly(c, -21, 6, -10, -10, -3, -2, 6, -15, 21, 6);
   for (const y of [12, 18]) line(c, 2.8, -18, y, -9, y - 2, 0, y, 9, y - 2, 18, y);
@@ -243,11 +238,7 @@ const turn: IconDraw = (c) => {
   c.stroke();
   turned(c, 62, () => poly(c, -2, -12.5, 14, 0, -2, 12.5), 9.6, 5);
 };
-const wake: IconDraw = (c) => {
-  poly(c, 0, -20, 11, 6, 0, 0, -11, 6);
-  poly(c, 0, 1, 11, 20, 0, 14, -11, 20);
-};
 
 export const SIGN_ICONS: Readonly<Record<string, IconDraw>> = {
-  eyeShut, eyeHalf, eyeOpen, beam, flare, flame, engine, moon, sun, home, ship, boat, plane, battery, radar, buoy, star, cave, relay, fuel, coast, turn, wake, rain,
+  eyeShut, eyeHalf, eyeOpen, beam, flare, flame, engine, moon, sun, home, ship, boat, plane, battery, radar, buoy, star, cave, relay, coast, turn, rain,
 };

@@ -6,7 +6,7 @@ export const SEA_FRIEND = 2;
 /** 海の上の字（隠れ場所の名・4 名 …）: 端の印だけがよける */
 export const SEA_LABEL = 3;
 /** 覚える箱の数の上限 */
-export const SEA_BOX_MAX = 48;
+const SEA_BOX_MAX = 48;
 
 export interface SeaView {
   /** カメラの真ん中（世界の m）と、論理 px / m */

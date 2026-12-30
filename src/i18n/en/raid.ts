@@ -2,7 +2,7 @@
 // 名は Raid（全体方針 Doctrine・隊 Squad＝短い形 Sq）。日本語は ui/raid-lines・ui/raid-menu-texts・config/raid-menu-config・config/raid-hud-config のまま（番号＝RAID_DOCTRINE_* の順）。
 // data の名（面の名 name_ja・11 面からの step の名・尾の名 tail_name_ja）は日本語の値ごとの表（知らない名は ''＝「Stage N」だけ）。旗艦の型は enemies.json の id ごと。
 // 数と単位の間は NBSP（Phaser の折り返しは ASCII の空白だけで切る）。値の import は ./format だけ（R8）。
-import { NBSP, SEP, count, plural } from './format';
+import { NBSP, SEP, count } from './format';
 
 /** 全体方針の名（RAID_DOCTRINE_JA と同じ並び: 強襲・陽動＋奇襲・包囲連携・波状攻撃・自動） */
 export const RAID_DOCTRINE_EN: readonly string[] = ['Assault', 'Decoy + Stealth', 'Envelop', 'Waves', 'Auto'];
@@ -57,7 +57,6 @@ export const raidFlagshipClassEn = (enemyId: string): string => FLAGSHIP_CLASS_E
 /** tests だけが読む（表の鍵の一覧） */
 export const RAID_EN_KEYS = { stages: Object.keys(STAGE_NAME_EN), flagships: Object.keys(FLAGSHIP_CLASS_EN) } as const;
 
-const kt = (n: number): string => `${n}${NBSP}kt`;
 const sq = (n: number): string => `Squad ${n}`;
 const dd = (n: number): string => `friendly destroyer ${n}`;
 /** v0.13.1 S2: 味方の艦の段の名（段の番号 → destroyer・light cruiser…。知らない番号は destroyer） */

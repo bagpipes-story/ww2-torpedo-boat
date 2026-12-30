@@ -23,7 +23,7 @@ import { RingFaces } from './ring-faces';
 import { SkillFaces } from './skill-faces';
 import { SeaSide, type DeskAnswer } from './sea-side';
 
-export interface BattleHudOptions {
+interface BattleHudOptions {
   readonly has: PadHas;
   readonly spread: SpreadConfig;
   readonly onEmpty: () => void;
