@@ -1,5 +1,5 @@
 // 空襲下の退避（v0.6.11 S5。jp_03。spec-v0611-r2 §10.1・§10.2・§10.3）の HUD の文: 上中央の 2 行目（ui/mission-mode の MISSION_EVAC の中の行。上ほど優先＝evacLineMode）・
-// そのキャッシュのキー（evacLineKey。ui/mission-line-keys が lKey の欄で渡す＝mission-line は差し引き 0 行）・3 行目（evacStatusLine。ui/boat-hud の statusText の枝。20 px で ≤ 596 px）・
+// そのキャッシュのキー（evacLineKey。ui/mission-line-keys が lKey の欄で渡す＝mission-line は差し引き 0 行）・
 // 予告の中央の帯と決着の帯の文（ui/dawn-banner・ui/dawn-lines）・地図の上の隊の番号の見え方（ui/evac-markers）。
 // 予告の行・そのキー・中央の帯は ui/evac-announce（S8b で分けた。尾の規則 r2 M10・1 編隊ごとの機の数・始まる前に隠れた狙いは「第6隊を見失う」）。
 // S8b: スティックを倒したまま引き継いだ（latch SW_WAIT_NEUTRAL）直後の EVAC_TAKE_HOLD_S は「…を引き継いだ ・ 離してから倒すと操る」を予告・出来事より上に（落下の行の下）。
