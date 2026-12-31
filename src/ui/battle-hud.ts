@@ -185,6 +185,7 @@ export class BattleHud {
     this.leave();
     this.fading = true;
     this.sea.stamp.fade();
+    this.sea.loss.fade();
   }
 
   /** 道具（scripts/headless と画面写し）が読む: 操作の場所 */

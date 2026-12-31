@@ -92,7 +92,7 @@ export class RaidHudScene extends Phaser.Scene {
     if (isRaidStart(start) && start.gear.length > 0) this.hud.card.badge = CARD_BADGE_CUSTOM;
     const intro = isEn() ? raidIntroEn(sg.n, raidStageNameEn(b.w.setup.rules, sg.n), b.w.doctrine, b.w.autoPick) : raidIntroJa(sg.n, this.stageNameJa, b.w.doctrine, b.w.autoPick);
     this.desk = new RaidDesk(b.events, (i) => this.onScreen(i), intro);
-    this.hud.sea.stamp.begin(b.strikes.t);
+    this.hud.sea.beginNews(b.strikes.t);
     this.hitSeen = b.strikes.t.hitSeq;
     this.hud.sea.plate.ring = 16; // 隊長艇の輪と番号（systems/raid-boats-view）の外へ
     this.markers = new RaidMarkers(this, b, cam);

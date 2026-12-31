@@ -14,6 +14,7 @@
 // v0.13.1 IP7-2（ユーザーの要望 2026-12-22「中破と大破は速力と砲撃力に影響あっていいと思います」・範囲「殴り込みだけ」）: 中破・大破の艦は命じた速さと砲の時計（light・priority・main の組の
 //   次の 1 発までの秒）に data の damage.enemy の倍率（core/raid-damage）。見張り・探照灯と点灯遅れ・魚雷への射撃・雷撃は本当の実秒のまま。aiState には書き戻さない（毎ステップは書き直されない値＝掛け重なる）。
 import { clampToBounds, type BoatState } from './boat-motion';
+import { raidEdgeCruise } from './raid-edge';
 import { applyShellHit, updateGuns, updateIllumination, type ShellEvents } from './gunnery';
 import { RAID_FLAGSHIP, type RaidShip, type RaidWorld } from './raid-types';
 import { stepRaidShipGroups } from './raid-enemy-guns';
@@ -250,7 +251,9 @@ export function stepRaidEnemy(w: RaidWorld, dt: number, realDt: number): void {
     const dk = raidShipDamageLevel(dm, s); // v0.13.1 IP7-2: 段は絵と同じ割合（0＝傷みなしか小破は倍率 1＝今までの夜のまま）
     cruiseOrders(w, s, dm.enemy.speed[dk]!);
     const gunDt = realDt * dm.enemy.gunRate[dk]!;
-    steerShip(s.state, s.aiState.desiredHeadingDeg, s.aiState.desiredSpeedMps * dm.enemy.speed[dk]!, turnRateFor(s.aiState.mode, s.ai), s.ai.accelMps2, dt);
+    // v0.13.20 IP1: 巡航の間は縁の手前で縁に沿う（位置が海の外に出る護衛と、縁へ逃げる旗艦が壁を押し続けた）。回避と体当たりは AI のまま
+    const to = s.aiState.mode === 'cruise' ? raidEdgeCruise(s.state, s.aiState.desiredHeadingDeg, su.bounds, s.kit.boundsMarginM, s.ai.turnRateDegS) : s.aiState.desiredHeadingDeg;
+    steerShip(s.state, to, s.aiState.desiredSpeedMps * dm.enemy.speed[dk]!, turnRateFor(s.aiState.mode, s.ai), s.ai.accelMps2, dt);
     clampToBounds(s.state, su.bounds, s.kit.boundsMarginM);
     raidRefreshHull(s);
     // 魚雷への射撃（ユーザーの決め U-T1。殴り込みは常に）: 艇を見つけているか雷跡に気づいている艦が、近づく雷跡の見える魚雷を軽い砲で撃つ

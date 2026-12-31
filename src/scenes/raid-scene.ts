@@ -19,6 +19,7 @@ import { raidDataNoAir, validateRaid } from '../config/raid-data';
 import { raidEffectiveGear, raidSortieData, raidUpgradeIds } from '../config/raid-loadout';
 import { getRaidAllyCatalogue } from '../config/raid-store-data';
 import { getStoreCatalogue } from '../config/store-data';
+import { VIEW_PANO } from '../config/view-config';
 import { RAID_ENEMY_TORPEDO_TINT, RAID_ENEMY_WAKE_ALPHA_FACTOR, RAID_ZOOM_MIN } from '../config/raid-art-config';
 import { REGISTRY_KEY_RAID, REGISTRY_KEY_RAID_CAM } from '../config/raid-hud-config';
 import { VIEW_NORMAL, type CameraView } from '../config/view-config';
@@ -204,7 +205,7 @@ export class RaidScene extends Phaser.Scene {
     this.marks?.update(realDt);
     this.ships!.update(realDt);
     this.boats!.update(realDt, b.boarded, this.view.zoom);
-    this.flag!.update(this.view.zoom);
+    this.flag!.update(this.view.zoom, this.view.view.mode === VIEW_PANO);
     this.torps!.update(realDt);
     this.enemyTorps!.update(realDt);
     this.mg!.update(realDt);

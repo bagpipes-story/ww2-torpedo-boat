@@ -23,6 +23,7 @@
 //   無い夜も角で待たない）。母艦が望む点から遠い間は、今より leash_m 以上望む点へ近づく候補も内に数える（真っ直ぐ望む点の近くへ向かわずに、危うさの小さい回り道を選べる）。輪の内で着いていく分、
 //   九三式の的になって沈む夜は増える（ユーザーの決めの代わり）
 import { clampToBounds } from './boat-motion';
+import { raidEdgeCruise } from './raid-edge';
 import type { RaidTenderRule } from './raid-refit';
 import { raidTenderCornerCost, raidTenderPathRisk, raidTenderPrepShips } from './raid-tender-risk';
 import { RAID_FLAGSHIP, type RaidAlly, type RaidAllyTier, type RaidWorld } from './raid-types';
@@ -31,6 +32,8 @@ import { bearingDeg, steerShip } from './ship-ai';
 
 /** 安全な候補を安全でない候補より必ず先にする足し（m。海の広さよりずっと大きい） */
 const UNSAFE_COST = 1e9;
+/** 縁を避けて回る間の速さ（全速の割合） */
+const EDGE_TURN_SPEED = 0.25;
 /** 望む点から leash_m の内の候補を外の候補より必ず先にする足し（m。UNSAFE_COST ＋ 足りない分よりずっと大きい。IP5b） */
 const LEASH_COST = 1e12;
 
@@ -234,6 +237,12 @@ export function stepRaidTender(w: RaidWorld, a: RaidAlly, index: number, tr: Rai
   const cmd = w.scratch.tenderCmd;
   raidTenderCommand(a, v, rule, cmd);
   const kit = a.kit;
+  // v0.13.20 IP1: 点へ回り込む途中で縁へ押し付けられた（回る輪が縁の余白より大きい）＝今の速さの旋回半径で、縁に沿うか内側を回る
+  const st = a.state;
+  const to = raidEdgeCruise(st, cmd.headingDeg, su.bounds, kit.boundsMarginM, kit.ai.turnRateDegS);
+  // 向きを替える間は遅く（回る速さは速さに依らない）: 内側を小さく回り、敵の側へ出ない
+  if (to !== cmd.headingDeg) cmd.speedMps = Math.min(cmd.speedMps, v * EDGE_TURN_SPEED);
+  cmd.headingDeg = to;
   steerShip(a.state, cmd.headingDeg, cmd.speedMps, kit.ai.turnRateDegS, kit.ai.accelMps2, dt);
   clampToBounds(a.state, su.bounds, kit.boundsMarginM);
 }

@@ -98,6 +98,7 @@ export class RaidFxBridge implements RaidFx, RaidAirFx {
       pushRaidEvent(this.events, RAID_EV_BOAT_SUNK, sq.index, raidSquadActive(sq), w.nowS);
     } else {
       const al = w.allies[unit - w.boats.length]!;
+      this.strikes?.allySunk(unit - w.boats.length);
       pushRaidEvent(this.events, RAID_EV_ALLY_SUNK, al.dock - 1, al.tier, w.nowS); // v0.13.1 S1: a＋1 がドックの番号・S2: b は段
     }
   }

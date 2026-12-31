@@ -2,9 +2,13 @@
  "base": "2a7ce73",
  "modules": {
   "assets/hud-atlas-stamps.ts": {
-   "STAMP_HIT_JA": "276902d08cb99235",
-   "STAMP_KILL_JA": "307caaf3bba0748f",
-   "STAMP_SUNK_JA": "3dbba93344dc8492",
+   "STAMP_ESCORT_JA": "bea6d398a7eaf76c",
+   "STAMP_FOE_JA": "b43d493603b0ccef",
+   "STAMP_HIT_JA": "7f99030c2df389af",
+   "STAMP_KILL_JA": "bb99862b736881e3",
+   "STAMP_LOST_JA": "eb6d4f9235870768",
+   "STAMP_OWN_JA": "11ef87719692b7a8",
+   "STAMP_SUNK_JA": "75a5170d467f524d",
    "STAMP_TARGET_JA": "14b51979c364a49c"
   },
   "config/achieved-config.ts": {

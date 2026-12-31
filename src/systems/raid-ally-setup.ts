@@ -45,7 +45,7 @@ export function raidAllySetups(rules: RaidRules, ally: RaidShipKit, kitOf: (enem
   const allyTiers: Omit<RaidAllyTier, keyof Extra>[] = [];
   allyTiers[RAID_TIER_DD] = {
     holdRangeM: al.holdRangeM, gunRangeM: al.gunRangeM, sightM: al.sightM, detectFactor: al.detectFactor, shellPool: al.shellPool, torpedoes: al.torpedoes,
-    torpedoHitsToSink: rules.enemy.torpedoAttack.hitsToSinkAlly, stayBack: false, blackCats: 0, targetBias: 1, speedFactor: 1, edgeMarginM: 0, torpedoRangeM: al.torpedoRangeM,
+    torpedoHitsToSink: rules.enemy.torpedoAttack.hitsToSinkAlly, stayBack: false, blackCats: 0, targetBias: 1, speedFactor: 1, edgeMarginM: rf.edgeMarginM, torpedoRangeM: al.torpedoRangeM,
   };
   allyTiers[RAID_TIER_CL] = gunTier(rf.cl, rf.edgeMarginM);
   allyTiers[RAID_TIER_CA] = gunTier(rf.ca, rf.edgeMarginM);

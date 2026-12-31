@@ -112,3 +112,48 @@ export function gameBoxFor(innerWidth: number, innerHeight: number, ins: Insets,
   const height = logicalH * k;
   return { left: safe.left + (safe.width - width) / 2, top: safe.top + (safe.height - height) / 2, width, height };
 }
+
+/**
+ * 覚えておく横持ちの寸法（CSS px。v0.13.20 IP1）: 落ち着いた横持ちで測った画面の長い辺・短い辺と、左右・上の safe-area。
+ * 実機の画面写し（2026-12-31）: 起動の瞬間の値だけで形を決めると、iOS がまだ正しくない値を返した時（ノッチの余白が片側だけ・縦の値のまま）に、四方に黒い枠の残る形のまま最後まで遊ぶことになった
+ */
+export interface LandMemo { long: number; short: number; left: number; right: number; top: number }
+/** 測ってよい横持ちか: 画面の長い辺と短い辺いっぱいに開いていて、左右の余白が揃っている（回転の途中は片側だけのことがある） */
+export function landMemoOf(innerWidth: number, innerHeight: number, ins: Insets, screenW: number, screenH: number): LandMemo | null {
+  const long = Math.max(screenW, screenH);
+  const short = Math.min(screenW, screenH);
+  if (innerWidth !== long || innerHeight !== short || long === short || ins.left !== ins.right) return null;
+  return { long, short, left: ins.left, right: ins.right, top: ins.top };
+}
+/** 保存した字から（壊れている・別の画面の物・あり得ない値は null） */
+export function parseLandMemo(text: string | null, screenW: number, screenH: number): LandMemo | null {
+  if (text === null) return null;
+  try {
+    const m = JSON.parse(text) as Partial<LandMemo> | null;
+    const ok = (v: unknown, max: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max;
+    if (!m || m.long !== Math.max(screenW, screenH) || m.short !== Math.min(screenW, screenH)) return null;
+    return ok(m.left, 120) && ok(m.right, 120) && ok(m.top, 60) ? { long: m.long, short: m.short, left: m.left, right: m.right, top: m.top } : null;
+  } catch {
+    return null;
+  }
+}
+/** 覚えた寸法から、横持ちの枠の大きさ（論理幅を決める）と、左右の safe-area の下まで広げた幅 */
+export const landscapeOfMemo = (m: LandMemo): { width: number; height: number; full: number } => ({
+  width: m.long - m.left - m.right, height: m.short - m.top, full: m.long - Math.abs(m.left - m.right),
+});
+
+/** 黒い枠がこれより広ければ、形が外れている（CSS px。左右・上下の合計）。ノッチの余白が数 px 違うだけの差では読み直さない */
+const BLACK_X_MAX = 28;
+const BLACK_Y_MAX = 14;
+/** 今の形（論理の幅・高さ・左右のはみ出し）を、この横持ちの画面に置くと黒い枠が残るか。画面の形そのもので残る分（16:9 より太い・2.2:1 より細長い）は数えない */
+export function shapeMisfits(m: LandMemo, w: number, h: number, bleed: number, best: { w: number; bleed: number }): boolean {
+  const ins = { left: m.left, right: m.right, top: m.top, bottom: 0 };
+  const black = (lw: number, lb: number): [number, number] => {
+    const b = gameBoxFor(m.long, m.short, ins, lw, h, lb);
+    const k = Math.min(b.width / (lw + 2 * lb), b.height / h);
+    return [Math.max(0, m.long - (lw + 2 * lb) * k), Math.max(0, m.short - m.top - h * k)];
+  };
+  const [x, y] = black(w, bleed);
+  const [bx, by] = black(best.w, best.bleed);
+  return x - bx > BLACK_X_MAX || y - by > BLACK_Y_MAX;
+}

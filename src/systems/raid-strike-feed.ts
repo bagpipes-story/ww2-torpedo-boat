@@ -2,7 +2,7 @@
 // 知らせは世界の見た目の口（systems/raid-fx-bridge）が呼ぶ。走っている魚雷と狙った艦は乗っている隊の物だけ。世界は読むだけ（乱数なし・確保は作る時だけ）。敵の艦はどれも見えている戦い（殴り込みの決め）。
 import { AIM_AWAY_DEG, aimMissDeg, meetS } from '../core/aim-pick';
 import {
-  TARGET_BATTLESHIP, TARGET_DESTROYER, TARGET_FLAGSHIP, TARGET_HEAVY_CRUISER, TARGET_LIGHT_CRUISER, TARGET_TENDER, bearingDeg, createHudTelemetry, type HudTelemetry,
+  TARGET_BATTLESHIP, TARGET_DESTROYER, TARGET_FLAGSHIP, TARGET_HEAVY_CRUISER, TARGET_LIGHT_CRUISER, TARGET_TENDER, bearingDeg, createHudTelemetry, tellLoss, type HudTelemetry,
 } from '../core/hud-telemetry';
 import { SP_RUN, bombInAir } from '../core/seaplane';
 import { RAID_FLAGSHIP, type RaidWorld } from '../core/raid-types';
@@ -10,6 +10,8 @@ import { raidLeaderOf } from '../core/raid-manual';
 
 /** 護衛の艦種の番号（core/raid-events の RAID_SHIP_CLASS_IDS）→ 印の名 */
 export const RAID_CLASS_TARGET: readonly number[] = [TARGET_DESTROYER, TARGET_LIGHT_CRUISER, TARGET_HEAVY_CRUISER, TARGET_BATTLESHIP, TARGET_TENDER];
+/** 友軍艦の段（core/raid-refit の RAID_TIER_*: 駆逐艦・軽巡・重巡・戦艦・水上機母艦）→ 印の名 */
+export const RAID_TIER_TARGET: readonly number[] = [TARGET_DESTROYER, TARGET_LIGHT_CRUISER, TARGET_HEAVY_CRUISER, TARGET_BATTLESHIP, TARGET_TENDER];
 /** 着弾がこの m の内の艇の物 */
 const OWN_HIT_M = 25;
 
@@ -59,6 +61,12 @@ export class RaidStrikeFeed {
     t.sinkX = s.x;
     t.sinkY = s.y;
     t.sinkBig = ship === RAID_FLAGSHIP || ship === this.ownShip ? 1 : 0;
+  }
+
+  /** 友軍艦が沈み始めた（青い「沈没」。艇の沈没は上の 1 行だけ） */
+  allySunk(ally: number): void {
+    const a = this.w.allies[ally]!;
+    tellLoss(this.t, RAID_TIER_TARGET[a.tier] ?? TARGET_DESTROYER, a.state.x, a.state.y);
   }
 
   /** 砲弾・爆弾の着弾: 乗っている隊の艇に当たった物だけ。向きは、その艇を狙っている一番近い艦（爆弾は分からない） */

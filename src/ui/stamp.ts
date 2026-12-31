@@ -1,7 +1,8 @@
-// 命中と撃沈の印（v0.13.20）: 当たった所のすぐ上に、斜めの金の字「命中！」→ 沈めば「撃沈！」（1 本で沈んでも 2 拍）。下に相手の名、撃沈は艦の影に斜めの線。大発は小さい「撃破！」、殴り込みでほかの隊が沈めた護衛は小さい「撃沈！」。
-// 撃沈は、沈んでいく船体が見えるように命中より高く。爆発が画面の外なら、印に付いた金の矢印がその方を指す。「撃沈！」の拍の回（beats）を札が読み、艦影の金の線を同じ瞬間に引く。
+// 命中と撃沈の印（v0.13.20）: 当たった所のすぐ上に、古い金の明朝の字「命中」→ 沈めば「撃沈」（1 本で沈んでも 2 拍）。下に相手の名、撃沈は艦の影に斜めの線と「敵」の名。大発は小さい「撃破」、殴り込みでほかの隊が沈めた護衛は小さい「撃沈」。
+// 出るのは敵の艦だけ。味方の艦の沈没は別の印（ui/loss-stamp。青い「沈没」）＝v0.13.20 IP1 のユーザーの言葉「艦艇の撃沈表示が敵と味方一緒ですか？一緒であれば敵と味方わかるようにしてください」。
+// 撃沈は、沈んでいく船体が見えるように命中より高く。爆発が画面の外なら、印に付いた金の矢印がその方を指す。「撃沈」の拍の回（beats）を札が読み、艦影の金の線を同じ瞬間に引く。
 // 絵はみな HUD の 1 枚の絵（assets/hud-atlas-stamps）＝印のたびに字を描き直さない。場所は ui/stamp-place（海の点に付いて流れる・押す物と自艇とほかの船をよける）。
-// 眩しい白は使わない（光は金の柔らかい円と細い線だけ）。確保は作る時だけ（§7）。
+// 眩しい白は使わない（光は金の柔らかい円と、両脇の先細りの線だけ）。確保は作る時だけ（§7）。
 import { GAME_WIDTH } from '../config/game-config';
 import { NUM_M } from '../config/hud-atlas-config';
 import { STAMP } from '../config/hud-sea-config';
@@ -9,6 +10,7 @@ import { INK_GOLD, INK_IVORY, INK_RED } from '../config/hud-ink-config';
 import { TARGET_BARGE, TARGET_PT, type HudTelemetry } from '../core/hud-telemetry';
 import { seaX, seaY, type SeaView } from '../core/sea-view';
 import { SIL_OF } from '../assets/hud-silhouettes';
+import { nameIn } from '../assets/hud-atlas-stamps';
 import type { HudFrame } from '../assets/hud-atlas-build';
 import type { HudDrawable } from '../systems/hud-layer';
 import type { HudPen } from '../systems/hud-pen';
@@ -23,6 +25,8 @@ const LIFE_S = [1.5, 2.7, 1.5] as const;
 const FADE_S = 0.32;
 /** 同じ艦への続けた命中は、この間は跳ね直さず数だけ替える */
 const REPOP_S = 0.9;
+/** 両脇の線: 長さの割合の [始め, 終わり, 濃さ]。同じ始めから重ねて、先ほど薄く */
+const RULE: readonly (readonly [number, number, number])[] = [[0, 1, 0.22], [0, 0.7, 0.3], [0, 0.4, 0.5]];
 /** 自艇の横などに出した字が、爆発の点からこれより離れていれば矢印で指す px */
 const POINT_FROM = 190;
 
@@ -33,6 +37,7 @@ export class Stamp implements HudDrawable {
   private readonly glow: HudFrame;
   private readonly strike: HudFrame;
   private readonly arrow: HudFrame;
+  private readonly foe: HudFrame;
   private kind = -1;
   private target = 0;
   private n = 0;
@@ -66,6 +71,7 @@ export class Stamp implements HudDrawable {
     this.strike = pen.frameOf('strike');
     this.glow = pen.frameOf('glow');
     this.arrow = pen.frameOf('arrow');
+    this.foe = pen.frameOf('st-foe');
   }
 
   /** 始まりの通し番号（それより前の命中は出さない） */
@@ -188,12 +194,13 @@ export class Stamp implements HudDrawable {
     const w = this.words[kind]!;
     const a = Math.min(1, (this.lifeS - t) / FADE_S) * Math.min(1, t / 0.05);
     const y = this.y - (1 - Math.min(1, (this.lifeS - t) / FADE_S)) * 14;
-    // 跳ねて出る: 大きく → 少し行き過ぎて → 止まる
-    const inn = sunk ? 0.18 : 0.13;
-    const pop = t < inn ? (sunk ? 1.95 : 1.6) - (sunk ? 1.01 : 0.66) * (t / inn) : t < inn + 0.1 ? 0.94 + 0.06 * ((t - inn) / 0.1) : 1;
+    // 判を押すように: 少し大きい所から、はやく縮んで止まる
+    const inn = sunk ? 0.2 : 0.14;
+    const left = Math.max(0, 1 - t / inn);
+    const pop = 1 + (sunk ? 0.42 : 0.26) * left * left;
     const burst = Math.max(0, 1 - t / 0.45);
     p.imgXY(this.glow, x, y + 12 * k, (w.w * 1.25 * k) / this.glow.w, (w.h * 2 * k) / this.glow.h, 0x02060d, 0.5 * a);
-    p.imgXY(this.glow, x, y, (w.w * (1.15 + 0.5 * burst) * k) / this.glow.w, (w.h * 1.4 * k) / this.glow.h, INK_GOLD, (0.14 + 0.3 * burst) * a);
+    p.imgXY(this.glow, x, y, (w.w * (1.15 + 0.5 * burst) * k) / this.glow.w, (w.h * 1.4 * k) / this.glow.h, INK_GOLD, (0.1 + 0.24 * burst) * a);
     if (k === 1 && kind !== STAMP_KILL && !this.spot.own) { // 自艇の横の知らせは、線を自艇と火災の札へ伸ばさない
       const open = Math.min(1, t / 0.24);
       const half = w.w / 2 - 8;
@@ -201,9 +208,9 @@ export class Stamp implements HudDrawable {
       const room = Math.min(x - half - STAMP.left + 24, GAME_WIDTH - STAMP.lineRight - x - half);
       const len = Math.min(sunk ? 150 : 96, room) * open;
       for (let s = -1; s <= 1 && room > 40; s += 2) {
+        // 字の側から先細りに消える線（題字の飾り罫）
         const x0 = x + s * half;
-        p.line(x0, y + 3, x0 + s * len, y + 3, 3.2, INK_GOLD, 0.9 * a, 0);
-        p.line(x0 + s * 6, y + 11, x0 + s * len * 0.6, y + 11, 2, INK_GOLD, 0.55 * a, 0);
+        for (let i = 0; i < RULE.length; i++) p.line(x0 + s * len * RULE[i]![0], y + 2, x0 + s * len * RULE[i]![1], y + 2, 2.2, INK_GOLD, RULE[i]![2] * a, 0);
       }
     }
     if (!Number.isNaN(this.away)) this.pointer(p, x, y, w, a * Math.min(1, t / 0.2), t);
@@ -246,11 +253,16 @@ export class Stamp implements HudDrawable {
     }
     const ship = this.ships[this.target] ?? this.ships[0]!;
     const kk = k < 1 ? 0.8 : 1;
+    const { foe } = this;
     const gap = name ? 8 : 0;
-    const total = ship.w * kk + gap + (name ? name.w * kk : 0);
+    const nameW = name ? (foe.w + name.w - nameIn()) * kk : 0; // 「敵」と名を 1 語に（枠の両脇の空きを詰める）
+    const total = ship.w * kk + gap + nameW;
     const sx = x - total / 2 + (ship.w * kk) / 2;
     p.img(ship, sx, yy, INK_RED, a, kk); // 敵の赤い艦影に金の線＝左上の札の「沈める相手」と同じ印
-    if (name) p.img(name, x + total / 2 - (name.w * kk) / 2, yy, INK_IVORY, a, kk);
+    if (name) {
+      p.img(foe, x + total / 2 - nameW + (foe.w * kk) / 2, yy, INK_IVORY, a, kk);
+      p.img(name, x + total / 2 - (name.w * kk) / 2, yy, INK_IVORY, a, kk);
+    }
     const q = Math.min(1, Math.max(0, (t - 0.28) / 0.18));
     if (q >= 1) p.img(this.strike, sx, yy, INK_GOLD, a, kk);
     else if (q > 0) p.line(sx - 37 * kk, yy + 11 * kk, sx + (-37 + 74 * q) * kk, yy + (11 - 24 * q) * kk, 4.6, INK_GOLD, a);

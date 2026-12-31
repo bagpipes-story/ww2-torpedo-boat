@@ -19,7 +19,7 @@
 //   照明弾の光の中の艦は gun_range_m の内で見える（駆逐艦の段も）。
 // v0.13.1 IP1（ユーザーの S2 の実機の感想 2026-12-17）: 「重巡と軽巡は雷撃して欲しい」＝軽巡と重巡は allies.refits の torpedoes 本を駆逐艦と同じ発射管の規則で撃つ（ゲームの想定。
 //   段の輪の上から段の torpedo_range_m で撃つ＝駆逐艦の輪まで寄らない。補強「駆逐艦の遠距離雷撃」は駆逐艦の段だけ）。「水上機母艦が微動だにしない」＝母艦は海の縁の内の
-//   巡回点のうち旗艦から遠い点を巡る（v0.13.1 IP4 で core/raid-tender の周の上の遠巻きの動きに、IP5 で友軍の後ろに着いていく動きに替えた）。「戦艦が隅っこを船首こすりながら」＝改装した艦は縁から edge_margin_m の内で縁に沿う（core/raid-edge。駆逐艦の段は今までのまま）。
+//   巡回点のうち旗艦から遠い点を巡る（v0.13.1 IP4 で core/raid-tender の周の上の遠巻きの動きに、IP5 で友軍の後ろに着いていく動きに替えた）。「戦艦が隅っこを船首こすりながら」＝改装した艦は縁から edge_margin_m の内で縁に沿う（core/raid-edge。v0.13.20 IP1 から駆逐艦の段も・縁の側へは回らない）。
 // v0.13.1 IP4-4（ユーザーの答え 2026-12-20「推奨の方式でいいけど、開戦7秒は撃たないに変更してください。」の後の「やっぱり開戦6秒は撃たないで進めてください」＝6 秒）:
 //   w.nowS が enemy.open_fire_s に達するまでは味方の艦も撃たない
 //   （砲の目標 -1・魚雷の斉射を始めない。動きは今のまま。0 なら前の夜と 1 ビットも同じ。敵の艦は core/raid-enemy）。
@@ -39,7 +39,7 @@ import { raidDecoySide } from './raid-decoy';
 import { raidInterceptDeg } from './raid-policy';
 import { raidLaunchAt, raidSalvoHeading } from './raid-torpedoes';
 import { raidBeamHeading, raidTubePoint, raidTubeSide } from './raid-tubes';
-import { raidEdgeHeading, raidEdgeMargin } from './raid-edge';
+import { raidEdgeMargin, raidEdgeSteer, raidTurnRadius } from './raid-edge';
 import { stepRaidTender } from './raid-tender';
 import { raidAllyDamageLevel } from './raid-damage';
 import { RAID_TIER_DD } from './raid-refit';
@@ -178,7 +178,8 @@ function stepAlly(w: RaidWorld, a: RaidAlly, index: number, dt: number, realDt: 
     } else heading = raidBeamHeading(a.state.headingDeg, aim);
   }
   if (tr.edgeMarginM > 0 && a.salvoLeft === 0) {
-    heading = raidEdgeHeading(a.state.x, a.state.y, heading, su.bounds.width, su.bounds.height, raidEdgeMargin(kit.boundsMarginM, tr.edgeMarginM, kit.ai.maxSpeedMps, kit.ai.turnRateDegS));
+    const margin = raidEdgeMargin(kit.boundsMarginM, tr.edgeMarginM, kit.ai.maxSpeedMps, kit.ai.turnRateDegS);
+    heading = raidEdgeSteer(a.state, heading, su.bounds.width, su.bounds.height, margin, kit.boundsMarginM, raidTurnRadius(kit.ai.maxSpeedMps, kit.ai.turnRateDegS));
   }
   if (tr.fit.sonarHearM > 0 && a.salvoLeft === 0) {
     const h = raidSonarHeading(w, a, tr.fit.sonarHearM); // v0.13.9: 水中聴音（自分の斉射の間は針路を保つ）

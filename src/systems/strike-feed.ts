@@ -3,7 +3,7 @@
 // 自艇への命中は世界の知らせ（scenes/mission-scene の onShellHit）だけ＝波の叩きつけ・火・座礁では出ない（前の試作は HP の減りを見て、暴風のたびに赤い弧が出た）。
 // 撃たれた向きは、世界が言う出どころ（mission-world の lastHit）から決める＝沿岸砲の弾を、たまたま見えている大発の方と言わない。分からない物（触雷など）は向きの無い輪だけ。
 import {
-  RunClock, TARGET_BARGE, TARGET_BATTLESHIP, TARGET_DESTROYER, TARGET_HEAVY_CRUISER, TARGET_LIGHT_CRUISER, TARGET_PT, TARGET_TENDER, TARGET_TRANSPORT, bearingDeg, type HudTelemetry,
+  RunClock, TARGET_BARGE, TARGET_BATTLESHIP, TARGET_DESTROYER, TARGET_HEAVY_CRUISER, TARGET_LIGHT_CRUISER, TARGET_PT, TARGET_ESCORT, TARGET_TENDER, TARGET_TRANSPORT, bearingDeg, tellLoss, type HudTelemetry,
 } from '../core/hud-telemetry';
 import { AIM_AWAY_DEG, aimMissDeg, meetS } from '../core/aim-pick';
 import type { BoatTelemetry } from '../core/boat-telemetry';
@@ -23,6 +23,9 @@ export class StrikeFeed {
   private readonly sunk: Uint8Array;
   private bargesSunk = 0;
   private ptsSunk = 0;
+  /** 味方の僚艇・揚陸の輸送船の沈没を言った */
+  private escortLost = false;
+  private shipLost = false;
   /** 狙った艦（隊の添字。−1 は無い）と、覚え直した回 */
   private aimed = -1;
   private shots = 0;
@@ -97,6 +100,16 @@ export class StrikeFeed {
     if (w.pts && w.pts.section.sunk > this.ptsSunk) {
       this.ptsSunk = w.pts.section.sunk;
       if (near) this.sink(TARGET_PT, this.struckX, this.struckY, 0);
+    }
+    const e = w.escort?.state;
+    if (e && e.sunk && !this.escortLost) {
+      this.escortLost = true;
+      tellLoss(t, TARGET_ESCORT, e.boat.x, e.boat.y);
+    }
+    const ship = w.landing?.state;
+    if (ship && ship.sunk && !this.shipLost) {
+      this.shipLost = true;
+      tellLoss(t, TARGET_TRANSPORT, ship.state.x, ship.state.y);
     }
     this.struckX = this.struckY = NaN;
   }

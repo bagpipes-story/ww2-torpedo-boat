@@ -139,7 +139,7 @@ export class HudScene extends Phaser.Scene {
     const buffer = new LineBuffer();
     this.line = new MissionLine(buffer);
     this.desk = new MissionDesk(buffer);
-    this.hud.sea.stamp.begin(t.hud);
+    this.hud.sea.beginNews(t.hud);
     this.hitSeen = t.hud?.hitSeq ?? 0;
     const objective = objectiveSpecOf(t, mission.convoy?.arrive_quota ?? 0); // 成否の数のある任務だけ（v0.8.5 IP7。沈めて帰る・生きて帰る任務は null）
     if (objective) this.objectiveLine = new ObjectiveLine(this, objective);
