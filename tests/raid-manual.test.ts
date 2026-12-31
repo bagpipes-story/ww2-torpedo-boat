@@ -1,6 +1,7 @@
 // 殴り込みモード（v0.10.1 S1a）の人の操縦（core/raid-manual）: 手撃ちの魚雷（タップ 1 本・扇 2〜4 本＝方針の撃つ段と同じ斉射の仕掛け）・機銃（陽動の閃光の規則）・降りる・次の隊・隊長艇の読み。
 // 人の操縦の口を呼ばない夜は模擬と 1 ビットも同じ（core/raid-squads に足した 1 行は manual の隊だけ通る。下の記録は v0.10.0 の main 8787eb3 で測り、v0.10.1 IP1 で測り直した値＝隊の U ターンの直しと
 // 帯の較正で夜が変わった。1 面・1 隊の強襲は強襲の動きを変えていないので同じ）。
+// v0.13.20 IP1（海の幅 16 km・艦が縁を押し続けない規則）で 3 面と 5 面の行を取り直した（敵の艦隊が縁へ寄る長い夜だけ替わる。1 面・1 隊の強襲は同じ）。
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
 import { raidLeaderOf, raidLeaveSquad, raidManualFire, raidManualGun, raidNextSquad, raidSquadBoardable } from '../src/core/raid-manual';
@@ -33,8 +34,8 @@ const PINNED: readonly (readonly [number, number, number, string, number, readon
   [1, 4, 2, 'auto', 1, [1, 185.483, 68, 14, 13, 0, 22, 11129]],
   [1, 4, 2, 'auto', 2, [1, 149.717, 52, 13, 13, 1, 13, 8983]],
   [1, 1, 0, 'assault', 3, [4, 40.75, 0, 0, 0, 3, 0, 2445]],
-  [3, 2, 1, 'waves', 2, [3, 162.517, 17, 4, 3, 4, 2, 9751]],
-  [5, 4, 2, 'envelop', 1, [3, 238.533, 68, 4, 2, 2, 16, 14312]],
+  [3, 2, 1, 'waves', 2, [3, 188.05, 17, 4, 3, 4, 2, 11283]],
+  [5, 4, 2, 'envelop', 1, [3, 268.617, 68, 4, 2, 2, 16, 16117]],
   [4, 3, 0, 'decoy_stealth', 4, [2, 111.017, 32, 0, 0, 3, 3, 6661]],
   [2, 4, 2, 'auto', 7, [3, 238.833, 47, 9, 7, 9, 4, 14330]],
 ];

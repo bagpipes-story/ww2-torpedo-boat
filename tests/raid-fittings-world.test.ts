@@ -1,5 +1,7 @@
 // 殴り込みの友軍艦の追加装備（v0.13.9）の夜の同一: ① 新しい品を 1 つも持っていない夜は、追加装備の前（v0.13.7 IP1＝551a156）の世界と 1 ビットも同じ（下の指紋は 551a156 の世界で取った値）。
 // ② どの艦級の品も、その艦級の艦がいない夜には何も変えない（15 本の鎖の一番上の段）。
+// v0.13.20 IP1（ユーザーの言葉「味方の艦艇が壁にしばらくぶつかり続けます。殴り込みの戦闘マップ自体正方形ですが、左右伸ばしてもよいのでは？」）: 海の幅 12 → 16 km（出発点も 2 km ずらす）と縁の規則
+// （core/raid-edge）はどの夜も替える（data の写しでは前へ戻せない規則）＝夜の指紋をみな v0.13.20 IP1 の世界で取り直した。「前と同じ」は取り直した時から先を固める意味になる。
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
@@ -32,10 +34,10 @@ const GEARED = applyRaidGear(gameData, raidSimGear(gameData));
 
 describe('追加装備を持っていない夜は 551a156 と 1 ビットも同じ', () => {
   it.each([
-    [10, [0, 1, 2, 3], false, 6, 4, '4aa51bca586c0279'],
-    [14, [0, 0, 4, 2], true, 8, 5, 'e1b23b4ed963a4a9'],
-    [18, [3, 3, 4, 1], true, 8, 6, '0ff540ba28488fe3'],
-    [24, [1, 2, 3, 4], true, 8, 7, 'd73a5158aa7ac159'],
+    [10, [0, 1, 2, 3], false, 6, 4, 'dc32fb129ed067bb'],
+    [14, [0, 0, 4, 2], true, 8, 5, 'ad72beb9c9b39db4'],
+    [18, [3, 3, 4, 1], true, 8, 6, 'ec8beb8082a5dcb1'],
+    [24, [1, 2, 3, 4], true, 8, 7, '27cbda38a0c6b7c8'],
   ] as const)('%i 面・段 %j・前の補強 %s・%i 隊・seed %i', (stage, tiers, ups, squads, seed, want) => {
     expect(OLD_UPS.length).toBe(40);
     const s = buildRaidSetup(ups ? applyRaidUpgrades(GEARED, OLD_UPS) : GEARED, stage);

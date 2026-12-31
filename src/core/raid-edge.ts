@@ -26,14 +26,14 @@ const sideOf = (want: number, now: number, mid: number): number => {
 
 /**
  * 縁から margin m の内で外へ向かう針路を、縁に沿って内へ EDGE_INWARD だけ向けた針路に（度。0＝北・時計回り）。外へ向かっていなければそのまま。角で両方の縁へ向かっていれば角の反対へ。
- * headingDeg は行きたい向き・nowDeg は今の艦首・w・h は海の幅と高さ m
+ * headingDeg は行きたい向き・nowDeg は今の艦首・w・h は海の幅と高さ m（南北の縁だけ余白が違う時は marginY）
  */
-export function raidEdgeHeading(x: number, y: number, headingDeg: number, nowDeg: number, w: number, h: number, margin: number): number {
+export function raidEdgeHeading(x: number, y: number, headingDeg: number, nowDeg: number, w: number, h: number, margin: number, marginY = margin): number {
   const r = degToRad(headingDeg);
   const vx = Math.sin(r);
   const vy = -Math.cos(r);
   const ox = x < margin && vx < 0 ? -1 : x > w - margin && vx > 0 ? 1 : 0;
-  const oy = y < margin && vy < 0 ? -1 : y > h - margin && vy > 0 ? 1 : 0;
+  const oy = y < marginY && vy < 0 ? -1 : y > h - marginY && vy > 0 ? 1 : 0;
   if (ox === 0 && oy === 0) return headingDeg;
   const n = degToRad(nowDeg);
   let tx = -ox;
@@ -68,8 +68,8 @@ function hitsEdge(st: BoatState, turnDeg: number, w: number, h: number, hardM: n
  * 縁を避けた針路（度）: 縁から marginM の内では縁に沿い（raidEdgeHeading）、近い方へ回ると縁に当たる時は内側を回る（そちらも別の縁に当たるなら近い方のまま）。
  * hardM は縁を止める余白・radiusM は全速の旋回半径（速さ ÷ 回る角速度）
  */
-export function raidEdgeSteer(st: BoatState, headingDeg: number, w: number, h: number, marginM: number, hardM: number, radiusM: number): number {
-  const to = raidEdgeHeading(st.x, st.y, headingDeg, st.headingDeg, w, h, marginM);
+export function raidEdgeSteer(st: BoatState, headingDeg: number, w: number, h: number, marginM: number, hardM: number, radiusM: number, marginYM = marginM): number {
+  const to = raidEdgeHeading(st.x, st.y, headingDeg, st.headingDeg, w, h, marginM, marginYM);
   const turn = wrapDeg180(to - st.headingDeg);
   if (!hitsEdge(st, turn, w, h, hardM, radiusM)) return to;
   const back = turn > 0 ? turn - 360 : turn + 360;
@@ -84,8 +84,17 @@ export function raidEdgeMargin(boundsMarginM: number, edgeMarginM: number, speed
   return boundsMarginM + edgeMarginM + raidTurnRadius(speedMps, turnRateDegS);
 }
 
-/** 今の速さの旋回半径を余白にした縁の回避（速いほど早く、遅いほど縁の近くまで寄れる）: 敵の艦の巡航と水上機母艦 */
+/** 縁へ向かう割合 out（真っ直ぐで 1）の針路から、縁に平行になるまでに外へ動く分（旋回半径の割合） */
+const levelOff = (out: number): number => 1 - Math.sqrt(Math.max(0, 1 - out * out));
+/**
+ * 余白を今の速さと向きから決めた縁の回避: 敵の艦の巡航と水上機母艦。遅いほど、縁へ浅く向かうほど縁の近くまで寄れる（母艦の向かう点は縁の余白の上にあり、
+ * いつも旋回半径ぶん空けると縁のそばを遅く走って友軍から離れた）
+ */
 export function raidEdgeCruise(st: BoatState, headingDeg: number, b: SeaBounds, hardM: number, turnRateDegS: number): number {
   const r = raidTurnRadius(st.speedMps, turnRateDegS);
-  return raidEdgeSteer(st, headingDeg, b.width, b.height, hardM + r, hardM, r);
+  const to = degToRad(headingDeg);
+  const now = degToRad(st.headingDeg);
+  const mx = hardM + r * levelOff(Math.max(Math.abs(Math.sin(to)), Math.abs(Math.sin(now))));
+  const my = hardM + r * levelOff(Math.max(Math.abs(Math.cos(to)), Math.abs(Math.cos(now))));
+  return raidEdgeSteer(st, headingDeg, b.width, b.height, mx, hardM, r, my);
 }

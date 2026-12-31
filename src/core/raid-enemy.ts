@@ -251,8 +251,7 @@ export function stepRaidEnemy(w: RaidWorld, dt: number, realDt: number): void {
     const dk = raidShipDamageLevel(dm, s); // v0.13.1 IP7-2: 段は絵と同じ割合（0＝傷みなしか小破は倍率 1＝今までの夜のまま）
     cruiseOrders(w, s, dm.enemy.speed[dk]!);
     const gunDt = realDt * dm.enemy.gunRate[dk]!;
-    // v0.13.20 IP1: 巡航の間は縁の手前で縁に沿う（位置が海の外に出る護衛と、縁へ逃げる旗艦が壁を押し続けた）。回避と体当たりは AI のまま
-    const to = s.aiState.mode === 'cruise' ? raidEdgeCruise(s.state, s.aiState.desiredHeadingDeg, su.bounds, s.kit.boundsMarginM, s.ai.turnRateDegS) : s.aiState.desiredHeadingDeg;
+    const to = s.aiState.mode === 'cruise' ? raidEdgeCruise(s.state, s.aiState.desiredHeadingDeg, su.bounds, s.kit.boundsMarginM, s.ai.turnRateDegS) : s.aiState.desiredHeadingDeg; // v0.13.20 IP1: 巡航の間は縁に沿う（位置が海の外に出る護衛と、縁へ逃げる旗艦が壁を押し続けた）
     steerShip(s.state, to, s.aiState.desiredSpeedMps * dm.enemy.speed[dk]!, turnRateFor(s.aiState.mode, s.ai), s.ai.accelMps2, dt);
     clampToBounds(s.state, su.bounds, s.kit.boundsMarginM);
     raidRefreshHull(s);
