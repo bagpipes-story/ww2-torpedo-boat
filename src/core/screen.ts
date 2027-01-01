@@ -39,9 +39,14 @@ const SHORT_VIEW_MAX = 90;
  * （実機の画面写し 2026-12-25: 横の 393 px が 334 px で、下に 59 px の黒い帯）。screen の幅と高さは向きに依らない＝短い辺と長い辺で見る
  */
 export function shortViewPx(innerWidth: number, innerHeight: number, screenW: number, screenH: number): number {
-  const full = innerWidth >= innerHeight ? Math.min(screenW, screenH) : Math.max(screenW, screenH);
-  const d = full - innerHeight;
-  return d >= SHORT_VIEW_MIN && d <= SHORT_VIEW_MAX ? d : 0;
+  const land = innerWidth >= innerHeight;
+  const long = Math.max(screenW, screenH);
+  const short = Math.min(screenW, screenH);
+  const d = (land ? short : long) - innerHeight;
+  if (d >= SHORT_VIEW_MIN && d <= SHORT_VIEW_MAX) return d;
+  // 横で、長い辺の側が足りないこともある（v0.13.20 IP2。2026-12-31 の画面写しの形は、幅 793・余白 0 で起動した時の物）。窓で開ける iPad では数えない
+  const dx = land && isNotchedPhone(screenW, screenH) ? long - innerWidth : 0;
+  return dx >= SHORT_VIEW_MIN && dx <= SHORT_VIEW_MAX ? dx : 0;
 }
 
 /**
@@ -100,6 +105,8 @@ export function bleedFor(fullW: number, height: number, logicalW: number, logica
   return d < BLEED_MIN ? 0 : Math.min(BLEED_MAX, Math.ceil(d));
 }
 
+/** 上下に細い黒い帯を残すより、HUD の枠をノッチの余白へこれだけ入れる（片側。CSS px。v0.13.20 IP2）。余白は 44〜68 でノッチそのものより広い＝10 入ってもノッチに掛からない */
+const NOTCH_OVER_MAX = 10;
 /**
  * ゲームの枠（#game。CSS px）: bleed が 0 なら今までの枠（safe-area の内側）。あれば HUD の枠が safe-area に収まる倍率のまま、左右へ bleed ずつ広い枠を同じ真ん中に置く
  * （画面の外へ出た分は切れる＝起動の時の見積もりが外れても、HUD がノッチに掛かることは無い）
@@ -107,7 +114,8 @@ export function bleedFor(fullW: number, height: number, logicalW: number, logica
 export function gameBoxFor(innerWidth: number, innerHeight: number, ins: Insets, logicalW: number, logicalH: number, bleed: number): ScreenBox {
   const safe = screenBoxFor(innerWidth, innerHeight, ins);
   if (bleed <= 0) return safe;
-  const k = Math.min(safe.width / logicalW, safe.height / logicalH);
+  const kh = safe.height / logicalH;
+  const k = logicalW * kh <= safe.width + 2 * NOTCH_OVER_MAX ? kh : Math.min(safe.width / logicalW, kh);
   const width = (logicalW + 2 * bleed) * k;
   const height = logicalH * k;
   return { left: safe.left + (safe.width - width) / 2, top: safe.top + (safe.height - height) / 2, width, height };
@@ -115,15 +123,45 @@ export function gameBoxFor(innerWidth: number, innerHeight: number, ins: Insets,
 
 /**
  * 覚えておく横持ちの寸法（CSS px。v0.13.20 IP1）: 落ち着いた横持ちで測った画面の長い辺・短い辺と、左右・上の safe-area。
- * 実機の画面写し（2026-12-31）: 起動の瞬間の値だけで形を決めると、iOS がまだ正しくない値を返した時（ノッチの余白が片側だけ・縦の値のまま）に、四方に黒い枠の残る形のまま最後まで遊ぶことになった
+ * 実機の画面写し（2026-12-31）: 起動の瞬間の値だけで形を決めると、iOS がまだ正しくない値を返した時（ノッチの余白が片側だけ・縦の値のまま）に、四方に黒い枠の残る形のまま最後まで遊ぶことになった。
+ * 2 枚目（2027-01-01）: 枠の位置は、横に開いた画面に縦の余白（上 68・左右 0）が残ったまま決めた形か、高さが 68 短い画面で決めた形の計算とぴったり同じ（どちらも同じ形になる）
  */
 export interface LandMemo { long: number; short: number; left: number; right: number; top: number }
-/** 測ってよい横持ちか: 画面の長い辺と短い辺いっぱいに開いていて、左右の余白が揃っている（回転の途中は片側だけのことがある） */
+/** ノッチの余白と見なす下限（CSS px） */
+const NOTCH_MIN = 20;
+/** 余白がまだ読めない時のノッチの見積もり（画面の長い辺の割合。実機は 59／852 と 68／852 の間＝どちらでも黒い枠は数 px） */
+const NOTCH_GUESS = 0.075;
+/** ノッチのある iPhone か（画面の長い辺が短い辺の 2 倍を超える電話はみなノッチか Dynamic Island がある。iPad と SE の形は違う） */
+export const isNotchedPhone = (screenW: number, screenH: number): boolean => Math.min(screenW, screenH) < 600 && Math.max(screenW, screenH) > 2 * Math.min(screenW, screenH);
+/**
+ * ノッチのある iPhone のホーム画面のアプリの、横持ちの寸法（v0.13.20 IP2）: 起動の瞬間の innerWidth・innerHeight に依らず、画面の大きさ（向きにもずれにも依らない）とノッチの余白だけから決める。
+ * ノッチの余白は縦では上・横では左右に同じ値で出る＝回転の途中で縦の値のまま・片側だけでも、一番大きい物がその値。まだ 0 なら見積もる
+ */
+export function phoneLandscape(ins: Insets, screenW: number, screenH: number): LandMemo | null {
+  if (!isNotchedPhone(screenW, screenH)) return null;
+  const long = Math.max(screenW, screenH);
+  const most = Math.max(ins.top, ins.left, ins.right);
+  const notch = most >= NOTCH_MIN ? most : Math.round(long * NOTCH_GUESS);
+  return { long, short: Math.min(screenW, screenH), left: notch, right: notch, top: 0 };
+}
+/**
+ * 横に開いたノッチのある iPhone の余白を、横の形に直す（v0.13.20 IP2）: 横ではノッチは左右に同じ値・上は 0。回転の直後は縦の値（上だけ）や片側だけのことがあり、そのまま使うと枠が上下に縮む。
+ * 縦に開いている時・ほかの端末はそのまま
+ */
+export function settledInsets(innerWidth: number, innerHeight: number, ins: Insets, screenW: number, screenH: number): Insets {
+  if (innerWidth <= innerHeight || !isNotchedPhone(screenW, screenH)) return ins;
+  const notch = Math.max(ins.top, ins.left, ins.right);
+  return { top: 0, right: notch, bottom: ins.bottom, left: notch };
+}
+/** ノッチのある iPhone の横持ちの余白として筋が通るか（縦の余白〔上だけ〕や、まだ 0 の値は違う） */
+const notchSeen = (m: LandMemo): boolean => !isNotchedPhone(m.long, m.short) || (m.left >= NOTCH_MIN && m.right >= NOTCH_MIN && m.top < m.left);
+/** 測ってよい横持ちか: 画面の長い辺と短い辺いっぱいに開いていて、左右の余白が揃っていて（回転の途中は片側だけのことがある）、ノッチの余白が横の形で出ている */
 export function landMemoOf(innerWidth: number, innerHeight: number, ins: Insets, screenW: number, screenH: number): LandMemo | null {
   const long = Math.max(screenW, screenH);
   const short = Math.min(screenW, screenH);
   if (innerWidth !== long || innerHeight !== short || long === short || ins.left !== ins.right) return null;
-  return { long, short, left: ins.left, right: ins.right, top: ins.top };
+  const m = { long, short, left: ins.left, right: ins.right, top: ins.top };
+  return notchSeen(m) ? m : null;
 }
 /** 保存した字から（壊れている・別の画面の物・あり得ない値は null） */
 export function parseLandMemo(text: string | null, screenW: number, screenH: number): LandMemo | null {
@@ -132,7 +170,9 @@ export function parseLandMemo(text: string | null, screenW: number, screenH: num
     const m = JSON.parse(text) as Partial<LandMemo> | null;
     const ok = (v: unknown, max: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max;
     if (!m || m.long !== Math.max(screenW, screenH) || m.short !== Math.min(screenW, screenH)) return null;
-    return ok(m.left, 120) && ok(m.right, 120) && ok(m.top, 60) ? { long: m.long, short: m.short, left: m.left, right: m.right, top: m.top } : null;
+    if (!ok(m.left, 120) || !ok(m.right, 120) || !ok(m.top, 60)) return null;
+    const v = { long: m.long, short: m.short, left: m.left, right: m.right, top: m.top };
+    return notchSeen(v) ? v : null; // v0.13.20 IP1 が覚えた「縦の余白のまま」の値もここで捨てる
   } catch {
     return null;
   }
