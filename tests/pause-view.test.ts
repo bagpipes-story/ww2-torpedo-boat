@@ -244,7 +244,8 @@ describe('配線（ソース）', () => {
     }
     expect(p).toContain('  override update(): void {\n    this.quit?.update();\n  }\n');
     const hud = src('scenes/hud-scene.ts');
-    expect(hud).toContain('    this.track.push(this.home.x - this.telemetry.homeDx, this.home.y - this.telemetry.homeDy);\n');
+    expect(hud).toContain('  private get ownX(): number { return this.home.x - this.telemetry.homeDx; }\n');
+    expect(hud).toContain('    this.track.push(this.ownX, this.ownY);\n');
     expect(src('core/track-log.ts').slice(src('core/track-log.ts').indexOf('  push('))).not.toMatch(/new |\[\]/);
   });
 });

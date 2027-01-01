@@ -53,10 +53,4 @@ export const BRIEF_LOADOUT_DEFAULT_JA = '装備: デフォルト';
 export const BRIEF_LOADOUT_CUSTOM_JA = '装備: カスタム';
 export const BRIEF_LOADOUT_DEFAULT_SUB_JA = '史実の初期装備 ・ タップで切替';
 
-/**
- * Mission の HUD の左上の印（カスタムの出撃だけ）と Result の見出しの印。史実モードのカスタム（v0.9.0 IP1。ユーザーの言葉「史実でカスタムを使ったという表示と記録は必要です」）は
- * 同じ所の 1 つの文「［史実・カスタム］」（史実の黄色。史実モードだけの「［史実］」は config/ui-config の HUD_HIST_BADGE_JA のまま）
- */
-export const HUD_CUSTOM_BADGE_JA = '［カスタム］';
-export const HUD_HIST_CUSTOM_BADGE_JA = '［史実・カスタム］';
 export const RESULT_CUSTOM_TAG_JA = '（カスタム）';

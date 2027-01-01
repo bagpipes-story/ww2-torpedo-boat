@@ -171,13 +171,13 @@ describe('作り方は 26 本そろった（S0: 3 本・S2: 7 本・S3: ルー�
 });
 
 describe('音を足しても絵の鍵は今のまま（v0.7.0 の main 3a9e7aa）。シーンは試聴の場を足した（IP2・v0.7.2 S1）', () => {
-  it('TEXTURE_KEYS は 44 鍵で、名前と値の指紋が同じ（v0.13.16 で使わなくなった水柱と航跡の 4 鍵と火球と炎の 2 鍵を外した＝assets/water-*・fire-atlas の束へ。v0.13.17 で岸の帯の 1 鍵と沿岸砲の 2 鍵も＝assets/land-art・battery-art）', () => {
+  it('TEXTURE_KEYS は 35 鍵で、名前と値の指紋が同じ（v0.13.16 で使わなくなった水柱と航跡の 4 鍵と火球と炎の 2 鍵を外した＝assets/water-*・fire-atlas の束へ。v0.13.17 で岸の帯の 1 鍵と沿岸砲の 2 鍵も＝assets/land-art・battery-art。v0.13.20 で古い HUD の 9 鍵も＝assets/hud-atlas）', () => {
     const m = /export const TEXTURE_KEYS = \{([\s\S]*?)\n\} as const;/.exec(readFileSync('src/config/game-config.ts', 'utf8'));
     const rows = [...m![1]!.matchAll(/^\s*(\w+): '([^']+)',/gm)].map((x) => `${x[1]}:${x[2]}`);
     const joined = rows.join(',');
     let h = 0x811c9dc5;
     for (let i = 0; i < joined.length; i++) h = Math.imul(h ^ joined.charCodeAt(i), 0x01000193) >>> 0;
-    expect(rows.length).toBe(44);
+    expect(rows.length).toBe(35);
     expect(h).toBe(TEXTURE_KEYS_FNV);
   });
   it('シーンの並びは Boot・Title・Briefing・Mission・Hud・Result・Pause・SoundLab・MusicLab・Store（v0.7.2 S1。?sfxlab の時だけ Boot から曲の試聴の場へ＝ふだんの URL は Title・?debug は Mission。v0.9.0 S1 でストアを最後に足した＝Title の左上から）', () => {
@@ -192,4 +192,4 @@ describe('音を足しても絵の鍵は今のまま（v0.7.0 の main 3a9e7aa�
     expect(readFileSync('src/config/game-config.ts', 'utf8')).toContain("export const SFX_LAB_ENABLED = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('sfxlab');");
   });
 });
-const TEXTURE_KEYS_FNV = 2284846931;
+const TEXTURE_KEYS_FNV = 3168514086;

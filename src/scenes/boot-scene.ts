@@ -34,21 +34,19 @@ import {
   generateSmokeTextures,
   generateReturnTextures,
   generateTargetMarkerTexture,
-  generateTorpedoButtonTexture,
   generateTorpedoTextures,
-  generateUiTextures,
 } from '../assets/placeholders';
 import { generatePlayerBoatTexture } from '../assets/boat-art';
 import { generateColumnTextures, generateDestroyerTexture, generateExtraDestroyerTextures, generatePicketTextures } from '../assets/destroyer-art';
 import { generateTransportTexture } from '../assets/transport-art';
 import { startFrameClock } from '../systems/frame-clock';
+import { installSides } from '../ui/side-bleed';
 import { installGfxLevel } from '../systems/gfx-watch';
 import { installSeaSurface } from '../systems/sea-pipeline';
 import { installShipLight } from '../systems/ship-light-pipeline';
 import { installSmokeVeil } from '../systems/smoke-pipeline';
 import { reliefLater } from '../assets/relief-queue';
 import { generateAircraftTexture } from '../assets/aircraft-art';
-import { generateGunButtonTexture } from '../assets/weapon-textures';
 import { generateSeaTextures } from '../assets/sea-art';
 import { startFxArt } from '../assets/fx-art-queue';
 import { generateFxTextures } from '../assets/fx-art';
@@ -89,7 +87,7 @@ import { validateRaid, validateRaidAllyHits } from '../config/raid-data';
 import { validateRaidFittings } from '../config/raid-fittings-data';
 import { US_PT_BOAT_REF } from '../config/pt-config';
 import { COAST_MARKER_COLOR } from '../config/hunt-config';
-import { HOME_COLOR, STICK_DEAD_ZONE, TARGET_MARKER_COLOR, TARGET_MARKER_SIZE } from '../config/ui-config';
+import { HOME_COLOR, TARGET_MARKER_COLOR, TARGET_MARKER_SIZE } from '../config/ui-config';
 import { initLang } from '../systems/lang-storage';
 
 export class BootScene extends Phaser.Scene {
@@ -101,6 +99,7 @@ export class BootScene extends Phaser.Scene {
     initLang(); // v0.11.0 S1: 言語を決める（全部の import の後・どの文を作るより先。systems/lang-storage）
     installShipLight(this.game); // 艦と艇の光の描画（WebGL の時だけ）
     startFrameClock(this.game); // 1 コマに使った時間（画面の裏で絵を作る仕事が余りだけを使う。v0.13.17）
+    installSides(this.game); // 左右の safe-area の下まで描く端末: メニューは黒で閉じる（v0.13.19）
     installGfxLevel(this.game); // 絵の重さの段（遅い端末では自動で 1 段ずつ下げる。?debug&gfx=0|1|2）
     installSeaSurface(this.game); // 海の面と、灯りに照らされた海の描画（WebGL の時だけ）
     installSmokeVeil(this.game); // 煙幕の描画（船体のまわりで煙がほどける。WebGL の時だけ）
@@ -112,7 +111,6 @@ export class BootScene extends Phaser.Scene {
 
     // プレースホルダー生成は 1 回だけ（CLAUDE.md §7）
     const mission = getPrototypeMission(gameData, PROTOTYPE_MISSION_ID);
-    const boat = getBoatRecord(gameData, mission.playerBoatId);
     const spriteScale = gameData.hitRateModel.world.sprite_scale;
     // 艇の絵（v0.6.0）: v0_1_prototype を持つ任務の自艇と僚艇ごとに 1 枚（今は Elco 80ft・77ft・T-38 の 3 枚。v0.6.6 からハードの隼艇 H-38 も）
     const boatIds = new Set<string>();
@@ -141,9 +139,6 @@ export class BootScene extends Phaser.Scene {
     generateColumnTextures(this, gameData, spriteScale); // 列の戦艦 tex-battleship-fuso・重巡 tex-cruiser-mogami（v0.8.2 S2b。us_05。transit.column から 1 枚ずつ＝D-A1・D-A2）
     const torpedo = getTorpedoRecord(gameData, mission.torpedoId);
     generateTorpedoTextures(this, torpedo.length_m * spriteScale);
-    // 台座の輪: 静音帯の上限（speed_bands_kt.silent_max / speed_max_kt）に当たる倒し量。デッドゾーンの再スケールを逆に掛ける
-    const silentRatio = boat.speed_bands_kt.silent_max / boat.speed_max_kt;
-    generateUiTextures(this, STICK_DEAD_ZONE + (1 - STICK_DEAD_ZONE) * silentRatio);
     generateGunneryTextures(this, enemy.searchlight ? enemy.searchlight.cone_deg : 0);
     // 輸送船（v0.4.7）: 輸送船を持つ最初の任務の値から（灰色の幅広い船形）
     const transportMission = gameData.missionsSeed.missions.find((m) => (m as Record<string, unknown>)['v0_1_prototype'] && ((m as Record<string, unknown>)['v0_1_prototype'] as Record<string, unknown>)['transport']);
@@ -153,8 +148,6 @@ export class BootScene extends Phaser.Scene {
       generateTransportTexture(this, { lengthUnits: tr.length_m * spriteScale, beamUnits: tr.beam_m * spriteScale });
     }
     generateSmokeTextures(this);
-    generateTorpedoButtonTexture(this);
-    generateGunButtonTexture(this); // 機銃のボタン（v0.6.8。橙の輪と 4 つの目盛り。assets/weapon-textures）
     generateTargetMarkerTexture(this, TEXTURE_KEYS.targetMarker, TARGET_MARKER_SIZE, TARGET_MARKER_COLOR);
     generateTargetMarkerTexture(this, TEXTURE_KEYS.homeMarker, TARGET_MARKER_SIZE, HOME_COLOR);
     generateTargetMarkerTexture(this, TEXTURE_KEYS.coastMarker, TARGET_MARKER_SIZE, COAST_MARKER_COLOR); // 「岸 N m」（v0.4.2）

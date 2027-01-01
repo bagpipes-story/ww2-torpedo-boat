@@ -1,5 +1,5 @@
-// 夜明けの HUD の英語（v0.11.0 S3a）: ui/dawn-lines の clockJa・dawnCallLabel・callLineText・strikeLine・dawnBannerLines・shipsGoneStatusJa と同じ分かれ・同じ色で、
-// 句は i18n/en/hud。呼ぶ側（ui/dawn-clock・ui/mission-line・ui/mission-line-air・ui/dawn-banner・ui/boat-hud）が isEn() ? 英語 : 日本語 で選ぶ。キーは日本語と同じ（clockKey・strikeKey）。
+// 夜明けの HUD の英語（v0.11.0 S3a）: ui/dawn-lines の dawnCallLabel・callLineText・strikeLine・dawnBannerLines と同じ分かれ・同じ色で、
+// 句は i18n/en/hud。呼ぶ側（ui/mission-line・ui/mission-line-air・ui/dawn-banner）が isEn() ? 英語 : 日本語 で選ぶ。キーは日本語と同じ（clockKey・strikeKey）。
 // 任務の固有の枝（輸送隊 jp_01・揚陸 jp_04・昼の退避 jp_03 の帯は S4、救助 us_07・報告 us_05・止まった艦 us_06 の帯は S5）も英語（日本語の関数へは渡さない）。
 // Result の夜明けの行（dawnResultLine の英語）は v0.11.0 S3b。Phaser・DOM を読まない。
 import { HOME_MARKER_DISTANCE_STEP_M, HUD_COLOR_STRONG, HUD_COLOR_WARN, PLANE_DISTANCE_STEP_M } from '../config/hud-text-config';
@@ -8,8 +8,8 @@ import type { BoatTelemetry } from '../core/boat-motion';
 import { DAWN_AIR_ENEMY, DAWN_AIR_NONE, DAWN_AIR_OWN, type DawnResult, type DawnTelemetry } from '../core/dawn-air';
 import { CALL_DAWN } from '../core/mission-flow';
 import {
-  CALL_EN, DAWN_BANNER_EN, STRIKE_ESCORT_FALL_EN, bargesLandedEn, bargesToShoreEn, dawnClockAfterEn, dawnClockBeforeEn, dawnNoPlanesEn, dawnRaidSubEn, dawnRetireEn, raidClockAfterEn,
-  raidClockLeftEn, returnHomeEn, shipsGoneEn, strikeEscortRunEn, strikeEscortTagEn, strikeFallEn, strikeInboundEn, strikeOrbitEn, strikeRestEn, strikeRunEn,
+  CALL_EN, DAWN_BANNER_EN, STRIKE_ESCORT_FALL_EN, bargesLandedEn, bargesToShoreEn, dawnNoPlanesEn, dawnRaidSubEn, dawnRetireEn, 
+  returnHomeEn, strikeEscortRunEn, strikeEscortTagEn, strikeFallEn, strikeInboundEn, strikeOrbitEn, strikeRestEn, strikeRunEn,
   dawnLabelEn,
 } from '../i18n/en/hud';
 import { dirEn } from '../i18n/en/briefing';
@@ -19,22 +19,13 @@ import { RESULT_DODGE_SHOWN } from './dawn-lines';
 import { anchorWithdrawEn } from './anchor-lines-en';
 import { reconCallEn } from './recon-lines-en';
 import { rescueBannerLinesEn, rescueCallHeadEn } from './rescue-lines-en';
-import { rescueClockEn } from '../i18n/en/rescue';
 import { convoyLeftStep, convoyWaiting } from './convoy-lines';
 import { convoyCallEn, convoyWaitShoreEn } from './convoy-lines-en';
 import { evacSettleBannerLinesEn } from './evac-lines-en';
 import { landingCallWaits, landingLeftS } from './landing-lines';
 import { landingCallEn, landingWaitCallEn } from './landing-lines-en';
-import { mssJa } from './evac-text';
 import type { HudLine } from './hud-lines';
 import { callLabelEn, withWarningsEn } from './hud-lines-en';
-
-/** 左上の時計（clockJa の英語）。救助の任務（us_07）は v0.11.0 S5 から英語（i18n/en/rescue） */
-export function clockEn(t: BoatTelemetry): string {
-  if (t.rescue) return rescueClockEn(t.dawn.reached, t.dawn.reached ? mssJa(Math.floor(t.dawn.daylightS)) : mssJa(Math.max(0, Math.ceil(t.timeLeftS))));
-  if (t.dawn.dayStart) return t.dawn.reached ? raidClockAfterEn(mssJa(Math.floor(t.dawn.daylightS))) : raidClockLeftEn(mssJa(Math.max(0, Math.ceil(t.timeLeftS))));
-  return t.dawn.reached ? dawnClockAfterEn(Math.floor(t.dawn.daylightS)) : dawnClockBeforeEn(Math.max(0, Math.ceil(t.timeLeftS)));
-}
 
 /** 「帰投せよ」の理由（dawnCallLabel の英語。air は夜明けの後なら t.dawn.air、前なら DAWN_AIR_NONE。convoyEn は輸送隊の決着の語） */
 export function dawnCallLabelEn(call: number, gunMission: boolean, air: number, convoyEn = ''): string {
@@ -98,11 +89,6 @@ export function dawnBannerLinesEn(t: BoatTelemetry): readonly string[] {
     return withdraw ? [DAWN_BANNER_EN.raid, sub, withdraw] : [DAWN_BANNER_EN.raid, sub];
   }
   return withdraw ? [DAWN_BANNER_EN.plain, dawnNoPlanesEn(d.labelJa, false), withdraw] : [DAWN_BANNER_EN.plain, dawnNoPlanesEn(d.labelJa, true)];
-}
-
-/** 夜明けに退いて狙う艦がいなくなった後の 3 行目（shipsGoneStatusJa の英語） */
-export function shipsGoneStatusEn(d: DawnTelemetry): string {
-  return shipsGoneEn(d.forceJa, d.retireJa);
 }
 
 /** 夜明けに退いた敵の尾（withdrawResultJa の英語。方角は i18n/en/briefing の dirEn） */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import hitRateModel from '../data/hit_rate_model.json';
-import { fillSalvoHeadings, nextSpacing, salvoCountForHold, salvoSpreadDeg, spacingChoices, type SpreadConfig } from '../src/core/salvo';
+import { fillSalvoHeadings, salvoCountForHold, salvoSpreadDeg, spacingChoices, type SpreadConfig } from '../src/core/salvo';
 import { bandIndexForRange, countHits, summarizeShots, type ShotRecord } from '../src/core/hit-rate';
 
 const cfg: SpreadConfig = {
@@ -38,18 +38,12 @@ describe('salvoSpreadDeg（v0.4.8。角度は固定の間隔）', () => {
   });
 });
 
-describe('扇の角度ボタン（v0.5.1 実機 1 回目。spacingChoices・nextSpacing）', () => {
+describe('扇の角度の選び（v0.5.1 実機 1 回目。spacingChoices。選ぶ操作は tests/hud-pads）', () => {
   const launch = hitRateModel.torpedo_launch;
   // ラベル（狭・中・広）は ui-config の SPREAD_BUTTON_LABELS。ui-config は画面の大きさを測る（DOM）ので Node の型検査に入れず、数 3 を直に書く
   it('data: 狭 3°・中 4°・広 5°。最初の選択は中 4°（salvo_spacing_deg）。ラベルの数（3）と同じ', () => {
     expect(spacingChoices(launch.salvo_spacing_choices_deg, launch.salvo_spacing_deg, 3)).toEqual([3, 4, 5]);
     expect(launch.salvo_spacing_deg).toBe(4);
-  });
-  it('押すたびに 中 4° → 広 5° → 狭 3° → 中 4°。選択肢に無い値（壊れた保存値など）からは最初の選択', () => {
-    const c = [3, 4, 5];
-    expect([4, 5, 3].map((d) => nextSpacing(c, d, 4))).toEqual([5, 3, 4]);
-    expect(nextSpacing(c, 7, 4)).toBe(4);
-    expect(nextSpacing(c, Number.NaN, 4)).toBe(4);
   });
   it('選択肢が壊れていれば起動時に例外: 数がラベルと違う・小さい順でない・0 以下・最初の選択を含まない', () => {
     expect(() => spacingChoices([3, 4], 4, 3)).toThrow();

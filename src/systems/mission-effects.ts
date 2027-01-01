@@ -9,11 +9,9 @@ import {
   DEBUG_RING_TINT_DETECT,
   DEBUG_RING_TINT_VIS,
   LEAD_MARKER_ALPHA,
-  LEAD_MARKER_SCALE,
   LEAD_MARKER_TIME_COLOR,
   LEAD_MARKER_TIME_DY,
   LEAD_MARKER_TIME_PX,
-  LEAD_MARKER_TINT,
   hudMarkStyle,
 } from '../config/ui-config';
 import type { BoatState } from '../core/boat-motion';
@@ -46,24 +44,20 @@ export function playExplosion(scene: Phaser.Scene, x: number, y: number, dud: bo
  * sqrt は 1 回/フレーム。秒の文字は整数が変わったときだけ setText（§7）
  */
 export class LeadMarker {
-  private readonly image: Phaser.GameObjects.Image;
+  /** 出している・その場所（世界の m）。絵は systems/boat-marks が照準の輪として描く（v0.13.20） */
+  on = false;
+  x = 0;
+  y = 0;
   private readonly time: Phaser.GameObjects.Text | null;
   private readonly tmpVel = { x: 0, y: 0 };
   private lastSecs = -1;
 
   constructor(scene: Phaser.Scene, showTime: boolean = false) {
-    this.image = scene.add
-      .image(0, 0, TEXTURE_KEYS.explosionRing)
-      .setScale(LEAD_MARKER_SCALE / RENDER_SCALE)
-      .setTint(LEAD_MARKER_TINT)
-      .setAlpha(LEAD_MARKER_ALPHA)
-      .setDepth(FX_DEPTH.mark)
-      .setVisible(false);
     this.time = showTime ? scene.add.text(0, 0, '', hudMarkStyle(LEAD_MARKER_TIME_PX, LEAD_MARKER_TIME_COLOR)).setOrigin(0.5, 1).setAlpha(LEAD_MARKER_ALPHA).setDepth(FX_DEPTH.mark).setVisible(false) : null;
   }
 
   private hide(): void {
-    if (this.image.visible) this.image.setVisible(false);
+    this.on = false;
     if (this.time?.visible) this.time.setVisible(false);
   }
 
@@ -83,7 +77,9 @@ export class LeadMarker {
     const hr = degToRad(h);
     const x = boat.x + Math.sin(hr) * dist;
     const y = boat.y - Math.cos(hr) * dist;
-    this.image.setPosition(x, y).setVisible(true);
+    this.on = true;
+    this.x = x;
+    this.y = y;
     if (this.time) {
       const secs = Math.round(dist / (torpedoSpeedMps * timeScale));
       if (secs !== this.lastSecs) {
@@ -95,7 +91,7 @@ export class LeadMarker {
   }
 
   destroy(): void {
-    this.image.destroy();
+    this.on = false;
     this.time?.destroy();
   }
 }

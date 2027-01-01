@@ -1,11 +1,9 @@
-// v0.6.2 実機 1 回目の HUD と夜の長さ: 左上 2 段目の夜明けの時計（ui/dawn-clock が使う ui/dawn-lines の clockJa・clockKey・clockColor）、
-// 上中央の 2 行目が時計を避ける倍率（lineFitScale）、夜明けに岸へ逃げる大発の空襲の行の後ろ（bargeHideTagJa・bargeHideTagKey）、
+// v0.6.2 実機 1 回目の HUD と夜の長さ: 左上の札の夜明けの時計（秒が替わる時だけ替わる鍵＝ui/dawn-lines の clockKey。置き場は tests/hud-card）、
+// 上中央の 2 行目の一番長い文が 2 段で 16 px 以上に収まること、夜明けに岸へ逃げる大発の空襲の行の後ろ（bargeHideTagJa・bargeHideTagKey）、
 // us_01 180 秒・us_03 160 秒（「夜明けまでの時間を 40 秒縮めて」）と、それに掛かる「帰投せよ」の呼びかけ。
-// ui-config・game-config は DOM を読むので、HUD の位置は tests/dawn-lines と同じく数で書く（HUD_MARGIN 24・HUD_DEBUG_LINE_HEIGHT 26・HP_BAR_OFFSET_Y 58）。
 import { describe, expect, it } from 'vitest';
 import { playableMissionIds } from '../src/config/campaign-data';
 import { gameData } from '../src/config/game-data';
-import { HUD_CLOCK_GAP_PX, HUD_CLOCK_MAX_W_PX, HUD_COLOR_STRONG, HUD_COLOR_WARN, HUD_FONT_CLOCK_PX } from '../src/config/hud-text-config';
 import { AS_T_FALLING, AS_T_INBOUND, AS_T_NONE, AS_T_ORBIT, AS_T_REST, AS_T_RUN } from '../src/core/air-strike';
 import type { BoatTelemetry } from '../src/core/boat-motion';
 import { createPtTelemetry } from '../src/core/pt-boats';
@@ -15,7 +13,7 @@ import { createAllyTelemetry } from '../src/core/ally-telemetry';
 import { createEvacTelemetry } from '../src/core/evac-telemetry';
 import { createLandingTelemetry } from '../src/core/landing';
 import { createPatrolTelemetry } from '../src/core/patrol-air-state';
-import { DAWN_AIR_ENEMY, DAWN_AIR_OWN, createDawnTelemetry, type DawnTelemetry } from '../src/core/dawn-air';
+import { DAWN_AIR_ENEMY, createDawnTelemetry, type DawnTelemetry } from '../src/core/dawn-air';
 import { FF_IDLE, FF_OUT_NONE } from '../src/core/friendly';
 import { GUN_SAFE } from '../src/core/gun-battery';
 import { CALL_DAWN, CALL_FUEL, updateReturnCalls } from '../src/core/mission-flow';
@@ -24,9 +22,10 @@ import { GUN_FIRING } from '../src/core/gun-battery';
 import { SHALLOW_APPROACHING, SHALLOW_INSIDE, SHALLOW_NONE } from '../src/core/shallows';
 import { STORM_NONE } from '../src/core/storm';
 import { buildWorldSetup } from '../src/systems/world-setup';
-import { bargeHideTagJa, bargeHideTagKey, clockColor, clockJa, clockKey, lineFitScale, strikeLine } from '../src/ui/dawn-lines';
+import { bargeHideTagJa, bargeHideTagKey, clockKey, strikeLine } from '../src/ui/dawn-lines';
 import { GUN_DISTANCE_STEP_M, gunLine } from '../src/ui/hud-lines';
 import { MISSION_BARGE_RUN, MISSION_STRIKE, missionMode } from '../src/ui/mission-mode';
+import { topLinePx } from './top-line-kit';
 
 const S01 = buildWorldSetup(gameData, 'us_01');
 const S03 = buildWorldSetup(gameData, 'us_03');
@@ -83,21 +82,14 @@ function textWidthPx(s: string, px: number): number {
   return w;
 }
 
-const HUD_MARGIN = 24;
-const ROW2_Y = HUD_MARGIN + 18 + 8; // HUD_MARGIN + HUD_DEBUG_LINE_HEIGHT（FPS の文字 18 px + 8）
 const LINE2_PX = 22; // HUD_FONT_MISSION_PX
-/** 2 行目が避ける左の幅（mission-line と同じ式） */
-const RESERVE_PX = HUD_MARGIN + HUD_CLOCK_MAX_W_PX + HUD_CLOCK_GAP_PX;
 /** 空襲の行の上限（tests/dawn-lines: 論理幅 1280 から左右の HUD_MARGIN と右上の丸ボタンの列）（上限は v0.6.7 の右上の丸ボタンの列から。v0.6.8 実機 1 回目から右端はまた縦一列の技能（R44。いちばん上の煙幕は y 24〜112・x W − 112〜W − 24）で、1280 の幅でこの上限の右端 1,160 はその左端 1,168 の左＝上限はそのまま効く） */
 const STRIKE_LINE_MAX_PX = 1280 - 2 * (24 + 96);
 /** us_03 の夜明けの後（敵の制空下・空襲あり。最初の波は西から） */
 const US03: Partial<DawnTelemetry> = { reached: true, caughtOutside: true, air: DAWN_AIR_ENEMY, strikeEnabled: true, count: 4, fromJa: '西', ships: 'hide' };
 
-describe('左上 2 段目の夜明けの時計（ui/dawn-clock。v0.6.2 実機 1 回目）', () => {
+describe('左上の札の夜明けの時計（v0.6.2 実機 1 回目）', () => {
   it('出発時は「夜明けまで N 秒」（us_01 180・us_03 160）、夜明けの後は「夜明け後 N 秒」。キーは表示の秒が変わるときだけ変わる', () => {
-    expect(clockJa(tele({}, { timeLeftS: S01.durationS }))).toBe('夜明けまで 180 秒');
-    expect(clockJa(tele({}, { timeLeftS: S03.durationS }))).toBe('夜明けまで 160 秒');
-    expect(clockJa(tele({ ...US03, daylightS: 12.7 }, { timeLeftS: 0 }))).toBe('夜明け後 12 秒');
     // 1 秒ずつ進めると 1 秒に 1 回だけキーが変わる（＝setText は 1 秒に 1 回）
     let changes = 0;
     let last = NaN;
@@ -110,42 +102,10 @@ describe('左上 2 段目の夜明けの時計（ui/dawn-clock。v0.6.2 実機 1
     }
     expect(changes).toBe(10 + 11); // 夜明けまで 10〜1、夜明け後 0〜10
   });
-  it('色: 夜明け前は強調色、夜明けの後は敵の空襲がある任務だけ警告色（味方の制空下・?debug&nostrike は強調色のまま）', () => {
-    expect(clockColor(tele({ air: DAWN_AIR_ENEMY, strikeEnabled: true }))).toBe(HUD_COLOR_STRONG);
-    expect(clockColor(tele({ ...US03 }))).toBe(HUD_COLOR_WARN);
-    expect(clockColor(tele({ reached: true, caughtOutside: true, air: DAWN_AIR_OWN }))).toBe(HUD_COLOR_STRONG);
-    expect(clockColor(tele({ ...US03, strikeEnabled: false }))).toBe(HUD_COLOR_STRONG);
-    // 輪の中で夜明けを迎えても（caughtOutside false）任務の空は敵＝警告色（時計は空の状態を示す）
-    expect(clockColor(tele({ ...US03, caughtOutside: false }))).toBe(HUD_COLOR_WARN);
-  });
-  it('大きさと位置: FPS（18 px）と同じか少し大きい。いちばん長い文は HUD_CLOCK_MAX_W_PX に収まり、FPS の行（［史実］）と HP の行（y 82）にかからない', () => {
-    expect(HUD_FONT_CLOCK_PX).toBeGreaterThanOrEqual(18);
-    expect(HUD_FONT_CLOCK_PX).toBeLessThanOrEqual(22);
-    const longest = ['夜明けまで 999 秒', '夜明け後 9999 秒', ...PLAYABLE_IDS.map((id) => clockJa(tele({}, { timeLeftS: buildWorldSetup(gameData, id).durationS })))];
-    // 昼から始まる任務（v0.6.11 S5。day_start＝jp_03。r2 M9）: 「空襲 残り 4:00」「空襲後 20:24」（燃料が尽きる 1,224 秒）と 2 桁の分の最長
-    for (const [reached, s] of [[false, 240], [true, 1224.9], [true, 5999]] as const) longest.push(clockJa(tele({ dayStart: true, reached, daylightS: s }, { timeLeftS: reached ? 0 : s })));
-    expect(longest.slice(-3)).toEqual(['空襲 残り 4:00', '空襲後 20:24', '空襲後 99:59']);
-    for (const s of longest) expect(textWidthPx(s, HUD_FONT_CLOCK_PX), s).toBeLessThanOrEqual(HUD_CLOCK_MAX_W_PX);
-    // 縦: FPS の行（y 24、18 px、行の高さは文字の約 1.2 倍）の下端 < 時計の上端 < 時計の下端 < HP の行（HUD_MARGIN + HP_BAR_OFFSET_Y 58）
-    expect(HUD_MARGIN + 18 * 1.2).toBeLessThan(ROW2_Y);
-    expect(ROW2_Y + HUD_FONT_CLOCK_PX * 1.2).toBeLessThan(HUD_MARGIN + 58);
-    // ?debug の描画サイズの行（ui/debug-hud の SIZE_TEXT_Y = 燃料計の下端 166 + 8 = 174、18 px）は一時停止ボタンの上端 234 より上
-    const sizeY = HUD_MARGIN + 102 + 18 + 8 + 10 / 2 + 18 / 2 + 8;
-    expect(sizeY).toBe(174);
-    expect(sizeY + 18 * 1.2).toBeLessThan(270 - 48 * 0.75);
-  });
 });
 
-describe('上中央の 2 行目が時計を避ける（lineFitScale）', () => {
-  it('収まれば 1、はみ出せば gameW − 2×reserve に縮める', () => {
-    expect(lineFitScale(800, 1280, RESERVE_PX)).toBe(1);
-    expect(lineFitScale(1280 - 2 * RESERVE_PX, 1280, RESERVE_PX)).toBe(1);
-    const k = lineFitScale(1000, 1280, RESERVE_PX);
-    expect(k).toBeLessThan(1);
-    expect(1000 * k).toBeCloseTo(1280 - 2 * RESERVE_PX, 9);
-    expect(lineFitScale(0, 1280, RESERVE_PX)).toBe(1);
-  });
-  it('いちばん長い空襲の行（僚艇の被弾・浅瀬、us_03 の大発 岸へ・浅瀬）: 論理幅 1280 では縮めて左端が時計の右（隙間込み）より右、iPhone の幅 1,560 では縮めない', () => {
+describe('上中央の 2 行目が札と技能の列の間に収まる', () => {
+  it('いちばん長い空襲の行（僚艇の被弾・浅瀬、us_03 の大発 岸へ・浅瀬）: 一番狭い論理幅 1280 でも、2 段に分けて 16 px 以上', () => {
     const vip: Partial<BoatTelemetry> = { escortEnabled: true, escortHp: 90, escortHpMax: 90, shallowState: SHALLOW_APPROACHING, shallowAheadM: 940 };
     // us_03 は沿岸砲の射界の中（レビュー: 夜明けの 2 群目は沿岸砲の射界の近く）も。大発の後ろ書きがある間は沿岸砲を出さない、無ければ出す
     const hunts: Partial<BoatTelemetry>[] = [false, true].flatMap((battery) => [false, true].map((alerted) => ({ gunMission: true, shallowState: SHALLOW_APPROACHING, shallowAheadM: 940, batteryInArc: battery, batteryAlerted: alerted })));
@@ -160,13 +120,9 @@ describe('上中央の 2 行目が時計を避ける（lineFitScale）', () => {
     for (const text of lines) {
       const w = textWidthPx(text, LINE2_PX);
       widest = Math.max(widest, w);
-      const k = lineFitScale(w, 1280, RESERVE_PX);
-      expect(1280 / 2 - (w * k) / 2, text).toBeGreaterThanOrEqual(RESERVE_PX - 1e-9);
-      expect(LINE2_PX * k, text).toBeGreaterThanOrEqual(17); // 縮めても 17 px 以上（FPS 18 px とほぼ同じ）
-      expect(lineFitScale(w, 1560, RESERVE_PX), text).toBe(1);
+      expect(topLinePx(text), text).toBeGreaterThanOrEqual(16); // 上の 1 行（v0.13.20）に出ても 2 段で 16 px 以上
     }
-    // 縮める前は 1280 で時計にかかっていた（だから縮める）
-    expect(1280 / 2 - widest / 2).toBeLessThan(RESERVE_PX);
+    expect(widest).toBeGreaterThan(900); // 1 段では収まらない長さ
   });
 });
 
@@ -218,7 +174,7 @@ describe('夜明けに岸へ逃げる大発の空襲の行（bargeHideTagJa。us
     expect(strikeLine(tele({ ...inbound, bargesHidden: 4 }, hunt), 0, false, false, false).text).toBe('空襲！ 敵機 4 機 ・ 西から 3000 m ・ 帰投を急げ ・ 沿岸砲！ ・ 浅瀬 15 kt 以下');
     expect(strikeLine(tele({ ...inbound }, { ...hunt, batteryAlerted: false }), 0, false, false).text).toBe('空襲！ 敵機 4 機 ・ 西から 3000 m ・ 帰投を急げ ・ 沿岸砲の射界 ・ 浅瀬 15 kt 以下');
   });
-  it('us_03 の砲の行（射撃中・遠い・上陸まで・沿岸砲の射界・浅瀬。夜明けの前から）: 論理幅 1280 でも時計を避けて約 16 px 以上、1,560 では約 0.97 倍以上（空襲の行と違い少し縮む）', () => {
+  it('us_03 の砲の行（射撃中・遠い・上陸まで・沿岸砲の射界・浅瀬。夜明けの前から）: 上の 1 行に 2 段で 16 px 以上', () => {
     const g = S03.guns!;
     let widest = 0;
     for (const shallowState of [SHALLOW_APPROACHING, SHALLOW_INSIDE]) {
@@ -227,13 +183,10 @@ describe('夜明けに岸へ逃げる大発の空襲の行（bargeHideTagJa。us
         const text = gunLine(t, Math.ceil(g.rangeM / GUN_DISTANCE_STEP_M), 99, 19).text;
         const w = textWidthPx(text, LINE2_PX);
         widest = Math.max(widest, w);
-        const k = lineFitScale(w, 1280, RESERVE_PX);
-        expect(1280 / 2 - (w * k) / 2, text).toBeGreaterThanOrEqual(RESERVE_PX - 1e-9);
-        expect(LINE2_PX * k, text).toBeGreaterThanOrEqual(16);
-        expect(lineFitScale(w, 1560, RESERVE_PX), text).toBeGreaterThanOrEqual(0.97);
+        expect(topLinePx(text), text).toBeGreaterThanOrEqual(16);
       }
     }
-    expect(lineFitScale(widest, 1560, RESERVE_PX)).toBeLessThan(1); // 砲の行は 1,560 でもわずかに縮む（docs/02 §6.7・CHANGELOG の記述どおり）
+    expect(widest).toBeGreaterThan(1000);
   });
 });
 

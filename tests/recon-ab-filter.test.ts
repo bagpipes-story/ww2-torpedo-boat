@@ -5,8 +5,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { RELAY_RING_TEXT } from '../src/config/recon-hud-config';
-import { RADAR_MARKER_TEXT_COLOR } from '../src/config/strait-hud-config';
 import { RECON_BOOM_JA, RECON_RELAYED_JA, reconCapHitLineJa, reconRadioLineJa, reconSeenLineJa, reconSentLineJa } from '../src/ui/recon-texts';
+/** 前の版の緑の印の字の色（比べる元の版の画面に出る。v0.13.20 からの印は HUD の 1 枚の絵） */
+const RADAR_MARKER_TEXT_COLOR = '#6dff8c';
 
 const SRC = readFileSync('scripts/headless/recon-filter.mjs', 'utf8');
 const AB = readFileSync('scripts/headless/ab-replay.mjs', 'utf8');

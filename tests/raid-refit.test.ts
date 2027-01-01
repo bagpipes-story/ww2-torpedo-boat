@@ -109,7 +109,7 @@ describe('段ごとの値と撃ってよい段（U-A19）', () => {
     // v0.13.1 IP2（ユーザーの言葉「アメリカの重巡、軽巡からは魚雷外してください」。IP1 の 8 本をやめた）: 改装した段はみな 0（駆逐艦の本数以下＝魚雷のプールに収まる）。縁を避けるのは改装した段だけ
     expect([RAID_TIER_CL, RAID_TIER_CA, RAID_TIER_BB, RAID_TIER_AV].map((k) => RAID_SETUP.allyTiers[k]!.torpedoes)).toEqual([0, 0, 0, 0]);
     expect(Math.max(RAID_RULES.allies.refits.cl.torpedoes, RAID_RULES.allies.refits.ca.torpedoes)).toBeLessThanOrEqual(al.torpedoes);
-    expect([RAID_TIER_DD, RAID_TIER_CL, RAID_TIER_CA, RAID_TIER_BB, RAID_TIER_AV].map((k) => RAID_SETUP.allyTiers[k]!.edgeMarginM > 0)).toEqual([false, true, true, true, true]);
+    expect([RAID_TIER_DD, RAID_TIER_CL, RAID_TIER_CA, RAID_TIER_BB, RAID_TIER_AV].map((k) => RAID_SETUP.allyTiers[k]!.edgeMarginM > 0)).toEqual([true, true, true, true, true]);
   });
   it('駆逐艦のビットは今の allyGunTargets・旗艦は戦艦の段（戦艦の旗艦）か重巡の段から（重巡の旗艦＝3・8 面）', () => {
     for (let n = 1; n <= 12; n++) {

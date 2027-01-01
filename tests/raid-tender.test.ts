@@ -162,6 +162,8 @@ function followStats(su: RaidSetup, tiers: readonly number[], seedList: readonly
 const MIN_NEAR = 500;
 /** 着いていく間の角の 1 km の内の時間の上限（IP5 は 65% 未満〔21〜59%〕。IP5b の U-A27 で角で待たない。seed 1〜6 で 0%・探り N 100 で 0〜9.4%） */
 const CORNER_MAX = 0.1;
+/** 錨への距離の平均の上限 m（v0.13.20 IP1 で海を 16 km に広げ、母艦〔18 kt の 0.9 倍〕より速い戦艦と巡洋艦が艦隊の反対側まで回れる＝follow_m ＋ leash_m の 4,500 m から離される夜がある。seed 1〜6 で 2,900〜4,669 m） */
+const ANCHOR_MAX = 5000;
 /** seed 1〜6 で着いていく間に沈む母艦の上限（IP5 は 1 以下〔0〕。IP5b は友軍のすぐ後ろ＝九三式の的になりやすい。seed 1〜6 で 0〜3 隻・探り N 100 で 0〜15%） */
 const FOLLOW_SUNK_MAX = 3;
 
@@ -169,13 +171,13 @@ describe('世界: 着いていく（v0.13.1 IP5・IP5b）', () => {
   // 12 × 10 km の海で、艦隊が真ん中にいる間は主砲（6 km）と九三式（5 km）の輪の外はほぼ角しか無い＝IP5b（U-A27）は輪の内でも友軍の近くを選ぶ（一番近い艦への距離と輪への余裕を数えて見る）
   for (const stage of [1, 10, 18]) {
     for (const [name, tiers] of [['dd,dd,dd,av', [RAID_TIER_DD, RAID_TIER_DD, RAID_TIER_DD, RAID_TIER_AV]], ['cl,ca,bb,av', [RAID_TIER_CL, RAID_TIER_CA, RAID_TIER_BB, RAID_TIER_AV]]] as const) {
-      it(`${stage} 面・8 隊・${name}・seed 1〜6: 着いていく間に敵の艦へ ${MIN_NEAR} m の内まで寄らない・角の 1 km の内は ${100 * CORNER_MAX}% 未満・錨への距離の平均は follow_m ＋ leash_m の内・沈む夜は ${FOLLOW_SUNK_MAX} 以下`, () => {
+      it(`${stage} 面・8 隊・${name}・seed 1〜6: 着いていく間に敵の艦へ ${MIN_NEAR} m の内まで寄らない・角の 1 km の内は ${100 * CORNER_MAX}% 未満・錨への距離の平均は ${ANCHOR_MAX} m 未満・沈む夜は ${FOLLOW_SUNK_MAX} 以下`, () => {
         const st = followStats(raidSimSetup(stage), tiers, [1, 2, 3, 4, 5, 6]);
         const anc = st.ancSum / st.ancSteps;
         console.log(`IP5b follow ${stage} ${name}: near ${st.minNear.toFixed(0)} m · clear ${st.minClear.toFixed(0)} m · corner ${((100 * st.cornerSteps) / st.steps).toFixed(1)}% · anchor ${anc.toFixed(0)} m · follow-sunk ${st.followSunk}/${st.nights} · attack ${st.attacks}`);
         expect(st.minNear).toBeGreaterThan(MIN_NEAR);
         expect(st.cornerSteps / st.steps).toBeLessThan(CORNER_MAX);
-        expect(anc).toBeLessThan(AV.followM + AV.leashM);
+        expect(anc).toBeLessThan(ANCHOR_MAX);
         expect(st.followSunk).toBeLessThanOrEqual(FOLLOW_SUNK_MAX);
       });
     }

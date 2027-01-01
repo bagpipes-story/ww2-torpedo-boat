@@ -3,7 +3,7 @@
 import type Phaser from 'phaser';
 import type { TorpedoState } from '../core/torpedo';
 import { WATER_STRIP_KEY } from '../config/water-art-config';
-import { glTextureOf } from './quad-pen';
+import { glTextureOf } from './quad-layer';
 import type { TorpedoPool } from './torpedo-pool';
 import { TorpedoTrack } from './torpedo-track';
 

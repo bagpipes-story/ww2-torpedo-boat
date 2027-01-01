@@ -48,7 +48,8 @@ const digits = (s: string): string[] => (s.match(/\d+/g) ?? []).sort();
 const sp = (s: string): string => s.replace(/\u00a0/g, ' ');
 /** W 1280 の Result の行の幅（scene の maxW＝GAME_WIDTH − 2 × HUD_MARGIN） */
 const MAX_W = 1280 - 2 * numConst('config/game-config.ts', 'HUD_MARGIN');
-const HEAD_PX = numConst('config/ui-config.ts', 'HUD_FONT_SPEED_PX');
+/** 見出しの行の字（前の版の結果の画面の大きさ。今の画面は ui/result-doc が切って大きく置く＝tests/result-*） */
+const HEAD_PX = 44;
 /** scene の line(): 幅を超えれば作る時に縮める＝縮めた後の字の大きさ */
 const shownPx = (s: string, px: number): number => px * Math.min(1, MAX_W / textWidthPx(s, px));
 const expectEn = (s: string, px: number): void => {

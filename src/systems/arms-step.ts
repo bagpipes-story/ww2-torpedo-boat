@@ -131,6 +131,11 @@ export class ArmsStep {
     this.flashHoldS = kit ? kit.aa.flashHoldS : 0;
   }
 
+  /** 1 弾倉の発数と交換の秒（v0.13.20。HUD の弾の輪。弾倉の無い砲は null） */
+  get magazineParams(): MagazineParams | null {
+    return this.magP;
+  }
+
   /** 艦への機銃の乱数の系列（seed+25。駆逐艦の任務だけ。無ければ null） */
   get shipRng(): SeededRng | null {
     return this.shipGun ? this.shipGun.rng : null;

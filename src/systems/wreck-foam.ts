@@ -4,7 +4,8 @@ import type Phaser from 'phaser';
 import { ensureFxArt } from '../assets/fx-art-queue';
 import { FX_DEPTH } from '../config/fx-depth-config';
 import { WATER_FLIP_KEY, WATER_STRIP_KEY, WRECK_FOAM_ALPHA, WRECK_FOAM_BEAMS, WRECK_FOAM_FRAMES, WRECK_FOAM_OUT_S, WRECK_FOAM_S, WRECK_FOAM_TINT } from '../config/water-art-config';
-import { addQuadLayer, glTextureOf, type QuadPen } from './quad-pen';
+import { addQuadLayer, glTextureOf } from './quad-layer';
+import type { QuadPen } from './quad-pen';
 import { drawFlip } from './water-spouts';
 import { drawWreckLine } from './wreck-line';
 

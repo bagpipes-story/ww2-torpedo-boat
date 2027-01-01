@@ -76,7 +76,7 @@ describe('一時停止の画面の段（ui/pause-raid。置き方は tests/pause
     expect(p).toContain('      this.doctrine?.destroy();\n');
     expect(p).toContain('      if (to !== undefined) this.scene.start(to, {}); //');
     expect(p).toContain('      else this.scene.start(SCENE_KEYS.title);\n');
-    expect(src('scenes/raid-hud-scene.ts')).toContain('{ ja: pick(RAID_PAUSE_QUIT_JA, PAUSE_EN.raidQuit), subJa: pick(RAID_PAUSE_QUIT_SUB_JA, PAUSE_EN.raidQuitSub), noteJa: pick(RAID_PAUSE_NOTE_JA, PAUSE_EN.raidNote), scene: SCENE_KEYS.raidMenu });'); // v0.11.0 S2: 英語は今の言語で
+    expect(src('scenes/raid-hud-scene.ts')).toContain('{ ja: pick(RAID_PAUSE_QUIT_JA, PAUSE_EN.raidQuit), subJa: pick(RAID_PAUSE_QUIT_SUB_JA, PAUSE_EN.raidQuitSub), noteJa: pick(RAID_PAUSE_NOTE_JA, PAUSE_EN.raidNote), scene: SCENE_KEYS.raidMenu }'); // v0.11.0 S2: 英語は今の言語で
     expect(src('scenes/hud-scene.ts')).not.toContain('quitScene');
     expect(RAID_PAUSE_QUIT_SUB_JA).toBe('1 秒長押しで編成へ');
     const d = src('ui/pause-raid.ts');

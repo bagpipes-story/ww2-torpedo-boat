@@ -6,7 +6,8 @@ import { BOMB_CELL, BOMB_RING_CELL, BOMB_RING_PX, BOMB_TEX, BOMB_TEX_KEY, ensure
 import { AIRCRAFT_SHADOW_OFFSET, BOMB_FALL } from '../config/aircraft-art-config';
 import { TEXTURE_KEYS } from '../config/game-config';
 import { BOMB_TINT } from '../config/ui-config';
-import { dressImage, glTextureOf, type QuadPen } from './quad-pen';
+import { dressImage, glTextureOf } from './quad-layer';
+import type { QuadPen } from './quad-pen';
 
 /** 1 発の落ち方を絵の動きから読む: t＝0（離れた所）〜1（海）・cos と sin＝飛ぶ向き（絵の先が上）。ok は向きが決まったか */
 export class BombPath {

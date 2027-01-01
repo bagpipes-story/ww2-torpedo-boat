@@ -24,15 +24,14 @@ export class RaidFlagLabel {
     this.text = raidFlagLabelOn(w.setup.stage.n, w.setup.rules.stages.length, w.ships.map((x) => x.kit.enemyId)) ? scene.add.text(0, 0, pick(RAID_FLAG_LABEL_JA, RAID_MARK_EN.flagship), hudMarkStyle(RAID_FLAG_LABEL_PX, RAID_FLAG_LABEL_COLOR)).setOrigin(0.5, 1).setDepth(FX_DEPTH.mark).setFontStyle('bold') : null;
   }
 
-  /** 毎フレーム（艦の絵の後）。zoom はカメラの論理ズーム */
-  update(zoom: number): void {
+  /** 毎フレーム（艦の絵の後）。zoom はカメラの論理ズーム・pano は全景の間（旗艦の印〔★と距離〕が旗艦の所に立つので、字を重ねない。v0.13.20 IP1） */
+  update(zoom: number, pano = false): void {
     const t = this.text;
     if (t === null) return;
     const f = this.w.ships[RAID_FLAGSHIP]!;
-    if (f.sinking) {
-      if (t.visible) t.setVisible(false);
-      return;
-    }
+    const show = !f.sinking && !pano;
+    if (t.visible !== show) t.setVisible(show);
+    if (!show) return;
     if (zoom !== this.lastZoom) {
       this.lastZoom = zoom;
       t.setScale(1 / zoom);

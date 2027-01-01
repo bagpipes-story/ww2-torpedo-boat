@@ -59,7 +59,7 @@ function evacObjectiveTextEn(t: BoatTelemetry): string {
 
 /**
  * 空襲下の退避（jp_03）: 「［任務］残存 18/18（6 隻で達成） ・ 隠れた 15」。決着の後は「 ・ 空襲が去った」、ノルマを割れば（もう届かない）「 ・ 未達」。
- * 空襲が去るまでの時計は左上の「空襲 残り m:ss」（ui/dawn-clock）が出すので入れない
+ * 空襲が去るまでの時計は左上の「空襲 残り m:ss」（ui/boat-card-tiles）が出すので入れない
  */
 export const EVAC_OBJECTIVE: ObjectiveSpec = {
   id: 'evac',

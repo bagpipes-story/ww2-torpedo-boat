@@ -72,14 +72,6 @@ export const LANDING_LINE_EN = {
   sunkDone: 'Transport sunk... (unloading was done)',
 } as const;
 
-/** 右上の揚陸の時計（20 px・184 px の内） */
-export const LANDING_CLOCK_EN = {
-  done: 'Unloaded',
-  doneSunk: 'Unloaded (sunk)',
-  sunk: 'Transport sunk',
-  left: (s: number): string => `Unload ${sec(s)}`,
-} as const;
-
 /** 輸送船の状態の札（ui/ally-ship-view） */
 export const LANDING_SHIP_EN = {
   wakes: (s: number): string => `Wakes! ${sec(s)}`,

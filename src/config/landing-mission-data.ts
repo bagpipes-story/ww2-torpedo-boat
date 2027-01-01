@@ -134,7 +134,7 @@ export function landingSetupPart(data: GameData, mission: PrototypeMission, ptBa
 
 /**
  * Boot の検査（v0.6.9 S5a。spec §4.9 V12・§6 S5）: v0_1_prototype.landing のある任務ごとに、ノーマルとハード（あれば）の揚陸の値を 1 回組み（V1〜V11・V13。今夜の揺らぎの前の隊で。
- * 壊れていれば Boot で止まる＝黒い画面で遊ばせない）、V12: その任務の艇は smoke_generator false（右上の揚陸の時計が煙幕の場所を使う。hud-layout-config）。
+ * 壊れていれば Boot で止まる＝黒い画面で遊ばせない）、V12: その任務の艇は smoke_generator false（前の右上の揚陸の時計が煙幕の場所を使っていた。今は艇の札）。
  * 戻りは最初の揚陸の任務のノーマルの揚陸の値（輸送船の絵の寸法 lengthM・beamM）。揚陸の任務が無ければ null
  */
 export function validateLandingMissions(data: GameData, timeScale: number): LandingParams | null {

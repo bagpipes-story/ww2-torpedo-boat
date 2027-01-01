@@ -1,11 +1,11 @@
 // v0.6.7 レビューの直し（ai・ux:ux-1・ux-3・ux-4）: 本物の門番・夜の出撃・夜明けの空襲（tests/patrol-world-kit）で回した jp_02 の夜の 2 行目と 3 行目の並び。
 // 航跡の行「航跡が出ている ・ あと N 秒」は航跡の帯の間だけで N は増えない（14 kt 以下へ落とすと消える）、出撃の機が去る間の 3 行目は「全速で走り」と言わない、
-// 出撃の後に全速なら結果の行の残りより航跡の行が出る、夜明けの後の 3 行目は空襲の行（艦影の「未発見」に戻らない）。ui/boat-hud の配線はソースで見る。
+// 出撃の後に全速なら結果の行の残りより航跡の行が出る、夜明けの後の 3 行目は空襲の行（艦影の「未発見」に戻らない）。ui/hud-view-mission の配線はソースで見る。
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PA_HUNT, PA_SORTIE } from '../src/core/patrol-air-state';
 import { missionMode } from '../src/ui/mission-mode';
-import { PATROL_STATUS_DAWN, PATROL_STATUS_SORTIE, patrolLine, patrolModeOf, patrolStatusLine, patrolStatusOf } from '../src/ui/patrol-lines';
+import { PATROL_STATUS_DAWN, PATROL_STATUS_SORTIE, patrolLine, patrolModeOf, patrolStatusOf } from '../src/ui/patrol-lines';
 import { DT, drive, driveUntil, makeKit, type Kit } from './patrol-world-kit';
 
 const line2 = (k: Kit): string => {
@@ -62,7 +62,6 @@ describe('出撃の終わり（レビュー ux:ux-4）', () => {
       if (x.t.patrol.phase === PA_SORTIE && /^敵機 去る/.test(line2(x))) {
         restFrames++;
         if (status(x) === PATROL_STATUS_SORTIE) sortieStatusInRest++;
-        expect(patrolStatusLine(x.t.patrol, status(x)).text).not.toContain('全速で走り');
       }
       return x.flight.state.waves === 1 && x.t.patrol.phase === PA_HUNT;
     }, 'run', 80)).toBe(true);
@@ -92,10 +91,9 @@ describe('夜明けの後の 3 行目（レビュー ai・ux:ux-3）', () => {
       return x.w.atHome || x.w.stepTimeS > 70;
     }, 'run', 60);
     expect(frames).toBeGreaterThan(600);
-    expect(patrolStatusLine(k.t.patrol, PATROL_STATUS_DAWN)).toEqual({ text: '空から ・ 夜明けの空襲（止まっても見える）', warn: true });
   });
-  it('ui/boat-hud は夜明けに達していて空襲がある任務だけ空襲の状態を渡す（?debug&nostrike は今の行）', () => {
-    const src = readFileSync(new URL('../src/ui/boat-hud.ts', import.meta.url), 'utf8');
+  it('ui/hud-view-mission（左上の札）は夜明けに達していて空襲がある任務だけ空襲の状態を渡す（?debug&nostrike は今の行）', () => {
+    const src = readFileSync(new URL('../src/ui/hud-view-mission.ts', import.meta.url), 'utf8');
     expect(src).toContain('const pst = patrolStatusOf(t.patrol, t.targetStep, t.dawn.reached && t.dawn.strikeEnabled);');
   });
 });

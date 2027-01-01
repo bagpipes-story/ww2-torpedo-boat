@@ -15,7 +15,6 @@ import { CALL_DAWN } from '../src/core/mission-flow';
 import { SP_RUN } from '../src/core/seaplane';
 import { TRANSIT_GONE, TRANSIT_SUNK } from '../src/core/ship-transit';
 import { initStraitTelemetry, refreshStraitTelemetry, type StraitTelemetryWorld } from '../src/systems/strait-telemetry';
-import { shipsGoneStatusJa } from '../src/ui/dawn-lines';
 import {
   MISSION_BOW_ON, MISSION_CALL, MISSION_FRIENDLY, MISSION_NORMAL, MISSION_PLANE_ATTACK, MISSION_RADAR_EVENT, MISSION_SHALLOWS, MISSION_STRIKE, MODE_FLAG_BOW_ON, MODE_FLAG_RADAR_EVENT, missionMode,
 } from '../src/ui/mission-mode';
@@ -149,13 +148,6 @@ describe('列が去った後の 3 行目（brief L30: S2 の夜明けの形の�
     expect(code('src/systems/dawn-telemetry.ts')).toContain('d.shipsGone = w.enemy.allOut && !w.enemy.shipDown;');
     expect(code('src/systems/destroyer-group.ts')).toContain('return this.transit ? this.transit.allOut : allShipsOut(this.ships);');
     expect(code('src/systems/destroyer-transit.ts')).toContain('if (transitPending(this.state) > 0) return false;');
-  });
-  it('文と幅: 3 行目は 20 px で 596 px の内（新しい 3 行目の文は足していない＝ui/boat-hud は変えない）', () => {
-    const d = { ...createDawnTelemetry(), forceJa: '東京急行', retireJa: '西' };
-    const s = shipsGoneStatusJa(d);
-    expect(s).toBe('東京急行は西へ去った ・ 狙う艦なし');
-    expect(Math.round(textWidthPx(s, 20) * 10) / 10).toBe(344.1);
-    expect(code('src/ui/boat-hud.ts')).toContain("this.statusText.setText(isEn() ? shipsGoneStatusEn(t.dawn) : shipsGoneStatusJa(t.dawn)).setColor(HUD_COLOR_STRONG);"); // v0.11.0 S3a: 英語は ui/dawn-lines-en（日本語の側は同じ）
   });
 });
 

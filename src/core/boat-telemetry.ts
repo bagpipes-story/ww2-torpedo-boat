@@ -7,6 +7,7 @@ import type { DawnTelemetry } from './dawn-air';
 import type { EngineTelemetry } from './engine-trouble';
 import type { EvacTelemetry } from './evac-telemetry';
 import type { GunboatTelemetry } from './gunboat';
+import type { HudTelemetry } from './hud-telemetry';
 import type { LandingTelemetry } from './landing';
 import type { PatrolTelemetry } from './patrol-air-state';
 import type { PtTelemetry } from './pt-boats';
@@ -59,7 +60,7 @@ export interface BoatTelemetry {
   hiddenBySmoke: boolean;
   /** ワールドカメラの論理ズーム（見張りで下がる。画面外マーカーの計算用） */
   cameraZoom: number;
-  /** 拡大・全景の間のカメラの真ん中（v0.13.18。systems/battle-view が書く 1 個。画面外マーカーだけが読む。無ければふだんの見方） */
+  /** カメラの本当の真ん中（v0.13.18。systems/battle-view が書く 1 個。端の印だけが読む） */
   view?: { mode: number; dx: number; dy: number };
   /** 燃料（v0.3.0）: 残り ÷ 割当、全速で帰投地点の輪の縁まで戻るのに要る分 ÷ 割当（輪の中は 0。v0.3.3 で巡航基準から全速基準に。燃料計の青い目盛り）、空（漂流） */
   fuel01: number;
@@ -171,6 +172,7 @@ export interface BoatTelemetry {
   recon?: ReconTelemetry; // 報告・無線・中継（v0.8.2 S2。us_05）: 段・追った秒・無線・中継の輪（systems/recon-telemetry。setup.recon の無い任務は鍵ごと無い）。文は S4
   magazine?: MagazineTelemetry; // 戦艦の弾薬庫（v0.8.2 S2。us_05）: 誘爆の秒と何本目・引いた回数と確率の和（systems/recon-telemetry。規則のある艦のいない任務は鍵ごと無い）
   rescue?: RescueTelemetry; // 生存者の救助・機雷・フィッチの砲火（v0.8.5 S2。us_07。core/rescue-telemetry・systems/rescue-telemetry。setup.rescue の無い任務は鍵ごと無い）。文は S4
+  hud?: HudTelemetry; // 画面だけが読む値（v0.13.20。core/hud-telemetry・systems/hud-telemetry）: 弾倉・消火の進み・走っている魚雷・照らす光と被弾の向き・命中と撃沈・速力帯の境
   ptNames?: PtNames; // PT の隊の HUD の名（v0.8.5 S2。記録に name_short_ja のある隊＝us_07 の「Sボート」だけ。無ければ ui/pt-lines は「米PT」・「ガソリンに引火」）
 }
 

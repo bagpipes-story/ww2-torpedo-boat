@@ -40,7 +40,7 @@ import { STORM_NEAR, STORM_NONE } from '../src/core/storm';
 import { dawnResult, initDawnTelemetry, refreshDawnTelemetry, type DawnTelemetryWorld } from '../src/systems/dawn-telemetry';
 import { WorldDawn, type DawnStrike, type DawnWorldView } from '../src/systems/world-dawn';
 import { buildWorldSetup, type WorldSetup } from '../src/systems/world-setup';
-import { STRIKE_DODGE_RULE_JA, airRaidTagJa, clockJa, clockKey, compass8Ja, dawnBannerLines, dawnCallLabel, dawnResultLine, strikeKey, strikeLine } from '../src/ui/dawn-lines';
+import { STRIKE_DODGE_RULE_JA, airRaidTagJa, clockKey, compass8Ja, dawnBannerLines, dawnCallLabel, dawnResultLine, strikeKey, strikeLine } from '../src/ui/dawn-lines';
 import { escortHitLine } from '../src/ui/hud-lines';
 import { HUD_COLOR_STRONG, HUD_COLOR_WARN } from '../src/config/hud-text-config';
 import { MISSION_ADRIFT, MISSION_CALL, MISSION_ESCORT_LOST, MISSION_NORMAL, MISSION_STORM, MISSION_STRIKE, MISSION_STRIKE_REST, MISSION_WAITING, missionMode } from '../src/ui/mission-mode';
@@ -108,13 +108,6 @@ const ENEMY: Partial<DawnTelemetry> = { reached: true, caughtOutside: true, air:
 const OWN: Partial<DawnTelemetry> = { reached: true, caughtOutside: true, air: DAWN_AIR_OWN, labelJa: '昼の空は味方（ヘンダーソン基地）' };
 
 describe('2 行目の時計と「帰投せよ」の理由（spec §8.1）', () => {
-  it('夜明け前は「夜明けまで N 秒」（切り上げ）、夜明けの後は「夜明け後 N 秒」（切り捨て）', () => {
-    expect(clockJa(tele({}, { timeLeftS: 12.3 }))).toBe('夜明けまで 13 秒');
-    expect(clockJa(tele({}, { timeLeftS: 0.01 }))).toBe('夜明けまで 1 秒');
-    expect(clockJa(tele({ ...ENEMY, daylightS: 0 }, { timeLeftS: 0 }))).toBe('夜明け後 0 秒');
-    expect(clockJa(tele({ ...ENEMY, daylightS: 41.97 }, { timeLeftS: 0 }))).toBe('夜明け後 41 秒');
-    expect(clockJa(tele({ ...OWN, daylightS: 7.2 }, { timeLeftS: 0 }))).toBe('夜明け後 7 秒');
-  });
   it('clockKey は表示の秒が変わったときだけ変わり、夜明けの前後で重ならない', () => {
     expect(clockKey(tele({}, { timeLeftS: 12.3 }))).toBe(13);
     expect(clockKey(tele({}, { timeLeftS: 12.01 }))).toBe(13);

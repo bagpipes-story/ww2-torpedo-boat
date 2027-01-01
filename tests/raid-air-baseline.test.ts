@@ -8,6 +8,8 @@
 // S2 の前の指紋は raidBeforeOpenFire が先に呼ぶ raidBeforeDamage（倍率を 1 に・IP7-2b の較正の値を前に）の写しでそのまま通る。NOW は IP7-2c で取り直した。
 // v0.13.1 IP7-2d（見直し）: 5 面の旗艦の沈む本数を 18 → 17（6 面との差が誤差の内だった）＝NOW の 5 面だけ取り直した（ほかの面は IP7-2c の値のまま）。
 // v0.13.13（自動が 6 隊から波状攻撃を選ぶ）: 自動が波状攻撃を選ばない写し（tests/raid-kit の raidAutoNoWaves）で、NOW の値は取り直さずに通る＝波状攻撃のほかの方針の夜は 1 ビットも同じ。
+// v0.13.20 IP1（ユーザーの言葉「味方の艦艇が壁にしばらくぶつかり続けます。殴り込みの戦闘マップ自体正方形ですが、左右伸ばしてもよいのでは？」）: 海の幅 12 → 16 km（出発点も 2 km ずらす）と縁の規則
+// （core/raid-edge）はどの夜も替える（data の写しでは前へ戻せない規則）＝夜の指紋をみな v0.13.20 IP1 の世界で取り直した。「前と同じ」は取り直した時から先を固める意味になる。
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
@@ -45,31 +47,31 @@ function stageHash(setup: RaidSetup): string {
 
 /** S2 の前の指紋（面 → 3 つの編成 × 2 つの seed の記録の写し） */
 const BEFORE: Readonly<Record<number, string>> = {
-  1: 'a2d380f13c4f0649',
-  2: '4763aa7600b897ec',
-  3: '8e4ecaa1df07a759',
+  1: '879ad2dce0f57df0',
+  2: '1d790a9475d9cc0e',
+  3: 'd4105055bbe7c556',
   4: '9ebd4f43ce7d4998',
-  5: 'ac76de3f5c90017e',
-  6: 'c8b70bbba1d4e8ba',
-  7: '16c59882344dc1a3',
-  8: 'd24e04dba8772105',
-  9: '4bbfad5658009048',
-  10: 'f06dd2f47f0c8b7a',
+  5: '2d7626fd43b97dd5',
+  6: 'e5c3f6db52798f33',
+  7: '5df38b64ae3e46fe',
+  8: 'e323d255f7581de8',
+  9: 'e8f54335ac093b6f',
+  10: '4e8d116e80e723ef',
 };
 
 /** 今の data の指紋（v0.13.1 IP4-4＝開戦 6 秒は艦が撃たない。IP4-4b で取り直した。v0.13.1 IP7-2c でまた取り直した＝中破・大破の艦は遅く・砲が間遠（data の damage）・旗艦の沈む本数 13・12・8・23・18・4 面の夜明けまで 111 秒。面 → 3 つの編成 × 2 つの seed の記録の写し・1 と 9 面の位置の跡） */
 const NOW: Readonly<Record<number, string>> = {
-  1: '8a8646d88ab504fb',
-  2: 'db3aa63c1d2b798e',
-  3: '1de0d1d4026a9b66',
+  1: '51e6bd0885280ae2',
+  2: 'db97e489bf6b7a67',
+  3: 'b9605ffec1a6889f',
   4: '4388765a081c80ce',
-  5: 'ed46a48b3749f583', // v0.13.1 IP7-2d: 5 面の旗艦の沈む本数 18 → 17（前の値は 7c3bcca0f2ac111a）
-  6: 'b7ede31ab6a30310',
-  7: 'c07c622ca18abdbe',
-  8: 'e7b659695b7ceeba',
-  9: '01ed8cd835bd24ff',
+  5: 'bb932a02a6ff10b7', // v0.13.1 IP7-2d: 5 面の旗艦の沈む本数 18 → 17（前の値は 7c3bcca0f2ac111a）
+  6: 'b5ea9ad365878433',
+  7: '7af87264bec3107f',
+  8: '7d83f4286f978e88',
+  9: '20990d8b46d9b328',
 };
-const NOW_TRACE: Readonly<Record<number, string>> = { 1: '5cee6315e2d99110', 9: '4612974ad48c722a' };
+const NOW_TRACE: Readonly<Record<number, string>> = { 1: '77e47d7bfef23600', 9: '2172fe781b495113' };
 
 function traceHash(setup: RaidSetup): string {
   const w = raidWorld(4, 2, 'auto', 7, setup);
@@ -98,7 +100,7 @@ describe('殴り込みの水上機（v0.10.4 S2）の前の指紋: 水上機の�
     });
     expect(stageHash(buildRaidSetup(data, 10))).toBe(BEFORE[10]);
   });
-  it.each([[1, '8a7417619b7df7ac'], [9, '33cbe322cf77bd54']] as const)('%i 面の 4 隊＋駆逐艦 2・seed 7 の 60 ステップおきの位置の跡が S2 の前と同じ（open_fire_s 0）', (n, want) => {
+  it.each([[1, '9ababe062e01d939'], [9, '6c1a5b53c9b2ef48']] as const)('%i 面の 4 隊＋駆逐艦 2・seed 7 の 60 ステップおきの位置の跡が S2 の前と同じ（open_fire_s 0）', (n, want) => {
     expect(traceHash(setup0(n))).toBe(want);
   });
   it.each([1, 2, 3, 4, 5, 6, 7, 8, 9])('%i 面: 今の data（開戦 6 秒は撃たない・中破と大破の艦は遅く砲が間遠）の記録が v0.13.1 IP7-2c の指紋と同じ', (n) => {

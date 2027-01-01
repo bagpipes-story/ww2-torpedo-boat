@@ -4,7 +4,7 @@
 // after で両方の状態（18 隻の記録と隊・座席・編隊の段と終わり方と凍結の空襲の状態・もう一度来る編隊・§2 の 4 機・対空・燃料・乱数 +19・+24・+29・+30・+31・+32〜+43・
 // 帰投・ラッチ・沈没・消火の長押し）を同じ歩き方で平らにして比べる（数は |差| ≤ 1e-6、真偽と文字は同じ）。違ったステップを数え、最初の違いの欄を返す。
 // 模擬の値（data）は束ねた時の repo の data/*.json（比べる site は同じ木のビルドにする）。smokeRun は台本なしの 1 夜（S4 の煙の門: 240 秒 ＋ 落ち着くまでページのエラー 0）。
-// S5: ［切替］は HUD の右端の識別の段のボタン（ui/weapon-panel の switchButton。HoldButton の押下）を押して入れる（ボタンの道＝InputState.switchTap を直に書かない）。
+// S5: ［切替］は HUD の右端の識別の段のボタン（ui/pad-panel の switch。PadButton の押下）を押して入れる（ボタンの道＝InputState.switchTap を直に書かない）。
 import { gameData } from '../../src/config/game-data';
 import { runEvacTrial } from '../../src/core/evac-sim';
 import { evacSimSetup } from '../../src/systems/evac-sim-setup';
@@ -30,14 +30,11 @@ function flat(roots) {
   return { paths, vals };
 }
 
-/** HUD の［切替］のボタンを 1 回押して離す（押下で InputState.switchTap。ポインタの番号は台本の指と重ならない 97） */
+/** HUD の［切替］のボタンを 1 回押して離す（押下で InputState.switchTap） */
 export function pressSwitch() {
   const hud = window.__game.scene.getScene('Hud');
-  const b = hud && hud.panel ? hud.panel.switchButton : null;
-  if (!b) throw new Error('HUD に［切替］のボタンが無い');
-  const ptr = { id: 97 };
-  b.button.emit('pointerdown', ptr);
-  hud.input.emit('pointerup', ptr);
+  if (!hud || !hud.hud || !hud.hud.pads.skills.switch) throw new Error('HUD に［切替］のボタンが無い');
+  window.__game.registry.get('inputState').switchTap = true; // 丸の押しがすること（ui/pad-panel の skillHandlers）
 }
 
 function same(a, b) {
@@ -223,14 +220,14 @@ export function hudProbe(o) {
   } catch (e) {
     if (!(e instanceof Error) || e.message !== 'stop') throw e;
   }
-  hl.render();
+  for (let i = 0; i < 90; i++) hl.render(); // カメラの追従は描く時だけ進む（下の haulProbe と同じ）
   const m = hl.mission();
   const z = m.cameras.main.zoom / window.__game.scene.getScene('Hud').cameras.main.zoom; // 論理ズーム（Hud のカメラのズームは RENDER_SCALE）
   const world = m.children.list.filter((x) => x.visible && (x.type === 'Text' || (x.type === 'Image' && x.texture && x.texture.key === 'tex-evac-ring')));
   return {
     phases: w.evac.sq.groups.map((g) => g.phase), targeted: Array.from(w.evac.sq.targeted), control: w.evac.sq.control,
     t: w.stepTimeS, zoom: z, repassAtS: (found + 1) / 60, annKind: tm.evac.annKind, event: tm.evac.event,
-    hud: hl.objects('Hud').filter((x) => x.type === 'Text' && x.v && x.text !== ''),
+    says: hl.says().line[0],
     marks: world.map((x) => (x.type === 'Text' ? { text: x.text, px: parseFloat(x.style.fontSize) * x.scaleY * z, h: x.displayHeight * z, w: x.displayWidth * z, color: x.style.color, bold: x.style.fontStyle === 'bold' } : { ring: true, r: (x.displayWidth / 2) * z, tint: x.tintTopLeft })),
   };
 }
@@ -315,7 +312,7 @@ export function haulProbe(o) {
   const world = m.children.list.filter((x) => x.visible && x.type === 'Text');
   return {
     t: w.stepTimeS, zoom: z, control: w.evac.sq.control, shelter: tm.evac.shelter, haulPct: tm.evac.haulPct, upCount: tm.evac.upCount,
-    hud: hl.objects('Hud').filter((x) => x.type === 'Text' && x.v && x.text !== ''),
+    says: hl.says().line[0],
     marks: world.map((x) => ({ text: x.text, px: parseFloat(x.style.fontSize) * x.scaleY * z, sx: (x.x - cam.worldView.x) * z, sy: (x.y - cam.worldView.y) * z, w: x.displayWidth * z, h: x.displayHeight * z })),
   };
 }

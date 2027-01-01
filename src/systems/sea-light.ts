@@ -14,7 +14,8 @@ import {
 } from '../config/water-art-config';
 import type { LitProbe } from './hull-water-side';
 import type { LightSlots } from './light-slots';
-import { addQuadLayer, glTextureOf, muteImage, muteImageWhile, type QuadPen } from './quad-pen';
+import { addQuadLayer, glTextureOf, muteImage, muteImageWhile } from './quad-layer';
+import type { QuadPen } from './quad-pen';
 import { landBeam, landFire, landPool, litLand } from './land-light';
 import { drawBeam, drawFireSea, drawGlow, drawPoolGlow, drawSoftPool } from './sea-light-draw';
 import { litAt, radiusOf, type LitBeam, type LitPool } from './sea-light-probe';

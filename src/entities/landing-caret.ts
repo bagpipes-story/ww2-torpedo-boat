@@ -7,6 +7,7 @@
 import Phaser from 'phaser';
 import { FX_DEPTH } from '../config/fx-depth-config';
 import { DEPTH, GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, TEXTURE_KEYS } from '../config/game-config';
+import { SCREEN_BLEED } from '../config/screen-bleed';
 import { LANDING_CARET_DY_PX, LANDING_CARET_LABEL, LANDING_CARET_LABEL_DY_PX } from '../config/landing-config';
 import { HUD_COLOR_WARN, HUD_FONT_MARKER_PX, TARGET_MARKER_SIZE, hudMarkStyle } from '../config/ui-config';
 import { VIEW_FIXED_NAME } from '../config/view-config';
@@ -45,7 +46,7 @@ export class LandingCaret {
     const cam = this.scene.cameras.main;
     const z = cam.zoom / RENDER_SCALE;
     const v = cam.worldView;
-    const on = show && v.width > 0 && landingCaretFits((x - v.x) * z, (y - v.y) * z, GAME_WIDTH, GAME_HEIGHT, this.halfW, this.topDy, this.bottomDy, this.rects);
+    const on = show && v.width > 0 && landingCaretFits((x - v.x) * z - SCREEN_BLEED.x, (y - v.y) * z, GAME_WIDTH, GAME_HEIGHT, this.halfW, this.topDy, this.bottomDy, this.rects);
     if (on !== this.shown) {
       this.shown = on;
       this.arrow.setVisible(on);

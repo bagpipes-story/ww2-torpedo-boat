@@ -4,7 +4,7 @@
 // 海の縁の近くでは外へ向かう分を捨てて縁に沿う（core/raid-edge。余白は縁を止める余白 ＋ 全速の旋回半径）: 駆逐艦の段はふだん縁を避けない（輪の上にいれば縁に届かない）が、魚雷と平行の
 //   転舵は縁へ向くことがあり、艦首を縁に押し付けて滑る時間が 0.0 → 1.3〜2.0 % に増えた（ユーザーの感想 2026-12-17「戦艦が隅っこを船首こすりながら進んでいるのは…」と同じ見え方）。0.3〜0.6 % に戻る。
 // 買っていない夜（sonarHearM 0）は呼ばれない＝1 ビットも同じ。Phaser 非依存・確保しない・乱数なし。
-import { raidEdgeHeading, raidEdgeMargin } from './raid-edge';
+import { raidEdgeMargin, raidEdgeSteer, raidTurnRadius } from './raid-edge';
 import type { RaidAlly, RaidWorld } from './raid-types';
 import { degToRad, wrapDeg180 } from './units';
 
@@ -54,5 +54,5 @@ export function raidSonarHeading(w: RaidWorld, a: RaidAlly, hearM: number): numb
   if (!(a.sonarUntilS > w.nowS)) return NaN;
   const b = w.setup.bounds;
   const k = a.kit;
-  return raidEdgeHeading(a.state.x, a.state.y, a.sonarHeadingDeg, b.width, b.height, raidEdgeMargin(k.boundsMarginM, 0, k.ai.maxSpeedMps, k.ai.turnRateDegS));
+  return raidEdgeSteer(a.state, a.sonarHeadingDeg, b.width, b.height, raidEdgeMargin(k.boundsMarginM, 0, k.ai.maxSpeedMps, k.ai.turnRateDegS), k.boundsMarginM, raidTurnRadius(k.ai.maxSpeedMps, k.ai.turnRateDegS));
 }

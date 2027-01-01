@@ -12,7 +12,9 @@
 // v0.8.5 S2: SET=us07 で us_07（ab-replay の us07 の組。秒は 320＝救助の時間の後まで。S2 は A＝B＝今の木・S2 の後は A を S2 の commit のビルド）。
 // v0.8.2 S4（lead の L48）: RECONUI=1 は us_05 の S4 の新しい文と中継の端の印だけを比べから外す濾し（scripts/headless/recon-filter。A は S3 の commit のビルド）。
 // v0.8.3: CTRLUI（既定 1）は ab-replay と同じ（「静音」「倍速」の丸と字を両方の側で除く。行に除いた数 ctrl A n B m）。
-// 実行: A=<site A> B=<site B> [CTRLUI=0] [SET=base|jp04|jp04base|jp03|us04|us06|us05|us07] [NORADAR=1] [RADARUI=1] [ANCHORUI=1] [RECONUI=1] [FILTERTEST=1] [INPUT=primary|both|none] [SECS=62] [W=1560] [JOBS=3] node scripts/headless/hud-ab.mjs
+// v0.13.20（操作の画面の作り直し）: 前の HUD の版（〜v0.13.19）とは置き方も部品も違うので、物ごとの比べは意味が無い。文は同じはず＝SAYS=1 で「言っている事」だけを比べる（ab-replay と同じ。2 行目の元の文と色・
+//   ［任務］の行・兵装の上の 1 行・帯）。物ごとの比べ（SAYS なし）は、A も B も v0.13.20 から後のビルドの時に使う（HUD の字〔Text〕だけが物。枠の数と盤は 1 枚の絵の層なので画面写し scripts で見る）。
+// 実行: [SAYS=1] A=<site A> B=<site B> [CTRLUI=0] [SET=base|jp04|jp04base|jp03|us04|us06|us05|us07] [NORADAR=1] [RADARUI=1] [ANCHORUI=1] [RECONUI=1] [FILTERTEST=1] [INPUT=primary|both|none] [SECS=62] [W=1560] [JOBS=3] node scripts/headless/hud-ab.mjs
 import { abCases, oneCase } from './ab-replay.mjs';
 import { chromium, envNum, pool, serve } from './lib.mjs';
 

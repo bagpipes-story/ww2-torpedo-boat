@@ -9,6 +9,7 @@ import { SHELL_WHITE_KEY } from '../config/fire-art-config';
 import { ALLY_BEAM_FADE_S, ALLY_FAN_ALPHA, ALLY_FAN_ALPHA_ACTIVE, ALLY_SPLASH_POOL_SIZE, ALLY_TRACER_TINT } from '../config/ally-config';
 import { FX_DEPTH } from '../config/fx-depth-config';
 import { DEPTH, RENDER_SCALE, TEXTURE_KEYS, artImageScale } from '../config/game-config';
+import { SCREEN_BLEED } from '../config/screen-bleed';
 import { LANDING_TEXT_HYST_PX } from '../config/landing-config';
 import {
   ESCORT_LABEL_FONT_PX, ESCORT_LABEL_OFFSET_M, ESCORT_TEXT_COLOR, MUZZLE_FLASH_LIFETIME_S, MUZZLE_FLASH_SCALE, SEARCHLIGHT_ALPHA, SEARCHLIGHT_TEX_LENGTH_UNITS, SPLASH_SCALE_MISS, hudMarkStyle,
@@ -146,7 +147,7 @@ export class AllyDestroyerView {
     if (v.width <= 0) return;
     const z = cam.zoom / RENDER_SCALE;
     const hw = (this.label.width / 2) * z;
-    const cx = (this.labelX - v.x) * z;
+    const cx = (this.labelX - v.x) * z - SCREEN_BLEED.x;
     const by = (this.labelY - v.y) * z;
     const shown = allyMarkLabelShown(this.labelShown, cx - hw, by - this.label.height * z, cx + hw, by, this.hud, LANDING_TEXT_HYST_PX);
     if (shown === this.labelShown) return;

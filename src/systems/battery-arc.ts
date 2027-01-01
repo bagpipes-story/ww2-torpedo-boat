@@ -8,7 +8,8 @@ import { BATTERY_ARC_ART } from '../config/battery-art-config';
 import { DEPTH } from '../config/game-config';
 import { BATTERY_ARC_COLOR } from '../config/hunt-config';
 import { STRIP_PAD, WATER_STRIP_KEY, stripU } from '../config/water-art-config';
-import { addQuadLayer, glTextureOf, packTint, type QuadPen } from './quad-pen';
+import { addQuadLayer, glTextureOf } from './quad-layer';
+import { packTint, type QuadPen } from './quad-pen';
 
 /** 網の目の四角 1 つ: 三角 2 つ＝頂点 6 つの、0・1・2・4 番目が角 */
 const CORNERS = [0, 1, 2, 4] as const;

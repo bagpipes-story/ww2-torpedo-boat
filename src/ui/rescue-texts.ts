@@ -131,8 +131,6 @@ export function rescueCallHeadJa(t: BoatTelemetry): string {
   return c === CALL_SUNK ? `${t.rescue!.objective} 名を渡した ・ ` : '';
 }
 
-/** 左上の時計（ui/dawn-lines の clockJa）: 「救助 残り 4:12」「救助の後 0:20」（m:ss の文は呼ぶ側から） */
-export const rescueClockJa = (reached: boolean, mss: string): string => (reached ? `救助の後 ${mss}` : `救助 残り ${mss}`);
 
 /** 救助の時間の終わりの中央の帯（ui/dawn-lines の dawnBannerLines）: 見出し・他艦が拾う（S ボートが残っていれば去る句）・乗せている人の行方と帰投 */
 export function rescueBannerLines(t: BoatTelemetry): readonly string[] {
@@ -142,11 +140,6 @@ export function rescueBannerLines(t: BoatTelemetry): readonly string[] {
   const home = r.aboard > 0 ? `乗せている ${r.aboard} 名は${r.fitchJa}へ移すか、${RESCUE_HOME_JA}へ帰投して渡す` : `${RESCUE_HOME_JA}へ帰投せよ`;
   const rest = r.friendlyCount > 0 ? r.friendlyJa : `${RESCUE_OTHER_SHIPS_JA}の内火艇`; // 味方の艇が出ていれば艇が拾い続ける（v0.8.5 IP3）
   return ['救助の時間が終わった', `残りは${rest}が拾う${sboat}`, home];
-}
-
-/** 3 行目（ui/boat-hud。救助の任務だけ）の倍率: 幅 maxPx に収める（収まれば 1）。文を組み直した時だけ呼ぶ */
-export function statusFitScale(textW: number, maxPx: number): number {
-  return textW > maxPx && textW > 0 ? maxPx / textW : 1;
 }
 
 /** Briefing の時の行（v0.8.5 S4。systems/briefing-numbers の dayRowJa＝ラベル「時」。月の行と同じ数）: 「見える 2700 m ・ 見つかる 巡航 3600 m／静音 1800 m」 */

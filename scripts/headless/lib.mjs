@@ -131,6 +131,18 @@ function pageInit() {
     },
     texts(key) { return hl.objects(key).filter((o) => o.type === 'Text').map((o) => o.text); },
     /**
+     * v0.13.20: 任務の HUD が「言っている事」だけ（置き方・大きさ・絵に依らない）: 2 行目の元の文と色・［任務］の行の文と色・兵装の上の 1 行・夜明けの帯の字。前の HUD（〜v0.13.19。ui/boat-hud の Text）と
+     * v0.13.20 からの HUD（ui/line-buffer。画面には「命令の板」と上の 1 行に分けて出す）の両方で読める＝画面を作り直した版の前後でも、文が 1 字も変わっていないことを比べられる（SAYS=1）
+     */
+    says() {
+      const h = window.__game.scene.getScene('Hud');
+      if (!h || !hl.active('Hud')) return null;
+      const line = h.desk ? h.desk.buffer : h.boatHud ? h.boatHud.missionLine.missionText : null;
+      const cue = h.cue ?? (h.panel ? h.panel.cue : null);
+      const of = (t) => (t ? [t.text, t.style ? t.style.color : t.color] : null);
+      return { line: of(line), task: h.objectiveLine ? of(h.objectiveLine.text) : null, cue: cue && cue.text.visible ? cue.text.text : '', banner: h.dawnBanner ? h.dawnBanner.texts.map((t) => t.text) : [] };
+    },
+    /**
      * v0.8.3: 「静音」「倍速」の丸と字（v0.8.2 までのビルドには無い）。IP1 からは一時停止の周りの弧で、名前 'ctrl-toggle'（systems/control-toggle-buttons）で見分ける（59a0e71 の x 156・252・y 270 も）。
      * ctrlDrop が真なら objects()（と texts()）が除き、除いた数を ctrlDropped に足す（ab-replay・hud-ab の CTRLUI。既定は除かない＝今までどおり）
      */

@@ -19,6 +19,7 @@ import { raidDataNoAir, validateRaid } from '../config/raid-data';
 import { raidEffectiveGear, raidSortieData, raidUpgradeIds } from '../config/raid-loadout';
 import { getRaidAllyCatalogue } from '../config/raid-store-data';
 import { getStoreCatalogue } from '../config/store-data';
+import { VIEW_PANO } from '../config/view-config';
 import { RAID_ENEMY_TORPEDO_TINT, RAID_ENEMY_WAKE_ALPHA_FACTOR, RAID_ZOOM_MIN } from '../config/raid-art-config';
 import { REGISTRY_KEY_RAID, REGISTRY_KEY_RAID_CAM } from '../config/raid-hud-config';
 import { VIEW_NORMAL, type CameraView } from '../config/view-config';
@@ -43,16 +44,16 @@ import { RaidShipsView } from '../systems/raid-ships-view';
 import { isRaidStart, raidStartChecked, type RaidStart } from '../systems/raid-start';
 import { recordRaidNight } from '../systems/raid-storage';
 import { recordStoreRaid } from '../systems/store-storage';
+import { BoatMarks } from '../systems/boat-marks';
+import { SeaWatch } from '../systems/sea-watch';
+import { raidSquadShooters } from '../systems/raid-shooters';
 import { ViewMarks } from '../systems/view-marks';
 import { RaidTorpedoView } from '../systems/raid-torpedo-view';
 
-/** HUD（端の印・ピンチ）が読むカメラの見え方（Registry の REGISTRY_KEY_RAID_CAM。毎フレーム書く・確保しない）: 見越しの向き・論理ズーム・カメラの本当の中心（世界の m。前のフレームの描画の値＝乗り換えの途中の追いかけも含む） */
+/** HUD（端の印・ピンチ）が読むカメラの見え方（Registry の REGISTRY_KEY_RAID_CAM。毎フレーム書く・確保しない）: 艇首・論理ズーム・カメラの本当の真ん中（view。前のフレームの描画の値＝乗り換えの途中の追いかけも含む） */
 export interface RaidCamView {
   headingDeg: number;
   cameraZoom: number;
-  centerX: number;
-  centerY: number;
-  /** 見方（v0.13.18。拡大と全景の間だけ端の印の置き方が替わる） */
   view: CameraView;
 }
 
@@ -77,13 +78,15 @@ export class RaidScene extends Phaser.Scene {
   /** 飛ぶ機の光と海の影（絵だけ） */
   private planes?: AircraftFx;
   private sea?: Phaser.GameObjects.Graphics;
-  private readonly cam: RaidCamView = { headingDeg: 0, cameraZoom: 1, centerX: 0, centerY: 0, view: { mode: VIEW_NORMAL, dx: 0, dy: 0 } };
+  private readonly cam: RaidCamView = { headingDeg: 0, cameraZoom: 1, view: { mode: VIEW_NORMAL, dx: 0, dy: 0 } };
   /** カメラが追う点（戦闘の anchor を毎フレーム写す。startFollow の的） */
   private readonly follow = new Phaser.Math.Vector2();
   /** カメラ（見張り・ピンチ・拡大・全景。任務と同じ systems/battle-view）と、全景の間の船と機の印 */
   private view!: BattleView;
   private viewMarks?: ViewMarks;
   private leaving = false;
+  private watch?: SeaWatch; // 海の上の物の画面の場所（v0.13.20）
+  private marks?: BoatMarks; // 自艇のまわりの海の上の印（v0.13.20）
 
   constructor() {
     super(SCENE_KEYS.raid);
@@ -147,14 +150,17 @@ export class RaidScene extends Phaser.Scene {
     this.cam.view = this.view.view;
     cam.startFollow(this.follow, false, CAMERA_FOLLOW_LERP, CAMERA_FOLLOW_LERP);
     this.updateView(0);
-    this.cam.centerX = this.battle.anchor.x;
-    this.cam.centerY = this.battle.anchor.y;
     this.registry.set(REGISTRY_KEY_RAID, this.battle);
     this.registry.set(REGISTRY_KEY_RAID_CAM, this.cam);
+    this.marks = new BoatMarks(this, { own: this.battle.anchor, shooters: raidSquadShooters(this.battle), ring: true, news: this.battle.strikes.t, raid: true });
+    this.watch = new SeaWatch(this, { own: this.battle.anchor, view: this.view.view, boats: false, mates: raidSquadShooters(this.battle, false) });
     this.scene.launch(SCENE_KEYS.raidHud, s);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scene.stop(SCENE_KEYS.raidHud);
+      this.marks?.destroy();
+      this.watch?.destroy();
+      this.marks = this.watch = undefined;
       this.viewMarks?.destroy();
       this.air?.destroy();
       this.planes?.destroy();
@@ -196,9 +202,10 @@ export class RaidScene extends Phaser.Scene {
     // 決着を見た最初のフレームで面の進みを 1 回だけ記録する（勝てば次の面が開く。結果の板は決着の RAID_END_PANEL_DELAY_MS 後にこれを読む）
     if (b.endNote === null && b.w.end !== RAID_END_NONE) b.endNote = recordRaidNight(this.raidStart.stage, b.w.end === RAID_END_WIN);
     if (b.storeNote === null && b.w.end !== RAID_END_NONE) b.storeNote = recordStoreRaid(this.data0, raidNightCountsOf(b.w));
+    this.marks?.update(realDt);
     this.ships!.update(realDt);
     this.boats!.update(realDt, b.boarded, this.view.zoom);
-    this.flag!.update(this.view.zoom);
+    this.flag!.update(this.view.zoom, this.view.view.mode === VIEW_PANO);
     this.torps!.update(realDt);
     this.enemyTorps!.update(realDt);
     this.mg!.update(realDt);
@@ -208,9 +215,7 @@ export class RaidScene extends Phaser.Scene {
     this.planes!.update();
     this.follow.set(b.anchor.x, b.anchor.y);
     this.updateView(realDt);
-    const mid = this.cameras.main.midPoint;
-    this.cam.centerX = mid.x;
-    this.cam.centerY = mid.y;
+    this.watch?.update(realDt, this.marks?.spotSeq ?? 0);
   }
 
   /**

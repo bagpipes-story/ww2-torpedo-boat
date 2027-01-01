@@ -2,13 +2,13 @@
 // 「輸送 N m」（味方の青。輸送船が画面の外で揚陸の決着の前。距離は輸送船の中心まで）・「雷撃 N m」（赤。輸送船を狙う戦う PT か見張りの報告の PT が画面の外。自艇からその PT へ）・
 // ▼「雷撃」（報告の PT が画面の内で視程の外＝PT の絵が出ていない間。海の上に置く＝systems/world-landing の entities/landing-caret）。
 // F12: 報告の PT が脅威の PT（「PT N m」の印・敵影が追う PT）で視程の内なら「雷撃」の印は出さない（同じ PT に 2 本の赤い印が重なる）。
-// 重なり: 2 本の印が近ければ縁に沿ってずらす（ui/marker-separation の separateMarker。左右の縁は字 4 行・上下の縁はラベルの幅＋8。ずらした先が右下の速力と兵装の HUD の角なら逆へ）。
+// 重なり: 縁の印の置き場は ui/marker-field（v0.13.20）。
 // HUD との重なり（S6b。S6a-fix の報告）: ▼ は画面の内で、▼ と字の箱が上の HUD の帯・右端の技能のボタン・右下の兵装（landingCaretRects。どれも端の印の縁の矩形の外）に重ならない点だけ
 // （重なれば端の印が drawn false で縁から PT を指す。▼ と印は同時に出ない）。輸送船の字は HUD の矩形（landingHudRects）に重なれば船体の下へ、下も重なれば出さない（ui/ally-ship-view の allyShipTextPlace）。
-import { CUE_PX, R_SKILL, TEXT_GAP, panelLayout, panelLeftX } from '../config/hud-layout-config';
-import { LANDING_MARKER_SEP_EDGE_PX, LANDING_MARKER_SEP_SIDE_PX } from '../config/landing-config';
+import { PAD_SKILL } from '../config/hud-dial-config';
+import { skillSpots } from '../config/hud-pad-config';
+import { KEEP, SEA_H, TOP_LINE } from '../config/hud-sea-config';
 import type { LandingTelemetry } from '../core/landing';
-import { EDGE_EPS_PX, separateMarker, type MarkerRect, type MarkerShift } from './marker-separation';
 
 /** 「輸送 N m」を出すか（画面の内かどうかは ui/edge-marker が決める）: 揚陸の任務で、決着（揚陸完了か沈没）の前 */
 export function landingShipMarkerShown(l: LandingTelemetry): boolean {
@@ -55,63 +55,26 @@ export function boxHitsRects(x0: number, y0: number, x1: number, y1: number, rec
   return false;
 }
 
-/** landingHudRects の入力（ui-config の値。ui-config は DOM を読むので呼ぶ側＝systems/world-landing の buildLanding が渡す） */
-export interface HudRectInputs {
-  W: number;
-  H: number;
-  /** 上の HUD の帯（ビルド番号・2・3 行目・左上の夜明けの時計・HP・燃料・右上の揚陸の時計）の下端 */
-  topBandBottom: number;
-  /** 右端の技能の縦一列にある煙幕・識別のボタン（ui/weapon-panel と同じ: 艇の煙幕発生器・今夜の味方機。消火と見張りはいつも） */
-  has: { smoke: boolean; identify: boolean };
-  pause: { x: number; y: number; r: number };
-  stick: { x: number; y: number; r: number };
-  /** 速力・針路・舵の表示（と機関の帯）の左端と上端 */
-  speedLeft: number;
-  speedTop: number;
-}
+/** 今夜の技能の列にある盤（ui/pad-panel と同じ） */
+export interface HudRectSkills { readonly smoke: boolean; readonly identify: boolean }
 
 /**
- * 海の上の輸送船の字が重なってはいけない HUD の矩形（出撃の組み立てで 1 回）: 上の帯（画面の上の外まで）・一時停止・スティック・速力の表示（と機関の帯）・兵装（機銃の当たりの左から、
- * 上の 1 行の文の上から）・右端の技能のある段のボタン（当たりの縁 TEXT_GAP 込み。空いた段は塞がない）。tests/landing-markers が tests/hud-layout の固定の箱と当たりをどれも含むことを見る
+ * ▼「雷撃」が重なってはいけない HUD の矩形（出撃の組み立てで 1 回。v0.13.20 の置き方）: 上の［任務］と知らせの 2 行（画面の上の外まで）・左上の札・右下の魚雷と機銃・右端の技能の列（ある段の上から下まで）。
+ * そこで ▼ を出さず縁の印に替えても、印は自艇から PT の方を指す
  */
-export function landingHudRects(k: HudRectInputs): ScreenRect[] {
-  const rs = landingCaretRects(k);
-  const left = panelLeftX(k.W) - TEXT_GAP;
-  rs.push(
-    { x0: k.pause.x - k.pause.r, y0: k.pause.y - k.pause.r, x1: k.pause.x + k.pause.r, y1: k.pause.y + k.pause.r },
-    { x0: k.stick.x - k.stick.r, y0: k.stick.y - k.stick.r, x1: k.stick.x + k.stick.r, y1: k.stick.y + k.stick.r },
-    { x0: k.speedLeft, y0: k.speedTop, x1: left, y1: k.H },
-  );
-  return rs;
-}
-
-/**
- * ▼「雷撃」が重なってはいけない矩形（landingHudRects の一部。出撃の組み立てで 1 回）: 上の帯・兵装・右端の技能のある段のボタン。どれも端の印の縁の矩形の外（上 TARGET_MARKER_TOP_MARGIN の上・
- * 右 W − 352 の右）なので、そこで ▼ を出さず端の印に替えても矢印は PT へ向く。一時停止・スティック・速力の表示は縁の矩形の内なので ▼ のまま（薄いスティックや速力の字の上でも小さな ▼ は読める）
- */
-export function landingCaretRects(k: HudRectInputs): ScreenRect[] {
-  const L = panelLayout(k.W, k.has);
-  const left = panelLeftX(k.W) - TEXT_GAP;
-  const rs: ScreenRect[] = [
-    { x0: -k.W, y0: -k.H, x1: 2 * k.W, y1: k.topBandBottom },
-    { x0: left, y0: L.cue.bottom - CUE_PX - TEXT_GAP, x1: k.W, y1: k.H },
+export function landingCaretRects(W: number, has: HudRectSkills): ScreenRect[] {
+  const spots = skillSpots(W, { smoke: has.smoke, identify: has.identify, lookout: true, douse: true });
+  const top = spots[spots.length - 1]!.y - PAD_SKILL.pitch / 2;
+  return [
+    { x0: -W, y0: -SEA_H, x1: 2 * W, y1: TOP_LINE.y2 + TOP_LINE.rowPx + 4 },
+    { x0: -W, y0: 0, x1: KEEP.card.x1, y1: KEEP.card.y1 },
+    { x0: W - KEEP.gun.dx - KEEP.gun.r, y0: KEEP.tubes.y - KEEP.tubes.r, x1: W, y1: SEA_H },
+    { x0: W - KEEP.column.dx, y0: top, x1: W, y1: SEA_H },
   ];
-  const r = R_SKILL + TEXT_GAP;
-  for (const b of L.skills) rs.push({ x0: b.x - r, y0: b.y - r, x1: b.x + r, y1: b.y + r });
-  return rs;
 }
 
-/**
- * 2 本の印の b を a からずらす（out に書いて返す。遠ければ 0）: separateMarker に、b が左右の縁なら LANDING_MARKER_SEP_SIDE_PX・上下の縁なら LANDING_MARKER_SEP_EDGE_PX を渡す。
- * ずらした点が右下の速力と兵装の HUD の角（keepLeft より右・keepTop より下。ui/marker-separation の avoidCorner と同じ矩形）に入るなら、a を挟んだ逆の側へ（縁の矩形に収める）
- */
-export function separateLandingMarker(ax: number, ay: number, bx: number, by: number, r: MarkerRect, keepLeft: number, keepTop: number, out: MarkerShift): MarkerShift {
-  const side = Math.abs(bx - r.left) < EDGE_EPS_PX || Math.abs(bx - r.right) < EDGE_EPS_PX;
-  separateMarker(ax, ay, bx, by, r, side ? LANDING_MARKER_SEP_SIDE_PX : LANDING_MARKER_SEP_EDGE_PX, out);
-  const nx = bx + out.dx;
-  const ny = by + out.dy;
-  if (!(nx > keepLeft && ny > keepTop)) return out;
-  if (out.dx !== 0) out.dx = Math.min(r.right, Math.max(r.left, 2 * ax - nx)) - bx;
-  if (out.dy !== 0) out.dy = Math.min(r.bottom, Math.max(r.top, 2 * ay - ny)) - by;
-  return out;
+/** 海の上の輸送船と卯月の字が重なってはいけない HUD の矩形: ▼ の矩形 ＋ 舵輪とその下（ビルド番号）。一時停止のまわりの丸は呼ぶ側が足す（ui/pause-cluster） */
+export function landingHudRects(W: number, has: HudRectSkills): ScreenRect[] {
+  const { dial } = KEEP;
+  return [...landingCaretRects(W, has), { x0: 0, y0: dial.y - dial.r, x1: dial.x + dial.r, y1: SEA_H }];
 }

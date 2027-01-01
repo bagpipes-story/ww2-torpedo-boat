@@ -6,12 +6,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { RADAR_MARKER_TEX_KEY } from '../src/config/radar-art-config';
-import { RADAR_MARKER_TEXT_COLOR } from '../src/config/strait-hud-config';
 import type { RadarTelemetry } from '../src/core/boat-telemetry';
 import { RADAR_EV_FIRST, RADAR_EV_NEW, RADAR_EV_RETURN, RADAR_EV_VILA, radarEventLineJa } from '../src/ui/radar-lines';
 import { bowOnLineJa } from '../src/ui/strait-lines';
-import { shipsGoneStatusJa } from '../src/ui/dawn-lines';
-import { createDawnTelemetry } from '../src/core/dawn-air';
+/** 前の版の緑の印の字の色（比べる元の版の画面に出る。v0.13.20 からの印は HUD の 1 枚の絵） */
+const RADAR_MARKER_TEXT_COLOR = '#6dff8c';
 
 const SRC = readFileSync('scripts/headless/ab-replay.mjs', 'utf8');
 /** `start` から中かっこの対で閉じる所まで */
@@ -34,7 +33,7 @@ const r = { enabled: true, contacts: 2, firstS: 0, firstX: 1800, firstY: 1200, f
 const RADAR_TEXTS = [RADAR_EV_FIRST, RADAR_EV_NEW, RADAR_EV_VILA, RADAR_EV_RETURN].map((k) => radarEventLineJa(k, r));
 const BOW = bowOnLineJa(4);
 /** 今の 2 行目と 3 行目の文の例（どの任務にもある形） */
-const OLD_TEXTS = ['命中 0 ・ 撃沈 0/4', '命中 1', '撃沈！帰投せよ  2300 m', '夜明け近し 帰投せよ  2300 m', '水上機 接近 1200 m ・ 航跡あり', '味方機の識別要求！ ［識別］を押せ あと 5 秒', '浅瀬 300 m ・ 15 kt 以下', '敵影なし ・ 未発見 ・ 見つかる距離 500 m', 'レーダー 2400 m', '帰投 2300 m', '敵 900 m', shipsGoneStatusJa({ ...createDawnTelemetry(), forceJa: '東京急行', retireJa: '西' })];
+const OLD_TEXTS = ['命中 0 ・ 撃沈 0/4', '命中 1', '撃沈！帰投せよ  2300 m', '夜明け近し 帰投せよ  2300 m', '水上機 接近 1200 m ・ 航跡あり', '味方機の識別要求！ ［識別］を押せ あと 5 秒', '浅瀬 300 m ・ 15 kt 以下', '敵影なし ・ 未発見 ・ 見つかる距離 500 m', 'レーダー 2400 m', '帰投 2300 m', '敵 900 m', '東京急行は西へ去った ・ 狙う艦なし'];
 
 describe('S4 の濾し（scripts/headless/ab-replay の S4_FILTER・s4Hud）', () => {
   it('2 行目の印は S4 の 5 つの文にだけ当たる。NORADAR の印はレーダーの 4 つだけ（衝突の危険・列が去った 3 行目は比べる）。今の文には当たらない', () => {
@@ -70,8 +69,8 @@ describe('S4 の濾し（scripts/headless/ab-replay の S4_FILTER・s4Hud）', (
     expect(inj[2]!.text).toBe('敵影なし ・ 未発見 ・ 見つかる距離 500 mX'); // 濾しの試し: 隠したフレームの 3 行目に 'X'
   });
   it('配線（source）: 再生の写しと HUD の物の写しの両方が濾しを通る。RADARUI は B・NORADAR は A が出し側で先に回り、印をもう一方へ渡す。結果に masked', () => {
-    expect(SRC).toContain("s.hud = o.s4 ? window.__s4Hud(hl.objects('Hud'), o.s4, frames.length).filter((x) => x.type === 'Text').map((x) => x.text) : hl.texts('Hud');");
-    expect(SRC).toContain("hud: o.s4 ? window.__s4Hud(hl.objects('Hud'), o.s4, frames.length) : hl.objects('Hud')");
+    expect(SRC).toContain("s.hud = o.s4 ? window.__s4Hud(hl.objects('Hud'), o.s4, frames.length).filter((x) => x.type === 'Text').map((x) => x.text) : o.says ? hl.says() : hl.texts('Hud');");
+    expect(SRC).toContain("hud: o.s4 ? window.__s4Hud(hl.objects('Hud'), o.s4, frames.length) : o.says ? hl.says() : hl.objects('Hud')");
     expect(SRC).toContain("return { ...S4_FILTER, re: c.radarui ? S4_FILTER.lineRe : S4_FILTER.radarOnlyRe, source: side === src, marks: {}, inject: c.filtertest === true && side !== src };");
     expect(SRC).toContain("const src = c.radarui ? 'B' : 'A';");
     expect(SRC).toContain('const r2 = await second.page.evaluate(abRun, { ...o, s4: { ...s4Of(c, c.radarui ? \'A\' : \'B\'), marks: r1.marks } });');

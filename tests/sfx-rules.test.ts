@@ -74,7 +74,7 @@ const HOOK_PINS: readonly { readonly file: string; readonly line: string }[] = [
   { file: 'src/ui/store-moment.ts', line: "export function storeFit(): void {\n  sfxUi('reload_end');\n}" },
   // S3: Hud が任務の音を作り（艇の最大速力を 1 回渡す）、update の最後に 1 回呼ぶ。一時停止の画面の「音」ボタンと、開いた合図
   { file: 'src/scenes/hud-scene.ts', line: '    this.sfx = new MissionSfx(this.events, getBoatRecord(data, mission.playerBoatId).speed_max_kt);\n' },
-  { file: 'src/scenes/hud-scene.ts', line: '    this.panel?.update(this.telemetry, this.time.now);\n    this.sfx?.update(this.telemetry, delta); //' },
+  { file: 'src/scenes/hud-scene.ts', line: '    this.sfx?.update(t, delta); // 音は最後（HUD の描き換えの後' },
   { file: 'src/scenes/pause-scene.ts', line: '      setSoundEnabled(!soundEnabled());\n      this.soundBtn?.setTitle(soundTitle());\n' },
   { file: 'src/scenes/pause-scene.ts', line: "    sfxCue('ui_tap', SFX_PAUSE_OPEN.gain, 0, SFX_PAUSE_OPEN.rate);\n" },
   // S4: Result の鐘（create の 1 行。帰投 2 打・それ以外は低く 1 打）

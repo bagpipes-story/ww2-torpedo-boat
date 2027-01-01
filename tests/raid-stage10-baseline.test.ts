@@ -4,6 +4,8 @@
 // v0.13.1 IP4-4（ユーザーの決め: 開戦 6 秒は艦が撃たない＝enemy.open_fire_s 6）はどの夜も替える。夜の指紋（nights・trace）は open_fire_s を 0 にした data の写しで
 // S3 の前と同じ（0 なら前の夜と 1 ビットも同じ）を見て、今の data の夜は IP4-4 で取った NOW で固める。面の設定は IP4-4 の前の data の写し（tests/raid-kit の raidBeforeOpenFire＝
 // 3・4 面の旗艦の沈む本数も前の値）で見る。水上機の設定は open_fire_s も沈む本数も持たない＝今の data のまま。
+// v0.13.20 IP1（ユーザーの言葉「味方の艦艇が壁にしばらくぶつかり続けます。殴り込みの戦闘マップ自体正方形ですが、左右伸ばしてもよいのでは？」）: 海の幅 12 → 16 km（出発点も 2 km ずらす）と縁の規則
+// （core/raid-edge）はどの夜も替える（data の写しでは前へ戻せない規則）＝夜の指紋をみな v0.13.20 IP1 の世界で取り直した。「前と同じ」は取り直した時から先を固める意味になる。
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
@@ -36,8 +38,8 @@ function plain(v: unknown): unknown {
 
 /** S3 の前の指紋 */
 const BEFORE = {
-  nights: 'eaf8e11ef2fada26',
-  trace: 'b0ce115408d3f4dc',
+  nights: 'b23e7c3ba0766feb',
+  trace: '1c1736fa79585c90',
   setups: 'e19637b776dc8928',
   air10: 'ef94fce27c3e149e',
 };
@@ -48,7 +50,7 @@ const RULES0 = validateRaid(DATA0);
 const SETUP10_0 = buildRaidSetup(DATA0, 10, RULES0);
 
 /** 今の data の指紋（v0.13.1 IP4-4＝開戦 6 秒は艦が撃たない。IP4-4b で取り直した。v0.13.1 IP7-2c でまた取り直した＝中破・大破の艦は遅く・砲が間遠〔data の damage〕。前の指紋は raidBeforeOpenFire が先に呼ぶ raidBeforeDamage の写しでそのまま通る） */
-const NOW = { nights: '2bc5972a3197bd87', trace: 'e8052cfbe1c95613' };
+const NOW = { nights: 'ef39882a7da981a1', trace: '3f4982304017d8bf' };
 
 function nightsHash(setup: RaidSetup): string {
   const rows: unknown[] = [];

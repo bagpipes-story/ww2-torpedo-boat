@@ -202,7 +202,7 @@ describe('壊した 11 面からの data は Boot で止まる（V-G1・V-G10）
     ['class_max を超える', (d) => (((d['endless'] as Rec)['class_max'] as Rec)['ijn_battleship_fuso'] = 1), /V-G10.*steps\[2\].*class_max/],
     ['ships_max を超える', (d) => ((d['endless'] as Rec)['ships_max'] = 15), /V-G10.*steps\[4\].*ships_max/],
     ['位置が重なる', moveAdd(1, 0, 1200), /V-G10.*steps\[1\].*近すぎる/],
-    ['出発の余白の外', moveAdd(1, 180, 2600), /V-G3.*endless\.steps\[1\] の 12 面/],
+    ['出発の余白の外', moveAdd(1, 180, 5200), /V-G3.*endless\.steps\[1\] の 12 面/],
     ['class_max の知らない id', (d) => (((d['endless'] as Rec)['class_max'] as Rec)['ijn_battleship_fusou'] = 2), /V-G10.*class_max の ijn_battleship_fusou/],
     ['奇襲の道を塞ぐ', moveAdd(1, 90, 2200), /V-G10.*steps\[1\].*奇襲の道/],
     ['艦隊の合計の比 0', (d) => ((d['endless'] as Rec)['torpedo_defense_fleet_max_ratio'] = 0), /V-G1.*torpedo_defense_fleet_max_ratio/],

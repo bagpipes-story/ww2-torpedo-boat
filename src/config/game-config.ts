@@ -1,7 +1,8 @@
 // Phaser 設定と画面定数（docs/02 §2）。数値はここだけに置く。
-import { logicalWidthFor, renderScaleFor } from '../core/screen';
+import { bleedFor, logicalWidthFor, renderScaleFor } from '../core/screen';
 import { parseRaidOverride, type RaidOverride } from '../core/sortie';
-import { startScreenFit } from './screen-fit';
+import { SCREEN_BLEED } from './screen-bleed';
+import { setScreenShape, startScreenFit } from './screen-fit';
 import { artTexDensity } from './ship-art-config';
 import { DEBUG_RAID_STAGE } from './debug-raid'; // 殴り込みの直行（v0.10.1 S1a）の &raid=<面> は港内空襲の上書きにしない
 
@@ -18,6 +19,14 @@ const SCREEN = startScreenFit();
  * HUD は GAME_WIDTH からの位置で並ぶので右端・中央に付いてくる。起動後に向きや大きさが変わっても幅は変えない（FIT が黒帯で合わせる）
  */
 export const GAME_WIDTH = SCREEN ? logicalWidthFor(SCREEN.width, SCREEN.height, GAME_HEIGHT, GAME_WIDTH_MIN, GAME_WIDTH_MAX, GAME_WIDTH_STEP) : GAME_WIDTH_MIN;
+/**
+ * 左右の safe-area の下まで描く幅（論理 px・片側。v0.13.19）。canvas の論理幅は CANVAS_WIDTH ＝ GAME_WIDTH ＋ 2 × これで、どのシーンのカメラも canvas の全部を使い、
+ * 真ん中は今までどおり GAME_WIDTH / 2＝HUD とメニューの座標 0〜GAME_WIDTH は 1 px も変わらず、その外（−BLEED_X〜0 と GAME_WIDTH〜）に海が続く。?nobleed で切る（困った時）
+ */
+export const BLEED_X = SCREEN && !new URLSearchParams(window.location.search).has('nobleed') ? bleedFor(SCREEN.full, SCREEN.height, GAME_WIDTH, GAME_HEIGHT) : 0;
+export const CANVAS_WIDTH = GAME_WIDTH + 2 * BLEED_X;
+SCREEN_BLEED.x = BLEED_X;
+if (SCREEN) setScreenShape(GAME_WIDTH, GAME_HEIGHT, BLEED_X);
 /** 夜の海の背景色（docs/02 §7）。値は dawn-config（v0.6.1。夜明けの海の明るさが DOM 無しで読む） */
 export { SEA_COLOR } from './dawn-config';
 /** HUD の余白（ゲーム座標 px）。ノッチ・角丸は枠の外（screen-fit が左右の safe-area を引く）、下のホームバーは引かない（v0.5.1） */
@@ -209,8 +218,6 @@ export const DEPTH = {
   aircraft: 14,
   effects: 20,
   hud: 1000,
-  stickBase: 990,
-  stickKnob: 991,
 } as const;
 
 /** 固定ステップ積分（CLAUDE.md §7）。値は step-config（v0.5.0 で分けた。テストと命中率の模擬が DOM 無しで読む） */
@@ -250,9 +257,6 @@ export const TEXTURE_KEYS = {
   allyFan: 'tex-ally-fan', // 卯月の見張りの扇（v0.6.10。海の上の薄い一色・陸を切り落とした 1 枚。ui/ally-fan）
   torpedo: 'tex-torpedo',
   wakeDot: 'tex-wake-dot',
-  torpedoButton: 'tex-torpedo-button',
-  /** 機銃のボタン（v0.6.8。橙の輪と 4 つの目盛り。assets/weapon-textures） */
-  gunButton: 'tex-gun-button',
   explosionRing: 'tex-explosion-ring',
   targetMarker: 'tex-target-marker',
   homeMarker: 'tex-home-marker',
@@ -265,17 +269,10 @@ export const TEXTURE_KEYS = {
   tracer: 'tex-tracer',
   searchlight: 'tex-searchlight',
   starshell: 'tex-starshell',
-  hpBarBg: 'tex-hp-bar-bg',
-  hpBarFill: 'tex-hp-bar-fill',
-  roundButton: 'tex-round-button',
   smokePuff: 'tex-smoke-puff',
   aircraft: 'tex-aircraft',
   enemyAircraft: 'tex-aircraft-enemy',
   rainStreak: 'tex-rain-streak',
-  stickBase: 'tex-stick-base',
-  stickKnob: 'tex-stick-knob',
-  rudderBar: 'tex-rudder-bar',
-  rudderMarker: 'tex-rudder-marker',
   barge: 'tex-barge',
   bargeFriendly: 'tex-barge-friendly', // 味方の大発（v0.6.4。assets/barge-placeholder。赤い tex-barge を tint しても青くならないので別の 1 枚）
   gunTracer: 'tex-gun-tracer',

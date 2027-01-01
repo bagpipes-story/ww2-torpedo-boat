@@ -225,7 +225,7 @@ describe('source の pin', () => {
   });
   it('core/raid-enemy: 命じた速さに掛けるだけで aiState に書き戻さない・砲の 3 つの組は砲の時計・探照灯・魚雷への射撃・雷撃は本当の実秒', () => {
     const src = code('src/core/raid-enemy.ts');
-    expect(src).toContain('steerShip(s.state, s.aiState.desiredHeadingDeg, s.aiState.desiredSpeedMps * dm.enemy.speed[dk]!, turnRateFor(s.aiState.mode, s.ai), s.ai.accelMps2, dt);');
+    expect(src).toContain('steerShip(s.state, to, s.aiState.desiredSpeedMps * dm.enemy.speed[dk]!, turnRateFor(s.aiState.mode, s.ai), s.ai.accelMps2, dt);');
     expect(src).toContain('s.ai, su.bounds, realDt, w.rng.lookout);');
     expect(src).not.toMatch(/desiredSpeedMps\s*\*=/);
     expect(src.match(/updateGuns\([^\n]*\bgunDt, dt, s\.events\)/g)?.length).toBe(2);

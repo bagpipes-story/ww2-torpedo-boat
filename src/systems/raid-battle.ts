@@ -15,7 +15,7 @@ import { MAX_STEPS_PER_FRAME } from '../config/step-config';
 import { boostFactorOf, boostedFrames } from '../core/control-toggles';
 import { engineCap01 } from '../core/engine-trouble';
 import { FixedStepper } from '../core/fixed-stepper';
-import { discardFireInput, type InputState } from '../core/input-state';
+import { discardFireInput, releaseLostSquad, type InputState } from '../core/input-state';
 import { RAID_DOCTRINE_AUTO } from '../core/raid-data';
 import { raidSetDoctrine } from '../core/raid-doctrine';
 import { RAID_EV_AUTO, RAID_EV_BOARD, RAID_EV_DAWN_RUSH, RAID_EV_DOCTRINE, RAID_EV_DOCTRINE_SET, RAID_EV_MANUAL, createRaidEventLog, pushRaidEvent, type RaidEventLog } from '../core/raid-events';
@@ -27,6 +27,7 @@ import { raidSetManual } from '../core/raid-units';
 import { createRaidWorld, stepRaidWorld } from '../core/raid-world';
 import { startSmoke } from '../core/smoke';
 import { RaidFxBridge } from './raid-fx-bridge';
+import { RaidStrikeFeed } from './raid-strike-feed';
 
 /** HUD からの頼み（夜の終わりの板のボタン。raid-scene が読んで動く。v0.10.1 S1b: 次の面へ・編成へ） */
 export const RAID_REQ_NONE = 0;
@@ -39,6 +40,8 @@ export class RaidBattle {
   readonly w: RaidWorld;
   readonly fx: RaidFxBridge;
   readonly events: RaidEventLog;
+  /** 印・狙った艦・撃たれた向きの写し（v0.13.20。読むだけ） */
+  readonly strikes: RaidStrikeFeed;
   /** 乗っている隊（-1 は乗れる隊が無い） */
   boarded = -1;
   /** カメラが追う点（乗っている隊の隊長艇。いなくなれば最後の点のまま）と、その艇首（見越しの向き） */
@@ -60,6 +63,7 @@ export class RaidBattle {
     this.fx = new RaidFxBridge(this.events, force.squads);
     this.w = createRaidWorld(setup, force, seed, this.fx);
     this.fx.w = this.w;
+    this.strikes = this.fx.strikes = new RaidStrikeFeed(this.w);
     if (this.w.air !== null) this.w.air.fx = this.fx; // v0.10.4 S2: 夜の水上機の出来事（水上機のいる面だけ）
     this.stepper = new FixedStepper(setup.stepS, MAX_STEPS_PER_FRAME);
     this.silentCap = engineCap01(setup.boat);
@@ -71,6 +75,7 @@ export class RaidBattle {
   frame(realDt: number): number {
     const n = boostedFrames(this.input.fastOn, boostFactorOf(this.input), this.noSlow, this.sub, realDt);
     this.refreshAnchor();
+    this.strikes.update(this.boarded);
     return n;
   }
 
@@ -116,6 +121,7 @@ export class RaidBattle {
   /** ［切替］: 次の乗れる隊へ。ほかに無ければ乗っている隊を方針に戻すだけ */
   private switchSquad(): void {
     const w = this.w;
+    releaseLostSquad(this.input); // 機銃を押したままの乗り換え: 命じる針路の無い次の隊を方針から引き抜かない（その場で止まる）
     const next = raidNextSquad(w, this.boarded);
     if (next >= 0 && next !== this.boarded) this.board(next);
     else if (next >= 0 && w.squads[next]!.manual) {
@@ -138,6 +144,7 @@ export class RaidBattle {
     if (this.boarded < 0 || !raidSquadBoardable(w.squads[this.boarded]!)) {
       const next = raidNextSquad(w, this.boarded);
       if (next !== this.boarded) this.board(next);
+      releaseLostSquad(input); // 沈んだ隊に命じ続けていた舵と機銃で、次の隊を方針から引き抜かない（止まって撃たれる）
     }
     if (input.switchTap) {
       input.switchTap = false;

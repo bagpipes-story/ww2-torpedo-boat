@@ -7,7 +7,6 @@
 // v0.6.6（隼艇。jp_01 のハード）: 隼艇の砲が起こした出来事は頭を「隼艇 撃退！ 米PT 1 隻が離脱」など（キーの bit 15＝ui/gunboat-lines の K_GUNBOAT_EVENT）。ほかは同じ。
 // v0.6.9（jp_04）: 揚陸の決着の前に戦う PT が残らなければ「揚陸を待て」（同じ bit 14。連射の結果を足した行も同じ 5 字。t.landing.enabled の任務だけ）。
 // v0.6.10 S6（卯月。jp_04）: 卯月の砲が起こした出来事は頭を「卯月 撃退！ 米PT 1 隻が離脱」など（キーの bit 16＝ui/ally-lines の K_ALLY_EVENT。隼艇と同じ頭の形・足した連射は「自艇」）。
-import { GUN_BUTTON_LABEL } from '../config/hunt-config';
 import { HOME_COLOR_TEXT, HUD_COLOR_STRONG, HUD_COLOR_WARN } from '../config/hud-text-config';
 import { PT_DISTANCE_STEP_M, PT_MARKER_LABEL, PT_NAME_DEFAULT_JA, PT_RESULT_SHOW_MS, PT_SUNK_DEFAULT_JA } from '../config/pt-config';
 import type { BoatTelemetry } from '../core/boat-motion';
@@ -20,7 +19,6 @@ import { CONVOY_WAIT_JA, CONVOY_WAIT_SHORT_JA, convoyWaiting } from './convoy-li
 import { K_GUNBOAT_EVENT, gunboatEventHeadJa } from './gunboat-lines';
 import type { HudLine } from './hud-lines';
 import { LANDING_WAIT_JA, landingWaiting } from './landing-lines';
-import { GUN_BUTTON_EN, gunReloadLabelEn } from '../i18n/en/hud';
 
 /** キーの詰め方（射撃）: 状態 3 ビット | 速くて散る | 遠い | 距離の刻み 6 ビット | 命中 6 ビット | 交換の残り秒 3 ビット */
 export const K_FAST = 1 << 3;
@@ -131,12 +129,3 @@ export function gunButtonReloadN(t: BoatTelemetry): number {
   return Math.max(pt, t.gunReloadLeftS > 0 ? Math.ceil(t.gunReloadLeftS) : 0);
 }
 
-/** 機銃ボタンの文字: 弾倉の交換中は「弾倉交換 N」（2 行目と同じ切り上げ）、ほかはいつもの「機銃 押し続け」 */
-export function gunButtonLabel(reloadN: number): string {
-  return reloadN > 0 ? `弾倉交換\n${reloadN}` : GUN_BUTTON_LABEL;
-}
-
-/** gunButtonLabel の英語（v0.11.0 S3a） */
-export function gunButtonLabelEn(reloadN: number): string {
-  return reloadN > 0 ? gunReloadLabelEn(reloadN) : GUN_BUTTON_EN;
-}

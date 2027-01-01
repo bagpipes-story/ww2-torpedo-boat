@@ -60,6 +60,7 @@ export class DestroyerGroup {
   magazine: ShipMagazine | null = null;
   /** 魚雷への射撃（v0.10.0 S0b Part B。史実モードの世界だけ world-enemies が 1 回付ける。systems/torpedo-defense。destroyer-step が魚雷を進める直前に呼ぶ）。無い世界は null */
   torpedoDefense: ShipTorpedoDefense | null = null;
+  hitBy = -1; // 最後に自艇へ砲弾を当てた艦（v0.13.20。HUD の「撃たれた向き」だけが読む）
   /** 止まった艦（v0.8.1 S2。setAnchors）と暗い岸を背に（setBackdrop）。付けるのは world-enemies の 1 回だけ。無い任務は null */
   anchors: DestroyerAnchor | null = null;
   backdrop: ShoreBackdrop | null = null;
@@ -184,6 +185,11 @@ export class DestroyerGroup {
   get anyIlluminated(): boolean {
     for (let i = 0; i < this.ships.length; i++) if (!this.ships[i]!.out && this.fires[i]!.illuminated) return true;
     return false;
+  }
+
+  /** 艦 i の光が自艇を照らしている（v0.13.20。HUD の光の来る向き。読むだけ） */
+  lightOnPlayer(i: number): boolean {
+    return litByOwnLight(this.fires[i]!.state);
   }
 
   /** i 以外の浮いている艦が自分の光（探照灯・星弾）で照らしている（輸送船は自分では照らせず、駆逐艦の光の下で撃つ。v0.4.7）。他の艦の illuminated は読まない（互いを照らし続ける輪。v0.7.0 IP4） */

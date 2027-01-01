@@ -4,6 +4,7 @@ import Phaser from 'phaser';
 import { FX_DEPTH } from '../config/fx-depth-config';
 import { DEPTH, artImageScale } from '../config/game-config';
 import { ESCORT_LABEL, ESCORT_LABEL_FONT_PX, ESCORT_LABEL_OFFSET_M, ESCORT_TEXT_COLOR, ESCORT_TINT, SINK_DURATION_MS, SINK_SCALE_TO, SINK_TILT_DEG, hudMarkStyle } from '../config/ui-config';
+import { VIEW_FLIP_NAME } from '../config/view-config';
 import type { BoatState, SeaBounds } from '../core/boat-motion';
 import { createEscort, hitEscort, stepEscort, type EscortParams, type EscortState } from '../core/escort';
 import { ESCORT_LABEL_EN } from '../i18n/en/escort';
@@ -26,7 +27,7 @@ export class EscortBoat {
     this.state = createEscort(p, player);
     const b = this.state.boat;
     this.sprite = scene.add.image(b.x, b.y, textureKey).setTint(ESCORT_TINT).setScale(artImageScale(textureKey)).setPipeline(SHIP_LIGHT).setDepth(DEPTH.playerBoat);
-    this.label = scene.add.text(b.x, b.y + ESCORT_LABEL_OFFSET_M, pick(ESCORT_LABEL, ESCORT_LABEL_EN), hudMarkStyle(ESCORT_LABEL_FONT_PX, ESCORT_TEXT_COLOR)).setOrigin(0.5, 0).setDepth(FX_DEPTH.name);
+    this.label = scene.add.text(b.x, b.y + ESCORT_LABEL_OFFSET_M, pick(ESCORT_LABEL, ESCORT_LABEL_EN), hudMarkStyle(ESCORT_LABEL_FONT_PX, ESCORT_TEXT_COLOR)).setOrigin(0.5, 0).setDepth(FX_DEPTH.name).setName(VIEW_FLIP_NAME);
     this.syncSprite();
   }
 

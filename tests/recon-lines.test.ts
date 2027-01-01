@@ -232,9 +232,9 @@ describe('読む欄の走査と配線', () => {
     expect(code('src/ui/mission-line.ts')).not.toMatch(/recon/i);
     expect(code('src/ui/mission-mode.ts')).toContain('if (reconStandingShown(t, call)) return MISSION_RECON;');
   });
-  it('中継の端の印（ui/hud-markers）: 報告の任務だけ作り、中継待ちの間だけ。輪の縁まで 100 m の切り上げ・黄・帰投の印から離す', () => {
+  it('中継の端の印（ui/hud-markers）: 報告の任務だけ作り、中継待ちの間だけ。輪の縁まで 100 m の切り上げ・黄（帰投の印との間は ui/marker-field＝tests/marker-field）', () => {
     const hm = code('src/ui/hud-markers.ts');
-    expect(hm).toContain('if (telemetry.recon) this.relayMarker = new EdgeMarker(scene, { textureKey: TEXTURE_KEYS.coastMarker, labelPrefix: pick(RELAY_MARKER_LABEL_JA, RELAY_MARKER_EN), stepM: RELAY_MARKER_STEP_M, labelAbove: true, roundUp: true, topMargin: HOME_MARKER_TOP_MARGIN, color: RELAY_RING_TEXT, ...enInset });'); // v0.11.0 S5: 英語の頭 Relay（英語はラベルを枠の内へ＝Relay 1200 m が縁から出た。S7 の見直し）。矢印は Boot の砂色の絵（新しい鍵なし）
+    expect(hm).toContain("if (t.recon) this.relay = new EdgeMarker(scene, { sign: 'relay', ink: INK_RELAY, textureKey: TEXTURE_KEYS.coastMarker, labelPrefix: pick(RELAY_MARKER_LABEL_JA, RELAY_MARKER_EN), stepM: RELAY_MARKER_STEP_M, roundUp: true });"); // v0.13.20: 縁の丸い印（黄の中継の絵）。名は道具が読むだけ
     expect(hm).toContain('const show = r.stage === RECON_PENDING;');
     expect(hm).toContain('Math.max(0, Math.hypot(r.relayDx, r.relayDy) - r.relayRadiusM)');
     expect(gameData.missionsSeed.missions.filter((m) => (m as unknown as Record<string, Record<string, unknown> | undefined>)['v0_1_prototype']?.['recon'] !== undefined).map((m) => m.id)).toEqual(['us_05']);

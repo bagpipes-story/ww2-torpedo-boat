@@ -13,13 +13,13 @@ import { SoundLabScene } from '../scenes/sound-lab-scene';
 import { StoreScene } from '../scenes/store-scene';
 import { RaidMenuScene } from '../scenes/raid-menu-scene';
 import { TitleScene } from '../scenes/title-scene';
-import { ACTIVE_TOUCH_POINTERS, GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE, SEA_COLOR } from './game-config';
+import { ACTIVE_TOUCH_POINTERS, CANVAS_WIDTH, GAME_HEIGHT, RENDER_SCALE, SEA_COLOR } from './game-config';
 
 export const phaserConfig: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
   parent: 'game',
   // 描画解像度 = 論理解像度 × RENDER_SCALE（表示 CSS px × min(DPR, DPR_CAP 3) 相当。v0.7.0 IP3 の U9 で 2 → 3。game-config.ts 参照）。各シーンのカメラが同倍率でズームして論理座標を保つ
-  width: GAME_WIDTH * RENDER_SCALE,
+  width: CANVAS_WIDTH * RENDER_SCALE,
   height: GAME_HEIGHT * RENDER_SCALE,
   input: {
     // マウス 1 ＋ タッチ 3（スティック＋右側ボタン）。シーン側で addPointer すると再起動のたびに増えるので設定で持つ

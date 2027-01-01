@@ -8,13 +8,15 @@ export interface InputState {
   speed01: number;
   /** スティックに触れている間 true。キーボード入力はこの間は無視する */
   stickActive: boolean;
+  /** 指を離した後も HUD が舵を命じ続けている（v0.13.20。systems/virtual-stick の持ち越し）。乗っている隊が沈んで次の隊へ移る時は、その舵を持って行かない（releaseLostSquad） */
+  helmHeld: boolean;
   /** 魚雷ボタンのタップ（1 本）。Mission が消費して false に戻す */
   fireTap: boolean;
   /** 長押し→離す の一斉発射。扇の開き角（度。v0.4.8 から本数 × 固定の間隔）。NaN なら要求なし。Mission が消費して NaN に戻す */
   fireSalvoSpreadDeg: number;
   /** 一斉の本数（v0.4.8。長押しの長さで 2 → 3 → 4。0 なら残弾すべて） */
   fireSalvoCount: number;
-  /** 煙幕ボタンを離した（展開）。Mission が消費して false に戻す */
+  /** 煙幕の盤を押した（v0.13.20 から押した瞬間）。Mission が消費して false に戻す */
   smokeTap: boolean;
   /** 消火ボタンを押している間 true（火災中に extinguish_hold_s 押し続けると消火。Mission が押し続けた時間を数える。v0.3.1 で煙幕と別ボタンに） */
   extinguishHeld: boolean;
@@ -26,7 +28,7 @@ export interface InputState {
   identifyTap: boolean;
   /** 「射撃」ボタン（主兵装が砲の任務。v0.4.2）を押している間 true。v0.6.8 から全任務で読む（艇の機銃は魚雷の任務でも艦と機を撃てる） */
   gunHeld: boolean;
-  /** ［切替］ボタンのタップ（v0.6.11 S4。jp_03 の操る隊を替える。世界の入力の消費 systems/world-evac が消費して false に戻す。S5 から右端の識別の段のボタン ui/weapon-panel と Tab キー）。ほかの任務では誰も読まない */
+  /** ［切替］ボタンのタップ（v0.6.11 S4。jp_03 の操る隊を替える。世界の入力の消費 systems/world-evac が消費して false に戻す。S5 から右端の識別の段のボタン ui/pad-panel と Tab キー）。ほかの任務では誰も読まない */
   switchTap: boolean;
   /** 「静音」（v0.8.3。左の一時停止の右）: 入れている間はスティックいっぱいで艇の静音の上限（世界の core/control-toggles の SilentThrottle が速度の指令を縮める。InputState の speed01 は倒した量のまま）。
    * 押すたびに入り切り。一時停止（resetInput）では切れず、任務の始まり（startMissionInput）で切れる */
@@ -43,7 +45,7 @@ export interface InputState {
 }
 
 export function createInputState(): InputState {
-  return { headingDeg: NaN, speed01: 0, stickActive: false, fireTap: false, fireSalvoSpreadDeg: NaN, fireSalvoCount: 0, smokeTap: false, extinguishHeld: false, lookout: false, zoomRequest: NaN, identifyTap: false, gunHeld: false, switchTap: false, silentOn: false, fastOn: false, fastLong: false, zoomOn: false, zoomLong: false, panoOn: false };
+  return { headingDeg: NaN, speed01: 0, stickActive: false, helmHeld: false, fireTap: false, fireSalvoSpreadDeg: NaN, fireSalvoCount: 0, smokeTap: false, extinguishHeld: false, lookout: false, zoomRequest: NaN, identifyTap: false, gunHeld: false, switchTap: false, silentOn: false, fastOn: false, fastLong: false, zoomOn: false, zoomLong: false, panoOn: false };
 }
 
 /** 押しかけの操作を戻す（一時停止・再開。v0.5.1）。静音・倍速（v0.8.3）・拡大・全景（v0.13.18）は切り替えなので残す */
@@ -51,6 +53,7 @@ export function resetInput(s: InputState): void {
   s.headingDeg = NaN;
   s.speed01 = 0;
   s.stickActive = false;
+  s.helmHeld = false;
   s.fireTap = false;
   s.fireSalvoSpreadDeg = NaN;
   s.fireSalvoCount = 0;
@@ -61,6 +64,21 @@ export function resetInput(s: InputState): void {
   s.identifyTap = false;
   s.gunHeld = false;
   s.switchTap = false;
+}
+
+/** 乗っている隊が沈んだか［切替］で次の隊へ移る時・方針へ返す時（殴り込み）: 前の隊に命じていた物を持って行かない＝次の隊は方針のまま走る。舵輪に指が乗っていれば、その指が次の隊も操る（機銃も続ける） */
+export function releaseLostSquad(s: InputState): void {
+  releaseHeldHelm(s);
+  if (!s.stickActive) s.gunHeld = false;
+}
+
+/** 指の乗っていない舵（HUD の持ち越し）だけを中立に戻す。指が乗っていれば何もしない */
+export function releaseHeldHelm(s: InputState): void {
+  if (!s.helmHeld) return;
+  s.helmHeld = false;
+  s.stickActive = false;
+  s.headingDeg = NaN;
+  s.speed01 = 0;
 }
 
 /** 任務の始まり（Mission の create。v0.8.3）: 入力を戻し、一時停止のまわりの切り替えも全部切る（どの出撃も切れた状態で始まる） */

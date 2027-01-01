@@ -78,9 +78,6 @@ export class WorldEvac {
   losses = 0;
   /** HUD の出来事（S5。座席の hooks と段 5 の後に積み、systems/evac-telemetry がフレームごとに読んで消す） */
   readonly feed: EvacFeed;
-  /** カメラの本当の中心 m（S5。絵の view が毎フレーム書く。jp_03 の海は小さく、見張りのズームでカメラが海の縁で止まる＝自艇が画面の中心に無い。端の矢印はこの中心から。無ければ NaN） */
-  camX = NaN;
-  camY = NaN;
   /** 決着の時の写し（S6。Result の時の行「空襲が去る時: 西の壕の中（第1隊）」。夜明けのラッチのステップに隊と段階、段 5 の決着のステップに残存を書く。世界の値は変えない） */
   readonly settleSnap: EvacSettleSnap = createEvacSettleSnap();
   view: EvacView | null = null;
