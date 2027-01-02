@@ -39,6 +39,9 @@ export const RAID_EV_TENDER_ATTACK = 28; // 友軍艦が尽きて水上機母艦
 export const RAID_EV_SONAR = 29; // 駆逐艦が水中聴音で九三式を聞きつけて舵を切った（同じ艦は RAID_SONAR_EVENT_GAP_S の内に重ねない）・a＝ドックの番号 − 1
 export const RAID_EV_STAR = 30; // 軽巡が星弾で敵の艦を照らした（夜に 1 回。撃ち合いの始まりの後＝config/raid-hud-config の RAID_STAR_EVENT_AFTER_S）
 export const RAID_EV_FLAG_CALL = 31; // ブラックキャットが艇の求めで旗艦を照らした（求めのたび。照明弾を落とした時）
+// v0.14.0: 魚雷艇のロケット弾（core/raid-rockets。買った夜だけ）
+export const RAID_EV_ROCKET = 32; // 乗っている隊がロケット弾の斉射を始めた（夜に 1 回）・a＝隊
+export const RAID_EV_HUSHED = 33; // ロケット弾が当たった護衛の探照灯と砲が止まった（乗っている隊の分は RAID_HUSH_EVENT_GAP_S に 1 回・ほかの隊は夜に 1 回）・a＝艦の番号・b＝艦種
 
 /** v0.10.4 S0: 護衛の知らせの艦種（記録の ship_class。番号が出来事の値＝駆逐艦は 0 で今までの知らせと同じ。ほかの艦種の記録は駆逐艦の扱い）。水上機母艦は v0.10.4 S2c（末尾＝前の番号は同じ） */
 export const RAID_SHIP_CLASS_IDS = ['destroyer', 'light_cruiser', 'heavy_cruiser', 'battleship', 'seaplane_tender'] as const;

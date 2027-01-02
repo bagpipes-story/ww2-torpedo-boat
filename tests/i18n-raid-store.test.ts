@@ -13,7 +13,7 @@ import { getRaidAllyCatalogue } from '../src/config/raid-store-data';
 import { getStoreCatalogue } from '../src/config/store-data';
 import { STAGE_ACTION, stageActionRect } from '../src/config/store-stage-config';
 import { RAID_DOCTRINE_AUTO, RAID_DOCTRINE_IDS, raidStageNameJa } from '../src/core/raid-data';
-import { RAID_EV_DOCTRINE, RAID_EV_DOCTRINE_SET, RAID_EV_FLAG_CALL, RAID_SHIP_CLASS_IDS } from '../src/core/raid-events';
+import { RAID_EV_DOCTRINE, RAID_EV_DOCTRINE_SET, RAID_EV_HUSHED, RAID_SHIP_CLASS_IDS } from '../src/core/raid-events';
 import type { RaidEndNote } from '../src/core/raid-progress';
 import type { RaidStoreNote } from '../src/core/raid-allies';
 import { RAID_END_DAWN, RAID_END_NONE, RAID_END_SPENT, RAID_END_WIN, RAID_END_WIPED } from '../src/core/raid-types';
@@ -106,7 +106,7 @@ describe('殴り込みの戦闘の HUD の文（英語）', () => {
   });
   it('3 行目の出来事: どの種類も日本語と同じく出る（空なら空）・同じ数の並び・幅の内（調子は同じ関数）', () => {
     let n = 0;
-    for (let kind = 0; kind <= RAID_EV_FLAG_CALL + 2; kind++) {
+    for (let kind = 0; kind <= RAID_EV_HUSHED + 2; kind++) {
       for (let a = -1; a <= 12; a++) {
         for (const b of [0, 1, 2, 3, 4, 7, 12]) {
           if ((kind === RAID_EV_DOCTRINE || kind === RAID_EV_DOCTRINE_SET) && (a < 0 || a >= RAID_DOCTRINE_IDS.length)) continue; // 方針の番号の外（世界は出さない）
@@ -126,7 +126,7 @@ describe('殴り込みの戦闘の HUD の文（英語）', () => {
     }
     expect(n).toBeGreaterThan(1500);
     expect(RAID.RAID_ESCORT_NOUN_EN.length).toBe(RAID_SHIP_CLASS_IDS.length);
-    expect(raidEventEn(RAID_EV_FLAG_CALL + 1, 0, 0)).toBe('');
+    expect(raidEventEn(RAID_EV_HUSHED + 1, 0, 0)).toBe('');
     expect(RAID_TONE_INFO).toBe(0);
   });
 });

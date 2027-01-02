@@ -3,7 +3,7 @@
 import { RAID_DOCTRINE_AUTO } from '../core/raid-data';
 import {
   RAID_EV_AIR_BOMB_HIT, RAID_EV_AIR_DOWN, RAID_EV_AIR_FLARE, RAID_EV_AIR_FLARE_ME, RAID_EV_AIR_GROUNDED, RAID_EV_AIR_LAUNCH, RAID_EV_AIR_RUN_ME, RAID_EV_ALLY_SUNK, RAID_EV_ALLY_TORPEDOED, RAID_EV_AUTO, RAID_EV_CAT_ARRIVE, RAID_EV_CAT_RECALL, RAID_EV_TENDER_ATTACK, RAID_EV_BOARD, RAID_EV_BOAT_SUNK, RAID_EV_DAWN_RUSH, RAID_EV_DOCTRINE, RAID_EV_DOCTRINE_SET, RAID_EV_ENEMY_TORPEDO, RAID_EV_ESCORT_DUD, RAID_EV_ESCORT_HIT, RAID_EV_ESCORT_SUNK,
-  RAID_EV_FLAG_CALL, RAID_EV_FLAG_DUD, RAID_EV_FLAG_HIT, RAID_EV_FLAG_SUNK, RAID_EV_LAUNCH, RAID_EV_MANUAL, RAID_EV_SHOT_DOWN, RAID_EV_SONAR, RAID_EV_STAR,
+  RAID_EV_FLAG_CALL, RAID_EV_FLAG_DUD, RAID_EV_FLAG_HIT, RAID_EV_FLAG_SUNK, RAID_EV_HUSHED, RAID_EV_LAUNCH, RAID_EV_MANUAL, RAID_EV_ROCKET, RAID_EV_SHOT_DOWN, RAID_EV_SONAR, RAID_EV_STAR,
 } from '../core/raid-events';
 import type { RaidEndNote } from '../core/raid-progress';
 import type { RaidStoreNote } from '../core/raid-allies';
@@ -72,6 +72,9 @@ export function raidEventJa(kind: number, a: number, b: number): string {
     case RAID_EV_SONAR: return `駆逐艦 ${a + 1} 番艦が魚雷を聞きつけて転舵`;
     case RAID_EV_STAR: return '軽巡が星弾で敵艦を照らした';
     case RAID_EV_FLAG_CALL: return 'ブラックキャットが旗艦を照らした — 突撃の好機';
+    // v0.14.0: 魚雷艇のロケット弾
+    case RAID_EV_ROCKET: return 'ロケット弾 発射 — 近くの護衛へ';
+    case RAID_EV_HUSHED: return `ロケット弾が命中 — 護衛の${raidEscortNounJa(b)}の灯と砲が沈黙`;
     case RAID_EV_DOCTRINE_SET: return `方針を${RAID_DOCTRINE_JA[a] ?? ''}に替えた（寄る前の隊から）`;
     case RAID_EV_DAWN_RUSH: return '夜明けが近い: 待っていた隊が突撃';
     case RAID_EV_AIR_LAUNCH: return '敵の水上機が発進（航跡を狙う）';
@@ -93,7 +96,7 @@ export const RAID_NO_SQUAD_JA = '乗れる隊なし ・ 味方の艦が戦闘中
 /** 出来事の調子 */
 export function raidEventTone(kind: number): number {
   switch (kind) {
-    case RAID_EV_FLAG_HIT: case RAID_EV_ESCORT_HIT: case RAID_EV_ESCORT_SUNK: case RAID_EV_FLAG_SUNK: case RAID_EV_AIR_GROUNDED: case RAID_EV_AIR_DOWN: case RAID_EV_CAT_ARRIVE: case RAID_EV_SONAR: case RAID_EV_STAR: case RAID_EV_FLAG_CALL: return RAID_TONE_GOOD;
+    case RAID_EV_FLAG_HIT: case RAID_EV_ESCORT_HIT: case RAID_EV_ESCORT_SUNK: case RAID_EV_FLAG_SUNK: case RAID_EV_AIR_GROUNDED: case RAID_EV_AIR_DOWN: case RAID_EV_CAT_ARRIVE: case RAID_EV_SONAR: case RAID_EV_STAR: case RAID_EV_FLAG_CALL: case RAID_EV_HUSHED: return RAID_TONE_GOOD;
     case RAID_EV_BOAT_SUNK: case RAID_EV_ALLY_SUNK: case RAID_EV_SHOT_DOWN: case RAID_EV_ENEMY_TORPEDO: case RAID_EV_ALLY_TORPEDOED: case RAID_EV_AIR_FLARE: case RAID_EV_AIR_BOMB_HIT: case RAID_EV_AIR_FLARE_ME: case RAID_EV_AIR_RUN_ME: return RAID_TONE_BAD;
     default: return RAID_TONE_INFO;
   }
@@ -149,6 +152,8 @@ export interface RaidEndCounts {
   readonly sonarTurns?: number;
   readonly starShells?: number;
   readonly flagCalls?: number;
+  /** v0.14.0: 魚雷艇のロケット弾の斉射（隊ごとに 1 回と数える） */
+  readonly rocketSalvos?: number;
 }
 
 /** v0.10.4 S2b: 夜の終わりの板の水上機の行（ユーザーの答え「結果の板も入れてください」） */
@@ -156,6 +161,11 @@ export function raidEndAirLineJa(a: RaidEndAir): string {
   const ships = a.byShips ?? 0;
   if (ships > 0) return `水上機: 照明弾 ${a.flares}・爆弾 ${a.bombs}（命中 ${a.bombHits}）・撃墜 ${a.downed}（重巡 ${ships}）`; // v0.13.9: 重巡の VT 信管が落とした夜。足すと板の幅を超えるので短い形
   return `敵の水上機: 照明弾 ${a.flares} 発 ・ 爆弾 ${a.bombs} 発（命中 ${a.bombHits}）・ 撃墜 ${a.downed} 機`;
+}
+
+/** v0.14.0: 「装備:」の行に出すロケット弾の斉射の数。ほかの 3 つの数がみな並ぶ夜は 4 つ目が左の列の幅を超えるので 0＝出さない（英語も同じ決め） */
+export function raidEndRockets(c: RaidEndCounts): number {
+  return (c.sonarTurns ?? 0) > 0 && (c.starShells ?? 0) > 0 && (c.flagCalls ?? 0) > 0 ? 0 : (c.rocketSalvos ?? 0);
 }
 
 /**
@@ -167,7 +177,8 @@ export function raidEndGearLineJa(c: RaidEndCounts): string | null {
   if ((c.sonarTurns ?? 0) > 0) parts.push(`回避の転舵 ${c.sonarTurns} 回`);
   if ((c.starShells ?? 0) > 0) parts.push(`星弾 ${c.starShells} 発`);
   if ((c.flagCalls ?? 0) > 0) parts.push(`旗艦を照らした ${c.flagCalls} 回`);
-  return parts.length > 0 ? `装備: ${parts.join('・')}` : null; // 3 つ並んでも板の幅の内
+  if (raidEndRockets(c) > 0) parts.push(`ロケット弾 ${raidEndRockets(c)} 回`);
+  return parts.length > 0 ? `装備: ${parts.join('・')}` : null;
 }
 
 /** v0.13.9: 旗艦への命中の行。大型弾頭の分がある夜は「（うち砲爆撃 12・弾頭 3 本ぶん）」・無い夜は今までの行のまま。最後の 1 本の余りは沈む本数を超えて見せない */
@@ -244,6 +255,6 @@ export function raidEndCountsOf(w: RaidWorld, stageNameJa: string): RaidEndCount
     shotDown: w.torpedoesShotDown, escortsSunk: w.escortsSunk, escorts: w.ships.length - 1, boatsSunk, boats: w.boats.length, alliesSunk, allies: w.allies.length,
     alliesMixed: w.allies.some((a) => a.tier !== 0), flagGun: w.flagGunTorpedoes, catRuns: w.cats === null ? null : w.cats.runs, catBombHits: w.cats === null ? 0 : w.cats.bombHits,
     air: w.air === null ? null : { flares: w.air.flares, bombs: w.air.bombsDropped, bombHits: w.air.bombsHitting, downed: w.air.downed, byShips: w.shipAaDowned },
-    flagWarhead: w.flagWarheadExtra, sonarTurns: w.sonarTurns, starShells: w.starShells, flagCalls: w.cats === null ? 0 : w.cats.flagCalls,
+    flagWarhead: w.flagWarheadExtra, sonarTurns: w.sonarTurns, starShells: w.starShells, flagCalls: w.cats === null ? 0 : w.cats.flagCalls, rocketSalvos: w.rockets === null ? 0 : w.rockets.salvosFired,
   };
 }

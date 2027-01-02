@@ -16,6 +16,7 @@ import { smokeHash01 } from '../core/damage-smoke';
 import { gunBatteryParamsFromData, isGunBatteryDataRecord } from '../core/gun-battery';
 import type { GunMounts, MountPoint } from '../core/gun-mounts';
 import { raidAaAim } from '../core/raid-air-aa';
+import { raidRocketFlash } from '../core/raid-rockets';
 import { RAID_END_NONE, type RaidWorld } from '../core/raid-types';
 import { raidBoatActive } from '../core/raid-units';
 import { bearingDeg } from '../core/ship-ai';
@@ -95,7 +96,7 @@ export class RaidMgView {
     this.fit();
     for (let i = 0; i < w.boats.length; i++) {
       const b = w.boats[i]!;
-      if (ended || b.flashLeftS <= 0 || !raidBoatActive(b)) {
+      if (ended || b.flashLeftS <= 0 || !raidBoatActive(b) || raidRocketFlash(w, i)) { // v0.14.0: ロケット弾の火だけで見つかっている艇は機銃を撃っていない
         this.nextS[i] = ((i * 0.37) % 1) * this.gapS; // 隊の艇がそろって瞬かない（撃ち始めを少しずつずらす）
         continue;
       }

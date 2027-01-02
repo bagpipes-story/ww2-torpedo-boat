@@ -359,11 +359,12 @@ try {
       await ctx.close();
     }
     const [f, n] = res;
+    const gear = (t) => t === '装備' || t.startsWith('装備: '); // v0.13.20 の夜の終わりは「頭」と「数」を別の字に分ける
     out.fit = res;
     check((f.events[29] ?? 0) > 0 && f.events[30] === 1 && (f.events[31] ?? 0) === f.counts[4] && f.counts[4] > 0, `fit: 知らせ 転舵 ${f.events[29] ?? 0}・星弾 ${f.events[30] ?? 0}（夜に 1 回）・旗艦を照らした ${f.events[31] ?? 0}`);
     check(f.seen.star > 0 && f.seen.call > 0 && f.seen.sonar > 0 && f.seen.vt > 0, `fit: 見えたフレーム 星弾 ${f.seen.star}・誘導の光 ${f.seen.call}・聴音の輪 ${f.seen.sonar}・VT の炸裂 ${f.seen.vt}`);
-    check(f.lines.some((t) => t.startsWith('装備: ')) && !n.lines.some((t) => t.startsWith('装備: ')), 'fit: 結果に「装備:」の行（装備なしの夜には無い）');
-    check(!n.views.some(Boolean) && !n.lines.some((t) => t.startsWith('装備: ')) && !Object.keys(n.events).some((k) => Number(k) >= 29), 'fit（装備なし）: 新しい絵・知らせ・板の行は無い');
+    check(f.lines.some(gear) && !n.lines.some(gear), 'fit: 結果に「装備:」の行（装備なしの夜には無い）');
+    check(!n.views.some(Boolean) && !n.lines.some(gear) && !Object.keys(n.events).some((k) => Number(k) >= 29), 'fit（装備なし）: 新しい絵・知らせ・板の行は無い');
   }
   if (cases.includes('shots') && shotDir) {
     mkdirSync(shotDir, { recursive: true });
