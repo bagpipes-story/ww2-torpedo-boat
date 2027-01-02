@@ -12,8 +12,7 @@ export type RaidBoatEffect =
   /** 船体の補強: 艇の船体の HP（足す数ではなく合計） */
   | { readonly kind: 'pt_hull'; readonly hullHp: number }
   /**
-   * ロケット弾: 1 夜に艇が撃てる斉射の数と、当たった護衛の砲と探照灯が止まる実秒。v0.14.0 の前半では値と鎖だけ
-   * （出撃の写しの raid.json の player.rockets まで届く。撃つ世界の規則は次の段で足す＝それまでは夜に何も起きない）
+   * ロケット弾: 1 夜に 1 つの隊が撃てる斉射の数と、当たった護衛の砲と探照灯が止まる実秒（出撃の写しの raid.json の player.rockets へ。撃つ規則は core/raid-rocket-step）
    */
   | { readonly kind: 'pt_rocket'; readonly salvos: number; readonly suppressS: number };
 export type RaidBoatEffectKind = RaidBoatEffect['kind'];

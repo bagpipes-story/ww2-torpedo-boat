@@ -12,7 +12,7 @@ const RUN = ['27', '33.5', '37', '40'];
 const HULL = ['100', '125', '165', '205'];
 const STANDS = ['2', '3', '4', '5'];
 const SALVOS = ['', '1', '2', '3'];
-const SILENT = ['', '6', '8', '10'];
+const SILENT = ['', '4', '5', '6'];
 const TAIL = 'Every squad, always on';
 
 interface Chain {
@@ -44,7 +44,7 @@ const CHAINS: readonly Chain[] = [
     key: 'rocket', name: 'rockets',
     desc: (k) =>
       k === 1
-        ? `On the run in, each squad fires a salvo of 5-inch rockets at a nearby escort (${SALVOS[1]} a night): its searchlight and guns stop for ${SILENT[1]}${N}s. In 1945 some boats carried 2 launchers of 8. ${TAIL}`
+        ? `${SALVOS[1]} salvo of 5-inch rockets per squad a night at a nearby escort (yours: when you shoot). Its searchlight and guns stop for ${SILENT[1]}${N}s. In 1945 some boats carried 2 launchers of 8. ${TAIL}`
         : `Each squad fires ${SALVOS[k - 1]} → ${SALVOS[k]} rocket salvos a night. An escort that is hit loses its searchlight and guns for ${SILENT[k - 1]} → ${SILENT[k]}${N}s. ${TAIL}`,
   },
 ];

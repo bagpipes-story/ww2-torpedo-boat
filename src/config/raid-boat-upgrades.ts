@@ -1,7 +1,7 @@
 // 殴り込みの魚雷艇の補強（v0.14.0。core/raid-boat-effects の 5 形）を出撃の data の写しに当てる。ユーザーの要望「シナリオ購入分はシナリオでのみ装備可能。殴り込みはまた新しく購入」＝
 // 任務の装備（data/store.json の items）は殴り込みに効かず、殴り込みの品（allies の tier pt）は任務に効かない。買った段は全部の隊のどの艇にも効く（効くのは鎖ごとに一番上の段だけ）。
 // 当てる所: 艇の記録（raid.json の player.boat_id の boats.json）の機関・煙幕・船体／raid.json の player の魚雷の型 torpedo_id と煙の玉の数 smoke_pool／雷速を替える段だけ魚雷の記録（torpedoes.json）／
-// ロケット弾は raid.json の player.rockets（値だけ。撃つ世界は次の段で足す＝core/raid-rockets）。
+// ロケット弾は raid.json の player.rockets の斉射の数と止まる秒（撃つ規則は core/raid-rocket-step。距離・弾・冷却は raid.json の値のまま）。
 // 機関と煙幕の直し方は任務の装備と同じ関数（config/custom-loadout の boatWithStoreEffect）＝Lv1 の夜は、前の版で任務の機関の整備・大型煙幕・Mk 13 を積んだ夜と 1 ビットも同じ。
 // base は書き換えない（copy-on-write。替えない記録は同じ物）。window を読まない（tests と scripts から読める）。呼ぶのは出撃の時とストアの画面の create だけ。
 import { boatWithStoreEffect } from './custom-loadout';

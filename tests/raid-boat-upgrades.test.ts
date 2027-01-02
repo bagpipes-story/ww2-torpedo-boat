@@ -52,7 +52,7 @@ describe('表（data/store.json の tier pt の 15 品）', () => {
       { kind: 'pt_smoke', durationS: 8, cooldownS: 15, puffPool: 0 }, { kind: 'pt_smoke', durationS: 10, cooldownS: 14, puffPool: 44 }, { kind: 'pt_smoke', durationS: 12, cooldownS: 13, puffPool: 52 },
       { kind: 'pt_torpedo', torpedoId: 'us_mk13', speedKt: 0 }, { kind: 'pt_torpedo', torpedoId: 'us_mk13', speedKt: 37 }, { kind: 'pt_torpedo', torpedoId: 'us_mk13', speedKt: 40 },
       { kind: 'pt_hull', hullHp: 125 }, { kind: 'pt_hull', hullHp: 165 }, { kind: 'pt_hull', hullHp: 205 },
-      { kind: 'pt_rocket', salvos: 1, suppressS: 6 }, { kind: 'pt_rocket', salvos: 2, suppressS: 8 }, { kind: 'pt_rocket', salvos: 3, suppressS: 10 },
+      { kind: 'pt_rocket', salvos: 1, suppressS: 4 }, { kind: 'pt_rocket', salvos: 2, suppressS: 5 }, { kind: 'pt_rocket', salvos: 3, suppressS: 6 },
     ]);
     // 艦級は段の 6 つ目ではない＝ドックの改装の表・絵・保存の段の番号は今のまま
     expect(RAID_TIER_IDS as readonly string[]).not.toContain('pt');
@@ -98,7 +98,7 @@ describe('表（data/store.json の tier pt の 15 品）', () => {
       ['hull_hp', (l) => void (effOf(l, 'raid_pt_hull')['hull_hp'] = 100)],
       ['より強い', (l) => void (effOf(l, 'raid_pt_hull_3')['hull_hp'] = 165)],
       ['salvos', (l) => void (effOf(l, 'raid_pt_rocket')['salvos'] = 0)],
-      ['suppress_s', (l) => void (effOf(l, 'raid_pt_rocket_3')['suppress_s'] = 7)],
+      ['suppress_s', (l) => void (effOf(l, 'raid_pt_rocket_3')['suppress_s'] = 4)],
       ['V-S8', (l) => void (effOf(l, 'raid_pt_hull')['factor'] = 1)],
       ['V-S8', (l) => void (l.find((a) => a['id'] === 'raid_pt_hull')!['effect'] = { kind: 'ally_hull_factor', factor: 1.5 })],
       ['V-S8', (l) => void (l.find((a) => a['id'] === 'raid_dd_far')!['tier'] = 'pt')],
@@ -121,7 +121,7 @@ describe('出撃の写し（config/raid-boat-upgrades）', () => {
     expect([0, 1, 2, 3].map((k) => playerOf(at('smoke', k))['smoke_pool'])).toEqual([24, 24, 44, 52]);
     expect([1, 2, 3].map((k) => [playerOf(at('mk13', k))['torpedo_id'], torpedoDefaultSpeedKt(at('mk13', k), 'us_mk13')])).toEqual([['us_mk13', 33.5], ['us_mk13', 37], ['us_mk13', 40]]);
     expect([0, 1, 2, 3].map((k) => boatOf(at('hull', k))['hull_hp'])).toEqual([100, 125, 165, 205]);
-    expect([0, 1, 2, 3].map((k) => [(playerOf(at('rocket', k))['rockets'] as Rec)['salvos'], (playerOf(at('rocket', k))['rockets'] as Rec)['suppress_s']])).toEqual([[0, 0], [1, 6], [2, 8], [3, 10]]);
+    expect([0, 1, 2, 3].map((k) => [(playerOf(at('rocket', k))['rockets'] as Rec)['salvos'], (playerOf(at('rocket', k))['rockets'] as Rec)['suppress_s']])).toEqual([[0, 0], [1, 4], [2, 5], [3, 6]]);
     // 触らない物は同じ物: 雷速を替えない段の魚雷の表・ほかの型・ほかの艇・敵の記録・任務
     expect(at('mk13', 1).torpedoes).toBe(FROZEN.torpedoes);
     const t3 = at('mk13', 3).torpedoes.torpedoes as readonly Rec[];
@@ -135,8 +135,8 @@ describe('出撃の写し（config/raid-boat-upgrades）', () => {
     const all = raidSortieData(FROZEN, PT_IDS);
     expect(JSON.stringify(all)).toBe(JSON.stringify(raidSortieData(FROZEN, KEYS.map((k) => `raid_pt_${k}_3`).reverse())));
     const r = validateRaid(all);
-    expect([r.player.smokePool, r.player.torpedoId, r.player.rockets]).toEqual([52, 'us_mk13', { salvos: 3, suppressS: 10 }]);
-    expect(RULES.player.rockets).toEqual({ salvos: 0, suppressS: 0 });
+    expect([r.player.smokePool, r.player.torpedoId, r.player.rockets]).toEqual([52, 'us_mk13', { ...RULES.player.rockets, salvos: 3, suppressS: 6 }]); // 距離・角・弾・冷却は raid.json のまま
+    expect(RULES.player.rockets).toMatchObject({ salvos: 0, suppressS: 0 });
     const su = buildRaidSetup(all, 1);
     expect(su.rules.player.smokePool).toBe(52);
     // 友軍艦の補強と一緒に当てても、艇の側は同じ
@@ -157,12 +157,11 @@ describe('出撃の写し（config/raid-boat-upgrades）', () => {
     expect(smokePuffsPeak(5, 20, 1, 20)).toBe(7);
     expect(smokePuffsPeak(5, 10, 1, 20)).toBe(13);
   });
-  it('ロケット弾は値だけ（撃つ規則は次の段）＝買った夜も今は 1 ビットも同じ。ほかの 4 本は夜を変える', () => {
+  it('5 本とも夜を変える（ロケット弾の中身は tests/raid-rockets）', () => {
     const force = raidForceOf(3, 0, 'auto');
     const night = (ids: readonly string[]): string => JSON.stringify(runRaidNight(buildRaidSetup(raidSortieData(gameData, ids), 2), force, 5));
     const base = night([]);
-    expect(night(['raid_pt_rocket_3'])).toBe(base);
-    for (const k of ['engine', 'smoke', 'mk13', 'hull']) expect(night([`raid_pt_${k}_3`]), k).not.toBe(base);
+    for (const k of KEYS) expect(night([`raid_pt_${k}_3`]), k).not.toBe(base);
   }, 60_000);
   it('段が上がるほど強い数（raidBoatEffectNumber）・煙幕の 2 つ目の値は短いほど良い', () => {
     for (const chain of raidUpgradeChains(PT) as RaidAlly[][]) {

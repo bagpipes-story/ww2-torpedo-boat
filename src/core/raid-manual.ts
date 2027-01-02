@@ -4,6 +4,7 @@
 // （core/raid-squads の stepSquad が人の操縦の隊だけ呼ぶ＝模擬は manual を立てない＝v0.10.0 の模擬の表は 1 ビットも同じ。tests/raid-manual）。
 // 機銃（raidManualGun。押している間）: 艦には効かず、陽動の閃光の規則（flashLeftS＝doctrines.decoy の flash_hold_s の間 flash_reveal_m の内の敵に見つかる。core/raid-enemy）だけ。
 // 降りる（raidLeaveSquad）: 撃ちかけの手撃ちの斉射を捨て（残りの魚雷は持ったまま）、raidSetManual(false)＝方針に戻る。Phaser 非依存・確保しない。
+import { raidRocketCall } from './raid-rockets';
 import { raidLaunch, raidSalvoHeading } from './raid-torpedoes';
 import { RAID_END_NONE, type RaidBoat, type RaidSquad, type RaidWorld } from './raid-types';
 import { raidBoatActive, raidSetManual } from './raid-units';
@@ -53,6 +54,7 @@ export function raidManualFire(w: RaidWorld, i: number, count: number): number {
     b.salvoTimerS = 0;
     n++;
   }
+  if (n > 0) raidRocketCall(w, i); // v0.14.0: 魚雷を撃てばロケット弾も（近くに護衛がいれば）
   return n;
 }
 
@@ -72,6 +74,7 @@ export function raidManualGun(w: RaidWorld, i: number): number {
     b.flashLeftS = hold;
     n++;
   }
+  if (n > 0) raidRocketCall(w, i); // v0.14.0: 押している間、近くの護衛へロケット弾も
   return n;
 }
 
