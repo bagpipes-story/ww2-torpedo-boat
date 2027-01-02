@@ -15,7 +15,7 @@ import { raidUpgradeTracks } from '../src/core/raid-upgrade-tracks';
 import { SeededRng } from '../src/core/rng';
 import { emptyStoreState, equippedItemIds, parseStoreState, serializeStoreState, type StoreState } from '../src/core/store';
 import { effectiveStoreItems } from '../src/config/custom-loadout';
-import { raidEffectiveGear } from '../src/config/raid-loadout';
+import { raidUpgradeIds } from '../src/config/raid-loadout';
 import { getStoreCatalogue } from '../src/config/store-data';
 import { createRaidEventLog, RAID_EV_ALLY_SUNK, RAID_EV_ALLY_TORPEDOED } from '../src/core/raid-events';
 import { raidDockCount, raidDockMask, raidDocksOf } from '../src/core/raid-progress';
@@ -193,7 +193,7 @@ describe('ドックの艦を買った艦級へ替える（v0.13.1 IP4-1）', () 
     const s0 = S(['raid_destroyer_1', 'raid_dock_1_cl'], [], 999_999);
     const dd = raidDockSwitch(s0, 1, 'dd', ALLIES)!;
     expect(raidDocksOfStore(dd.owned, ALLIES, dd.off)[0]!.fit).toBe('dd');
-    const r = purchaseAlly(dd, ALLIES.find((a) => a.id === 'raid_dock_1_ca'), ALLIES);
+    const r = purchaseAlly(dd, ALLIES.find((a) => a.id === 'raid_dock_1_ca'), 0, ALLIES);
     expect(r.ok).toBe(true);
     const s1 = (r as { state: StoreState }).state;
     const d = raidDocksOfStore(s1.owned, ALLIES, s1.off)[0]!;
@@ -205,7 +205,7 @@ describe('ドックの艦を買った艦級へ替える（v0.13.1 IP4-1）', () 
     const s = S(OWN);
     const dd = raidDockSwitch(s, 1, 'dd', ALLIES)!;
     for (const t of RAID_TIER_IDS) expect(raidTierReached(dd.owned, ALLIES, t), t).toBe(raidTierReached(s.owned, ALLIES, t));
-    expect(raidUpgradeTracks(dd.owned, ALLIES).map((x) => [x.tier, x.open, x.level])).toEqual(raidUpgradeTracks(s.owned, ALLIES).map((x) => [x.tier, x.open, x.level]));
+    expect(raidUpgradeTracks(dd.owned, ALLIES, 0).map((x) => [x.cls, x.open, x.level])).toEqual(raidUpgradeTracks(s.owned, ALLIES, 0).map((x) => [x.cls, x.open, x.level]));
   });
   it('出撃の段（raidDockTiers）は出撃する艦・保存の読み書きで off の改装の id は残り、持っていない id は落ちる', () => {
     const s = raidDockSwitch(S(OWN), 1, 'cl', ALLIES)!;
@@ -216,13 +216,14 @@ describe('ドックの艦を買った艦級へ替える（v0.13.1 IP4-1）', () 
     expect(back.off.sort()).toEqual(['raid_dock_1_bb', 'raid_dock_1_ca']);
     expect(raidDockFitOf(1, back.owned, back.off, ALLIES)).toBe('cl');
   });
-  it('艇の装備を読む所は off の改装の id を読まない（装着中の品・任務と殴り込みで効く品が同じ）', () => {
+  it('艇の装備を読む所は off の改装の id を読まない（装着中の品・任務で効く品が同じ。殴り込みの補強は off も艇の装備も見ない＝v0.14.0）', () => {
     const owned = [...OWN, 'smoke_large', 'engine_tuned'];
     const plain = S(owned, ['smoke_large']);
     const sw = raidDockSwitch(plain, 1, 'dd', ALLIES)!;
     const gearOf = (s: StoreState): string[] => equippedItemIds(s).filter((x) => GEAR.includes(x));
     expect(gearOf(sw)).toEqual(gearOf(plain));
-    expect(raidEffectiveGear(gameData, equippedItemIds(sw))).toEqual(raidEffectiveGear(gameData, equippedItemIds(plain)));
+    expect(raidUpgradeIds(gameData, sw.owned)).toEqual(raidUpgradeIds(gameData, plain.owned));
+    expect(raidUpgradeIds(gameData, GEAR)).toEqual([]);
     for (const m of ['us_01', 'us_02', 'us_06']) expect(effectiveStoreItems(gameData, m, equippedItemIds(sw)), m).toEqual(effectiveStoreItems(gameData, m, equippedItemIds(plain)));
   });
   it('配線: 編成の画面のドックの段は保存の off も読む（systems/raid-entry）', () => {

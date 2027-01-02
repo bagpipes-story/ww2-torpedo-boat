@@ -1,10 +1,10 @@
 // 殴り込みの友軍艦の追加装備（v0.13.9。ユーザーの要望 2026-12-24「…追加装備を各３つ足してそれぞれ５つの追加装備があるようにしてください」）の較正の表。本当の出撃の道（config/raid-loadout の raidSortieData＝
-// 装備 3 品 → 補強）で data を組み、同じ seed の夜を組み合わせごとに回して、1 つ目の組み合わせとの差（夜ごとに引いた差の平均 ± 標準誤差）を出す。
+// 魚雷艇の補強 → 友軍艦の補強）で data を組み、同じ seed の夜を組み合わせごとに回して、1 つ目の組み合わせとの差（夜ごとに引いた差の平均 ± 標準誤差）を出す。
 // 帯と 11 面からの曲線（追加装備を持たない戦力）は scripts/raid-sim.ts のまま＝分けたのは 300 行を超えるため。
 // 環境変数:
 //   FLEET（味方の艦。dd4・cl4・ca4・bb4・av4・mix1＝駆軽重戦・mix2＝軽重戦母・bb3av・bb2clav、または段の番号の並び 0〜4 例 3334。, 区切りで続けて。既定 dd4）
-//   STAGES（面の , 区切り。既定 14,18）・SQUADS（隊の数。既定 8）・N（夜。既定 400）・SEED（最初の seed。既定 1）・DOC（全体方針。既定 auto）・GEAR=none（艇の装備なし。既定は raid.json の sim.gear）
-//   UPS（組み合わせの並び ; 区切り。1 つ目が比べの元）: 語は , 区切りで none・old（前からの 40 品）・new（追加装備 44 品）・all（みな）・
+//   STAGES（面の , 区切り。既定 14,18）・SQUADS（隊の数。既定 8）・N（夜。既定 400）・SEED（最初の seed。既定 1）・DOC（全体方針。既定 auto）・GEAR=none（魚雷艇の補強なし。既定は raid.json の sim.gear）
+//   UPS（組み合わせの並び ; 区切り。1 つ目が比べの元）: 語は , 区切りで none・old（友軍艦の前からの 40 品）・new（追加装備 44 品）・all（友軍艦のみな）・pt.2（魚雷艇の 5 本を 2 段目まで。v0.14.0）・
 //     鎖と段 raid_dd_sonar.2（1〜2 段目を持つ）・艦級の 3 本 dd.3（その艦級の追加装備を 3 段目まで。戦艦の水中防御は 2 段目まで）・補強の id そのまま。例 UPS="old;old,dd.1;old,dd.3"
 //     1 本ずつの表は UPS=chains:dd（old と、その艦級の追加装備の鎖ごと・段ごと）・艦級の組は UPS=sets:dd（old と 3 本の 1〜3 段目）。既定 old;all
 //   STEP（1 ステップの秒の倍。既定 1＝本当の刻み。探りは 2 で約 2 倍速い）・OUT（夜ごとの数を JSON に書く）・IN（OUT の , 区切り。同じ行の夜をつなげて表を出す＝seed を分けて並べて回す時）
@@ -31,6 +31,7 @@ const doctrine = env('DOC') ?? 'auto';
 const catalogue = getRaidAllyCatalogue(gameData);
 const gear = env('GEAR') === 'none' ? [] : raidSimGear(gameData);
 const upgrades = catalogue.allies.filter((a) => a.kind === 'upgrade');
+const ships = upgrades.filter((a) => a.cls !== 'pt');
 const chains = raidUpgradeChains(catalogue.allies);
 const fitChains = (t: RaidTierId): (readonly RaidAlly[])[] => chains.filter((c) => c[0]!.tier === t && RAID_TIER_UPGRADE_KINDS[t].indexOf(c[0]!.effect!.kind) >= 2);
 const isNew = (a: RaidAlly): boolean => a.tier !== null && RAID_TIER_UPGRADE_KINDS[a.tier].indexOf(a.effect!.kind) >= 2;
@@ -52,9 +53,10 @@ function idsOf(spec: string): string[] {
     const level = lv === undefined ? Infinity : Number(lv);
     let ids: string[];
     if (w === 'none') ids = [];
-    else if (w === 'all') ids = upgrades.map((a) => a.id);
-    else if (w === 'old') ids = upgrades.filter((a) => !isNew(a)).map((a) => a.id);
+    else if (w === 'all') ids = ships.map((a) => a.id);
+    else if (w === 'old') ids = ships.filter((a) => !isNew(a)).map((a) => a.id);
     else if (head === 'new') ids = RAID_TIER_IDS.flatMap((t) => fitChains(t).flatMap((c) => upTo(c, level)));
+    else if (head === 'pt') ids = chains.filter((c) => c[0]!.cls === 'pt').flatMap((c) => upTo(c, level));
     else if ((RAID_TIER_IDS as readonly string[]).includes(head)) ids = fitChains(head as RaidTierId).flatMap((c) => upTo(c, level));
     else if (lv !== undefined) ids = upTo(chains.find((c) => c[0]!.id === head) ?? [], level);
     else ids = upgrades.some((a) => a.id === w) ? [w] : [];
@@ -166,7 +168,7 @@ if (merged) {
     for (const fleet of (env('FLEET') ?? 'dd4').split(',')) {
       const tiers = fleetOf(fleet);
       const part: Row[] = specs.map((spec) => {
-        const data = raidSortieData(gameData, gear, idsOf(spec));
+        const data = raidSortieData(gameData, [...gear, ...idsOf(spec)]);
         const s0 = buildRaidSetup(data, stage, validateRaid(data));
         const setup: RaidSetup = step === 1 ? s0 : { ...s0, stepS: s0.stepS * step };
         return { key: `${stage}|${fleet}|${spec}`, nights: Array.from({ length: n }, (_, i) => night(setup, tiers, seed0 + i)) };

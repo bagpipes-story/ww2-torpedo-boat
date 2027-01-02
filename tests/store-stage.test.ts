@@ -14,6 +14,7 @@ import {
   GEAR_BODY, GEAR_CARD, GEAR_FITS, GEAR_RAIL, GEAR_WORKS, STAGE_ACTION_Y, STAGE_INFO, STAGE_STAT, STAGE_TOP_H, STAGE_TOP_Y, gearGeo, gearRailRect, stageActionRect, stageBackRect, stageSaveBox, stageTabRect, stageWalletRect, type StageRect,
 } from '../src/config/store-stage-config';
 import { DOCK_ROLE_JA } from '../src/config/store-dock-config';
+import type { RaidUpgradeClass } from '../src/core/raid-allies';
 import { RAID_TIER_IDS } from '../src/core/raid-refit';
 import { emptyStoreState, type StoreState } from '../src/core/store';
 import { stripCardX, stripGeo } from '../src/core/store-strip';
@@ -213,7 +214,7 @@ describe('字（日本語と英語・どの選びでも）', () => {
         for (const en of [false, true]) {
           E.forEach((e, sel) => {
             const picks: RaidPick[] = [];
-            const shown = e.track?.tier ?? e.fit ?? 'dd';
+            const shown: RaidUpgradeClass = e.track?.cls ?? (e.ally?.kind === 'squad' ? 'pt' : e.fit ?? 'dd');
             for (const branch of e.alt ? ([0, 1] as const) : ([0] as const)) for (const confirm of [false, true]) picks.push({ sel, shown, branch, swap: null, confirm });
             for (const t of e.fits) if (t !== e.fit) picks.push({ sel, shown: t, branch: 0, swap: t });
             for (const o of picks) {

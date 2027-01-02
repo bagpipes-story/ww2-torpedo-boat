@@ -108,7 +108,7 @@ describe('桟橋の置き方', () => {
 });
 
 describe('強化の印', () => {
-  it('効きの種類 21（v0.13.9 の追加装備 15 を足した）にどれも違う絵があり、数がみなふつうの数・同じ絵はいつも同じ・1 枚が 1 コマの 1 つの仕事', () => {
+  it('効きの種類 26（v0.13.9 の追加装備 15 と v0.14.0 の魚雷艇の 5 を足した）にどれも違う絵があり、数がみなふつうの数・同じ絵はいつも同じ・1 枚が 1 コマの 1 つの仕事', () => {
     const seen = new Set<string>();
     for (const kind of RAID_ALLY_EFFECT_KINDS) {
       const ctx = logCtx();
@@ -120,13 +120,13 @@ describe('強化の印', () => {
       expect(again.calls, kind).toEqual(ctx.calls);
       seen.add(ctx.calls.join('|'));
     }
-    expect([seen.size, RAID_ALLY_EFFECT_KINDS.length]).toEqual([21, 21]);
+    expect([seen.size, RAID_ALLY_EFFECT_KINDS.length]).toEqual([26, 26]);
     const s = new ArtScene();
     const q = new StoreArtQueue(s);
     for (const kind of RAID_ALLY_EFFECT_KINDS) q.want(ensureUpgrade(s, kind), () => undefined);
-    expect(q.left).toBe(21);
-    s.frame(21);
-    expect(s.keys('tex-store-up-').length).toBe(21);
+    expect(q.left).toBe(26);
+    s.frame(26);
+    expect(s.keys('tex-store-up-').length).toBe(26);
     expect(s.map.get(storeKey('up-ally_gun_rate'))!.width).toBe(UPGRADE_ART_W);
     for (let W = 1280; W <= 1584; W += 8) for (let n = 1; n <= 5; n++) expect(portEmblem(portBarRect(0, W).w, n, W).w, `${W} ${n}`).toBeLessThanOrEqual(UPGRADE_ART_W); // 引き伸ばさない
   });

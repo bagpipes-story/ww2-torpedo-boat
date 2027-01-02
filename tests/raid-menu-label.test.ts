@@ -7,7 +7,7 @@ import { RAID_MENU_FORCE, RAID_MENU_SHIPS_JA, raidMenuSquadRects } from '../src/
 import { STAGE_M } from '../src/config/store-stage-config';
 import { raidUpgradesOwned } from '../src/core/raid-allies';
 import { RAID_MENU_EN } from '../src/i18n/en/raid';
-import { raidLabelMore, raidLabelUpgrades, raidUpgradeTailJa } from '../src/ui/raid-menu-texts';
+import { raidBoatUpgradeCount, raidLabelMore, raidLabelUpgrades, raidUpgradeTailJa } from '../src/ui/raid-menu-texts';
 import { raidUpgradeTailEn } from '../src/ui/raid-menu-texts-en';
 import { textWidthPx } from './pt-ui-kit';
 import { ALLIES, RULES } from './raid-class-kit';
@@ -26,8 +26,9 @@ describe('編成の画面の友軍艦の見出しの補強', () => {
   const tops = raidUpgradesOwned(ALLIES.map((a) => a.id), ALLIES);
   const shown = raidLabelUpgrades(tops);
   const more = raidLabelMore(tops);
-  it('全部の補強を持っていても、濾すと前からの 2 本は名・追加装備の 3 本は数だけで収まる（日本語と英語。一番長い「手持ち N 隻」の時も）。濾さない 25 本ははみ出す', () => {
-    expect(tops.length).toBe(25);
+  it('全部の補強を持っていても、濾すと前からの 2 本は名・追加装備の 3 本は数だけで収まる（日本語と英語。一番長い「手持ち N 隻」の時も）。濾さない 30 本（魚雷艇の 5 本も。v0.14.0）ははみ出す', () => {
+    expect(tops.length).toBe(30);
+    expect(raidBoatUpgradeCount(tops)).toBe(5); // 魚雷艇の見出しの「補強 N」
     expect(shown.map((u) => u.id)).toEqual(['raid_dd_far', 'raid_dd_repair_5']);
     expect(more).toBe(3);
     for (const n of [D, 1]) {

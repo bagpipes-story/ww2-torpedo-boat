@@ -23,8 +23,8 @@ export class RaidMenuDesc {
   private readonly bodies: Map<number, StoreLabel> = new Map();
   private readonly r: ReturnType<typeof raidMenuDescRect>;
 
-  constructor(private readonly scene: Phaser.Scene, gear: boolean) {
-    this.r = raidMenuDescRect(GAME_WIDTH, gear);
+  constructor(private readonly scene: Phaser.Scene) {
+    this.r = raidMenuDescRect(GAME_WIDTH);
     this.head = new StoreLabel(scene, this.r.x, this.r.y, T.headPx, STAGE_COL.amber);
     this.head.set(pick(RAID_MENU_DOCTRINE_LABEL_JA, RAID_MENU_EN.doctrineLabel), this.r.w);
   }

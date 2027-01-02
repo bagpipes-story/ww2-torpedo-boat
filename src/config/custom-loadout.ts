@@ -71,7 +71,7 @@ export function effectiveStoreItems(data: GameData, missionId: string, ids: read
 
 /**
  * 艇の記録に 1 品の効きを当てた写し（boat_* と mission_radar の艇の側だけ。任務の記録の側＝mission_torpedo・mission_fuel_factor・レーダーの block は呼ぶ側）。b は変えない。
- * v0.10.3: 任務（applyStoreItems）と殴り込み（config/raid-loadout）が同じ物を使う（中身は v0.9.2 の applyStoreItems の艇の分そのまま）
+ * v0.10.3: 任務（applyStoreItems）と殴り込み（v0.14.0 から魚雷艇の補強＝config/raid-boat-upgrades）が同じ物を使う（中身は v0.9.2 の applyStoreItems の艇の分そのまま）
  */
 export function boatWithStoreEffect(b: Rec, e: StoreEffect): Rec {
   const boat: Rec = { ...b };

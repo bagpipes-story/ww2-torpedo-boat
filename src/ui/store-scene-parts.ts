@@ -17,9 +17,9 @@ import { storeAllyHintJa, storeDockSwitchAction, storeEntriesOf, storeEntryActio
 import { storeAllyHintEn, storeDockSwitchActionEn, storeEntriesOfEn, storeEntryActionEn, storeRefitActionEn } from './store-entries-en';
 import { formatPoints } from './store-texts';
 
-/** タブの札（今の言語で） */
-export function storeTabEntries(data: GameData, tab: StoreTab, s: StoreState): StoreEntry[] {
-  return isEn() ? storeEntriesOfEn(data, tab, s.owned, s.off) : storeEntriesOf(data, tab, s.owned, s.off);
+/** タブの札（今の言語で）。cleared は勝った一番先の面（systems/raid-storage の loadRaidCleared。シーンが渡す） */
+export function storeTabEntries(data: GameData, tab: StoreTab, s: StoreState, cleared: number): StoreEntry[] {
+  return isEn() ? storeEntriesOfEn(data, tab, s.owned, s.off, cleared) : storeEntriesOf(data, tab, s.owned, s.off, cleared);
 }
 
 /** 一言の 2 行（1 行目 = どこで効くか・点の貯まり方、2 行目 = 保存の場所） */

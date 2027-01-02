@@ -7,7 +7,7 @@
 // （現在は任意のダウングレードができないので）」）: ドックの艦（fit＝出撃する艦の級）は、持っている改装のうち使わない印の無い一番上（無ければ駆逐艦）。使わない印は保存の off
 // （core/store の StoreState.off）をそのまま使う＝off には 2 つの意味がある: 艇の装備は「外している」・改装は「このドックで使っていない」（新しい鍵は無い・版も上げない＝前の保存は
 // off に改装の id が無いので fit は一番上＝今までと同じ）。改装の id へ setStoreItemEquipped を呼ばない（入れ替えは raidDockSwitch だけ）。艇の装備を読む所（equippedItemIds の後の
-// effectiveStoreItems・raidEffectiveGear・storeCardState）は品の表で絞る＝off の改装の id を読まない。ship（持っている一番上）は進み＝次に交換できる改装と主ボタンのまま。
+// effectiveStoreItems・storeCardState）は品の表で絞る＝off の改装の id を読まない。ship（持っている一番上）は進み＝次に交換できる改装と主ボタンのまま。
 import type { StoreState } from './store';
 import type { RaidAlly } from './raid-allies';
 import { RAID_FINAL_TIERS, RAID_TIER_IDS, type RaidTierId } from './raid-refit';

@@ -1,7 +1,7 @@
 // ストアの画面の札と主ボタンの英語（v0.11.0 S6。ui/store-entries の日本語と同じ分かれ・同じ規則）。札の欄の名は日本語の型と同じ（nameJa などに英語が入る＝
 // systems/briefing-numbers の *Ja の鍵と同じ作法）。品の名と説明は data の id ごとの表（i18n/en/store）。呼ぶ側（scenes/store-scene）が isEn() ? 英語 : 日本語。
 // v0.13.1 IP4-1: ドックの札の fit・fits と替える主ボタン（storeDockSwitchActionEn）も日本語と同じ規則。
-// v0.13.1 IP3-4: 殴り込みのタブは 隊の札 ＋ 強化の行 25 枚（ui/store-track-entries-en。v0.13.9 の追加装備までは 10 枚）＋ ドック 4 つ（日本語と同じ 30 枚の並び）。IP3-4b: 色（poor・max）と「Go to Dock N」も日本語と同じ規則。
+// v0.13.1 IP3-4: 殴り込みのタブは 隊の札 ＋ 強化の行 30 枚（ui/store-track-entries-en。v0.14.0 の魚雷艇までは 25 枚）＋ ドック 4 つ（日本語と同じ 35 枚の並び）。IP3-4b: 色（poor・max）と「Go to Dock N」も日本語と同じ規則。
 import type { GameData } from '../config/game-data';
 import { getRaidRules } from '../config/raid-data';
 import { getRaidAllyCatalogue } from '../config/raid-store-data';
@@ -20,12 +20,12 @@ import { storeTrackEntriesEn } from './store-track-entries-en';
 const allyNameEn = (id: string): string => RAID_ALLY_EN[id]?.name ?? id;
 
 /** タブの札（storeEntriesOf の英語。並びと id・値段・item・ally は同じ） */
-export function storeEntriesOfEn(data: GameData, tab: StoreTab, owned: readonly string[] = [], off: readonly string[] = []): StoreEntry[] {
+export function storeEntriesOfEn(data: GameData, tab: StoreTab, owned: readonly string[] = [], off: readonly string[] = [], cleared = 0): StoreEntry[] {
   if (tab === 'gear') {
     const cat = getStoreCatalogue(data);
     return cat.items.map((it) => ({
       id: it.id, nameJa: STORE_NAME_EN[it.id] ?? it.id, subJa: it.reward ? STORE_EN.rewardCard(cat.openMissionIds.length) : '', descJa: STORE_DESC_EN[it.id] ?? '', whereJa: '', price: it.price, item: it, ally: null, requiresNameJa: '', dock: 0,
-      requiresDock: 0, ship: null, alt: null, track: null, fit: null, fits: [],
+      requiresDock: 0, ship: null, alt: null, track: null, fit: null, fits: [], cleared,
     }));
   }
   const allies = getRaidAllyCatalogue(data).allies;
@@ -36,7 +36,7 @@ export function storeEntriesOfEn(data: GameData, tab: StoreTab, owned: readonly 
       const reqName = a.requires === null ? '' : allyNameEn(a.requires);
       return {
         id: a.id, nameJa: allyNameEn(a.id), subJa: '', descJa: RAID_ALLY_EN[a.id]?.desc ?? '', whereJa: STORE_EN.usedSquad, price: a.price, item: null, ally: a, requiresNameJa: reqName, dock: 0, requiresDock: 0,
-        ship: null, alt: null, track: null, fit: null, fits: [],
+        ship: null, alt: null, track: null, fit: null, fits: [], cleared,
       };
     });
   const ds = raidDocksOfStore(owned, allies, off);
@@ -44,10 +44,10 @@ export function storeEntriesOfEn(data: GameData, tab: StoreTab, owned: readonly 
     const it = dockItemOf(d, owned, allies);
     return {
       id: it.id, nameJa: DOCK_EN.name(d.n), subJa: '', descJa: d.ship ? '' : (RAID_ALLY_EN[d.item.id]?.desc ?? ''), whereJa: '', price: it.price, item: null, ally: it, requiresNameJa: d.n > 1 && !d.ship ? DOCK_EN.name(d.n - 1) : '', dock: d.n,
-      requiresDock: d.n > 1 && !d.ship ? d.n - 1 : 0, ship: d.ship, alt: d.next[1] ?? null, track: null, fit: d.fit, fits: d.fits,
+      requiresDock: d.n > 1 && !d.ship ? d.n - 1 : 0, ship: d.ship, alt: d.next[1] ?? null, track: null, fit: d.fit, fits: d.fits, cleared,
     };
   });
-  return [...squad, ...storeTrackEntriesEn(data, r, owned, allies, ds), ...docks];
+  return [...squad, ...storeTrackEntriesEn(data, r, owned, allies, ds, cleared), ...docks];
 }
 
 /** 右の状態（storeEntryState の英語） */
@@ -58,7 +58,8 @@ export function storeEntryStateEn(s: StoreState, e: StoreEntry, progress: { read
   if (e.ship !== null && a.kind === 'refit') return { text: DOCK_EN.refitState(formatPoints(a.price)), tone: storeRefitTone(s, e, a) };
   if (e.track && e.track.level === e.track.levels) return { text: STORE_RAID_EN.max, tone: 'max' };
   if (s.owned.includes(a.id)) return { text: e.dock > 0 ? DOCK_EN.deployed : STORE_EN.owned, tone: 'on' };
-  if (raidAllyLocked(s.owned, a)) return { text: STORE_EN.after(e.requiresNameJa), tone: 'short' };
+  if (e.track?.gate === 'stage') return { text: STORE_RAID_EN.stageLocked(e.track.unlockStage), tone: 'short' };
+  if (raidAllyLocked(s.owned, a, e.cleared)) return { text: STORE_EN.after(e.requiresNameJa), tone: 'short' };
   if (e.track && !e.track.open) return { text: storePriceEn(a.price), tone: 'short' };
   return { text: storePriceEn(a.price), tone: s.points >= a.price ? 'price' : 'poor' };
 }
@@ -76,9 +77,11 @@ export function storeEntryActionEn(s: StoreState, e: StoreEntry, progress: { rea
   if (e.dock > 0 && owned) return { title: DOCK_EN.deployed, sub: DOCK_EN.ownedSub, enabled: false, act: 'none' };
   if (e.ally && owned) return { title: STORE_EN.owned, sub: e.ally.kind === 'upgrade' ? STORE_EN.upgradeOwnedSub : STORE_EN.ownedSub, enabled: false, act: 'none' };
   const buy = e.dock > 0 ? DOCK_EN.deploy : STORE_EN.buy;
-  if (e.track && e.track.via > 0 && (!e.track.open || raidAllyLocked(s.owned, e.ally!))) return { title: STORE_RAID_EN.goto(e.track.via), sub: STORE_RAID_EN.needs(e.track.tier), enabled: true, act: 'goto', dock: e.track.via };
-  if (e.ally && raidAllyLocked(s.owned, e.ally)) return { title: buy, sub: e.requiresDock > 0 ? DOCK_EN.deployFirst(e.requiresNameJa) : STORE_EN.buyFirst(e.requiresNameJa), enabled: false, act: 'none' };
-  if (e.track && !e.track.open) return { title: buy, sub: STORE_RAID_EN.needs(e.track.tier), enabled: false, act: 'none' };
+  if (e.track?.gate === 'stage') return { title: buy, sub: STORE_RAID_EN.stageNeeds(e.track.unlockStage), enabled: false, act: 'none' };
+  const cls = e.track && e.track.cls !== 'pt' ? e.track.cls : null;
+  if (e.track && cls && e.track.via > 0 && (!e.track.open || raidAllyLocked(s.owned, e.ally!, e.cleared))) return { title: STORE_RAID_EN.goto(e.track.via), sub: STORE_RAID_EN.needs(cls), enabled: true, act: 'goto', dock: e.track.via };
+  if (e.ally && raidAllyLocked(s.owned, e.ally, e.cleared)) return { title: buy, sub: e.requiresDock > 0 ? DOCK_EN.deployFirst(e.requiresNameJa) : STORE_EN.buyFirst(e.requiresNameJa), enabled: false, act: 'none' };
+  if (e.track && cls && !e.track.open) return { title: buy, sub: STORE_RAID_EN.needs(cls), enabled: false, act: 'none' };
   const short = e.price - s.points;
   return { title: buy, sub: short > 0 ? STORE_EN.shortBy(short, formatPoints(short)) : storePriceEn(e.price), enabled: short <= 0, act: short <= 0 ? 'buy' : 'none' };
 }

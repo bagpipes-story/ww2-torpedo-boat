@@ -1,20 +1,25 @@
 // 殴り込みモード（v0.10.1 S1b）の面の進みの保存: localStorage の鍵 night-hunters.raid（core/raid-progress の 1 つの JSON＝届いた面と最後の出撃の選び）。
 // 書くのは出撃（編成の画面の「出撃」で選びを覚える）と夜の終わり（勝った時だけ届いた面を進める）の 1 回ずつ（update では触らない。§7）。読めない・書けない（プライベートブラウズ・容量・無効）時は
 // 既定（1 面だけ）のまま／覚えないだけで、例外を外へ出さない（store-storage・progress-storage と同じ作法）。
-// ?debug の殴り込みの上書き（&raid=<面> の直行・&raidopen・&raidown。config/debug-raid の DEBUG_RAID_MEMORY）では Boot が enableRaidMemory を 1 回呼び、ページを閉じるまでの写しを読み書きする
+// ?debug の殴り込みの上書き（&raid=<面> の直行・&raidopen・&raidown・&raidreached。config/debug-raid の DEBUG_RAID_MEMORY）では Boot が enableRaidMemory を 1 回呼び、ページを閉じるまでの写しを読み書きする
 // （localStorage は書かない＝試しの全戦力の勝ちで本当の進みが開かない。?debug&points の財布の写しと同じ考え）。
 // iOS の注意: Safari とホーム画面のアプリ（PWA）は保存場所が別＝届いた面も別。window を読まない（config/game-config を import しない＝tests が node で読める）。
-import { parseRaidProgress, raidProgressAfterWin, raidProgressWithChoice, serializeRaidProgress, type RaidEndNote, type RaidLoadout, type RaidOwned, type RaidProgress } from '../core/raid-progress';
+import { raidClearedStage } from '../core/raid-eras';
+import { parseRaidProgress, raidProgressAfterWin, raidProgressReached, raidProgressWithChoice, serializeRaidProgress, type RaidEndNote, type RaidOwned, type RaidProgress } from '../core/raid-progress';
 
 const RAID_KEY = 'night-hunters.raid';
 
 /** ?debug の写し（null なら localStorage） */
 let memory: string | null = null;
 
-/** Boot が 1 回（?debug の殴り込みの上書きの時だけ）: 保存の値から写しを始める（保存は変えない） */
-export function enableRaidMemory(): void {
+/**
+ * Boot が 1 回（?debug の殴り込みの上書きの時だけ）: 保存の値から写しを始める（保存は変えない）。
+ * reached（v0.14.0。?debug&raidreached=N）は写しの届いた面だけを替える＝N−1 面まで勝った端末の編成の画面とストアを試す（NaN は保存のまま）
+ */
+export function enableRaidMemory(reached = NaN): void {
   memory = null;
-  memory = serializeRaidProgress(loadRaidProgress());
+  const p = loadRaidProgress();
+  memory = serializeRaidProgress(Number.isFinite(reached) ? raidProgressReached(p, reached) : p);
 }
 
 /** tests: 写しをやめる */
@@ -57,9 +62,14 @@ export function loadRaidProgress(): RaidProgress {
   return parseRaidProgress(getItem());
 }
 
-/** 出撃の選び（docks は選んだドックのビット。v0.13.1 S1）とその時の手持ち（v0.10.2）・「装備」の選び（v0.10.3）を覚える（編成の画面の「出撃」で 1 回）。書けたら true */
-export function recordRaidChoice(stage: number, doctrine: string, squads: number, docks: number, owned: RaidOwned, loadout: RaidLoadout): boolean {
-  return setItem(serializeRaidProgress(raidProgressWithChoice(loadRaidProgress(), stage, doctrine, squads, docks, owned, loadout)));
+/** 勝った一番先の面（ストアの時代の品が交換できるか。v0.14.0。core/raid-eras の raidClearedStage） */
+export function loadRaidCleared(): number {
+  return raidClearedStage(loadRaidProgress().reached);
+}
+
+/** 出撃の選び（docks は選んだドックのビット。v0.13.1 S1）とその時の手持ち（v0.10.2）を覚える（編成の画面の「出撃」で 1 回）。書けたら true */
+export function recordRaidChoice(stage: number, doctrine: string, squads: number, docks: number, owned: RaidOwned): boolean {
+  return setItem(serializeRaidProgress(raidProgressWithChoice(loadRaidProgress(), stage, doctrine, squads, docks, owned)));
 }
 
 /** 夜の終わりに 1 回: 勝てば届いた面を進める（次の面が開いた時だけ書く）。結果の板の面の進みの材料を返す */

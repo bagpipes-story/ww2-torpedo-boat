@@ -1,7 +1,7 @@
 // ストアの機関と器材の絵（v0.13.7）: 増設燃料タンク（木の架台の筒形の槽・赤い帯・給油の口・管と予備の缶）・高オクタンの機関（12 気筒の列・赤い覆い・銅の排気管・真鍮の燃料の管）・
 // 大型煙幕発生器（黄の帯の筒・弁の輪・噴き口と白い煙）。見分けの決まりに寄せた推定（図面の再現ではない）。箱 760 × 400・床 340。Phaser なし。
 import {
-  GEAR_BOX_W, GEAR_FLOOR as FLOOR, INK, LAMP, MAT, TAU, box, disc, dome, lathe, latheV, line, mix, paintLayers, plate, posterRng, rgba, ring, rivets, rod, spokes, stencil, type Material, type PenCtx,
+  GEAR_BOX_W, GEAR_FLOOR as FLOOR, INK, LAMP, MAT, TAU, box, disc, dome, lathe, latheV, line, mix, paintLayers, plate, posterRng, rgba, ring, rivets, rod, spokes, stencil, type Material, type ObjectLayers, type PenCtx,
 } from './store-pen';
 
 /** 木の架台 1 つ（y0 で受ける） */
@@ -187,11 +187,14 @@ function smokeFront(ctx: PenCtx): void {
 export function paintFuelTank(ctx: PenCtx): void {
   paintLayers(ctx, { body: fuelTank });
 }
+/** 機関と煙幕の層（殴り込みの強化の印も同じ絵＝assets/store-fitting-paint-boat。v0.14.0） */
+export const ENGINE_LAYERS: ObjectLayers = { body: engine };
+export const SMOKE_LAYERS: ObjectLayers = { body: (c) => smokeBody(c, true), back: smokeBack, front: smokeFront };
 export function paintEngine(ctx: PenCtx): void {
-  paintLayers(ctx, { body: engine });
+  paintLayers(ctx, ENGINE_LAYERS);
 }
 export function paintSmoke(ctx: PenCtx): void {
-  paintLayers(ctx, { body: (c) => smokeBody(c, true), back: smokeBack, front: smokeFront });
+  paintLayers(ctx, SMOKE_LAYERS);
 }
 /** 艇の上の絵（艇尾へ噴くように左右を返して置く＝字を描かない） */
 export function paintSmokeFitted(ctx: PenCtx): void {

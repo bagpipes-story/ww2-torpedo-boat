@@ -14,7 +14,7 @@
 //   anc（着いていく間の友軍の錨〔core/raid-tender の raidTenderAnchor〕への距離の時間の平均 m）
 import { gameData, type GameData } from '../src/config/game-data';
 import { validateRaid } from '../src/config/raid-data';
-import { applyRaidGear, applyRaidUpgrades, raidSimGear, raidUpgradeIds } from '../src/config/raid-loadout';
+import { raidSimGear, raidSortieData, raidUpgradeIds } from '../src/config/raid-loadout';
 import { getRaidAllyCatalogue } from '../src/config/raid-store-data';
 import { raidNightCountsOf, raidNightScore } from '../src/core/raid-allies';
 import { appendFileSync, writeFileSync } from 'node:fs';
@@ -79,7 +79,7 @@ const ups = raidUpgradeIds(base, upsWanted);
 const unknown = upsWanted.filter((id) => !ups.includes(id));
 if (unknown.length > 0) throw new Error(`UPS の ${unknown.join('・')} は store.json の補強に無い`);
 const pointsRule = getRaidAllyCatalogue(base).points;
-const data = applyRaidUpgrades(applyRaidGear(base, raidSimGear(base)), ups);
+const data = raidSortieData(base, [...raidSimGear(base), ...ups]);
 const rules = validateRaid(data);
 const stages = (env('STAGES') ?? '1,10,14').split(',').map(Number);
 const tiers = (process.env['TIERS'] ?? '0,0,0,0').split(',').filter((x) => x !== '').map(Number);

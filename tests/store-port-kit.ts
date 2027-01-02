@@ -9,7 +9,7 @@ import {
 } from '../src/config/store-port-config';
 import { STORE_RAID_LOCKED_JA, storeRaidChipSubJa } from '../src/config/store-raid-config';
 import { STAGE_INFO as I, stageBuyCountJa } from '../src/config/store-stage-config';
-import { raidOwnedFromAllies } from '../src/core/raid-allies';
+import { raidOwnedFromAllies, type RaidUpgradeClass } from '../src/core/raid-allies';
 import { RAID_TIER_IDS, type RaidTierId } from '../src/core/raid-refit';
 import type { StoreState } from '../src/core/store';
 import { DOCK_EN, STORE_EN } from '../src/i18n/en/store';
@@ -32,7 +32,7 @@ const P13 = { done: 6, total: 13 };
 export interface RaidPick {
   /** 選んだ札の番号と、強化の札が見せる艦級 */
   readonly sel: number;
-  readonly shown: RaidTierId;
+  readonly shown: RaidUpgradeClass;
   readonly branch: 0 | 1;
   readonly swap: RaidTierId | null;
   readonly confirm?: boolean;
@@ -94,7 +94,7 @@ export function raidPage(W: number, en: boolean, s: StoreState, o: RaidPick): { 
 
   // 強化の札 5 枚（名・値の行・段の印・値段の帯。画面と同じ関数で字を選ぶ）
   setLang(en ? 'en' : 'ja');
-  E.filter((q) => q.track?.tier === o.shown).forEach((q, k) => {
+  E.filter((q) => q.track?.cls === o.shown).forEach((q, k) => {
     const r = portBarRect(k, W);
     const v = storeTrackViewOf(s, q);
     const px = PORT_BAR.namePx[w01];
@@ -119,14 +119,14 @@ export function raidPage(W: number, en: boolean, s: StoreState, o: RaidPick): { 
   // 改装の道
   RAID_TIER_IDS.forEach((t, k) => {
     const r = portPathRect(k, W);
-    const tracks = E.filter((q) => q.track?.tier === t).map((q) => q.track!);
+    const tracks = E.filter((q) => q.track?.cls === t).map((q) => q.track!);
     const lv = tracks.reduce((a, q) => a + q.level, 0);
     const ls = tracks.reduce((a, q) => a + q.levels, 0);
     const next = e.dock > 0 && t !== 'dd' && !tracks[0]!.open && dockNextTiers(e).includes(t); // 重巡のドックは 2 枚とも
     const level = next ? (en ? PORT_EN.nextRefit : PORT_NEXT_REFIT_JA) : tracks[0]!.open ? (en ? STORE_RAID_EN.chipSub(lv, ls) : storeRaidChipSubJa(lv, ls)) : en ? STORE_RAID_EN.locked : t === 'dd' ? DOCK_EMPTY_JA : STORE_RAID_LOCKED_JA;
     const lw = p.text(level, r.x + r.w - PORT_PATH.levelDx, r.y + PORT_PATH.nameDy + 1, PORT_PATH.levelPx, { align: 'right', v: 'mid' });
     setLang(en ? 'en' : 'ja');
-    const name = storePathTitle(t, W, r.w, tracks[0]!.open ? (en ? STORE_RAID_EN.chipSub(lv, ls) : storeRaidChipSubJa(lv, ls)) : level, E.some((q) => q.track?.tier === t && storeEntryBuyable(s, q)));
+    const name = storePathTitle(t, W, r.w, tracks[0]!.open ? (en ? STORE_RAID_EN.chipSub(lv, ls) : storeRaidChipSubJa(lv, ls)) : level, E.some((q) => q.track?.cls === t && storeEntryBuyable(s, q)));
     setLang('ja');
     p.text(name, r.x + PORT_PATH.nameDx, r.y + PORT_PATH.nameDy, PORT_PATH.namePx, { v: 'mid', maxW: r.w - 24 - lw - 20, minK: 0.8 });
     const strip = [en ? PORT_EN.inService : PORT_IN_SERVICE_JA, en ? PORT_EN.swap : PORT_SWAP_JA, pts(25000), pts(42000), en ? PORT_EN.notChosen : PORT_NOT_CHOSEN_JA][k]!;

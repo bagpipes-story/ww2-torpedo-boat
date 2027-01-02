@@ -1,7 +1,7 @@
 // 殴り込みモード（v0.10.1 S1b。CLAUDE.md §2「殴り込みモード」）の編成の画面。v0.13.11 で作り直し（ユーザーの要望「殴り込みの編成の画面の作り直し…プロの凄腕ゲームクリエイターとして」）:
 // 夜の海の上に今夜の敵の艦隊を上から見せ、選んだ隊・ドック・全体方針の攻め方を線で見せる（置き方は config/raid-menu-config・部品は ui/raid-menu-*・ui/raid-doctrine-cards・絵は assets/raid-menu-art）。
 // ここは選びの流れだけ: 面（届いた面の内）・全体方針（ユーザーの決め U-A3。出撃の後も一時停止の画面で替えられる＝U-A2）・隊の数とドック（手持ちの内。何も買っていない手持ちは 1 隊・駆逐艦 0）・
-// 「装備」（殴り込みで効く装着中の品＝config/raid-loadout がある時だけ。U1）・「味方を足す」（ストアの殴り込みのタブへ）・「出撃」・「← タイトルへ」。選びの規則・保存・出撃の値は v0.13.10 と同じ。
+// 「味方を足す」（ストアの殴り込みのタブへ）・「出撃」・「← タイトルへ」。v0.14.0: 「装備: カスタム／デフォルト」は無い（任務の装備は殴り込みに効かない。買った魚雷艇と艦級の補強はいつも効く）。
 // Title の「殴り込み」と結果の板の「編成へ」・一時停止の「出撃をやめる」から来る。出撃は選びを覚えて（systems/raid-storage の recordRaidChoice。1 回の setItem）新しい夜（seed は sortieSeed）で Raid へ。
 // 曲は Title と同じメニューの曲（戦闘では systems/raid-art が止める）。update は持たない（動くのは ui/raid-menu-chart の tween だけ）。
 import Phaser from 'phaser';
@@ -11,34 +11,28 @@ import { pathPieces } from '../assets/store-path-paint';
 import { DEBUG_RAID_TIERS } from '../config/debug-raid';
 import { GAME_HEIGHT, GAME_WIDTH, REGISTRY_KEY_DATA, RENDER_SCALE, SCENE_KEYS, sortieSeed } from '../config/game-config';
 import { getGameData, type GameData } from '../config/game-data';
-import { raidEffectiveGear } from '../config/raid-loadout';
 import { validateRaid } from '../config/raid-data';
 import {
-  RAID_MENU_AUTO_JA, RAID_MENU_BACK_JA, RAID_MENU_BACK_PX, RAID_MENU_LOADOUT_DEFAULT_SUB_JA, RAID_MENU_LOADOUT_PX, RAID_MENU_LOADOUT_SUB_MAX_PX, RAID_MENU_LOADOUT_SUB_PX, RAID_MENU_SEA, RAID_MENU_SKIN_GLASS, RAID_MENU_SKIN_ON,
-  RAID_MENU_SORTIE_JA, RAID_MENU_SORTIE_PX, RAID_MENU_STORE_JA, RAID_MENU_STORE_PX, RAID_MENU_STORE_SUB_PX, raidMenuBackRect, raidMenuDoctrineRect, raidMenuLoadoutRect, raidMenuSortieRect, raidMenuStoreRect,
+  RAID_MENU_AUTO_JA, RAID_MENU_BACK_JA, RAID_MENU_BACK_PX, RAID_MENU_SEA, RAID_MENU_SKIN_GLASS,
+  RAID_MENU_SORTIE_JA, RAID_MENU_SORTIE_PX, RAID_MENU_STORE_JA, RAID_MENU_STORE_PX, RAID_MENU_STORE_SUB_PX, raidMenuBackRect, raidMenuDoctrineRect, raidMenuSortieRect, raidMenuStoreRect,
   type RaidMenuRect,
 } from '../config/raid-menu-config';
-import { getRaidAllyCatalogue } from '../config/raid-store-data';
 import { MUSIC_CTX_MENU } from '../config/sfx-music-config';
-import { getStoreCatalogue, storeItemById } from '../config/store-data';
-import { BRIEF_LOADOUT_CUSTOM_JA, BRIEF_LOADOUT_DEFAULT_JA } from '../config/store-layout-config';
 import { TITLE_SKIN_GOLD, TITLE_SWIPE_MIN, type TitleSkin } from '../config/title-layout-config';
-import { raidUpgradesOwned } from '../core/raid-allies';
 import { RAID_DOCTRINE_AUTO, RAID_DOCTRINE_IDS, type RaidRules } from '../core/raid-data';
 import { raidAutoPick, raidCruiserTier, raidPlanLanes } from '../core/raid-plan';
 import { RAID_TIER_BB } from '../core/raid-refit';
-import { raidDocksOf, raidMenuInitial, type RaidLoadout, type RaidOwned } from '../core/raid-progress';
+import { raidDocksOf, raidMenuInitial, type RaidOwned } from '../core/raid-progress';
 import type { RaidStageSetup } from '../core/raid-types';
 import { RAID_DOCTRINE_DESC_EN, RAID_DOCTRINE_EN, RAID_MENU_EN } from '../i18n/en/raid';
-import { LOADOUT_EN, STORE_SHORT_EN } from '../i18n/en/store';
 import { isEn, pick } from '../i18n/lang';
-import { raidDockTiersStored, raidOwned } from '../systems/raid-entry';
+import { raidDockTiersStored, raidOwned, raidUpgradesHeld } from '../systems/raid-entry';
 import { raidStagePlanes, raidStageSetup } from '../systems/raid-setup';
 import type { RaidStart } from '../systems/raid-start';
 import { loadRaidProgress, recordRaidChoice } from '../systems/raid-storage';
 import { sfxMusic } from '../systems/sfx-bus';
 import { storeIsOpen } from '../systems/sortie-loadout';
-import { equippedStoreItems, loadStoreState } from '../systems/store-storage';
+import { loadStoreState } from '../systems/store-storage';
 import { MenuButton, addBuildLabel } from '../ui/menu-ui';
 import { RaidDoctrineCards } from '../ui/raid-doctrine-cards';
 import { RAID_DOCTRINE_JA } from '../ui/raid-lines';
@@ -47,10 +41,10 @@ import { RaidMenuDesc } from '../ui/raid-menu-desc';
 import { RaidMenuForce } from '../ui/raid-menu-force';
 import { RaidMenuInfo } from '../ui/raid-menu-info';
 import { RaidMenuStages } from '../ui/raid-menu-stages';
-import { RAID_DOCTRINE_DESC_JA, raidLabelMore, raidLabelUpgrades, raidUpgradeTailJa } from '../ui/raid-menu-texts';
+import { RAID_DOCTRINE_DESC_JA, raidBoatUpgradeCount, raidLabelMore, raidLabelUpgrades, raidUpgradeTailJa } from '../ui/raid-menu-texts';
 import { raidUpgradeTailEn } from '../ui/raid-menu-texts-en';
 import { spreadLabels } from '../ui/store-label';
-import { loadoutSubEn, loadoutSubJa, walletJa } from '../ui/store-texts';
+import { walletJa } from '../ui/store-texts';
 import { walletEn } from '../ui/store-texts-en';
 
 export class RaidMenuScene extends Phaser.Scene {
@@ -71,10 +65,6 @@ export class RaidMenuScene extends Phaser.Scene {
   private force!: RaidMenuForce;
   private cards!: RaidDoctrineCards;
   private desc!: RaidMenuDesc;
-  /** 「装備」（v0.10.3）: 殴り込みで効く装着中の品（品の表の順）・選び・ボタン（効く品が無ければ作らない） */
-  private gearIds: string[] = [];
-  private loadout: RaidLoadout = 'custom';
-  private loadoutBtn?: MenuButton;
   /** 持っている補強の id（v0.10.3 S2。いつも出撃の値へ） */
   private upgradeIds: string[] = [];
   /** ドックごとの段（v0.13.1 S2。core/raid-refit の RAID_TIER_*。ストアの改装か ?debug&tiers） */
@@ -122,13 +112,14 @@ export class RaidMenuScene extends Phaser.Scene {
     this.info = new RaidMenuInfo(this, this.data0, this.rules);
 
     // 味方の段（手持ちと持っている補強）。段は v0.13.1 IP4-1: ストアで替えた艦
-    const ups = raidUpgradesOwned(loadStoreState(this.data0).owned, getRaidAllyCatalogue(this.data0).allies);
+    const ups = raidUpgradesHeld(this.data0);
     this.upgradeIds = ups.map((u) => u.id);
     this.dockTiers = DEBUG_RAID_TIERS ? [...DEBUG_RAID_TIERS] : raidDockTiersStored(this.data0, allies.destroyersMax);
     const named = raidLabelUpgrades(ups);
     this.force = new RaidMenuForce(this, art, this.data0, {
       squadsMax: player.squadsMax, docksMax: allies.destroyersMax, boatsPerSquad: player.boatsPerSquad, ownedSquads: this.owned.squads, ownedShips: this.owned.destroyers, tiers: this.dockTiers,
       upgrades: isEn() ? raidUpgradeTailEn(named.map((u) => u.id), raidLabelMore(ups)) : raidUpgradeTailJa(named.map((u) => u.shortJa), raidLabelMore(ups)),
+      boatUpgrades: raidBoatUpgradeCount(ups),
     }, { dock: (k) => this.setDocks(this.docks ^ (1 << k)), squads: (n) => this.setSquads(n), step: (d) => this.setSquads(this.squads + d) });
 
     // 全体方針（data の enabled だけ。並びは RAID_DOCTRINE_IDS）
@@ -136,19 +127,12 @@ export class RaidMenuScene extends Phaser.Scene {
     this.cards = new RaidDoctrineCards(this, art, ids, (i) => raidMenuDoctrineRect(i, ids.length, W), (d) => this.setDoctrine(RAID_DOCTRINE_IDS[d]!));
 
     this.button({ ...raidMenuSortieRect(W), title: pick(RAID_MENU_SORTIE_JA, RAID_MENU_EN.sortie), titlePx: RAID_MENU_SORTIE_PX, skin: TITLE_SKIN_GOLD }, () => this.sortie());
-    this.gearIds = [];
-    this.loadoutBtn = undefined;
-    this.loadout = progress.loadout;
     if (storeIsOpen(this.data0)) {
       const points = loadStoreState(this.data0).points;
       const sub = isEn() ? walletEn(points) : walletJa(points);
       this.button({ ...raidMenuStoreRect(W), title: pick(RAID_MENU_STORE_JA, RAID_MENU_EN.addAllies), titlePx: RAID_MENU_STORE_PX, sub, subPx: RAID_MENU_STORE_SUB_PX }, () => this.go(SCENE_KEYS.store, { tab: 'ally', back: SCENE_KEYS.raidMenu }));
-      // 「装備」: 殴り込みで効く装着中の品がある時だけ（押すと入れ替わる。覚えるのは出撃の時）
-      this.gearIds = raidEffectiveGear(this.data0, equippedStoreItems(this.data0));
-      if (this.gearIds.length > 0) this.loadoutBtn = this.button({ ...raidMenuLoadoutRect(W), title: '', titlePx: RAID_MENU_LOADOUT_PX, sub: '', subPx: RAID_MENU_LOADOUT_SUB_PX }, () => this.toggleLoadout());
-      this.refreshLoadout();
     }
-    this.desc = new RaidMenuDesc(this, this.loadoutBtn !== undefined);
+    this.desc = new RaidMenuDesc(this);
 
     // 初めの選び（保存の選びを届いた面・手持ちの内へ。初めての出撃は手持ちの全部）
     this.setStage(first.stage);
@@ -245,34 +229,12 @@ export class RaidMenuScene extends Phaser.Scene {
     this.chart.setLanes(raidPlanLanes(d === RAID_DOCTRINE_AUTO ? auto : d, this.squads, au.decoyMinSquads, this.rules.doctrines.waves));
   }
 
-  /** 「装備」の入れ替え（押した時だけ。覚えるのは出撃の時） */
-  private toggleLoadout(): void {
-    this.loadout = this.loadout === 'custom' ? 'default' : 'custom';
-    this.refreshLoadout();
-  }
-
-  /** 「装備」のボタンの字（カスタムは効く品の短い名・デフォルトは初期の装備） */
-  private refreshLoadout(): void {
-    const b = this.loadoutBtn;
-    if (!b) return;
-    const custom = this.loadout === 'custom';
-    const cat = getStoreCatalogue(this.data0);
-    b.setTitle(isEn() ? (custom ? LOADOUT_EN.customTitle : LOADOUT_EN.defaultTitle) : custom ? BRIEF_LOADOUT_CUSTOM_JA : BRIEF_LOADOUT_DEFAULT_JA);
-    b.setSub(
-      isEn()
-        ? custom ? loadoutSubEn(this.gearIds.map((id) => STORE_SHORT_EN[id] ?? id), RAID_MENU_LOADOUT_SUB_MAX_PX, RAID_MENU_LOADOUT_SUB_PX) : LOADOUT_EN.defaultSub
-        : custom ? loadoutSubJa(this.gearIds.map((id) => storeItemById(cat, id)?.shortJa ?? id), RAID_MENU_LOADOUT_SUB_MAX_PX, RAID_MENU_LOADOUT_SUB_PX) : RAID_MENU_LOADOUT_DEFAULT_SUB_JA,
-    );
-    b.setSkin(custom ? RAID_MENU_SKIN_ON : RAID_MENU_SKIN_GLASS);
-  }
-
-  /** 出撃: 選びを覚えて（書けなくても出撃はする）新しい夜で Raid へ。装備はボタンがあってカスタムの時だけ効く品を渡す */
+  /** 出撃: 選びを覚えて（書けなくても出撃はする）新しい夜で Raid へ */
   private sortie(): void {
     if (this.leaving) return;
-    recordRaidChoice(this.stage, this.doctrine, this.squads, this.docks, this.owned, this.loadout);
-    const gear = this.loadoutBtn && this.loadout === 'custom' ? this.gearIds : [];
+    recordRaidChoice(this.stage, this.doctrine, this.squads, this.docks, this.owned);
     const docks = raidDocksOf(this.docks);
-    const start: RaidStart = { stage: this.stage, squads: this.squads, destroyers: docks.length, doctrine: this.doctrine, seed: sortieSeed(), reseed: true, gear, upgrades: this.upgradeIds, docks, dockTiers: this.dockTiers };
+    const start: RaidStart = { stage: this.stage, squads: this.squads, destroyers: docks.length, doctrine: this.doctrine, seed: sortieSeed(), reseed: true, upgrades: this.upgradeIds, docks, dockTiers: this.dockTiers };
     this.leave(start);
   }
 

@@ -2,39 +2,58 @@
 // 艦級（駆逐艦・軽巡・重巡・戦艦・水上機母艦）ごとに 5 本の鎖（特別の強化 → 応急修理 → 追加装備 3 本〔v0.13.9〕。core/raid-allies の RAID_TIER_UPGRADE_KINDS の順）を、持っている段・次の段・
 // その艦級へ届いたか（raidTierReached＝届いていない艦級の Lv1 は交換できない）と並べる。ストアの画面（艦級の札と強化の札）と tests が読む。Phaser 非依存・乱数なし。
 // 確保は呼ぶ時だけ（ストアの画面の create・交換の後）。
-import { RAID_TIER_UPGRADE_KINDS, raidTierReached, raidUpgradeChains, type RaidAlly } from './raid-allies';
+// v0.14.0: 艦級は魚雷艇 pt も（友軍艦の 5 つの後）・鎖は時代ごと（基本の 5 本 → 後の時代の 1〜5 本）。止めている物 gate は 'class'（その艦級へ届いていない）か 'stage'（時代の面をまだ勝っていない）。
+import { RAID_CLASS_UPGRADE_KINDS, RAID_UPGRADE_CLASSES, raidClassReached, raidUpgradeChains, type RaidAlly, type RaidUpgradeClass } from './raid-allies';
 import type { RaidDock } from './raid-docks';
+import { RAID_ERA_IDS, raidStageLocked, type RaidEraId } from './raid-eras';
 import { RAID_TIER_IDS, type RaidTierId } from './raid-refit';
+
+/** 鎖の頭が交換できないわけ（艦級へ届いていない・時代の面をまだ勝っていない。null は開いている） */
+export type RaidTrackGate = 'class' | 'stage' | null;
 
 /** 艦級の 1 本の鎖 */
 export interface RaidTrack {
-  readonly tier: RaidTierId;
-  /** 艦級の中の並び（RAID_TIER_UPGRADE_KINDS の番号＝0 は特別の強化・1 は応急修理・2〜4 は追加装備。v0.13.9） */
+  readonly cls: RaidUpgradeClass;
+  readonly era: RaidEraId;
+  /** 艦級と時代の中の並び（基本は RAID_CLASS_UPGRADE_KINDS の番号＝友軍艦は 0 特別の強化・1 応急修理・2〜4 追加装備。後の時代は表に出る順） */
   readonly slot: number;
   readonly chain: readonly RaidAlly[];
   /** 持っている一番上の段（1 から。何も持っていなければ 0） */
   readonly level: number;
   /** 次に交換する段（みな持っていれば null） */
   readonly next: RaidAlly | null;
-  /** その艦級へ 1 度でも届いた（届いていなければ Lv1 は交換できない） */
+  /** 開いている（gate が null。届いていない艦級・まだ勝っていない面の時代の Lv1 は交換できない） */
   readonly open: boolean;
+  readonly gate: RaidTrackGate;
+  /** この面を勝つと開く（基本は 0） */
+  readonly unlockStage: number;
 }
 
-/** 艦級ごとの 5 本の鎖（艦級の順 → 鎖の順の 25 本。表に無い鎖は落とす） */
-export function raidUpgradeTracks(owned: readonly string[], allies: readonly RaidAlly[]): RaidTrack[] {
+/**
+ * 艦級ごとの鎖（艦級の順〔友軍艦の 5 つ → 魚雷艇〕→ 時代の順 → 鎖の順。基本の 30 本の後ろに後の時代が割り込むのは同じ艦級の中だけ）。cleared は勝った一番先の面（必ず渡す。core/raid-eras の raidClearedStage）。
+ * 面のほうを先に見る（艦級へ届いても、時代の面を勝つまで開かない）＝交換の規則 raidAllyGate と同じ順。持っている段はいつでも効く（ここは交換できるかだけ）
+ */
+export function raidUpgradeTracks(owned: readonly string[], allies: readonly RaidAlly[], cleared: number): RaidTrack[] {
   const chains = raidUpgradeChains(allies);
   const out: RaidTrack[] = [];
-  for (const tier of RAID_TIER_IDS) {
-    const open = raidTierReached(owned, allies, tier);
-    RAID_TIER_UPGRADE_KINDS[tier].forEach((kind, slot) => {
-      const chain = chains.find((c) => c[0]!.tier === tier && c[0]!.effect!.kind === kind);
-      if (!chain) return;
-      let level = 0;
-      chain.forEach((a, k) => {
-        if (owned.includes(a.id)) level = k + 1;
+  for (const cls of RAID_UPGRADE_CLASSES) {
+    const reached = raidClassReached(owned, allies, cls);
+    for (const era of RAID_ERA_IDS) {
+      const mine = chains.filter((c) => c[0]!.cls === cls && c[0]!.era === era);
+      // 基本の鎖は表の形の番号に並べる（無い鎖は落とす）・後の時代は data に出る順
+      const kinds = RAID_CLASS_UPGRADE_KINDS[cls];
+      const line = era === 'base' ? kinds.map((kind) => mine.find((c) => c[0]!.effect!.kind === kind)) : mine;
+      line.forEach((chain, slot) => {
+        if (!chain) return;
+        let level = 0;
+        chain.forEach((a, k) => {
+          if (owned.includes(a.id)) level = k + 1;
+        });
+        const { unlockStage } = chain[0]!;
+        const gate: RaidTrackGate = raidStageLocked(unlockStage, cleared) ? 'stage' : reached ? null : 'class';
+        out.push({ cls, era, slot, chain, level, next: chain[level] ?? null, open: gate === null, gate, unlockStage });
       });
-      out.push({ tier, slot, chain, level, next: chain[level] ?? null, open });
-    });
+    }
   }
   return out;
 }

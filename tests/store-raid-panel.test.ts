@@ -46,7 +46,7 @@ describe('字（日本語は縮めずに・英語は 16 px 以上・数の並び
     for (const W of WIDTHS) {
       const room = portPathRect(0, W).w - 24;
       for (const t of RAID_TIER_IDS) {
-        const n = raidUpgradeTracks([], ALLIES).filter((x) => x.tier === t).reduce((a, x) => a + x.chain.length, 0); // 艦級の段の合計（v0.13.9: 15〜19）
+        const n = raidUpgradeTracks([], ALLIES, 0).filter((x) => x.cls === t).reduce((a, x) => a + x.chain.length, 0); // 艦級の段の合計（v0.13.9: 15〜19）
         // 点（交換できる強化）が付くのは、まだ最大でない艦級だけ
         for (const [sub, dot] of [[storeRaidChipSubJa(n, n), 4], [storeRaidChipSubJa(n - 1, n), 20], [STORE_RAID_LOCKED_JA, 4], [DOCK_EMPTY_JA, 4]] as const) expect(fitPx(DOCK_CLASS_JA[t], PORT_PATH.namePx, room - dot - textWidthPx(sub, PORT_PATH.levelPx)), `${W} ${t} ${sub}`).toBeGreaterThanOrEqual(W >= 1400 ? PORT_PATH.namePx : 18); // 一番狭い画面の「水上機母艦 強化 18/19」だけ 18.7 px に縮む
         setLang('en');
@@ -147,10 +147,10 @@ describe('強化の行の札の中身（ui/store-track-entries）', () => {
   const tracksOf = (owned: readonly string[]) => storeEntriesOf(gameData, 'ally', owned).filter((e) => e.track !== null);
   it('何も持たない・駆逐艦だけ・軽巡へ届いた・全部持つ: 段・段の数・届いたか・効く艦のドック', () => {
     const empty = tracksOf([]);
-    expect(empty.map((e) => [e.track!.level, e.track!.open, e.track!.docks.length])).toEqual(empty.map(() => [0, false, 0]));
-    expect(empty.map((e) => e.track!.levels)).toEqual(raidUpgradeTracks([], ALLIES).map((t) => t.chain.length));
+    expect(empty.map((e) => [e.track!.level, e.track!.open, e.track!.docks.length])).toEqual(empty.map((_, i) => [0, i >= 25, 0])); // 後ろの 5 枚は魚雷艇（v0.14.0。tests/store-raid-pt-view）
+    expect(empty.map((e) => e.track!.levels)).toEqual(raidUpgradeTracks([], ALLIES, 0).map((t) => t.chain.length));
     const dd = tracksOf(['raid_destroyer_1', 'raid_destroyer_2']);
-    expect(dd.map((e) => e.track!.open)).toEqual(Array.from({ length: 25 }, (_, i) => i < 5));
+    expect(dd.map((e) => e.track!.open)).toEqual(Array.from({ length: 30 }, (_, i) => i < 5 || i >= 25));
     expect(dd[0]!.track!.docks).toEqual([1, 2]);
     const cl = tracksOf(['raid_destroyer_1', 'raid_destroyer_2', 'raid_dock_2_cl', 'raid_cl_repair']);
     expect([cl[5]!.track!.open, cl[6]!.track!.level, cl[6]!.id, cl[5]!.track!.docks, cl[0]!.track!.docks]).toEqual([true, 1, 'raid_cl_repair_2', [2], [1]]);
@@ -159,7 +159,7 @@ describe('強化の行の札の中身（ui/store-track-entries）', () => {
     expect([dd[4]!.id, dd[4]!.track!.now, dd[4]!.track!.next]).toEqual(['raid_dd_warhead', '1', '1.5']);
     const all = tracksOf(ALLIES.map((a) => a.id));
     expect(all.every((e) => e.track!.open && e.track!.level === e.track!.levels && e.track!.next === null && e.track!.now !== null)).toBe(true);
-    expect(all.map((e) => e.id)).toEqual(raidUpgradeTracks(ALLIES.map((a) => a.id), ALLIES).map((t) => t.chain[t.chain.length - 1]!.id));
+    expect(all.map((e) => e.id)).toEqual(raidUpgradeTracks(ALLIES.map((a) => a.id), ALLIES, 0).map((t) => t.chain[t.chain.length - 1]!.id));
   });
   it('乱数の持ち物（500）: 段・届いたか・ドックは規則（raidUpgradeTracks・raidTierReached・raidTierDocks）と同じ・英語の札も同じ並びと値段', () => {
     const r = new SeededRng(41);
@@ -168,13 +168,13 @@ describe('強化の行の札の中身（ui/store-track-entries）', () => {
       const owned = ids.filter(() => r.next() < 0.4);
       const ja = tracksOf(owned);
       const en = storeEntriesOfEn(gameData, 'ally', owned).filter((e) => e.track !== null);
-      const tr = raidUpgradeTracks(owned, ALLIES);
+      const tr = raidUpgradeTracks(owned, ALLIES, 0);
       const docks = raidDocksOfStore(owned, ALLIES);
       expect(ja.length).toBe(tr.length);
       ja.forEach((e, k) => {
         const t = tr[k]!;
-        expect([e.id, e.track!.tier, e.track!.slot, e.track!.level, e.track!.open]).toEqual([(t.next ?? t.chain[t.chain.length - 1]!).id, t.tier, t.slot, t.level, raidTierReached(owned, ALLIES, t.tier)]);
-        expect(e.track!.docks).toEqual(raidTierDocks(docks, t.tier));
+        expect([e.id, e.track!.cls, e.track!.slot, e.track!.level, e.track!.open]).toEqual([(t.next ?? t.chain[t.chain.length - 1]!).id, t.cls, t.slot, t.level, t.cls === 'pt' || raidTierReached(owned, ALLIES, t.cls)]);
+        expect(e.track!.docks).toEqual(t.cls === 'pt' ? [] : raidTierDocks(docks, t.cls));
         expect([en[k]!.id, en[k]!.price, en[k]!.track]).toEqual([e.id, e.price, e.track]);
       });
     }
@@ -234,7 +234,7 @@ describe('IP3-4b: 交換できる点・色・まだの艦級へ進むドック�
     expect(raidTierPathDock(d('dd', 'dd', 'dd', 'dd'), 'cl')).toBe(1);
     // 札: 何も持たない端末の軽巡の行 → 第 1 ドックへ（配備）。駆逐艦 2 隻と軽巡 1 隻の端末の戦艦の行 → 軽巡のドック
     const early = ['raid_destroyer_1', 'raid_destroyer_2', 'raid_dock_2_cl'];
-    const bb = storeEntriesOf(gameData, 'ally', early).find((e) => e.track?.tier === 'bb')!;
+    const bb = storeEntriesOf(gameData, 'ally', early).find((e) => e.track?.cls === 'bb')!;
     expect([bb.track!.open, bb.track!.via]).toEqual([false, 2]);
     expect(storeEntryAction(S(early, 0), bb, { done: 0, total: 0 })).toEqual({ title: storeTrackGotoJa(2), sub: storeTrackNeedsJa('bb'), enabled: true, act: 'goto', dock: 2 });
     expect(storeTrackGotoJa(2)).toBe('第 2 ドックへ');
@@ -317,7 +317,7 @@ describe('ドックの艦を替える（v0.13.1 IP4-1）の札と主ボタン', 
       const sums = storeRaidChipSummary(es, (e) => storeEntryBuyable(st, e));
       const docks = raidDocksOfStore(owned, ALLIES, off);
       RAID_TIER_IDS.forEach((t, k) => {
-        const rows = es.filter((e) => e.track?.tier === t);
+        const rows = es.filter((e) => e.track?.cls === t);
         expect(sums[k]!.level).toBe(rows.reduce((a, e) => a + e.track!.level, 0));
         expect(sums[k]!.levels).toBe(rows.reduce((a, e) => a + e.track!.levels, 0));
         expect(sums[k]!.open).toBe(raidTierReached(owned, ALLIES, t));

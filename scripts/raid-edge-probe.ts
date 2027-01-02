@@ -4,7 +4,7 @@
 // 列: 勝ち %・終秒・味方の艦の縁の秒（1 隻 1 夜の平均・最長の続き・10 秒以上続いた隻の %）・縁から 300 m の内の時間 %・敵の艦の同じ物・艇の同じ物
 import { gameData, type GameData } from '../src/config/game-data';
 import { validateRaid } from '../src/config/raid-data';
-import { applyRaidGear, applyRaidUpgrades, raidSimGear, raidUpgradeIds } from '../src/config/raid-loadout';
+import { raidSimGear, raidSortieData } from '../src/config/raid-loadout';
 import { createRaidWorld, stepRaidWorld } from '../src/core/raid-world';
 import { RAID_END_NONE, RAID_END_WIN } from '../src/core/raid-types';
 import { buildRaidSetup, raidForceOf } from '../src/systems/raid-setup';
@@ -26,7 +26,7 @@ for (const kv of (env('SET') ?? '').split(',').filter(Boolean)) {
   o[ks[ks.length - 1]!] = Number(v);
 }
 const base = { ...gameData, raid } as unknown as GameData;
-const data = applyRaidUpgrades(applyRaidGear(base, raidSimGear(base)), raidUpgradeIds(base, (env('UPS') ?? 'raid_dd_far,raid_dd_repair').split(',')));
+const data = raidSortieData(base, [...raidSimGear(base), ...(env('UPS') ?? 'raid_dd_far,raid_dd_repair').split(',')]);
 const rules = validateRaid(data);
 const tiers = (process.env['TIERS'] ?? '0,0,0,0').split(',').filter((x) => x !== '').map(Number);
 const n = Number(env('N') ?? 60);

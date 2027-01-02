@@ -1,6 +1,6 @@
 // ストアの魚雷の絵（v0.13.7）: 魚雷 1 本（torpedo。艇の架台・殴り込みの強化の印も使う）と、Mk 13（転がし落としの架台に載せた太く短い 1 本）・架台 6 基（3 段 × 2 本）。
 // 形は資料の見た目に寄せた推定（図面の再現ではない）。見分けの決まり: Mk 13 は太く短く頭が丸く尾に輪が付く・Mk 8 は細く長い（store-boat-paint）。箱 760 × 400・床 340。Phaser なし。
-import { GEAR_FLOOR as FLOOR, INK, LAMP, MAT, TAU, box, dome, dot, lathe, line, paintLayers, plate, rgba, ring, rivets, rr, stencil, type Material, type PenCtx, type Pt } from './store-pen';
+import { GEAR_FLOOR as FLOOR, INK, LAMP, MAT, TAU, box, dome, dot, lathe, line, paintLayers, plate, rgba, ring, rivets, rr, stencil, type Material, type ObjectLayers, type PenCtx, type Pt } from './store-pen';
 
 export interface TorpedoLook {
   /** 頭（弾頭）と胴の色 */
@@ -121,8 +121,10 @@ function post(ctx: PenCtx, x: number, y0: number, c: number): void {
   for (let y = y0 + 14; y < FLOOR - 20; y += 23) dot(ctx, x - 3, y, 2.4, INK, 0.75);
 }
 
+/** Mk 13 の層（殴り込みの強化の印も同じ絵＝assets/store-fitting-paint-boat。v0.14.0） */
+export const MK13_LAYERS: ObjectLayers = { body: mk13 };
 export function paintTorpMk13(ctx: PenCtx): void {
-  paintLayers(ctx, { body: mk13 });
+  paintLayers(ctx, MK13_LAYERS);
 }
 export function paintTorpRack6(ctx: PenCtx): void {
   paintLayers(ctx, { body: rack6 });

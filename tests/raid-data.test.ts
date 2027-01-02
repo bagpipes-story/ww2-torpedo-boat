@@ -23,7 +23,7 @@ describe('data/raid.json（殴り込みモード）', () => {
     expect([r.player.squadsMax, r.player.boatsPerSquad, r.player.squadsStart, r.allies.destroyersMax]).toEqual([8, 3, 1, 4]);
     expect(r.allies.startXM).toEqual([7200, 8800, 10400, 12000]); // v0.13.0 IP2: 4 番艦は 1,600 m おきの続き（1〜3 番艦の夜は前と同じ出発）
     expect(r.player.startXM).toEqual([8000, 6400, 9600, 4800, 11200, 3200, 12800, 5600]); // 1〜4 隊は今までの点（1〜4 隊の夜は v0.10.3 と同じ出発）
-    expect(r.simGear).toEqual(['engine_tuned', 'smoke_large', 'torp_mk13']); // v0.10.3 U-A10: 帯は装備を持った艇で測る（IP1 で魚雷架台 6 基を外して 3 品）
+    expect(r.simGear).toEqual(['raid_pt_engine', 'raid_pt_smoke', 'raid_pt_mk13']); // v0.10.3 U-A10: 帯は装備を持った艇で測る（IP1 で魚雷架台 6 基を外して 3 品。v0.14.0 から殴り込みの魚雷艇の補強の最初の段＝同じ効き）
     expect(r.doctrines.enabled).toEqual(['assault', 'decoy_stealth', 'envelop', 'waves', 'auto']);
     expect(r.stages.map((s) => s.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(RAID_HANDMADE_STAGES).toBe(10);

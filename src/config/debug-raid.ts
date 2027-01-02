@@ -65,5 +65,20 @@ export const DEBUG_RAID_OWN: readonly [number, number] = (() => {
   return [intOf(a), intOf(b)];
 })();
 
-/** 殴り込みの上書きがあるか（面の進みを写しにする。直行・&raidopen・&raidown） */
-export const DEBUG_RAID_MEMORY: boolean = Number.isFinite(DEBUG_RAID_STAGE) || DEBUG_RAID_OPEN || (QUERY !== null && QUERY.has('raidown'));
+/** &raidreached=N（v0.14.0）: 届いた面の写し＝N−1 面まで勝った端末（30 面の時代の品を試すなら 31）。編成の画面の面とストアの時代が読む。保存しない。無いか 1 より小さければ NaN */
+export const DEBUG_RAID_REACHED: number = (() => {
+  const n = intOf(QUERY?.get('raidreached') ?? undefined);
+  return n >= 1 ? n : NaN;
+})();
+
+/**
+ * &ups=<補強の id をコンマで>（v0.14.0。all で表の全部）: 持ち物に関わらずその補強（魚雷艇 raid_pt_*・艦級 raid_dd_* など）で出撃する写し。直行の夜と編成の画面からの出撃が読む。
+ * 直行の夜は前からの &custom=<id>|all も同じに読む（任務の装備の id は殴り込みの補強の表に無い＝効かない）。無ければ null
+ */
+export const DEBUG_RAID_UPS: readonly string[] | null = (() => {
+  const v = QUERY ? QUERY.get('ups') : null;
+  return v === null ? null : v.split(',').filter((x) => x !== '');
+})();
+
+/** 殴り込みの上書きがあるか（面の進みを写しにする。直行・&raidopen・&raidown・&raidreached・&ups） */
+export const DEBUG_RAID_MEMORY: boolean = Number.isFinite(DEBUG_RAID_STAGE) || DEBUG_RAID_OPEN || (QUERY !== null && QUERY.has('raidown')) || Number.isFinite(DEBUG_RAID_REACHED) || DEBUG_RAID_UPS !== null;

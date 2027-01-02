@@ -2,15 +2,13 @@
 // 1 つの JSON の形（systems/raid-storage が読み書き）・壊れた値を既定へ寄せる読み・勝った夜の進み（勝った面の次の面が開く）・出撃の選びの覚え。
 // 編成の画面の手持ち（何も買っていない手持ちは data の player.squads_start 隊・駆逐艦 0。v0.10.2 からストアの味方の品の分を足す＝core/raid-allies）と初めの選び（初めての出撃は手持ちの全戦力・
 // 2 回目からは前の選びを手持ちの内へ。v0.10.2: 前の出撃で手持ちの全部を選んでいた項目は、買い足した後は今の手持ちの全部へ＝買った味方がすぐ編成に入る）も。
-// v0.10.3: 編成の画面の「装備: デフォルト／カスタム」の選び（loadout。任務の Briefing の選び＝ストアの保存の mode とは別に覚える。初めはカスタム）。
+// v0.10.3〜v0.13.20 は編成の画面の「装備: デフォルト／カスタム」の選び loadout も覚えていた。v0.14.0（ユーザーの要望「シナリオと殴り込みは別にしましょう」）で殴り込みは任務の装備を読まなくなった＝
+//   前の保存の loadout は読んでも捨て、書かない（無い保存は前の版もカスタムと読む＝版を戻しても壊れない）。
 // v0.13.1 S1（ユーザーの要望「4隻を1隻ずつスロットで管理するようにしてください」）: 駆逐艦の数の代わりに選んだドック（docks＝ビット 0 が第 1 ドック）を覚える。
 //   ドックは前から順に配備する（ストアの駆逐艦 N 番艦＝第 N ドック。前の品の鎖）ので、持っているドックはいつも第 1〜n ドック（ビットは raidDockMask(n)）。
 //   前の版の保存（destroyers＝駆逐艦の数 n）は第 1〜n ドックへ読み替える。書く時は前の版のために destroyers（選んだドックの数）も書く。
 // Phaser 非依存・window を読まない・乱数なし（tests/raid-progress）。
 import type { RaidRules } from './raid-data';
-
-/** 編成の画面の「装備」の選び（v0.10.3。custom＝ストアの艇の装備のうち殴り込みで効く品を当てる） */
-export type RaidLoadout = 'default' | 'custom';
 
 /** 届いた面と最後の出撃の選び（編成の画面の初めの値） */
 export interface RaidProgress {
@@ -26,12 +24,10 @@ export interface RaidProgress {
   /** 最後に出撃した時の手持ち（v0.10.2。全部を選んでいた項目は買い足した後に今の手持ちの全部へ。v0.10.1 の保存には無い＝その頃の手持ちは 1 隊・駆逐艦 0 しか無かった）。ownedDestroyers は配備していたドックの数 */
   readonly ownedSquads: number;
   readonly ownedDestroyers: number;
-  /** 「装備」の選び（v0.10.3。無い保存はカスタム＝殴り込みには杯や記録の形が無く、デフォルトを選ぶ理由が薄い） */
-  readonly loadout: RaidLoadout;
 }
 
 /** 何も保存していない端末（1 面だけ・自動・1 隊・駆逐艦なし・まだ選んでいない） */
-export const RAID_PROGRESS_DEFAULT: RaidProgress = { reached: 1, stage: 1, doctrine: 'auto', squads: 1, docks: 0, chosen: false, ownedSquads: 1, ownedDestroyers: 0, loadout: 'custom' };
+export const RAID_PROGRESS_DEFAULT: RaidProgress = { reached: 1, stage: 1, doctrine: 'auto', squads: 1, docks: 0, chosen: false, ownedSquads: 1, ownedDestroyers: 0 };
 
 /** ドックのビットの上限（保存の値が壊れていても膨らまない。data の destroyers_max は 4） */
 export const RAID_DOCK_BITS = 16;
@@ -90,7 +86,6 @@ export function parseRaidProgress(json: string | null): RaidProgress {
     chosen: r['chosen'] === true,
     ownedSquads: intIn(r['ownedSquads'], 1, 99, d.ownedSquads),
     ownedDestroyers: intIn(r['ownedDestroyers'], 0, 99, d.ownedDestroyers),
-    loadout: r['loadout'] === 'default' ? 'default' : 'custom',
   };
 }
 
@@ -98,7 +93,7 @@ export function parseRaidProgress(json: string | null): RaidProgress {
 export function serializeRaidProgress(p: RaidProgress): string {
   return JSON.stringify({
     v: VERSION, reached: p.reached, stage: p.stage, doctrine: p.doctrine, squads: p.squads, docks: p.docks, destroyers: raidDockCount(p.docks), chosen: p.chosen, ownedSquads: p.ownedSquads,
-    ownedDestroyers: p.ownedDestroyers, loadout: p.loadout,
+    ownedDestroyers: p.ownedDestroyers,
   });
 }
 
@@ -109,9 +104,15 @@ export function raidProgressAfterWin(p: RaidProgress, stage: number): { readonly
   return { progress: { ...p, reached: next }, opened: true };
 }
 
-/** 出撃の選び（docks は選んだドックのビット）とその時の手持ち・「装備」の選び（v0.10.3。省けば今の選びのまま）を覚える（届いた面は変えない） */
-export function raidProgressWithChoice(p: RaidProgress, stage: number, doctrine: string, squads: number, docks: number, owned: RaidOwned, loadout: RaidLoadout = p.loadout): RaidProgress {
-  return { ...p, stage: Math.min(p.reached, Math.max(1, Math.floor(stage))), doctrine, squads, docks, chosen: true, ownedSquads: owned.squads, ownedDestroyers: owned.destroyers, loadout };
+/** 届いた面だけを替えた写し（?debug&raidreached。v0.14.0） */
+export function raidProgressReached(p: RaidProgress, reached: number): RaidProgress {
+  const n = Math.min(RAID_STAGE_CAP, Math.max(1, Math.floor(reached)));
+  return { ...p, reached: n, stage: Math.min(n, p.stage) };
+}
+
+/** 出撃の選び（docks は選んだドックのビット）とその時の手持ちを覚える（届いた面は変えない） */
+export function raidProgressWithChoice(p: RaidProgress, stage: number, doctrine: string, squads: number, docks: number, owned: RaidOwned): RaidProgress {
+  return { ...p, stage: Math.min(p.reached, Math.max(1, Math.floor(stage))), doctrine, squads, docks, chosen: true, ownedSquads: owned.squads, ownedDestroyers: owned.destroyers };
 }
 
 /** 編成の画面の手持ち（隊・駆逐艦） */

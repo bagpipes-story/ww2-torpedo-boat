@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { gameData, type GameData } from '../src/config/game-data';
 import { raidTierRecordId, raidUpgradeBase, raidUpgradeSecondBase, raidUpgradeSecondValue, raidUpgradeValue } from '../src/config/raid-class-upgrades';
 import { getRaidRules, validateRaid } from '../src/config/raid-data';
-import { applyRaidUpgrades } from '../src/config/raid-loadout';
+import { raidSortieData } from '../src/config/raid-loadout';
 import { getRaidAllyCatalogue } from '../src/config/raid-store-data';
 import { PORT_INFO, PORT_LADDER, portGeo } from '../src/config/store-port-config';
 import { RAID_ALLY_EFFECT_KINDS, RAID_LOWER_IS_BETTER, raidUpgradeChains, raidUpgradeStrength } from '../src/core/raid-allies';
@@ -49,7 +49,7 @@ describe('表（data/store.json の追加装備 15 品・44 段）', () => {
   it('並び・艦級・値段・前の品・効き。計 573,000 点。同じ並びの品は同じ段で 駆逐艦 ＜ 軽巡 ＜ 重巡 ＜ 水上機母艦 ＜ 戦艦', () => {
     expect(FIT_HEADS).toEqual(ROWS.map((r) => r[0]));
     expect(FIT_IDS).toEqual(ROWS.flatMap(([head, , prices]) => lvIds(head, prices.length)));
-    expect([FIT_IDS.length, ALLIES.length - FIT_IDS.length]).toEqual([44, 67]);
+    expect([FIT_IDS.length, ALLIES.length - FIT_IDS.length]).toEqual([44, 82]); // v0.14.0: 魚雷艇の補強 15 品を足した（67 → 82）
     for (const [head, tier, prices, effect] of ROWS) {
       lvIds(head, prices.length).forEach((id, k) => {
         const a = ally(id);
@@ -150,10 +150,10 @@ describe('値の読み口（config/raid-class-upgrades）', () => {
     }
     expect([...RAID_LOWER_IS_BETTER].sort()).toEqual(['ally_cat_call', 'ally_cat_radar', 'ally_cic', 'ally_flashless', 'ally_gun_dispersion', 'ally_star_shell']);
     expect(FIT_KINDS.length).toBe(15);
-    expect(RAID_ALLY_EFFECT_KINDS.slice(6)).toEqual([...FIT_KINDS]);
+    expect(RAID_ALLY_EFFECT_KINDS.slice(6, 21)).toEqual([...FIT_KINDS]); // 21 からは魚雷艇の 5 つ（v0.14.0）
   });
   it('2 つ目の数: CIC の扇・応急電源の大破の速力・機の速さ kt・水上機母艦の応急修理の九三式の本数。ほかは null', () => {
-    const second = (head: string, n: number): (number | null)[] => [raidUpgradeSecondBase(RULES, ally(head)), ...lvIds(head, n).map((id) => raidUpgradeSecondValue(RULES, ally(id)))];
+    const second = (head: string, n: number): (number | null)[] => [raidUpgradeSecondBase(gameData, RULES, ally(head)), ...lvIds(head, n).map((id) => raidUpgradeSecondValue(RULES, ally(id)))];
     expect(second('raid_dd_cic', 3)).toEqual([3, 2.8, 2.6, 2.4]);
     expect(second('raid_bb_power', 3)).toEqual([65, 72, 77, 83]);
     expect(second('raid_av_radar', 3)).toEqual([87, 93, 99, 105]);
@@ -161,12 +161,12 @@ describe('値の読み口（config/raid-class-upgrades）', () => {
     const has = ['ally_cic', 'ally_power', 'ally_cat_radar'];
     for (const c of raidUpgradeChains(ALLIES)) {
       const a = c[0]!;
-      if (!has.includes(a.effect!.kind) && a.id !== 'raid_av_repair') expect([raidUpgradeSecondBase(RULES, a), raidUpgradeSecondValue(RULES, a)], a.id).toEqual([null, null]);
+      if (a.cls !== 'pt' && !has.includes(a.effect!.kind) && a.id !== 'raid_av_repair') expect([raidUpgradeSecondBase(gameData, RULES, a), raidUpgradeSecondValue(RULES, a)], a.id).toEqual([null, null]);
     }
   });
 });
 
-describe('出撃の写し（applyRaidUpgrades）', () => {
+describe('出撃の写し（raidSortieData）', () => {
   it('段ごとに当てる所: 替わるのはその値だけ・base は書き換えない・検査を通る・一番上の段だけ（重ねて掛けない）', () => {
     const before = JSON.stringify(gameData);
     const F = (d: GameData) => getRaidRules(d).allies.fittings;
@@ -195,10 +195,10 @@ describe('出撃の写し（applyRaidUpgrades）', () => {
     };
     for (const [head, tier, prices, , , values] of ROWS) {
       lvIds(head, prices.length).forEach((id, k) => {
-        const d = applyRaidUpgrades(gameData, [id]);
+        const d = raidSortieData(gameData, [id]);
         want[ally(id).effect!.kind]!(d, values[k]!, k);
         expect(() => validateRaid(d), id).not.toThrow();
-        expect(JSON.stringify(applyRaidUpgrades(gameData, lvIds(head, k + 1))), id).toBe(JSON.stringify(d));
+        expect(JSON.stringify(raidSortieData(gameData, lvIds(head, k + 1))), id).toBe(JSON.stringify(d));
         // 替えない記録は同じ物
         const recs = d.enemies.enemies.filter((r, i) => r !== gameData.enemies.enemies[i]).map((r) => r.id);
         expect(recs.every((r) => r === raidTierRecordId(RULES, tier)), `${id} ${recs.join()}`).toBe(true);
@@ -211,7 +211,7 @@ describe('出撃の写し（applyRaidUpgrades）', () => {
     for (const t of base.allyTiers) expect([t.damageSpeed === base.rules.damage.allies.speed, t.damageGunRate === base.rules.damage.allies.gunRate, t.battery]).toEqual([true, true, null]);
     expect([base.allyStarred.every((g, i) => g === base.allyKits[i]!.gunnery), base.allyStarredSpotted === base.allySpotted]).toEqual([true, true]);
     lvIds('raid_bb_power', 3).forEach((id, k) => {
-      const s = buildRaidSetup(applyRaidUpgrades(gameData, [id]), 1);
+      const s = buildRaidSetup(raidSortieData(gameData, [id]), 1);
       const bb = s.allyTiers[3]!;
       expect([bb.damageSpeed[0], bb.damageGunRate[0]]).toEqual([1, 1]);
       expect(bb.damageSpeed[2]).toBeCloseTo([0.72, 0.7725, 0.825][k]!, 9);

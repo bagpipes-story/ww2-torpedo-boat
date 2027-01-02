@@ -9,7 +9,7 @@ import {
   RAID_MENU_AUTO_JA, RAID_MENU_BACK_JA, RAID_MENU_BACK_PX, RAID_MENU_BERTH, RAID_MENU_BOTTOM, RAID_MENU_DESC, RAID_MENU_DOCK, RAID_MENU_DOCTRINE, RAID_MENU_DOCTRINE_LABEL_JA, RAID_MENU_FLAG_JA, RAID_MENU_FLEET, RAID_MENU_FORCE,
   RAID_MENU_INFO, RAID_MENU_LABEL_HALF, RAID_MENU_LEAD_JA, RAID_MENU_NODE, RAID_MENU_NOT_WON_JA, RAID_MENU_SEA, RAID_MENU_SORTIE_JA, RAID_MENU_SORTIE_PX, RAID_MENU_SQUADS_JA, RAID_MENU_STAT_JA, RAID_MENU_STORE_JA, RAID_MENU_STORE_PX,
   RAID_MENU_STORE_SUB_PX, RAID_MENU_THREAT_JA, RAID_MENU_WON_JA, raidMenuBackRect, raidMenuDescRect, raidMenuDockRect, raidMenuDockShipK, raidMenuDoctrineRect, raidMenuFieldRect, raidMenuFirstNode, raidMenuInfoW,
-  raidMenuLoadoutRect, raidMenuSortieRect, raidMenuSquadRects, raidMenuStageRects, raidMenuStoreRect, type RaidMenuRect,
+  raidMenuSortieRect, raidMenuSquadRects, raidMenuStageRects, raidMenuStoreRect, type RaidMenuRect,
 } from '../src/config/raid-menu-config';
 import { DOCK_CLASS_JA, DOCK_EMPTY_JA } from '../src/config/store-dock-config';
 import { STAGE_M } from '../src/config/store-stage-config';
@@ -55,7 +55,7 @@ describe('編成の画面の置き方', () => {
       const top = [st.prev, ...st.nodes, st.next, raidMenuStoreRect(w), raidMenuBackRect(w)];
       const rects = [
         ...top, ...Array.from({ length: D }, (_, k) => raidMenuDockRect(k, D, w, S)), q.prev, ...q.berths, q.next, ...Array.from({ length: n }, (_, i) => raidMenuDoctrineRect(i, n, w)),
-        raidMenuLoadoutRect(w), raidMenuDescRect(w, true), raidMenuSortieRect(w),
+        raidMenuDescRect(w), raidMenuSortieRect(w),
       ];
       rects.forEach((r, i) => {
         expect(r.x >= STAGE_M - 1e-6 && r.x + r.w <= w - STAGE_M + 1e-6 && r.y >= 0 && r.y + r.h <= 720, `${w} ${i}`).toBe(true);
@@ -107,18 +107,20 @@ describe('字の収まり（一番狭い 1,280。縮めても 16 px 以上）', 
     for (const t of [...RAID_DOCTRINE_JA, ...RAID_DOCTRINE_EN]) ok(t, C.px, cw);
     const subs = [0, 1, 2, 3].flatMap((d) => [RAID_MENU_AUTO_JA(RAID_DOCTRINE_JA[d]!), RAID_MENU_EN.auto(RAID_DOCTRINE_EN[d]!)]);
     for (const t of subs) ok(t, C.subPx, cw + 0.5);
-    for (const gear of [true, false]) {
-      const r = raidMenuDescRect(W, gear);
-      for (const t of [RAID_MENU_DOCTRINE_LABEL_JA, RAID_MENU_EN.doctrineLabel]) ok(t, RAID_MENU_DESC.headPx, r.w);
-      for (const t of [...RAID_DOCTRINE_DESC_JA, ...RAID_DOCTRINE_DESC_EN]) {
-        const h = Math.min(...RAID_MENU_DESC.px.map((px) => RAID_MENU_DESC.headH + wrapPara(t, px, r.w).length * px * RAID_MENU_DESC.lhK));
-        expect(h, t).toBeLessThanOrEqual(RAID_MENU_BOTTOM.h);
-      }
+    const r = raidMenuDescRect(W); // v0.14.0: 左の「装備」のボタンは無い＝説明はいつも広い
+    for (const t of [RAID_MENU_DOCTRINE_LABEL_JA, RAID_MENU_EN.doctrineLabel]) ok(t, RAID_MENU_DESC.headPx, r.w);
+    for (const t of [...RAID_DOCTRINE_DESC_JA, ...RAID_DOCTRINE_DESC_EN]) {
+      const h = Math.min(...RAID_MENU_DESC.px.map((px) => RAID_MENU_DESC.headH + wrapPara(t, px, r.w).length * px * RAID_MENU_DESC.lhK));
+      expect(h, t).toBeLessThanOrEqual(RAID_MENU_BOTTOM.h);
     }
     const dw = raidMenuDockRect(0, D, W, S).w - 2 * RAID_MENU_DOCK.padX;
     for (const t of [...Object.values(DOCK_CLASS_JA), DOCK_EMPTY_JA, ...Object.values(RAID_MENU_EN.dockClass), RAID_MENU_EN.dockEmpty]) ok(t, RAID_MENU_DOCK.titlePx, dw);
     const q = raidMenuSquadRects(W, S);
-    for (const f of [RAID_MENU_SQUADS_JA, RAID_MENU_EN.squads]) for (let n = 1; n <= S; n++) ok(f(n, n * 3, S), RAID_MENU_FORCE.capPx, q.next.x + q.next.w - q.prev.x);
+    // v0.14.0: 見出しに艇の補強の数（1 つの時代に 5・時代 4 つで 20 まで）
+    for (const f of [RAID_MENU_SQUADS_JA, RAID_MENU_EN.squads]) for (let n = 1; n <= S; n++) for (const ups of [0, 5, 20]) ok(f(n, n * 3, S, ups), RAID_MENU_FORCE.capPx, q.next.x + q.next.w - q.prev.x);
+    expect([RAID_MENU_SQUADS_JA(8, 24, 8, 0), RAID_MENU_SQUADS_JA(8, 24, 8, 3)].map((t) => t.endsWith(' ・ 補強 3'))).toEqual([false, true]);
+    expect(RAID_MENU_EN.squads(8, 24, 8, 1)).toMatch(/1 upgrade$/);
+    expect(RAID_MENU_EN.squads(8, 24, 8, 3)).toMatch(/3 upgrades$/);
     ok('30', RAID_MENU_NODE.numPx, raidMenuStageRects(W).nodes[0]!.w);
     for (const t of [RAID_MENU_WON_JA, RAID_MENU_EN.won]) ok(t, RAID_MENU_NODE.statePx, raidMenuStageRects(W).nodes[0]!.w - 24);
     for (const t of [RAID_MENU_NOT_WON_JA, RAID_MENU_EN.notWon]) ok(t, RAID_MENU_NODE.statePx, raidMenuStageRects(W).nodes[0]!.w - 6);

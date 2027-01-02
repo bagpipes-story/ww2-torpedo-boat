@@ -6,6 +6,7 @@ import { RAID_ENDLESS_SHIP_KEYS, raidEndlessEscorts, raidEndlessHitsAdd, raidEnd
 import { raidDamageFromData, type RaidDamageRules } from './raid-damage';
 import { raidFittingsFromData, type RaidFittings } from './raid-fittings';
 import { raidRefitsFromData, type RaidRefitRules } from './raid-refit';
+import { raidRocketRuleFromData, type RaidRocketRule } from './raid-rockets';
 import { isMoonPhase, type MoonPhase } from './visibility';
 
 /**
@@ -58,7 +59,7 @@ export interface RaidRules {
   readonly player: {
     readonly boatId: string; readonly torpedoId: string; readonly squadsMax: number; readonly boatsPerSquad: number; readonly squadsStart: number;
     readonly startXM: readonly number[]; readonly startYM: number; readonly startHeadingDeg: number; readonly columnGapM: number; readonly followGainPerS: number; readonly followSlackM: number;
-    readonly fireAlignDeg: number; readonly aiExtinguishS: number; readonly smokePool: number;
+    readonly fireAlignDeg: number; readonly aiExtinguishS: number; readonly smokePool: number; readonly rockets: RaidRocketRule;
   };
   readonly doctrines: {
     readonly enabled: readonly RaidDoctrineId[]; readonly withdrawSpeed01: number; readonly attackWindowS: number; readonly aimErrorFullDeg: number; readonly aimErrorSilentDeg: number;
@@ -145,7 +146,7 @@ const isObj = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !
 const KEYS = {
   root: ['$schema_note', 'version', 'sea', 'player', 'doctrines', 'enemy', 'stages', 'endless', 'allies', 'damage', 'sim'],
   sea: ['width_m', 'height_m', 'moon', 'duration_s', 'exit_margin_m', 'sink_s', 'source'],
-  player: ['boat_id', 'torpedo_id', 'squads_max', 'boats_per_squad', 'squads_start', 'start_x_m', 'start_y_m', 'start_heading_deg', 'column_gap_m', 'follow_gain_per_s', 'follow_slack_m', 'fire_align_deg', 'ai_extinguish_s', 'smoke_pool', 'source'],
+  player: ['boat_id', 'torpedo_id', 'squads_max', 'boats_per_squad', 'squads_start', 'start_x_m', 'start_y_m', 'start_heading_deg', 'column_gap_m', 'follow_gain_per_s', 'follow_slack_m', 'fire_align_deg', 'ai_extinguish_s', 'smoke_pool', 'rockets', 'source'],
   doctrines: ['enabled', 'withdraw_speed01', 'attack_window_s', 'aim_error_full_deg', 'aim_error_silent_deg', 'assault', 'stealth', 'decoy', 'flank', 'waves', 'auto', 'deadline', 'source'],
   assault: ['fire_range_m', 'source'],
   stealth: ['standoff_m', 'arc_step_deg', 'arrive_deg', 'arrive_ahead_deg', 'arrive_band_m', 'quiet_m', 'silent_speed_frac', 'fire_range_m', 'blown_fire_range_m', 'side_flip_cos', 'side_flip_hold_s', 'circle_keep_deg', 'hold_gain_per_s', 'hold_ahead_m', 'hold_keep_deg', 'hold_regrip_s', 'run_in_turn_deg', 'wave_size', 'waves_max', 'lane_spacing_m', 'separation_m', 'separation_mps', 'source'],
@@ -316,7 +317,7 @@ export function raidRulesFromData(raw: unknown): RaidRules {
     player: {
       boatId: str(pl, 'boat_id', 'player'), torpedoId: str(pl, 'torpedo_id', 'player'), squadsMax: num(pl, 'squads_max', 'player', 1, 8, true), boatsPerSquad: num(pl, 'boats_per_squad', 'player', 1, 4, true), squadsStart: num(pl, 'squads_start', 'player', 1, 8, true),
       startXM: nums(pl, 'start_x_m', 'player'), startYM: num(pl, 'start_y_m', 'player', 0), startHeadingDeg: num(pl, 'start_heading_deg', 'player', 0, 360), columnGapM: pos(pl, 'column_gap_m', 'player'), followGainPerS: pos(pl, 'follow_gain_per_s', 'player'), followSlackM: num(pl, 'follow_slack_m', 'player', 0),
-      fireAlignDeg: pos(pl, 'fire_align_deg', 'player'), aiExtinguishS: num(pl, 'ai_extinguish_s', 'player', 0), smokePool: num(pl, 'smoke_pool', 'player', 1, 256, true),
+      fireAlignDeg: pos(pl, 'fire_align_deg', 'player'), aiExtinguishS: num(pl, 'ai_extinguish_s', 'player', 0), smokePool: num(pl, 'smoke_pool', 'player', 1, 256, true), rockets: raidRocketRuleFromData(READER, pl),
     },
     doctrines: {
       enabled: enabled as RaidDoctrineId[], withdrawSpeed01: num(po, 'withdraw_speed01', 'doctrines', 0, 1), attackWindowS: pos(po, 'attack_window_s', 'doctrines'), aimErrorFullDeg: num(po, 'aim_error_full_deg', 'doctrines', 0, 45), aimErrorSilentDeg: num(po, 'aim_error_silent_deg', 'doctrines', 0, 45),
@@ -402,6 +403,5 @@ export function raidStageRule(rules: RaidRules, n: number, recordHits: number): 
 /** v0.10.4 S3: n 面の名（手作りの面は data の name_ja・11 面からは endless.steps の名か「尾の名 +k'」。HUD と編成の画面の札） */
 export function raidStageNameJa(rules: RaidRules, n: number): string {
   const H = rules.stages.length;
-  if (n >= 1 && n <= H) return rules.stages[n - 1]!.nameJa;
-  return raidEndlessNameJa(rules.endless.ships, n - H);
+  return n >= 1 && n <= H ? rules.stages[n - 1]!.nameJa : raidEndlessNameJa(rules.endless.ships, n - H);
 }

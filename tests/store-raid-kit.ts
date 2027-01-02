@@ -4,6 +4,7 @@ import { gameData, getEnemyRecord } from '../src/config/game-data';
 import { raidTierRecordId } from '../src/config/raid-class-upgrades';
 import { getRaidRules } from '../src/config/raid-data';
 import { STORE_RAID_FX_KEY } from '../src/config/store-raid-config';
+import type { RaidUpgradeClass } from '../src/core/raid-allies';
 import { RAID_TIER_IDS, type RaidTierId } from '../src/core/raid-refit';
 import { emptyStoreState, type StoreState } from '../src/core/store';
 import { openingBranch } from '../src/core/store-next';
@@ -236,7 +237,7 @@ export function mount(owned: readonly string[], o: MountOpts = {}): Mounted {
 }
 
 export const dockAt = (m: Mounted, n: number): number => m.entries.findIndex((e) => e.dock === n);
-export const trackAt = (m: Mounted, t: RaidTierId, slot: number): number => m.entries.findIndex((e) => e.track?.tier === t && e.track.slot === slot);
+export const trackAt = (m: Mounted, t: RaidUpgradeClass, slot: number): number => m.entries.findIndex((e) => e.track?.cls === t && e.track.era === 'base' && e.track.slot === slot);
 export const chip = (m: Mounted, t: RaidTierId): FakeButton => m.view.raid.chips[RAID_TIER_IDS.indexOf(t)]!;
 /** 太い琥珀の枠が付いている物（改装の道の札の級・強化の札の番号・隊）。主ボタンが行う 1 つだけのはず */
 export function amber(m: Mounted): string[] {

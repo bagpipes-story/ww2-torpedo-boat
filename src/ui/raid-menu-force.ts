@@ -29,6 +29,8 @@ export interface RaidMenuForceSpec {
   readonly tiers: readonly number[];
   /** 友軍艦の見出しの尾（持っている補強） */
   readonly upgrades: string;
+  /** 魚雷艇の補強の数（見出しの尾。v0.14.0） */
+  readonly boatUpgrades: number;
 }
 interface Dock {
   readonly btn: MenuButton;
@@ -116,7 +118,7 @@ export class RaidMenuForce {
     this.squadPrev.setEnabled(n > 1);
     this.squadNext.setEnabled(n < s.ownedSquads);
     const q = raidMenuSquadRects(GAME_WIDTH, s.squadsMax);
-    this.squadCap.set((isEn() ? RAID_MENU_EN.squads : RAID_MENU_SQUADS_JA)(n, n * s.boatsPerSquad, s.ownedSquads), q.next.x + q.next.w - q.prev.x);
+    this.squadCap.set((isEn() ? RAID_MENU_EN.squads : RAID_MENU_SQUADS_JA)(n, n * s.boatsPerSquad, s.ownedSquads, s.boatUpgrades), q.next.x + q.next.w - q.prev.x);
   }
   /** 出すドック（ビット 0 が第 1 ドック） */
   setDocks(mask: number): void {

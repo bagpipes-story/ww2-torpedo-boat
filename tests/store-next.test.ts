@@ -21,7 +21,7 @@ function randomRaidState(rng: SeededRng): StoreState {
   let s = st(9_999_999);
   const n = Math.floor(rng.next() * 60);
   for (let i = 0; i < n; i++) {
-    const r = purchaseAlly(s, ALLIES[Math.floor(rng.next() * ALLIES.length)], ALLIES);
+    const r = purchaseAlly(s, ALLIES[Math.floor(rng.next() * ALLIES.length)], 0, ALLIES);
     if (r.ok) s = r.state;
   }
   return { ...s, points: Math.floor(rng.next() * 60_000) };
@@ -77,7 +77,7 @@ describe('殴り込み', () => {
       const E = storeEntriesOf(gameData, 'ally', s.owned, s.off);
       return E[openingEntry(s, E)]!.id;
     };
-    expect(open(st(0))).toBe('raid_squad_2'); // 7,500 が一番近い
+    expect(open(st(0))).toBe('raid_pt_smoke'); // 一番近い札（v0.14.0: 魚雷艇の大型煙幕 4,000。前は第 2 隊 7,500）
     expect(open(st(8000))).toBe('raid_squad_2');
     expect(open(st(13_000))).toBe('raid_destroyer_1'); // ドックが先
     expect(open(st(16_000, ['raid_destroyer_1']))).toBe('raid_dock_1_cl');

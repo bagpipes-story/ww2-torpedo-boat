@@ -7,18 +7,17 @@
 //   「次の面へ」（面 + 1）・「編成へ」（編成の画面）・「もう一度」を受けて動く（reseed の出撃は新しい夜＝seed を替える。?debug&raid の直行は今のまま同じ夜）。
 //   「もう一度」「次の面へ」は今の全体方針で出る（一時停止で替えていれば替えた方針。自動の中の切り替えは方針「自動」のまま）。
 // v0.10.2: 同じフレームで殴り込みの夜の点をストアへ 1 回だけ足す（ユーザーの決め U-A7。systems/store-storage の recordStoreRaid。?debug の殴り込みは財布の写し）。
-// v0.10.3: 出撃の値の gear（殴り込みで効く艇の装備。ユーザーの決め U1）を data の写しに当ててから夜を組む（config/raid-loadout。無ければ base そのもの＝世界は 1 ビットも同じ）。
-//   ?debug&raid の直行は &custom=<品の id>|all（任務の ?debug&custom と同じ語）で当てる。
+// v0.10.3: 出撃の値の upgrades（持っている補強。v0.14.0 から魚雷艇の補強も。任務の装備は殴り込みに効かない）を data の写しに当ててから夜を組む（config/raid-loadout。無ければ base そのもの＝世界は 1 ビットも同じ）。
+//   ?debug&raid の直行は &ups=<補強の id>|all（前からの &custom= も同じ）で当てる。
 import Phaser from 'phaser';
 import { ensureScreenArt } from '../assets/fx-art-queue';
 import { dropMissionArt } from '../assets/mission-art';
 import { CAMERA_FOLLOW_LERP, DEBUG_CUSTOM_ALL, DEBUG_CUSTOM_ITEMS, REGISTRY_KEY_DATA, REGISTRY_KEY_INPUT, SCENE_KEYS, sortieSeed } from '../config/game-config';
-import { DEBUG_RAID_AIRNOW, DEBUG_RAID_DOCTRINE, DEBUG_RAID_FORCE, DEBUG_RAID_NOAIR, DEBUG_RAID_SEED, DEBUG_RAID_STAGE, DEBUG_RAID_TIERS } from '../config/debug-raid';
+import { DEBUG_RAID_AIRNOW, DEBUG_RAID_DOCTRINE, DEBUG_RAID_FORCE, DEBUG_RAID_NOAIR, DEBUG_RAID_SEED, DEBUG_RAID_STAGE, DEBUG_RAID_TIERS, DEBUG_RAID_UPS } from '../config/debug-raid';
 import { getGameData, type GameData } from '../config/game-data';
 import { raidDataNoAir, validateRaid } from '../config/raid-data';
-import { raidEffectiveGear, raidSortieData, raidUpgradeIds } from '../config/raid-loadout';
+import { raidSortieData, raidUpgradeIds } from '../config/raid-loadout';
 import { getRaidAllyCatalogue } from '../config/raid-store-data';
-import { getStoreCatalogue } from '../config/store-data';
 import { VIEW_PANO } from '../config/view-config';
 import { RAID_ENEMY_TORPEDO_TINT, RAID_ENEMY_WAKE_ALPHA_FACTOR, RAID_ZOOM_MIN } from '../config/raid-art-config';
 import { REGISTRY_KEY_RAID, REGISTRY_KEY_RAID_CAM } from '../config/raid-hud-config';
@@ -96,9 +95,8 @@ export class RaidScene extends Phaser.Scene {
   init(data: unknown): void {
     if (isRaidStart(data)) this.raidStart = data;
     else {
-      const custom = DEBUG_CUSTOM_ITEMS ?? [];
       this.raidStart = {
-        stage: DEBUG_RAID_STAGE, squads: DEBUG_RAID_FORCE[0], destroyers: DEBUG_RAID_FORCE[1], doctrine: DEBUG_RAID_DOCTRINE ?? 'auto', seed: DEBUG_RAID_SEED, reseed: false, gear: custom, upgrades: custom,
+        stage: DEBUG_RAID_STAGE, squads: DEBUG_RAID_FORCE[0], destroyers: DEBUG_RAID_FORCE[1], doctrine: DEBUG_RAID_DOCTRINE ?? 'auto', seed: DEBUG_RAID_SEED, reseed: false, upgrades: [...(DEBUG_CUSTOM_ITEMS ?? []), ...(DEBUG_RAID_UPS ?? [])],
         ...(DEBUG_RAID_TIERS !== null ? { dockTiers: DEBUG_RAID_TIERS } : {}),
       };
     }
@@ -109,13 +107,12 @@ export class RaidScene extends Phaser.Scene {
     dropMissionArt(this); // 前の任務の陸と礁と砲台の絵を下ろす（約 20 MB。v0.13.17）
     const base = (this.data0 = getGameData(this.registry, REGISTRY_KEY_DATA));
     const r0 = this.raidStart;
-    // 殴り込みで効く艇の装備と駆逐艦の補強だけを当てた写し（v0.10.3。?debug の all は品の表の全部）
-    const gear = raidEffectiveGear(base, r0.gear.includes(DEBUG_CUSTOM_ALL) ? getStoreCatalogue(base).items.map((x) => x.id) : r0.gear);
+    // 持っている補強だけを当てた写し（v0.10.3。?debug の all は補強の表の全部・補強でない id は落ちる）
     const upgrades = raidUpgradeIds(base, r0.upgrades.includes(DEBUG_CUSTOM_ALL) ? getRaidAllyCatalogue(base).allies.map((x) => x.id) : r0.upgrades);
-    const sortie = raidSortieData(base, gear, upgrades);
+    const sortie = raidSortieData(base, upgrades);
     const data = DEBUG_RAID_NOAIR ? raidDataNoAir(sortie) : sortie; // v0.10.4 S2: ?debug&raid の &noair は夜の水上機を切った写し
     const rules = validateRaid(data);
-    const s = (this.raidStart = raidStartChecked(rules, r0.stage, r0.squads, r0.destroyers, r0.doctrine, r0.seed, r0.reseed, gear, upgrades, r0.docks, r0.dockTiers));
+    const s = (this.raidStart = raidStartChecked(rules, r0.stage, r0.squads, r0.destroyers, r0.doctrine, r0.seed, r0.reseed, upgrades, r0.docks, r0.dockTiers));
     const setup = buildRaidSetup(data, s.stage, rules);
     ensureRaidTextures(this, data, setup, s.tiers); // v0.13.1 S2: その夜の友軍艦の段の絵も
     this.inputState = this.registry.get(REGISTRY_KEY_INPUT) as InputState;
@@ -154,7 +151,7 @@ export class RaidScene extends Phaser.Scene {
     this.registry.set(REGISTRY_KEY_RAID_CAM, this.cam);
     this.marks = new BoatMarks(this, { own: this.battle.anchor, shooters: raidSquadShooters(this.battle), ring: true, news: this.battle.strikes.t, raid: true });
     this.watch = new SeaWatch(this, { own: this.battle.anchor, view: this.view.view, boats: false, mates: raidSquadShooters(this.battle, false) });
-    this.scene.launch(SCENE_KEYS.raidHud, s);
+    this.scene.launch(SCENE_KEYS.raidHud);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scene.stop(SCENE_KEYS.raidHud);

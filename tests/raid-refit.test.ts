@@ -71,13 +71,13 @@ describe('ドックの段と交換（core/raid-docks・core/raid-allies）', () 
   it('交換: 前の段がまだなら locked・最終段は同じドックのもう一方を持っていれば locked（替えられない）', () => {
     const s: StoreState = { ...emptyStoreState(), points: 100000, owned: ['raid_destroyer_1'] };
     const by = (id: string) => ALLIES.find((a) => a.id === id)!;
-    expect(purchaseAlly(s, by('raid_dock_1_ca'), ALLIES)).toEqual({ ok: false, reason: 'locked' });
-    const r1 = purchaseAlly(s, by('raid_dock_1_cl'), ALLIES);
+    expect(purchaseAlly(s, by('raid_dock_1_ca'), 0, ALLIES)).toEqual({ ok: false, reason: 'locked' });
+    const r1 = purchaseAlly(s, by('raid_dock_1_cl'), 0, ALLIES);
     expect(r1.ok && r1.state.points).toBe(88000);
     const s2 = { ...s, owned: [...s.owned, 'raid_dock_1_cl', 'raid_dock_1_ca', 'raid_dock_1_bb'] };
-    expect(raidAllyLocked(s2.owned, by('raid_dock_1_av'), ALLIES)).toBe(true);
-    expect(purchaseAlly(s2, by('raid_dock_1_av'), ALLIES)).toEqual({ ok: false, reason: 'locked' });
-    expect(raidAllyLocked(s2.owned, by('raid_dock_1_av'))).toBe(false); // allies を渡さない古い呼び方は前の品だけを見る
+    expect(raidAllyLocked(s2.owned, by('raid_dock_1_av'), 0, ALLIES)).toBe(true);
+    expect(purchaseAlly(s2, by('raid_dock_1_av'), 0, ALLIES)).toEqual({ ok: false, reason: 'locked' });
+    expect(raidAllyLocked(s2.owned, by('raid_dock_1_av'), 0)).toBe(false); // allies を渡さない古い呼び方は前の品だけを見る
   });
 });
 
@@ -237,7 +237,7 @@ describe('世界（段ごとの艦・旗艦への砲撃・ブラックキャッ�
 
 describe('出撃の値と知らせ', () => {
   it('ドックごとの段を艦の順へ（読めない段は駆逐艦）', () => {
-    const s = raidStartChecked(RAID_RULES, 1, 4, 0, 'auto', 1, false, [], [], [4, 2], [1, 2, 3, 9]);
+    const s = raidStartChecked(RAID_RULES, 1, 4, 0, 'auto', 1, false, [], [4, 2], [1, 2, 3, 9]);
     expect([s.docks, s.tiers, s.dockTiers]).toEqual([[2, 4], [2, 0], [1, 2, 3, 9]]);
   });
   it('知らせは艦の級（駆逐艦は今の文）・夜の終わりの板の友軍艦の行', () => {

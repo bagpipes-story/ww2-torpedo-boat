@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
-import { applyRaidGear, applyRaidUpgrades, raidSimGear } from '../src/config/raid-loadout';
+import { raidSimData, raidSortieData } from '../src/config/raid-loadout';
 import { RAID_TIER_IDS } from '../src/core/raid-refit';
 import { RAID_END_NONE, type RaidWorld } from '../src/core/raid-types';
 import { createRaidWorld, stepRaidWorld } from '../src/core/raid-world';
@@ -28,9 +28,9 @@ function digest(w: RaidWorld): string {
   return h.digest('hex').slice(0, 16);
 }
 
-/** 追加装備の前からある補強 40 品 */
-const OLD_UPS = ALLIES.filter((a) => a.kind === 'upgrade' && !isFit(a)).map((a) => a.id);
-const GEARED = applyRaidGear(gameData, raidSimGear(gameData));
+/** 追加装備の前からある友軍艦の補強 40 品（魚雷艇の補強〔v0.14.0〕は艇の話＝GEARED の側） */
+const OLD_UPS = ALLIES.filter((a) => a.kind === 'upgrade' && a.tier !== null && !isFit(a)).map((a) => a.id);
+const GEARED = raidSimData(gameData);
 
 describe('追加装備を持っていない夜は 551a156 と 1 ビットも同じ', () => {
   it.each([
@@ -40,7 +40,7 @@ describe('追加装備を持っていない夜は 551a156 と 1 ビットも同�
     [24, [1, 2, 3, 4], true, 8, 7, '27cbda38a0c6b7c8'],
   ] as const)('%i 面・段 %j・前の補強 %s・%i 隊・seed %i', (stage, tiers, ups, squads, seed, want) => {
     expect(OLD_UPS.length).toBe(40);
-    const s = buildRaidSetup(ups ? applyRaidUpgrades(GEARED, OLD_UPS) : GEARED, stage);
+    const s = buildRaidSetup(ups ? raidSortieData(GEARED, OLD_UPS) : GEARED, stage);
     const w = createRaidWorld(s, raidForceOf(squads, tiers.length, 'auto', tiers.map((_, i) => i + 1), tiers), seed);
     expect(digest(w)).toBe(want);
     expect([w.sonarTurns, w.starShells, w.shipAaDowned, w.flagWarheadExtra, w.cats?.flagCalls ?? 0]).toEqual([0, 0, 0, 0, 0]);

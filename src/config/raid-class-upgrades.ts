@@ -10,7 +10,9 @@
 // base は書き換えない（copy-on-write。替えない記録は同じ物）。window を読まない（tests と scripts から読める）。呼ぶのは出撃の時とストアの画面の create だけ。
 import type { GameData } from './game-data';
 import { getRaidRules, raidHullHp } from './raid-data';
+import { raidBoatUpgradeBase, raidBoatUpgradeSecondBase, raidBoatUpgradeSecondValue, raidBoatUpgradeValue } from './raid-boat-upgrades';
 import { raidUpgradeStrength, raidUpgradesOwned, type RaidAlly } from '../core/raid-allies';
+import { isRaidBoatEffect } from '../core/raid-boat-effects';
 import { raidEffectNumber } from '../core/raid-ally-effects';
 import type { RaidRules } from '../core/raid-data';
 import { raidPowerKept } from '../core/raid-fittings';
@@ -48,6 +50,7 @@ function gunOf(data: GameData, enemyId: string, gunId: string): Rec {
  */
 export function raidUpgradeBase(data: GameData, rules: RaidRules, a: RaidAlly): number | null {
   const e = a.effect!;
+  if (isRaidBoatEffect(e)) return raidBoatUpgradeBase(data, rules, e); // v0.14.0: 魚雷艇の補強
   const tier = a.tier ?? 'dd';
   const al = rules.allies;
   switch (e.kind) {
@@ -87,6 +90,7 @@ export function raidUpgradeBase(data: GameData, rules: RaidRules, a: RaidAlly): 
 /** 補強の段の値（船体・被害・散布・% は四捨五入・毎分の発と本数の倍率はそのまま・距離と数と秒は data の値） */
 export function raidUpgradeValue(data: GameData, rules: RaidRules, a: RaidAlly): number {
   const e = a.effect!;
+  if (isRaidBoatEffect(e)) return raidBoatUpgradeValue(data, rules, e);
   switch (e.kind) {
     case 'ally_flashless':
     case 'ally_star_shell':
@@ -110,10 +114,11 @@ export function raidUpgradeValue(data: GameData, rules: RaidRules, a: RaidAlly):
 
 /**
  * 2 つ目の数（v0.13.9。ストアの説明の列の 2 つ目の升）の今の値と段の値: CIC＝10 本の魚雷の隣どうしの間隔 度（扇の全体の幅ではない）・応急電源＝大破の速力 %・対水上レーダー＝機の速さ kt・九三式の本数を持つ応急修理
- * （水上機母艦。ユーザーの決め U-A25）＝沈む本数。無い形は null（どちらも）
+ * （水上機母艦。ユーザーの決め U-A25）＝沈む本数・v0.14.0 の魚雷艇は煙幕の次までの秒とロケット弾の止まる秒。無い形は null（どちらも）
  */
-export function raidUpgradeSecondBase(rules: RaidRules, a: RaidAlly): number | null {
+export function raidUpgradeSecondBase(data: GameData, rules: RaidRules, a: RaidAlly): number | null {
   const e = a.effect!;
+  if (isRaidBoatEffect(e)) return raidBoatUpgradeSecondBase(data, rules, e);
   const al = rules.allies;
   if (e.kind === 'ally_cic') return al.torpedoSpreadDeg;
   if (e.kind === 'ally_power') return Math.round(100 * rules.damage.allies.speed[HEAVY]!);
@@ -122,6 +127,7 @@ export function raidUpgradeSecondBase(rules: RaidRules, a: RaidAlly): number | n
 }
 export function raidUpgradeSecondValue(rules: RaidRules, a: RaidAlly): number | null {
   const e = a.effect!;
+  if (isRaidBoatEffect(e)) return raidBoatUpgradeSecondValue(e);
   if (e.kind === 'ally_cic') return e.spreadDeg;
   if (e.kind === 'ally_power') return Math.round(100 * raidPowerKept(rules.damage.allies.speed[HEAVY]!, e.keep));
   if (e.kind === 'ally_cat_radar') return Math.round(mpsToKt(e.speedMps));
@@ -146,7 +152,7 @@ export function applyRaidClassUpgrades(d: GameData, ups: readonly RaidAlly[]): G
   if (ups.length === 0) return d;
   const top = new Map<string, RaidAlly>();
   for (const u of ups) {
-    if (!u.effect || u.tier === null) continue;
+    if (!u.effect || u.tier === null || isRaidBoatEffect(u.effect)) continue; // 魚雷艇の補強は config/raid-boat-upgrades
     const key = `${u.tier}:${u.effect.kind}`;
     const p = top.get(key);
     if (!p || raidUpgradeStrength(u) > raidUpgradeStrength(p)) top.set(key, u);
@@ -175,6 +181,7 @@ export function applyRaidClassUpgrades(d: GameData, ups: readonly RaidAlly[]): G
   for (const u of top.values()) {
     const e = u.effect!;
     const t = u.tier!;
+    if (isRaidBoatEffect(e)) continue;
     switch (e.kind) {
       case 'ally_torpedo_range':
         allies = { ...allies, lit_torpedo_range_m: e.rangeM };

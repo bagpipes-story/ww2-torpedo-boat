@@ -1,4 +1,4 @@
-// 殴り込みの艦級の強化の印（v0.13.8）: 効きの種類（effect.kind）ごとに 1 枚・21 枚（v0.13.9 の追加装備 15 枚は store-fitting-paint・-heavy・-air。ここは前からの 6 枚と表と口）。装備の絵と同じ道具と灯り（store-pen。箱 760 × 400・床 340）。
+// 殴り込みの艦級の強化の印（v0.13.8）: 効きの種類（effect.kind）ごとに 1 枚・26 枚（v0.13.9 の追加装備 15 枚は store-fitting-paint・-heavy・-air、v0.14.0 の魚雷艇の 5 枚は -boat。ここは前からの 6 枚と表と口）。装備の絵と同じ道具と灯り（store-pen。箱 760 × 400・床 340）。
 // 遠距離雷撃＝魚雷と距離の弧／応急修理＝当て板と自在スパナ／速射＝並んだ砲弾／超重量弾＝架台の太い徹甲弾／射撃レーダー＝射撃指揮装置の上の網の空中線／搭載機数＝月の前のカタリナ飛行艇（正面）。
 // 形は見分けに寄せた推定で、図面の再現ではない。
 import type Phaser from 'phaser';
@@ -8,6 +8,7 @@ import type { RaidAllyEffectKind } from '../core/raid-allies';
 import { storePiece, type StoreArtPiece } from './store-art-queue';
 import { FITTING_PAINT } from './store-fitting-paint';
 import { FITTING_PAINT_AIR } from './store-fitting-paint-air';
+import { FITTING_PAINT_BOAT } from './store-fitting-paint-boat';
 import { FITTING_PAINT_HEAVY } from './store-fitting-paint-heavy';
 import { torpedo } from './store-gear-torpedo';
 import { box, disc, dome, dot, GEAR_BOX_H, GEAR_BOX_W, GEAR_FLOOR, glow, INK, lathe, latheV, line, MAT, mat, MOON, paintLayers, plate, poly, rgba, ring, rivets, rod, rr, type ObjectLayers, type PenCtx, type Pt } from './store-pen';
@@ -150,7 +151,7 @@ const PAINT: Readonly<Record<RaidAllyEffectKind, ObjectLayers>> = {
   ally_gun_damage: { body: heavyShell },
   ally_gun_dispersion: { body: fireRadar },
   ally_black_cats: { body: blackCat },
-  ...FITTING_PAINT, ...FITTING_PAINT_HEAVY, ...FITTING_PAINT_AIR,
+  ...FITTING_PAINT, ...FITTING_PAINT_HEAVY, ...FITTING_PAINT_AIR, ...FITTING_PAINT_BOAT,
 };
 /** 印 1 枚を描く（760 × 400 の箱。ctx は自分だけの透明な Canvas） */
 export function paintUpgrade(ctx: PenCtx, kind: RaidAllyEffectKind): void {

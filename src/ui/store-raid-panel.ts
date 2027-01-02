@@ -1,7 +1,7 @@
 // ストアの殴り込みのタブの選びと見せ方の持ち主（v0.13.1 IP3-4。ユーザーの決め U-A22・U-A23「艦級ごと」。v0.13.8 で母港の画面に作り直した）: 桟橋（隊）・4 つのドック・強化の札 5 枚（v0.13.9。前は帯 2 本）・改装の道の札 5 枚を
 // 1 つの選びでつなぐ。画面の物は ui/store-basin・store-dock・store-track-row・store-path、選んだ札・2 回押し・保存はシーンのまま（StoreHost の pick・branch・armSwitch で頼む）。
 // ・今のドック＝最後に選んだドック。改装の道と影はこのドックの物。強化を選ぶと、その艦級の艦がいる一番若いドックへ移る（今のドックにいればそのまま）。
-// ・見せている艦級（▲）＝強化の札の中身。ドックを選べば出撃する艦の級、道の札を押せばその級。
+// ・見せている艦級（▲）＝強化の札の中身。ドックを選べば出撃する艦の級、道の札を押せばその級。v0.14.0: 魚雷艇の桟橋（隊の札）を押せば魚雷艇の強化 5 枚（▲ は出さない＝改装の道の艦級ではない）。
 // ・太い琥珀の枠は主ボタンが行う 1 つだけ: 次の隊・選んだ強化・選んだ改装か替える先の札。
 // ・道の札（v0.13.1 IP4-1 の艦級のタブと重巡の 2 つ目の主ボタンを 1 つに）: 次の改装 → そのドックの改装を選ぶ・持っている艦級 → 無料で替える先・出撃する艦と先の艦級 → その強化を選ぶ（ui/store-path-model）。
 // ・交換の後の 1 回（registry の値段か前の艦級。作る時に読んで消す）: 隊は 3 隻が入る・強化は札の光と段の印の跳ねとその艦級のドックの光・ドックは入渠か伸び縮み。財布は減り「−N 点」・着いた音は 1 つ（入れ替えは無し）。
@@ -11,7 +11,7 @@ import { ensureUpgrade } from '../assets/store-upgrade-paint';
 import { getRaidAllyCatalogue } from '../config/raid-store-data';
 import { STORE_RAID_ARRIVE_MS, STORE_RAID_FX_KEY } from '../config/store-raid-config';
 import { PORT_BARS } from '../config/store-port-config';
-import { RAID_ALLY_EFFECT_KINDS } from '../core/raid-allies';
+import { RAID_ALLY_EFFECT_KINDS, RAID_UPGRADE_CLASSES } from '../core/raid-allies';
 import { RAID_TIER_IDS, type RaidTierId } from '../core/raid-refit';
 import { openingBranch } from '../core/store-next';
 import type { MenuButton } from './menu-ui';
@@ -27,6 +27,8 @@ import { storeRaidChipSummary } from './store-track-entries';
 import { StoreTrackRow } from './store-track-row';
 import type { StoreHost } from './store-view';
 
+/** 魚雷艇の強化の番号（RAID_UPGRADE_CLASSES の順＝友軍艦の 5 つの後。v0.14.0） */
+const PT_AT = RAID_UPGRADE_CLASSES.indexOf('pt');
 /** 改装の前の段（交換の後に前の段の長さから伸びる。駆逐艦は配備＝水路から入る） */
 const PREV_TIER: Readonly<Record<RaidTierId, RaidTierId | null>> = { dd: null, cl: 'dd', ca: 'cl', bb: 'ca', av: 'ca' };
 
@@ -69,12 +71,12 @@ export class StoreRaidPanel {
     private readonly onChange: (s: RaidSelection) => void,
   ) {
     const { scene, data, width, entries, state } = host;
-    this.at = RAID_TIER_IDS.map(() => new Array<number>(PORT_BARS).fill(-1));
+    this.at = RAID_UPGRADE_CLASSES.map(() => new Array<number>(PORT_BARS).fill(-1));
     const buyable = (e: StoreEntry): boolean => storeEntryBuyable(state, e);
     entries.forEach((e, i) => {
       if (e.dock > 0) this.dockAt[e.dock - 1] = i;
-      if (!e.track) return;
-      this.at[RAID_TIER_IDS.indexOf(e.track.tier)]![e.track.slot] = i;
+      if (!e.track || e.track.era !== 'base') return; // 後の時代の鎖の置き場は画面の作り直しで足す（v0.14.0 の後の段）
+      this.at[RAID_UPGRADE_CLASSES.indexOf(e.track.cls)]![e.track.slot] = i;
       this.views[i] = storeTrackViewOf(state, e);
     });
     const squad = entries.findIndex((e) => e.ally?.kind === 'squad');
@@ -97,7 +99,7 @@ export class StoreRaidPanel {
   get selection(): RaidSelection {
     return { entry: this.host.entries[this.sel]!, branch: this.branch, swap: this.swap };
   }
-  /** 見せている艦級の番号（RAID_TIER_IDS の順） */
+  /** 見せている艦級の番号（RAID_UPGRADE_CLASSES の順＝0〜4 は RAID_TIER_IDS・5 は魚雷艇） */
   get tier(): number {
     return Math.max(0, this.shown);
   }
@@ -106,7 +108,7 @@ export class StoreRaidPanel {
     return packRaidView({ dock: this.dock, shown: this.shown, slot: this.slot });
   }
 
-  /** 札 i を選ぶ（シーンの select。ドック → 出撃する艦の級を見せる・強化 → その艦級・隊 → 強化の札はそのまま） */
+  /** 札 i を選ぶ（シーンの select。ドック → 出撃する艦の級を見せる・強化 → その艦級・隊 → 魚雷艇の強化） */
   show(i: number): void {
     const e = this.host.entries[i];
     if (!e) return;
@@ -118,10 +120,10 @@ export class StoreRaidPanel {
       this.dock = e.dock;
       this.shown = RAID_TIER_IDS.indexOf(e.fit ?? 'dd');
     } else if (e.track) {
-      this.shown = RAID_TIER_IDS.indexOf(e.track.tier);
+      this.shown = RAID_UPGRADE_CLASSES.indexOf(e.track.cls);
       this.slot = e.track.slot;
-      this.dock = dockForTier(this.host.entries, this.dock, e.track.tier);
-    } else if (this.shown < 0) this.shown = Math.max(0, RAID_TIER_IDS.indexOf(this.dockEntry.fit ?? 'dd'));
+      if (e.track.cls !== 'pt') this.dock = dockForTier(this.host.entries, this.dock, e.track.cls);
+    } else this.shown = PT_AT;
     this.refresh();
     if (this.fx !== null) this.celebrate(e);
     if (!this.ahead) this.paintAhead();
@@ -203,7 +205,7 @@ export class StoreRaidPanel {
       if (v) r.show(v, i === this.sel);
     });
     this.basin.setSelected(e.dock === 0 && !e.track);
-    const t = e.track?.tier ?? null;
+    const t = e.track && e.track.cls !== 'pt' ? e.track.cls : null; // 強化を選んだ艦級（魚雷艇はドックに入らない）
     const any = t !== null && entries.some((x) => x.dock > 0 && x.fit === t);
     this.docks.forEach((row, j) => {
       row.setCurrent(j === this.dock - 1 && (e.dock > 0 || t !== null));
@@ -233,7 +235,7 @@ export class StoreRaidPanel {
     this.fx = null;
     if (e.track) {
       this.rows[e.track.slot]!.celebrate();
-      this.docks.forEach((row, j) => this.host.entries[this.dockAt[j]!]!.fit === e.track!.tier && row.shine());
+      this.docks.forEach((row, j) => this.host.entries[this.dockAt[j]!]!.fit === e.track!.cls && row.shine());
     } else if (e.dock > 0 && e.fit !== null) {
       const prev = from ?? PREV_TIER[e.fit]; // 替えた後・下げていたドックの改装も、出ていた艦の長さから
       this.docks[e.dock - 1]!.arrive(prev === null ? null : tierSize(this.host.data, prev).lengthM, price > 0);

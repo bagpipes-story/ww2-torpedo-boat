@@ -187,7 +187,7 @@ export const RAID_MENU_EN = {
   stat: { hits: 'Hits to sink', escorts: 'Escorts', speed: 'Speed', dawn: 'Dawn in' } as const,
   threat: { dawn: 'Dawn is close', radar: 'Enemy radar', planes: (n: number): string => count(n, 'enemy seaplane') } as const,
   /** 魚雷艇と友軍艦の見出し */
-  squads: (n: number, boats: number, owned: number): string => `${count(n, 'PT squad')} (${boats} boats)${n < owned ? `${SEP}owned ${owned}` : ''}`,
+  squads: (n: number, boats: number, owned: number, upgrades = 0): string => `${count(n, 'PT squad')} (${boats} boats)${n < owned ? `${SEP}owned ${owned}` : ''}${upgrades > 0 ? `${SEP}${count(upgrades, 'upgrade')}` : ''}`,
   ships: (n: number, owned: number, upgrades: string): string => (owned === 0 ? 'Allied ships: none based yet' : `${count(n, 'allied ship')}${n < owned ? `${SEP}owned ${owned}` : ''}${upgrades}`),
   upgrades: (names: readonly string[], more: number): string => (names.length > 0 ? `${SEP}${names.join(', ')}${more > 0 ? ` +${more}` : ''}` : more > 0 ? `${SEP}${count(more, 'upgrade')}` : ''),
   /** v0.13.1 S1: ドックの札の題（艦の級の記号）・まだのドック */

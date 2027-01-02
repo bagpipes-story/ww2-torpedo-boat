@@ -129,7 +129,8 @@ export const RAID_MENU_MINUS_JA = '−';
 /** ＋ は全角の字（日本語）・+ は英語 */
 export const RAID_MENU_PLUS_JA = '＋';
 export const RAID_MENU_STEP_PX = 32;
-export const RAID_MENU_SQUADS_JA = (squads: number, boats: number, owned: number): string => `魚雷艇 ${squads} 隊（${boats} 隻）${squads < owned ? ` ・ 手持ち ${owned} 隊` : ''}`;
+/** upgrades は魚雷艇の補強の数（鎖ごとに 1。v0.14.0） */
+export const RAID_MENU_SQUADS_JA = (squads: number, boats: number, owned: number, upgrades = 0): string => `魚雷艇 ${squads} 隊（${boats} 隻）${squads < owned ? ` ・ 手持ち ${owned} 隊` : ''}${upgrades > 0 ? ` ・ 補強 ${upgrades}` : ''}`;
 export const RAID_MENU_SHIPS_JA = (ships: number, owned: number, upgrades: string): string => (owned === 0 ? '友軍艦 まだ配備していない' : `友軍艦 ${ships} 隻${ships < owned ? ` ・ 手持ち ${owned} 隻` : ''}${upgrades}`);
 
 // ---- 全体方針の段 ----
@@ -147,16 +148,9 @@ export const RAID_MENU_BOTTOM = { y: 615, h: 81 } as const;
 export const RAID_MENU_SORTIE_JA = '出撃';
 export const RAID_MENU_SORTIE_PX = 36;
 export const raidMenuSortieRect = (W: number): RaidMenuRect => ({ x: W - STAGE_M - 330, y: RAID_MENU_BOTTOM.y, w: 330, h: RAID_MENU_BOTTOM.h });
-export const RAID_MENU_LOADOUT_W = 300;
-export const RAID_MENU_LOADOUT_PX = 24;
-export const RAID_MENU_LOADOUT_SUB_PX = 18;
-export const RAID_MENU_LOADOUT_DEFAULT_SUB_JA = '初期の装備 ・ タップで切替';
-/** カスタムの 2 行目の幅の上限（枠の幅 − 左右の余白） */
-export const RAID_MENU_LOADOUT_SUB_MAX_PX = RAID_MENU_LOADOUT_W - 32;
-export const raidMenuLoadoutRect = (_W: number): RaidMenuRect => ({ x: STAGE_M, y: RAID_MENU_BOTTOM.y, w: RAID_MENU_LOADOUT_W, h: RAID_MENU_BOTTOM.h });
-/** 方針の説明の所（装備のボタンが無い時は左の端から） */
-export function raidMenuDescRect(W: number, gear: boolean): RaidMenuRect {
-  const x = STAGE_M + (gear ? RAID_MENU_LOADOUT_W + 18 : 8);
+/** 方針の説明の所（左の端から「出撃」まで。v0.14.0 で「装備」のボタンをやめた） */
+export function raidMenuDescRect(W: number): RaidMenuRect {
+  const x = STAGE_M + 8;
   return { x, y: RAID_MENU_BOTTOM.y, w: raidMenuSortieRect(W).x - 18 - x, h: RAID_MENU_BOTTOM.h };
 }
 export const RAID_MENU_DESC = { headPx: 16, headH: 21, px: [18, 17, 16], lhK: 1.24 } as const;

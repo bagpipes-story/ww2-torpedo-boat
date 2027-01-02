@@ -25,7 +25,8 @@ export const STORE_TAB_ALLY_JA = '殴り込み';
 export const STORE_BACK_JA = '← 任務一覧';
 export const STORE_BACK_RAID_JA = '← 編成';
 /** 一言の 2 行: 1 行目は どこで効くか（艇の下）、2 行目は保存の場所の既知の制約（ビルド番号の下。Safari とホーム画面のアプリは別） */
-export const STORE_HINT_JA = 'Briefing で「装備: カスタム」を選ぶと装着中の品が効く（史実モードでも使える・印が付く）\n点と装備はこの端末のこのアプリだけに保存（Safari とホーム画面のアプリは別）';
+/** v0.14.0（ユーザーの要望「シナリオ購入分はシナリオでのみ装備可能。殴り込みはまた新しく購入」）: 任務だけで効き、殴り込みの強化は別と言う */
+export const STORE_HINT_JA = 'Briefing の「装備: カスタム」で任務だけに効く（殴り込みは別・史実モードも可）\n点と装備はこの端末のこのアプリだけに保存（Safari とホーム画面のアプリは別）';
 /** 主ボタン: 交換する → 3 秒の間「本当に交換」→ もう一度で交換（誤タップ対策）。交換済みは「外す」⇄「装着する」 */
 export const STORE_CONFIRM_MS = 3000;
 export const STORE_BUY_JA = '交換する';

@@ -1,7 +1,7 @@
-// 殴り込みの友軍艦の追加装備（v0.13.9）の世界のテストの道具（テストのファイルではない＝vitest は走らせない）: 出撃の道（config/raid-loadout の applyRaidUpgrades）で装備を当てた面の設定と世界・
+// 殴り込みの友軍艦の追加装備（v0.13.9）の世界のテストの道具（テストのファイルではない＝vitest は走らせない）: 出撃の道（config/raid-loadout の raidSortieData）で装備を当てた面の設定と世界・
 // 敵の艦と艇を黙らせる・九三式と砲弾を狙って置く・乱数の系列を 1 回も引いていないかの確かめ・夜の跡の指紋。
 import { gameData } from '../src/config/game-data';
-import { applyRaidUpgrades } from '../src/config/raid-loadout';
+import { raidSortieData } from '../src/config/raid-loadout';
 import type { RaidAlly, RaidFx, RaidSetup, RaidShip, RaidWorld } from '../src/core/raid-types';
 import { RAID_END_NONE, RAID_FLAGSHIP } from '../src/core/raid-types';
 import { createRaidWorld, stepRaidWorld } from '../src/core/raid-world';
@@ -17,7 +17,7 @@ const cache = new Map<string, RaidSetup>();
 export function fitSetup(stage: number, ids: readonly string[] = []): RaidSetup {
   const key = `${stage}:${ids.join(',')}`;
   let s = cache.get(key);
-  if (!s) cache.set(key, (s = buildRaidSetup(applyRaidUpgrades(gameData, ids), stage)));
+  if (!s) cache.set(key, (s = buildRaidSetup(raidSortieData(gameData, ids), stage)));
   return s;
 }
 
