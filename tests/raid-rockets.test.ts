@@ -166,9 +166,11 @@ describe('撃つ決まり', () => {
     expect(w.squads[0]!.boats.map((b) => b.flashLeftS)).toEqual([hold, hold, hold]);
     expect(raidRocketFlash(w, 0)).toBe(true);
     raidSetManual(w, 0, true);
-    rocketsFor(w, 1.2); // 撃ち終えた後
-    raidManualGun(w, 0);
-    expect(raidRocketFlash(w, 0)).toBe(false);
+    raidManualFire(w, 0, 1); // 魚雷だけなら曳光弾は出さない
+    expect(raidRocketFlash(w, 0)).toBe(true);
+    raidManualGun(w, 0); // 斉射の途中でも（［機銃］を押すとロケット弾も出る＝押し始めの 1 秒ほどがいつもここ）
+    rocketsFor(w, 0.1);
+    expect([w.rockets!.roundsLeft[0]! > 0, raidRocketFlash(w, 0)]).toEqual([true, false]);
   });
 });
 

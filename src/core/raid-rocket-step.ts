@@ -8,7 +8,7 @@
 // Phaser 非依存・乱数は seed+68 だけ・毎ステップ確保しない（距離は二乗で比べる）。
 import { raidAllyDamageShip } from './raid-ally';
 import type { RaidRocketRule, RaidRockets } from './raid-rockets';
-import { RAID_END_NONE, RAID_FLAGSHIP, RAID_PH_ATTACK, RAID_PH_ORBIT, RAID_PH_WITHDRAW, type RaidBoat, type RaidSquad, type RaidWorld } from './raid-types';
+import { RAID_END_NONE, RAID_FLAGSHIP, RAID_PH_ORBIT, RAID_PH_WITHDRAW, type RaidBoat, type RaidSquad, type RaidWorld } from './raid-types';
 import { raidBoatActive } from './raid-units';
 import { bearingDeg } from './ship-ai';
 import { advanceShell, launchShell, pointNearBoat } from './shells';

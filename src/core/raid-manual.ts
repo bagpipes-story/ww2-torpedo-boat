@@ -74,7 +74,7 @@ export function raidManualGun(w: RaidWorld, i: number): number {
     b.flashLeftS = hold;
     n++;
   }
-  if (n > 0) raidRocketCall(w, i); // v0.14.0: 押している間、近くの護衛へロケット弾も
+  if (n > 0) raidRocketCall(w, i, hold); // v0.14.0: 押している間、近くの護衛へロケット弾も
   return n;
 }
 

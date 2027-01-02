@@ -65,10 +65,11 @@ export interface RaidRockets {
   /** 艦ごと: 灯と砲が止まっている終わりの秒・飛んでいる斉射が着き終える秒（同じ艦へ重ねて撃たない） */
   readonly suppressedUntilS: Float64Array;
   readonly inboundUntilS: Float64Array;
-  /** 隊ごと: 残りの斉射・次に撃てる秒・人が乗っている隊の求め（raidRocketCall が立て、次のステップが読んで消す） */
+  /** 隊ごと: 残りの斉射・次に撃てる秒・人が乗っている隊の求め（raidRocketCall が立て、次のステップが読んで消す）・人の機銃の閃光の終わりの秒（絵だけが読む） */
   readonly salvosLeft: Int8Array;
   readonly readyAtS: Float64Array;
   readonly called: Uint8Array;
+  readonly gunUntilS: Float64Array;
   /** 艇ごと: 撃ちかけの残りの発・次の 1 発までの実秒・狙う艦（-1 は無し） */
   readonly roundsLeft: Int8Array;
   readonly timerS: Float64Array;
@@ -89,7 +90,7 @@ export function createRaidRockets(rule: RaidRocketRule, squads: number, boats: n
   if (rule.salvos === 0) return null;
   return {
     rng: new SeededRng((seed + RAID_SEED_BOAT_ROCKET) >>> 0), suppressedUntilS: new Float64Array(ships).fill(-Infinity), inboundUntilS: new Float64Array(ships).fill(-Infinity),
-    salvosLeft: new Int8Array(squads).fill(rule.salvos), readyAtS: new Float64Array(squads), called: new Uint8Array(squads),
+    salvosLeft: new Int8Array(squads).fill(rule.salvos), readyAtS: new Float64Array(squads), called: new Uint8Array(squads), gunUntilS: new Float64Array(squads).fill(-Infinity),
     roundsLeft: new Int8Array(boats), timerS: new Float64Array(boats), aim: new Int16Array(boats).fill(-1), flashUntilS: new Float64Array(boats).fill(-Infinity), shells: createShells(boats * rule.rounds),
     salvosFired: 0, launched: 0, hits: 0, suppressions: 0,
   };
@@ -100,15 +101,22 @@ export function raidShipSuppressed(w: RaidWorld, ship: number): boolean {
   return w.rockets !== null && w.rockets.suppressedUntilS[ship]! > w.nowS;
 }
 
-/** 艇 u の閃光（RaidBoat.flashLeftS）がロケット弾の火だけか（systems/raid-mg-view が読む＝機銃を撃っていない艇から曳光弾を出さない。後から機銃を撃てば閃光の方が長く残る＝偽） */
+/**
+ * 艇 u の閃光（RaidBoat.flashLeftS）がロケット弾の火だけか（systems/raid-mg-view が読む＝機銃を撃っていない艇から曳光弾を出さない）。人が機銃を撃っている隊は、斉射の途中でも偽
+ * （［機銃］を押すとロケット弾も出る＝閃光の秒だけでは見分けられない）
+ */
 export function raidRocketFlash(w: RaidWorld, u: number): boolean {
-  return w.rockets !== null && w.boats[u]!.flashLeftS <= w.rockets.flashUntilS[u]! - w.nowS + 0.05;
+  const rk = w.rockets;
+  if (rk === null || rk.gunUntilS[w.boats[u]!.squad]! > w.nowS) return false;
+  return w.boats[u]!.flashLeftS <= rk.flashUntilS[u]! - w.nowS + 0.05;
 }
 
 /**
  * 人が乗っている隊の求め（core/raid-manual が呼ぶ）: 魚雷を撃った時と［機銃］を押している間。決まりは 1 つ＝「自分が撃てば、ロケット弾も撃つ」（黙って寄る間に勝手に撃って見つからない）。
- * 撃つかは次のステップ（開戦の撃たない間・冷却・距離の内の護衛）が決め、撃てなければ捨てる
+ * 撃つかは次のステップ（開戦の撃たない間・冷却・距離の内の護衛）が決め、撃てなければ捨てる。gunS は機銃の閃光の実秒（魚雷だけなら 0。raidRocketFlash が読む＝世界は変えない）
  */
-export function raidRocketCall(w: RaidWorld, squad: number): void {
-  if (w.rockets !== null) w.rockets.called[squad] = 1;
+export function raidRocketCall(w: RaidWorld, squad: number, gunS = 0): void {
+  if (w.rockets === null) return;
+  w.rockets.called[squad] = 1;
+  if (gunS > 0) w.rockets.gunUntilS[squad] = w.nowS + gunS;
 }
