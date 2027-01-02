@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
 import { RAID_CALL_MARK, RAID_CALL_TINT } from '../src/config/raid-art-config';
-import { applyRaidUpgrades } from '../src/config/raid-loadout';
+import { raidSortieData } from '../src/config/raid-loadout';
 import { RAID_TIER_AV } from '../src/core/raid-refit';
 import { RAID_FLAGSHIP, type RaidWorld } from '../src/core/raid-types';
 import { createRaidWorld } from '../src/core/raid-world';
@@ -19,7 +19,7 @@ const { RaidMarkers } = (await import(/* @vite-ignore */ ['..', 'src', 'ui', 'ra
 
 /** 描く層の無い場面（ui/marker-host が無ければ印は絵を持たず、見せるかと色だけを決める） */
 function mount(ups: readonly string[]): { w: RaidWorld; m: Markers } {
-  const w = createRaidWorld(buildRaidSetup(applyRaidUpgrades(gameData, ups), 10), raidForceOf(2, 1, 'auto', [1], [RAID_TIER_AV]), 1);
+  const w = createRaidWorld(buildRaidSetup(raidSortieData(gameData, ups), 10), raidForceOf(2, 1, 'auto', [1], [RAID_TIER_AV]), 1);
   const lead = w.boats[0]!.state;
   return { w, m: new RaidMarkers({}, { w, boarded: 0, anchor: lead }, { headingDeg: 0, cameraZoom: 0.75, view: { mode: 0, dx: 0, dy: 0 } }) };
 }

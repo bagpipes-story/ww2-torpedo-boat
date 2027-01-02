@@ -8,7 +8,7 @@ import { getRaidAllyCatalogue } from '../config/raid-store-data';
 import { DOCK_CLASS_JA, DOCK_EMPTY_JA, DOCK_NAME_JA, DOCK_ROLE_JA, DOCK_WHERE_JA } from '../config/store-dock-config';
 import { PORT_FORK_JA, PORT_GUN_INCH, PORT_STAT_JA, portRepairNoteJa, portSquadMetaJa, type PortStatKey } from '../config/store-port-config';
 import { STORE_RAID_SHIP_JA, STORE_TRACK_SECOND_JA, STORE_TRACK_WORDS_JA, storeRaidHeaderJa, storeRepairSinkJa, type StoreTrackSecondKind, type StoreTrackWords } from '../config/store-raid-config';
-import { RAID_LOWER_IS_BETTER, raidOwnedFromAllies, type RaidAlly, type RaidAllyEffectKind } from '../core/raid-allies';
+import { RAID_LOWER_IS_BETTER, RAID_SECOND_LOWER_IS_BETTER, raidOwnedFromAllies, type RaidAlly, type RaidAllyEffectKind, type RaidUpgradeClass } from '../core/raid-allies';
 import { raidDocksOfStore } from '../core/raid-docks';
 import { raidTierTorpedoes, type RaidTierId } from '../core/raid-refit';
 import { raidUpgradeTracks } from '../core/raid-upgrade-tracks';
@@ -57,7 +57,7 @@ export interface RaidInfoWords {
   readonly stat: Readonly<Record<PortStatKey, readonly [label: string, unit: string]>>;
   /** 改装で船体の数が下がるわけ（応急修理の段は艦級ごと） */
   readonly repairNote: (to: string, lv: number, from: string, was: number) => string;
-  readonly trackMeta: (t: RaidTierId, open: boolean, docks: readonly number[]) => string;
+  readonly trackMeta: (t: RaidUpgradeClass, open: boolean, docks: readonly number[], stage: number) => string;
   /** 強化の数の名と単位（2 つ目の数は持つ形だけ） */
   readonly track: Readonly<Record<RaidAllyEffectKind, Pick<StoreTrackWords, 'stat'>>>;
   readonly second: Readonly<Record<StoreTrackSecondKind, readonly [label: string, unit: string]>>;
@@ -83,9 +83,9 @@ function dockInfo(o: RaidInfoInput, w: RaidInfoWords): RaidInfo {
   const rules = getRaidRules(data);
   const allies = getRaidAllyCatalogue(data).allies;
   const ships = raidStoreShipStats(data, state.owned, allies, rules);
-  const tracks = raidUpgradeTracks(state.owned, allies);
+  const tracks = raidUpgradeTracks(state.owned, allies, e.cleared);
   /** 応急修理の段（艦級ごと） */
-  const repair = (t: RaidTierId): number => tracks.find((x) => x.tier === t && x.chain[0]!.effect!.kind === 'ally_hull_factor')?.level ?? 0;
+  const repair = (t: RaidTierId): number => tracks.find((x) => x.cls === t && x.era === 'base' && x.chain[0]!.effect!.kind === 'ally_hull_factor')?.level ?? 0;
   const from = e.fit;
   const next = raidDockTarget(e, o.branch, o.swap);
   const to = next ?? from ?? 'dd';
@@ -129,8 +129,8 @@ function trackInfo(o: RaidInfoInput, w: RaidInfoWords): RaidInfo {
   const rules = getRaidRules(data);
   const allies = getRaidAllyCatalogue(data).allies;
   const tr = e.track!;
-  const all = raidUpgradeTracks(state.owned, allies);
-  const t = all.find((x) => x.tier === tr.tier && x.slot === tr.slot)!;
+  const all = raidUpgradeTracks(state.owned, allies, e.cleared);
+  const t = all.find((x) => x.cls === tr.cls && x.era === tr.era && x.slot === tr.slot)!;
   const p = storeTrackParts(data, rules, t, allies, raidDocksOfStore(state.owned, allies, state.off));
   /** 数の升: 段 → 値（base は買っていない夜の値。null は買うまで無い＝前の値と矢印を出さない）。前と同じ値も前を出さない */
   const stat = ([label, unit]: readonly [string, string], base: number | null, of: (a: RaidAlly) => number | null, less: boolean): StoreStat => {
@@ -141,13 +141,14 @@ function trackInfo(o: RaidInfoInput, w: RaidInfoWords): RaidInfo {
   };
   const head = t.chain[0]!;
   const stats = [stat(w.track[p.kind].stat, raidUpgradeBase(data, rules, head), (a) => raidUpgradeValue(data, rules, a), RAID_LOWER_IS_BETTER.has(p.kind))];
-  // 2 つ目の数（v0.13.9: CIC の魚雷の間隔〔狭いほど良い〕・応急電源の速力・対水上レーダーの速さ・水上機母艦の応急修理の九三式の本数）
-  const second = raidUpgradeSecondBase(rules, head);
-  if (second !== null) stats.push(stat(w.second[p.kind as StoreTrackSecondKind], second, (a) => raidUpgradeSecondValue(rules, a), p.kind === 'ally_cic'));
+  // 2 つ目の数（v0.13.9: CIC の魚雷の間隔〔狭いほど良い〕・応急電源の速力・対水上レーダーの速さ・水上機母艦の応急修理の九三式の本数。v0.14.0: 煙幕の次までの秒〔短いほど良い〕・ロケット弾の止まる秒〔買うまで無い〕）
+  if (raidUpgradeSecondValue(rules, head) !== null) {
+    stats.push(stat(w.second[p.kind as StoreTrackSecondKind], raidUpgradeSecondBase(data, rules, head), (a) => raidUpgradeSecondValue(rules, a), RAID_SECOND_LOWER_IS_BETTER.has(p.kind)));
+  }
   // 応急修理の説明の沈む本数は、同じ艦級の水中防御を持っていればその本数（v0.13.9。隣の札「耐雷 5 本」と食い違わせない）
-  const tds = p.kind === 'ally_hull_factor' ? all.find((x) => x.tier === tr.tier && x.level > 0 && x.chain[0]!.effect!.kind === 'ally_torpedo_hits') : undefined;
+  const tds = p.kind === 'ally_hull_factor' ? all.find((x) => x.cls === tr.cls && x.level > 0 && x.chain[0]!.effect!.kind === 'ally_torpedo_hits') : undefined;
   return {
-    meta: w.trackMeta(tr.tier, tr.open, tr.docks),
+    meta: w.trackMeta(tr.cls, tr.open, tr.docks, tr.gate === 'stage' ? tr.unlockStage : 0),
     name: e.nameJa,
     stats,
     text: tds ? w.repairSink(e.descJa, raidUpgradeValue(data, rules, tds.chain[tds.level - 1]!)) : e.descJa,

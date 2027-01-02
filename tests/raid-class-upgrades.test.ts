@@ -10,6 +10,7 @@ import { PORT_INFO, PORT_LADDER, portGeo } from '../src/config/store-port-config
 import {
   RAID_ALLY_EFFECT_KINDS, RAID_TIER_UPGRADE_KINDS, purchaseAlly, raidAllyLocked, raidTierReached, raidUpgradeChains, raidUpgradeStrength, raidUpgradesOwned,
 } from '../src/core/raid-allies';
+import { RAID_BOAT_UPGRADE_KINDS } from '../src/core/raid-boat-effects';
 import { raidDocksOfStore } from '../src/core/raid-docks';
 import { RAID_BLACK_CATS_MAX, RAID_TIER_IDS } from '../src/core/raid-refit';
 import { emptyStoreState } from '../src/core/store';
@@ -32,7 +33,7 @@ const eff = (list: Rec[], id: string): Rec => row(list, id)['effect'] as Rec;
 const digits = (s: string): string[] => (s.match(/\d[\d,.]*\d|\d/g) ?? []).sort();
 
 describe('表（data/store.json の艦級の補強 34 品）', () => {
-  it('並び・艦級・名・値段・前の品・効き（値段と倍率は設計の既定）。全部で 111 品・計 1,961,500 点（v0.13.9 の追加装備 44 品・573,000 点を足す）', () => {
+  it('並び・艦級・名・値段・前の品・効き（値段と倍率は設計の既定）。全部で 126 品・計 2,081,500 点（v0.13.9 の追加装備 44 品・573,000 点と v0.14.0 の魚雷艇の補強 15 品・120,000 点を足す）', () => {
     const rows = ALLIES.filter((a) => CLASS_IDS.includes(a.id));
     expect(rows.map((a) => [a.id, a.tier, a.price, a.requires])).toEqual([
       ['raid_cl_rapid', 'cl', 15000, null], ['raid_cl_rapid_2', 'cl', 18000, 'raid_cl_rapid'], ['raid_cl_rapid_3', 'cl', 21000, 'raid_cl_rapid_2'],
@@ -68,9 +69,10 @@ describe('表（data/store.json の艦級の補強 34 品）', () => {
     for (const a of rows) expect(a.dock, a.id).toBe(0);
     // 駆逐艦の補強 6 品は tier dd
     expect(ALLIES.filter((a) => a.tier === 'dd' && !isFit(a)).map((a) => a.id)).toEqual(DD_UPS);
-    expect(ALLIES.length).toBe(111);
+    expect([ALLIES.length, ALLIES.filter((a) => a.cls === 'pt').length]).toEqual([126, 15]);
     expect(rows.reduce((s, a) => s + a.price, 0)).toBe(679000); // v0.13.1 IP3-3b（IP3-3 の 573,000 から。U-A24 で艦級の順に）
-    expect(ALLIES.reduce((s, a) => s + a.price, 0)).toBe(1961500);
+    expect(ALLIES.filter((a) => a.cls === 'pt').reduce((s, a) => s + a.price, 0)).toBe(120000); // v0.14.0（tests/raid-boat-upgrades）
+    expect(ALLIES.reduce((s, a) => s + a.price, 0)).toBe(2081500);
     expect(ALLIES.filter((a) => a.kind !== 'upgrade' && a.kind !== 'refit').reduce((s, a) => s + a.price, 0)).toBe(183500);
     // 1 段ごとの値上がりは +3,000（設計の既定）・特別の強化は同じ艦級の応急修理 Lv2 の値段から
     for (const chain of raidUpgradeChains(ALLIES).filter((c) => c[0]!.tier !== 'dd' && !isFit(c[0]!))) for (let k = 1; k < chain.length; k++) expect(chain[k]!.price - chain[k - 1]!.price, chain[k]!.id).toBe(3000);
@@ -172,17 +174,18 @@ describe('壊れた表は Boot で止まる（V-S5・V-S8・V-S10）', () => {
       bb: ['ally_gun_dispersion', 'ally_hull_factor', 'ally_torpedo_hits', 'ally_second_battery', 'ally_power'],
       av: ['ally_black_cats', 'ally_hull_factor', 'ally_cat_radar', 'ally_cat_call', 'ally_cat_bomb'],
     });
-    // ユーザーの要望「それぞれ５つの追加装備があるように」: どの艦級も 5 本・効きの形は全部で 21（応急修理だけが 5 つの艦級で同じ形）
+    // ユーザーの要望「それぞれ５つの追加装備があるように」: どの艦級も 5 本・友軍艦の効きの形は全部で 21（応急修理だけが 5 つの艦級で同じ形）。v0.14.0 の魚雷艇の 5 つの形はその後
     for (const t of RAID_TIER_IDS) expect(RAID_TIER_UPGRADE_KINDS[t].length, t).toBe(5);
-    expect([...new Set(RAID_TIER_IDS.flatMap((t) => RAID_TIER_UPGRADE_KINDS[t]))].sort()).toEqual([...RAID_ALLY_EFFECT_KINDS].sort());
-    expect([RAID_ALLY_EFFECT_KINDS.length, new Set(RAID_ALLY_EFFECT_KINDS).size]).toEqual([21, 21]);
+    expect([...new Set(RAID_TIER_IDS.flatMap((t) => RAID_TIER_UPGRADE_KINDS[t]))].sort()).toEqual(RAID_ALLY_EFFECT_KINDS.slice(0, 21).sort());
+    expect(RAID_ALLY_EFFECT_KINDS.slice(21)).toEqual([...RAID_BOAT_UPGRADE_KINDS]);
+    expect([RAID_ALLY_EFFECT_KINDS.length, new Set(RAID_ALLY_EFFECT_KINDS).size]).toEqual([26, 26]);
   });
 });
 
 describe('鎖と強さ・艦級へ届いたかの門（core/raid-allies・core/raid-upgrade-tracks）', () => {
   it('鎖は (艦級, 効きの形) ごと（応急修理は艦級ごとに別の鎖）・散布は倍率が小さいほど強い・機は数', () => {
     const chains = raidUpgradeChains(ALLIES);
-    expect(chains.map((c) => [c[0]!.tier, c[0]!.effect!.kind, c.length])).toEqual([
+    expect(chains.map((c) => [c[0]!.cls, c[0]!.effect!.kind, c.length])).toEqual([
       ['dd', 'ally_torpedo_range', 1], ['dd', 'ally_hull_factor', 5], ['cl', 'ally_gun_rate', 3], ['cl', 'ally_hull_factor', 5], ['ca', 'ally_gun_damage', 3], ['ca', 'ally_hull_factor', 5],
       ['bb', 'ally_gun_dispersion', 3], ['bb', 'ally_hull_factor', 5], ['av', 'ally_black_cats', 5], ['av', 'ally_hull_factor', 5],
       // v0.13.9: 追加装備
@@ -191,6 +194,8 @@ describe('鎖と強さ・艦級へ届いたかの門（core/raid-allies・core/r
       ['ca', 'ally_ready_ammo', 3], ['ca', 'ally_pump', 3], ['ca', 'ally_ship_aa', 3],
       ['bb', 'ally_torpedo_hits', 2], ['bb', 'ally_second_battery', 3], ['bb', 'ally_power', 3],
       ['av', 'ally_cat_radar', 3], ['av', 'ally_cat_call', 3], ['av', 'ally_cat_bomb', 3],
+      // v0.14.0: 魚雷艇
+      ['pt', 'pt_engine', 3], ['pt', 'pt_smoke', 3], ['pt', 'pt_torpedo', 3], ['pt', 'pt_hull', 3], ['pt', 'pt_rocket', 3],
     ]);
     const s = (id: string) => raidUpgradeStrength(ally(id));
     expect(s('raid_bb_radar_3')).toBeGreaterThan(s('raid_bb_radar_2'));
@@ -202,26 +207,26 @@ describe('鎖と強さ・艦級へ届いたかの門（core/raid-allies・core/r
   it('軽巡から上の Lv1 はその艦級へ 1 度でも改装すれば交換できる（重巡へ進んでも開いたまま）・allies を渡さない古い呼び方は門を見ない', () => {
     const s = { ...emptyStoreState(), points: 100000, owned: ['raid_destroyer_1', 'raid_destroyer_2'] };
     const cl = ally('raid_cl_repair');
-    expect(purchaseAlly(s, cl, ALLIES)).toEqual({ ok: false, reason: 'locked' });
-    expect(raidAllyLocked(s.owned, cl)).toBe(false);
-    expect(raidAllyLocked(s.owned, ally('raid_av_cats'), ALLIES)).toBe(true);
+    expect(purchaseAlly(s, cl, 0, ALLIES)).toEqual({ ok: false, reason: 'locked' });
+    expect(raidAllyLocked(s.owned, cl, 0)).toBe(false);
+    expect(raidAllyLocked(s.owned, ally('raid_av_cats'), 0, ALLIES)).toBe(true);
     const s2 = { ...s, owned: [...s.owned, 'raid_dock_2_cl'] };
-    const r = purchaseAlly(s2, cl, ALLIES);
+    const r = purchaseAlly(s2, cl, 0, ALLIES);
     expect(r.ok && [r.state.points, r.state.owned.includes('raid_cl_repair')]).toEqual([88000, true]); // 軽巡の応急修理 Lv1 は 12,000 点（v0.13.1 IP3-3 の較正）
     const s3 = { ...s, owned: [...s2.owned, 'raid_dock_2_ca'] };
-    expect(raidAllyLocked(s3.owned, cl, ALLIES)).toBe(false); // 軽巡のドックが無くなっても開いたまま
-    expect(raidAllyLocked(s3.owned, ally('raid_ca_shell'), ALLIES)).toBe(false);
-    expect(raidAllyLocked(s3.owned, ally('raid_bb_radar'), ALLIES)).toBe(true);
-    expect(raidAllyLocked(s3.owned, ally('raid_cl_repair_2'), ALLIES)).toBe(true); // 2 段目からは前の段
+    expect(raidAllyLocked(s3.owned, cl, 0, ALLIES)).toBe(false); // 軽巡のドックが無くなっても開いたまま
+    expect(raidAllyLocked(s3.owned, ally('raid_ca_shell'), 0, ALLIES)).toBe(false);
+    expect(raidAllyLocked(s3.owned, ally('raid_bb_radar'), 0, ALLIES)).toBe(true);
+    expect(raidAllyLocked(s3.owned, ally('raid_cl_repair_2'), 0, ALLIES)).toBe(true); // 2 段目からは前の段
     // 駆逐艦の段は今までどおり駆逐艦 1 番艦の後（門は駆逐艦の品）
-    expect(raidAllyLocked([], ally('raid_dd_far'), ALLIES)).toBe(true);
-    expect(raidAllyLocked(['raid_destroyer_1'], ally('raid_dd_far'), ALLIES)).toBe(false);
+    expect(raidAllyLocked([], ally('raid_dd_far'), 0, ALLIES)).toBe(true);
+    expect(raidAllyLocked(['raid_destroyer_1'], ally('raid_dd_far'), 0, ALLIES)).toBe(false);
     expect(RAID_TIER_IDS.map((t) => raidTierReached(s3.owned, ALLIES, t))).toEqual([true, true, true, false, false]);
   });
-  it('艦級の行（raidUpgradeTracks）: 25 本（v0.13.9。slot は鎖の並びの 0〜4）・艦級の順・持っている段と次の段と門・ドックの番号と初めの艦級', () => {
+  it('艦級の行（raidUpgradeTracks）: 30 本（v0.14.0 の魚雷艇まで。slot は鎖の並びの 0〜4）・艦級の順・持っている段と次の段と門・ドックの番号と初めの艦級', () => {
     const owned = ['raid_destroyer_1', 'raid_destroyer_2', 'raid_dock_1_cl', 'raid_dock_2_cl', 'raid_dock_2_ca', 'raid_cl_repair', 'raid_cl_repair_2', 'raid_dd_repair'];
-    const t = raidUpgradeTracks(owned, ALLIES);
-    expect(t.map((x) => [x.tier, x.slot, x.level, x.next?.id ?? null, x.open, x.chain.length])).toEqual([
+    const t = raidUpgradeTracks(owned, ALLIES, 0);
+    expect(t.map((x) => [x.cls, x.slot, x.level, x.next?.id ?? null, x.open, x.chain.length])).toEqual([
       ['dd', 0, 0, 'raid_dd_far', true, 1], ['dd', 1, 1, 'raid_dd_repair_2', true, 5],
       ['dd', 2, 0, 'raid_dd_sonar', true, 3], ['dd', 3, 0, 'raid_dd_cic', true, 3], ['dd', 4, 0, 'raid_dd_warhead', true, 3],
       ['cl', 0, 0, 'raid_cl_rapid', true, 3], ['cl', 1, 2, 'raid_cl_repair_3', true, 5],
@@ -232,10 +237,12 @@ describe('鎖と強さ・艦級へ届いたかの門（core/raid-allies・core/r
       ['bb', 2, 0, 'raid_bb_tds', false, 2], ['bb', 3, 0, 'raid_bb_battery', false, 3], ['bb', 4, 0, 'raid_bb_power', false, 3],
       ['av', 0, 0, 'raid_av_cats', false, 5], ['av', 1, 0, 'raid_av_repair', false, 5],
       ['av', 2, 0, 'raid_av_radar', false, 3], ['av', 3, 0, 'raid_av_call', false, 3], ['av', 4, 0, 'raid_av_bomb', false, 3],
+      // v0.14.0: 魚雷艇の 5 本（いつでも開いている＝門は面だけ）
+      ['pt', 0, 0, 'raid_pt_engine', true, 3], ['pt', 1, 0, 'raid_pt_smoke', true, 3], ['pt', 2, 0, 'raid_pt_mk13', true, 3], ['pt', 3, 0, 'raid_pt_hull', true, 3], ['pt', 4, 0, 'raid_pt_rocket', true, 3],
     ]);
-    const all = raidUpgradeTracks(ALLIES.map((a) => a.id), ALLIES);
+    const all = raidUpgradeTracks(ALLIES.map((a) => a.id), ALLIES, 0);
     expect(all.every((x) => x.next === null && x.level === x.chain.length && x.open)).toBe(true);
-    expect(raidUpgradeTracks([], ALLIES).every((x) => x.level === 0 && !x.open)).toBe(true);
+    expect(raidUpgradeTracks([], ALLIES, 0).every((x) => x.level === 0 && x.open === (x.cls === 'pt'))).toBe(true);
     const docks = raidDocksOfStore(owned, ALLIES);
     expect([raidTierDocks(docks, 'cl'), raidTierDocks(docks, 'ca'), raidTierDocks(docks, 'dd')]).toEqual([[1], [2], []]);
     expect([raidStoreDefaultTier(docks), raidStoreDefaultTier(raidDocksOfStore([], ALLIES)), raidStoreDefaultTier(raidDocksOfStore(['raid_destroyer_1'], ALLIES))]).toEqual(['ca', 'dd', 'dd']);

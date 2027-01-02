@@ -18,11 +18,13 @@ import {
 } from '../config/raid-art-config';
 import { HIT_SHAKE_INTENSITY, HIT_SHAKE_MS, SPLASH_SCALE_MISS } from '../config/ui-config';
 import { BOAT_BLAST_SIZE } from '../config/fire-art-config';
+import { ROCKET_HIT_MM, ROCKET_SFX } from '../config/raid-rocket-art-config';
 import { SINK_REF_BEAM_M } from '../config/sink-art-config';
 import { TIME_BOOST_LONG_FACTOR } from '../config/control-toggle-config';
 import { SPOUT_ART } from '../config/water-art-config';
 import { raidCatBombsWithin } from '../core/raid-blackcat';
 import type { RaidWorld } from '../core/raid-types';
+import { raidLeaderOf } from '../core/raid-manual';
 import { ExplosionFx } from './explosion-fx';
 import { FireFx } from './fire-fx';
 import { emitHullHit, emitMuzzle, registerSparkFx } from './fx-bus';
@@ -30,6 +32,7 @@ import { MagazineFx } from './magazine-fx';
 import { registerExplosionFx } from './mission-effects';
 import type { RaidFxOut } from './raid-fx-bridge';
 import { buildRaidArtViews, type RaidArtViews } from './raid-art-views';
+import { RaidRocketView } from './raid-rocket-view';
 import { RaidSonarView } from './raid-sonar-view';
 import { RaidStarView } from './raid-star-view';
 import { SeaFx } from './sea-fx';
@@ -80,6 +83,8 @@ export class RaidArt implements RaidFxOut {
   /** v0.13.9: 駆逐艦の水中聴音の輪・軽巡の星弾とブラックキャットの誘導の光（持っていない夜は null） */
   private readonly sonar: RaidSonarView | null;
   private readonly stars: RaidStarView | null;
+  /** v0.14.0: 魚雷艇のロケット弾（積んでいない夜は null） */
+  private readonly rockets: RaidRocketView | null;
   /** 魚雷への射撃で壊れた魚雷の数（views.killed の次の番号） */
   private kills = 0;
 
@@ -109,6 +114,7 @@ export class RaidArt implements RaidFxOut {
     this.bombColumns = cats !== null ? new TorpedoColumnFx(scene, Math.max(1, Math.min(RAID_BOMB_COLUMN_SLOTS_MAX, raidCatBombsWithin(cats.cats.length, w.setup.blackCat, SPOUT_ART.column.foamS * TIME_BOOST_LONG_FACTOR))), 'column') : null;
     this.sonar = RaidSonarView.of(scene, w);
     this.stars = RaidStarView.of(scene, w);
+    this.rockets = RaidRocketView.of(scene, w);
     registerSfxListener(this.listener); // 音の聞き手はカメラが追う点（乗っている隊の隊長艇。読むだけ）
     sfxMusic(MUSIC_CTX_NONE); // 殴り込みに曲は無い（v0.10.1 S1b。編成の画面から来た時のメニューの曲を止める）
   }
@@ -197,6 +203,27 @@ export class RaidArt implements RaidFxOut {
     this.stars?.flagCall();
   }
 
+  /** v0.14.0: 魚雷艇のロケット弾の斉射（噴き出す音は隊に 1 回＝隊長艇の所。1 発ごとには鳴らさない） */
+  rocketSalvo(squad: number): void {
+    const st = raidLeaderOf(this.w.squads[squad]!)?.state;
+    if (st) sfxAt('smoke', st.x, st.y, ROCKET_SFX.launchGain, ROCKET_SFX.launchRate, ROCKET_SFX.launchGapS);
+  }
+
+  rocketLaunch(slot: number, x: number, y: number): void {
+    this.rockets?.launch(slot, x, y, this.boatImgs[Math.floor(slot / this.w.setup.rules.player.rockets.rounds)]!);
+  }
+
+  /** 着弾: 船体に当たれば砲弾と同じ火の玉と小さい爆発の音・外れは小さな飛沫と水の音 */
+  rocketImpact(x: number, y: number, hit: boolean): void {
+    if (hit) {
+      emitHullHit(x, y, ROCKET_HIT_MM);
+      sfxAt('blast_s', x, y, ROCKET_SFX.hitGain, ROCKET_SFX.hitRate);
+      return;
+    }
+    this.rockets?.splash(x, y);
+    sfxAt('splash_s', x, y, ROCKET_SFX.missGain);
+  }
+
   unitSunk(unit: number): void {
     const w = this.w;
     const st = unit < w.boats.length ? w.boats[unit]!.state : w.allies[unit - w.boats.length]!.state;
@@ -237,6 +264,7 @@ export class RaidArt implements RaidFxOut {
     this.bombColumns?.update(realDt);
     this.sonar?.update(realDt);
     this.stars?.update(realDt);
+    this.rockets?.update(realDt);
     this.shipDamage?.update(realDt);
     this.fire.update(realDt);
     this.sink.update(realDt);
@@ -257,6 +285,7 @@ export class RaidArt implements RaidFxOut {
     this.bombColumns?.destroy();
     this.sonar?.destroy();
     this.stars?.destroy();
+    this.rockets?.destroy();
     this.tdef?.destroy();
     this.explosions.destroy();
     this.shipDamage?.destroy();

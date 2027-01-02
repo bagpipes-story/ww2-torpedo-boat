@@ -58,7 +58,7 @@ describe('手持ちと初めの選び（core/raid-progress）', () => {
     const own = { squads: 4, destroyers: 2 };
     const en = RULES.doctrines.enabled;
     expect(raidMenuInitial(RAID_PROGRESS_DEFAULT, own, en)).toEqual({ stage: 1, doctrine: 'auto', squads: 4, docks: 0b11 });
-    const p = { reached: 3, stage: 3, doctrine: 'envelop', squads: 2, docks: 0b1, chosen: true, ownedSquads: 4, ownedDestroyers: 2, loadout: 'custom' as const };
+    const p = { reached: 3, stage: 3, doctrine: 'envelop', squads: 2, docks: 0b1, chosen: true, ownedSquads: 4, ownedDestroyers: 2 };
     expect(raidMenuInitial(p, own, en)).toEqual({ stage: 3, doctrine: 'envelop', squads: 2, docks: 0b1 });
     expect(raidMenuInitial({ ...p, squads: 4, docks: 0b11 }, { squads: 1, destroyers: 0 }, en)).toEqual({ stage: 3, doctrine: 'envelop', squads: 1, docks: 0 });
     // v0.13.1 S1: 選んだドックは番号で覚える（第 2 ドックだけを選んでいれば第 2 ドックだけ）
@@ -68,7 +68,7 @@ describe('手持ちと初めの選び（core/raid-progress）', () => {
   });
   it('v0.10.2: 前の出撃でその時の手持ちの全部を選んでいた項目は、買い足した後は今の手持ちの全部（買った味方がすぐ入る）・少なく選んでいた項目は前の数のまま', () => {
     const en = RULES.doctrines.enabled;
-    const all = { ...RAID_PROGRESS_DEFAULT, chosen: true, squads: 1, docks: 0, ownedSquads: 1, ownedDestroyers: 0 };  // v0.10.3 から loadout も持つ（既定の custom）
+    const all = { ...RAID_PROGRESS_DEFAULT, chosen: true, squads: 1, docks: 0, ownedSquads: 1, ownedDestroyers: 0 };
     expect(raidMenuInitial(all, { squads: 2, destroyers: 1 }, en)).toMatchObject({ squads: 2, docks: 0b1 });
     const fewer = { ...RAID_PROGRESS_DEFAULT, chosen: true, squads: 1, docks: 0b1, ownedSquads: 2, ownedDestroyers: 1 };
     expect(raidMenuInitial(fewer, { squads: 3, destroyers: 2 }, en)).toMatchObject({ squads: 1, docks: 0b11 });
@@ -87,11 +87,10 @@ describe('配線（ソース）', () => {
     const m = src('scenes/raid-menu-scene.ts');
     expect(m).not.toMatch(/\n  (?:override )?update\(/);
     expect(m).toContain('    sfxMusic(MUSIC_CTX_MENU); //');
-    const rec = m.indexOf('    recordRaidChoice(this.stage, this.doctrine, this.squads, this.docks, this.owned, this.loadout);\n');
+    const rec = m.indexOf('    recordRaidChoice(this.stage, this.doctrine, this.squads, this.docks, this.owned);\n');
     expect(rec).toBeGreaterThan(0);
-    // v0.10.3: 装備はボタンがあってカスタムの時だけ効く品を渡す（デフォルトは []）
-    expect(m.indexOf("    const gear = this.loadoutBtn && this.loadout === 'custom' ? this.gearIds : [];\n")).toBeGreaterThan(rec);
-    expect(m.indexOf("const start: RaidStart = { stage: this.stage, squads: this.squads, destroyers: docks.length, doctrine: this.doctrine, seed: sortieSeed(), reseed: true, gear, upgrades: this.upgradeIds, docks, dockTiers: this.dockTiers };")).toBeGreaterThan(rec);
+    // v0.14.0: 任務の装備は渡さない。殴り込みの補強（魚雷艇と友軍艦）は持っていればいつも
+    expect(m.indexOf("const start: RaidStart = { stage: this.stage, squads: this.squads, destroyers: docks.length, doctrine: this.doctrine, seed: sortieSeed(), reseed: true, upgrades: this.upgradeIds, docks, dockTiers: this.dockTiers };")).toBeGreaterThan(rec);
     expect(m).toContain('    if (start) this.go(SCENE_KEYS.raid, start);\n    else this.go(SCENE_KEYS.title, {});\n');
   });
   it('戦闘: 決着を見た最初のフレームで面の進みを 1 回だけ記録・次の面へは面 + 1・編成へは {}・reseed の出撃は新しい seed', () => {
@@ -102,11 +101,11 @@ describe('配線（ソース）', () => {
     expect(r).toContain('    if (request === RAID_REQ_RETRY) this.scene.restart({ ...s, doctrine, seed });\n');
     expect(r).toContain('    else if (request === RAID_REQ_NEXT) this.scene.restart({ ...s, stage: s.stage + 1, doctrine, seed });\n');
     expect(r).toContain('    else if (request === RAID_REQ_MENU) this.scene.start(SCENE_KEYS.raidMenu, {});\n');
-    expect(r).toContain('seed: DEBUG_RAID_SEED, reseed: false, gear: custom, upgrades: custom,'); // v0.13.1 S2: &tiers の段は後ろに足す // ?debug&raid の直行は同じ夜（v0.10.3: &custom の品）
+    expect(r).toContain('seed: DEBUG_RAID_SEED, reseed: false, upgrades: [...(DEBUG_CUSTOM_ITEMS ?? []), ...(DEBUG_RAID_UPS ?? [])],'); // v0.13.1 S2: &tiers の段は後ろに足す // ?debug&raid の直行は同じ夜（v0.14.0: &ups の品。&custom も同じ口）
     const h = src('scenes/raid-hud-scene.ts');
     expect(h).toContain('this.endPanel = new RaidEndPanel(this, b.w, this.stageNameJa, b.endNote, b.storeNote, {');
     const boot = src('scenes/boot-scene.ts');
-    expect(boot).toContain('    if (DEBUG_RAID_MEMORY) enableRaidMemory(); //');
+    expect(boot).toContain('    if (DEBUG_RAID_MEMORY) enableRaidMemory(DEBUG_RAID_REACHED); //');
     expect(boot).toContain('    else if (DEBUG_RAID_OPEN) this.scene.start(SCENE_KEYS.title); //');
     expect(src('systems/raid-art.ts')).toContain('    sfxMusic(MUSIC_CTX_NONE); //');
   });

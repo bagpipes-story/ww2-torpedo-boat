@@ -1,6 +1,7 @@
 // ストアの英語（v0.11.0 S2 は Briefing の「装備」の切り替え。S6 でストアの画面＝品の説明・札・主ボタン・殴り込みの味方の名と説明）。data/store.json は変えない（品は id ごと）。
 // 値の import は ./format だけ（R8）。
 import { NBSP, SEP, pts } from './format';
+import { boatRowsEn } from './store-boat';
 import { fittingRowsEn } from './store-fittings';
 import { classUpgradeRowsEn } from './store-raid';
 
@@ -107,6 +108,7 @@ export const RAID_ALLY_EN: Readonly<Record<string, { readonly name: string; read
   ...refitRows(),
   ...classUpgradeRowsEn(), // v0.13.1 IP3: 艦級の補強（i18n/en/store-raid）
   ...fittingRowsEn(), // v0.13.9: 艦級ごとの追加装備 44 品（i18n/en/store-fittings）
+  ...boatRowsEn(), // v0.14.0: 魚雷艇の補強 15 品（i18n/en/store-boat）
 };
 
 /** ストアの画面の語（日本語は config/store-layout-config・config/trophy-config・ui/store-texts・ui/store-entries・scenes/store-scene のまま） */
@@ -116,7 +118,7 @@ export const STORE_EN = {
   tabAlly: 'Raid',
   back: '← Missions',
   backRaid: '← Setup',
-  hint: 'Pick "Gear: Custom" in the briefing to use equipped gear (historical too)\nPoints and gear are saved only here (Safari and Home Screen app differ)',
+  hint: 'Pick "Gear: Custom" in the briefing (missions only, historical too)\nPoints and gear are saved only here (Safari and Home Screen app differ)',
   allyHint: (hit: string, escort: string, win: string): string =>
     `Raid nights earn points too (hit ${hit}${SEP}escort sunk ${escort}${SEP}victory ${win})\nPoints and allies are saved only here (Safari and Home Screen app differ)`,
   wallet: (n: number, formatted: string): string => pts(n, formatted),

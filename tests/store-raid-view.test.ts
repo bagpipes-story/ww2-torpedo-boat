@@ -18,8 +18,8 @@ import { getRaidAllyCatalogue } from '../src/config/raid-store-data';
 import { PORT_BAR, PORT_BARS, PORT_BERTHS, PORT_DOCK, portActionRect, portBarRect, portBasinRect, portBoatAt, portDockRect, portGeo, portPathRect, portPathShipK } from '../src/config/store-port-config';
 import { PORT_COL } from '../src/config/store-raid-config';
 import { STAGE_AMBER, STAGE_BLUE, STAGE_GOLD } from '../src/config/store-stage-config';
-import { RAID_ALLY_EFFECT_KINDS, RAID_TIER_UPGRADE_KINDS } from '../src/core/raid-allies';
-import { RAID_TIER_IDS, type RaidTierId } from '../src/core/raid-refit';
+import { RAID_ALLY_EFFECT_KINDS, RAID_CLASS_UPGRADE_KINDS, RAID_TIER_UPGRADE_KINDS, RAID_UPGRADE_CLASSES, type RaidUpgradeClass } from '../src/core/raid-allies';
+import { RAID_TIER_IDS } from '../src/core/raid-refit';
 import { SeededRng } from '../src/core/rng';
 import { emptyStoreState } from '../src/core/store';
 import { STORE_RAID_EN } from '../src/i18n/en/store-raid';
@@ -35,7 +35,7 @@ const RICH = 9_000_000;
 const BARS = Array.from({ length: PORT_BARS }, (_, i) => i);
 /** 1: 戦艦・2: 重巡・3: 軽巡・4: 未配備 */
 const FLEET = ['raid_squad_2', 'raid_destroyer_1', 'raid_dock_1_cl', 'raid_dock_1_ca', 'raid_dock_1_bb', 'raid_destroyer_2', 'raid_dock_2_cl', 'raid_dock_2_ca', 'raid_destroyer_3', 'raid_dock_3_cl'];
-const shownTier = (m: Mounted): RaidTierId => RAID_TIER_IDS[m.view.raid.shown]!;
+const shownTier = (m: Mounted): RaidUpgradeClass => RAID_UPGRADE_CLASSES[m.view.raid.shown]!; // v0.14.0: 5 は魚雷艇（桟橋を選んだ時）
 const last = (m: Mounted): Mounted['info'][number] => m.info[m.info.length - 1]!;
 
 afterEach(() => {
@@ -106,7 +106,7 @@ describe('押した所と、主ボタンが行う 1 つ（spec §8）', () => {
     const m = mount(FLEET, { points: RICH });
     m.select(dockAt(m, 2));
     m.view.raid.basin.btn.tap();
-    expect([m.at.sel, amber(m), m.view.raid.dock, shownTier(m)]).toEqual([0, ['squad'], 2, 'ca']);
+    expect([m.at.sel, amber(m), m.view.raid.dock, shownTier(m)]).toEqual([0, ['squad'], 2, 'pt']); // v0.14.0: 桟橋を押せば魚雷艇の強化 5 枚
     expect(m.view.docks.some((d) => d.frame.visible)).toBe(false);
     chip(m, 'av').tap();
     expect([m.at, amber(m)]).toEqual([{ sel: dockAt(m, 2), branch: 1, swap: null }, ['av']]);
@@ -155,10 +155,10 @@ describe('押した所と、主ボタンが行う 1 つ（spec §8）', () => {
         const why = `${n}/${k} ${e.id}`;
         const want = e.dock > 0 ? [m.at.swap ?? dockNextTiers(e)[m.at.branch]].filter((t) => t !== undefined) : e.track ? [`row${e.track.slot}`] : v.basin.frame ? ['squad'] : [];
         expect(amber(m), why).toEqual(want);
-        expect(m.view.docks.filter((d) => d.frame.visible).length, why).toBe(e.dock > 0 || e.track ? 1 : 0);
+        expect(m.view.docks.filter((d) => d.frame.visible).length, why).toBe(e.dock > 0 || (e.track && e.track.cls !== 'pt') ? 1 : 0); // 魚雷艇はドックに入らない
         expect(m.view.docks.flatMap((d, j) => (d.shade.shown ? [j + 1] : [])), why).toEqual(e.dock > 0 && want.length > 0 ? [e.dock] : []);
         if (e.dock > 0) expect(v.dock, why).toBe(e.dock);
-        if (e.track) expect(shownTier(m), why).toBe(e.track.tier);
+        if (e.track) expect(shownTier(m), why).toBe(e.track.cls);
         // 説明の列の題は、主ボタンが向かう艦
         const name = last(m).name;
         expect(typeof name === 'string' ? 1 : 2, why).toBe(e.dock > 0 && want.length > 0 ? 2 : 1);
@@ -241,11 +241,11 @@ describe('改装の道（ui/store-path-model と札の字）', () => {
         const m = mount(owned, { points, W: 1280 });
         const st = { ...emptyStoreState(), owned, points };
         const got = RAID_TIER_IDS.filter((t) => m.scene.named(`class-dot-${t}`) !== undefined);
-        expect(got, `${n} ${points}`).toEqual(RAID_TIER_IDS.filter((t) => m.entries.some((e) => e.track?.tier === t && storeEntryBuyable(st, e))));
+        expect(got, `${n} ${points}`).toEqual(RAID_TIER_IDS.filter((t) => m.entries.some((e) => e.track?.cls === t && storeEntryBuyable(st, e))));
+        if (shownTier(m) === 'pt') continue; // 桟橋から始まる画面（tests/store-raid-pt-view）
         const c = portPathRect(m.view.raid.shown, 1280);
         expect(m.view.raid.path.notch.img.x).toBeCloseTo(c.x + c.w / 2, 6);
-        // 帯の下の青い線は ▲ まで届く（水上機母艦の ▲ は主ボタンの下）
-        const line = (m.view as unknown as { base: { x: number; width: number } }).base;
+        const line = (m.view as unknown as { base: { x: number; width: number } }).base; // 帯の下の青い線は ▲ まで届く（水上機母艦の ▲ は主ボタンの下）
         expect(line.x + line.width).toBeGreaterThanOrEqual(c.x + c.w / 2);
       }
     }
@@ -330,7 +330,7 @@ describe('強化の札 5 枚（v0.13.9。ui/store-track-row）', () => {
 
 describe('作り直しをまたぐ覚え・絵が描き終わる前', () => {
   it('今のドック・見せている艦級・帯の並びは 1 つの数で渡り、壊れた数は第 1 ドック', () => {
-    for (let dock = 1; dock <= 4; dock++) for (let shown = 0; shown < 5; shown++) for (const slot of BARS) expect(unpackRaidView(packRaidView({ dock, shown, slot }), 4)).toEqual({ dock, shown, slot });
+    for (let dock = 1; dock <= 4; dock++) for (let shown = 0; shown < 6; shown++) for (const slot of BARS) expect(unpackRaidView(packRaidView({ dock, shown, slot }), 4)).toEqual({ dock, shown, slot });
     for (const n of [0, -3, 7, 320, 999, 1.5, NaN]) expect(unpackRaidView(n, 4)).toMatchObject({ dock: 1, slot: 0 });
     // 前の版（強化 2 本＝slot 0・1）の数は同じ所を開く: 第 3 ドック・軽巡・1 本目と 2 本目
     expect([3 + 8 * 2, 3 + 8 * 2 + 64].map((n) => unpackRaidView(n, 4))).toEqual([{ dock: 3, shown: 1, slot: 0 }, { dock: 3, shown: 1, slot: 1 }]);
@@ -339,7 +339,7 @@ describe('作り直しをまたぐ覚え・絵が描き終わる前', () => {
     a.view.raid.rows[3]!.btn.tap(); // 追加装備の札（v0.13.9。0〜4 のどれも覚える）
     a.view.raid.basin.btn.tap();
     const b = mount([...FLEET, 'raid_squad_3'], { points: RICH, sel: 0, first: a.view.scroll() }); // 隊を交換した後の画面
-    expect([b.view.raid.dock, shownTier(b), amber(b)]).toEqual([3, 'cl', ['squad']]);
+    expect([b.view.raid.dock, shownTier(b), amber(b)]).toEqual([3, 'pt', ['squad']]);
     chip(b, 'bb').tap();
     expect(b.at.sel).toBe(trackAt(b, 'bb', 3)); // 4 枚目のまま
   });
@@ -370,8 +370,8 @@ describe('作り直しをまたぐ覚え・絵が描き終わる前', () => {
   it('まだ見えていない絵（ほかの艦級の強化の印・ドックの大きさの艦）も列の最後に頼む', () => {
     mount([], { points: 0 });
     expect(FakeArt.wants.slice(-RAID_ALLY_EFFECT_KINDS.length - 5)).toEqual([...RAID_ALLY_EFFECT_KINDS.map((k) => `up-${k}`), ...RAID_TIER_IDS.map((t) => `ship-${t}-dock`)]);
-    // 見せている艦級の 5 枚が先（駆逐艦の鎖の順）
-    expect(FakeArt.wants.filter((k) => k.startsWith('up-')).slice(0, 5)).toEqual(RAID_TIER_UPGRADE_KINDS.dd.map((k) => `up-${k}`));
+    // 見せている 5 枚が先（桟橋から始まる画面は魚雷艇の鎖の順。v0.14.0）
+    expect(FakeArt.wants.filter((k) => k.startsWith('up-')).slice(0, 5)).toEqual(RAID_CLASS_UPGRADE_KINDS.pt.map((k) => `up-${k}`));
   });
   it('片付けると物・字・点滅が残らない', () => {
     const m = mount(FLEET, { points: RICH });

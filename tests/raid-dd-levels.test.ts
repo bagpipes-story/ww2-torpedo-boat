@@ -1,11 +1,11 @@
 // v0.13.0 IP2: 駆逐艦の応急修理 Lv1〜5 の説明の数（日本語の desc_ja と英語の表）が data から計算した数と同じか。
-// 船体は hull_hp × factor（四捨五入。config/raid-loadout の applyRaidUpgrades）・戦艦の主砲（扶桑型の 35.6 cm・1 門の命中）で沈むまでの発は
+// 船体は hull_hp × factor（四捨五入。config/raid-loadout の raidSortieData）・戦艦の主砲（扶桑型の 35.6 cm・1 門の命中）で沈むまでの発は
 // 最少＝主砲のほかの砲で下限（船体 × enemy.ship_fire.ally_floor_ratio）まで削れた船体から・最多＝満ちた船体から（config/raid-data の V-G8 と同じ数え方）。
 // ユーザーの言葉（2026-12-17）「駆逐艦の応急修理は450, 600, 750, 900 and 1,050.という意味です」＝1 段ごとに元の船体の 0.5 倍を足す。
 import { describe, expect, it } from 'vitest';
 import { gameData, getEnemyShipGuns } from '../src/config/game-data';
 import { getRaidRules, raidHullHp } from '../src/config/raid-data';
-import { applyRaidUpgrades } from '../src/config/raid-loadout';
+import { raidSortieData } from '../src/config/raid-loadout';
 import { getRaidAllyCatalogue } from '../src/config/raid-store-data';
 import { raidUpgradeChains } from '../src/core/raid-allies';
 import { RAID_ALLY_EN } from '../src/i18n/en/store';
@@ -17,7 +17,7 @@ const FLOOR = rules.enemy.shipFire.allyFloorRatio;
 const MAIN = getEnemyShipGuns(gameData, 'ijn_battleship_fuso')[0]!.damage;
 const allies = getRaidAllyCatalogue(gameData).allies;
 const repairs = raidUpgradeChains(allies).find((c) => c[0]!.effect!.kind === 'ally_hull_factor')!;
-const hullOf = (id: string): number => raidHullHp(applyRaidUpgrades(gameData, [id]), rules.allies.enemyId);
+const hullOf = (id: string): number => raidHullHp(raidSortieData(gameData, [id]), rules.allies.enemyId);
 const hits = (hull: number): [number, number] => [Math.ceil((hull * FLOOR) / MAIN), Math.ceil(hull / MAIN)];
 
 describe('駆逐艦の応急修理 Lv1〜5（v0.13.0 IP1・IP2）', () => {

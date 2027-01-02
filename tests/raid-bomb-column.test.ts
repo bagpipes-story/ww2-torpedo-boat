@@ -10,7 +10,7 @@ import { SPOUT_ART } from '../src/config/water-art-config';
 import { TIME_BOOST_FACTOR } from '../src/config/control-toggle-config';
 import { RAID_BOMB_BLAST_SIZE, RAID_BOMB_COLUMN_SLOTS_MAX, RAID_CAT_BOMB_COLUMN, RAID_MAIN_SHELL_ART } from '../src/config/raid-art-config';
 import { getRaidRules } from '../src/config/raid-data';
-import { applyRaidUpgrades } from '../src/config/raid-loadout';
+import { raidSortieData } from '../src/config/raid-loadout';
 import { getRaidAllyCatalogue } from '../src/config/raid-store-data';
 import { raidCatBombsWithin } from '../src/core/raid-blackcat';
 import { createRaidEventLog } from '../src/core/raid-events';
@@ -97,7 +97,7 @@ function cutoffs(times: readonly number[], slots: number): number {
 }
 /** 1 夜の外れの爆弾の着いた世界の秒（8 隊・母艦 tenders 隻） */
 function missTimes(ups: readonly string[], stage: number, tenders: number, seed: number): { times: number[]; cats: number; bc: RaidBlackCatRule } {
-  const setup = buildRaidSetup(applyRaidUpgrades(gameData, ups), stage);
+  const setup = buildRaidSetup(raidSortieData(gameData, ups), stage);
   const times: number[] = [];
   const noop = (): void => {};
   const box: { w: RaidWorld | null } = { w: null };
@@ -116,7 +116,7 @@ describe('柱の枠は夜ごとに機の数から（見えている柱を使い�
     const allies = getRaidAllyCatalogue(gameData).allies;
     const most = Math.max(...allies.map((a) => (a.effect?.kind === 'ally_black_cats' ? a.effect.count : 0)));
     const tenders = getRaidRules(gameData).allies.destroyersMax;
-    const top = getRaidRules(applyRaidUpgrades(gameData, ['raid_av_cats_5'])).allies.refits;
+    const top = getRaidRules(raidSortieData(gameData, ['raid_av_cats_5'])).allies.refits;
     expect([most, tenders, top.av.blackCats]).toEqual([7, 4, 7]);
     const bc = top.blackCat;
     // 1 機は柱が見えている間に 1 回しか落とさない（6.4 秒 ＜ 15 秒）＝一番多い夜はみなが同じ時に落とす 7 × 4 × 2 発

@@ -1,8 +1,8 @@
 // 殴り込みの味方の通しの試し（v0.10.2。ヘッドレス。lib.mjs の偽の時計。v0.13.7 で今の画面〔ストアの作り直し・ドックの入り切り・今の値段〕に合わせて書き直した＝札の字でなく物の道 cards.0・docks.N.btn・
 // raid.rows.N.btn・action.main を押す。前の版の「札 4 枚」「先に駆逐艦 1 番艦を交換」「持っている」の確かめは画面に無くなったので消した）:
 //   ?debug&raidopen&store=1&points=50000 で開き、Title の「殴り込み」→ 編成の画面（手持ち 1 隊・ドック 4 つとも未配備・「味方を足す」）→ ストアの「殴り込み」のタブ（右上「← 編成」）で 第 2 隊 7,500・第 3 隊 10,500・
-//   第 1 ドックへ駆逐艦 12,500・駆逐艦の遠距離雷撃 10,000（強化の札の 1 枚目）を交換（2 回押し）→ 艇の装備のタブで機関の整備 6,000 を交換（付いた品は装着中）→「← 編成」→ 手持ち 3 隊・駆逐艦 1・補強・「装備: カスタム」→ 出撃
-//   （艇は 41 kt・HUD の左上「［カスタム］」・照らされた駆逐艦の撃つ距離 3,800 m）→ 決着 → 結果の板のストアの行「ストア +N（計 T 点）」→「編成へ」の財布 →「← タイトルへ」→ Title の「ストア」は艇の装備のタブ・
+//   第 1 ドックへ駆逐艦 12,500・駆逐艦の遠距離雷撃 10,000（強化の札の 1 枚目）・桟橋を押して魚雷艇の機関の整備 Lv1 6,000（v0.14.0）を交換（2 回押し）→ 艇の装備のタブ（任務の装備＝殴り込みに効かない）と行き来 →「← 編成」→ 手持ち 3 隊・駆逐艦 1・補強の数 → 出撃
+//   （艇は 41 kt・照らされた駆逐艦の撃つ距離 3,800 m）→ 決着 → 結果の板のストアの行「ストア +N（計 T 点）」→「編成へ」の財布 →「← タイトルへ」→ Title の「ストア」は艇の装備のタブ・
 //   「← 任務一覧」。財布と面の進みは写し（localStorage は書かない）。
 // v0.13.1 IP4-1（ユーザーの要望「特定のドッグを選択中に左側の駆逐艦〜水上機母艦までのボタンのうち、購入済みの艦種を選んだ場合はその艦種にチェンジできるように」）: 別のページで
 //   ドックの艦の入れ替え（docksFlow。点は localStorage に置く＝本当の保存。日本語と英語）: 第 1 ドックを配備 → 軽巡 → 重巡へ改装 → 第 1 ドックを選んで駆逐艦のタブ＝主ボタン「駆逐艦にする」
@@ -114,7 +114,7 @@ async function mainFlow() {
     return { title, tapped, menu: window.__hl.active('RaidMenu'), texts: window.__flow.texts('RaidMenu') };
   }, F);
   check(m1.title.includes('ストア') && m1.title.includes('殴り込み'), 'Title: 左上に「ストア」と「殴り込み」');
-  check(m1.tapped && m1.menu && ['友軍艦 まだ配備していない', '魚雷艇 1 隊（3 隻）', '味方を足す', '所持 50,000 点'].every((s) => m1.texts.includes(s)) && m1.texts.filter((s) => s === '未配備').length === 4 && !m1.texts.includes('装備: カスタム'), '編成の画面: 手持ち 1 隊・ドック 4 つとも未配備・「味方を足す」（所持 50,000 点）・装備の品が無いので「装備」は無い（v0.10.3）');
+  check(m1.tapped && m1.menu && ['友軍艦 まだ配備していない', '魚雷艇 1 隊（3 隻）', '味方を足す', '所持 50,000 点'].every((s) => m1.texts.includes(s)) && m1.texts.filter((s) => s === '未配備').length === 4 && !m1.texts.includes('装備: カスタム'), '編成の画面: 手持ち 1 隊・ドック 4 つとも未配備・「味方を足す」（所持 50,000 点）・「装備」の入り切りは無い（v0.14.0）');
   await shot(page, 'menu-before');
 
   // 2) 「味方を足す」→ ストアの殴り込みのタブ（右上「← 編成」）→ 第 2 隊・第 3 隊・第 1 ドックへ配備・駆逐艦の遠距離雷撃を交換（桟橋は同じ所のまま次の隊へ）
@@ -142,18 +142,19 @@ async function mainFlow() {
   check(s1.b3.ok && s1.d1.ok && s1.d1.words.includes('本当に配備') && s1.far.ok && ['raid_squad_2', 'raid_squad_3', 'raid_destroyer_1', 'raid_dd_far'].every((id) => s1.after.owned.includes(id)) && s1.after.points === 9500, `第 3 隊・第 1 ドックへ配備・駆逐艦の遠距離雷撃を交換（残り ${s1.after.points} 点・${s1.after.owned.join(',')}）`);
   await shot(page, 'store-ally');
 
-  // 3) タブを艇の装備へ（機関の整備を交換＝殴り込みでも効く品。交換した品は装着中）・殴り込みへ戻す（戻り先は保つ）
+  // 3) 魚雷艇の桟橋 → 魚雷艇の強化 5 枚の 1 枚目（機関の整備 Lv1）を交換（v0.14.0）→ タブを艇の装備へ（品は任務だけに効く）・殴り込みへ戻す（戻り先は保つ）
   const t1 = await page.evaluate((f) => {
+    window.__flow.tapf('Store', 'cards.0');
+    window.__flow.run(4, f);
+    const rows = window.__flow.texts('Store');
+    const engine = window.__flow.buy('raid.rows.0.btn', f);
+    const after = window.__flow.store();
     window.__flow.tapf('Store', 'tabs.0');
     window.__flow.run(60, f);
-    const gear = window.__flow.store();
-    const cards = window.__game.scene.getScene('Store').cards.length;
-    const i = window.__game.scene.getScene('Store').entries.findIndex((e) => e.id === 'engine_tuned');
-    const engine = window.__flow.buy(`cards.${i}`, f);
-    return { gear, cards, items: window.__game.scene.getScene('Store').entries.length, engine, after: window.__flow.store() };
+    return { rows, engine, after, gear: window.__flow.store(), cards: window.__game.scene.getScene('Store').cards.length, items: window.__game.scene.getScene('Store').entries.length };
   }, F);
   check(t1.gear.tab === 'gear' && t1.gear.back === 'RaidMenu' && t1.gear.words.includes('← 編成') && t1.cards === t1.items, `艇の装備のタブ: 札は品の数だけ（${t1.cards}）・右上は「← 編成」のまま`);
-  check(t1.engine.ok && t1.after.points === 3500 && t1.after.owned.includes('engine_tuned') && t1.after.words.includes('装着中') && t1.after.words.includes('外す'), `機関の整備を交換して装着（残り ${t1.after.points} 点・主ボタンは「外す」）`);
+  check(t1.engine.ok && t1.after.points === 3500 && t1.after.owned.includes('raid_pt_engine') && ['機関の整備', '大型煙幕', 'Mk 13 魚雷', '船体の補強', 'ロケット弾'].every((s) => t1.rows.includes(s)), `桟橋を押すと魚雷艇の強化 5 枚・機関の整備 Lv1 を交換（残り ${t1.after.points} 点）`);
   await shot(page, 'store-gear');
   const t2 = await page.evaluate((f) => {
     const toAlly = window.__flow.tapf('Store', 'tabs.1');
@@ -162,8 +163,8 @@ async function mainFlow() {
     window.__flow.run(40, f);
     return { toAlly, back, menu: window.__hl.active('RaidMenu'), texts: window.__flow.texts('RaidMenu') };
   }, F);
-  check(t2.toAlly && t2.back && t2.menu && ['友軍艦 1 隻 ・ 遠距離雷撃', '魚雷艇 3 隊（9 隻）', '駆逐艦', '所持 3,500 点'].every((s) => t2.texts.includes(s)), `「← 編成」: 手持ち 3 隊・駆逐艦 1・補強（初めての出撃は全部）（${t2.texts.filter((s) => /隊|駆逐艦|所持/.test(s)).join(' / ')}）`);
-  check(['装備: カスタム', '機関'].every((s) => t2.texts.includes(s)), '編成の画面の左下に「装備: カスタム」（2 行目は効く品「機関」。初めはカスタム）');
+  check(t2.toAlly && t2.back && t2.menu && ['友軍艦 1 隻 ・ 遠距離雷撃', '魚雷艇 3 隊（9 隻） ・ 補強 1', '駆逐艦', '所持 3,500 点'].every((s) => t2.texts.includes(s)), `「← 編成」: 手持ち 3 隊・駆逐艦 1・補強（初めての出撃は全部）（${t2.texts.filter((s) => /隊|駆逐艦|所持/.test(s)).join(' / ')}）`);
+  check(t2.texts.some((s) => s.includes('補強 1')) && !t2.texts.some((s) => s.startsWith('装備:')), '編成の画面: 魚雷艇の見出しに補強の数・「装備」の入り切りは無い（v0.14.0）');
   await shot(page, 'menu-after-buy');
 
   // 4) 出撃 → 決着 → 結果の板のストアの行（命中・撃沈した護衛・勝ちから）
@@ -174,12 +175,11 @@ async function mainFlow() {
     const force = { squads: b.w.squads.length, allies: b.w.allies.length };
     const kt = b.w.setup.boat.speedMaxMps / 0.514444; // 機関の整備で 39 → 41 kt
     const ally = { rangeM: b.w.setup.rules.allies.torpedoRangeM, litRangeM: b.w.setup.rules.allies.litTorpedoRangeM, hullHp: b.w.setup.ally.hullHp }; // 遠距離雷撃で照らされた時だけ 3,300 → 3,800 m・応急修理は買っていない
-    const badge = window.__game.scene.getScene('RaidHud').hud.card.badge !== 0; // 札の下の小さい札（図の版に焼いた字なので文では読めない）
     for (let i = 0; i < 60 * 60 * 12 && b.w.end === 0; i++) window.__hl.frame(f);
     window.__flow.run(60 * 3.5, f); // 結果の画面は決着の 2.5 秒後・ボタンはその 0.7 秒後から効く（v0.13.20）
-    return { tapped, force, kt, ally, badge, end: b.w.end, hits: b.w.torpedoHits, escorts: b.w.escortsSunk, store: b.storeNote, tile: window.__game.scene.getScene('RaidHud').endPanel.doc.store };
+    return { tapped, force, kt, ally, end: b.w.end, hits: b.w.torpedoHits, escorts: b.w.escortsSunk, store: b.storeNote, tile: window.__game.scene.getScene('RaidHud').endPanel.doc.store };
   }, F);
-  check(Math.abs(e1.kt - 41) < 0.01 && e1.badge, `装備が効く: 艇の最大速力 ${e1.kt.toFixed(2)} kt（機関の整備）・左上の札の下に「カスタム」`);
+  check(Math.abs(e1.kt - 41) < 0.01, `魚雷艇の補強が効く: 艇の最大速力 ${e1.kt.toFixed(2)} kt（機関の整備 Lv1）`);
   check(e1.ally.litRangeM === 3800 && e1.ally.rangeM === 3300 && e1.ally.hullHp === 300, `補強が効く: 味方の駆逐艦の撃つ距離は照らされた時 ${e1.ally.litRangeM} m・ほかは ${e1.ally.rangeM} m（遠距離雷撃）・船体 ${e1.ally.hullHp}（応急修理は無し）`);
   const want = e1.hits * 100 + e1.escorts * 300 + (e1.end === 1 ? 1000 : 0);
   check(e1.tapped && e1.force.squads === 3 && e1.force.allies === 1, `出撃: 3 隊・駆逐艦 1（${JSON.stringify(e1.force)}）`);
@@ -207,7 +207,7 @@ async function mainFlow() {
     })();
     return { tapped, menu, toTitle, toStore, tab: sc.tab, back: sc.backKey, texts: window.__flow.texts('Store'), stored };
   }, F);
-  check(q1.tapped && q1.menu.includes(`所持 ${(3500 + want).toLocaleString('en-US')} 点`) && q1.menu.includes('魚雷艇 3 隊（9 隻）'), '「編成へ」: 財布に夜の点・編成は 3 隊のまま');
+  check(q1.tapped && q1.menu.includes(`所持 ${(3500 + want).toLocaleString('en-US')} 点`) && q1.menu.includes('魚雷艇 3 隊（9 隻） ・ 補強 1'), '「編成へ」: 財布に夜の点・編成は 3 隊のまま');
   check(q1.toTitle && q1.toStore && q1.tab === 'gear' && q1.back === 'Title' && q1.texts.includes('← 任務一覧'), `Title の「ストア」: 艇の装備のタブ・「← 任務一覧」（${q1.tab} ${q1.back}）`);
   check(q1.stored[0] === null && q1.stored[1] === null, 'localStorage は書かない（財布と面の進みは ?debug の写し）');
   check(errors.length === 0, `ページのエラー 0（${errors.length}）${errors.slice(0, 3).join(' | ')}`);

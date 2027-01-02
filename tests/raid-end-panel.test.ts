@@ -58,6 +58,15 @@ describe('追加装備の数がある夜', () => {
     expect(en).toHaveLength(ja.length);
     ja.forEach((l, i) => expect(digits(en[i]!), `${l} ⇔ ${en[i]}`).toEqual(digits(l)));
   });
+  it('v0.14.0: ロケット弾の斉射は「装備:」の行の最後（撃った夜だけ。日本語と英語）', () => {
+    const c = { ...ALL, starShells: 0, rocketSalvos: 14 };
+    expect(raidEndLinesJa(c)[5]).toBe('装備: 回避の転舵 5 回・旗艦を照らした 2 回・ロケット弾 14 回');
+    expect(raidEndLinesEn(c, '')[5]).toBe('Gear: 5 evasive turns · flagship lit 2× · 14 rocket salvos');
+    expect(raidEndLinesJa({ ...ALL, rocketSalvos: 14 })).toEqual(raidEndLinesJa(ALL)); // ほかの 3 つが並ぶ夜は幅に収まらない＝出さない
+    expect(raidEndLinesEn({ ...ALL, rocketSalvos: 14 }, '')).toEqual(raidEndLinesEn(ALL, ''));
+    expect(raidEndLinesEn({ ...OLD, rocketSalvos: 1 }, '')[5]).toBe('Gear: 1 rocket salvo');
+    expect(raidEndLinesJa({ ...ALL, rocketSalvos: 0 })).toEqual(raidEndLinesJa(ALL));
+  });
   it('砲の分が無ければ弾頭だけ・沈む本数を超えて見せない・0 でない数だけを並べる・水上機のいない面では沈んだ艇の行の下', () => {
     expect(raidEndLinesJa({ ...ALL, flagHits: 36, flagGun: 0 })[0]).toBe('旗艦への命中 38/38（うち弾頭 3 本ぶん）');
     expect(raidEndLinesEn({ ...ALL, flagHits: 36, flagGun: 0 }, '')[0]).toBe('Flagship hits 38/38 (3 by big warheads)');
@@ -68,7 +77,7 @@ describe('追加装備の数がある夜', () => {
   });
   it('数は世界の記録から: 旗艦への命中（hitsTaken）は 魚雷 ＋ 砲と爆弾 ＋ 弾頭 に分かれる・撃墜は重巡の分つき', () => {
     const w = createRaidWorld(raidSetup(10), raidForceOf(1, 2, 'auto', [1, 2], [RAID_TIER_CA, RAID_TIER_AV]), 1);
-    expect(raidEndCountsOf(w, 'x')).toMatchObject({ flagHits: 0, flagGun: 0, flagWarhead: 0, sonarTurns: 0, starShells: 0, flagCalls: 0, air: { downed: 0, byShips: 0 } });
+    expect(raidEndCountsOf(w, 'x')).toMatchObject({ flagHits: 0, flagGun: 0, flagWarhead: 0, sonarTurns: 0, starShells: 0, flagCalls: 0, rocketSalvos: 0, air: { downed: 0, byShips: 0 } });
     w.ships[RAID_FLAGSHIP]!.hitsTaken = 20;
     w.flagGunTorpedoes = 6;
     w.flagWarheadExtra = 3;
@@ -111,6 +120,8 @@ describe('夜の終わりの文書（ui/raid-end-doc。v0.13.20）: 題と行を
     ['夜明け — 旗艦を取り逃がした', raidEndLinesJa(OLD), false, false],
     ['Victory — flagship sunk', ['Stage 15 is open', 'Store +1,530 (12,345 pts)', ...raidEndLinesEn(FULL, 'Rearguard destroyer')], true, true],
     ['Out of torpedoes', raidEndLinesEn(OLD, 'Rearguard destroyer'), false, false],
+    ['夜明け — 旗艦を取り逃がした', raidEndLinesJa({ ...FULL, starShells: 0, sonarTurns: 25, flagCalls: 12, rocketSalvos: 24 }), false, false],
+    ['Dawn', raidEndLinesEn({ ...FULL, starShells: 0, sonarTurns: 25, flagCalls: 12, rocketSalvos: 24 }, ''), false, false],
   ];
   const bare = (s: string): string => s.replace(/[\s・·—/:]/g, '');
   const cell = (q: RaidEndTile): string => q.label + q.value + q.of + q.unit + q.note + q.extra;

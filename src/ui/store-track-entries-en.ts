@@ -12,14 +12,14 @@ import type { StoreEntry } from './store-entries';
 import { storeTrackParts } from './store-track-entries';
 
 /** 強化の行の札（storeTrackEntries の英語） */
-export function storeTrackEntriesEn(data: GameData, rules: RaidRules, owned: readonly string[], allies: readonly RaidAlly[], docks: readonly RaidDock[]): StoreEntry[] {
-  return raidUpgradeTracks(owned, allies).map((t): StoreEntry => {
+export function storeTrackEntriesEn(data: GameData, rules: RaidRules, owned: readonly string[], allies: readonly RaidAlly[], docks: readonly RaidDock[], cleared: number): StoreEntry[] {
+  return raidUpgradeTracks(owned, allies, cleared).map((t): StoreEntry => {
     const p = storeTrackParts(data, rules, t, allies, docks);
     const a = p.item;
     const reqName = p.prev ? (p.prevLevel > 0 ? `Lv${p.prevLevel}` : p.prevDock > 0 ? DOCK_EN.name(p.prevDock) : (RAID_ALLY_EN[p.prev.id]?.name ?? p.prev.id)) : '';
     return {
       id: a.id, nameJa: STORE_RAID_EN.track[p.kind], subJa: storeTrackLines(STORE_RAID_EN.words[p.kind].card, p.track.now, p.track.next)[0]!, descJa: RAID_ALLY_EN[a.id]?.desc ?? '', whereJa: '', price: a.price, item: null,
-      ally: a, requiresNameJa: reqName, dock: 0, requiresDock: p.prevDock, ship: null, alt: null, track: p.track, fit: null, fits: [],
+      ally: a, requiresNameJa: reqName, dock: 0, requiresDock: p.prevDock, ship: null, alt: null, track: p.track, fit: null, fits: [], cleared,
     };
   });
 }

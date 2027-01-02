@@ -8,12 +8,13 @@
 //   dock に番号）。ドックの状態は 配備済み／第 N ドックの後／値段、主ボタンは 配備する（2 回押し）／配備済み。
 // v0.13.1 S2（ユーザーの要望「１スロットずつ軽巡→重巡→戦艦or水上機母艦とグレードアップできるように」）: 配備したドックの札の品は次の改装（id・値段・ally）で、重巡のドックは
 //   もう一方の最終段を alt に持つ（v0.13.7 から主ボタンは 1 つで、改装の道の札で選ぶ）。状態は 改装 N 点／改装済み。
-// v0.13.1 IP3-4（ユーザーの決め U-A22・U-A23・ストアの UI の改修）: 殴り込みのタブは 隊の札 1 枚 ＋ 強化の行 25 枚（艦級 5 × 鎖 5。v0.13.9 の追加装備までは 2 本で 10 枚。ui/store-track-entries。track を持つ）＋ ドック 4 つの 30 枚（並びは固定）。
+// v0.13.1 IP3-4（ユーザーの決め U-A22・U-A23・ストアの UI の改修）: 殴り込みのタブは 隊の札 1 枚 ＋ 強化の行 25 枚（艦級 5 × 鎖 5。v0.14.0 から 30 枚。v0.13.9 の追加装備までは 2 本で 10 枚。ui/store-track-entries。track を持つ）＋ ドック 4 つの 30 枚（並びは固定）。
 //   強化の行は届いていない艦級なら「未到達」で交換できない（主ボタンは「先に軽巡へ改装」）。ドックの数と働き（船体は強化込み）は説明の列（ui/store-raid-info）が組む。
 // v0.13.9: 札の 2 行目 subJa は札の値の行の一番長い形（矢印の両側に空白なし・「最大」は値段の帯）。今と次の値の字は track が持つ（狭い札は短い形を選ぶ＝ui/store-raid-parts）。
 // v0.13.1 IP3-4b: 足りない値段は poor（v0.13.7 から赤でなく灰と割合の帯で見せる）・みな持っている鎖は max（金の「最大」）・まだ届いていない艦級の行は値段を灰で、主ボタンは「第 N ドックへ」（goto＝その艦級へ進むドックを選ぶ）。
 // v0.13.1 IP4-1（ユーザーの要望「購入済みの艦種を選んだ場合はその艦種にチェンジできるように」）: ドックの札は出撃する艦 fit と替えられる艦 fits を持つ。ドックの絵は fit、
 //   状態・主ボタンは ship（持っている一番上＝進み）。替える主ボタンは storeDockSwitchAction（act switch）。
+// v0.14.0: 強化の行は魚雷艇の 5 本も（30 枚＝全部で 35 枚）・時代の面をまだ勝っていない行は見えるが交換できない（「30 面クリアで開く」。cleared＝勝った一番先の面を札が持つ）。
 // v0.13.7: 画面が作り直され、効きの数・効く任務・段の並びは絵と数の升で見せる＝札の 2 行目は強化（今 → 次）とご褒美の条件だけ、使う所は隊だけ、ドックの説明は未配備だけが持つ（使わない文は作らない）。
 import type { GameData } from '../config/game-data';
 import { getRaidRules } from '../config/raid-data';
@@ -23,14 +24,16 @@ import {
   STORE_ALLY_OWNED_JA, STORE_ALLY_OWNED_SUB_JA, STORE_BUY_JA, STORE_EQUIP_JA, STORE_SQUAD_WHERE_JA, STORE_UNEQUIP_JA, STORE_UPGRADE_OWNED_SUB_JA,
 } from '../config/store-layout-config';
 import { STORE_REWARD_ACTION_JA, storeRewardJa, storeRewardProgressJa } from '../config/trophy-config';
-import { STORE_RAID_MAX_JA, storeTrackGotoJa, storeTrackNeedsJa } from '../config/store-raid-config';
+import { STORE_RAID_MAX_JA, storeStageLockedJa, storeStageNeedsJa, storeTrackGotoJa, storeTrackNeedsJa } from '../config/store-raid-config';
 import {
   DOCK_CLASS_JA, DOCK_DEPLOY_JA, DOCK_DEPLOYED_JA, DOCK_NAME_JA, DOCK_OWNED_SUB_JA, DOCK_REFITTED_JA, dockRefitStateJa, dockRefitTitleJa, dockSwitchSubJa, dockSwitchTitleJa,
 } from '../config/store-dock-config';
-import { raidAllyCards, raidAllyLocked, type RaidAlly } from '../core/raid-allies';
+import { raidAllyCards, raidAllyLocked, type RaidAlly, type RaidUpgradeClass } from '../core/raid-allies';
 import { raidDocksOfStore, type RaidDock, type RaidDockClass } from '../core/raid-docks';
+import type { RaidEraId } from '../core/raid-eras';
 import { RAID_TIER_IDS, type RaidTierId } from '../core/raid-refit';
 import type { StoreItem, StoreState } from '../core/store';
+import type { RaidTrackGate } from '../core/raid-upgrade-tracks';
 import { formatPoints, storeCardState, type StoreCardTone } from './store-texts';
 import { storeTrackEntries } from './store-track-entries';
 
@@ -64,18 +67,24 @@ export interface StoreEntry {
   readonly fits: readonly RaidDockClass[];
   /** v0.13.1 IP3-4: 強化の行（艦級の鎖。ほかの札とドックは null） */
   readonly track: StoreTrack | null;
+  /** v0.14.0: 勝った一番先の面（札を組んだ時の値。交換の規則へそのまま渡す） */
+  readonly cleared: number;
 }
 
 /**
  * 強化の行の鎖（v0.13.1 IP3-4）: 艦級・艦級の中の並び（0 特別の強化・1 応急修理・2〜4 追加装備＝v0.13.9）・持っている段・段の数・その艦級へ届いたか・その艦級の艦がいるドック・
- * その艦級へ進むドック（IP3-4b。まだ届いていない時の主ボタン「第 N ドックへ」。進めなければ 0＝core/raid-upgrade-tracks の raidTierPathDock）
+ * その艦級へ進むドック（IP3-4b。まだ届いていない時の主ボタン「第 N ドックへ」。進めなければ 0＝core/raid-upgrade-tracks の raidTierPathDock）。
+ * v0.14.0: cls は魚雷艇 pt も（ドックは空・進むドックは 0＝いつでも開いている）・era は時代・gate は止めている物（'class' 艦級へ届いていない・'stage' unlockStage の面をまだ勝っていない）
  */
 export interface StoreTrack {
-  readonly tier: RaidTierId;
+  readonly cls: RaidUpgradeClass;
+  readonly era: RaidEraId;
   readonly slot: number;
   readonly level: number;
   readonly levels: number;
   readonly open: boolean;
+  readonly gate: RaidTrackGate;
+  readonly unlockStage: number;
   readonly docks: readonly number[];
   readonly via: number;
   /** 今の値と次の段の値の字（言語に依らない。v0.13.9）。買うまで無い働きは now が null・みな持っていれば next が null */
@@ -96,13 +105,13 @@ export interface StoreEntryAction {
   readonly tier?: RaidTierId;
 }
 
-/** タブの札（艇の装備は表の順の 9 品。殴り込みの味方は 隊の次の品 1 枚・強化の行 25 枚・ドック 4 つ＝v0.13.1 IP3-4）。off は保存の off（IP4-1。ドックの出撃する艦） */
-export function storeEntriesOf(data: GameData, tab: StoreTab, owned: readonly string[] = [], off: readonly string[] = []): StoreEntry[] {
+/** タブの札（艇の装備は表の順の 9 品。殴り込みの味方は 隊の次の品 1 枚・強化の行 30 枚・ドック 4 つ＝v0.14.0）。off は保存の off（IP4-1。ドックの出撃する艦）・cleared は勝った一番先の面（渡さなければ 0＝後の時代は開いていない） */
+export function storeEntriesOf(data: GameData, tab: StoreTab, owned: readonly string[] = [], off: readonly string[] = [], cleared = 0): StoreEntry[] {
   if (tab === 'gear') {
     const cat = getStoreCatalogue(data);
     return cat.items.map((it) => ({
       id: it.id, nameJa: it.nameJa, subJa: it.reward ? storeRewardJa(cat.openMissionIds.length) : '', descJa: it.descJa, whereJa: '', price: it.price, item: it, ally: null, requiresNameJa: '', dock: 0, requiresDock: 0,
-      ship: null, alt: null, track: null, fit: null, fits: [],
+      ship: null, alt: null, track: null, fit: null, fits: [], cleared,
     }));
   }
   const allies = getRaidAllyCatalogue(data).allies;
@@ -112,17 +121,17 @@ export function storeEntriesOf(data: GameData, tab: StoreTab, owned: readonly st
     .map((a): StoreEntry => {
       const req = a.requires === null ? undefined : allies.find((x) => x.id === a.requires);
       const reqName = req ? req.nameJa : '';
-      return { id: a.id, nameJa: a.nameJa, subJa: '', descJa: a.descJa, whereJa: STORE_SQUAD_WHERE_JA, price: a.price, item: null, ally: a, requiresNameJa: reqName, dock: 0, requiresDock: 0, ship: null, alt: null, track: null, fit: null, fits: [] };
+      return { id: a.id, nameJa: a.nameJa, subJa: '', descJa: a.descJa, whereJa: STORE_SQUAD_WHERE_JA, price: a.price, item: null, ally: a, requiresNameJa: reqName, dock: 0, requiresDock: 0, ship: null, alt: null, track: null, fit: null, fits: [], cleared };
     });
   const ds = raidDocksOfStore(owned, allies, off);
   const docks = ds.map((d): StoreEntry => {
     const it = dockItemOf(d, owned, allies);
     return {
       id: it.id, nameJa: DOCK_NAME_JA(d.n), subJa: '', descJa: d.ship ? '' : d.item.descJa, whereJa: '', price: it.price, item: null, ally: it, requiresNameJa: d.n > 1 && !d.ship ? DOCK_NAME_JA(d.n - 1) : '', dock: d.n,
-      requiresDock: d.n > 1 && !d.ship ? d.n - 1 : 0, ship: d.ship, alt: d.next[1] ?? null, track: null, fit: d.fit, fits: d.fits,
+      requiresDock: d.n > 1 && !d.ship ? d.n - 1 : 0, ship: d.ship, alt: d.next[1] ?? null, track: null, fit: d.fit, fits: d.fits, cleared,
     };
   });
-  return [...squad, ...storeTrackEntries(data, r, owned, allies, ds), ...docks];
+  return [...squad, ...storeTrackEntries(data, r, owned, allies, ds, cleared), ...docks];
 }
 
 /** ドックの札の品（v0.13.1 S2）: 未配備は駆逐艦の品・配備して次の改装があればその品（重巡は戦艦）・最終段は持っている最終段の改装 */
@@ -142,7 +151,8 @@ export function storeEntryState(s: StoreState, e: StoreEntry, progress: { readon
   if (e.ship !== null && a.kind === 'refit') return { text: dockRefitStateJa(formatPoints(a.price)), tone: storeRefitTone(s, e, a) };
   if (e.track && e.track.level === e.track.levels) return { text: STORE_RAID_MAX_JA, tone: 'max' }; // IP3-4b: みな持っている鎖は金の「最大」
   if (s.owned.includes(a.id)) return { text: e.dock > 0 ? DOCK_DEPLOYED_JA : STORE_ALLY_OWNED_JA, tone: 'on' };
-  if (raidAllyLocked(s.owned, a)) return { text: `${e.requiresNameJa}の後`, tone: 'short' };
+  if (e.track?.gate === 'stage') return { text: storeStageLockedJa(e.track.unlockStage), tone: 'short' }; // v0.14.0: 時代の面をまだ勝っていない
+  if (raidAllyLocked(s.owned, a, e.cleared)) return { text: `${e.requiresNameJa}の後`, tone: 'short' };
   if (e.track && !e.track.open) return { text: `${formatPoints(a.price)} 点`, tone: 'short' }; // v0.13.1 IP3-4b: まだ届いていない艦級は値段を灰で（先の計画が立つ）
   return { text: `${formatPoints(a.price)} 点`, tone: s.points >= a.price ? 'price' : 'poor' }; // 足りない値段（short は「前の品の後」「まだ届いていない」）
 }
@@ -213,10 +223,12 @@ export function storeEntryAction(s: StoreState, e: StoreEntry, progress: { reado
   if (e.dock > 0 && owned) return { title: DOCK_DEPLOYED_JA, sub: DOCK_OWNED_SUB_JA, enabled: false, act: 'none' };
   if (e.ally && owned) return { title: STORE_ALLY_OWNED_JA, sub: e.ally.kind === 'upgrade' ? STORE_UPGRADE_OWNED_SUB_JA : STORE_ALLY_OWNED_SUB_JA, enabled: false, act: 'none' };
   const buy = e.dock > 0 ? DOCK_DEPLOY_JA : STORE_BUY_JA;
-  // v0.13.1 IP3-4b: まだ届いていない艦級の行は、その艦級へ進むドックを選ぶ（押すとそのドックの配備・改装の主ボタン）
-  if (e.track && e.track.via > 0 && (!e.track.open || raidAllyLocked(s.owned, e.ally!))) return { title: storeTrackGotoJa(e.track.via), sub: storeTrackNeedsJa(e.track.tier), enabled: true, act: 'goto', dock: e.track.via };
-  if (e.ally && raidAllyLocked(s.owned, e.ally)) return { title: buy, sub: e.requiresDock > 0 ? `先に${e.requiresNameJa}を配備` : `先に${e.requiresNameJa}を交換`, enabled: false, act: 'none' };
-  if (e.track && !e.track.open) return { title: buy, sub: storeTrackNeedsJa(e.track.tier), enabled: false, act: 'none' }; // v0.13.1 IP3-4: その艦級へ改装すると開く（進めるドックが無い時）
+  if (e.track?.gate === 'stage') return { title: buy, sub: storeStageNeedsJa(e.track.unlockStage), enabled: false, act: 'none' }; // v0.14.0: 面を勝つまで交換できない（ドックへも進まない）
+  // v0.13.1 IP3-4b: まだ届いていない艦級の行は、その艦級へ進むドックを選ぶ（押すとそのドックの配備・改装の主ボタン）。魚雷艇はいつでも開いている
+  const cls = e.track && e.track.cls !== 'pt' ? e.track.cls : null;
+  if (e.track && cls && e.track.via > 0 && (!e.track.open || raidAllyLocked(s.owned, e.ally!, e.cleared))) return { title: storeTrackGotoJa(e.track.via), sub: storeTrackNeedsJa(cls), enabled: true, act: 'goto', dock: e.track.via };
+  if (e.ally && raidAllyLocked(s.owned, e.ally, e.cleared)) return { title: buy, sub: e.requiresDock > 0 ? `先に${e.requiresNameJa}を配備` : `先に${e.requiresNameJa}を交換`, enabled: false, act: 'none' };
+  if (e.track && cls && !e.track.open) return { title: buy, sub: storeTrackNeedsJa(cls), enabled: false, act: 'none' }; // v0.13.1 IP3-4: その艦級へ改装すると開く（進めるドックが無い時）
   const short = e.price - s.points;
   return { title: buy, sub: short > 0 ? `あと ${formatPoints(short)} 点` : `${formatPoints(e.price)} 点`, enabled: short <= 0, act: short <= 0 ? 'buy' : 'none' };
 }
@@ -230,7 +242,7 @@ export function storeEntryBuyable(s: StoreState, e: StoreEntry): boolean {
   if (!a || e.ship === 'bb' || e.ship === 'av') return false;
   if (e.alt && s.points >= e.alt.price) return true;
   if (e.dock > 0 && e.ship !== null && a.kind === 'refit') return s.points >= a.price;
-  if (s.owned.includes(e.id) || raidAllyLocked(s.owned, a) || (e.track && !e.track.open)) return false;
+  if (s.owned.includes(e.id) || raidAllyLocked(s.owned, a, e.cleared) || (e.track && !e.track.open)) return false;
   return s.points >= e.price;
 }
 

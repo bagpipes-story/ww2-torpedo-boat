@@ -28,13 +28,14 @@ export class SmokeScreen {
   private state: SmokeState | null = null;
   private any = false;
 
-  constructor(scene: Phaser.Scene, private readonly params: SmokeParams) {
+  /** pool は Canvas のレンダラーの円の数（煙の玉の数。殴り込みの大型煙幕 Lv2 からは多い＝v0.14.0） */
+  constructor(scene: Phaser.Scene, private readonly params: SmokeParams, pool = SMOKE_POOL_SIZE) {
     const smoke = new SmokeQuads(scene);
     const gaps = new SmokeGaps(scene);
     this.layer = smoke.tex === null || !smokePipeReady() ? null : addSmokeLayer(scene, DEPTH.smoke, (pen) => this.draw(pen, smoke, gaps), () => this.any);
     if (this.layer !== null) return;
     const scale = params.puffRadiusM / SMOKE_PUFF_TEX_RADIUS_UNITS / RENDER_SCALE;
-    for (let i = 0; i < SMOKE_POOL_SIZE; i++) {
+    for (let i = 0; i < pool; i++) {
       this.puffs.push(scene.add.image(0, 0, TEXTURE_KEYS.smokePuff).setScale(scale).setDepth(DEPTH.smoke).setVisible(false));
     }
   }

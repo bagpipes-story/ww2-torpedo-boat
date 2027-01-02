@@ -5,7 +5,7 @@
 //   OUT（結果を JSON に書く）・IN（OUT の , 区切りを順に合わせて ✓/✗ と md5＝面ごとに並べて回す時）・
 //   ROWS（行の id の頭の , 区切り。例 ROWS=S1:auto,S3:envelop）・SET（data/raid.json の値の上書き。点で区切った鍵=値 を , 区切り。配列は番号。例 SET=stages.0.zigzag_deg=30,doctrines.flank.fire_range_m=1200。
 //   頭が hrm: なら hit_rate_model.json＝例 hrm:historical_mode.torpedo_defense.kill_rate_per_s=0.05。較正の探り用＝検査 V-G は通る値だけ）。
-//   GEAR（v0.10.3 U-A10: 帯は raid.json の sim.gear の装備を持った艇で測る＝既定。GEAR=none で装備なし・GEAR=<品の id の , 区切り> でその装備）。
+//   GEAR（v0.10.3 U-A10: 帯は raid.json の sim.gear の魚雷艇の補強を持った艇で測る＝既定。GEAR=none で補強なし・GEAR=<魚雷艇の補強の id の , 区切り> でその補強。例 GEAR=raid_pt_engine_3,raid_pt_hull）。
 //   SETJ（v0.10.3 IP1: 鍵=JSON を ; 区切り＝配列や object をまるごと替える探り用。例 SETJ=stages.1.escorts=[...]）。
 //   FORCES（v0.10.3 IP1: 編成の並び。例 FORCES=4+2,6+2,8+3＝買い足しの進みの表。DOCTRINES=auto などで方針を絞る）。UPS（補強の id の , 区切り。例 UPS=raid_dd_far,raid_dd_repair）。
 // ENDLESS=1（v0.10.4 S3）: 11 面からの曲線（sim.endless の編成・方針・補強。STAGES 既定 10〜18・TABLE=2 で E1〜E3・UPS=none で補強なし）。
@@ -18,7 +18,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gameData, type GameData } from '../src/config/game-data';
 import { raidDataNoAir, validateRaid } from '../src/config/raid-data';
-import { applyRaidGear, applyRaidUpgrades, raidEffectiveGear, raidSimGear, raidUpgradeIds } from '../src/config/raid-loadout';
+import { raidSimGear, raidSortieData, raidUpgradeIds } from '../src/config/raid-loadout';
 import { runRaidNight, type RaidTrial } from '../src/core/raid-sim';
 import { raidCellOf, type RaidCell } from '../src/core/raid-sim-cell';
 import type { RaidSetup } from '../src/core/raid-types';
@@ -73,11 +73,11 @@ function withJsonSets(data: GameData, sets: string | undefined): GameData {
 
 const base = withJsonSets(withSets(gameData, env('SET')), env('SETJ'));
 const gearEnv = env('GEAR');
-const gear = gearEnv === 'none' ? [] : gearEnv ? raidEffectiveGear(base, gearEnv.split(',')) : raidSimGear(base);
+const gear = gearEnv === 'none' ? [] : gearEnv ? raidUpgradeIds(base, gearEnv.split(',')) : raidSimGear(base);
 // v0.10.4 S3: ENDLESS=1 は既定で sim.endless の補強（UPS=none で補強なし）
 const upsEnv = env('UPS') ?? (env('ENDLESS') === '1' ? validateRaid(base).simEndless.upgrades.join(',') : '');
 const ups = upsEnv === 'none' ? [] : raidUpgradeIds(base, upsEnv.split(','));
-const data = applyRaidUpgrades(applyRaidGear(base, gear), ups);
+const data = raidSortieData(base, [...gear, ...ups]);
 const rules = validateRaid(data);
 const setups = new Map<number, RaidSetup>();
 const setupOf = (stage: number, d: GameData = data): RaidSetup => {

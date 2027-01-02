@@ -2,10 +2,12 @@
 // 「殴り込みモード」の「全任務クリア後」・課金の第二弾のパックは v0.12.0。?debug&raidopen は保存を変えずに出す）と、編成の画面の手持ち（core/raid-progress の raidOwnedOf。?debug&raidown の写し）。
 // 規則は core（tests/raid-progress）。ここは ?debug の値を渡すだけ（config/debug-raid は window を読むので tests はここを import しない）。
 // v0.10.2: 手持ちはストアの味方の品の分を足す（core/raid-allies の raidOwnedFromAllies。財布の写し＝?debug&points でも同じ読み）。
-import { DEBUG_RAID_OPEN, DEBUG_RAID_OWN } from '../config/debug-raid';
+// v0.14.0: 持っている補強（魚雷艇と艦級。?debug&ups の写し）もここで読む。
+import { DEBUG_RAID_OPEN, DEBUG_RAID_OWN, DEBUG_RAID_UPS } from '../config/debug-raid';
+import { DEBUG_CUSTOM_ALL } from '../config/game-config';
 import type { GameData } from '../config/game-data';
 import { getRaidAllyCatalogue } from '../config/raid-store-data';
-import { raidOwnedFromAllies } from '../core/raid-allies';
+import { raidOwnedFromAllies, raidUpgradesOwned, type RaidAlly } from '../core/raid-allies';
 import { raidDockTiers } from '../core/raid-docks';
 import type { RaidRules } from '../core/raid-data';
 import { raidOwnedOf, type RaidOwned } from '../core/raid-progress';
@@ -20,6 +22,13 @@ export function raidIsOpen(data: GameData): boolean {
 export function raidOwned(data: GameData, rules: RaidRules): RaidOwned {
   const limits = { squadsStart: rules.player.squadsStart, squadsMax: rules.player.squadsMax, destroyersMax: rules.allies.destroyersMax };
   return raidOwnedOf(rules, DEBUG_RAID_OWN, raidOwnedFromAllies(limits, loadStoreState(data).owned, getRaidAllyCatalogue(data).allies));
+}
+
+/** 持っている補強（鎖ごとに一番上の段 1 つ。いつも出撃の値へ）。?debug&ups=<id>|all は持ち物の代わりの写し（v0.14.0） */
+export function raidUpgradesHeld(data: GameData): RaidAlly[] {
+  const { allies } = getRaidAllyCatalogue(data);
+  const ups = DEBUG_RAID_UPS;
+  return raidUpgradesOwned(ups === null ? loadStoreState(data).owned : ups.includes(DEBUG_CUSTOM_ALL) ? allies.map((a) => a.id) : ups, allies);
 }
 
 /** 編成の画面のドック 1〜n の段の番号（v0.13.1 IP4-1: 出撃する艦の級＝ストアで替えた艦。保存の持ち物と off を 1 回読む） */

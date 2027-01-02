@@ -12,13 +12,19 @@
 // v0.13.9（ユーザーの要望 2026-12-24「また、駆逐艦、軽巡、重巡、戦艦、水上母艦の追加装備を各３つ足してそれぞれ５つの追加装備があるようにしてください」）: 艦級ごとの鎖は 5 本
 //   （特別の強化 → 応急修理 → 追加装備 3 本）。新しい効きの形 15 はどれも 1 つの艦級だけが使う＝(tier, 効きの形) の鍵も、効きの形を鍵にする表もそのまま。
 //   効きの形・艦級ごとの並び・値の向きの表は core/raid-ally-effects（ここから読み直せる）。
-import { RAID_LOWER_IS_BETTER, raidEffectNumber, type RaidAllyEffect } from './raid-ally-effects';
+// v0.14.0（ユーザーの要望「シナリオと殴り込みは別に…殴り込みはまた新しく購入」「魚雷6本は30面クリア後にアンロック」）: 補強の艦級に魚雷艇 pt を足した（cls。友軍艦の段 tier は null のまま＝ドック・改装・艦の記録の側は
+//   pt を見ない。いつも届いている）。補強は時代 era を持ち、鎖は (艦級, 時代, 効きの形) ごと（core/raid-eras）。まだ開いていない面の品は交換できない＝raidAllyGate・raidAllyLocked・purchaseAlly は
+//   勝った一番先の面 cleared（届いた面 − 1）を必ず受け取る（画面の見せ方だけで止めない）。
+import { RAID_LOWER_IS_BETTER, raidEffectNumber, type RaidAllyEffect, type RaidUpgradeClass } from './raid-ally-effects';
+import { raidStageLocked, type RaidEra, type RaidEraId } from './raid-eras';
 import { RAID_FINAL_TIERS, type RaidTierId } from './raid-refit';
 import type { RaidOwned } from './raid-progress';
 import { RAID_END_WIN } from './raid-types';
 import type { PurchaseRefusal, StoreState } from './store';
 
-export { RAID_ALLY_EFFECT_KINDS, RAID_LOWER_IS_BETTER, RAID_TIER_UPGRADE_KINDS, type RaidAllyEffect, type RaidAllyEffectKind, type RaidFittingEffect } from './raid-ally-effects';
+export {
+  RAID_ALLY_EFFECT_KINDS, RAID_CLASS_UPGRADE_KINDS, RAID_LOWER_IS_BETTER, RAID_SECOND_LOWER_IS_BETTER, RAID_TIER_UPGRADE_KINDS, RAID_UPGRADE_CLASSES, type RaidAllyEffect, type RaidAllyEffectKind, type RaidFittingEffect, type RaidUpgradeClass,
+} from './raid-ally-effects';
 
 /** 味方の品の種類: squad は隊（raid.json の player.squads_start に足す）・destroyer は味方の駆逐艦・upgrade は駆逐艦の補強（v0.10.3）・refit はドックの艦の改装（v0.13.1 S2） */
 export type RaidAllyKind = 'squad' | 'destroyer' | 'upgrade' | 'refit';
@@ -42,9 +48,14 @@ export interface RaidAlly {
   readonly shortJa: string;
   /** 補強の効き（v0.10.3。隊と駆逐艦は null） */
   readonly effect: RaidAllyEffect | null;
-  /** 改装（v0.13.1 S2）のドックの番号（1 から）と段。補強（v0.13.1 IP3）は効く艦級の段・dock 0。隊と駆逐艦は 0 と null */
+  /** 改装（v0.13.1 S2）のドックの番号（1 から）と段。補強（v0.13.1 IP3）は効く艦級の段・dock 0。隊と駆逐艦と魚雷艇の補強（v0.14.0）は 0 と null */
   readonly dock: number;
   readonly tier: RaidTierId | null;
+  /** 補強の効く艦級（v0.14.0。友軍艦の補強は tier と同じ・魚雷艇は pt）。補強でなければ null */
+  readonly cls: RaidUpgradeClass | null;
+  /** 補強の時代（v0.14.0。data の era。無ければ base。補強でなければ base）と、この面を勝つまで交換できない面（その時代の unlock_stage。基本は 0） */
+  readonly era: RaidEraId;
+  readonly unlockStage: number;
 }
 
 /** 殴り込みの夜の点（data/store.json の raid_points。倍率の前の 1 つあたり） */
@@ -57,6 +68,8 @@ export interface RaidPointsRule {
 export interface RaidAllyCatalogue {
   /** 表の順（ストアの格子の順） */
   readonly allies: readonly RaidAlly[];
+  /** 時代の表（core/raid-eras の順。v0.14.0） */
+  readonly eras: readonly RaidEra[];
   readonly points: RaidPointsRule;
 }
 
@@ -80,14 +93,15 @@ export function raidOwnedFromAllies(
 }
 
 /**
- * 補強の段の鎖（v0.13.0 IP1）: 艦級と効きの形ごと（v0.13.1 IP3）に表の順で並べる（鎖の並びは (艦級, 効きの形) が表に初めて出る順）。
+ * 補強の段の鎖（v0.13.0 IP1）: 艦級・時代・効きの形ごと（v0.13.1 IP3・v0.14.0）に表の順で並べる（鎖の並びは (艦級, 時代, 効きの形) が表に初めて出る順）。
+ * 時代を鍵に入れる＝同じ効きの後の時代の品が、基本の鎖の一番上の段に成り代わらない（別の鎖として両方が効く。当てる順は時代の順）。
  * 確保は呼ぶ時だけ（検査・ストアの画面の create・編成の画面の create）
  */
 export function raidUpgradeChains(allies: readonly RaidAlly[]): RaidAlly[][] {
   const out: RaidAlly[][] = [];
   for (const a of allies) {
     if (a.kind !== 'upgrade' || !a.effect) continue;
-    const chain = out.find((c) => c[0]!.tier === a.tier && c[0]!.effect!.kind === a.effect!.kind);
+    const chain = out.find((c) => c[0]!.cls === a.cls && c[0]!.era === a.era && c[0]!.effect!.kind === a.effect!.kind);
     if (chain) chain.push(a);
     else out.push([a]);
   }
@@ -158,28 +172,43 @@ export function raidTierReached(owned: readonly string[], allies: readonly RaidA
   return false;
 }
 
-/**
- * 前の品をまだ持っていない（交換できない）。v0.13.1 S2: 最終段は同じドックのもう一方を持っていても交換できない（allies を渡した時だけ見る）。
- * v0.13.1 IP3: 艦級の補強の Lv1（前の品が null）はその艦級へまだ届いていなければ交換できない（allies を渡した時だけ見る）
- */
-export function raidAllyLocked(owned: readonly string[], a: RaidAlly, allies?: readonly RaidAlly[]): boolean {
-  if (a.requires !== null && !owned.includes(a.requires)) return true;
-  if (allies === undefined) return false;
-  if (a.kind === 'upgrade' && a.requires === null && a.tier !== null && !raidTierReached(owned, allies, a.tier)) return true;
-  const rival = raidRefitRival(a, allies);
-  return rival !== undefined && owned.includes(rival.id);
+/** 強化の艦級へ届いた（v0.14.0）: 魚雷艇はいつも（第 1 隊は初めから持っている）・友軍艦は上の raidTierReached */
+export function raidClassReached(owned: readonly string[], allies: readonly RaidAlly[], cls: RaidUpgradeClass): boolean {
+  return cls === 'pt' || raidTierReached(owned, allies, cls);
 }
 
-export type RaidAllyRefusal = PurchaseRefusal | 'locked';
+/** 点のほかに交換を止めている物: 時代の面をまだ勝っていない・前の品を持っていない・その艦級へ届いていない・同じドックのもう一方の最終段を持っている */
+export type RaidAllyGate = 'stage' | 'requires' | 'class' | 'rival';
 
 /**
- * 交換: 表にある・まだ持っていない・前の品を持っている・点が足りる品だけ。成り立てば点を引いて持ち物に足す（off は触らない＝装着の入り切りは無い）。
+ * 交換を止めている物（無ければ null＝あとは点だけ）。cleared は勝った一番先の面（届いた面 − 1＝core/raid-eras の raidClearedStage。v0.14.0 から必ず渡す）。
+ * v0.13.1 S2: 最終段は同じドックのもう一方を持っていても交換できない・v0.13.1 IP3: 補強の Lv1（前の品が null）はその艦級へまだ届いていなければ交換できない（どちらも allies を渡した時だけ見る）
+ */
+export function raidAllyGate(owned: readonly string[], a: RaidAlly, cleared: number, allies?: readonly RaidAlly[]): RaidAllyGate | null {
+  if (raidStageLocked(a.unlockStage, cleared)) return 'stage';
+  if (a.requires !== null && !owned.includes(a.requires)) return 'requires';
+  if (allies === undefined) return null;
+  if (a.kind === 'upgrade' && a.requires === null && a.cls !== null && !raidClassReached(owned, allies, a.cls)) return 'class';
+  const rival = raidRefitRival(a, allies);
+  return rival !== undefined && owned.includes(rival.id) ? 'rival' : null;
+}
+/** 点があっても交換できない（raidAllyGate の有る無しだけ） */
+export function raidAllyLocked(owned: readonly string[], a: RaidAlly, cleared: number, allies?: readonly RaidAlly[]): boolean {
+  return raidAllyGate(owned, a, cleared, allies) !== null;
+}
+
+/** 交換できないわけ（stage はまだ開いていない面の品。v0.14.0） */
+export type RaidAllyRefusal = PurchaseRefusal | 'locked' | 'stage';
+
+/**
+ * 交換: 表にある・まだ持っていない・面が開いている（cleared 面まで勝った）・前の品を持っている・点が足りる品だけ。成り立てば点を引いて持ち物に足す（off は触らない＝装着の入り切りは無い）。
  * 新しい物を返す（s は変えない。点を引くのと持ち物に足すのは systems/store-storage が 1 回の setItem で書く）
  */
-export function purchaseAlly(s: StoreState, a: RaidAlly | undefined, allies?: readonly RaidAlly[]): { ok: true; state: StoreState } | { ok: false; reason: RaidAllyRefusal } {
+export function purchaseAlly(s: StoreState, a: RaidAlly | undefined, cleared: number, allies?: readonly RaidAlly[]): { ok: true; state: StoreState } | { ok: false; reason: RaidAllyRefusal } {
   if (!a) return { ok: false, reason: 'unknown' };
   if (s.owned.includes(a.id)) return { ok: false, reason: 'owned' };
-  if (raidAllyLocked(s.owned, a, allies)) return { ok: false, reason: 'locked' };
+  const gate = raidAllyGate(s.owned, a, cleared, allies);
+  if (gate !== null) return { ok: false, reason: gate === 'stage' ? 'stage' : 'locked' };
   if (s.points < a.price) return { ok: false, reason: 'short' };
   return { ok: true, state: { ...s, points: s.points - a.price, owned: [...s.owned, a.id], off: s.off.slice() } };
 }

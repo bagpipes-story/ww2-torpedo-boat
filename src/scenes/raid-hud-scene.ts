@@ -18,9 +18,7 @@ import type { PauseControl } from '../systems/pause-control';
 import { PinchZoom } from '../systems/pinch-zoom';
 import { seaViewOf } from '../systems/sea-watch';
 import { RAID_REQ_MENU, RAID_REQ_NEXT, RAID_REQ_RETRY, type RaidBattle } from '../systems/raid-battle';
-import { isRaidStart } from '../systems/raid-start';
 import { BattleHud } from '../ui/battle-hud';
-import { CARD_BADGE_CUSTOM } from '../ui/boat-card';
 import { DebugHud } from '../ui/debug-hud';
 import { writeRaidView } from '../ui/hud-view-raid';
 import { RaidEndCamera } from '../ui/raid-end-camera';
@@ -64,8 +62,7 @@ export class RaidHudScene extends Phaser.Scene {
     super(SCENE_KEYS.raidHud);
   }
 
-  /** start は scenes/raid-scene が launch に渡す出撃の値（v0.10.3: 艇の装備が効く夜は左上に「［カスタム］」＝任務の HUD と同じ所と色） */
-  create(start?: unknown): void {
+  create(): void {
     this.cameras.main.setZoom(RENDER_SCALE).centerOn(GAME_WIDTH / 2, GAME_HEIGHT / 2);
     const data = getGameData(this.registry, REGISTRY_KEY_DATA);
     const input = this.registry.get(REGISTRY_KEY_INPUT) as InputState;
@@ -89,7 +86,6 @@ export class RaidHudScene extends Phaser.Scene {
       worldKey: SCENE_KEYS.raid,
       quit: { ja: pick(RAID_PAUSE_QUIT_JA, PAUSE_EN.raidQuit), subJa: pick(RAID_PAUSE_QUIT_SUB_JA, PAUSE_EN.raidQuitSub), noteJa: pick(RAID_PAUSE_NOTE_JA, PAUSE_EN.raidNote), scene: SCENE_KEYS.raidMenu },
     });
-    if (isRaidStart(start) && start.gear.length > 0) this.hud.card.badge = CARD_BADGE_CUSTOM;
     const intro = isEn() ? raidIntroEn(sg.n, raidStageNameEn(b.w.setup.rules, sg.n), b.w.doctrine, b.w.autoPick) : raidIntroJa(sg.n, this.stageNameJa, b.w.doctrine, b.w.autoPick);
     this.desk = new RaidDesk(b.events, (i) => this.onScreen(i), intro);
     this.hud.sea.beginNews(b.strikes.t);

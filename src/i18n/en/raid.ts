@@ -104,6 +104,9 @@ export const RAID_EVENT_EN = {
   sonar: (n: number): string => `Destroyer ${n} hears a torpedo and turns`,
   star: 'Light cruiser lights the enemy: star shell',
   flagCall: 'Black Cat lights the flagship — attack now',
+  /** v0.14.0: 魚雷艇のロケット弾 */
+  rocket: 'Rockets away — at the nearest escort',
+  hushed: (noun: string): string => `Rocket hit — escort ${noun} goes dark and silent`,
   doctrineSet: (name: string): string => `Doctrine now ${name} (for squads not yet attacking)`,
   dawnRush: 'Dawn is near: waiting squads attack',
   airLaunch: 'Enemy floatplanes launched (hunting wakes)',
@@ -142,12 +145,13 @@ export const RAID_END_EN = {
     byShips > 0 // v0.13.9: 重巡の VT 信管が落とした夜（日本語と同じく短い形＝板の幅へ 0.8 倍まで縮めて収まる）
       ? `Planes: ${count(flares, 'flare')}${SEP}${count(bombs, 'bomb')} (${hits} hit)${SEP}downed ${downed} (ships ${byShips})`
       : `Floatplanes: ${count(flares, 'flare')}${SEP}${count(bombs, 'bomb')} (${hits} hit)${SEP}${downed} shot down`,
-  /** v0.13.9: 友軍艦の追加装備が働いた数（0 でない物だけ。どれも 0 なら ''） */
-  gear: (turns: number, stars: number, calls: number): string => {
+  /** v0.13.9: 友軍艦の追加装備と v0.14.0 の魚雷艇のロケット弾が働いた数（0 でない物だけ。どれも 0 なら ''） */
+  gear: (turns: number, stars: number, calls: number, rockets = 0): string => {
     const parts: string[] = [];
     if (turns > 0) parts.push(count(turns, 'evasive turn'));
     if (stars > 0) parts.push(count(stars, 'star shell'));
     if (calls > 0) parts.push(`flagship lit ${calls}×`);
+    if (rockets > 0) parts.push(count(rockets, 'rocket salvo'));
     return parts.length > 0 ? `Gear: ${parts.join(SEP)}` : '';
   },
   tail: (stage: string, doctrine: string, clock: string): string => `${stage}${SEP}${doctrine}${SEP}${clock}`,
@@ -187,7 +191,7 @@ export const RAID_MENU_EN = {
   stat: { hits: 'Hits to sink', escorts: 'Escorts', speed: 'Speed', dawn: 'Dawn in' } as const,
   threat: { dawn: 'Dawn is close', radar: 'Enemy radar', planes: (n: number): string => count(n, 'enemy seaplane') } as const,
   /** 魚雷艇と友軍艦の見出し */
-  squads: (n: number, boats: number, owned: number): string => `${count(n, 'PT squad')} (${boats} boats)${n < owned ? `${SEP}owned ${owned}` : ''}`,
+  squads: (n: number, boats: number, owned: number, upgrades = 0): string => `${count(n, 'PT squad')} (${boats} boats)${n < owned ? `${SEP}owned ${owned}` : ''}${upgrades > 0 ? `${SEP}${count(upgrades, 'upgrade')}` : ''}`,
   ships: (n: number, owned: number, upgrades: string): string => (owned === 0 ? 'Allied ships: none based yet' : `${count(n, 'allied ship')}${n < owned ? `${SEP}owned ${owned}` : ''}${upgrades}`),
   upgrades: (names: readonly string[], more: number): string => (names.length > 0 ? `${SEP}${names.join(', ')}${more > 0 ? ` +${more}` : ''}` : more > 0 ? `${SEP}${count(more, 'upgrade')}` : ''),
   /** v0.13.1 S1: ドックの札の題（艦の級の記号）・まだのドック */

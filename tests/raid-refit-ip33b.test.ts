@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { gameData, type GameData } from '../src/config/game-data';
 import { getRaidRules } from '../src/config/raid-data';
-import { applyRaidUpgrades } from '../src/config/raid-loadout';
+import { raidSortieData } from '../src/config/raid-loadout';
 import { getRaidAllyCatalogue } from '../src/config/raid-store-data';
 import { raidAllyDamageShip } from '../src/core/raid-ally';
 import { raidNightCountsOf, raidNightScore } from '../src/core/raid-allies';
@@ -102,26 +102,26 @@ describe('U-A25: 水上機母艦の応急修理は九三式にも耐える', () 
     lvIds('raid_av_repair', 5).forEach((id, k) => {
       const e = ALLIES.find((a) => a.id === id)!.effect!;
       expect(e.kind === 'ally_hull_factor' && e.torpedoHitsToSink, id).toBe(want[k]);
-      expect(getRaidRules(applyRaidUpgrades(gameData, [id])).allies.refits.av.torpedoHitsToSink, id).toBe(want[k]);
+      expect(getRaidRules(raidSortieData(gameData, [id])).allies.refits.av.torpedoHitsToSink, id).toBe(want[k]);
     });
-    expect(getRaidRules(applyRaidUpgrades(gameData, lvIds('raid_av_repair', 5))).allies.refits.av.torpedoHitsToSink).toBe(4); // 一番上の段
+    expect(getRaidRules(raidSortieData(gameData, lvIds('raid_av_repair', 5))).allies.refits.av.torpedoHitsToSink).toBe(4); // 一番上の段
     expect(getRaidRules(gameData).allies.refits.av.torpedoHitsToSink).toBe(2);
     for (const t of ['cl', 'ca', 'bb', 'dd'] as const) {
       for (const a of ALLIES.filter((x) => x.tier === t && x.effect?.kind === 'ally_hull_factor')) expect(a.effect!.kind === 'ally_hull_factor' && a.effect!.torpedoHitsToSink, a.id).toBeUndefined();
     }
     // 本数が今と同じ段（Lv1・2）なら raid.json は同じ物（船体だけ替わる）
-    expect(applyRaidUpgrades(gameData, ['raid_av_repair_2']).raid).toBe(gameData.raid);
-    expect(applyRaidUpgrades(gameData, ['raid_av_repair_3']).raid).not.toBe(gameData.raid);
+    expect(raidSortieData(gameData, ['raid_av_repair_2']).raid).toBe(gameData.raid);
+    expect(raidSortieData(gameData, ['raid_av_repair_3']).raid).not.toBe(gameData.raid);
     // 軽巡・重巡・戦艦の Lv5 は段の本数を替えない
-    const r5 = getRaidRules(applyRaidUpgrades(gameData, ['raid_cl_repair_5', 'raid_ca_repair_5', 'raid_bb_repair_5'])).allies.refits;
+    const r5 = getRaidRules(raidSortieData(gameData, ['raid_cl_repair_5', 'raid_ca_repair_5', 'raid_bb_repair_5'])).allies.refits;
     expect([r5.cl.torpedoHitsToSink, r5.ca.torpedoHitsToSink, r5.bb.torpedoHitsToSink]).toEqual([2, 2, 3]);
   });
 
   it('世界: 応急修理 Lv5 の母艦は九三式 3 本に耐えて 4 本目で沈む（Lv3 は 3 本目・補強なしと Lv2 は 2 本目）', () => {
-    const lv5 = tenderAfter(applyRaidUpgrades(gameData, ['raid_av_repair_5']), 4);
+    const lv5 = tenderAfter(raidSortieData(gameData, ['raid_av_repair_5']), 4);
     expect(lv5).toEqual({ afloat: [true, true, true, false], need: 4 });
-    expect(tenderAfter(applyRaidUpgrades(gameData, ['raid_av_repair_3']), 3)).toEqual({ afloat: [true, true, false], need: 3 });
-    expect(tenderAfter(applyRaidUpgrades(gameData, ['raid_av_repair_2']), 2)).toEqual({ afloat: [true, false], need: 2 });
+    expect(tenderAfter(raidSortieData(gameData, ['raid_av_repair_3']), 3)).toEqual({ afloat: [true, true, false], need: 3 });
+    expect(tenderAfter(raidSortieData(gameData, ['raid_av_repair_2']), 2)).toEqual({ afloat: [true, false], need: 2 });
     expect(tenderAfter(gameData, 2)).toEqual({ afloat: [true, false], need: 2 });
   });
 

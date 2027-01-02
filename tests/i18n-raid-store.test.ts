@@ -8,20 +8,18 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
 import { getRaidRules } from '../src/config/raid-data';
 import { RAID_END_ICON_W, RAID_END_UI } from '../src/config/raid-end-config';
-import {
-  RAID_MENU_LOADOUT_PX, RAID_MENU_LOADOUT_SUB_MAX_PX, RAID_MENU_LOADOUT_SUB_PX, RAID_MENU_LOADOUT_W, RAID_MENU_META_JA, RAID_MENU_SHIPS_JA, RAID_MENU_SQUADS_JA, RAID_MENU_THREAT_JA,
-} from '../src/config/raid-menu-config';
+import { RAID_MENU_META_JA, RAID_MENU_SHIPS_JA, RAID_MENU_SQUADS_JA, RAID_MENU_THREAT_JA } from '../src/config/raid-menu-config';
 import { getRaidAllyCatalogue } from '../src/config/raid-store-data';
 import { getStoreCatalogue } from '../src/config/store-data';
 import { STAGE_ACTION, stageActionRect } from '../src/config/store-stage-config';
 import { RAID_DOCTRINE_AUTO, RAID_DOCTRINE_IDS, raidStageNameJa } from '../src/core/raid-data';
-import { RAID_EV_DOCTRINE, RAID_EV_DOCTRINE_SET, RAID_EV_FLAG_CALL, RAID_SHIP_CLASS_IDS } from '../src/core/raid-events';
+import { RAID_EV_DOCTRINE, RAID_EV_DOCTRINE_SET, RAID_EV_HUSHED, RAID_SHIP_CLASS_IDS } from '../src/core/raid-events';
 import type { RaidEndNote } from '../src/core/raid-progress';
 import type { RaidStoreNote } from '../src/core/raid-allies';
 import { RAID_END_DAWN, RAID_END_NONE, RAID_END_SPENT, RAID_END_WIN, RAID_END_WIPED } from '../src/core/raid-types';
 import { emptyStoreState, type StoreState } from '../src/core/store';
 import { SeededRng } from '../src/core/rng';
-import { DOCK_EN, LOADOUT_EN, RAID_ALLY_EN, STORE_DESC_EN, STORE_EN, STORE_NAME_EN, STORE_SHORT_EN } from '../src/i18n/en/store';
+import { DOCK_EN, RAID_ALLY_EN, STORE_DESC_EN, STORE_EN, STORE_NAME_EN, STORE_SHORT_EN } from '../src/i18n/en/store';
 import * as RAID from '../src/i18n/en/raid';
 import * as STORE from '../src/i18n/en/store';
 import { setLang } from '../src/i18n/lang';
@@ -37,7 +35,7 @@ import { raidEscortsEn } from '../src/ui/raid-menu-texts-en';
 import { storeAllyHintJa, storeEntriesOf, storeEntryAction, storeEntryState, storeRefitAction, type StoreEntry } from '../src/ui/store-entries';
 import { storeAllyHintEn, storeDockSwitchActionEn, storeEntriesOfEn, storeEntryActionEn, storeEntryStateEn, storeRefitActionEn } from '../src/ui/store-entries-en';
 import { storeDockSwitchAction } from '../src/ui/store-entries';
-import { loadoutSubEn, walletJa } from '../src/ui/store-texts';
+import { walletJa } from '../src/ui/store-texts';
 import { walletEn } from '../src/ui/store-texts-en';
 import { textWidthPx } from './pt-ui-kit';
 import { RAID_RULES, RAID_SETUP, raidWorld } from './raid-kit';
@@ -108,7 +106,7 @@ describe('殴り込みの戦闘の HUD の文（英語）', () => {
   });
   it('3 行目の出来事: どの種類も日本語と同じく出る（空なら空）・同じ数の並び・幅の内（調子は同じ関数）', () => {
     let n = 0;
-    for (let kind = 0; kind <= RAID_EV_FLAG_CALL + 2; kind++) {
+    for (let kind = 0; kind <= RAID_EV_HUSHED + 2; kind++) {
       for (let a = -1; a <= 12; a++) {
         for (const b of [0, 1, 2, 3, 4, 7, 12]) {
           if ((kind === RAID_EV_DOCTRINE || kind === RAID_EV_DOCTRINE_SET) && (a < 0 || a >= RAID_DOCTRINE_IDS.length)) continue; // 方針の番号の外（世界は出さない）
@@ -128,7 +126,7 @@ describe('殴り込みの戦闘の HUD の文（英語）', () => {
     }
     expect(n).toBeGreaterThan(1500);
     expect(RAID.RAID_ESCORT_NOUN_EN.length).toBe(RAID_SHIP_CLASS_IDS.length);
-    expect(raidEventEn(RAID_EV_FLAG_CALL + 1, 0, 0)).toBe('');
+    expect(raidEventEn(RAID_EV_HUSHED + 1, 0, 0)).toBe('');
     expect(RAID_TONE_INFO).toBe(0);
   });
 });
@@ -237,7 +235,7 @@ describe('殴り込みの編成の画面（英語。置き方と字の収まり�
     expect(digits(E.planes(6))).toEqual(digits(J.planes(6)));
     expect(E.planes(1)).toBe('1 enemy seaplane');
   });
-  it('全体方針の説明（日本語と同じ数）・隊と友軍艦の見出し・「装備」の 2 行目', () => {
+  it('全体方針の説明（日本語と同じ数）・隊と友軍艦の見出し（v0.14.0: 隊の見出しに艇の補強の数）', () => {
     expect(RAID.RAID_DOCTRINE_DESC_EN.length).toBe(RAID_DOCTRINE_IDS.length);
     RAID_DOCTRINE_DESC_JA.forEach((ja, i) => {
       const en = RAID.RAID_DOCTRINE_DESC_EN[i]!;
@@ -245,21 +243,17 @@ describe('殴り込みの編成の画面（英語。置き方と字の収まり�
       expect(sortedDigits(en), `${ja} ⇔ ${en}`).toEqual(sortedDigits(ja));
     });
     for (let s = 1; s <= 8; s++)
-      for (const own of [s, 8]) {
-        const en = RAID.RAID_MENU_EN.squads(s, 3 * s, own);
-        clean(en);
-        expect(digits(en)).toEqual(digits(RAID_MENU_SQUADS_JA(s, 3 * s, own)));
-      }
+      for (const own of [s, 8])
+        for (const ups of [0, 1, 5]) {
+          const en = RAID.RAID_MENU_EN.squads(s, 3 * s, own, ups);
+          clean(en);
+          expect(digits(en)).toEqual(digits(RAID_MENU_SQUADS_JA(s, 3 * s, own, ups)));
+        }
     for (let d = 0; d <= RAID_RULES_EN_DDMAX; d++) {
       const en = RAID.RAID_MENU_EN.ships(d, RAID_RULES_EN_DDMAX, '');
       clean(en);
       expect(digits(en)).toEqual(digits(RAID_MENU_SHIPS_JA(d, RAID_RULES_EN_DDMAX, '')));
     }
-    // 「装備: カスタム」の 2 行目（殴り込みで効く 3 品の短い名。入り切らなければ +N）とデフォルトの 2 行目
-    const inner = RAID_MENU_LOADOUT_W - 2 * 12;
-    const sub = loadoutSubEn(['engine_tuned', 'smoke_large', 'torp_mk13'].map((id) => STORE_SHORT_EN[id]!), RAID_MENU_LOADOUT_SUB_MAX_PX, RAID_MENU_LOADOUT_SUB_PX);
-    for (const t of [LOADOUT_EN.defaultSub, sub]) expect(fitPx(t, RAID_MENU_LOADOUT_SUB_PX, inner), t).toBeGreaterThanOrEqual(16);
-    for (const t of [LOADOUT_EN.customTitle, LOADOUT_EN.defaultTitle]) expect(textWidthPx(t, RAID_MENU_LOADOUT_PX)).toBeLessThanOrEqual(inner);
   });
 });
 
@@ -425,7 +419,7 @@ describe('英語の表（i18n/en/raid・store）と呼ぶ側', () => {
     expect(src('systems/raid-flag-label.ts')).toContain('pick(RAID_FLAG_LABEL_JA, RAID_MARK_EN.flagship)');
     // v0.13.7: ストアの画面の言語の選びは ui/store-scene-parts（札・主ボタン・確かめの文）と ui/store-raid-parts（ドックの状態）に集めた
     const store = src('ui/store-scene-parts.ts');
-    expect(store).toContain('return isEn() ? storeEntriesOfEn(data, tab, s.owned, s.off) : storeEntriesOf(data, tab, s.owned, s.off);');
+    expect(store).toContain('return isEn() ? storeEntriesOfEn(data, tab, s.owned, s.off, cleared) : storeEntriesOf(data, tab, s.owned, s.off, cleared);');
     expect(store).toContain('t !== null ? storeDockSwitchActionEn(e, t) : alt ? storeRefitActionEn(s, alt) : storeEntryActionEn(s, e, progress)');
     expect(store).toContain('t !== null ? storeDockSwitchAction(e, t) : alt ? storeRefitAction(s, alt) : storeEntryAction(s, e, progress)');
     expect(src('ui/store-raid-parts.ts')).toContain('const st = isEn() ? storeEntryStateEn(s, e, NONE) : storeEntryState(s, e, NONE);');

@@ -18,6 +18,8 @@ export interface NextEntry {
   readonly ship: string | null;
   readonly alt: { readonly price: number } | null;
   readonly track: { readonly open: boolean; readonly level: number; readonly levels: number } | null;
+  /** 勝った一番先の面（v0.14.0。札を組んだ時の値＝まだ開いていない面の品は交換できない） */
+  readonly cleared: number;
 }
 type Purse = Pick<StoreState, 'points' | 'owned'>;
 
@@ -58,7 +60,7 @@ export function raidShortfall(s: Purse, e: NextEntry): number | null {
   if (!a || e.ship === 'bb' || e.ship === 'av') return null;
   if (e.track && (!e.track.open || e.track.level === e.track.levels)) return null;
   const refit = e.dock > 0 && e.ship !== null;
-  if (!refit && (s.owned.includes(a.id) || raidAllyLocked(s.owned, a))) return null;
+  if (!refit && (s.owned.includes(a.id) || raidAllyLocked(s.owned, a, e.cleared))) return null;
   return Math.max(0, Math.min(e.price, e.alt?.price ?? e.price) - s.points);
 }
 

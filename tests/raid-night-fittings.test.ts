@@ -9,7 +9,7 @@ import {
   RAID_CALL_TINT, RAID_CAT_BOMB_REF_DAMAGE, RAID_SONAR_RINGS_PER_SHIP, RAID_SONAR_RING_LAG_S, RAID_SONAR_RING_S, RAID_STAR_TINT, RAID_VT_PUFFS_PER_PLANE, RAID_VT_PUFF_GAP_S, raidCatBombSize, raidFlashScale, raidWarheadSize,
 } from '../src/config/raid-art-config';
 import { RAID_SONAR_EVENT_GAP_S, RAID_STAR_EVENT_AFTER_S } from '../src/config/raid-hud-config';
-import { applyRaidUpgrades } from '../src/config/raid-loadout';
+import { raidSortieData } from '../src/config/raid-loadout';
 import {
   RAID_EV_FLAG_CALL, RAID_EV_FLAG_HIT, RAID_EV_SONAR, RAID_EV_STAR, createRaidEventLog, raidEventIndex, type RaidEventLog,
 } from '../src/core/raid-events';
@@ -26,7 +26,7 @@ const TIERS = { dd: RAID_TIER_DD, cl: RAID_TIER_CL, ca: RAID_TIER_CA, bb: RAID_T
 function night(ups: readonly string[], stage: number, tiers: readonly number[], seed = 1): { w: RaidWorld; fx: RaidFxBridge; log: RaidEventLog } {
   const log = createRaidEventLog(64);
   const fx = new RaidFxBridge(log, 2);
-  const w = createRaidWorld(buildRaidSetup(applyRaidUpgrades(gameData, ups), stage), raidForceOf(2, tiers.length, 'auto', tiers.map((_, i) => i + 1), tiers), seed, fx);
+  const w = createRaidWorld(buildRaidSetup(raidSortieData(gameData, ups), stage), raidForceOf(2, tiers.length, 'auto', tiers.map((_, i) => i + 1), tiers), seed, fx);
   fx.w = w;
   if (w.air !== null) w.air.fx = fx;
   return { w, fx, log };

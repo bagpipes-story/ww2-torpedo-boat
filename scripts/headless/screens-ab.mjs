@@ -25,7 +25,7 @@
 //   pause/<us_01|jp_03|us_07|raid1>  一時停止（任務の 3 つは Hud の pause.open、殴り込みは RaidHud の pause.open＝全体方針の段の 5 つを 1 回ずつ）→ 音・曲 → 再開。
 //   store/<gear|ally|poor>  ストア: 艇の装備の 9 枚を 1 枚ずつ選ぶ・交換（2 回押し・3 秒で戻る）・外す・装着・殴り込みのタブ（&raidopen）の札と交換・点が 0 の店。
 //   raidmenu/<own1|own83>  編成の画面（届いた面 18 の localStorage の写し・&raidown=1,0 と 8,3＋ストア）: 全体方針を 1 回ずつ・▶ で 10 面と 18 面・◀・隊と駆逐艦の矢印・
-//                「味方を足す」→ ストアで機関の整備を交換 →「装備: カスタム／デフォルト」→「← タイトルへ」。
+//                「味方を足す」→ ストアで機関の整備を交換（任務の装備＝編成の画面は変わらない。v0.14.0）→「← タイトルへ」。
 //   raid/<s1|s10|s18>  殴り込みの戦闘（&raid=1・&raid=10&raidforce=8,3・&raid=18&raidforce=8,3&custom=all）: Raid（世界の札＝旗艦の札など）と RaidHud（端の印・上の行・パネル）を
 //                1 秒ごとに 60 秒、続けて夜明け（w.nowS を面の durationS の直前へ＝poke raidDawn）で夜を終え、夜の終わりの板（決着から 2.5 秒）を比べる。
 //   raid/<win|winmag|spent|wiped>  夜明けのほかの決着の板（2 秒の後に決着の歩: 旗艦を沈み始めに＝勝利と次の面が開いた行・ストアの行／同じに弾薬庫の誘爆の題（18 面）／
@@ -677,12 +677,6 @@ function buildCases() {
       tap('Store', { field: 'back' }),
       run(SETTLE),
       cap('menu-gear'),
-      tap('RaidMenu', { field: 'loadoutBtn' }),
-      run(2),
-      cap('menu-gear-default'),
-      tap('RaidMenu', { field: 'loadoutBtn' }),
-      run(2),
-      cap('menu-gear-custom'),
       tap('RaidMenu', { text: '← タイトルへ' }),
       run(SETTLE),
       cap('back-title'),

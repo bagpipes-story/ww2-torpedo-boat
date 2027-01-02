@@ -1,6 +1,15 @@
 // 殴り込みの味方の補強の効きの形（core/raid-allies から分けた。v0.13.9）: 形ごとの値の型・艦級ごとの 5 本の鎖の並び・値の向き（小さいほど強い形）・段を比べる数。
 // 読むのは core/raid-allies（ここの物を読み直せるように出している）と検査（config/raid-store-data）・当て方（config/raid-class-upgrades）・ストアの画面。Phaser 非依存・乱数なし。
-import type { RaidTierId } from './raid-refit';
+// v0.14.0: 魚雷艇の補強 5 形（core/raid-boat-effects）と、強化の艦級 RaidUpgradeClass（魚雷艇 pt ＋ 友軍艦の 5 つの段）。
+import { RAID_BOAT_UPGRADE_KINDS, isRaidBoatEffect, raidBoatEffectNumber, type RaidBoatEffect } from './raid-boat-effects';
+import { RAID_TIER_IDS, type RaidTierId } from './raid-refit';
+
+/**
+ * 強化の艦級（v0.14.0）: 魚雷艇 pt か、友軍艦の段。pt は段ではない（ドックに入らない・改装の道に無い・世界の RAID_TIER_* の番号を持たない）＝RAID_TIER_IDS には足さない。
+ * 並びは友軍艦の 5 つの後に pt（前の版の画面の選びの番号〔ui/store-path-model の packRaidView〕がそのまま読める）
+ */
+export type RaidUpgradeClass = 'pt' | RaidTierId;
+export const RAID_UPGRADE_CLASSES: readonly RaidUpgradeClass[] = [...RAID_TIER_IDS, 'pt'];
 
 /**
  * 補強の効き（v0.10.3）: ally_torpedo_range＝味方の駆逐艦が撃つ距離（raid.json の allies.torpedo_range_m を替える）・ally_hull_factor＝味方の艦級の船体
@@ -20,7 +29,8 @@ export type RaidAllyEffect =
   | { readonly kind: 'ally_hull_factor'; readonly factor: number; readonly torpedoHitsToSink?: number }
   | { readonly kind: 'ally_gun_rate' | 'ally_gun_damage' | 'ally_gun_dispersion'; readonly gunId: string; readonly factor: number }
   | { readonly kind: 'ally_black_cats'; readonly count: number }
-  | RaidFittingEffect;
+  | RaidFittingEffect
+  | RaidBoatEffect;
 /** v0.13.9 の追加装備の効き（上の表の 15 形） */
 export type RaidFittingEffect =
   | { readonly kind: 'ally_sonar'; readonly hearM: number }
@@ -37,6 +47,8 @@ export type RaidFittingEffect =
   | { readonly kind: 'ally_cat_call'; readonly everyS: number }
   | { readonly kind: 'ally_cat_bomb'; readonly damage: number };
 export type RaidAllyEffectKind = RaidAllyEffect['kind'];
+/** 説明の列の 2 つ目の数（config/raid-class-upgrades の raidUpgradeSecondBase・Value）が小さいほど強い形: CIC の魚雷の間隔・煙幕を次に張れるまでの秒（v0.14.0） */
+export const RAID_SECOND_LOWER_IS_BETTER: ReadonlySet<RaidAllyEffectKind> = new Set<RaidAllyEffectKind>(['ally_cic', 'pt_smoke']);
 
 /** 艦級ごとの 5 本の鎖の効きの形（並びが鎖の並び＝特別の強化 → 応急修理 → 追加装備 3 本。V-S10。v0.13.1 IP3・ユーザーの決め U-A22、v0.13.9 で 2 → 5。数でなく表の形） */
 export const RAID_TIER_UPGRADE_KINDS: Readonly<Record<RaidTierId, readonly RaidAllyEffectKind[]>> = {
@@ -46,11 +58,13 @@ export const RAID_TIER_UPGRADE_KINDS: Readonly<Record<RaidTierId, readonly RaidA
   bb: ['ally_gun_dispersion', 'ally_hull_factor', 'ally_torpedo_hits', 'ally_second_battery', 'ally_power'],
   av: ['ally_black_cats', 'ally_hull_factor', 'ally_cat_radar', 'ally_cat_call', 'ally_cat_bomb'],
 };
-/** 効きの形の並び（前の 6 形 → v0.13.9 の 15 形を艦級の順に） */
+/** 強化の艦級ごとの基本の 5 本の鎖（v0.14.0: 友軍艦の 5 つは上の表のまま・魚雷艇 pt を足した）。後の時代（core/raid-eras）の鎖は 1〜5 本で、形は data に出る順 */
+export const RAID_CLASS_UPGRADE_KINDS: Readonly<Record<RaidUpgradeClass, readonly RaidAllyEffectKind[]>> = { ...RAID_TIER_UPGRADE_KINDS, pt: RAID_BOAT_UPGRADE_KINDS };
+/** 効きの形の並び（前の 6 形 → v0.13.9 の 15 形を艦級の順に → v0.14.0 の魚雷艇の 5 形） */
 export const RAID_ALLY_EFFECT_KINDS: readonly RaidAllyEffectKind[] = [
   'ally_torpedo_range', 'ally_hull_factor', 'ally_gun_rate', 'ally_gun_damage', 'ally_gun_dispersion', 'ally_black_cats',
   'ally_sonar', 'ally_cic', 'ally_warhead', 'ally_flashless', 'ally_star_shell', 'ally_gun_reach', 'ally_ready_ammo', 'ally_pump', 'ally_ship_aa',
-  'ally_torpedo_hits', 'ally_second_battery', 'ally_power', 'ally_cat_radar', 'ally_cat_call', 'ally_cat_bomb',
+  'ally_torpedo_hits', 'ally_second_battery', 'ally_power', 'ally_cat_radar', 'ally_cat_call', 'ally_cat_bomb', ...RAID_BOAT_UPGRADE_KINDS,
 ];
 /**
  * 値が小さいほど強い効きの形（v0.13.9。散布・受ける敵弾・星弾の散布・発進の秒・旗艦を照らす間）。ほかは大きいほど強い。向きの表はこの 1 つだけ＝段の強さ（raidUpgradeStrength）・
@@ -60,6 +74,7 @@ export const RAID_LOWER_IS_BETTER: ReadonlySet<RaidAllyEffectKind> = new Set<Rai
 
 /** 効きの主な数（data の値そのまま。v0.13.9） */
 export function raidEffectNumber(e: RaidAllyEffect): number {
+  if (isRaidBoatEffect(e)) return raidBoatEffectNumber(e);
   switch (e.kind) {
     case 'ally_torpedo_range':
     case 'ally_ship_aa':

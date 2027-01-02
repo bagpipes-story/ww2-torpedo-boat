@@ -21,6 +21,7 @@ import { openingBranch, openingEntry } from '../core/store-next';
 import { STORE_EN } from '../i18n/en/store';
 import { pick } from '../i18n/lang';
 import { raidIsOpen } from '../systems/raid-entry';
+import { loadRaidCleared } from '../systems/raid-storage';
 import { rewardProgress } from '../systems/sortie-loadout';
 import { loadStoreState, purchaseStoreAlly, purchaseStoreItem, setStoreItemEquipped, switchStoreDock } from '../systems/store-storage';
 import { StoreActions } from '../ui/store-actions';
@@ -99,8 +100,8 @@ export class StoreScene extends Phaser.Scene {
     if (!tabs) this.tab = 'gear';
     const ally = this.tab === 'ally';
     const s = (this.state = loadStoreState(data));
-    const gear = storeTabEntries(data, 'gear', s); // 今の言語で 1 回（言語は Title でしか替わらない）
-    const raid = tabs ? storeTabEntries(data, 'ally', s) : [];
+    const gear = storeTabEntries(data, 'gear', s, 0); // 今の言語で 1 回（言語は Title でしか替わらない）
+    const raid = tabs ? storeTabEntries(data, 'ally', s, loadRaidCleared()) : []; // 勝った一番先の面＝時代の品が開いているか（v0.14.0）
     this.entries = ally ? raid : gear;
     this.progress = rewardProgress(data);
     const want = nat(this.came.selected);
@@ -210,7 +211,7 @@ export class StoreScene extends Phaser.Scene {
       this.select(i);
       const alt = this.entries[i]?.alt;
       if (alt && this.branchK === 1) this.arm(null, 0); // もう水上機母艦を選んである時も、下で選び直して ▲ をその艦級へ
-      if (alt && alt.tier === e.track?.tier) this.arm(null, 1);
+      if (alt && alt.tier === e.track?.cls) this.arm(null, 1);
       return;
     }
     if (v.act !== 'buy') return; // ご褒美・交換済み・前の品がまだ・点が足りない（主ボタンは押せない）

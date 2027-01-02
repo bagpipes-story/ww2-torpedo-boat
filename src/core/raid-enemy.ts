@@ -3,8 +3,7 @@
 // 陽動が効く仕組みは今の規則の延長の 2 つだけ（data/raid.json の enemy.targeting）: ① 艦は 1 つの目標しか照らして撃てず、今の目標が見えている間は、ほかが retarget_ratio 倍より近くなるまで替えない
 // ② 目標を持つ艦がほかの unit を見つける距離は engaged_lookout_factor 倍。見つける距離は任務と同じ式（艦の base_detect_m × 艇の速力帯 × 月 × 煙幕で線が切れれば smoke_factor）で、
 // 陽動の機銃の閃光は flash_reveal_m まで見える。乱数: 雷跡の見張りは seed+52・砲の散布は seed+53（1 発 2 回）・艇の被害（火災・機関）は seed+54。
-// v0.10.1 IP2: 味方の駆逐艦がいる夜（w.split）は、艦の light の組（gunnery＝今の目標を照らして撃つ）の後に、砲の組（core/raid-enemy-guns。priority・main）と護衛の雷撃
-// （core/raid-enemy-torpedoes）を進める。いない夜は今のまま（gunnery は記録の全部の砲＝s.gunParams が kit.gunnery）。
+// v0.10.1 IP2: 味方の駆逐艦がいる夜（w.split）は、艦の light の組（gunnery＝今の目標を照らして撃つ）の後に、砲の組（core/raid-enemy-guns。priority・main）と護衛の雷撃（core/raid-enemy-torpedoes）を進める。いない夜は今のまま（gunnery は記録の全部の砲＝s.gunParams が kit.gunnery）。
 // v0.10.4 S2（ユーザーの決め U-A12）: 水上機のいる面は、照明弾の光の中の艇（core/raid-air の lit）を enemy.air.flare_reveal_m まで見つけ（煙幕の内でも）、探照灯なしで照らした扱いで撃つ（煙幕で線が切れていれば撃てない）。
 // v0.10.3 IP3（ユーザーの要望 2026-12-08「味方の駆逐艦が敵の主砲1発で沈むのが理不尽なので2,3発で沈むようにしてください」）: 主砲（main の組）のほかの組の命中は、味方の駆逐艦の HP を
 // 船体 × enemy.ship_fire.ally_floor_ratio より下へ削れない（下限より下なら何も引かない）＝沈めるのは主砲と魚雷。主砲 1 門で 2〜3 発（config/raid-data の V-G8）。
@@ -21,6 +20,7 @@ import { stepRaidShipGroups } from './raid-enemy-guns';
 import { raidEnemyTorpedoAttack } from './raid-enemy-torpedoes';
 import { raidCatLookoutFactor } from './raid-blackcat';
 import { raidLaggingSpeedMps, raidShipDamageLevel } from './raid-damage';
+import { raidShipSuppressed } from './raid-rockets';
 import { raidSinkAlly, raidSinkBoat, raidSmokeBlocked, raidUnitState } from './raid-units';
 import { bearingDeg, steerShip, turnRateFor, updateShipAi } from './ship-ai';
 import { stepTorpedoDefenseShip } from './torpedo-defense';
@@ -251,16 +251,16 @@ export function stepRaidEnemy(w: RaidWorld, dt: number, realDt: number): void {
     const dk = raidShipDamageLevel(dm, s); // v0.13.1 IP7-2: 段は絵と同じ割合（0＝傷みなしか小破は倍率 1＝今までの夜のまま）
     cruiseOrders(w, s, dm.enemy.speed[dk]!);
     const gunDt = realDt * dm.enemy.gunRate[dk]!;
+    const hushed = raidShipSuppressed(w, i); // v0.14.0: 魚雷艇のロケット弾が当たった艦は、目標の無い時と同じ（探照灯・星弾・砲・魚雷への射撃を止める。見張りと動きは普段どおり）
     const to = s.aiState.mode === 'cruise' ? raidEdgeCruise(s.state, s.aiState.desiredHeadingDeg, su.bounds, s.kit.boundsMarginM, s.ai.turnRateDegS) : s.aiState.desiredHeadingDeg; // v0.13.20 IP1: 巡航の間は縁に沿う（位置が海の外に出る護衛と、縁へ逃げる旗艦が壁を押し続けた）
     steerShip(s.state, to, s.aiState.desiredSpeedMps * dm.enemy.speed[dk]!, turnRateFor(s.aiState.mode, s.ai), s.ai.accelMps2, dt);
     clampToBounds(s.state, su.bounds, s.kit.boundsMarginM);
     raidRefreshHull(s);
     // 魚雷への射撃（ユーザーの決め U-T1。殴り込みは常に）: 艇を見つけているか雷跡に気づいている艦が、近づく雷跡の見える魚雷を軽い砲で撃つ
-    if (anyTorpedo) w.torpedoesShotDown += stepTorpedoDefenseShip(w.defense, su.stage.defense, i, su.stage.engagements[i]!, s.state.x, s.state.y, s.target >= 0 || s.aiState.wakeSpotted, w.torpedoes, realDt, w.rng.defense, w.fx);
+    if (anyTorpedo) w.torpedoesShotDown += stepTorpedoDefenseShip(w.defense, su.stage.defense, i, su.stage.engagements[i]!, s.state.x, s.state.y, !hushed && (s.target >= 0 || s.aiState.wakeSpotted), w.torpedoes, realDt, w.rng.defense, w.fx);
     // 探照灯と砲（目標の 1 unit へ。煙幕で線が切れていれば照らせず撃てない）
-    const g = s.gunnery;
-    const gp = s.gunParams;
-    if (tgt === null || !open) {
+    const g = s.gunnery, gp = s.gunParams;
+    if (tgt === null || !open || hushed) {
       // v0.13.1 IP4-4b: 撃たない間も目標を見つけていれば探照灯の点灯遅れは数える（開戦の秒に灯して撃つ＝敵の砲も open_fire_s から。
       // 数えないと open_fire_s ＋ 点灯遅れ 2.5 秒＝8.5 秒まで敵の砲だけが黙った。見直しで判明）。目標が無ければ今までどおり遅れを戻す
       const delayLeftS = g.light.onDelayLeftS;

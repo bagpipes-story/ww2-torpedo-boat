@@ -2,7 +2,7 @@
 // 押した時にする事（ドックの改装を選ぶ・無料で替える先・その艦級の強化を選ぶ）。前の画面の艦級のタブ・主ボタンの 2 つ目・説明の「替える（無料）」の行をこの 1 段に集めた物＝規則は core/raid-docks のまま。
 // Phaser なし（tests が node で読む）。確保は呼ぶ時だけ（ドックを選んだ時）。
 import { PORT_BARS } from '../config/store-port-config';
-import { raidAllyLocked, type RaidAlly } from '../core/raid-allies';
+import { RAID_UPGRADE_CLASSES, raidAllyLocked, type RaidAlly } from '../core/raid-allies';
 import { RAID_TIER_IDS, type RaidTierId } from '../core/raid-refit';
 import type { StoreState } from '../core/store';
 import type { StoreEntry } from './store-entries';
@@ -42,7 +42,7 @@ function priceOf(allies: readonly RaidAlly[], n: number, t: RaidTierId): number 
 /** 今のドック e の道の 5 枚（RAID_TIER_IDS の順） */
 export function pathCards(s: Pick<StoreState, 'points' | 'owned'>, e: StoreEntry, allies: readonly RaidAlly[]): PathCard[] {
   const next = dockNextTiers(e);
-  const locked = e.ship === null && e.ally !== null && raidAllyLocked(s.owned, e.ally);
+  const locked = e.ship === null && e.ally !== null && raidAllyLocked(s.owned, e.ally, e.cleared);
   return RAID_TIER_IDS.map((tier) => {
     const at = next.indexOf(tier);
     const price = priceOf(allies, e.dock, tier);
@@ -67,7 +67,7 @@ export function dockForTier(entries: readonly StoreEntry[], cur: number, t: Raid
   return entries.find((e) => e.dock > 0 && e.fit === t)?.dock ?? cur;
 }
 
-/** 作り直しをまたいで覚える物（今のドック・見せている艦級・強化の札の並び 0〜4）を 1 つの数に（StoreHost.first・StoreTabView.scroll。前の版の 2 本の時の数もそのまま読める） */
+/** 作り直しをまたいで覚える物（今のドック・見せている艦級〔RAID_UPGRADE_CLASSES の番号＝5 は魚雷艇〕・強化の札の並び 0〜4）を 1 つの数に（StoreHost.first・StoreTabView.scroll。前の版の 2 本の時の数もそのまま読める） */
 export function packRaidView(v: { readonly dock: number; readonly shown: number; readonly slot: number }): number {
   return v.dock + 8 * (v.shown + 1) + 64 * v.slot;
 }
@@ -75,5 +75,5 @@ export function unpackRaidView(n: number, docks: number): { dock: number; shown:
   const ok = Number.isInteger(n) && n > 0 && n < 64 * PORT_BARS;
   const dock = ok ? n % 8 : 0;
   const shown = ok ? (Math.floor(n / 8) % 8) - 1 : -1;
-  return { dock: dock >= 1 && dock <= docks ? dock : 1, shown: shown < RAID_TIER_IDS.length ? shown : -1, slot: ok ? Math.floor(n / 64) : 0 };
+  return { dock: dock >= 1 && dock <= docks ? dock : 1, shown: shown < RAID_UPGRADE_CLASSES.length ? shown : -1, slot: ok ? Math.floor(n / 64) : 0 };
 }

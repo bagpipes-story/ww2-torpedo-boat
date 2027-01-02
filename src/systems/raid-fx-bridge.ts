@@ -18,6 +18,7 @@ import type { RaidAirFx } from '../core/raid-air';
 import { RAID_FLAGSHIP, type RaidFx, type RaidWorld } from '../core/raid-types';
 import { raidSquadActive } from '../core/raid-units';
 import { RAID_GROUP_BATTERY, type RaidAirOut, type RaidCatOut, type RaidFxOut, type RaidMuzzleAim, type RaidMuzzlePoint } from './raid-fx-ports';
+import { RaidRocketNews } from './raid-rocket-news';
 import type { RaidStrikeFeed } from './raid-strike-feed';
 
 export type { RaidAirOut, RaidCatOut, RaidFxOut, RaidMuzzleAim } from './raid-fx-ports';
@@ -48,9 +49,12 @@ export class RaidFxBridge implements RaidFx, RaidAirFx {
   /** v0.13.9: 味方の艦ごとの「魚雷を聞きつけて転舵」の最後の知らせの秒（catRecalled のビットと同じく 32 隻まで）・最初の星弾の知らせは夜に 1 回 */
   private readonly lastSonarS = new Float64Array(32).fill(-Infinity);
   private starred = false;
+  /** v0.14.0: 魚雷艇のロケット弾の知らせ */
+  private readonly rocketNews: RaidRocketNews;
 
   constructor(private readonly events: RaidEventLog, squads: number) {
     this.lastLaunchS = new Float64Array(squads + 1).fill(-Infinity);
+    this.rocketNews = new RaidRocketNews(events);
   }
 
   onShellFire(x: number, y: number): void {
@@ -222,6 +226,18 @@ export class RaidFxBridge implements RaidFx, RaidAirFx {
     const w = this.w;
     if (w !== null) pushRaidEvent(this.events, RAID_EV_FLAG_CALL, 0, 0, w.nowS);
   }
+
+  // v0.14.0: 魚雷艇のロケット弾（core/raid-rockets の RaidRocketFx）
+  onRocketSalvo(squad: number, _aim: number): void {
+    this.out?.rocketSalvo?.(squad);
+    if (this.w) this.rocketNews.salvo(this.w, squad, squad === this.boarded);
+  }
+
+  onRocketLaunch(slot: number, x: number, y: number, _deg: number): void { this.out?.rocketLaunch?.(slot, x, y); }
+
+  onRocketImpact(_ship: number, x: number, y: number, hit: boolean): void { this.out?.rocketImpact?.(x, y, hit); }
+
+  onShipSuppressed(ship: number, squad: number): void { if (this.w) this.rocketNews.hushed(this.w, ship, squad === this.boarded); }
 
   onTorpedoShotDown(ship: number, _torpedo: number, x: number, y: number): void {
     this.out?.shotDown(x, y);

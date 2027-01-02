@@ -39,7 +39,7 @@ export class RaidBoatsView {
     this.sinkAge = new Float32Array(w.boats.length).fill(NaN);
     for (let i = 0; i < w.squads.length; i++) {
       this.labels.push(scene.add.text(0, 0, String(i + 1), hudMarkStyle(RAID_SQUAD_LABEL_PX, RAID_SQUAD_COLOR_AUTO)).setOrigin(0.5, 1).setDepth(FX_DEPTH.mark).setVisible(false));
-      this.smokes.push(new SmokeScreen(scene, w.setup.smoke));
+      this.smokes.push(new SmokeScreen(scene, w.setup.smoke, w.setup.rules.player.smokePool));
     }
     this.lastLook = new Int8Array(w.squads.length).fill(-1);
     this.ring = scene.add.image(0, 0, TEXTURE_KEYS.evacRing).setScale(RAID_BOARD_RING_M / EVAC_RING_TEX_RADIUS_UNITS / RENDER_SCALE).setTint(RAID_BOARD_RING_TINT_AUTO).setAlpha(RAID_BOARD_RING_ALPHA).setDepth(FX_DEPTH.mark).setVisible(false);

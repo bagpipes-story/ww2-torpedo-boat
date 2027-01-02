@@ -15,6 +15,7 @@ import { ACH_BIT_PLAIN, achievedIdSet, addAchieved, historicalDefaultAll, parseA
 import { creditSortie, equippedItemIds, grantRewards, parseStoreState, purchaseItem, serializeStoreState, setItemEquipped, sortieAccrual, storeOpenStatus, type LoadoutMode, type PurchaseRefusal, type StoreState } from '../core/store';
 import { purchaseAlly, raidNightScore, type RaidAllyRefusal, type RaidNightCounts, type RaidStoreNote } from '../core/raid-allies';
 import { raidDockSwitch, type RaidDockClass } from '../core/raid-docks';
+import { loadRaidCleared } from './raid-storage';
 
 const STORE_KEY = 'night-hunters.store';
 const ACHIEVED_KEY = 'night-hunters.achieved';
@@ -156,7 +157,7 @@ export function purchaseStoreItem(data: GameData, id: string): { ok: true; state
 /** 殴り込みの味方の交換（v0.10.2。ストアの画面の「殴り込みの味方」）: 成り立てば保存する（点を引くのと持ち物に足すのを 1 回の setItem で） */
 export function purchaseStoreAlly(data: GameData, id: string): { ok: true; state: StoreState; saved: boolean } | { ok: false; reason: RaidAllyRefusal } {
   const cat = getRaidAllyCatalogue(data);
-  const r = purchaseAlly(loadStoreState(data), raidAllyById(cat, id), cat.allies);
+  const r = purchaseAlly(loadStoreState(data), raidAllyById(cat, id), loadRaidCleared(), cat.allies); // v0.14.0: まだ勝っていない面の時代の品は、画面がどう呼んでもここで断る
   if (!r.ok) return r;
   return { ok: true, state: r.state, saved: saveStoreState(r.state) };
 }

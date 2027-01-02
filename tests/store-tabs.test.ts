@@ -85,19 +85,20 @@ describe('タブ（左上。v0.13.7 から 2 行目は今の点で交換でき�
   });
 });
 
-describe('殴り込みの味方のタブ（111 品。v0.13.1 IP3-4 から 隊の札 1 枚 ＋ 強化の札 ＋ ドック 4 つ＝駆逐艦 1〜4 番艦。v0.13.9 で強化は 25 枚＝艦級 5 × 鎖 5）', () => {
+describe('殴り込みの味方のタブ（126 品。v0.13.1 IP3-4 から 隊の札 1 枚 ＋ 強化の札 ＋ ドック 4 つ＝駆逐艦 1〜4 番艦。v0.13.9 で強化は 25 枚＝艦級 5 × 鎖 5・v0.14.0 で魚雷艇の 5 枚を足して 30 枚）', () => {
   const TRACKS = [
     'raid_dd_far', 'raid_dd_repair', 'raid_dd_sonar', 'raid_dd_cic', 'raid_dd_warhead', 'raid_cl_rapid', 'raid_cl_repair', 'raid_cl_flashless', 'raid_cl_star', 'raid_cl_reach', 'raid_ca_shell', 'raid_ca_repair', 'raid_ca_ready', 'raid_ca_pump',
     'raid_ca_vt', 'raid_bb_radar', 'raid_bb_repair', 'raid_bb_tds', 'raid_bb_battery', 'raid_bb_power', 'raid_av_cats', 'raid_av_repair', 'raid_av_radar', 'raid_av_call', 'raid_av_bomb',
+    'raid_pt_engine', 'raid_pt_smoke', 'raid_pt_mk13', 'raid_pt_hull', 'raid_pt_rocket',
   ];
-  /** 艦級 k（駆逐艦から）の強化 s の札の番号（0 番は隊） */
+  /** 艦級 k（駆逐艦から。5 は魚雷艇）の強化 s の札の番号（0 番は隊） */
   const T = (k: number, s: number): number => 1 + 5 * k + s;
   const top = (id: string): string => ALLY_ALL.filter((a) => a.id === id || a.id.startsWith(`${id}_`)).pop()!.id;
-  it('札は 隊 → 強化の札 25 枚（艦級の順・特別の強化 → 応急修理 → 追加装備 3 つ。鎖の次の段・みな持っていれば最後の段）→ 第 1〜4 ドックの 30 枚', () => {
+  it('札は 隊 → 強化の札 30 枚（艦級の順・特別の強化 → 応急修理 → 追加装備 3 つ → 魚雷艇の 5 つ。鎖の次の段・みな持っていれば最後の段）→ 第 1〜4 ドックの 35 枚', () => {
     const DOCKS = ['raid_destroyer_1', 'raid_destroyer_2', 'raid_destroyer_3', 'raid_destroyer_4'];
     expect(ALLY.map((e) => e.id)).toEqual(['raid_squad_2', ...TRACKS, ...DOCKS]);
-    expect(ALLY.map((e) => e.dock)).toEqual([...Array<number>(26).fill(0), 1, 2, 3, 4]);
-    expect(ALLY.map((e) => (e.track ? `${e.track.tier}${e.track.slot}` : ''))).toEqual(['', ...['dd', 'cl', 'ca', 'bb', 'av'].flatMap((t) => [0, 1, 2, 3, 4].map((s) => `${t}${s}`)), '', '', '', '']);
+    expect(ALLY.map((e) => e.dock)).toEqual([...Array<number>(31).fill(0), 1, 2, 3, 4]);
+    expect(ALLY.map((e) => (e.track ? `${e.track.cls}${e.track.slot}` : ''))).toEqual(['', ...['dd', 'cl', 'ca', 'bb', 'av', 'pt'].flatMap((t) => [0, 1, 2, 3, 4].map((s) => `${t}${s}`)), '', '', '', '']);
     // v0.13.1 S2: 配備したドックの札の品は次の改装（駆逐艦 → 軽巡）・みな持っていれば持っている最終段（表の後ろの水上機母艦）
     expect(allyCards(['raid_squad_2', 'raid_squad_3', 'raid_squad_4', 'raid_destroyer_1']).map((e) => e.id)).toEqual(['raid_squad_5', ...TRACKS, 'raid_dock_1_cl', ...DOCKS.slice(1)]);
     expect(allyCards(ALLY_ALL.map((a) => a.id)).map((e) => e.id)).toEqual(['raid_squad_8', ...TRACKS.map(top), 'raid_dock_1_av', 'raid_dock_2_av', 'raid_dock_3_av', 'raid_dock_4_av']);
@@ -106,7 +107,7 @@ describe('殴り込みの味方のタブ（111 品。v0.13.1 IP3-4 から 隊の
     expect(allyCards(['raid_destroyer_1', 'raid_dd_repair', 'raid_dd_repair_2', 'raid_dd_repair_3', 'raid_dd_repair_4']).map((e) => e.id)[2]).toBe('raid_dd_repair_5');
     expect(allyCards(['raid_squad_3']).map((e) => e.id)[0]).toBe('raid_squad_2'); // 鎖の順で最初に持っていない品
   });
-  it('一言（1 行目は点の貯まり方・2 行目は保存の場所＝艇の装備のタブと同じ語）・札の集まりは 111 品の全部', () => {
+  it('一言（1 行目は点の貯まり方・2 行目は保存の場所＝艇の装備のタブと同じ語）・札の集まりは 126 品の全部', () => {
     const hint = storeAllyHintJa(gameData);
     expect(hint).toBe('殴り込みの夜も点が貯まる（命中 100・護衛の撃沈 300・勝利 1,000）\n点と味方はこの端末のこのアプリだけに保存（Safari とホーム画面のアプリは別）');
     expect(hint.split('\n')[1]).toBe(STORE_HINT_JA.split('\n')[1]!.replace('点と装備は', '点と味方は'));
@@ -135,8 +136,10 @@ describe('殴り込みの味方のタブ（111 品。v0.13.1 IP3-4 から 隊の
     expect([0, 1, 2, 3, 4].flatMap((k) => [2, 3, 4].map((s) => ALLY[T(k, s)]!.subJa))).toEqual([
       '探知 800 m', '散布 160→136 m', '1 本＝1→1.5 本ぶん', '被弾 100→90 %', '友軍の散布 100→90 %', '射程 5,000→5,400 m', '毎分 10→13 発/門', '回復 8 %/分', '対空 2,500 m', '耐雷 3→4 本', '別の的へ 2 基', '大破でも砲 40→52 %', '発進 20→17 秒', '旗艦照明 100 秒ごと', '威力 100→150',
     ]);
+    // v0.14.0 の魚雷艇の 5 品
+    expect([0, 1, 2, 3, 4].map((s) => ALLY[T(5, s)]!.subJa)).toEqual(['最大速力 39→41 kt', '煙幕 5→8 秒', '雷速 27→33.5 kt', '船体 100→125', '一晩の斉射 1 回']);
     // 使う所は隊だけ（強化の段の並びと効く艦のドック・ドックの替え方は升と札で見せる）
-    expect(ALLY.map((e) => e.whereJa)).toEqual(['使う所: 殴り込み（編成の画面の隊の数）', ...Array<string>(29).fill('')]);
+    expect(ALLY.map((e) => e.whereJa)).toEqual(['使う所: 殴り込み（編成の画面の隊の数）', ...Array<string>(34).fill('')]);
     const all = allyCards(ALLY_ALL.map((a) => a.id));
     expect(all[T(0, 1)]!.subJa).toBe(`船体 ${f(v('raid_dd_repair_5'))}`); // 「最大」は値段の帯
     expect(all[T(1, 0)]!.subJa).toBe(`毎分 ${v('raid_cl_rapid_3')} 発/門`);
@@ -256,7 +259,7 @@ describe('配線（ソース）', () => {
     expect(s.match(/satisfies StoreInit/g)).toHaveLength(2);
     expect(s).not.toMatch(/\n  (?:override )?update\(/);
     expect(s).not.toMatch(/from '[^']*sfx-|\.setText\(|\badd\.(?:text|image|rectangle|graphics)\(/); // 物は描かない・音を鳴らさない
-    expect(s.split('\n').length).toBeLessThanOrEqual(263);
+    expect(s.split('\n').length).toBeLessThanOrEqual(264);
   });
   it('編成の画面: 「味方を足す」はストアが開いている時だけ・味方のタブで開き戻り先は編成の画面。戦闘: 決着の最初のフレームで夜の点を 1 回。Boot: 殴り込みの試しは財布も写し', () => {
     const m = src('scenes/raid-menu-scene.ts');
@@ -270,6 +273,6 @@ describe('配線（ソース）', () => {
     expect(boot.indexOf('    if (DEBUG_RAID_MEMORY && !storeMemoryOn()) enableStoreMemory(gameData, null); //')).toBeGreaterThan(boot.indexOf('    debugStoreMemory(gameData); //'));
     // 味方の表は任務の世界に入らない: custom-loadout・store-data は味方の表を読まない
     for (const f of ['config/custom-loadout.ts', 'config/store-data.ts', 'systems/sortie-loadout.ts']) expect(src(f), f).not.toContain('raid-store-data');
-    expect(getRaidAllyCatalogue(gameData).allies.length).toBe(111); // v0.13.0 IP1: 応急修理 Lv2〜5・IP2: 駆逐艦 4 番艦・v0.13.1 S2: 改装 16 品・v0.13.1 IP3: 艦級の補強 34 品・v0.13.9: 追加装備 44 品
+    expect(getRaidAllyCatalogue(gameData).allies.length).toBe(126); // v0.13.0 IP1: 応急修理 Lv2〜5・IP2: 駆逐艦 4 番艦・v0.13.1 S2: 改装 16 品・v0.13.1 IP3: 艦級の補強 34 品・v0.13.9: 追加装備 44 品・v0.14.0: 魚雷艇の補強 15 品
   });
 });

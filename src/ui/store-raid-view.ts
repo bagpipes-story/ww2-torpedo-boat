@@ -8,6 +8,7 @@ import { DEPTH } from '../config/game-config';
 import { PORT_BAR, PORT_BARS, PORT_INFO, PORT_LADDER as L, PORT_PATH, portBarRect, portGeo, portLadderRect, portPathRect } from '../config/store-port-config';
 import { PORT_COL } from '../config/store-raid-config';
 import { STAGE_AMBER, STAGE_BLUE, STAGE_COL, STAGE_H, STAGE_INFO, STAGE_MS } from '../config/store-stage-config';
+import { RAID_TIER_IDS } from '../core/raid-refit';
 import { isEn } from '../i18n/lang';
 import type { StoreDockRow } from './store-dock';
 import type { StoreInfo } from './store-info';
@@ -110,8 +111,8 @@ export class StoreRaidView implements StoreTabView {
     const textY = v.ladder ? L.y + L.h + L.bodyGap : STAGE_INFO.bodyY;
     this.info.show({ meta: v.meta, name: v.name, stats: v.stats, text: v.text, textY, textH: PORT_INFO.bodyBottom - textY, warn: v.warn, where: v.where });
     this.ladder(v.ladder ?? []);
-    const r = portPathRect(this.raid.tier, this.host.width);
-    this.base.setSize(Math.max(this.barsRight, r.x + (r.w + PORT_PATH.notchW) / 2) - this.base.x, PORT_BAR.base);
+    const r = this.raid.tier < RAID_TIER_IDS.length ? portPathRect(this.raid.tier, this.host.width) : null; // 魚雷艇の強化は改装の道に ▲ が無い＝札の幅だけ（v0.14.0）
+    this.base.setSize((r ? Math.max(this.barsRight, r.x + (r.w + PORT_PATH.notchW) / 2) : this.barsRight) - this.base.x, PORT_BAR.base);
   }
   private ladder(cells: readonly RaidLadderCell[]): void {
     const { scene } = this.host;

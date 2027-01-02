@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { gameData, type GameData } from '../src/config/game-data';
 import { applyRaidClassUpgrades, raidStoreShipStats, raidTierRecordId, raidUpgradeBase, raidUpgradeValue } from '../src/config/raid-class-upgrades';
 import { getRaidRules, raidHullHp, validateRaid } from '../src/config/raid-data';
-import { applyRaidUpgrades, raidUpgradeIds } from '../src/config/raid-loadout';
+import { raidSortieData, raidUpgradeIds } from '../src/config/raid-loadout';
 import { RAID_TIER_AV, RAID_TIER_BB, RAID_TIER_CA, RAID_TIER_CL, RAID_TIER_IDS, type RaidTierId } from '../src/core/raid-refit';
 import { runRaidNight } from '../src/core/raid-sim';
 import { createRaidWorld } from '../src/core/raid-world';
@@ -25,8 +25,8 @@ function deepFreeze<T>(o: T): T {
 }
 const FROZEN = deepFreeze(JSON.parse(JSON.stringify(gameData)) as GameData);
 
-describe('出撃の写し（config/raid-class-upgrades・raid-loadout の applyRaidUpgrades）', () => {
-  const hullOf = (ids: readonly string[], t: RaidTierId): number => raidHullHp(applyRaidUpgrades(FROZEN, ids), raidTierRecordId(RULES, t));
+describe('出撃の写し（config/raid-class-upgrades・raid-loadout の raidSortieData）', () => {
+  const hullOf = (ids: readonly string[], t: RaidTierId): number => raidHullHp(raidSortieData(FROZEN, ids), raidTierRecordId(RULES, t));
   it('応急修理 Lv1〜5 は艦級の記録の船体（軽巡・重巡・戦艦は元の 1.2〜2 倍・水上機母艦は 1.5〜3.5 倍＝v0.13.1 IP3-3 の較正・四捨五入）。駆逐艦には効かない', () => {
     const want: Record<Exclude<RaidTierId, 'dd'>, number[]> = { cl: [1080, 1260, 1440, 1620, 1800], ca: [1320, 1540, 1760, 1980, 2200], bb: [2640, 3080, 3520, 3960, 4400], av: [1200, 1600, 2000, 2400, 2800] };
     for (const t of ['cl', 'ca', 'bb', 'av'] as const) {
@@ -38,16 +38,16 @@ describe('出撃の写し（config/raid-class-upgrades・raid-loadout の applyR
     expect(hullOf(['raid_dd_repair_3', 'raid_cl_repair_5'], 'cl')).toBe(1800);
   });
   it('速射・超重量弾・射撃レーダー・搭載機数（ほかの砲と値はそのまま）', () => {
-    const rof = (id: string, gun: string) => gunOf(applyRaidUpgrades(FROZEN, [id]), 'us_cruiser_cleveland', gun)['rof_per_min'];
+    const rof = (id: string, gun: string) => gunOf(raidSortieData(FROZEN, [id]), 'us_cruiser_cleveland', gun)['rof_per_min'];
     expect(lvIds('raid_cl_rapid', 3).map((id) => rof(id, 'main_152mm'))).toEqual([9, 10, 12]);
     expect(rof('raid_cl_rapid_3', 'sec_127mm')).toBe(10);
-    const dmg = (id: string) => gunOf(applyRaidUpgrades(FROZEN, [id]), 'us_cruiser_baltimore', 'main_203mm')['damage'];
+    const dmg = (id: string) => gunOf(raidSortieData(FROZEN, [id]), 'us_cruiser_baltimore', 'main_203mm')['damage'];
     expect(lvIds('raid_ca_shell', 3).map(dmg)).toEqual([105, 114, 124]);
-    const disp = (id: string) => gunOf(applyRaidUpgrades(FROZEN, [id]), 'us_battleship_north_carolina', 'main_406mm')['dispersion_m'];
+    const disp = (id: string) => gunOf(raidSortieData(FROZEN, [id]), 'us_battleship_north_carolina', 'main_406mm')['dispersion_m'];
     expect(lvIds('raid_bb_radar', 3).map(disp)).toEqual([276, 258, 240]); // v0.13.1 IP3-3 の較正（270・240・210 から）
-    expect(gunOf(applyRaidUpgrades(FROZEN, ['raid_bb_radar_3']), 'us_battleship_north_carolina', 'main_406mm')['damage']).toBe(150);
+    expect(gunOf(raidSortieData(FROZEN, ['raid_bb_radar_3']), 'us_battleship_north_carolina', 'main_406mm')['damage']).toBe(150);
     for (const [k, id] of lvIds('raid_av_cats', 5).entries()) {
-      const r = getRaidRules(applyRaidUpgrades(FROZEN, [id])).allies.refits;
+      const r = getRaidRules(raidSortieData(FROZEN, [id])).allies.refits;
       expect([r.av.blackCats, r.blackCat.staggerS], id).toEqual([k + 3, (12 * 2) / (k + 3)]);
       expect(r.blackCat.launchS).toBe(20);
     }
@@ -59,7 +59,7 @@ describe('出撃の写し（config/raid-class-upgrades・raid-loadout の applyR
     expect([raidUpgradeBase(gameData, RULES, ally('raid_ca_repair')), raidUpgradeValue(gameData, RULES, ally('raid_ca_repair_5'))]).toEqual([1100, 2200]);
   });
   it('copy-on-write: base（深く freeze）は書き換えない・替えない記録は同じ物・駆逐艦の補強が無ければ us_destroyer も同じ物・検査を通る', () => {
-    const d = applyRaidUpgrades(FROZEN, CLASS_IDS);
+    const d = raidSortieData(FROZEN, CLASS_IDS);
     const classRecs = (['cl', 'ca', 'bb', 'av'] as const).map((t) => raidTierRecordId(RULES, t));
     expect(classRecs).toEqual(['us_cruiser_cleveland', 'us_cruiser_baltimore', 'us_battleship_north_carolina', 'us_seaplane_tender_curtiss']);
     (FROZEN.enemies.enemies as readonly Rec[]).forEach((r, i) => {
@@ -72,9 +72,9 @@ describe('出撃の写し（config/raid-class-upgrades・raid-loadout の applyR
     expect(d.boats).toBe(FROZEN.boats);
     expect(() => validateRaid(d)).not.toThrow();
     // 船体だけなら raid.json は同じ物・搭載機数だけなら enemies は同じ物
-    const hullOnly = applyRaidUpgrades(FROZEN, ['raid_ca_repair']);
+    const hullOnly = raidSortieData(FROZEN, ['raid_ca_repair']);
     expect(hullOnly.raid).toBe(FROZEN.raid);
-    const catsOnly = applyRaidUpgrades(FROZEN, ['raid_av_cats_2']);
+    const catsOnly = raidSortieData(FROZEN, ['raid_av_cats_2']);
     expect(catsOnly.enemies).toBe(FROZEN.enemies);
     expect(applyRaidClassUpgrades(FROZEN, [])).toBe(FROZEN);
     // 艦級の補強は id の表にある（?debug&custom=all・scripts の UPS）
@@ -82,8 +82,8 @@ describe('出撃の写し（config/raid-class-upgrades・raid-loadout の applyR
   });
   it('駆逐艦の補強だけの写しは前（v0.13.1 IP2）と同じ当て方＝同じ JSON（艦級の補強を足しても駆逐艦の値は同じ）', () => {
     for (const ids of [['raid_dd_far'], ['raid_dd_repair_3'], DD_UPS, ['raid_dd_far', 'raid_dd_repair']]) {
-      const got = applyRaidUpgrades(gameData, ids);
-      // 前の当て方（v0.13.0 IP2 の applyRaidUpgrades の本体＝一番遠い距離と一番大きい倍率を us_destroyer へ）
+      const got = raidSortieData(gameData, ids);
+      // 前の当て方（v0.13.0 IP2 の raidSortieData の本体＝一番遠い距離と一番大きい倍率を us_destroyer へ）
       const ups = ALLIES.filter((a) => ids.includes(a.id));
       let range = 0;
       let factor = 1;
@@ -98,7 +98,7 @@ describe('出撃の写し（config/raid-class-upgrades・raid-loadout の applyR
       const enemies = (gameData.enemies.enemies as readonly Rec[]).map((r) => (factor > 1 && r['id'] === allies['enemy_id'] ? { ...r, hull_hp: Math.round((r['hull_hp'] as number) * factor) } : r));
       const want = { ...gameData, raid: { ...raid0, allies }, enemies: { ...gameData.enemies, enemies } };
       expect(JSON.stringify(got), ids.join(',')).toBe(JSON.stringify(want));
-      const withClass = applyRaidUpgrades(gameData, [...ids, ...CLASS_IDS]);
+      const withClass = raidSortieData(gameData, [...ids, ...CLASS_IDS]);
       expect(enemyOf(withClass, 'us_destroyer')).toEqual(enemyOf(got, 'us_destroyer'));
       expect(getRaidRules(withClass).allies.litTorpedoRangeM).toBe(getRaidRules(got).allies.litTorpedoRangeM);
     }
@@ -108,7 +108,7 @@ describe('出撃の写し（config/raid-class-upgrades・raid-loadout の applyR
     const ups = ALLIES.filter((a) => a.kind === 'upgrade').map((a) => a.id);
     for (let i = 0; i < 200; i++) {
       const owned = ups.filter(() => rng.next() < 0.3);
-      const d = applyRaidUpgrades(gameData, owned);
+      const d = raidSortieData(gameData, owned);
       const st = raidStoreShipStats(gameData, owned, ALLIES, RULES);
       const r = getRaidRules(d);
       for (const t of RAID_TIER_IDS) expect(st.hull[t], `${t} ${owned.join(',')}`).toBe(raidHullHp(d, raidTierRecordId(r, t)));
@@ -120,7 +120,7 @@ describe('出撃の写し（config/raid-class-upgrades・raid-loadout の applyR
 
 describe('夜の設定と世界（世界のコードは変えない）', () => {
   it('軽巡の主砲は毎分 12 発/門・戦艦の主砲の散布 240 m（観測の下 180 m）・母艦 1 隻の機 7・軽巡の船体 1,800', () => {
-    const d = applyRaidUpgrades(gameData, ['raid_cl_rapid_3', 'raid_bb_radar_3', 'raid_av_cats_5', 'raid_cl_repair_5']);
+    const d = raidSortieData(gameData, ['raid_cl_rapid_3', 'raid_bb_radar_3', 'raid_av_cats_5', 'raid_cl_repair_5']);
     const s = buildRaidSetup(d, 1);
     const g = (k: number, id: string) => s.allyKits[k]!.gunnery.guns.find((x) => x.id === id)!;
     expect([g(RAID_TIER_CL, 'main_152mm').roundsPerMinPerGun, g(RAID_TIER_CL, 'sec_127mm').roundsPerMinPerGun]).toEqual([12, 10]);
@@ -133,7 +133,7 @@ describe('夜の設定と世界（世界のコードは変えない）', () => {
     expect(w.allies[0]!.maxHp).toBe(1800);
   });
   it('搭載機数 Lv5: 母艦 1 隻は 20 + k·24/7 秒・母艦 t の最初の機は今と同じ 20 + 24t 秒', () => {
-    const s = buildRaidSetup(applyRaidUpgrades(gameData, ['raid_av_cats_5']), 1);
+    const s = buildRaidSetup(raidSortieData(gameData, ['raid_av_cats_5']), 1);
     const one = createRaidWorld(s, raidForceOf(1, 1, 'auto', [1], [RAID_TIER_AV]), 5);
     expect(one.cats!.cats.length).toBe(7);
     one.cats!.cats.forEach((c, k) => expect(c.launchS, `${k}`).toBeCloseTo(20 + (k * 24) / 7, 9));
@@ -145,7 +145,7 @@ describe('夜の設定と世界（世界のコードは変えない）', () => {
     expect(base.cats!.cats.map((c) => c.launchS)).toEqual([20, 32, 44, 56]);
   });
   it('駆逐艦だけの夜は艦級の補強と軽巡から上の追加装備（v0.13.9）を全部持っても 1 ビットも同じ（1・10・18 面・4 隊＋駆逐艦 2・8 隊＋駆逐艦 4・3 夜）', () => {
-    const d = applyRaidUpgrades(gameData, [...CLASS_IDS, ...CLASS_FITS]);
+    const d = raidSortieData(gameData, [...CLASS_IDS, ...CLASS_FITS]);
     for (const stage of [1, 10, 18]) {
       const a = buildRaidSetup(gameData, stage);
       const b = buildRaidSetup(d, stage);
@@ -157,7 +157,7 @@ describe('夜の設定と世界（世界のコードは変えない）', () => {
     }
   }, 600000);
   it('母艦の夜も搭載機数と母艦の応急修理と母艦の追加装備が無ければ同じ（軽巡・重巡・戦艦の補強と追加装備は効かない）', () => {
-    const d = applyRaidUpgrades(gameData, [...CLASS_IDS, ...CLASS_FITS].filter((id) => !id.startsWith('raid_av_')));
+    const d = raidSortieData(gameData, [...CLASS_IDS, ...CLASS_FITS].filter((id) => !id.startsWith('raid_av_')));
     for (const stage of [1, 10]) {
       const a = buildRaidSetup(gameData, stage);
       const b = buildRaidSetup(d, stage);

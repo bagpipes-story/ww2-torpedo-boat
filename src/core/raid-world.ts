@@ -12,6 +12,8 @@ import { createRaidAir, stepRaidAir } from './raid-air';
 import { RaidAllyEvents, stepRaidAllies } from './raid-ally';
 import { createRaidCats, stepRaidCats } from './raid-blackcat';
 import { RAID_ROLE_ASSAULT } from './raid-data';
+import { stepRaidRockets } from './raid-rocket-step';
+import { createRaidRockets } from './raid-rockets';
 import { raidCheckDoctrine, raidSetDoctrine, stepRaidDoctrine } from './raid-doctrine';
 import { createRaidSecondBattery } from './raid-second-battery';
 import { RaidShipEvents, raidRefreshHull, stepRaidEnemy } from './raid-enemy';
@@ -146,7 +148,7 @@ export function createRaidWorld(setup: RaidSetup, force: RaidForce, seed: number
       tenderShips: new Float64Array(4 * ships.length), tenderAllies: new Float64Array(4 * allies.length), tenderAnchor: { x: 0, y: 0 }, tenderWant: new Float64Array(4), tenderRisk: { min: 0, exposure: 0 }, tenderCmd: { headingDeg: 0, speedMps: 0 } },
     units, zigSign, zigLeftS, doctrine: force.doctrine, autoPick: 0, flankReadyS: NaN, waveLastS: -Infinity, waveAxisDeg: NaN, waveTurnSign: 0, dawnRushS: NaN, nowS: 0, steps: 0, dawn: false, end: RAID_END_NONE, endS: NaN, torpedoesFired: 0, torpedoHits: 0, flagshipHits: 0, escortsSunk: 0, magazineBoom: false, torpedoesShotDown: 0,
     enemyTorpedoesFired: 0, allyTorpedoHits: 0, air: setup.air === null ? null : createRaidAir(setup.air, units, force.squads, ships.length, seed),
-    cats: createRaidCats(setup, allies, seed), flagGunTorpedoes: 0, sonarTurns: 0, starShells: 0, shipAaDowned: 0, flagWarheadExtra: 0,
+    cats: createRaidCats(setup, allies, seed), rockets: createRaidRockets(pl.rockets, force.squads, boats.length, ships.length, seed), flagGunTorpedoes: 0, sonarTurns: 0, starShells: 0, shipAaDowned: 0, flagWarheadExtra: 0,
   };
   raidSetDoctrine(w, force.doctrine);
   for (const s of ships) {
@@ -188,6 +190,7 @@ export function stepRaidWorld(w: RaidWorld): number {
   w.steps++;
   stepRaidDoctrine(w, realDt);
   stepRaidSquads(w, dt, realDt);
+  if (w.rockets !== null) stepRaidRockets(w, w.rockets, dt, realDt); // v0.14.0: 魚雷艇のロケット弾（買った夜だけ。止めた灯と砲が同じステップの敵に効く）
   stepRaidAllies(w, dt, realDt);
   if (w.cats !== null) stepRaidCats(w, dt); // v0.13.1 S2（U-A20）: ブラックキャット（水上機母艦のいる夜だけ。航過の嫌がらせが同じステップの敵の見張りに効く）
   if (w.air !== null) stepRaidAir(w, realDt); // v0.10.4 S2: 夜の水上機（水上機のいる面だけ。照明弾の表が同じステップの敵の見張りに効く）

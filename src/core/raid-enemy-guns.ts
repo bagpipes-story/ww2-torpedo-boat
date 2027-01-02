@@ -5,6 +5,7 @@
 // 撃ち込む夜戦の型。照らされていない駆逐艦は撃たない＝見えた途端の一斉射撃にしない）。今の目標へは light の組の照らしに従う（今の規則のまま）。
 // 乱数は seed+60（priority → main の順に core/gunnery の updateGuns が引く）。Phaser 非依存・確保しない（距離は二乗で比べる）。
 import { updateGuns } from './gunnery';
+import { raidShipSuppressed } from './raid-rockets';
 import type { RaidGunGroup, RaidShip, RaidWorld } from './raid-types';
 import { raidSmokeBlocked, raidUnitState } from './raid-units';
 
@@ -29,8 +30,10 @@ export function raidNearestSeenAlly(w: RaidWorld, s: RaidShip, reachM: number, l
 
 function stepGroup(w: RaidWorld, s: RaidShip, gr: RaidGunGroup, dt: number, realDt: number): void {
   const su = w.setup;
-  const ally = raidNearestSeenAlly(w, s, gr.reachM, true);
-  const u = ally >= 0 ? ally : gr.fallback ? s.target : -1;
+  // v0.14.0: 魚雷艇のロケット弾で止まっている艦は priority の組も撃たない（main＝戦艦と重巡の主砲塔は 5 インチのロケット弾では黙らない）
+  const hushed = gr.fallback && raidShipSuppressed(w, s.index);
+  const ally = hushed ? -1 : raidNearestSeenAlly(w, s, gr.reachM, true);
+  const u = ally >= 0 ? ally : gr.fallback && !hushed ? s.target : -1;
   gr.target = u;
   const g = gr.state;
   const st = u >= 0 ? raidUnitState(w, u) : null;

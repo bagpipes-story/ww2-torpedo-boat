@@ -2,13 +2,13 @@
 // （日本語の desc_ja と英語の表 i18n/en/store-raid）が data から計算した数と同じか（tests/raid-dd-levels の艦級版）。
 // 段 k の「前 → 今」: 前は Lv1 なら補強の無い値（config/raid-class-upgrades の raidUpgradeBase）・Lv2 からは 1 つ前の段の値（raidUpgradeValue）、今はその段の値。
 // 数の書き方は formatPoints（毎分の発だけは formatFactor＝小数を丸めない）。英語の数も日本語の字でなく data の値と比べる（表の字を写し違えても通らない）。
-// 応急修理の「九三式は今と同じく N 本で沈む」は raid.json の allies.refits.<段>.torpedo_hits_to_sink。値は出撃の写し（applyRaidUpgrades）の値とも同じ。
+// 応急修理の「九三式は今と同じく N 本で沈む」は raid.json の allies.refits.<段>.torpedo_hits_to_sink。値は出撃の写し（raidSortieData）の値とも同じ。
 // v0.13.1 IP3-3b（ユーザーの決め U-A25）: 段の effect.torpedo_hits_to_sink が本数を増やす段は「九三式は N 本で沈む（Lv{k-1} までは M 本）」（英語 It now takes N … (Lv{k-1}: M)）。
 import { describe, expect, it } from 'vitest';
 import { gameData } from '../src/config/game-data';
 import { raidTierRecordId, raidUpgradeBase, raidUpgradeValue } from '../src/config/raid-class-upgrades';
 import { getRaidRules, raidHullHp } from '../src/config/raid-data';
-import { applyRaidUpgrades } from '../src/config/raid-loadout';
+import { raidSortieData } from '../src/config/raid-loadout';
 import { raidUpgradeChains, type RaidAlly } from '../src/core/raid-allies';
 import { NBSP } from '../src/i18n/en/format';
 import { RAID_ALLY_EN } from '../src/i18n/en/store';
@@ -25,12 +25,12 @@ const AROUND: Partial<Record<Kind, { ja: [string, string]; en: [string, string] 
   ally_black_cats: { ja: ['', ' 機。'], en: ['', ', launched closer'] },
 };
 const fmt = (kind: Kind, v: number): string => (kind === 'ally_gun_rate' ? formatFactor(v) : formatPoints(v));
-/** 前の 8 本（v0.13.9 の追加装備の説明の数は tests/raid-fittings-store） */
-const chains = raidUpgradeChains(ALLIES).filter((c) => c[0]!.tier !== 'dd' && !isFit(c[0]!));
+/** 前の 8 本（v0.13.9 の追加装備の説明の数は tests/raid-fittings-store・v0.14.0 の魚雷艇は tests/raid-boat-upgrades） */
+const chains = raidUpgradeChains(ALLIES).filter((c) => c[0]!.tier !== null && c[0]!.tier !== 'dd' && !isFit(c[0]!));
 
 /** 出撃の写しが当てる値（説明の数と同じでなければならない） */
 function applied(a: RaidAlly): number {
-  const d = applyRaidUpgrades(gameData, [a.id]);
+  const d = raidSortieData(gameData, [a.id]);
   const e = a.effect!;
   const rec = raidTierRecordId(RULES, a.tier!);
   if (e.kind === 'ally_hull_factor') return raidHullHp(d, rec);
@@ -84,7 +84,7 @@ describe('艦級の補強の説明の数（v0.13.1 IP3。駆逐艦の段は test
         const f = e.kind === 'ally_hull_factor' ? String(e.factor) : '';
         const en = RAID_ALLY_EN[a.id]!.desc;
         const [was, n] = [k === 0 ? base : hits[k - 1]!, hits[k]!];
-        expect(getRaidRules(applyRaidUpgrades(gameData, [a.id])).allies.refits[tier].torpedoHitsToSink, a.id).toBe(n);
+        expect(getRaidRules(raidSortieData(gameData, [a.id])).allies.refits[tier].torpedoHitsToSink, a.id).toBe(n);
         expect(a.descJa, a.id).toContain(`元の ${f} 倍`);
         expect(en, a.id).toContain(`hull ×${f} of stock`);
         if (n === was) {

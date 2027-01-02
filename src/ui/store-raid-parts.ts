@@ -85,7 +85,7 @@ export function storeDockStateOf(s: StoreState, e: StoreEntry, armed: 0 | 1 | nu
   }
   const st = isEn() ? storeEntryStateEn(s, e, NONE) : storeEntryState(s, e, NONE);
   const buy = storeEntryBuyable(s, e);
-  const locked = e.ship === null && e.ally !== null && raidAllyLocked(s.owned, e.ally);
+  const locked = e.ship === null && e.ally !== null && raidAllyLocked(s.owned, e.ally, e.cleared);
   return { text: st.text, color: st.tone === 'on' ? STAGE_COL.blue : locked ? PORT_COL.later : buy ? STAGE_COL.price : STAGE_COL.soft, buy };
 }
 

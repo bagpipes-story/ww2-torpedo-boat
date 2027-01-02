@@ -22,6 +22,10 @@ export interface RaidFxOut {
   starShell?(ally: number, ship: number): void;
   /** v0.13.9: ブラックキャットが艇の求めで旗艦を照らした（catDrop のすぐ後。無くてもよい） */
   flagCall?(): void;
+  /** v0.14.0: 魚雷艇のロケット弾（積んだ夜だけ。無くてもよい）: 隊 squad が斉射を始めた・枠 slot の 1 発が (x, y) の艇から出た・1 発が着いた（hit＝船体に当たった） */
+  rocketSalvo?(squad: number): void;
+  rocketLaunch?(slot: number, x: number, y: number): void;
+  rocketImpact?(x: number, y: number, hit: boolean): void;
 }
 
 /**

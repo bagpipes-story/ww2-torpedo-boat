@@ -84,7 +84,7 @@ describe('V-G8（config/raid-data の validateRaidAllyHits）', () => {
   });
 
   it('補強「応急修理」の写し（船体 450）は V-G8 の外＝買い足しで強くなる側（出撃の写しの検査 validateRaid は通る）', () => {
-    const d = raidSortieData(gameData, [], ['raid_dd_repair']);
+    const d = raidSortieData(gameData, ['raid_dd_repair']);
     expect(() => validateRaid(d)).not.toThrow();
     expect(() => validateRaidAllyHits(d)).toThrow(/V-G8.*船体 450/);
   });
@@ -138,7 +138,7 @@ describe('味方の駆逐艦は敵の主砲 2〜3 発で沈む（core/raid-enemy
   });
 
   it('補強「応急修理」（船体 450・下限 270）: 35.6 cm で満ちた船体から 4 発目・下限から 3 発目（補強の無い船体より 1 発多い）', () => {
-    const su = buildRaidSetup(raidSortieData(gameData, [], ['raid_dd_repair']), 1);
+    const su = buildRaidSetup(raidSortieData(gameData, ['raid_dd_repair']), 1);
     expect(hitAlly(allyWorld(su), RAID_FLAGSHIP, 2, 10)).toBe(4);
     const w = allyWorld(su);
     hitAlly(w, RAID_FLAGSHIP, 1, 100);

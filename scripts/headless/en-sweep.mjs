@@ -304,7 +304,7 @@ const CASES = [
   { name: 'raidmenu/fittings', query: 'title&lang=en&raidopen&store=1&points=0&seed=1', storage: { ...FULL_STORE, ...RAID_REACHED(3) }, steps: [ARMED, 'goto:RaidMenu:{}', ARMED, 'audit'] }, // v0.13.9: 見出しの「+3 more」
   { name: 'raidmenu/refits', query: 'title&lang=en&raidopen&store=1&points=0&seed=1', storage: { ...REFIT_STORE, ...RAID_REACHED(3) }, steps: [ARMED, 'goto:RaidMenu:{}', ARMED, 'audit', 'tapf:RaidMenu:dockBtns.3', 'run:1', 'audit'] },
   { name: 'store/from-raid', query: 'title&lang=en&raidopen&raidown=2,1&store=1&points=50000&seed=1', storage: RAID_REACHED(3), steps: [ARMED, 'goto:Store:{"tab":"ally","back":"RaidMenu"}', ARMED, 'audit', 'tapf:Store:back', ARMED, 'audit'] },
-  // S6: 編成の画面（届いた面 25・8 隊＋駆逐艦 3・艇の装備＝「Gear: Custom」）: 全体方針 5 つ・1 → 10 → 18 → 25 面・隊の矢印とドックの入り切り（v0.13.1 S1）・装備の入れ替え。手持ち 1 隊の端末
+  // S6: 編成の画面（届いた面 25・8 隊＋駆逐艦 3・任務の装備を持つ端末＝「Gear」の入り切りは無い。v0.14.0）: 全体方針 5 つ・1 → 10 → 18 → 25 面・隊の矢印とドックの入り切り（v0.13.1 S1）。手持ち 1 隊の端末
   {
     name: 'raidmenu/own83',
     query: 'title&lang=en&raidopen&raidown=8,3&store=1&points=50000&seed=1',
@@ -313,12 +313,12 @@ const CASES = [
       ARMED, 'goto:RaidMenu:{}', ARMED, 'audit', ...[0, 1, 2, 3, 4].flatMap((d) => [`tapf:RaidMenu:doctrineBtns.${d}`, 'run:2', 'audit']),
       ...Array.from({ length: 9 }, () => ['tapf:RaidMenu:stageNext', 'run:1']).flat(), 'audit', ...Array.from({ length: 8 }, () => ['tapf:RaidMenu:stageNext', 'run:1']).flat(), 'audit',
       ...Array.from({ length: 7 }, () => ['tapf:RaidMenu:stageNext', 'run:1']).flat(), 'audit', 'tapf:RaidMenu:stagePrev', 'run:1', 'audit',
-      'tapf:RaidMenu:squadPrev', 'run:1', 'tapf:RaidMenu:squadPrev', 'run:1', 'tapf:RaidMenu:dockBtns.2', 'run:1', 'audit', 'tapf:RaidMenu:dockBtns.0', 'run:1', 'audit', 'tapf:RaidMenu:loadoutBtn', 'run:2', 'audit', 'tapf:RaidMenu:loadoutBtn', 'run:2', 'audit',
+      'tapf:RaidMenu:squadPrev', 'run:1', 'tapf:RaidMenu:squadPrev', 'run:1', 'tapf:RaidMenu:dockBtns.2', 'run:1', 'audit', 'tapf:RaidMenu:dockBtns.0', 'run:1', 'audit',
     ],
   },
   { name: 'raidmenu/own1', query: 'title&lang=en&raidopen&raidown=1,0&seed=1', storage: RAID_REACHED(4), steps: [ARMED, 'goto:RaidMenu:{}', ARMED, 'audit', ...Array.from({ length: 3 }, () => ['tapf:RaidMenu:stageNext', 'run:1', 'audit']).flat()] },
   // S6: 殴り込みの戦闘の HUD（上中央の 2〜4 行目・右下の速さ・端の印・ボタン）。1 面は機銃で人の操縦（Manual）→［切替］で第 2 隊に乗る、10 面は夜の水上機（照明弾と爆弾）、
-  // 18 面は旗艦の札（武蔵が護衛）と左上の「[Custom]」と一時停止
+  // 18 面は旗艦の札（武蔵が護衛）と一時停止（&custom=all は殴り込みの補強の全部）
   { name: 'raid/s1', query: 'raid=1&lang=en&seed=1', steps: ['run:120', 'audit', 'run:600', 'audit', 'input:gunHeld:true', 'run:30', 'audit', 'input:gunHeld:false', 'input:switchTap:true', 'run:30', 'audit', 'run:1200', 'audit', 'run:1200', 'audit'] },
   { name: 'raid/s10air', query: 'raid=10&raidforce=8,3&lang=en&seed=1&airnow', steps: ['run:120', 'audit', ...Array.from({ length: 6 }, () => ['run:600', 'audit']).flat(), 'raid:dawn', 'untilend:600', 'run:10', 'audit'] },
   // v0.13.1 S2: 改装した友軍艦（軽巡・重巡・戦艦・水上機母艦）とブラックキャットの夜と、夜の終わりの板の改装の行

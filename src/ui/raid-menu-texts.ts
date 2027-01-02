@@ -50,6 +50,9 @@ export const raidLabelUpgrades = (ups: readonly RaidAlly[]): RaidAlly[] => ups.f
 /** 見出しに数だけ出す駆逐艦の追加装備（v0.13.9。鎖ごとに 1 つ＝raidUpgradesOwned の並びから） */
 export const raidLabelMore = (ups: readonly RaidAlly[]): number => ups.filter((u) => u.tier === 'dd').length - raidLabelUpgrades(ups).length;
 
+/** 魚雷艇の補強の数（v0.14.0。鎖ごとに 1 つ＝raidUpgradesOwned の並びから） */
+export const raidBoatUpgradeCount = (ups: readonly RaidAlly[]): number => ups.filter((u) => u.cls === 'pt').length;
+
 /** Title の入口の 2 行目: 「届いた面 2 面」 */
 export function raidTitleSubJa(reached: number): string {
   return `届いた面 ${reached} 面`;

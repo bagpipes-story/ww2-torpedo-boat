@@ -4,7 +4,7 @@
 // ゲームの強さの値ではない（値と値段は data/store.json）。英語は i18n/en/store-raid の STORE_RAID_EN。
 import { DOCK_CLASS_JA, DOCK_NAME_JA } from './store-dock-config';
 import type { TitleSkin } from './title-layout-config';
-import type { RaidAllyEffectKind } from '../core/raid-allies';
+import type { RaidAllyEffectKind, RaidUpgradeClass } from '../core/raid-allies';
 import type { RaidTierId } from '../core/raid-refit';
 
 /** 色（琥珀 = 選んだ・今交換できる／青 = 自分の物／灰 = まだ／金 = 最大。STAGE_COL に足す物） */
@@ -67,8 +67,15 @@ export const storeRaidAfterJa = (f: string): string => `→ ${f} 点`;
 const dockListJa = (docks: readonly number[]): string => `ドック ${docks.join('・')}`;
 /** タブの 2 行目（持っている段の数 / 段の数） */
 export const storeRaidChipSubJa = (level: number, levels: number): string => `強化 ${level}/${levels}`;
-/** 見出し: 艦の級の名 ・ その艦級がいるドック（いなければ「ドックにいない」・まだ届いていなければ開く条件） */
-export function storeRaidHeaderJa(t: RaidTierId, open: boolean, docks: readonly number[]): string {
+/** 魚雷艇の強化の見出し（v0.14.0。ドックの番号の代わりに、効く艇） */
+export const STORE_RAID_PT_JA = '魚雷艇 ・ 全部の隊の艇に効く';
+/** 時代の面をまだ勝っていない品（v0.14.0。見えるが交換できない）: 値段の所と見出し・主ボタンの 2 行目 */
+export const storeStageLockedJa = (stage: number): string => `${stage} 面クリアで開く`;
+export const storeStageNeedsJa = (stage: number): string => `先に ${stage} 面をクリア`;
+/** 見出し: 艦の級の名 ・ その艦級がいるドック（いなければ「ドックにいない」・まだ届いていなければ開く条件）。stage は時代の面（0 は止めていない） */
+export function storeRaidHeaderJa(t: RaidUpgradeClass, open: boolean, docks: readonly number[], stage = 0): string {
+  if (stage > 0) return `${t === 'pt' ? '魚雷艇' : DOCK_CLASS_JA[t]} ・ ${storeStageLockedJa(stage)}`;
+  if (t === 'pt') return STORE_RAID_PT_JA;
   const ship = STORE_RAID_SHIP_JA[t];
   if (!open) return t === 'dd' ? `${ship} ・ ドックへ配備で開く` : `${ship} ・ ${DOCK_CLASS_JA[t]}へ改装で開く`;
   return docks.length === 0 ? `${ship} ・ ドックにいない` : `${ship} ・ ${dockListJa(docks)}`;
@@ -82,6 +89,8 @@ export const STORE_TRACK_JA: Readonly<Record<RaidAllyEffectKind, string>> = {
   ally_ready_ammo: '即応弾', ally_pump: '排水ポンプ', ally_ship_aa: 'VT 信管',
   ally_torpedo_hits: '水中防御', ally_second_battery: '両用砲指揮装置', ally_power: '応急電源',
   ally_cat_radar: '対水上レーダー', ally_cat_call: '魚雷艇の誘導', ally_cat_bomb: '1,000ポンド爆弾',
+  // v0.14.0 の魚雷艇（任務の装備とは別の品）
+  pt_engine: '機関の整備', pt_smoke: '大型煙幕', pt_torpedo: 'Mk 13 魚雷', pt_hull: '船体の補強', pt_rocket: 'ロケット弾',
 };
 /**
  * 強化の値の語: 札の 1 行の頭と尾（「散布 160→136 m」。頭は値との間の空白まで持つ）と、説明の列の数の名と単位。
@@ -113,11 +122,17 @@ export const STORE_TRACK_WORDS_JA: Readonly<Record<RaidAllyEffectKind, StoreTrac
   ally_cat_radar: { card: ['発進 ', ' 秒'], stat: ['開戦から発進まで', '秒'] },
   ally_cat_call: { card: ['照明 ', ' 秒ごと', '旗艦照明 '], stat: ['旗艦を照らす間隔', '秒'] },
   ally_cat_bomb: { card: ['威力 ', ''], stat: ['爆弾の威力', ''] },
+  pt_engine: { card: ['最大 ', ' kt', '最大速力 '], stat: ['最大速力', 'kt'] },
+  pt_smoke: { card: ['煙幕 ', ' 秒'], stat: ['煙幕を張る時間', '秒'] },
+  pt_torpedo: { card: ['雷速 ', ' kt'], stat: ['雷速', 'kt'] },
+  pt_hull: { card: ['船体 ', ''], stat: ['船体', ''] },
+  pt_rocket: { card: ['斉射 ', ' 回', '一晩の斉射 '], stat: ['隊ごとの一晩の斉射', '回'] },
 };
 /** 説明の列の 2 つ目の数の名と単位（config/raid-class-upgrades の raidUpgradeSecondBase・Value がある形だけ） */
-export type StoreTrackSecondKind = 'ally_cic' | 'ally_power' | 'ally_cat_radar' | 'ally_hull_factor';
+export type StoreTrackSecondKind = 'ally_cic' | 'ally_power' | 'ally_cat_radar' | 'ally_hull_factor' | 'pt_smoke' | 'pt_rocket';
 export const STORE_TRACK_SECOND_JA: Readonly<Record<StoreTrackSecondKind, readonly [label: string, unit: string]>> = {
   ally_cic: ['魚雷の間隔', '度'], ally_power: ['大破した時の速力', '%'], ally_cat_radar: ['速さ', 'kt'], ally_hull_factor: ['沈むまでの九三式', '本'],
+  pt_smoke: ['次に張れるまで', '秒'], pt_rocket: ['敵の砲が止まる', '秒'],
 };
 /** 応急修理の説明「九三式は今と同じく 3 本で沈む」の本数を、いま持っている水中防御の本数に直す（v0.13.9。data の字は買っていない夜の本数） */
 export const storeRepairSinkJa = (text: string, hits: number): string => text.replace(/(九三式は今と同じく )\d+(?= 本で沈む)/, `$1${hits}`);

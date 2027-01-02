@@ -153,7 +153,7 @@ describe('日本語と英語', () => {
     for (let n = 0; n < 40; n++) {
       let s = { ...st(), points: 9_999_999 };
       for (let i = 0; i < Math.floor(rng.next() * 70); i++) {
-        const r = purchaseAlly(s, ALLIES[Math.floor(rng.next() * ALLIES.length)], ALLIES);
+        const r = purchaseAlly(s, ALLIES[Math.floor(rng.next() * ALLIES.length)], 0, ALLIES);
         if (r.ok) s = { ...r.state, points: 9_999_999 };
       }
       const ja = storeEntriesOf(gameData, 'ally', s.owned, s.off);

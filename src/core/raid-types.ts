@@ -8,6 +8,7 @@ import type { RaidAir, RaidAirSetup } from './raid-air';
 import type { RaidRules } from './raid-data';
 import type { RaidBlackCatRule } from './raid-refit';
 import type { RaidCats } from './raid-blackcat';
+import type { RaidRocketFx, RaidRockets } from './raid-rockets';
 import type { RaidTierFittings } from './raid-fittings';
 import type { RaidSecondBattery } from './raid-second-battery';
 import type { TorpedoDefenseParams, TorpedoDefenseState } from './torpedo-defense';
@@ -401,7 +402,7 @@ export interface RaidAlly {
 }
 
 /** 見た目と音の口（Phaser の世界が渡す。模擬は null）。呼ばれる所は core/raid-* の出来事の瞬間だけ */
-export interface RaidFx {
+export interface RaidFx extends RaidRocketFx {
   onShellFire(x: number, y: number): void;
   onShellImpact(x: number, y: number, hit: boolean): void;
   /** v0.13.9: hits＝この 1 本で旗艦・護衛に数える本数（ふだん 1）・power＝大型弾頭の倍率（水柱の大きさ。ふだん 1） */
@@ -506,13 +507,12 @@ export interface RaidWorld {
   allyTorpedoHits: number;
   /** v0.10.4 S2: 夜の水上機（setup.air のある面だけ。無い面は null＝新しい乱数 +62・+63 を引かない） */
   readonly air: RaidAir | null;
-  /** v0.13.1 S2（ユーザーの決め U-A20）: ブラックキャット（水上機母艦のいる夜だけ。無い夜は null＝新しい乱数 +65 を引かない） */
-  readonly cats: RaidCats | null;
+  /** v0.13.1 S2（ユーザーの決め U-A20）: ブラックキャット（水上機母艦のいる夜だけ。無い夜は null＝新しい乱数 +65 を引かない）・v0.14.0: 魚雷艇のロケット弾（買った夜だけ。+68） */
+  readonly cats: RaidCats | null; readonly rockets: RaidRockets | null;
   /** v0.13.1 S2（U-A19）: 味方の艦の砲が旗艦へ与えた魚雷の本数ぶん（旗艦の沈む本数に数えた分） */
   flagGunTorpedoes: number;
   /** v0.13.9 の記録: 水中聴音の転舵・星弾・重巡が落とした水上機・大型弾頭で旗艦に余計に数えた本数 */
-  sonarTurns: number;
-  starShells: number;
+  sonarTurns: number; starShells: number;
   shipAaDowned: number;
   flagWarheadExtra: number;
 }

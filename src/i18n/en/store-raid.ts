@@ -2,7 +2,7 @@
 // 数は data の desc_ja と同じ（表の値を字で持つ＝日本語と同じ作法。tests/raid-class-upgrades が日本語の数を全部含むかを見る）。値の import は ./format だけ（R8）。
 // v0.13.1 IP3-4: ストアの殴り込みのタブの艦級のタブ・見出し・強化の札・説明の列の数の語（STORE_RAID_EN。日本語は config/store-raid-config）。
 import type { StoreTrackSecondKind, StoreTrackWords } from '../../config/store-raid-config';
-import type { RaidAllyEffectKind } from '../../core/raid-allies';
+import type { RaidAllyEffectKind, RaidUpgradeClass } from '../../core/raid-allies';
 import type { RaidTierId } from '../../core/raid-refit';
 import { NBSP, SEP, pts } from './format';
 
@@ -100,12 +100,21 @@ const WORDS: Readonly<Record<RaidAllyEffectKind, StoreTrackWords>> = {
   ally_cat_radar: { card: ['Launch ', `${NBSP}s`], stat: ['Launch after', 's'] },
   ally_cat_call: { card: ['Every ', `${NBSP}s`, 'Flare every '], stat: ['Lights the flagship every', 's'] },
   ally_cat_bomb: { card: ['Damage ', ''], stat: ['Bomb damage', ''] },
+  // v0.14.0 の魚雷艇
+  pt_engine: { card: ['Speed ', `${NBSP}kt`, 'Top speed '], stat: ['Top speed', 'kt'] },
+  pt_smoke: { card: ['Smoke ', `${NBSP}s`], stat: ['Smoke lasts', 's'] },
+  pt_torpedo: { card: ['Speed ', `${NBSP}kt`], stat: ['Torpedo speed', 'kt'] },
+  pt_hull: { card: ['Hull ', ''], stat: ['Hull', ''] },
+  pt_rocket: { card: ['Salvos ', '', 'Salvos a night '], stat: ['Salvos a squad a night', ''] },
 };
 /** 説明の列の 2 つ目の数の名と単位（日本語の STORE_TRACK_SECOND_JA） */
 const SECOND: Readonly<Record<StoreTrackSecondKind, readonly [string, string]>> = {
   ally_cic: ['Torpedo spacing', 'deg'], ally_power: ['Speed when crippled', '%'], ally_cat_radar: ['Air speed', 'kt'], ally_hull_factor: ['Type 93 hits to sink', ''],
+  pt_smoke: ['Next smoke in', 's'], pt_rocket: ['Enemy guns silent for', 's'],
 };
 
+/** 時代の面をまだ勝っていない品（v0.14.0。日本語の storeStageLockedJa） */
+const stageLocked = (stage: number): string => `Clear stage${NBSP}${stage} to unlock`;
 const SHIP = { dd: 'Fletcher class', cl: 'Cleveland class', ca: 'Baltimore class', bb: 'North Carolina class', av: 'Curtiss (tender)' } as const;
 
 /** ストアの殴り込みのタブの艦級と強化の行（v0.13.1 IP3-4。日本語は config/store-raid-config） */
@@ -115,7 +124,9 @@ export const STORE_RAID_EN = {
   ship: SHIP,
   locked: 'Locked',
   chipSub: (level: number, levels: number): string => `Lv ${level}/${levels}`,
-  header: (t: RaidTierId, open: boolean, docks: readonly number[]): string => {
+  header: (t: RaidUpgradeClass, open: boolean, docks: readonly number[], stage = 0): string => {
+    if (stage > 0) return `${t === 'pt' ? 'PT boats' : SHIP[t]}${SEP}${stageLocked(stage)}`;
+    if (t === 'pt') return `PT boats${SEP}Every squad`;
     const ship = SHIP[t];
     if (!open) return `${ship}${SEP}${t === 'dd' ? 'Deploy to unlock' : 'Refit to unlock'}`;
     return docks.length === 0 ? `${ship}${SEP}None in docks` : `${ship}${SEP}${docksEn(docks)}`;
@@ -129,6 +140,7 @@ export const STORE_RAID_EN = {
     ally_ready_ammo: 'Ready ammunition', ally_pump: 'Damage pumps', ally_ship_aa: 'VT fuze',
     ally_torpedo_hits: 'Torpedo defense', ally_second_battery: '5-inch director', ally_power: 'Backup power',
     ally_cat_radar: 'Search radar', ally_cat_call: 'PT guide radio', ally_cat_bomb: '1,000 lb bombs',
+    pt_engine: 'Engine overhaul', pt_smoke: 'Large smoke generator', pt_torpedo: 'Mk 13 torpedoes', pt_hull: 'Hull armor', pt_rocket: 'Rockets',
   } as const satisfies Readonly<Record<RaidAllyEffectKind, string>>,
   /** 強化の札の短い名（狭い札で 16 px 以上に収まる 14 字まで） */
   card: {
@@ -138,12 +150,16 @@ export const STORE_RAID_EN = {
     ally_ready_ammo: 'Ready ammo', ally_pump: 'Pumps', ally_ship_aa: 'VT fuze',
     ally_torpedo_hits: 'Torp. defense', ally_second_battery: '5-in director', ally_power: 'Backup power',
     ally_cat_radar: 'Search radar', ally_cat_call: 'PT guide', ally_cat_bomb: '1,000 lb bombs',
+    pt_engine: 'Engines', pt_smoke: 'Big smoke', pt_torpedo: 'Mk 13 torp.', pt_hull: 'Hull armor', pt_rocket: 'Rockets',
   } as const satisfies Readonly<Record<RaidAllyEffectKind, string>>,
   words: WORDS,
   second: SECOND,
   /** 応急修理の説明の沈む本数を、いま持っている水中防御の本数に（日本語の storeRepairSinkJa） */
   repairSink: (text: string, hits: number): string => text.replace(/\b\d+(?= Type 93 torpedoes still sink one)/, String(hits)),
   needs: (t: RaidTierId): string => (t === 'dd' ? 'Deploy Dock 1 first' : `Needs a ${CLS_LOWER[t]}`),
+  /** v0.14.0: 時代の面をまだ勝っていない品の値段の所と、主ボタンの 2 行目 */
+  stageLocked,
+  stageNeeds: (stage: number): string => `Clear stage${NBSP}${stage} first`,
   /** IP3-4b: 最大の段・まだ届いていない艦級の主ボタン・財布の下の引いた点と交換の後の点 */
   max: 'Max',
   goto: (n: number): string => `Go to Dock ${n}`,
