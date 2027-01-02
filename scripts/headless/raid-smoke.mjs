@@ -358,9 +358,8 @@ try {
       check(errors.length === 0, `fit${extra === '' ? '（装備なし）' : ''}: ページのエラー 0（${errors.length}）`);
       await ctx.close();
     }
-    const [f, n] = res;
+    const [f, n] = (out.fit = res);
     const gear = (t) => t === '装備' || t.startsWith('装備: '); // v0.13.20 の夜の終わりは「頭」と「数」を別の字に分ける
-    out.fit = res;
     check((f.events[29] ?? 0) > 0 && f.events[30] === 1 && (f.events[31] ?? 0) === f.counts[4] && f.counts[4] > 0, `fit: 知らせ 転舵 ${f.events[29] ?? 0}・星弾 ${f.events[30] ?? 0}（夜に 1 回）・旗艦を照らした ${f.events[31] ?? 0}`);
     check(f.seen.star > 0 && f.seen.call > 0 && f.seen.sonar > 0 && f.seen.vt > 0, `fit: 見えたフレーム 星弾 ${f.seen.star}・誘導の光 ${f.seen.call}・聴音の輪 ${f.seen.sonar}・VT の炸裂 ${f.seen.vt}`);
     check(f.lines.some(gear) && !n.lines.some(gear), 'fit: 結果に「装備:」の行（装備なしの夜には無い）');

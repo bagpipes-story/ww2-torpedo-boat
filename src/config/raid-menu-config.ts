@@ -1,6 +1,6 @@
 // 殴り込みの編成の画面（v0.13.11 で作り直し。scenes/raid-menu-scene・ui/raid-menu-*）と Title の入口の置き方・色・秒・語。論理 px（高さ 720・幅 W = 1280〜1584。どれも W の関数）。
 // 画面は 1 枚の夜の海＝今夜の海図: 上の段（面の帯・味方を足す・戻る）→ 海（左に面の中身・右に上から見た敵の艦隊と、選んだ方針の攻め方の線）→ 味方の段（左にドックの友軍艦・右に魚雷艇の隊
-// ＝線はこの隊の札から艦隊へ伸びる。波状攻撃だけは海の上に並ぶ波の列から）→ 全体方針 5 枚 → 下の段（装備・方針の説明・出撃）。色の決めはストアと同じ（琥珀＝選んでいる・次に押す／青＝自分の物で出す／灰＝まだ）。
+// ＝線はこの隊の札から艦隊へ伸びる。波状攻撃だけは海の上に並ぶ波の列から）→ 全体方針 5 枚 → 下の段（方針の説明・出撃）。色の決めはストアと同じ（琥珀＝選んでいる・次に押す／青＝自分の物で出す／灰＝まだ）。
 // 値の import は store-stage-config の置き方の関数だけ（tests が node で読める）。ゲームの強さの値ではない（data/raid.json と別）。
 import { STAGE_M, STAGE_TOP_H, STAGE_TOP_Y, stageBackRect, stageLerp, type StageRect } from './store-stage-config';
 import type { TitleSkin } from './title-layout-config';
@@ -143,7 +143,7 @@ export function raidMenuDoctrineRect(i: number, n: number, W: number): RaidMenuR
 /** 自動の札の 2 行目（今夜の最初の選び） */
 export const RAID_MENU_AUTO_JA = (name: string): string => `今夜: ${name}`;
 
-// ---- 下の段: 左に「装備」（効く品を装着している時だけ）・真ん中に方針の説明・右に「出撃」 ----
+// ---- 下の段: 左に方針の説明・右に「出撃」 ----
 export const RAID_MENU_BOTTOM = { y: 615, h: 81 } as const;
 export const RAID_MENU_SORTIE_JA = '出撃';
 export const RAID_MENU_SORTIE_PX = 36;

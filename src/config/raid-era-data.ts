@@ -44,11 +44,6 @@ export function checkRaidEraChains(allies: readonly RaidAlly[], chains: readonly
   }
 }
 
-/** 検査済みの表の時代（画面の名と開く面） */
-export function raidEraOf(eras: readonly RaidEra[], id: RaidEra['id']): RaidEra {
-  return eras.find((e) => e.id === id)!;
-}
-
 /** 時代を読む（V-S11。無ければ基本） */
 export function readAllyEra(raw: Rec, eras: readonly RaidEra[], L: string, bad: Bad): RaidEra {
   if (!('era' in raw)) return eras[0]!;

@@ -6,7 +6,7 @@
 //      ally_torpedo_range の range_m は今の allies.lit_torpedo_range_m〔照らされている時の撃つ距離。v0.10.3 IP1〕より遠く味方の駆逐艦の魚雷の射程〔既定の速さ〕の内・ally_hull_factor の factor は 1 より大きく hull_hp × factor が整数）。
 // v0.13.0 IP1（ユーザーの要望「駆逐艦の耐久力も1.5倍ずつ増えるように追加購入できるように…上限は5段階」）: 同じ効きの補強は段の鎖（応急修理 Lv1〜Lv5）にできる＝V-S8 は
 //      効きの形ごとに 1 本の鎖（最初の段の前の品は駆逐艦の品・次の段は同じ効きの 1 つ前の段）で、段が上がるほど強い（range_m・factor が増える）。factor の船体は四捨五入
-//      （config/raid-loadout の applyRaidUpgrades。300 × 3.375 = 1,012.5 → 1,013）なので「整数」の決まりは「hull_hp × factor が hull_hp より大きい有限の数」に替えた。
+//      （config/raid-loadout の applyDestroyerUpgrades。300 × 3.375 = 1,012.5 → 1,013）なので「整数」の決まりは「hull_hp × factor が hull_hp より大きい有限の数」に替えた。
 // v0.13.1 S2（ユーザーの要望「１スロットずつ軽巡→重巡→戦艦or水上機母艦とグレードアップできるようにしてください」）: kind refit（ドックの艦の改装）は鍵に dock・tier を足す。
 //      V-S9 改装（ドックごとにちょうど cl・ca・bb・av の 4 品・dock は 1〜destroyers_max・前の品は cl が駆逐艦 dock 番艦・ca が cl・bb と av がどちらも ca＝最終段はどちらか 1 つ）。
 // v0.13.1 IP3（ユーザーの決め U-A22・U-A23）: 補強は鍵に tier（効く艦級 dd・cl・ca・bb・av）を足す。V-S8 は (艦級, 効きの形) が RAID_TIER_UPGRADE_KINDS にあり、効きの値は

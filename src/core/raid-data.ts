@@ -131,8 +131,8 @@ export interface RaidRules {
   readonly damage: RaidDamageRules;
   readonly bands: readonly RaidBand[];
   /**
-   * v0.10.3（ユーザーの決め U-A10）: 帯と面の狙いを測る時に殴り込みの艇が持っている前提のストアの艇の装備（品の id。config/raid-loadout の raidSimData が写しに当てる。
-   * 殴り込みで効く品だけ＝tests/raid-loadout が確かめる）。ゲームの世界は読まない（夜の装備は編成の画面の「装備」の選び）
+   * v0.10.3（ユーザーの決め U-A10）: 帯と面の狙いを測る時に殴り込みの艇が持っている前提の補強（品の id。v0.14.0 から魚雷艇の補強。config/raid-loadout の raidSimData が写しに当てる。
+   * 補強でない id は raidSimGear が止める＝tests/raid-loadout）。ゲームの世界は読まない（夜は持っている補強がみな効く）
    */
   readonly simGear: readonly string[];
   /** v0.10.4 S3: 11 面からの曲線を測る編成と帯（標準の戦力は 10 面から 0%＝買い足した戦力で測る。systems/raid-calibration の raidEndlessChecks） */
